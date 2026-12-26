@@ -1,0 +1,7 @@
+ok   K01
+ok   K02
+ok   K03
+ok   K04
+ok   K05
+ok   K06
+associationsx3: 6 steps, 0 differences

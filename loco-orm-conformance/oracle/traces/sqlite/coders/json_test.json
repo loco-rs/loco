@@ -1,0 +1,187 @@
+{
+  "file": "test/cases/coders/json_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/coders/json_test.rb::ActiveRecord::Coders::JSONTest#test_coder_with_symbolize_names",
+      "class": "ActiveRecord::Coders::JSONTest",
+      "name": "test_coder_with_symbolize_names",
+      "line": 18,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 20,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":foo": "bar"
+          },
+          "value": {
+            ":foo": "bar"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/coders/json_test.rb::ActiveRecord::Coders::JSONTest#test_dump_does_not_html_escape",
+      "class": "ActiveRecord::Coders::JSONTest",
+      "name": "test_dump_does_not_html_escape",
+      "line": 23,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "{\"k\":\"<>&\"}",
+          "value": "{\"k\":\"<>&\"}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/coders/json_test.rb::ActiveRecord::Coders::JSONTest#test_dump_with_encode_options",
+      "class": "ActiveRecord::Coders::JSONTest",
+      "name": "test_dump_with_encode_options",
+      "line": 28,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "{\"k\":\"\\u003c\\u003e\\u0026\"}",
+          "value": "{\"k\":\"\\u003c\\u003e\\u0026\"}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/coders/json_test.rb::ActiveRecord::Coders::JSONTest#test_returns_nil_if_empty_string_given",
+      "class": "ActiveRecord::Coders::JSONTest",
+      "name": "test_returns_nil_if_empty_string_given",
+      "line": 8,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 10,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/coders/json_test.rb::ActiveRecord::Coders::JSONTest#test_returns_nil_if_nil_given",
+      "class": "ActiveRecord::Coders::JSONTest",
+      "name": "test_returns_nil_if_nil_given",
+      "line": 13,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 15,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

@@ -1,0 +1,8 @@
+ok   C01
+ok   C02
+ok   C03
+ok   C04
+ok   C05
+ok   C06
+ok   C07
+collections: 7 steps, 0 differences

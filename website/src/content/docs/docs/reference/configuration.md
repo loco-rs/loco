@@ -14,7 +14,10 @@ This page is a dictionary of every key Loco's configuration loader understands. 
 
   If neither exists, loading fails with `Error::Message("no configuration file found in folder: ...")`.
 - Before parsing, the entire YAML file is rendered as a template (`Config::load_yaml_value`, `src/config/mod.rs:211-217`; `src/config/template.rs`). Config files use the YAML-safe `<%= expr %>` / `<% stmt %>` / `<%# comment %>` delimiters — `<` is not a YAML indicator character, so a templated value like `port: <%= get_env(name="PORT", default="5150") %>` is still valid, unmangled YAML before it's ever rendered. Under the hood these are translated into Tera's native `{{ }}`/`{% %}`/`{# #}` delimiters (`to_tera_syntax`, `src/config/template.rs:95-145`) and then rendered by `tera::render_string` (`src/tera.rs:55-60`), which builds a bare Tera instance and registers Loco's own functions on it. It cannot use `Tera::one_off`, because that renders with only Tera's built-ins — and `get_env(name=.., default=..)`, used throughout the shipped config files, is **not** one of them: Tera 1 shipped it, Tera 2 dropped it, and Loco now registers its own (`src/tera.rs:16-32`). Tera's native `{{ }}`/`{% %}` delimiters still render for backward compatibility, but they are deprecated (they are YAML flow-mapping syntax, not a plain scalar, so a YAML formatter can rewrite and break them — see [The configuration model](/docs/explanation/configuration-model#the-yaml-is-templated-first-a-config-file-second)) and log a warning when used.
-- Parse failures raise `Error::YAMLFile(err, path)` (`src/config/mod.rs:172-173`).
+- An unknown key is an error, in every environment: the message names the key, its path and the closest valid name. Free-form are `settings`, the app's own `initializers`, and maps whose names you choose (jobs, webhooks, providers, headers, SQLite pragmas).
+- A value from `get_env` or `credential` that is only digits, or `true`, still fills a string setting such as a password. Errors never quote a value that came from a variable or a credential.
+- In production the app does not start with an unsafe [secret](#authsession-and-authoauth) or without [`server.hosts`](#server) when `server.host` names no public host.
+- To see the result, run `cargo loco config show`. Secrets print as `[secret]`; see [Encrypted credentials](/docs/reference/credentials#seeing-the-config-without-the-secrets).
 - `Config` implements `Display` by dumping itself back to YAML (`src/config/mod.rs:191-196`).
 - `Config::get_jwt_config(&self) -> Result<&JWT>` (`src/config/mod.rs:180-188`) returns an error if `auth` or `auth.jwt` is absent.
 
@@ -35,7 +38,7 @@ This page is a dictionary of every key Loco's configuration loader understands. 
 |---|---|---|---|
 | `logger` | [`Logger`](#logger) | required | `mod.rs:69` |
 | `server` | [`Server`](#server) | required | `mod.rs:70` |
-| `database` | [`Database`](#database) | required, only when the `with-db` feature is enabled | `#[cfg(feature = "with-db")]`, `mod.rs:71-72` |
+| `database` | [`Database`](#database) | required, only with a database feature (`sqlite` or `postgres`) | `#[cfg(loco_db)]`, `mod.rs:71-72` |
 | `cache` | [`CacheConfig`](#cache) | optional — `#[serde(default)]`, defaults to `Null` | `mod.rs:73-74` |
 | `storage` | [`StorageConfig`](#storage) | optional — `#[serde(default)]`, defaults to `Null` | `mod.rs:75-76` |
 | `queue` | `Option<`[`QueueConfig`](#queue)`>` | optional | `mod.rs:77` |
@@ -46,6 +49,7 @@ This page is a dictionary of every key Loco's configuration loader understands. 
 | `webhooks` | `BTreeMap<String, `[`Webhook`](#webhooks)`>` | optional — `#[serde(default)]`, empty | `webhooks.rs`; signing secrets for incoming webhooks, keyed by source name |
 | `initializers` | `Option<Initializers>` (= `Option<BTreeMap<String, serde_json::Value>>`) | optional | `mod.rs:85`, type alias at `mod.rs:117` |
 | `settings` | `Option<serde_json::Value>` | optional — `#[serde(default)]` | `mod.rs:99-100`; free-form app settings, surfaced at `ctx.config.settings` |
+| `shutdown_timeout` | `u64` (milliseconds) | optional, default `25000` | How long the process may take to stop after the shutdown signal; see [`shutdown_timeout`](#shutdown_timeout) |
 | `scheduler` | `Option<scheduler::Config>` | optional | `mod.rs:102`; struct owned by the scheduler area, not detailed here |
 
 ## `auth`
@@ -54,6 +58,7 @@ This page is a dictionary of every key Loco's configuration loader understands. 
 
 ```yaml
 auth:
+  strategies: [session]     # optional, default [session]
   jwt:
     location:              # optional, default: Bearer
       from: Bearer          # or: {from: Query, name: <string>} / {from: Cookie, name: <string>}
@@ -63,9 +68,10 @@ auth:
 
 | Key | Type | Required? | Notes |
 |---|---|---|---|
+| `auth.strategies` | `Option<Vec<AuthStrategy>>` | optional, default `[session]` | How a request may say who it is, tried in order: `session` (the cookie), `jwt` (a token at `auth.jwt.location`), `api_key` (`Authorization: Bearer`). `CurrentUser` and `RequireAuthentication` read it |
 | `auth.jwt` | `Option<JWT>` | optional | `auth.rs:30` |
 | `auth.jwt.location` | `Option<JWTLocationConfig>` | optional, default: `Bearer` (resolved by `get_jwt_locations`, `src/controller/extractor/auth.rs:181-189`) | `auth.rs:203` |
-| `auth.jwt.secret` | `String` | required | `auth.rs:205`. **Must be valid base64** — the JWT signer/verifier call `EncodingKey`/`DecodingKey::from_base64_secret` (`src/auth/jwt.rs:83,108`); a non-base64 string fails at token generation/validation time, not at config load time |
+| `auth.jwt.secret` | `String` | required | `auth.rs:205`. **Must be valid base64** — the JWT signer/verifier call `EncodingKey`/`DecodingKey::from_base64_secret` (`src/auth/jwt.rs:83,108`); production does not start with a non-base64 string; elsewhere it fails when a token is generated or validated. Production also refuses the same secrets as for `auth.session.secret` |
 | `auth.jwt.expiration` | `u64` (seconds) | required | `auth.rs:207` |
 
 `JWTLocationConfig` (`auth.rs:236-280`) accepts either form:
@@ -86,7 +92,7 @@ Related, not YAML-configurable: default signing algorithm is **HS512** (`JWT_ALG
 
 ### `auth.session` and `auth.oauth`
 
-Read only with the `auth_session` / `auth_oauth` features (`SessionConfig`, `OAuthConfig`, `OAuthProviderConfig` in `src/config/auth.rs`). See [Sign in with GitHub, Google or OAuth2](/docs/how-to/oauth-sign-in).
+Read with the `auth` (`session`) and `oauth` features (`SessionConfig`, `OAuthConfig`, `OAuthProviderConfig` in `src/config/auth.rs`). See [Sign in with GitHub, Google or OAuth2](/docs/how-to/oauth-sign-in).
 
 ```yaml
 auth:
@@ -94,7 +100,7 @@ auth:
     secret: <%= get_env(name="SESSION_SECRET") %>
     cookie_name: loco_session   # optional
     max_age: 2592000            # optional, seconds (cookie store only)
-    secure: true                # optional, default: server.host is https://
+    secure: true                # optional, default: on in production or with an https:// host
     sign_in_path: /login        # optional
     return_to_param: return_to  # optional
     navigational_formats: [html] # optional
@@ -116,15 +122,15 @@ auth:
 
 | Key | Type | Required? | Notes |
 |---|---|---|---|
-| `auth.session.secret` | `Option<String>` | required in production | Keys every signed and encrypted cookie (SHA-512-derived). Unset in development/test means a public default and a warning; in production cookie extractors fail and `doctor --production` reports it, and also flags secrets under 32 characters |
+| `auth.session.secret` | `Option<String>` | required in production | Keys every signed and encrypted cookie (SHA-512-derived). Unset in development/test means a public default and a warning. Production does not start when it is missing, shorter than 32 characters, a placeholder, or the secret of the development or test config; `doctor` reports the same. Generate one with `openssl rand -hex 64` |
 | `auth.session.cookie_name` | `Option<String>` | optional, default `loco_session` | |
 | `auth.session.max_age` | `Option<u64>` | optional, default 30 days | Cookie store only: the cookie `Max-Age` and the server-enforced expiry inside the signed value. Server-side stores use `ttl`, and their session cookie has no `Max-Age` |
 | `auth.session.ttl` | `Option<u64>` | optional, default 1 day | Server-side stores only: how long an idle session lives, in seconds, at least 1. It slides on use |
-| `auth.session.secure` | `Option<bool>` | optional | Default: on when `server.host` starts with `https://` |
+| `auth.session.secure` | `Option<bool>` | optional | Default: on in production, and wherever `server.host` starts with `https://`. `false` turns it off, for a production app served over plain HTTP |
 | `auth.session.sign_in_path` | `Option<String>` | optional | Where `CurrentUser` redirects signed-out navigational requests (`?return_to=` appended); without it they get `401` |
 | `auth.session.return_to_param` | `Option<String>` | optional, default `return_to` | The query parameter that redirect adds. Also the default of `auth.oauth.origin_param` |
 | `auth.session.navigational_formats` | `Option<Vec<String>>` | optional, default `[html]` | `Accept` types that get the redirect rather than `401`: `html`, `turbo_stream`, `json`, `xml`, `"*/*"` (also matches a missing `Accept`), `any` (every request) or a media type. Devise's setting of the same name |
-| `auth.session.store` | `cookie` \| `database` \| `redis` | optional, default `cookie` | `cookie`: the signed cookie holds the session. `database`: a `loco_sessions` table (Postgres and SQLite, created on first use); `redis`: keys with a TTL. Both server-side stores put only a random id in the cookie. See [Server-side sessions and remember me](/docs/how-to/oauth-sign-in#server-side-sessions-and-remember-me) |
+| `auth.session.store` | `cookie` \| `database` \| `redis` | optional, default `cookie` | `cookie`: the signed cookie holds the session. `database`: a `loco_sessions` table (Postgres and SQLite, created on first use); `redis`: keys with a TTL. Both server-side stores put only a random id in the cookie, and what they store cannot be used to sign in. See [Server-side sessions and remember me](/docs/how-to/oauth-sign-in#server-side-sessions-and-remember-me) |
 | `auth.session.remember_for` | `Option<u64>` | optional, default 14 days | Lifetime of a remember-me series, in seconds. Fixed from the sign-in; rotation does not extend it. Unset, it is 14 days, or `ttl` plus one day when `ttl` is 13 days or more. Setting it with `store: cookie`, to no more than `ttl`, or over 400 days is a boot error |
 | `auth.session.remember_cookie_name` | `Option<String>` | optional, default `loco_remember` | Must differ from `cookie_name` |
 | `auth.session.redis_uri` | `Option<String>` | optional | Redis for `store: redis`; default is the `cache` Redis URI |
@@ -146,6 +152,16 @@ server:
   port: 5150             # required
   host: http://localhost # required
   ident: <string>        # optional — overrides the `Server` response header
+  hosts: [example.com]   # optional — the hosts the app answers for
+  csp:                   # optional — Content-Security-Policy
+    default_src: [self, https]
+  timeouts:              # optional, milliseconds, 0 turns one off
+    headers: 30000
+    body: 30000
+    idle: 65000
+    write: 60000
+  max_connections: 10000 # optional, default: no limit
+  max_page_size: 100     # optional, default 100
   middlewares: {}        # optional, default {} — see the middleware catalog reference
 ```
 
@@ -155,24 +171,53 @@ server:
 | `server.port` | `i32` | required | `server.rs:36` |
 | `server.host` | `String` | required | `server.rs:38` |
 | `server.ident` | `Option<String>` | optional | `server.rs:40`. When set, replaces the `Server` header value |
+| `server.hosts` | `Option<Vec<String>>` | optional | Rails' `config.hosts`: `example.com`, `.example.com` (with subdomains), an address or range such as `10.0.0.0/8`, or `*`. Another host gets `403`. Without it, production allows the host in `server.host`, and does not start when that is no public host; other environments allow any. `["*"]` turns the check off, with a warning in production, where an empty list does not start. See [`host_authorization`](/docs/reference/middleware#host_authorization) |
+| `server.csp` | `Option<ContentSecurityPolicy>` | optional | No header without it. See [`content_security_policy`](/docs/reference/middleware#content_security_policy) for the directives |
+| `server.timeouts.headers` | `u64` (milliseconds) | optional, default `30000` | For the complete headers of a request, from the first byte or from the opening of the connection |
+| `server.timeouts.body` | `u64` (milliseconds) | optional, default `30000` | For the next piece of a request body. It starts again with every piece, so a slow upload that makes progress is not cut off. After it, reading the body fails in the handler |
+| `server.timeouts.idle` | `u64` (milliseconds) | optional, default `65000` | For the next request on a connection that is kept open. Set it higher than the idle time of a load balancer in front of the app, or the balancer sends requests on connections that are just closing |
+| `server.timeouts.write` | `u64` (milliseconds) | optional, default `60000` | For the client to take more of a response. It starts again whenever the client takes some |
+| `server.max_connections` | `Option<usize>` | optional, default no limit | The most connections open at once, websockets included. One more waits, unanswered, until another closes. Without it (or with `0`) the operating system's limit on open files is the only one |
+| `server.max_page_size` | `u64` | optional, default `100` | The largest `page_size` a request can ask for through `PaginationQuery`; `0` allows any. See [Paginate query results](/docs/how-to/paginate#the-largest-page) |
 | `server.middlewares` | `middleware::Config` | optional — `#[serde(default)]` | `server.rs:44`. Struct is owned by the middleware area; see the middleware catalog reference for every middleware's keys |
 | `server.middlewares.respond_to` | `Option<respond_to::Config>` | optional, disabled by default | `enable`, `extension` (default `false`), `prefix`, `sign_in_path`. Serves routes as JSON at `<path>.json` and under `prefix`; see [Respond in multiple formats](/docs/how-to/respond-formats) |
 
-Forgery protection is one of those middlewares, off by default:
+The timeouts are about waiting for the client. They do not limit how long the app takes to answer (that is the [`timeout_request`](/docs/reference/middleware#7-timeout_request) middleware), so a stream or server-sent events may be quiet for as long as they like, and a websocket has no limit once it is open. They, and `max_connections`, belong to the default `Hooks::serve`; an app that overrides it has its own.
+
+A request can have 100 headers, and gets `431` with more. A body can have 2 MB unless [`limit_payload`](/docs/reference/middleware#1-limit_payload) says otherwise.
+
+HTTP/2 is off by default, as it is in axum. Turn on Loco's `http2` feature if a proxy in front of the app speaks unencrypted HTTP/2 to it.
+
+Forgery protection is one of those middlewares, on by default in an app with `auth.session`:
 
 ```yaml
 server:
   middlewares:
     forgery_protection:
-      enable: true       # optional, default false
-      mode: header       # header (default) | token (needs `auth_session`)
+      enable: true       # optional, default true
+      mode: header       # header (default) | token (needs the `auth` feature)
       exempt: []         # path prefixes never checked
       trusted_origins: [] # extra origins allowed to post
 ```
 
 See the middleware catalog (`forgery_protection`) for the token-mode keys.
 
-`Server::full_url() -> String` returns `"{host}:{port}"` (`server.rs:52-55`).
+`Server::full_url() -> String` returns `server.host`, the app's public URL, as written (without a trailing slash). Only a plain-HTTP loopback host that names no port (`http://localhost`) gets `:{port}` added.
+
+## `shutdown_timeout`
+
+```yaml
+shutdown_timeout: 25000   # optional, milliseconds, default 25000
+```
+
+One limit for the whole process, counted from the shutdown signal (`SIGTERM` or Ctrl+C):
+
+- The server takes no new connections. Connections with no request in progress, or with half a request, are closed.
+- Requests and background jobs in progress go on, both at the same time, until they finish or the limit passes.
+- What is left at the limit is cut off. Each request is logged as a warning with its method and path. Jobs go back to the queue, which can take a few seconds more.
+- The exit status is 0 in both cases.
+
+Keep it about 5 seconds below the time your platform waits before it kills the process. Kubernetes waits 30 seconds. `docker stop` waits 10, so with Docker raise that time or lower this setting, see [stopping a worker](/docs/how-to/choose-queue-backend#stopping-a-worker). `0` cuts everything off at once, and so does a second signal.
 
 ## `workers`
 
@@ -197,7 +242,7 @@ workers:
 
 ## `database`
 
-`struct Database` — `src/config/database.rs:22-84`. Only present/required when the `with-db` feature is enabled.
+`struct Database` — `src/config/database.rs:22-84`. Only present and required with a database feature (`sqlite` or `postgres`).
 
 ```yaml
 database:
@@ -205,12 +250,12 @@ database:
   enable_logging: true       # required — SQLx statement logging
   min_connections: 1         # required
   max_connections: 1         # required
-  connect_timeout: 500       # required, milliseconds
-  idle_timeout: 500          # required, milliseconds
-  acquire_timeout: 500       # optional, milliseconds
+  connect_timeout: 5000      # required, milliseconds
+  idle_timeout: 300000          # required, milliseconds
+  acquire_timeout: 5000      # optional, milliseconds; used in place of connect_timeout
   auto_migrate: true         # optional, default false
-  dangerously_truncate: false# optional, default false
-  dangerously_recreate: false# optional, default false
+  dangerously_truncate: false # optional, default false
+  dangerously_recreate: false # optional, default false
   run_on_start: <sql/pragma> # optional
   sqlite:                    # optional, SQLite only
     pragmas:
@@ -223,7 +268,7 @@ database:
 | `database.enable_logging` | `bool` | required | `database.rs:31` — enables SQLx statement logging |
 | `database.min_connections` | `u32` | required | `database.rs:34` |
 | `database.max_connections` | `u32` | required | `database.rs:37` |
-| `database.connect_timeout` | `u64` (ms) | required | `database.rs:40` |
+| `database.connect_timeout` | `u64` (ms) | required | `database.rs:40`. How long a request waits for a connection; new apps use `5000`, the five seconds of Rails' `checkout_timeout`. A server that refuses the connection, or whose host name is not found, fails the request and the `/_readiness` check at once; one that is starting up, has no connection left or cuts the login is tried again for this long. At start the app also waits for a server that is not there yet, for this long and at least five seconds. When it runs out the error says why: every connection was in use, or the server could not be reached, with its host, port and database name |
 | `database.idle_timeout` | `u64` (ms) | required | `database.rs:43` |
 | `database.acquire_timeout` | `Option<u64>` (ms) | optional | `database.rs:46` |
 | `database.auto_migrate` | `bool` | optional — `#[serde(default)]` | `database.rs:51-52`. Runs pending migrations on boot; recommended for development, discouraged in production |
@@ -232,7 +277,7 @@ database:
 | `database.run_on_start` | `Option<String>` | optional | `database.rs`. Arbitrary SQL statements executed once, on one connection, after the pool is up. Not a way to set per-connection SQLite PRAGMAs; use `database.sqlite.pragmas` |
 | `database.sqlite.pragmas` | `Map<String, String>` | optional, default empty | SQLite only. Merged over Loco's defaults and applied to **every** connection of the pool: `journal_mode=WAL` (not for `:memory:`), `synchronous=NORMAL`, `busy_timeout=5000`, `foreign_keys=ON`, `journal_size_limit=67108864`, `mmap_size=134217728`, `cache_size=2000`. Names must be plain identifiers. See [Run SQLite in production](/docs/how-to/run-sqlite-in-production) |
 
-Note: the `db_min_conn()=1` / `db_max_conn()=20` / `db_connect_timeout()=500` / `db_idle_timeout()=500` helper functions in `database.rs:86-100` are **not** defaults for `Database` itself (whose numeric fields have no `#[serde(default)]` and are required) — they are reused as the `#[serde(default = ...)]` values for the Postgres/Sqlite [`queue`](#queue) configs below.
+Note: the `db_min_conn()=1` / `db_max_conn()=20` / `db_connect_timeout()=5000` / `db_idle_timeout()=300000` helper functions in `database.rs:86-100` are **not** defaults for `Database` itself (whose numeric fields have no `#[serde(default)]` and are required) — they are reused as the `#[serde(default = ...)]` values for the Postgres/Sqlite [`queue`](#queue) configs below.
 
 ## `logger`
 
@@ -245,6 +290,7 @@ logger:
   level: debug            # required — off|trace|debug|info|warn|error
   format: compact         # required — compact|pretty|json
   override_filter: <str>  # optional — EnvFilter directive string
+  filter_parameters: [passw, token] # optional — see below
   file_appender:          # optional
     enable: true           # required within block
     non_blocking: false    # optional, default false, within block
@@ -260,10 +306,11 @@ logger:
 | Key | Type | Required? | Notes |
 |---|---|---|---|
 | `logger.enable` | `bool` | required | `logger.rs:24` |
-| `logger.pretty_backtrace` | `bool` | optional — `#[serde(default)]` | `logger.rs:28-29`. When `true`, forces nicely-formatted backtraces (development-friendly); turn off in performance-sensitive production deployments |
+| `logger.pretty_backtrace` | `bool` | optional — `#[serde(default)]` | `logger.rs:28-29`. When `true`, captures backtraces of errors and panics as `RUST_BACKTRACE=1` does, without setting the variable (development-friendly); turn off in performance-sensitive production deployments |
 | `logger.level` | `logger::LogLevel` | required | `logger.rs:34`. Variants: `off`, `trace`, `debug`, `info` (enum's own `#[default]`, but the field itself has no `#[serde(default)]` so it must be present in YAML), `warn`, `error` (`src/logger.rs:15-36`) |
 | `logger.format` | `logger::Format` | required | `logger.rs:39`. Variants: `compact` (`#[default]`), `pretty`, `json` (`src/logger.rs:39-48`) |
 | `logger.override_filter` | `Option<String>` | optional | `logger.rs:45`. A `tracing-subscriber` `EnvFilter` directive string |
+| `logger.filter_parameters` | `Option<Vec<String>>` | optional | A value whose name contains one of these parts is logged as `[FILTERED]`. Replaces the default: `passw`, `email`, `secret`, `token`, `_key`, `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv`, `cvc`, `card_number`. `#[encrypts]` column names are added. Also applies to panic text, database errors and `cargo loco jobs`. See [Configure logging](/docs/how-to/configure-logging#5-filter-secrets-out-of-the-log) |
 | `logger.file_appender` | `Option<LoggerFileAppender>` | optional | `logger.rs:48` |
 | `logger.file_appender.enable` | `bool` | required within block | `logger.rs:54` |
 | `logger.file_appender.non_blocking` | `bool` | optional — `#[serde(default)]` | `logger.rs:57-58` |
@@ -288,7 +335,9 @@ mailer:
     host: localhost    # required
     port: 1025         # required
     secure: false      # required — legacy shorthand, see below
+```
 
+```yaml
 # production: implicit TLS on port 465 (SMTPS)
 mailer:
   smtp:
@@ -330,6 +379,10 @@ queue:
   dangerously_flush: false              # optional, default false
   queues: [high, low]                   # optional — priority order, first = most important
   num_workers: 2                        # optional, default 2
+  # process:                            # optional — workers that die or stop
+  #   heartbeat_interval_seconds: 60    # optional, default 60
+  #   alive_threshold_seconds: 300      # optional, default 300 — silent for longer counts as dead
+  #   max_recoveries: 3                 # optional, default 3 — then the job is failed
   # reaper:                             # optional, disabled by default (opt-in)
   #   age_minutes: 10                   # requeue jobs stuck in `processing` for longer than this
   #   interval_seconds: 60              # optional, default 60 — how often to sweep
@@ -342,10 +395,15 @@ queue:
   enable_logging: false                 # optional, default false
   max_connections: 20                   # optional, default 20
   min_connections: 1                    # optional, default 1
-  connect_timeout: 500                  # optional, default 500 (ms)
-  idle_timeout: 500                     # optional, default 500 (ms)
+  connect_timeout: 5000                 # optional, default 5000 (ms)
+  idle_timeout: 300000                     # optional, default 300000 (ms)
   poll_interval_sec: 1                  # optional, default 1
+  enable_listen_notify: true            # optional, default true — hear of jobs from other processes at once
   num_workers: 2                        # optional, default 2
+  # process:                            # optional — workers that die or stop
+  #   heartbeat_interval_seconds: 60    # optional, default 60
+  #   alive_threshold_seconds: 300      # optional, default 300 — silent for longer counts as dead
+  #   max_recoveries: 3                 # optional, default 3 — then the job is failed
   # reaper:                             # optional, disabled by default (opt-in)
   #   age_minutes: 10                   # requeue jobs stuck in `processing` for longer than this
   #   interval_seconds: 60              # optional, default 60 — how often to sweep
@@ -360,7 +418,7 @@ queue:
   kind: Sqlite
   uri: sqlite://...
   poll_interval_sec: 1                  # optional, default 1 (own default fn)
-  # ...remaining keys identical to Postgres, including the optional `reaper` and `retention`
+  # ...remaining keys identical to Postgres except `enable_listen_notify`, including the optional `process`, `reaper` and `retention`
 ```
 
 | Key | Type | Required? | Notes |
@@ -371,6 +429,7 @@ queue:
 | `queue.dangerously_flush` | `bool` | optional — `#[serde(default)]` | `queue.rs:20` |
 | `queue.queues` | `Option<Vec<String>>` | optional | `queue.rs:24`. Declares named priority queues; first entry is most important |
 | `queue.num_workers` | `u32` | optional, default `2` (`num_workers()`) | `queue.rs:26-27` |
+| `queue.process` | `WorkerProcessConfig` | optional | See below |
 | `queue.reaper` | `Option<ReaperConfig>` | optional, default `None` (disabled) | `queue.rs:29-31`. See below |
 | **Postgres** (`PostgresQueueConfig`, `queue.rs:30-57`) | | | |
 | `queue.uri` | `String` | required | `queue.rs:32` |
@@ -378,16 +437,22 @@ queue:
 | `queue.enable_logging` | `bool` | optional, default `false` | `queue.rs:37-38` |
 | `queue.max_connections` | `u32` | optional, default `20` (`db_max_conn()`) | `queue.rs:40-41` |
 | `queue.min_connections` | `u32` | optional, default `1` (`db_min_conn()`) | `queue.rs:43-44` |
-| `queue.connect_timeout` | `u64` (ms) | optional, default `500` (`db_connect_timeout()`) | `queue.rs:46-47` |
-| `queue.idle_timeout` | `u64` (ms) | optional, default `500` (`db_idle_timeout()`) | `queue.rs:49-50` |
+| `queue.connect_timeout` | `u64` (ms) | optional, default `5000` (`db_connect_timeout()`) | `queue.rs:46-47` |
+| `queue.idle_timeout` | `u64` (ms) | optional, default `300000` (`db_idle_timeout()`) | `queue.rs:49-50` |
 | `queue.poll_interval_sec` | `u32` | optional, default `1` (`pgq_poll_interval()`) | `queue.rs:52-53` |
+| `queue.enable_listen_notify` | `bool` | optional, default `true` | Postgres only. Workers hear of jobs queued by other processes through `LISTEN`/`NOTIFY`, for one more connection per worker process. See [the Postgres queue](/docs/how-to/choose-queue-backend#postgres) |
 | `queue.num_workers` | `u32` | optional, default `2` | `queue.rs:55-56` |
+| `queue.process` | `WorkerProcessConfig` | optional | See below |
 | `queue.reaper` | `Option<ReaperConfig>` | optional, default `None` (disabled) | `queue.rs:57-59`. See below |
 | `queue.retention` | `Option<RetentionConfig>` | optional, default `None` (disabled) | Postgres and Sqlite only. See below |
 | **Sqlite** (`SqliteQueueConfig`, `queue.rs:59-86`) | | | |
 | `queue.pragmas` | `Map<String, String>` | optional, default empty | SQLite PRAGMAs merged over the same defaults as `database.sqlite.pragmas`, on every connection of the queue's own pool |
-| — | otherwise identical fields to Postgres, including `queue.reaper` and `queue.retention` | | `poll_interval_sec` defaults via its own `sqlt_poll_interval()=1` (`queue.rs:81-82,92-94`); all other defaults are shared with Postgres via the same `db_*` helper functions |
-| **`ReaperConfig`** (`queue.rs`, all three backends) | | | Opt-in visibility-timeout reaper: when set, the queue provider spawns a background task that periodically requeues jobs stuck in `processing` (e.g. after a worker crash), reusing the same logic as `cargo loco jobs requeue`. Leaving it unset keeps the previous behavior — no automatic requeue. |
+| — | otherwise identical fields to Postgres except `enable_listen_notify`, including `queue.process`, `queue.reaper` and `queue.retention` | | `poll_interval_sec` defaults via its own `sqlt_poll_interval()=1` (`queue.rs:81-82,92-94`); all other defaults are shared with Postgres via the same `db_*` helper functions |
+| **`WorkerProcessConfig`** (`queue.rs`, all three backends) | | | Heartbeats of the worker processes and recovery of the jobs of a dead one. Always on. See [when a worker dies](/docs/how-to/choose-queue-backend#when-a-worker-dies) |
+| `queue.process.heartbeat_interval_seconds` | `u64` | optional, default `60` | Seconds between two heartbeats of a worker process. Each one also looks for dead processes |
+| `queue.process.alive_threshold_seconds` | `u64` | optional, default `300` | A process silent for longer counts as dead, and its jobs go back to the queue. Must be more than the interval, or the app does not start |
+| `queue.process.max_recoveries` | `u32` | optional, default `3` | How often in a row a job is taken back from a dead worker before it is marked `failed` |
+| **`ReaperConfig`** (`queue.rs`, all three backends) | | | Opt-in visibility-timeout reaper: when set, the queue provider spawns a background task that periodically requeues jobs that have been `processing` for longer than an age you give. Jobs of a dead worker are recovered without it, see `queue.process`. |
 | `queue.reaper.age_minutes` | `i64` | required (only if `reaper` is set) | Requeue jobs that have been `processing` for longer than this many minutes |
 | `queue.reaper.interval_seconds` | `u64` | optional, default `60` (`default_reaper_interval_seconds()`) | How often the reaper sweeps for stale jobs |
 | **`RetentionConfig`** (`queue.rs`, Postgres and Sqlite) | | | Opt-in: when set, a background task deletes finished jobs older than the age set for their status, in batches of 1000. Age counts from when the job finished (`updated_at`). `queued` and `processing` jobs are never deleted. Unset keeps every job, as before. |
@@ -402,12 +467,12 @@ queue:
 
 ```yaml
 cache:
-  kind: InMem              # requires the `cache_inmem` feature
+  kind: InMem              # always built
   max_capacity: 33554432   # optional, default 33554432 entries
 
 # --- or ---
 cache:
-  kind: Redis              # requires the `cache_redis` feature
+  kind: Redis              # requires the `redis` feature
   uri: redis://...         # required
   max_size: 100            # required — max pool connections
 
@@ -420,17 +485,17 @@ cache:
 | Key | Type | Required? | Notes |
 |---|---|---|---|
 | `cache.kind` | tag: `InMem` \| `Database` \| `Redis` \| `"Null"` | required if `cache` present | `cache.rs:6-16`. `Null` must be written quoted: unquoted, YAML resolves it to null and the tagged enum fails to deserialize |
-| **InMem** (`InMemCacheConfig`, `cache.rs:18-22`) — feature-gated on `cache_inmem` | | | |
-| `cache.max_capacity` | `u64` | optional, default `33554432` (`32 * 1024 * 1024`, `cache_in_mem_max_capacity()`). Counts entries; when full, the least recently used entry is evicted | `cache.rs:20-21,24-26` |
-| **Redis** (`RedisCacheConfig`, `cache.rs:28-33`) — feature-gated on `cache_redis` | | | |
+| **InMem** (`InMemCacheConfig`, `cache.rs:18-22`) — always built | | | |
+| `cache.max_capacity` | `u64` | optional, default `33554432` (`32 * 1024 * 1024`, `cache_in_mem_max_capacity()`). Counts entries; when full, the least recently used entry is evicted. From `16384` up, the cache is split by key into 16 parts that each hold and evict their share | `cache.rs:20-21,24-26` |
+| **Redis** (`RedisCacheConfig`, `cache.rs:28-33`) — feature-gated on `redis` | | | |
 | `cache.uri` | `String` | required | `cache.rs:30` |
 | `cache.max_size` | `u32` | required — max pool connections | `cache.rs:32` |
-| **Database** (`DatabaseCacheConfig`, `cache.rs`) — feature-gated on `with-db` | | | Entries live in the `loco_cache` table of the app database (Postgres or SQLite), created on first use |
+| **Database** (`DatabaseCacheConfig`, `cache.rs`) — needs `sqlite` or `postgres` | | | Entries live in the `loco_cache` table of the app database (Postgres or SQLite), created on first use |
 | `cache.sweep_every` | `u64` | optional, default `100` | Delete expired rows after this many writes. `0` turns the sweep off |
 | `cache.sweep_batch` | `u64` | optional, default `1000` | The most expired rows one sweep deletes |
 | **Null** | (no fields) | — | default no-op cache |
 
-If the corresponding feature (`cache_inmem` / `cache_redis`) is not compiled in, that `kind` value will fail to deserialize.
+Without the matching feature, the `Redis` and `Database` kinds fail to deserialize.
 
 ## `storage`
 
@@ -445,7 +510,7 @@ storage:
 
 # --- or ---
 storage:
-  kind: Aws                # requires the `storage_aws_s3` feature
+  kind: Aws                # requires the `storage-s3` feature
   bucket: my-app-uploads   # required
   region: us-east-1        # required
   endpoint: <%= get_env(name="S3_ENDPOINT", default="") %>              # optional
@@ -455,13 +520,13 @@ storage:
 
 # --- or ---
 storage:
-  kind: Gcp                 # requires the `storage_gcp` feature
+  kind: Gcp                 # requires the `storage-gcs` feature
   bucket: my-app-uploads    # required
   credential_path: /path/to/service-account.json  # required
 
 # --- or ---
 storage:
-  kind: Azure                # requires the `storage_azure` feature
+  kind: Azure                # requires the `storage-azure` feature
   container: my-container    # required
   account_name: my-account   # required
   access_key: <%= get_env(name="AZURE_STORAGE_KEY") %>  # required
@@ -478,24 +543,24 @@ storage:
 | `storage.kind` | tag: `Aws` \| `Gcp` \| `Azure` \| `Local` \| `"Null"` | required if `storage` present | `storage.rs:14-30`. `Null` must be written quoted: unquoted, YAML resolves it to null and the tagged enum fails to deserialize |
 | **Local** (`LocalStorageConfig`, `storage.rs:32-37`) | | | |
 | `storage.path` | `Option<String>` | optional | Root directory for stored files; defaults to the process working directory (`drivers::local::new()`) when omitted, otherwise `drivers::local::new_with_prefix(path)` |
-| **Aws** (`AwsStorageConfig`, `storage.rs:39-47`) — feature-gated on `storage_aws_s3` | | | |
+| **Aws** (`AwsStorageConfig`, `storage.rs:39-47`) — feature-gated on `storage-s3` | | | |
 | `storage.bucket` | `String` | required | |
 | `storage.region` | `String` | required | |
 | `storage.endpoint` | `Option<String>` | optional | S3-compatible endpoint override (e.g. MinIO) |
 | `storage.access_key_id` | `Option<String>` | optional | With `secret_access_key` present, selects the credentialed constructor; otherwise falls back to environment/instance-profile credentials |
 | `storage.secret_access_key` | `Option<String>` | optional | See above |
 | `storage.session_token` | `Option<String>` | optional | Only used when `access_key_id`/`secret_access_key` are also set |
-| **Gcp** (`GcpStorageConfig`, `storage.rs:49-53`) — feature-gated on `storage_gcp` | | | |
+| **Gcp** (`GcpStorageConfig`, `storage.rs:49-53`) — feature-gated on `storage-gcs` | | | |
 | `storage.bucket` | `String` | required | |
 | `storage.credential_path` | `String` | required | Path to a service-account JSON key file |
-| **Azure** (`AzureStorageConfig`, `storage.rs:55-61`) — feature-gated on `storage_azure` | | | |
+| **Azure** (`AzureStorageConfig`, `storage.rs:55-61`) — feature-gated on `storage-azure` | | | |
 | `storage.container` | `String` | required | |
 | `storage.account_name` | `String` | required | |
 | `storage.access_key` | `String` | required | |
 | `storage.endpoint` | `String` | required | |
 | **Null** | (no fields) | — | default no-op storage; every operation errors |
 
-If the corresponding feature (`storage_aws_s3` / `storage_gcp` / `storage_azure`) is not compiled in, that `kind` value will fail to deserialize.
+If the corresponding feature (`storage-s3` / `storage-gcs` / `storage-azure`) is not compiled in, that `kind` value will fail to deserialize.
 
 `Hooks::after_context` still runs after this config builds the default store (`boot::create_context`, `src/boot.rs`), and can freely replace `ctx.storage` — see [Configure file storage](/docs/how-to/configure-storage) for the multi-store/strategy case, which has no dedicated YAML key.
 
@@ -515,9 +580,9 @@ If the corresponding feature (`storage_aws_s3` / `storage_gcp` / `storage_azure`
 ```yaml
 webhooks:
   github:
-    secret: <%= get_env(name="GITHUB_WEBHOOK_SECRET", default="") %>
+    secret: <%= get_env(name="GITHUB_WEBHOOK_SECRET") %>
   stripe:
-    secret: <%= get_env(name="STRIPE_WEBHOOK_SECRET", default="") %>
+    secret: <%= get_env(name="STRIPE_WEBHOOK_SECRET") %>
     scheme: timestamped
 ```
 
@@ -536,9 +601,9 @@ webhooks:
 | `NODE_ENV` | Falls back to this if both above are unset | `src/environment.rs:24,36` |
 | `LOCO_CONFIG_FOLDER` | Overrides the `config/` folder Loco loads from | `src/env_vars.rs:16`, read in `Environment::load` (`src/environment.rs:59-64`) |
 | `LOCO_DATA` | Data folder path | `src/env_vars.rs:20` |
-| `LOCO_POSTGRES_DB_OPTIONS` | Extra Postgres connection options (only meaningful with `with-db`) | `src/env_vars.rs:8` |
+| `LOCO_POSTGRES_DB_OPTIONS` | Extra Postgres connection options (only used with the `postgres` feature) | `src/env_vars.rs:8` |
 | `SCHEDULER_CONFIG` | Path to the scheduler config file | `src/env_vars.rs:18` |
-| `RUST_BACKTRACE` | Effectively forced to `1` when `logger.pretty_backtrace: true` | logger init |
+| `RUST_BACKTRACE` | `1` captures backtraces of errors and panics. `logger.pretty_backtrace: true` does the same for Loco's own, and does not set the variable | Rust's standard library |
 | any name passed to `get_env(name=.., default=..)` in a config YAML file | Injected into the rendered YAML at load time by Loco's own `get_env` Tera function | `src/tera.rs:16-32` |
 
 Secrets (JWT `secret`, SMTP `password`, database `uri` credentials) are plain `String` fields with no dedicated vault type; the convention is to inject them via `<%= get_env(name="...") %>` at config-load time rather than hardcoding them in the YAML file.

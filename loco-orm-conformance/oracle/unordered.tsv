@@ -1,0 +1,6 @@
+# Tests whose recorded lists of Ruby methods or constants have no defined order: Ruby lists them by
+# symbol number, which moves with everything loaded before. diff_traces.rb compares their members.
+# test id	list
+test/cases/attribute_methods/read_test.rb::ActiveRecord::AttributeMethods::ReadTest#test_define_attribute_methods	`instance.methods`
+test/cases/relation/delegation_test.rb::ActiveRecord::QueryingMethodsDelegationTest#test_delegate_querying_methods	`QUERYING_METHODS`, one assertion for each
+test/cases/errors_test.rb::ErrorsTest#test_can_be_instantiated_with_no_args	the error classes below `ActiveRecord`

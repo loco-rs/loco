@@ -1,0 +1,8 @@
+error[E0599]: no method named `super_title` found for struct `Topic` in the current scope
+  --> tests/ui/attributes_attribute_methods__test_alias_attribute_with_an_overridden_original_method_does_not_use_the_overridden_original_method.rs:13:11
+   |
+ 7 | pub struct Topic {
+   | ---------------- method `super_title` not found for this struct
+...
+13 |     topic.super_title();
+   |           ^^^^^^^^^^^ method not found in `Topic`

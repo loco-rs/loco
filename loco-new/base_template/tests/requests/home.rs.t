@@ -1,16 +1,27 @@
-use loco_rs::testing::prelude::*;
 use {{settings.module_name}}::app::App;
-use serial_test::serial;
+
+use loco_rs::testing::prelude::*;
 
 #[tokio::test]
-#[serial]
-async fn can_get_home() {
+async fn can_get_home() -> Result<()> {
+    let app = boot_test::<App>().await?;
 
-    request::<App, _, _>(|request, _ctx| async move {
-        let res = request.get("/api").await;
+    let res = app.request.get("{% if settings.auth %}/{% else %}/api{% endif %}").await;
 
-        assert_eq!(res.status_code(), 200);
-        res.assert_json(&serde_json::json!({"app_name":"loco"}));
-    })
-    .await;
+    res.assert_status_ok();
+    res.assert_json(&serde_json::json!({
+        "app_name": "loco",
+        "support_email": "support@example.com"
+    }));
+    Ok(())
 }
+{%- if not settings.auth and not settings.asset %}
+
+#[tokio::test]
+async fn the_root_answers() -> Result<()> {
+    let app = boot_test::<App>().await?;
+
+    app.request.get("/").await.assert_status_ok();
+    Ok(())
+}
+{%- endif %}

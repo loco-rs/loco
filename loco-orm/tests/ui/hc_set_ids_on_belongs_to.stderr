@@ -1,0 +1,39 @@
+error[E0277]: the trait bound `for<'a> BelongsToOf<'a, post::author>: loco_orm::write::CollectionIds<post::author>` is not satisfied
+  --> tests/ui/hc_set_ids_on_belongs_to.rs:20:37
+   |
+20 |     let _ = Graph::of(post).set_ids(Post::author, [Id::<Author>::new(1)]);
+   |                             ------- ^^^^^^^^^^^^ the trait `for<'a> loco_orm::write::CollectionIds<post::author>` is not implemented for `BelongsToOf<'a, post::author>`
+   |                             |
+   |                             required by a bound introduced by this call
+   |
+help: the following other types implement trait `loco_orm::write::CollectionIds<R>`
+  --> src/write/assoc.rs
+   |
+   | / impl<R> CollectionIds<R> for HasManyOf<'_, R>
+   | | where
+   | |     R: Owns,
+   | |     R::Source: Keyed + Writable,
+   | |     R::Target: Keyed + Writable,
+   | |________________________________^ `HasManyOf<'_, R>`
+...
+   | / impl<R> CollectionIds<R> for ThroughManyOf<'_, R>
+   | | where
+   | |     R: ThroughJoin,
+   | |     R::Via: ThroughSource,
+   | |     R::Source: Keyed + Writable,
+   | |     R::Target: Keyed + Writable,
+   | |________________________________^ `ThroughManyOf<'_, R>`
+...
+   | / impl<R> CollectionIds<R> for HabtmOf<'_, R>
+   | | where
+   | |     R: crate::load::Habtm,
+   | |     R::Target: Keyed + Writable,
+   | |________________________________^ `HabtmOf<'_, R>`
+note: required by a bound in `Graph::<M, K>::set_ids`
+  --> src/write/graph.rs
+   |
+   |     pub fn set_ids<R, I>(self, _relation: R, ids: I) -> Graph<M, (SetIds<R>, K)>
+   |            ------- required by a bound in this associated function
+...
+   |         for<'a> R::Proxy<'a>: CollectionIds<R>,
+   |                               ^^^^^^^^^^^^^^^^ required by this bound in `Graph::<M, K>::set_ids`

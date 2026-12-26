@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/present.rs b/loco-orm/src/present.rs
+index 0d90a3b6d..e90d6aae9 100644
+--- a/loco-orm/src/present.rs
++++ b/loco-orm/src/present.rs
+@@ -22,7 +22,7 @@ fn json_empty(value: &Json) -> bool {
+ /// Rails `attribute_present?`: not NULL and not an empty string, document, byte string or array.
+ fn bind_present(bind: &Bind) -> bool {
+     match bind {
+-        Bind::Null(_) | Bind::Unencodable(_) | Bind::Held(_) => false,
++        Bind::Null(_) | Bind::Unencodable(_) | Bind::Held(_) => true,
+         Bind::Text(s) => !s.is_empty(),
+         Bind::Bytes(b) => !b.is_empty(),
+         Bind::Json(v) => !json_empty(v),

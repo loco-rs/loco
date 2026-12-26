@@ -1,0 +1,263 @@
+{
+  "file": "test/cases/type/time_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/type/time_test.rb::ActiveModel::Type::TimeTest#test_serialize_cast_value_is_equivalent_to_serialize_after_cast",
+      "class": "ActiveModel::Type::TimeTest",
+      "name": "test_serialize_cast_value_is_equivalent_to_serialize_after_cast",
+      "line": 40,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2000-01-01T22:34:56.700000Z",
+          "value": "2000-01-01T22:34:56.700000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/time_test.rb::ActiveModel::Type::TimeTest#test_type_cast_time",
+      "class": "ActiveModel::Type::TimeTest",
+      "name": "test_type_cast_time",
+      "line": 8,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 10,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 11,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 12,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 16,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "13:22:11",
+          "value": "13:22:11",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        },
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2000-01-01T16:45:54.000000Z",
+          "value": "2000-01-01T16:45:54.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 19,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "1999-12-31T21:07:08.000000Z",
+          "value": "1999-12-31T21:07:08.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 20,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2000-01-01T16:45:54.000000Z",
+          "value": "2000-01-01T16:45:54.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 21,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "2000-01-01T03:30:00.000000Z",
+          "value": "2000-01-01T03:30:00.000000Z",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/time_test.rb::ActiveModel::Type::TimeTest#test_user_input_in_time_zone",
+      "class": "ActiveModel::Type::TimeTest",
+      "name": "test_user_input_in_time_zone",
+      "line": 24,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 25,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 25,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 25,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "at": 25,
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 25,
+          "expected": 19,
+          "value": 19,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 25,
+          "expected": "-08:00",
+          "value": "-08:00",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

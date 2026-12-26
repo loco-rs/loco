@@ -5,34 +5,32 @@
 use loco_rs::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::models::_entities::users;
+use crate::models::user::User;
 
 /// The public projection of a user.
 ///
-/// The `users` entity carries `password` (a hash) and `api_key`. Serialising
-/// the entity directly would put both on the wire — and would compile, lint,
-/// and test clean. Only these three fields are ever public.
+/// The `User` model carries `password_digest`, so it never goes on the wire
+/// itself. Only these three fields are public.
 #[derive(Debug, Deserialize, Serialize)]
 pub struct UserSummary {
-    pub pid: String,
-    pub name: String,
+    pub id: i64,
+    pub name: Option<String>,
     pub email: String,
 }
 
-impl From<&users::Model> for UserSummary {
-    fn from(user: &users::Model) -> Self {
+impl UserSummary {
+    #[must_use]
+    pub fn new(user: &User) -> Self {
         Self {
-            pid: user.pid.to_string(),
+            id: user.id.into_inner(),
             name: user.name.clone(),
             email: user.email.clone(),
         }
     }
-}
 
-impl UserSummary {
     /// Wraps a page of users in the framework's pager envelope.
     #[must_use]
-    pub fn page(users: &[users::Model], meta: PagerMeta) -> Pager<Vec<Self>> {
-        Pager::new(users.iter().map(Self::from).collect(), meta)
+    pub fn page(page: orm::Page<User>) -> Pager<Vec<Self>> {
+        Pager::from(page.map(|user| Self::new(&user)))
     }
 }

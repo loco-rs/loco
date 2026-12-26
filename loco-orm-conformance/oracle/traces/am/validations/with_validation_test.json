@@ -1,0 +1,939 @@
+{
+  "file": "test/cases/validations/with_validation_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/validations/with_validation_test.rb::ValidatesWithTest#test_each_validator_checks_validity",
+      "class": "ValidatesWithTest",
+      "name": "test_each_validator_checks_validity",
+      "line": 126,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 127,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "RuntimeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "RuntimeError",
+            "message": "boom!"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/with_validation_test.rb::ValidatesWithTest#test_each_validator_expects_attributes_to_be_given",
+      "class": "ValidatesWithTest",
+      "name": "test_each_validator_expects_attributes_to_be_given",
+      "line": 132,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 133,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": ":attributes cannot be blank"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/with_validation_test.rb::ValidatesWithTest#test_each_validator_skip_blank_values_if_:allow_blank_is_set_to_true",
+      "class": "ValidatesWithTest",
+      "name": "test_each_validator_skip_blank_values_if_:allow_blank_is_set_to_true",
+      "line": 146,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 149,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 150,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 151,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/with_validation_test.rb::ValidatesWithTest#test_each_validator_skip_nil_values_if_:allow_nil_is_set_to_true",
+      "class": "ValidatesWithTest",
+      "name": "test_each_validator_skip_nil_values_if_:allow_nil_is_set_to_true",
+      "line": 138,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 141,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "content",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "Value is ",
+                  "full_message": "Content Value is "
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 142,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 143,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "Value is "
+          ],
+          "value": [
+            "Value is "
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/with_validation_test.rb::ValidatesWithTest#test_instance_validates_with_method_preserves_validator_options",
+      "class": "ValidatesWithTest",
+      "name": "test_instance_validates_with_method_preserves_validator_options",
+      "line": 112,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 115,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": [
+            "Validation error from validator"
+          ],
+          "expected": "Validation error from validator",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": [
+                "Validation error from validator"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/with_validation_test.rb::ValidatesWithTest#test_optionally_pass_in_the_attribute_being_validated_when_validating_with_an_instance_method",
+      "class": "ValidatesWithTest",
+      "name": "test_optionally_pass_in_the_attribute_being_validated_when_validating_with_an_instance_method",
+      "line": 166,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 170,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "content",
+                  "type": "is missing",
+                  "message": "is missing",
+                  "full_message": "Content is missing"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 171,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 172,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is missing"
+          ],
+          "value": [
+            "is missing"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/with_validation_test.rb::ValidatesWithTest#test_passes_all_configuration_options_to_the_validator_class",
+      "class": "ValidatesWithTest",
+      "name": "test_passes_all_configuration_options_to_the_validator_class",
+      "line": 80,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 88,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/with_validation_test.rb::ValidatesWithTest#test_validates_with_can_validate_with_an_instance_method",
+      "class": "ValidatesWithTest",
+      "name": "test_validates_with_can_validate_with_an_instance_method",
+      "line": 154,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 158,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 159,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 162,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": "is missing",
+                  "message": "is missing",
+                  "full_message": "Title is missing"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 163,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is missing"
+          ],
+          "value": [
+            "is missing"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/with_validation_test.rb::ValidatesWithTest#test_validates_with_each_validator",
+      "class": "ValidatesWithTest",
+      "name": "test_validates_with_each_validator",
+      "line": 118,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 121,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "Value is Title",
+                  "full_message": "Title Value is Title"
+                },
+                {
+                  "attribute": "content",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "Value is Content",
+                  "full_message": "Content Value is Content"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 122,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "Value is Title"
+          ],
+          "value": [
+            "Value is Title"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 123,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "Value is Content"
+          ],
+          "value": [
+            "Value is Content"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/with_validation_test.rb::ValidatesWithTest#test_validates_with_preserves_standard_options",
+      "class": "ValidatesWithTest",
+      "name": "test_validates_with_preserves_standard_options",
+      "line": 99,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 102,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "base",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "Validation error from validator",
+                  "full_message": "Validation error from validator"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 103,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/with_validation_test.rb::ValidatesWithTest#test_validates_with_preserves_validator_options",
+      "class": "ValidatesWithTest",
+      "name": "test_validates_with_preserves_validator_options",
+      "line": 106,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 109,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "base",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "Validation error from validator",
+                  "full_message": "Validation error from validator"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/with_validation_test.rb::ValidatesWithTest#test_validates_with_with_options",
+      "class": "ValidatesWithTest",
+      "name": "test_validates_with_with_options",
+      "line": 92,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 95,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "base",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "Validation error from validator",
+                  "full_message": "Validation error from validator"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 96,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": [
+            "Validation error from validator"
+          ],
+          "expected": "Validation error from validator",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": [
+                "Validation error from validator"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/with_validation_test.rb::ValidatesWithTest#test_validation_with_class_that_adds_errors",
+      "class": "ValidatesWithTest",
+      "name": "test_validation_with_class_that_adds_errors",
+      "line": 59,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "base",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "Validation error from validator",
+                  "full_message": "Validation error from validator"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 63,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": [
+            "Validation error from validator"
+          ],
+          "expected": "Validation error from validator",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": [
+                "Validation error from validator"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/with_validation_test.rb::ValidatesWithTest#test_with_a_class_that_returns_valid",
+      "class": "ValidatesWithTest",
+      "name": "test_with_a_class_that_returns_valid",
+      "line": 66,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 69,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/with_validation_test.rb::ValidatesWithTest#test_with_multiple_classes",
+      "class": "ValidatesWithTest",
+      "name": "test_with_multiple_classes",
+      "line": 72,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 75,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "base",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "Validation error from validator",
+                  "full_message": "Validation error from validator"
+                },
+                {
+                  "attribute": "base",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "Validation error from other validator",
+                  "full_message": "Validation error from other validator"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 76,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": [
+            "Validation error from validator",
+            "Validation error from other validator"
+          ],
+          "expected": "Validation error from validator",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": [
+                "Validation error from validator",
+                "Validation error from other validator"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": [
+            "Validation error from validator",
+            "Validation error from other validator"
+          ],
+          "expected": "Validation error from other validator",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": [
+                "Validation error from validator",
+                "Validation error from other validator"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

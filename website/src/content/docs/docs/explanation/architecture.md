@@ -27,16 +27,16 @@ db::converge + bgworker::converge  (migrations / queue setup, if applicable)
 run_app::<App>(mode, ctx)          → BootResult
    │   ├─ Hooks::before_run(&ctx)
    │   ├─ Hooks::initializers(&ctx) → before_run() on each Initializer
-   │   ├─ Hooks::routes(&ctx)       → AppRoutes
+   │   ├─ Hooks::routes(&mut routes) draws the app's routes into a RouteSet
    │   ├─ Hooks::before_routes / after_routes(router, &ctx)
-   │   ├─ Hooks::middlewares(&ctx)  → Vec<Box<dyn MiddlewareLayer>>
+   │   ├─ Hooks::middleware(&mut stack) edits the default middleware stack
    │   └─ after_routes() on each Initializer
    ▼
 start::<App>(boot, server_config)  → binds the socket, spawns the scheduler if requested,
                                       calls Hooks::serve(...), prints the banner
 ```
 
-Each `Hooks` method in that chain has a sensible default (see the reference for the exact signatures and defaults) — a minimal `App` only needs to implement `app_name`, `boot`, `routes`, `connect_workers`, `register_tasks`, and (with a database) `truncate`/`seed`. Everything else — logging setup, config loading, the middleware stack, initializer wiring — is a provided method you override only when you need to change it.
+Each `Hooks` method in that chain has a sensible default (see the reference for the exact signatures and defaults) — a minimal `App` only needs to implement `app_name`, `routes`, and (with a database) `migrations`. Everything else — logging setup, config loading, the middleware stack, initializer wiring — is a provided method you override only when you need to change it.
 
 ### `StartMode`: what actually runs in this process
 
@@ -55,11 +55,11 @@ Each `Hooks` method in that chain has a sensible default (see the reference for 
 
 ### `AppContext` is assembled once, here
 
-`create_context` is the one place `AppContext`'s eight fields (`environment`, `db`, `queue_provider`, `config`, `mailer`, `storage`, `cache`, `shared_store`) get their real values, before `Hooks::after_context` gets a final chance to post-process the struct (e.g. to stash a custom service into `shared_store`). Everything downstream — routing, middleware, handlers, background workers, tasks, the scheduler — receives the *same* `AppContext` value (it's cheaply `Clone`), which is why it's the natural place to reach for shared state. See [AppContext and dependency injection](/docs/explanation/appcontext-and-di) for the full story on that struct and its `shared_store` extensibility slot.
+`create_context` is the one place `AppContext`'s nine fields (`environment`, `db`, `queue_provider`, `config`, `mailer`, `storage`, `cache`, `shared_store`, `clock`) get their real values, before `Hooks::after_context` gets a final chance to post-process the struct (e.g. to stash a custom service into `shared_store`). Everything downstream — routing, middleware, handlers, background workers, tasks, the scheduler — receives the *same* `AppContext` value (it's cheaply `Clone`), which is why it's the natural place to reach for shared state. See [AppContext and dependency injection](/docs/explanation/appcontext-and-di) for the full story on that struct and its `shared_store` extensibility slot.
 
 ## Request handling: the onion
 
-Once boot finishes, `AppRoutes::to_router` has compiled your routes plus the middleware stack into one real `axum::Router<AppContext>`. A request's journey through it looks like this:
+Once boot finishes, boot has compiled your routes plus the middleware stack into one real `axum::Router<AppContext>`. A request's journey through it looks like this:
 
 ```text
    inbound request
@@ -93,18 +93,14 @@ Once boot finishes, `AppRoutes::to_router` has compiled your routes plus the mid
     response, unwinding back out the same layers
 ```
 
-### Why the order is LIFO
+### The order is outermost first
 
-`AppRoutes::to_router` builds this onion by calling `app.layer(...)` once per middleware, in the order `default_middleware_stack` lists them (`limit_payload` first, `powered_by` last). Axum's `Router::layer` wraps the *existing* router with each new layer as the new **outermost** layer. The consequence, stated directly in the framework's own source comment:
+The middleware stack is a list, outermost first, as `cargo loco middleware` prints it: `powered_by` at the top meets a request first, `limit_payload` at the bottom sits next to the routes. `request_id` is near the top because every request needs its ID as early as possible. (Axum's `Router::layer` makes each new layer the outermost one, so boot applies the list from the bottom up; you don't need to think about that when editing the stack.)
 
-> "the LAST middleware is the FIRST to meet the outside world (a user request starting), or 'LIFO' order" — `src/controller/app_routes.rs`
-
-So the coding/config order and the runtime order are opposites: routes are added first (they become the innermost core of the onion — the thing every layer eventually wraps), and the *last* middleware added (`powered_by`, at the bottom of the default list) is the *first* thing an inbound request actually passes through. `request_id` is deliberately near the end of the list (so it's near the *outside* at runtime) precisely because every request needs its ID assigned as early in its life as possible.
-
-This matters practically whenever you reach for `Routes::layer(...)` to attach a `tower::Layer` to one controller, or override `Hooks::middlewares` to reorder the default stack — get the direction backwards and a middleware that's supposed to run before authentication ends up running after it. The full ordered list, with each middleware's config key and default-enabled state, is in the [middleware catalog reference](/docs/reference/middleware); [Add middleware § 5](/docs/how-to/add-middleware#5-write-a-custom-middleware) shows how to hand-write a `tower::Layer` middleware of your own that participates in the same onion.
+This matters practically whenever you call `layer(...)` in a scope to attach a `tower::Layer` to one group of routes, or edit the default stack in `Hooks::middleware` — get the direction backwards and a middleware that's supposed to run before authentication ends up running after it. The full ordered list, with each middleware's config key and default-enabled state, is in the [middleware catalog reference](/docs/reference/middleware); [Add middleware § 5](/docs/how-to/add-middleware#5-write-a-custom-middleware) shows how to hand-write a `tower::Layer` middleware of your own that participates in the same onion.
 
 ## Where this leaves the handler
 
 By the time your handler runs, it's just a normal Axum handler function taking normal Axum extractors (`State<AppContext>`, `Json<T>`, `Path<T>`, and so on — nothing Loco-specific is required). The response side of the onion is symmetric: your `impl IntoResponse` (or Loco's `format::` helpers) produces a `Response`, which then unwinds back out through the same middleware stack in reverse, each layer getting a chance to post-process it (compression, headers, logging the outcome) before it leaves the process.
 
-For the mechanics of how routes get their axum `Router<AppContext>` shape (`AppRoutes`, `Routes`, prefixing, nesting) see [Add a controller](/docs/how-to/add-controller); for how this whole model maps onto plain Axum concepts you already know, see [Coming from Axum](/docs/explanation/coming-from-axum).
+For the mechanics of how routes get their axum `Router<AppContext>` shape (`RouteSet`, resources, namespaces, scopes) see [Add a controller](/docs/how-to/add-controller); for how this whole model maps onto plain Axum concepts you already know, see [Coming from Axum](/docs/explanation/coming-from-axum).

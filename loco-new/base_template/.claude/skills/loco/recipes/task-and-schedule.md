@@ -6,7 +6,7 @@ look interchangeable and are not. Loco copies Rails' answer exactly.
 | Loco | Rails ancestor | Triggered by | Use when |
 |---|---|---|---|
 | **`Task`** | `rake task` | a human at a CLI | one-off / operational work |
-| **`BackgroundWorker`** | Active Job | your code, mid-request | the request must return first |
+| **`Job`** | Active Job | your code, mid-request | the request must return first |
 | **Scheduler** | `whenever` / cron | the clock | recurring on a wall-clock schedule |
 
 **The scheduler does not contain work.** Its config holds a `run:` string that
@@ -27,9 +27,11 @@ cargo loco generate task cleanup_sessions
 ```rust
 use loco_rs::prelude::*;
 
+// The app's own model; the prelude's `Session` is the request session.
+use crate::models::session::Session;
+
 pub struct CleanupSessions;
 
-#[async_trait]
 impl Task for CleanupSessions {
     fn task(&self) -> TaskInfo {
         TaskInfo {
@@ -38,21 +40,25 @@ impl Task for CleanupSessions {
         }
     }
 
-    async fn run(&self, ctx: &AppContext, vars: &task::Vars) -> Result<()> {
+    async fn run(&self, _ctx: &AppContext, vars: &task::Vars) -> Result<()> {
         // Optional CLI arguments: `cargo loco task cleanup_sessions days:30`
-        let days: i64 = vars.cli_arg("days").unwrap_or("30").parse().unwrap_or(30);
+        let days: u16 = vars.cli_arg("days").unwrap_or("30").parse().unwrap_or(30);
 
-        let removed = sessions::Model::purge_older_than(&ctx.db, days).await?;
+        let removed = Session::purge_older_than(days).await?;
         tracing::info!(removed, days, "cleaned up sessions");
         Ok(())
     }
 }
 ```
 
-The generator registers it in `Hooks::register_tasks` in `src/app.rs`:
+`Session::purge_older_than` is in the `Session` model that `cargo loco generate
+authentication` writes. Nothing deletes old sessions until you schedule this,
+as in Rails.
+
+The generator registers it in `Hooks::tasks` in `src/app.rs`:
 
 ```rust
-fn register_tasks(tasks: &mut Tasks) {
+fn tasks(tasks: &mut Tasks) {
     tasks.register(tasks::cleanup_sessions::CleanupSessions);
 }
 ```
@@ -73,6 +79,10 @@ Anything after the task name is passed through, `key:value` or not:
 token verbatim as `&[String]` (feed it to `clap`, or use it as a file list).
 `key:value` tokens are *also* in `cli_arg`; a task picks one view and sticks
 to it.
+
+Before something that cannot be undone, `vars.confirm("Delete 3 posts?").await?`
+asks. `--yes` answers it, and without a terminal the task fails with exit
+status 3 instead of waiting.
 
 The task gets the full `AppContext`: `ctx.db`, `ctx.config`, `ctx.storage`,
 `ctx.mailer`, `ctx.cache`. It runs in its own process and exits.
@@ -99,6 +109,9 @@ A standalone file is also supported, but only when you point at it explicitly:
 cargo loco generate scheduler                    # writes config/scheduler.yaml
 cargo loco scheduler --config config/scheduler.yaml --list
 ```
+
+In production, starting a scheduler with `--config` needs `--write` and
+`LOCO_ACTOR`; a deployment names the file in `SCHEDULER_CONFIG` instead.
 
 Writing `config/scheduler.yaml` and running plain `cargo loco scheduler --list`
 gives `Scheduler(Empty)` — the file is never read. This is the most common
@@ -154,7 +167,7 @@ Inspect and run:
 
 ```sh
 cargo loco scheduler --list                  # show the parsed schedule
-cargo loco scheduler --name cleanup_sessions # run one job now
+cargo loco scheduler --name cleanup_sessions # schedule only this job; `cargo loco task` runs one now
 cargo loco scheduler --tag maintenance       # run only tagged jobs
 cargo loco scheduler                         # start the scheduler
 ```
@@ -166,9 +179,9 @@ job fires once per instance.
 
 ## Choosing, in one pass
 
-- The user is waiting on an HTTP response → **worker** (`perform_later`).
+- The user is waiting on an HTTP response → **job** (`perform_later`).
 - A human will run it by hand → **task**.
 - It must happen every night → **task** + a scheduler entry.
 - It must happen every night *and it is slow* → still a task + scheduler entry.
   The scheduler runs it in its own process; that is already out-of-band.
-- You are reaching for `tokio::spawn` → you want a **worker**.
+- You are reaching for `tokio::spawn` → you want a **job**.

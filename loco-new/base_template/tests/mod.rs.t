@@ -7,6 +7,5 @@ mod tasks;
 mod views;
 {%- endif %}
 {%- if settings.background %}
-mod workers;
+mod jobs;
 {%- endif %}
-

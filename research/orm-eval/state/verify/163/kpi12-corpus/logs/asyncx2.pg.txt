@@ -1,0 +1,7 @@
+ok   B01
+ok   B02
+ok   B03
+ok   B04
+ok   B05
+ok   B06
+asyncx2: 6 steps, 0 differences

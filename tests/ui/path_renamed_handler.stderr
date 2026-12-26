@@ -1,0 +1,5 @@
+error[E0425]: cannot find value `show` in module `posts`
+  --> tests/ui/path_renamed_handler.rs:15:25
+   |
+15 |     let _ = path(posts::show, 1);
+   |                         ^^^^ not found in `posts`

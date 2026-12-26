@@ -16,8 +16,8 @@ database:
   enable_logging: false
   min_connections: 1
   max_connections: 8
-  connect_timeout: 500
-  idle_timeout: 500
+  connect_timeout: 5000
+  idle_timeout: 300000
 
 queue:
   kind: Sqlite
@@ -37,7 +37,7 @@ Loco applies these PRAGMAs to every connection of the app database pool and of t
 |---|---|---|
 | `journal_mode` | `WAL` | Readers do not block the writer, and the writer does not block readers. Skipped for `:memory:` databases. |
 | `synchronous` | `NORMAL` | Safe with WAL: a power cut can lose the last commits but not corrupt the file. |
-| `busy_timeout` | `5000` | A writer that finds the lock taken waits up to 5 seconds instead of failing with `database is locked`. |
+| `busy_timeout` | `5000` | A writer that finds the lock taken waits up to 5 seconds instead of failing with `database is locked`. Writers of one process take turns in the order they came; the timeout is for each writer's whole wait. |
 | `foreign_keys` | `ON` | SQLite ignores foreign keys unless asked, per connection. |
 | `journal_size_limit` | `67108864` | Keeps the WAL file from staying huge after a big write. |
 | `mmap_size` | `134217728` | Memory-mapped reads. |
@@ -50,7 +50,7 @@ database:
   sqlite:
     pragmas:
       synchronous: FULL
-      cache_size: -20000 # a negative number is KiB
+      cache_size: "-20000" # a negative number is KiB
       temp_store: MEMORY
 
 queue:
@@ -60,16 +60,19 @@ queue:
     synchronous: FULL
 ```
 
+Loco also turns off SQLite's count of the memory it uses, before the first connection, as SQLite recommends: counting takes one lock for the whole process, and queries on several threads wait for it. `PRAGMA soft_heap_limit`, `PRAGMA hard_heap_limit` and `sqlite3_memory_used()` therefore have no effect. To limit SQLite's memory, set `cache_size`. The count stays on when other code opened a SQLite database before Loco did.
+
 `database.run_on_start` still works. It runs a SQL string once, after the pool is up, and so only on one connection. Use `sqlite.pragmas` for settings.
 
 ## 3. The single-writer caveat
 
-SQLite lets many connections read at once but only one write at a time, per file. With WAL and `busy_timeout`, writers queue up behind each other instead of failing, and that is fine for the traffic a single server handles. What goes wrong:
+SQLite lets many connections read at once but only one write at a time, per file. With WAL and `busy_timeout`, writers wait for each other instead of failing. Within one process they are served first come, first served, so no writer is passed over under load; between processes SQLite decides who is next. That is fine for the traffic a single server handles. What goes wrong:
 
 - **Long transactions.** A transaction that holds the write lock while it calls an HTTP API stalls every other writer. Keep write transactions short, and do slow work before you begin them.
 - **Big pools.** More connections do not mean more writes. `max_connections` of 5 to 10 is plenty.
 - **More than one machine.** The file lives on one disk. Do not put it on a network filesystem and do not run two app servers against it. If you need that, use Postgres.
 - **Multiple processes on one machine are fine**, for example a web process and a worker process that share the same file.
+- **Jobs and transactions.** With the queue in its own file, a job queued inside `transaction(..)` is stored just after the commit. Point `queue.uri` at the app's file to store both in one transaction, at the price of the worker's writes sharing its write lock. See [inside a transaction](/docs/how-to/add-worker#inside-a-transaction).
 
 ## 4. Back up with Litestream
 
@@ -130,7 +133,7 @@ The `path` entries in `litestream.yml` must be the paths the Litestream containe
 To ship one container instead, add Litestream to the runtime stage of the generated Dockerfile and let it start the app with `-exec`, so that the container stops when the app does:
 
 ```dockerfile
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 WORKDIR /usr/app
 COPY --from=litestream/litestream:latest /usr/local/bin/litestream /usr/local/bin/litestream
 COPY litestream.yml /etc/litestream.yml

@@ -1,13 +1,13 @@
 //! # Redis Cache Driver
 //!
 //! This module implements a cache driver using Redis.
-use std::time::Duration;
+use std::{sync::LazyLock, time::Duration};
 
 use async_trait::async_trait;
 use bb8::Pool;
 use bb8_redis::{
     bb8,
-    redis::{cmd, AsyncCommands},
+    redis::{aio::MultiplexedConnection, cmd, Cmd, FromRedisValue, RedisError, Script},
     RedisConnectionManager,
 };
 
@@ -28,10 +28,69 @@ pub async fn new(config: &RedisCacheConfig) -> CacheResult<crate::cache::Cache> 
     let manager = RedisConnectionManager::new(config.uri.clone())?;
     let pool = Pool::builder()
         .max_size(config.max_size)
+        // The driver finds out itself when a connection is dead: see `Redis::run`.
+        .test_on_check_out(false)
         .build(manager)
         .await?;
 
     Ok(crate::cache::Cache::new(Redis::from(pool)))
+}
+
+/// `INCRBY`, and a TTL only when this call created the key. Redis runs a
+/// script as one step, so no other command can land between the two.
+/// `KEYS[1]` the counter, `ARGV[1]` the delta, `ARGV[2]` the TTL in
+/// milliseconds or an empty string for none.
+const INCREMENT: &str = r"
+local created = redis.call('EXISTS', KEYS[1]) == 0
+local value = redis.call('INCRBY', KEYS[1], ARGV[1])
+if created and ARGV[2] ~= '' then
+  redis.call('PEXPIRE', KEYS[1], ARGV[2])
+end
+return value
+";
+
+/// Compare-and-delete: remove the lock only while it still holds our token.
+/// `KEYS[1]` the lock, `ARGV[1]` the token.
+const UNLOCK: &str = r"
+if redis.call('GET', KEYS[1]) == ARGV[1] then
+  return redis.call('DEL', KEYS[1])
+end
+return 0
+";
+
+/// Compare-and-expire: a new TTL only while the lock still holds our token.
+/// `KEYS[1]` the lock, `ARGV[1]` the token, `ARGV[2]` the TTL in
+/// milliseconds.
+const EXTEND: &str = r"
+if redis.call('GET', KEYS[1]) == ARGV[1] then
+  return redis.call('PEXPIRE', KEYS[1], ARGV[2])
+end
+return 0
+";
+
+// Built once: a `Script` hashes its source on construction, and the `EVALSHA`
+// it sends is the same for every call.
+static INCREMENT_SCRIPT: LazyLock<Script> = LazyLock::new(|| Script::new(INCREMENT));
+static UNLOCK_SCRIPT: LazyLock<Script> = LazyLock::new(|| Script::new(UNLOCK));
+static EXTEND_SCRIPT: LazyLock<Script> = LazyLock::new(|| Script::new(EXTEND));
+
+/// A TTL as the whole milliseconds `PX`/`PEXPIRE` take; at least 1, because
+/// Redis rejects 0.
+fn millis(ttl: Duration) -> u64 {
+    u64::try_from(ttl.as_millis()).unwrap_or(u64::MAX).max(1)
+}
+
+/// `INCRBY` on a value that is not an integer, or past the `i64` range.
+fn increment_error(key: &str, err: RedisError) -> CacheError {
+    let message = err.to_string();
+    if message.contains("not an integer")
+        || message.contains("would overflow")
+        || message.contains("WRONGTYPE")
+    {
+        CacheError::NotAnInteger(key.to_string())
+    } else {
+        CacheError::Redis(err)
+    }
 }
 
 /// Represents the Redis cache driver.
@@ -52,6 +111,56 @@ impl Redis {
     }
 }
 
+/// How long to go on trying to replace a dead connection, as long as the pool
+/// itself does.
+const RECONNECT_LIMIT: Duration = Duration::from_secs(30);
+
+type Connection<'a> = bb8::PooledConnection<'a, RedisConnectionManager>;
+
+impl Redis {
+    /// Runs a command that does no harm when it runs twice. The connection is not
+    /// tested first, which would be a second round trip for every call: when it
+    /// turns out to be dead, the command runs again on a new one.
+    async fn run<T: FromRedisValue>(&self, cmd: &Cmd) -> CacheResult<T> {
+        let mut conn = self.pool.get().await?;
+        match cmd.query_async(&mut *conn).await {
+            Err(err) if err.is_io_error() || err.is_unrecoverable_error() => {
+                *conn = self.reconnect().await?;
+                Ok(cmd.query_async(&mut *conn).await?)
+            }
+            result => Ok(result?),
+        }
+    }
+
+    /// A connection that has just answered, for a command that must not run twice.
+    async fn tested(&self) -> CacheResult<Connection<'_>> {
+        let mut conn = self.pool.get().await?;
+        if cmd("PING").query_async::<()>(&mut *conn).await.is_err() {
+            *conn = self.reconnect().await?;
+        }
+        Ok(conn)
+    }
+
+    /// A new connection to a server that answers, waiting for one that restarts.
+    async fn reconnect(&self) -> CacheResult<MultiplexedConnection> {
+        let start = tokio::time::Instant::now();
+        let mut pause = Duration::from_millis(10);
+        loop {
+            let attempt = async {
+                let mut conn = self.pool.dedicated_connection().await?;
+                cmd("PING").query_async::<()>(&mut conn).await?;
+                Ok::<_, RedisError>(conn)
+            };
+            match attempt.await {
+                Ok(conn) => return Ok(conn),
+                Err(err) if start.elapsed() + pause > RECONNECT_LIMIT => return Err(err.into()),
+                Err(_) => tokio::time::sleep(pause).await,
+            }
+            pause = (pause * 2).min(Duration::from_secs(1));
+        }
+    }
+}
+
 #[async_trait]
 impl CacheDriver for Redis {
     /// Sends a ping to Redis to check if it is reachable.
@@ -60,8 +169,7 @@ impl CacheDriver for Redis {
     ///
     /// Returns a `CacheError` if there is an error during the operation.
     async fn ping(&self) -> CacheResult<()> {
-        let mut conn = self.pool.get().await?;
-        match conn.ping::<Option<String>>().await? {
+        match self.run::<Option<String>>(&cmd("PING")).await? {
             Some(_) => Ok(()),
             None => Err(CacheError::Any("Redis ping failed".into())),
         }
@@ -73,8 +181,7 @@ impl CacheDriver for Redis {
     ///
     /// Returns a `CacheError` if there is an error during the operation.
     async fn contains_key(&self, key: &str) -> CacheResult<bool> {
-        let mut connection = self.pool.get().await?;
-        Ok(connection.exists(key).await?)
+        self.run(&Cmd::exists(key)).await
     }
 
     /// Retrieves a value from the cache based on the provided key.
@@ -83,9 +190,7 @@ impl CacheDriver for Redis {
     ///
     /// Returns a `CacheError` if there is an error during the operation.
     async fn get(&self, key: &str) -> CacheResult<Option<String>> {
-        let mut conn = self.pool.get().await?;
-        let result: Option<String> = conn.get(key).await?;
-        Ok(result)
+        self.run(&Cmd::get(key)).await
     }
 
     /// Inserts a key-value pair into the cache.
@@ -94,9 +199,7 @@ impl CacheDriver for Redis {
     ///
     /// Returns a `CacheError` if there is an error during the operation.
     async fn insert(&self, key: &str, value: &str) -> CacheResult<()> {
-        let mut conn = self.pool.get().await?;
-        conn.set::<_, _, ()>(key, value).await?;
-        Ok(())
+        self.run(&Cmd::set(key, value)).await
     }
 
     /// Inserts a key-value pair into the cache that expires after the specified
@@ -112,14 +215,8 @@ impl CacheDriver for Redis {
         value: &str,
         duration: Duration,
     ) -> CacheResult<()> {
-        let mut conn = self.pool.get().await?;
-        // Redis expects the expiry in seconds as a u64. `Duration::as_secs`
-        // truncates toward zero, so any sub-second TTL would round down to `0`,
-        // which Redis rejects (`SETEX 0` -> "invalid expire time"). Clamp to at
-        // least 1 second so short-lived entries are still cached.
-        conn.set_ex::<_, _, ()>(key, value, duration.as_secs().max(1))
-            .await?;
-        Ok(())
+        self.run(&Cmd::set_ex(key, value, duration.as_secs().max(1)))
+            .await
     }
 
     /// Removes a key-value pair from the cache.
@@ -128,9 +225,7 @@ impl CacheDriver for Redis {
     ///
     /// Returns a `CacheError` if there is an error during the operation.
     async fn remove(&self, key: &str) -> CacheResult<()> {
-        let mut conn = self.pool.get().await?;
-        conn.del::<_, ()>(key).await?;
-        Ok(())
+        self.run(&Cmd::del(key)).await
     }
 
     /// Clears all key-value pairs from the cache.
@@ -139,21 +234,84 @@ impl CacheDriver for Redis {
     ///
     /// Returns a `CacheError` if there is an error during the operation.
     async fn clear(&self) -> CacheResult<()> {
-        let mut conn = self.pool.get().await?;
-        cmd("FLUSHDB").query_async::<()>(&mut *conn).await?;
-        Ok(())
+        self.run(&cmd("FLUSHDB")).await
+    }
+
+    /// Atomic: one Lua script (`INCREMENT`), which Redis runs as a single
+    /// step. Expiry is kept by the Redis server, so it does not follow
+    /// `ctx.clock.travel`.
+    async fn increment(
+        &self,
+        key: &str,
+        delta: i64,
+        ttl_on_create: Option<Duration>,
+    ) -> CacheResult<i64> {
+        let mut conn = self.tested().await?;
+        let ttl = ttl_on_create.map_or_else(String::new, |ttl| millis(ttl).to_string());
+        INCREMENT_SCRIPT
+            .key(key)
+            .arg(delta)
+            .arg(ttl)
+            .invoke_async::<i64>(&mut *conn)
+            .await
+            .map_err(|err| increment_error(key, err))
+    }
+
+    /// Atomic on one Redis node: `SET key token NX PX ttl` sets the key only
+    /// if it is absent, with its expiry, in one command.
+    ///
+    /// This is not Redlock. With replication, a failover can promote a
+    /// replica that never saw the `SET`, and a second holder gets in. Use the
+    /// lock to avoid duplicate work, and keep a database constraint for
+    /// anything that must not happen twice.
+    async fn try_lock(&self, key: &str, token: &str, ttl: Duration) -> CacheResult<bool> {
+        let mut conn = self.tested().await?;
+        let set: Option<String> = cmd("SET")
+            .arg(key)
+            .arg(token)
+            .arg("NX")
+            .arg("PX")
+            .arg(millis(ttl))
+            .query_async(&mut *conn)
+            .await?;
+        Ok(set.is_some())
+    }
+
+    /// Atomic: the Lua script `EXTEND` compares the token and sets the new
+    /// expiry in one step.
+    async fn extend_lock(&self, key: &str, token: &str, ttl: Duration) -> CacheResult<bool> {
+        let mut conn = self.tested().await?;
+        let extended = EXTEND_SCRIPT
+            .key(key)
+            .arg(token)
+            .arg(millis(ttl))
+            .invoke_async::<i64>(&mut *conn)
+            .await?;
+        Ok(extended == 1)
+    }
+
+    /// Atomic: the Lua script `UNLOCK` compares the token and deletes in
+    /// one step, so a release that arrives after the TTL can never delete
+    /// the lock of whoever took over.
+    async fn unlock(&self, key: &str, token: &str) -> CacheResult<bool> {
+        let mut conn = self.tested().await?;
+        let deleted = UNLOCK_SCRIPT
+            .key(key)
+            .arg(token)
+            .invoke_async::<i64>(&mut *conn)
+            .await?;
+        Ok(deleted == 1)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::tests_cfg::redis::setup_redis_container;
+    use crate::tests_cfg::redis::{setup_redis_container, TestRedis};
     use std::time::Duration;
-    use testcontainers::{ContainerAsync, GenericImage};
 
     use super::*;
 
-    async fn setup_redis_driver() -> (Box<dyn CacheDriver>, ContainerAsync<GenericImage>) {
+    async fn setup_redis_driver() -> (Box<dyn CacheDriver>, TestRedis) {
         let (redis_url, container) = setup_redis_container().await;
 
         let redis_config = crate::config::RedisCacheConfig {
@@ -169,6 +327,65 @@ mod tests {
         let driver = cache.driver;
 
         (driver, container)
+    }
+
+    async fn direct(url: &str) -> MultiplexedConnection {
+        bb8_redis::redis::Client::open(url)
+            .unwrap()
+            .get_multiplexed_async_connection()
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn reading_and_writing_take_one_round_trip() {
+        let (url, _server) = setup_redis_container().await;
+        let config = RedisCacheConfig {
+            uri: url.clone(),
+            max_size: 1,
+        };
+        let cache = new(&config).await.unwrap().driver;
+        let mut admin = direct(&url).await;
+        cmd("CONFIG")
+            .arg("RESETSTAT")
+            .query_async::<()>(&mut admin)
+            .await
+            .unwrap();
+        for _ in 0..5 {
+            cache.insert("key", "value").await.unwrap();
+            assert_eq!(cache.get("key").await.unwrap().as_deref(), Some("value"));
+        }
+        let stats: String = cmd("INFO")
+            .arg("commandstats")
+            .query_async(&mut admin)
+            .await
+            .unwrap();
+        assert!(stats.contains("cmdstat_get:calls=5,"), "{stats}");
+        assert!(!stats.contains("cmdstat_ping"), "{stats}");
+    }
+
+    #[tokio::test]
+    async fn a_connection_the_server_closed_is_replaced() {
+        let (url, _server) = setup_redis_container().await;
+        let config = RedisCacheConfig {
+            uri: url.clone(),
+            max_size: 1,
+        };
+        let cache = new(&config).await.unwrap().driver;
+        let mut admin = direct(&url).await;
+        let mut hits = 0;
+        for i in 0..5 {
+            let value = i.to_string();
+            let mut close = cmd("CLIENT");
+            close.arg("KILL").arg("TYPE").arg("normal");
+            close.query_async::<()>(&mut admin).await.unwrap();
+            cache.insert("key", &value).await.unwrap();
+            close.query_async::<()>(&mut admin).await.unwrap();
+            assert_eq!(cache.get("key").await.unwrap(), Some(value));
+            close.query_async::<()>(&mut admin).await.unwrap();
+            hits += 1;
+            assert_eq!(cache.increment("hits", 1, None).await.unwrap(), hits);
+        }
     }
 
     #[tokio::test]
@@ -298,5 +515,21 @@ mod tests {
             .contains_key("expiring_key")
             .await
             .expect("Failed to check if key exists after expiry"));
+    }
+
+    mod contract {
+        use crate::cache::{drivers::contract, Cache};
+        use crate::tests_cfg::redis::{setup_redis_container, TestRedis};
+
+        async fn setup() -> (Cache, TestRedis) {
+            let (uri, container) = setup_redis_container().await;
+            let config = crate::config::RedisCacheConfig { uri, max_size: 10 };
+            let cache = super::super::new(&config)
+                .await
+                .expect("Failed to create Redis driver");
+            (cache, container)
+        }
+
+        contract::cache_contract!(setup());
     }
 }

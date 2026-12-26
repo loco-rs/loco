@@ -1,0 +1,13 @@
+error[E0308]: mismatched types
+ --> tests/ui/be_set_constraints_mode_text.rs:6:33
+  |
+6 |     let _ = set_constraints(db, "foo", &[]).await;
+  |             ---------------     ^^^^^ expected `ConstraintMode`, found `&str`
+  |             |
+  |             arguments to this function are incorrect
+  |
+note: function defined here
+ --> src/constraints.rs
+  |
+  | pub async fn set_constraints<E: Primary>(
+  |              ^^^^^^^^^^^^^^^

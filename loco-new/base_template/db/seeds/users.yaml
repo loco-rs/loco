@@ -1,0 +1,12 @@
+---
+# Everyone's password is `12341234`.
+- id: 1
+  email: user1@example.com
+  password_digest: "$2a$12$RGQsSZglckodZ4k.uc7CguGOX3WM.kPnpismgof/tda23tZE.lPke"
+  created_at: "2023-11-12T12:34:56.789Z"
+  updated_at: "2023-11-12T12:34:56.789Z"
+- id: 2
+  email: user2@example.com
+  password_digest: "$2a$12$RGQsSZglckodZ4k.uc7CguGOX3WM.kPnpismgof/tda23tZE.lPke"
+  created_at: "2023-11-12T12:34:56.789Z"
+  updated_at: "2023-11-12T12:34:56.789Z"

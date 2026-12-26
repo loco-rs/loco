@@ -1,0 +1,16 @@
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+  --> tests/ui/querying_scoping__named_scoping__test_scopes_name_is_relation_method.rs:23:27
+   |
+23 |     let _ = Post::query().explain(true);
+   |                           ^^^^^^^ ---- unexpected argument of type `bool`
+   |
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub async fn explain<E: Executor>(self, db: &E) -> Result<String> {
+   |                  ^^^^^^^
+help: remove the extra argument
+   |
+23 -     let _ = Post::query().explain(true);
+23 +     let _ = Post::query().explain();
+   |

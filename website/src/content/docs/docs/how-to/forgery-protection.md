@@ -15,7 +15,8 @@ those free of side effects. A refused request gets `403`.
 
 ## 1. Turn it on
 
-The server-rendered starter already has this. Elsewhere, add it to
+An app with `auth.session` in its config has this by default, and the
+server-rendered starter writes it out. Elsewhere, add it to
 `config/<env>.yaml`:
 
 ```yaml
@@ -59,11 +60,11 @@ across sites, such as a second front end you own. Both apply in either mode.
 
 ## 3. Optional: authenticity tokens
 
-`mode: token` is the classic Rails scheme. It needs the `auth_session`
+`mode: token` is the classic Rails scheme. It needs the `auth`
 feature, because the token is kept in a signed cookie:
 
 ```toml
-loco-rs = { version = "*", features = ["auth_session"] }
+loco-rs = { version = "*", features = ["auth"] }
 ```
 
 ```yaml
@@ -114,7 +115,7 @@ fails unless `auth.session.secret` is set.
 
 Token mode runs the `header` check first, the way Rails checks the origin
 as well as the token, so a cross-site post is refused even when it carries a
-token. When cookies are `Secure` (an `https://` `server.host`, or
+token. When cookies are `Secure` (in production, with an `https://` `server.host`, or
 `auth.session.secure: true`), the cookie is named `__Host-loco_csrf`, which a
 sibling subdomain cannot set.
 

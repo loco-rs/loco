@@ -40,6 +40,12 @@ impl Inmem {
 }
 
 impl Executer for Inmem {
+    fn authentication(&self, _app_name: &str) -> super::Result<()> {
+        Err(super::Error::msg(
+            "the in-memory target has no directory to generate into",
+        ))
+    }
+
     fn copy_file(&self, file_path: &Path) -> super::Result<PathBuf> {
         let file_content = fs_extra::file::read_to_string(self.source_path.join(file_path))?;
         self.file_store
@@ -101,6 +107,13 @@ impl Executer for Inmem {
         } else {
             Err(super::Error::msg("File is not a template"))
         }
+    }
+
+    fn copy_template_to(&self, from: &Path, to: &Path, settings: &Settings) -> super::Result<()> {
+        let template = fs_extra::file::read_to_string(from)?;
+        let rendered = self.template_engine.render(&template, settings)?;
+        self.create_file(to, rendered)?;
+        Ok(())
     }
 
     fn copy_template_dir(&self, _path: &Path, _data: &Settings) -> super::Result<()> {

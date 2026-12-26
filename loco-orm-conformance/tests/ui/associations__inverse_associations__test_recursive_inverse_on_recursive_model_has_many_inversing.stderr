@@ -1,0 +1,5 @@
+error: Inverse association branch (:branch in BrokenBranch) is recursive.
+ --> tests/ui/associations__inverse_associations__test_recursive_inverse_on_recursive_model_has_many_inversing.rs:8:49
+  |
+8 | #[belongs_to(branch: BrokenBranch, inverse_of = branch)]
+  |                                                 ^^^^^^

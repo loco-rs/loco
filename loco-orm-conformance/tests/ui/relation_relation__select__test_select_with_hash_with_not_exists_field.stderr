@@ -1,0 +1,11 @@
+error[E0599]: no associated function or constant named `boo` found for struct `Post` in the current scope
+  --> tests/ui/relation_relation__select__test_select_with_hash_with_not_exists_field.rs:21:32
+   |
+ 7 | pub struct Post {
+   | --------------- associated function or constant `boo` not found for this struct
+...
+21 |     Post::query().select(Post::boo).first(db).await
+   |                                ^^^ associated function or constant not found in `Post`
+   |
+help: there is a method `borrow` with a similar name
+  --> $RUST/core/src/borrow.rs

@@ -1,0 +1,4 @@
+{
+  "set": "naked/yml/courses_with_invalid_key",
+  "error": "ActiveRecord::Fixture::FormatError: fixture key is not a hash: /rails/activerecord/test/fixtures/naked/yml/courses_with_invalid_key.yml, keys: [\"two\"]"
+}

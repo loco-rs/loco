@@ -1,0 +1,16 @@
+{
+  "round": 0,
+  "round_toml_version": "0.1.0-draft",
+  "frozen": false,
+  "taxonomy_version": "1.0.0-draft",
+  "seeds": {
+    "corpus/sqlite": "7fa78750433be9d2",
+    "corpus/postgres": "0734e39c587b882b",
+    "qgen/sqlite": "64d8582e6731f83f",
+    "qgen/postgres": "3013e2dc0991d417",
+    "fault/sqlite": "dfce8161e0b23b94",
+    "fault/postgres": "55f9bfd6c4cbce44",
+    "edge/sqlite": "60b445b802ac425a",
+    "edge/postgres": "8ced82c6b33e07c3"
+  }
+}

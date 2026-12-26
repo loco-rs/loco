@@ -1,7 +1,6 @@
 //! This module defines a `Template` struct for handling template files.
 
 use std::{
-    collections::HashMap,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
@@ -63,21 +62,14 @@ impl Template {
 
         tera_instance.register_filter(
             "random_string",
-            move |value: &tera::Value, _args: &HashMap<String, tera::Value>| {
-                if let tera::Value::Number(length) = value
-                    && let Some(length) = length.as_u64()
-                {
-                    let rand_str: String = rng_clone.lock().map_or_else(
-                        |_| {
-                            let mut r = StdRng::from_os_rng();
-                            generate_random_string(&mut r, length)
-                        },
-                        |mut rng| generate_random_string(&mut *rng, length),
-                    );
-                    return Ok(tera::Value::String(rand_str));
-                }
-                // Ok(tera::Value::String(String::new()))
-                Err(tera::Error::msg("arg must be a number"))
+            move |length: u64, _: tera::Kwargs, _: &tera::State<'_>| -> String {
+                rng_clone.lock().map_or_else(
+                    |_| {
+                        let mut r = StdRng::from_os_rng();
+                        generate_random_string(&mut r, length)
+                    },
+                    |mut rng| generate_random_string(&mut *rng, length),
+                )
             },
         );
     }
@@ -86,7 +78,11 @@ impl Template {
     ///
     /// # Errors
     /// when could not render the template
-    pub fn render(&self, template_content: &str, settings: &Settings) -> tera::Result<String> {
+    pub fn render(
+        &self,
+        template_content: &str,
+        settings: &Settings,
+    ) -> Result<String, tera::Error> {
         tracing::trace!(
             template_content,
             settings = format!("{settings:#?}"),
@@ -99,7 +95,7 @@ impl Template {
         let mut context = Context::new();
         context.insert("settings", &settings);
 
-        let rendered_output = tera_instance.render_str(template_content, &context)?;
+        let rendered_output = tera_instance.render_str(template_content, &context, false)?;
 
         Ok(rendered_output)
     }

@@ -64,6 +64,17 @@ impl FileSystem {
 }
 
 impl Executer for FileSystem {
+    fn authentication(&self, app_name: &str) -> super::Result<()> {
+        let app = loco_gen::AppInfo {
+            app_name: app_name.to_string(),
+            working_dir: self.target_dir.clone(),
+        };
+        let rrgen = loco_gen::RRgen::with_working_dir(&self.target_dir).quiet();
+        loco_gen::generate(&rrgen, loco_gen::Component::Authentication {}, &app)
+            .map(|_| ())
+            .map_err(|err| super::Error::msg(format!("generate authentication: {err}")))
+    }
+
     fn copy_file(&self, path: &Path) -> super::Result<PathBuf> {
         let source_path = self.source_dir.join(path);
         let target_path = self.target_dir.join(path);
@@ -148,6 +159,19 @@ impl Executer for FileSystem {
 
         let copied_path = self.copy_file(file_path)?;
         self.render_and_rename_template_file(&copied_path, settings)
+    }
+
+    fn copy_template_to(&self, from: &Path, to: &Path, settings: &Settings) -> super::Result<()> {
+        let template = fs_extra::file::read_to_string(self.source_dir.join(from))?;
+        let target_path = self.target_dir.join(to);
+        if let Some(parent) = target_path.parent() {
+            fs_extra::dir::create_all(parent, false)?;
+        }
+        write_all(
+            target_path,
+            &self.template_engine.render(&template, settings)?,
+        )?;
+        Ok(())
     }
 
     #[allow(clippy::cognitive_complexity)]
@@ -265,6 +289,29 @@ mod tests {
             fs_extra::file::read_to_string(copied_path).expect("read content"),
             "crate: loco-app"
         );
+    }
+
+    #[test]
+    fn can_copy_template_to() {
+        let (fs, _tree) = init_filesystem();
+
+        let settings = Settings {
+            package_name: "loco-app".to_string(),
+            ..Default::default()
+        };
+
+        fs.copy_template_to(
+            &PathBuf::from("test").join("bar.txt.t"),
+            &PathBuf::from("other").join("foo.md"),
+            &settings,
+        )
+        .expect("copy template");
+        assert_eq!(
+            fs_extra::file::read_to_string(fs.target_dir.join("other").join("foo.md"))
+                .expect("read content"),
+            "crate: loco-app"
+        );
+        assert!(!fs.target_dir.join("test").exists());
     }
 
     #[test]

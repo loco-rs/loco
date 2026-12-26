@@ -12,19 +12,23 @@ pub struct Data {
     pub email: String,
 }
 
-async fn validation_with_response(
-    JsonValidateWithMessage(_params): JsonValidateWithMessage<Data>,
-) -> Result<Response> {
+async fn validation_with_response(Valid(Json(_params)): Valid<Json<Data>>) -> Result<Response> {
     format::json(())
 }
 
-async fn simple_validation(JsonValidate(_params): JsonValidate<Data>) -> Result<Response> {
-    format::json(())
+/// Answers a failed validation with the status alone.
+async fn simple_validation(params: Result<Valid<Json<Data>>, Invalid>) -> Result<Response> {
+    match params {
+        Ok(_) => format::json(()),
+        Err(_) => Err(Error::BadRequest(String::new())),
+    }
 }
 
 #[tokio::test]
 async fn can_validation_with_response() {
-    let ctx = tests_cfg::app::get_app_context().await;
+    let mut ctx = tests_cfg::app::get_app_context().await;
+    // Pins the opt-in 1.x body; the default is 422.
+    ctx.config.errors.validation_response = loco_rs::config::ValidationResponse::Legacy;
 
     let port = get_available_port().await;
     let handle =

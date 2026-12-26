@@ -1,0 +1,2 @@
+    Checking loco-gen v1.4.0 (/home/user/loco/loco-gen)
+    Finished `dev` profile [unoptimized] target(s) in 0.90s

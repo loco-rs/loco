@@ -16,6 +16,8 @@
 
 [English](./README.md) · [中文](./README-zh_CN.md) · [Français](./README.fr.md) · [Portuguese (Brazil)](./README-pt_BR.md) ・ 日本語 · [한국어](./README.ko.md) · [Русский](./README.ru.md) · [Español](./README.es.md) · [Vietnamese](./README.vi.md) · [العربية](./README.ar.md) · [Bahasa Indonesia](./README.id.md)
 
+> **⚠️ この翻訳は古くなっている可能性があります。最新の内容は[英語版 README](./README.md) を参照してください。**
+
 ## Locoとは？
 `Loco`はRailsに強くインスパイアされています。RailsとRustの両方を知っているなら、すぐに馴染むでしょう。Railsしか知らなく、Rustに新しい方でも、Locoは新鮮に感じるでしょう。Railsを知っているとは仮定していません。
 
@@ -43,12 +45,11 @@ Locoの動作についての詳細なガイド、例、APIリファレンスは�
 
 * `キャッシュ:` Locoは、頻繁にアクセスされるデータを保存することでアプリケーションのパフォーマンスを向上させるためのキャッシュレイヤーを提供します。
 
-Locoの詳細な機能については、[ドキュメントウェブサイト](https://loco.rs/docs/getting-started/tour/)を確認してください。
+Locoの詳細な機能については、[ドキュメントウェブサイト](https://loco.rs/docs/tutorials/the-tour/)を確認してください。
 
 ## 始め方
 ```sh
 cargo install loco
-cargo install sea-orm-cli # データベースが必要な場合のみ
 ```
 
 以下で新しいアプリを作成できます（「`SaaS`アプリ」を選択）。
@@ -85,7 +86,7 @@ $ cargo loco start
       ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
                 https://loco.rs
 
-listening on port 5150
+listening on http://localhost:5150
 ```
 
 ## Locoによって開発されています

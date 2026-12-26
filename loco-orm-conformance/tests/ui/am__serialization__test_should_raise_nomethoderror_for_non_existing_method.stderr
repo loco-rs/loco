@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `nada` found for struct `User` in the current scope
+  --> tests/ui/am__serialization__test_should_raise_nomethoderror_for_non_existing_method.rs:14:60
+   |
+ 9 | pub struct User {
+   | --------------- associated function or constant `nada` not found for this struct
+...
+14 |     let _ = Serializable::new(user).computed("nada", User::nada);
+   |                                                            ^^^^ associated function or constant not found in `User`

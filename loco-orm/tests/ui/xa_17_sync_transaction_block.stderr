@@ -1,0 +1,49 @@
+error[E0277]: `Result<(), loco_orm::Error>` is not a future
+ --> tests/ui/xa_17_sync_transaction_block.rs:6:28
+  |
+6 |     let _ = db.transaction(|tx| { let _ = tx; Ok::<_, Error>(()) }).await;
+  |                ----------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Result<(), loco_orm::Error>` is not a future
+  |                |
+  |                required by a bound introduced by this call
+  |
+  = help: the trait `Future` is not implemented for `Result<(), loco_orm::Error>`
+note: required by a bound in `loco_orm::Db::transaction`
+ --> src/exec.rs
+  |
+  |     pub async fn transaction<F, T, Er>(&self, f: F) -> Result<T, Er>
+  |                  ----------- required by a bound in this associated function
+  |     where
+  |         F: AsyncFnOnce(&Transaction<'_>) -> Result<T, Er>,
+  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Db::transaction`
+
+error[E0277]: `Result<(), loco_orm::Error>` is not a future
+ --> tests/ui/xa_17_sync_transaction_block.rs:6:13
+  |
+6 |     let _ = db.transaction(|tx| { let _ = tx; Ok::<_, Error>(()) }).await;
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Result<(), loco_orm::Error>` is not a future
+  |
+  = help: the trait `Future` is not implemented for `Result<(), loco_orm::Error>`
+note: required by a bound in `loco_orm::Db::transaction`
+ --> src/exec.rs
+  |
+  |     pub async fn transaction<F, T, Er>(&self, f: F) -> Result<T, Er>
+  |                  ----------- required by a bound in this associated function
+  |     where
+  |         F: AsyncFnOnce(&Transaction<'_>) -> Result<T, Er>,
+  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Db::transaction`
+
+error[E0277]: `Result<(), loco_orm::Error>` is not a future
+ --> tests/ui/xa_17_sync_transaction_block.rs:6:69
+  |
+6 |     let _ = db.transaction(|tx| { let _ = tx; Ok::<_, Error>(()) }).await;
+  |                                                                     ^^^^^ `Result<(), loco_orm::Error>` is not a future
+  |
+  = help: the trait `Future` is not implemented for `Result<(), loco_orm::Error>`
+note: required by a bound in `loco_orm::Db::transaction`
+ --> src/exec.rs
+  |
+  |     pub async fn transaction<F, T, Er>(&self, f: F) -> Result<T, Er>
+  |                  ----------- required by a bound in this associated function
+  |     where
+  |         F: AsyncFnOnce(&Transaction<'_>) -> Result<T, Er>,
+  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `Db::transaction`

@@ -1,0 +1,60 @@
+r01-types-1085	loco-orm/src/types.rs	1085	self.0 == other.0	self.0 != other.0
+r02-pg_value-1482	loco-orm/src/pg_value.rs	1482	if dscale > 0 {	if dscale >= 0 {
+r03-sqlite-107	loco-orm/src/driver/sqlite.rs	107	if meta.idle_for < super::VERIFY_AFTER_IDLE {	if meta.idle_for <= super::VERIFY_AFTER_IDLE {
+r04-integrity-69	loco-orm/src/integrity.rs	69	if !switched {	if switched {
+r05-sqlite-95	loco-orm/src/driver/sqlite.rs	95	loco_orm_sqlite_ffi::set_strict_strings(&mut handle, true).map_err(|code| {	loco_orm_sqlite_ffi::set_strict_strings(&mut handle, false).map_err(|code| {
+r06-upsert-426	loco-orm/src/upsert.rs	426	None => true,	None => false,
+r07-database_url-182	loco-orm/src/database_url.rs	182	self.envs.retain(|(n, _)| n != name);	self.envs.retain(|(n, _)| n == name);
+r08-fixtures-532	loco-orm/src/fixtures.rs	532	if !mine.contains(&bare.as_str()) {	if mine.contains(&bare.as_str()) {
+r09-fixtures-1243	loco-orm/src/fixtures.rs	1243	let int = || value.as_i64().ok_or_else(|| wrong("an integer"));	let int = && value.as_i64().ok_or_else(|| wrong("an integer"));
+r10-integrity-49	loco-orm/src/integrity.rs	49	switched = false;	switched = true;
+r11-structure-79	loco-orm/src/structure.rs	79	skip_blank = false;	skip_blank = true;
+r12-insert_select-81	loco-orm/src/insert_select.rs	81	self.ignore = true;	self.ignore = false;
+r13-fixtures-995	loco-orm/src/fixtures.rs	995	skip_cache: false,	skip_cache: true,
+r14-types-351	loco-orm/src/types.rs	351	|| (body.contains('.') && frac.is_empty())	|| (body.contains('.') || frac.is_empty())
+r15-pg_value-166	loco-orm/src/pg_value.rs	166	ty == want	ty != want
+r16-present-56	loco-orm/src/present.rs	56	_ => true,	_ => false,
+r17-fixtures-1171	loco-orm/src/fixtures.rs	1171	if i > 0 {	if i >= 0 {
+r18-serializable-419	loco-orm/src/serializable.rs	419	&& !matches!(b[*at], b',' | b'}' | b']')	|| !matches!(b[*at], b',' | b'}' | b']')
+r19-postgres-36	loco-orm/src/driver/postgres.rs	36	.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.')	.all(|c| c.is_ascii_alphanumeric() || c != '_' || c == '.')
+r20-messages-430	loco-orm/src/messages.rs	430	|| (nested.is_none() && label.is_none())	|| (nested.is_none() && label.is_some())
+r21-upsert-393	loco-orm/src/upsert.rs	393	if !found {	if found {
+r22-serializable-377	loco-orm/src/serializable.rs	377	if b.get(*at) != Some(&b':') {	if b.get(*at) == Some(&b':') {
+r23-sqlite-20	loco-orm/src/driver/sqlite.rs	20	url.contains(":memory:") || url.contains("mode=memory")	url.contains(":memory:") && url.contains("mode=memory")
+r24-postgres-68	loco-orm/src/driver/postgres.rs	68	if meta.idle_for < super::VERIFY_AFTER_IDLE {	if meta.idle_for <= super::VERIFY_AFTER_IDLE {
+r25-fixtures-1083	loco-orm/src/fixtures.rs	1083	if column.primary_key && column.logical == LogicalType::Uuid && pk_width == 1 {	if column.primary_key && column.logical != LogicalType::Uuid && pk_width == 1 {
+r26-fixtures-570	loco-orm/src/fixtures.rs	570	if !mine.contains(&table.as_str()) {	if mine.contains(&table.as_str()) {
+r27-pg_value-161	loco-orm/src/pg_value.rs	161	Self::Bits => return ty == "bit" || ty == "bit varying",	Self::Bits => return ty == "bit" || ty != "bit varying",
+r28-coded-55	loco-orm/src/coded.rs	55	self.0 == other.0	self.0 != other.0
+r29-mod-449	loco-orm/src/driver/mod.rs	449	if n >= keep {	if n > keep {
+r30-structure-75	loco-orm/src/structure.rs	75	if header && (line.is_empty() || line.starts_with("--")) {	if header && (line.is_empty() && line.starts_with("--")) {
+r31-fixtures-936	loco-orm/src/fixtures.rs	936	match self.columns.iter().find(|c| c.name == column) {	match self.columns.iter().find(|c| c.name != column) {
+r32-pg_value-1452	loco-orm/src/pg_value.rs	1452	if sign == 0xC000 {	if sign != 0xC000 {
+r33-pg_value-990	loco-orm/src/pg_value.rs	990	.map(|i| bytes[i / 8] & (0x80 >> (i % 8)) != 0)	.map(|i| bytes[i / 8] & (0x80 >> (i % 8)) == 0)
+r34-structure-66	loco-orm/src/structure.rs	66	let mut skip_blank = false;	let mut skip_blank = true;
+r35-pool_settings-122	loco-orm/src/pool_settings.rs	122	(v > 0.0).then(|| duration(v))	(v >= 0.0).then(|| duration(v))
+r36-fixtures-837	loco-orm/src/fixtures.rs	837	asynchronous: false,	asynchronous: true,
+r37-fixtures-371	loco-orm/src/fixtures.rs	371	.find(|t| t.table == <R::Source as Model>::TABLE)	.find(|t| t.table != <R::Source as Model>::TABLE)
+r38-messages-429	loco-orm/src/messages.rs	429	if name == "base"	if name != "base"
+r39-fixtures-397	loco-orm/src/fixtures.rs	397	if db.dialect() == Dialect::Postgres {	if db.dialect() != Dialect::Postgres {
+r40-fixtures-363	loco-orm/src/fixtures.rs	363	R::KIND == "has_and_belongs_to_many" && hops.len() == 2,	R::KIND == "has_and_belongs_to_many" || hops.len() == 2,
+r41-database_url-146	loco-orm/src/database_url.rs	146	base.params.retain(|(k, _)| *k != key);	base.params.retain(|(k, _)| *k == key);
+r42-pg_value-1554	loco-orm/src/pg_value.rs	1554	let lower = side(true, flags & 0x02 != 0, flags & 0x08 != 0)?;	let lower = side(true, flags & 0x02 != 0, flags & 0x08 == 0)?;
+r43-fixtures-1086	loco-orm/src/fixtures.rs	1086	|| column.primary_key && column.logical == LogicalType::Integer	|| column.primary_key || column.logical == LogicalType::Integer
+r44-sqlite-446	loco-orm/src/driver/sqlite.rs	446	let real = !raw.is_null() && raw.type_info().name().eq_ignore_ascii_case("REAL");	let real = !raw.is_null() || raw.type_info().name().eq_ignore_ascii_case("REAL");
+r45-fixtures-596	loco-orm/src/fixtures.rs	596	.any(|t| t.table == M::TABLE && t.rows.iter().any(|r| r.label == label));	.any(|t| t.table == M::TABLE && t.rows.iter().any(|r| r.label != label));
+r46-serializable-357	loco-orm/src/serializable.rs	357	while *at < b.len() && b[*at].is_ascii_whitespace() {	while *at < b.len() || b[*at].is_ascii_whitespace() {
+r47-fixtures-1203	loco-orm/src/fixtures.rs	1203	&& chunking.max_rows.is_none_or(|m| batch.len() < m.max(1))	&& chunking.max_rows.is_none_or(|m| batch.len() <= m.max(1))
+r48-database_url-197	loco-orm/src/database_url.rs	197	.find(|(n, _)| n == name)	.find(|(n, _)| n != name)
+r49-fixtures-1186	loco-orm/src/fixtures.rs	1186	internal: false,	internal: true,
+r50-pool_settings-101	loco-orm/src/pool_settings.rs	101	(v > 0.0).then(|| duration(v))	(v >= 0.0).then(|| duration(v))
+r51-sqlite-162	loco-orm/src/driver/sqlite.rs	162	if head.bytes().filter(|&c| c == b'?').count() != at {	if head.bytes().filter(|&c| c == b'?').count() == at {
+r52-messages-255	loco-orm/src/messages.rs	255	.find(|(mo, a, k, _)| *mo == model && *a == attribute && *k == code)	.find(|(mo, a, k, _)| *mo != model && *a == attribute && *k == code)
+r53-present-25	loco-orm/src/present.rs	25	Bind::Null(_) | Bind::Unencodable(_) | Bind::Held(_) => false,	Bind::Null(_) | Bind::Unencodable(_) | Bind::Held(_) => true,
+r54-sqlite-26	loco-orm/src/driver/sqlite.rs	26	return true;	return false;
+r55-fixtures-1141	loco-orm/src/fixtures.rs	1141	self.max_rows.is_some() || self.max_bytes.is_some()	self.max_rows.is_some() || self.max_bytes.is_none()
+r56-serializable-424	loco-orm/src/serializable.rs	424	(*at > start)	(*at >= start)
+r57-fixtures-1204	loco-orm/src/fixtures.rs	1204	&& chunking.max_bytes.is_none_or(|m| size + cost <= m)	&& chunking.max_bytes.is_none_or(|m| size + cost < m)
+r58-fixtures-1095	loco-orm/src/fixtures.rs	1095	&& (self.created.contains(&column.name) || self.updated.contains(&column.name))	&& (self.created.contains(&column.name) && self.updated.contains(&column.name))
+r59-messages-263	loco-orm/src/messages.rs	263	.find(|(mo, k, _)| *mo == model && *k == code)	.find(|(mo, k, _)| *mo == model && *k != code)
+r60-types-1149	loco-orm/src/types.rs	1149	if exponent < 0 { '-' } else { '+' },	if exponent <= 0 { '-' } else { '+' },

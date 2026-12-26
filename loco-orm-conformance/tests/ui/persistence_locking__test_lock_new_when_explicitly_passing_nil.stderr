@@ -1,0 +1,29 @@
+error[E0277]: column `__names::lock_version` is `i32` and NOT NULL; it cannot take `Option<_>`
+  --> tests/ui/persistence_locking__test_lock_new_when_explicitly_passing_nil.rs:15:56
+   |
+15 |     Person::new().set(Person::first_name, "anika").set(Person::lock_version, None).create().on(db).await
+   |                                                    --- ^^^^^^^^^^^^^^^^^^^^ expected a `i32` value
+   |                                                    |
+   |                                                    required by a bound introduced by this call
+   |
+   = help: the trait `loco_orm::expr::Value<__names::lock_version, i32>` is not implemented for `Option<_>`
+   = help: the following other types implement trait `loco_orm::expr::Value<X, T>`:
+             `&[&str]` implements `loco_orm::expr::Value<X, Vec<std::string::String>>`
+             `&[T]` implements `loco_orm::expr::Value<X, Vec<T>>`
+             `&[u8]` implements `loco_orm::expr::Value<X, Vec<u8>>`
+             `&loco_orm::Id<M, K>` implements `loco_orm::expr::Value<X, loco_orm::Id<M, K>>`
+             `&std::string::String` implements `loco_orm::expr::Value<X, std::string::String>`
+             `&str` implements `loco_orm::expr::Value<X, std::string::String>`
+             `AsText<T>` implements `loco_orm::expr::Value<X, AsText<T>>`
+             `Attr<T>` implements `loco_orm::expr::Value<X, Attr<T>>`
+           and $N others
+   = note: required for `Option<_>` to implement `loco_orm::write::BuildValue<loco_orm::col::Col<Person, __names::lock_version, 0, 2>, NotNull, ()>`
+   = note: required for `loco_orm::col::Col<Person, __names::lock_version, 0, 2>` to implement `loco_orm::write::SetKey<Person, Option<_>, ((),)>`
+note: required by a bound in `loco_orm::Build::<M>::set`
+  --> $WORKSPACE/loco-orm/src/write/build.rs
+   |
+   |     pub fn set<K, V, W>(mut self, key: K, value: V) -> Self
+   |            --- required by a bound in this associated function
+   |     where
+   |         K: SetKey<M, V, W>,
+   |            ^^^^^^^^^^^^^^^ required by this bound in `Build::<M>::set`

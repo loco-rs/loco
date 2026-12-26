@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `undefine_attribute_methods` found for struct `Topic` in the current scope
+  --> tests/ui/attributes_attribute_methods__test_undefine_attribute_methods_undefines_alias_attribute_methods.rs:13:12
+   |
+ 7 | pub struct Topic {
+   | ---------------- associated function or constant `undefine_attribute_methods` not found for this struct
+...
+13 |     Topic::undefine_attribute_methods();
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `Topic`

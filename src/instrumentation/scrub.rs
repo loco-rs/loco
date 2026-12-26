@@ -1,0 +1,545 @@
+//! Hides filtered values in text written by code that does not know the
+//! filter: a panic message, an error, a job's last error.
+//!
+//! Two passes. The names in `logger.filter_parameters` are looked for in the
+//! text, as in a log line (`token: "abc"`). Then the values the running
+//! request or job received under those names are looked for as they are, which
+//! also finds `invalid input syntax for type bigint: "abc"`.
+//!
+//! A value too long to keep, or in a body too broken to read, cannot be looked
+//! for. Then the text of an error is not shown at all, and other text only up
+//! to its first quote.
+
+use std::{
+    borrow::Cow,
+    future::Future,
+    sync::{Arc, PoisonError, RwLock},
+};
+
+use serde_json::Value;
+
+use super::{filter, CURRENT};
+use crate::logger::filter::FILTERED;
+
+/// A value shorter than this, or a blank one, is only replaced between quotes.
+const SHORT: usize = 4;
+/// A value shorter than this is only replaced as a whole word.
+const LONG: usize = 8;
+
+/// Stands for the text of an error that may quote a value not known here.
+pub(super) const UNREAD: &str =
+    "[FILTERED] an error, not shown: the request has a filtered value that is too long to look \
+     for, or in a body that cannot be read";
+
+tokio::task_local! {
+    /// The values of the filtered arguments of the running job.
+    static ARGUMENTS: Option<Arc<[String]>>;
+}
+
+/// The values `params` holds under filtered names, at any depth, the longest
+/// first.
+pub fn secrets(params: &Value) -> Vec<String> {
+    let mut found = Vec::new();
+    collect(params, false, &mut found);
+    longest_first(found)
+}
+
+/// `found` in the order to replace it: a value that holds another goes first.
+pub(super) fn longest_first(mut found: Vec<String>) -> Vec<String> {
+    found.retain(|value| !value.is_empty());
+    found.sort_unstable_by(|a, b| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
+    found.dedup();
+    found
+}
+
+/// The credentials the app has read (`ctx.credential(..)`), the longest first.
+static CREDENTIALS: RwLock<Vec<String>> = RwLock::new(Vec::new());
+
+/// The app got hold of a credential: from now on it is a secret everywhere in
+/// the process.
+pub fn credential_read(value: &str) {
+    let value = value.trim();
+    let known = |values: &[String]| values.iter().any(|known| known == value);
+    if value.is_empty() || known(&CREDENTIALS.read().unwrap_or_else(PoisonError::into_inner)) {
+        return;
+    }
+    let mut credentials = CREDENTIALS.write().unwrap_or_else(PoisonError::into_inner);
+    let mut values = std::mem::take(&mut *credentials);
+    values.push(value.to_string());
+    *credentials = longest_first(values);
+}
+
+pub(super) fn collect(value: &Value, hidden: bool, found: &mut Vec<String>) {
+    match value {
+        Value::Object(fields) => {
+            for (name, value) in fields {
+                collect(value, hidden || filter::is_filtered(name), found);
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                collect(item, hidden, found);
+            }
+        }
+        Value::String(text) if hidden && !text.is_empty() => found.push(text.clone()),
+        Value::Number(number) if hidden => found.push(number.to_string()),
+        // As serde writes it in an error. `true` alone is no secret.
+        Value::Bool(yes) if hidden => found.push(format!("`{yes}`")),
+        _ => {}
+    }
+}
+
+/// Runs a job with `secrets`, the values of its filtered arguments, known to [`text`].
+pub fn with_secrets_of_job<F: Future>(
+    secrets: Vec<String>,
+    job: F,
+) -> impl Future<Output = F::Output> {
+    ARGUMENTS.scope((!secrets.is_empty()).then(|| secrets.into()), job)
+}
+
+/// `text` without the values of filtered names.
+pub fn text(text: &str) -> String {
+    values(filter_names(text))
+}
+
+/// [`text`] for one that is not needed any more: it is copied only if it
+/// names a filtered value.
+pub fn owned(text: String) -> String {
+    let masked = crate::logger::filter::with_current(|filter| match filter.line(&text) {
+        Cow::Owned(masked) => Some(masked),
+        Cow::Borrowed(_) => None,
+    });
+    values(masked.unwrap_or(text))
+}
+
+/// `clean` without the values the running request or job received under
+/// filtered names, and without the credentials the app read.
+pub fn values(clean: String) -> String {
+    if missed() && !clean.is_empty() {
+        return UNREAD.to_string();
+    }
+    known_in(clean)
+}
+
+fn known_in(mut clean: String) -> String {
+    with_secrets(|secrets| replace_all(&mut clean, secrets, false));
+    clean
+}
+
+/// [`values`] for a written log line. One that is a JSON object stays one.
+/// `ours` is the line of the request, whose parts are clean already.
+pub fn line(line: Cow<'_, str>, ours: bool) -> Cow<'_, str> {
+    let json = line.starts_with('{');
+    let line = without(line, json);
+    if ours || line.contains(UNREAD) || !missed() {
+        return line;
+    }
+    let end = if line.ends_with('\n') { "\n" } else { "" };
+    let parsed = json
+        .then(|| serde_json::from_str(&line))
+        .and_then(Result::ok);
+    Cow::Owned(match parsed {
+        Some(value) => format!("{}{end}", up_to_quotes(value)),
+        // The color of what is cut off ends here.
+        None if line.contains('\u{1b}') => format!("{}\u{1b}[0m{end}", up_to_quote(&line)),
+        None => format!("{}{end}", up_to_quote(line.trim_end_matches('\n'))),
+    })
+}
+
+/// Whether the running request sent a value under a filtered name that is not
+/// known here.
+fn missed() -> bool {
+    CURRENT
+        .try_with(|state| state.secrets.missed())
+        .unwrap_or_default()
+}
+
+/// `text` without what it may quote.
+fn up_to_quote(text: &str) -> Cow<'_, str> {
+    match text.find(['"', '\'', '`']) {
+        Some(at) => Cow::Owned(format!("{}{FILTERED}", &text[..at])),
+        None => Cow::Borrowed(text),
+    }
+}
+
+fn up_to_quotes(value: Value) -> Value {
+    match value {
+        Value::String(text) => Value::String(up_to_quote(&text).into_owned()),
+        Value::Array(items) => Value::Array(items.into_iter().map(up_to_quotes).collect()),
+        Value::Object(fields) => Value::Object(
+            fields
+                .into_iter()
+                .map(|(name, value)| (name, up_to_quotes(value)))
+                .collect(),
+        ),
+        other => other,
+    }
+}
+
+fn without(line: Cow<'_, str>, json: bool) -> Cow<'_, str> {
+    let mut found = false;
+    with_secrets(|secrets| found = found || holds_any(&line, secrets));
+    if !found {
+        return line;
+    }
+    let mut clean = line.into_owned();
+    with_secrets(|secrets| replace_all(&mut clean, secrets, json));
+    Cow::Owned(clean)
+}
+
+/// A piece of JSON, a whole value, without the values of filtered names and
+/// the secrets known here. It stays JSON.
+pub(super) fn written(json: &str) -> Cow<'_, str> {
+    without(crate::logger::filter::current().scan(json, false), true)
+}
+
+/// [`values`] in every string and number of `value`.
+pub(super) fn json(value: Value) -> Value {
+    let clean = json_known(value);
+    if missed() {
+        return up_to_quotes(clean);
+    }
+    clean
+}
+
+fn json_known(value: Value) -> Value {
+    match value {
+        Value::String(text) => {
+            let mut known = false;
+            with_secrets(|secrets| known = known || secrets.contains(&text));
+            Value::String(if known {
+                FILTERED.to_string()
+            } else {
+                known_in(text)
+            })
+        }
+        Value::Number(number) => {
+            let text = number.to_string();
+            let mut known = false;
+            with_secrets(|secrets| known = known || secrets.contains(&text));
+            if known {
+                Value::String(FILTERED.to_string())
+            } else {
+                Value::Number(number)
+            }
+        }
+        Value::Array(items) => Value::Array(items.into_iter().map(json_known).collect()),
+        Value::Object(fields) => Value::Object(
+            fields
+                .into_iter()
+                .map(|(name, value)| (name, json_known(value)))
+                .collect(),
+        ),
+        other => other,
+    }
+}
+
+/// `f` on each list of values known to be secret here.
+fn with_secrets(mut f: impl FnMut(&[String])) {
+    let _ = ARGUMENTS.try_with(|secrets| f(secrets.as_deref().unwrap_or_default()));
+    let _ = CURRENT.try_with(|state| state.secrets.with(&mut f));
+    if let Ok(credentials) = CREDENTIALS.try_read()
+        && !credentials.is_empty()
+    {
+        f(&credentials);
+    }
+}
+
+/// `text` without the values of filtered names and of the filtered members of
+/// `params`.
+pub fn text_about(text: &str, params: &Value) -> String {
+    let mut clean = filter_names(text);
+    replace_all(&mut clean, &secrets(params), false);
+    clean
+}
+
+fn filter_names(text: &str) -> String {
+    crate::logger::filter::current().line(text).into_owned()
+}
+
+/// Whether `Debug` and JSON write `secret` inside a string as it is.
+fn is_plain(secret: &str) -> bool {
+    secret
+        .bytes()
+        .all(|b| matches!(b, b' '..=b'~') && b != b'"' && b != b'\\')
+}
+
+/// `secret` as it is, and as `Debug` or JSON writes it inside a string, also
+/// one that is itself in a string (`error.details` of a wrapped message).
+fn forms(secret: &str) -> Vec<String> {
+    let mut forms = vec![secret.to_string()];
+    for at in 0..=2 {
+        let Some(form) = forms.get(at) else { break };
+        for quoted in [format!("{form:?}"), Value::from(form.as_str()).to_string()] {
+            let escaped = &quoted[1..quoted.len() - 1];
+            if !forms.iter().any(|known| known == escaped) {
+                forms.push(escaped.to_string());
+            }
+        }
+    }
+    // The most escaped first: it holds the others.
+    forms.reverse();
+    forms
+}
+
+fn holds_any(text: &str, secrets: &[String]) -> bool {
+    secrets.iter().any(|secret| {
+        if is_plain(secret) {
+            return text.contains(secret.as_str());
+        }
+        forms(secret)
+            .iter()
+            .any(|form| text.contains(form.as_str()))
+    })
+}
+
+fn replace_all(text: &mut String, secrets: &[String], json: bool) {
+    for secret in secrets {
+        if is_plain(secret) {
+            replace(text, secret, json);
+            continue;
+        }
+        for form in forms(secret) {
+            replace(text, &form, json);
+        }
+    }
+}
+
+/// Replaces `secret` in `text`; with `json`, `text` is a JSON object and
+/// stays one.
+fn replace(text: &mut String, secret: &str, json: bool) {
+    if !text.contains(secret) {
+        return;
+    }
+    let mut clean = String::with_capacity(text.len());
+    let mut from = 0;
+    let mut strings = Strings::default();
+    for (at, _) in text.match_indices(secret) {
+        let (before, after) = (&text[..at], &text[at + secret.len()..]);
+        let quoted = !json || strings.open_at(text.as_bytes(), at);
+        let mark = if quoted { "" } else { "\"" };
+        let fits = if quoted {
+            // A member's name stays.
+            !(json && before.ends_with('"') && after.starts_with("\":"))
+                && stands_alone(before, secret, after)
+        } else {
+            before.ends_with([':', ',', '[']) && after.starts_with([',', '}', ']'])
+        };
+        if fits {
+            clean.push_str(&text[from..at]);
+            clean.push_str(mark);
+            clean.push_str(FILTERED);
+            clean.push_str(mark);
+            from = at + secret.len();
+        }
+    }
+    clean.push_str(&text[from..]);
+    *text = clean;
+}
+
+/// Follows where the strings of a JSON text open and close.
+#[derive(Default)]
+struct Strings {
+    at: usize,
+    open: bool,
+}
+
+impl Strings {
+    fn open_at(&mut self, text: &[u8], to: usize) -> bool {
+        while self.at < to {
+            match text[self.at] {
+                b'\\' if self.open => self.at += 1,
+                b'"' => self.open = !self.open,
+                _ => {}
+            }
+            self.at += 1;
+        }
+        self.open
+    }
+}
+
+fn stands_alone(before: &str, secret: &str, after: &str) -> bool {
+    let (left, right) = (before.chars().next_back(), after.chars().next());
+    let length = secret.chars().count();
+    let blank = secret.trim().is_empty();
+    if length >= LONG && !blank {
+        return true;
+    }
+    if length < SHORT || blank {
+        return matches!(left, Some('"' | '\'' | '`'))
+            && matches!(right, Some('"' | '\'' | '`' | '\\'));
+    }
+    !left.is_some_and(char::is_alphanumeric) && !right.is_some_and(char::is_alphanumeric)
+}
+
+/// The message a panic was raised with.
+pub fn panic_message(payload: &(dyn std::any::Any + Send)) -> Option<&str> {
+    payload
+        .downcast_ref::<String>()
+        .map(String::as_str)
+        .or_else(|| payload.downcast_ref::<&str>().copied())
+}
+
+/// Makes the process print a panic without the values of filtered names. A
+/// panic that holds none goes to the hook already set, unchanged; one that
+/// holds some is printed here, because a hook can only be given the raw text.
+pub fn filter_panics() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            let Some(message) = panic_message(info.payload()) else {
+                return previous(info);
+            };
+            let clean = text(message);
+            if clean == message {
+                return previous(info);
+            }
+            let thread = std::thread::current();
+            let at = info
+                .location()
+                .map_or(Cow::Borrowed("unknown location"), |at| {
+                    Cow::Owned(at.to_string())
+                });
+            let backtrace = std::backtrace::Backtrace::capture();
+            let trace = match backtrace.status() {
+                std::backtrace::BacktraceStatus::Captured => {
+                    format!("\nstack backtrace:\n{backtrace}")
+                }
+                _ => String::new(),
+            };
+            crate::say::say_err!(
+                "\nthread '{}' panicked at {at}:\n{clean}{trace}",
+                thread.name().unwrap_or("<unnamed>")
+            );
+        }));
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn debug_output_loses_the_values_of_filtered_names() {
+        let clean = filter_names(
+            "unexpected Params { name: \"ann\", otp: 123456, token: Token { value: \"t-1\" }, \
+             nested: Inner { password: Some(\"p-1\"), page: 2 } }",
+        );
+        for secret in ["123456", "t-1", "p-1"] {
+            assert!(!clean.contains(secret), "{clean}");
+        }
+        assert!(clean.contains("name: \"ann\""), "{clean}");
+        assert!(clean.contains("page: 2"), "{clean}");
+
+        let clean = filter_names("Params {\n    otp: 123456,\n    page: 2,\n}");
+        assert!(!clean.contains("123456"), "{clean}");
+        assert!(clean.contains("page: 2"), "{clean}");
+    }
+
+    #[test]
+    fn prose_stays() {
+        let text = "token: missing, or the secret is wrong";
+        assert_eq!(filter_names(text), text);
+    }
+
+    #[test]
+    fn values_are_replaced_where_no_name_is_near() {
+        let params = json!({
+            "secret": "abc-marker-1",
+            "pages": [{ "token": "t0k3" }, { "pin_token": 42 }],
+            "title": "hello world",
+        });
+        assert_eq!(
+            text_about(
+                "bigint: \"abc-marker-1\" t0k3 at0k3b 42 \"42\" hello world",
+                &params
+            ),
+            "bigint: \"[FILTERED]\" [FILTERED] at0k3b 42 \"[FILTERED]\" hello world"
+        );
+    }
+
+    #[test]
+    fn a_blank_value_is_replaced_between_quotes() {
+        for blank in [" ", "   ", "\t\t", "\n", "            "] {
+            let params = json!({ "password": blank });
+            let text = format!("got {blank:?} or `{blank}`,{blank}no{blank}{blank}more");
+            assert_eq!(
+                text_about(&text, &params),
+                format!("got \"[FILTERED]\" or `[FILTERED]`,{blank}no{blank}{blank}more")
+            );
+        }
+    }
+
+    #[test]
+    fn an_escaped_value_is_found() {
+        assert_eq!(
+            text_about(
+                r#"got "a\"quoted\"one""#,
+                &json!({ "secret": "a\"quoted\"one" })
+            ),
+            r#"got "[FILTERED]""#
+        );
+        let secret = "it's \"9\"\n";
+        let nested = format!("{:?}", format!("Message({secret:?})"));
+        assert_eq!(
+            text_about(&nested, &json!({ "secret": secret })),
+            r#""Message(\"[FILTERED]\")""#
+        );
+    }
+
+    /// The short way for a plain secret finds what the long one would.
+    #[test]
+    fn a_plain_secret_has_one_form() {
+        for secret in ["s3cret~value", "two words", "a.b/c+d=="] {
+            assert!(is_plain(secret));
+            assert_eq!(forms(secret), [secret]);
+        }
+        for secret in ["a\"b", "a\\b", "a\nb", "\u{7f}", "caf\u{e9}"] {
+            assert!(!is_plain(secret), "{secret:?}");
+        }
+    }
+
+    #[test]
+    fn a_json_line_stays_json() {
+        let mut line =
+            r#"{"action":"action","ms":1234.5,"code":1234,"codes":[1234],"text":"a \"1234\" b"}"#
+                .to_string();
+        replace_all(&mut line, &["action".to_string(), "1234".to_string()], true);
+        assert_eq!(
+            line,
+            r#"{"action":"[FILTERED]","ms":1234.5,"code":"[FILTERED]","codes":["[FILTERED]"],"text":"a \"[FILTERED]\" b"}"#
+        );
+        serde_json::from_str::<Value>(&line).expect("json");
+    }
+
+    #[test]
+    fn a_text_with_nothing_to_hide_is_not_copied() {
+        let plain = "could not read the page: not found".to_string();
+        let mut kept = String::new();
+        // A thread's first use copies the filter for it.
+        owned(String::new());
+        let counted = allocation_counter::measure(|| kept = owned(plain));
+        assert_eq!(counted.count_total, 0);
+        assert_eq!(kept, "could not read the page: not found");
+        for named in [
+            "Params { otp: 123456, page: 2 }",
+            "nothing",
+            "otp: 1 otp: 2",
+        ] {
+            assert_eq!(owned(named.to_string()), text(named));
+        }
+    }
+
+    #[test]
+    fn a_plain_secret_is_looked_for_without_a_copy() {
+        let secrets = ["abc-marker-1".to_string()];
+        let counted = allocation_counter::measure(|| {
+            assert!(!holds_any("GET /posts/1", &secrets));
+            assert!(holds_any("GET /posts/abc-marker-1", &secrets));
+        });
+        assert_eq!(counted.count_total, 0);
+    }
+}

@@ -1,11 +1,27 @@
+#[cfg(feature = "cli")]
 use clap::ValueEnum;
+use include_dir::{include_dir, Dir};
+#[cfg(feature = "cli")]
 use serde::{Deserialize, Serialize};
+#[cfg(feature = "cli")]
 use strum::Display;
 
+#[cfg(feature = "cli")]
 pub mod generator;
+#[cfg(feature = "cli")]
 pub mod settings;
+#[cfg(feature = "cli")]
 pub mod wizard;
 
+/// The files a new app is made of; a `.t` file is a template.
+pub static BASE_TEMPLATE: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/base_template");
+
+/// What the setup script does with [`BASE_TEMPLATE`] for every choice, recorded
+/// as JSON by `generator::operations`. `loco-rs` replays it, so that no app
+/// carries the script engine.
+pub const OPERATIONS: &str = include_str!("../operations.json");
+
+#[cfg(feature = "cli")]
 pub type Result<T> = std::result::Result<T, Error>;
 
 /// Minimum `loco-rs` version a generated app requires.
@@ -24,8 +40,9 @@ pub type Result<T> = std::result::Result<T, Error>;
 /// No generator test can catch this, which is why the check is here: they all
 /// set `LOCO_DEV_MODE_PATH`, which replaces this requirement with a path
 /// dependency on the working tree and makes the floor invisible.
-pub const LOCO_VERSION: &str = "1.4";
+pub const LOCO_VERSION: &str = "2.0";
 
+#[cfg(feature = "cli")]
 #[derive(thiserror::Error, Debug)]
 pub enum Error {
     #[error("{0}")]
@@ -46,12 +63,14 @@ pub enum Error {
     #[error(transparent)]
     Generator(#[from] crate::generator::executer::Error),
 }
+#[cfg(feature = "cli")]
 impl Error {
     pub fn msg<S: Into<String>>(msg: S) -> Self {
         Self::Message(msg.into())
     }
 }
 
+#[cfg(feature = "cli")]
 #[derive(Debug, Clone, Deserialize, Serialize, Display, Default, PartialEq, Eq, ValueEnum)]
 pub enum OS {
     #[cfg_attr(windows, default)]

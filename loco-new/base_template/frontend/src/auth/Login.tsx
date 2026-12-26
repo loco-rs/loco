@@ -6,9 +6,14 @@ import { setToken } from "./token";
 
 interface LoginResponse {
   token: string;
-  pid: string;
-  name: string;
-  is_verified: boolean;
+  user: { id: number; email: string };
+}
+
+function loginError(err: unknown): string {
+  if (!(err instanceof ApiClientError)) return "Failed to log in";
+  if (err.status === 401) return "Try another email address or password.";
+  if (err.status === 429) return "Too many attempts. Try again later.";
+  return err.message;
 }
 
 export function Login() {
@@ -23,16 +28,14 @@ export function Login() {
     setError(null);
     setIsPending(true);
     try {
-      const res = await post<LoginResponse>("/api/auth/login", {
+      const res = await post<LoginResponse>("/api/session", {
         email,
         password,
       });
       setToken(res.token);
       navigate("/");
     } catch (err) {
-      setError(
-        err instanceof ApiClientError ? err.message : "Failed to log in",
-      );
+      setError(loginError(err));
     } finally {
       setIsPending(false);
     }
@@ -72,8 +75,7 @@ export function Login() {
       </form>
       {error && <p role="alert">{error}</p>}
       <p>
-        Don&apos;t have an account? <Link to="/register">Sign up</Link>. You
-        will need to verify your email before you can log in.
+        <Link to="/passwords/new">Forgot password?</Link>
       </p>
     </div>
   );

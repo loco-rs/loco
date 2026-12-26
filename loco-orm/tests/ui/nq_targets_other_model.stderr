@@ -1,0 +1,18 @@
+error[E0271]: type mismatch resolving `<post as Relation>::Source == Post`
+ --> tests/ui/nq_targets_other_model.rs:7:47
+  |
+7 |     let _ = loco_orm::Graph::of(post).targets(Comment::post);
+  |                                       ------- ^^^^^^^^^^^^^ type mismatch resolving `<post as Relation>::Source == Post`
+  |                                       |
+  |                                       required by a bound introduced by this call
+  |
+note: expected this to be `Post`
+ --> tests/ui/support/models.rs
+  |
+  | pub struct Comment {
+  |            ^^^^^^^
+note: required by a bound in `Graph::<M, K>::targets`
+ --> src/write/graph.rs
+  |
+  |     pub fn targets<R: Relation<Source = M>>(&self, _relation: R) -> Vec<Attached<'_, R::Target>> {
+  |                                ^^^^^^^^^^ required by this bound in `Graph::<M, K>::targets`

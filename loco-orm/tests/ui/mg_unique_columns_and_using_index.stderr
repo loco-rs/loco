@@ -1,0 +1,8 @@
+error[E0599]: no method named `using_index` found for mutable reference `&mut UniqueBuilder` in the current scope
+ --> tests/ui/mg_unique_columns_and_using_index.rs:9:10
+  |
+8 | /     s.add_unique_constraint("sections", ["position"])
+9 | |         .using_index("unique_index");
+  | |         -^^^^^^^^^^^ private field, not a method
+  | |_________|
+  |

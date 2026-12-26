@@ -1,0 +1,19 @@
+error[E0283]: type annotations needed
+ --> tests/ui/fixtures__test_raises_error.rs:8:16
+  |
+8 |     let _ = fx.get("a_joke").on(db).await;
+  |                ^^^ cannot infer type of the type parameter `M` declared on the method `get`
+  |
+  = note: the type must implement `Keyed`
+note: required by a bound in `Fixtures::get`
+ --> $WORKSPACE/loco-orm/src/fixtures.rs
+  |
+  |     pub async fn get<M, E>(&self, label: &str, db: &E) -> Result<M>
+  |                  --- required by a bound in this associated function
+  |     where
+  |         M: Keyed<Key = Id<M>>,
+  |            ^^^^^^^^^^^^^^^^^^ required by this bound in `Fixtures::get`
+help: consider specifying a concrete type for the type parameter `M`
+  |
+8 |     let _ = fx.get::</* Type */>("a_joke").on(db).await;
+  |                   ++++++++++++++

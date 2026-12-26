@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/coded.rs b/loco-orm/src/coded.rs
+index c2f0c9733..af04629d1 100644
+--- a/loco-orm/src/coded.rs
++++ b/loco-orm/src/coded.rs
+@@ -52,7 +52,7 @@ where
+     C::Value: PartialEq,
+ {
+     fn eq(&self, other: &Self) -> bool {
+-        self.0 == other.0
++        self.0 != other.0
+     }
+ }
+ 

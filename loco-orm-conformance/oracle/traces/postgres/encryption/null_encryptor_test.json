@@ -1,0 +1,114 @@
+{
+  "file": "test/cases/encryption/null_encryptor_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/encryption/null_encryptor_test.rb::ActiveRecord::Encryption::NullEncryptorTest#test_decrypt_returns_the_passed_data",
+      "class": "ActiveRecord::Encryption::NullEncryptorTest",
+      "name": "test_decrypt_returns_the_passed_data",
+      "line": 14,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 15,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Some data",
+          "value": "Some data",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/null_encryptor_test.rb::ActiveRecord::Encryption::NullEncryptorTest#test_encrypt_returns_the_passed_data",
+      "class": "ActiveRecord::Encryption::NullEncryptorTest",
+      "name": "test_encrypt_returns_the_passed_data",
+      "line": 10,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 11,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Some data",
+          "value": "Some data",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/null_encryptor_test.rb::ActiveRecord::Encryption::NullEncryptorTest#test_encrypted?_returns_false",
+      "class": "ActiveRecord::Encryption::NullEncryptorTest",
+      "name": "test_encrypted?_returns_false",
+      "line": 18,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 19,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

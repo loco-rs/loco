@@ -30,7 +30,9 @@
 //! Legacy `{{ }}` templates still render, with a deprecation warning, so config
 //! files written before this change keep working.
 
-use crate::{Error, Result};
+use std::path::Path;
+
+use crate::{tera::Reads, Error, Result};
 
 /// Opening delimiter of a YAML-safe template tag.
 const OPEN: &str = "<%";
@@ -43,13 +45,33 @@ const CLOSE: &str = "%>";
 /// `<% stmt %>` for statements, `<%# text %>` for comments) and, for backward
 /// compatibility, Tera's native `{{ }}`/`{% %}` delimiters.
 ///
+/// Every `get_env` without a `default=` whose variable is unset is collected,
+/// and rendering fails once with all of them (see [`Error::MissingEnvVars`]).
+///
 /// # Errors
-/// Returns an error if a tag is unterminated or if rendering fails.
+/// Returns an error if a tag is unterminated, if environment variables are
+/// missing, or if rendering fails.
+#[cfg(test)]
 pub fn render(content: &str) -> Result<String> {
     warn_legacy_delimiters(content, &mut std::io::stderr());
+    render_file(content, Path::new("config")).map(|(text, _)| text)
+}
 
-    let translated = to_tera_syntax(content)?;
-    crate::tera::render_string(&translated, &serde_json::json!({}))
+/// `render`, naming `file` in a missing-variables error. Also returns the
+/// variables the file read.
+pub fn render_file(content: &str, file: &Path) -> Result<(String, Reads)> {
+    crate::tera::render_config_string(&to_tera_syntax(content)?, file)
+}
+
+/// Renders a file that [`render_file`] has rendered, with `reads` as the only
+/// variables that are set.
+pub fn render_again(content: &str, reads: Reads) -> Result<String> {
+    crate::tera::render_config_again(&to_tera_syntax(content)?, reads)
+}
+
+/// Renders a config as if no environment variable were set.
+pub fn render_defaults(content: &str) -> Result<String> {
+    crate::tera::render_config_defaults(&to_tera_syntax(content)?)
 }
 
 /// Writes the legacy-delimiter deprecation notice, if it applies.
@@ -62,7 +84,7 @@ pub fn render(content: &str) -> Result<String> {
 ///
 /// Takes its sink so the message can be asserted on; production passes
 /// stderr.
-fn warn_legacy_delimiters(content: &str, out: &mut impl std::io::Write) {
+pub fn warn_legacy_delimiters(content: &str, out: &mut impl std::io::Write) {
     if !has_legacy_delimiters(content) {
         return;
     }
@@ -351,5 +373,65 @@ database:
         let b: serde_yaml::Value = serde_yaml::from_str(&from_reformatted).unwrap();
         assert_eq!(a, b, "formatting the config changed its meaning");
         assert_eq!(a["server"]["port"], serde_yaml::Value::from(5150));
+    }
+
+    #[test]
+    fn three_missing_vars_reported_in_one_error() {
+        let src = "database:\n\
+                   \x20 uri: <%= get_env(name=\"LOCO_TPL_TEST_MISSING_C\") %>\n\
+                   redis: <%= get_env(name=\"LOCO_TPL_TEST_MISSING_A\") %>\n\
+                   secret: <%= get_env(name=\"LOCO_TPL_TEST_MISSING_B\") %>\n\
+                   port: <%= get_env(name=\"LOCO_TPL_TEST_MISSING_D\", default=\"5150\") %>\n";
+
+        let err = render_file(src, Path::new("config/production.yaml"))
+            .expect_err("missing variables must fail rendering");
+        match &err {
+            Error::MissingEnvVars { file, names, cause } => {
+                assert_eq!(file, Path::new("config/production.yaml"));
+                assert_eq!(
+                    names,
+                    &[
+                        "LOCO_TPL_TEST_MISSING_A",
+                        "LOCO_TPL_TEST_MISSING_B",
+                        "LOCO_TPL_TEST_MISSING_C",
+                    ]
+                );
+                assert!(cause.is_none());
+            }
+            other => panic!("expected MissingEnvVars, got {other:?}"),
+        }
+        let message = err.to_string();
+        assert!(message.starts_with(
+            "config/production.yaml references environment variables that are not set:"
+        ));
+        assert!(message
+            .contains("LOCO_TPL_TEST_MISSING_A, LOCO_TPL_TEST_MISSING_B, LOCO_TPL_TEST_MISSING_C"));
+    }
+
+    #[test]
+    fn missing_var_beats_downstream_filter_error() {
+        let src = "port: <%= get_env(name=\"LOCO_TPL_TEST_MISSING_PORT\") | int %>\n";
+
+        let err = render(src).expect_err("missing variable must fail rendering");
+        match err {
+            Error::MissingEnvVars { names, cause, .. } => {
+                assert_eq!(names, ["LOCO_TPL_TEST_MISSING_PORT"]);
+                assert!(
+                    cause.is_some(),
+                    "the `int` failure on the empty placeholder is kept as context"
+                );
+            }
+            other => panic!("expected MissingEnvVars, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn collect_mode_does_not_leak_into_app_rendering() {
+        let _ = render("a: <%= get_env(name=\"LOCO_TPL_TEST_MISSING_LEAK\") %>");
+        assert!(crate::tera::render_string(
+            r#"{{ get_env(name="LOCO_TPL_TEST_MISSING_LEAK") }}"#,
+            &serde_json::json!({})
+        )
+        .is_err());
     }
 }

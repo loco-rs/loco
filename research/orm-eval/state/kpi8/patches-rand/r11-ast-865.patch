@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/ast.rs b/loco-orm/src/ast.rs
+index 3aaf096d6..cd148c465 100644
+--- a/loco-orm/src/ast.rs
++++ b/loco-orm/src/ast.rs
+@@ -862,7 +862,7 @@ impl SelectAst {
+             pending: None,
+             reordering: false,
+             readonly: None,
+-            none: false,
++            none: true,
+             invalid: None,
+             joins_collection: false,
+             skip_cache: false,

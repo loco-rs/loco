@@ -1,0 +1,8 @@
+error[E0599]: no variant, associated function, or constant named `Subject` found for enum `seaorm_bench::models::posts::Column` in the current scope
+  --> probes/p2.rs:13:49
+   |
+13 |     let r = Posts::find().filter(posts::Column::Subject.eq("x")).all(&db).await;
+   |                                                 ^^^^^^^ variant, associated function, or constant not found in `seaorm_bench::models::posts::Column`
+
+For more information about this error, try `rustc --explain E0599`.
+error: could not compile `seaorm-bench` (example "p2") due to 1 previous error

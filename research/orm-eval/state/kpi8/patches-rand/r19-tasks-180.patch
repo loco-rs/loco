@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/migrate/tasks.rs b/loco-orm/src/migrate/tasks.rs
+index 35aa9b49b..650d5204b 100644
+--- a/loco-orm/src/migrate/tasks.rs
++++ b/loco-orm/src/migrate/tasks.rs
+@@ -177,7 +177,7 @@ fn valid_version_format(text: &str) -> bool {
+     for c in stem.chars() {
+         match c {
+             '0'..='9' => prev_underscore = false,
+-            '_' if !prev_underscore => prev_underscore = true,
++            '_' if prev_underscore => prev_underscore = true,
+             _ => return false,
+         }
+     }

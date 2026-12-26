@@ -5,12 +5,13 @@ sidebar:
   order: 5
 ---
 
-Loco ships 16 built-in middlewares, all implementing the `MiddlewareLayer`
-trait (`src/controller/middleware/mod.rs:46-72`). Each is configured under
+Loco's built-in middlewares all implement the `MiddlewareLayer`
+trait. Most are configured under
 `server.middlewares.<key>` in your environment YAML (`src/config/server.rs:44`)
 and is optional (`Option<T>`) — omit the key entirely to get the framework's
 own default; supply the key (even as `{}`) to take over its `serde` defaults
-instead (see the callout below).
+instead (see the callout below). `host_authorization` and `content_security_policy`
+are set on `server` (`server.hosts`, `server.csp`).
 
 ## The `MiddlewareLayer` trait
 
@@ -23,34 +24,25 @@ pub trait MiddlewareLayer {
 }
 ```
 
-`src/controller/middleware/mod.rs:46-72`.
-
 > **Config-key-present flips the default.** For every middleware below whose
 > "default enabled" is `true` (`catch_panic`, `etag`, `logger`, `request_id`,
 > and — outside Production — `fallback`), that default comes from
-> `default_middleware_stack`'s own fallback value, used only when the key is
-> **absent** from config (`Option` is `None`,
-> `src/controller/middleware/mod.rs:76-171`). If you write the key at all —
+> `default_stack`'s own fallback value, used only when the key is
+> **absent** from config (`Option` is `None`). If you write the key at all —
 > even as an empty mapping (`etag: {}`) — the struct's own `#[serde(default)]`
 > takes over, which resolves `enable` to `false` unless you set
 > `enable: true` explicitly. In short: don't write a middleware's key in
 > config unless you intend to also set `enable`.
 
-## Stack ordering: build order vs. request order (LIFO)
+## Stack order: outermost first
 
-`default_middleware_stack(ctx)` (`mod.rs:76-171`) returns middlewares as a
-`Vec` in the coding order below (limit_payload → … → powered_by).
-`AppRoutes::to_router` applies them in that same order, one `app.layer(...)`
-call at a time (`src/controller/app_routes.rs:305-309`). Axum's
-`Router::layer` wraps the *existing* router with each new layer as the
-**outer** layer, so:
+The stack reads in the order a request meets it: the first layer is the
+outermost, sees the request first and the response last. `cargo loco middleware`
+prints it that way, and [`Hooks::middleware`](#editing-the-stack-hooksmiddleware)
+edits it that way.
 
-> "the LAST middleware is the FIRST to meet the outside world (a user request
-> starting), or 'LIFO' order" — `src/controller/app_routes.rs:283-286`.
-
-So an inbound request actually passes through the stack in the **reverse**
-of the table order — `powered_by` first, `limit_payload` last (right before
-the route handler) — and the response flows back out the opposite way.
+The sections below number the built-in middlewares from the inside out:
+`limit_payload` sits next to the routes, `powered_by` is the outermost.
 
 ## Paths under a nested router
 
@@ -66,7 +58,7 @@ extension.
 
 ## Full middleware set
 
-Table order = coding/config order (`default_middleware_stack`, `mod.rs:80-169`).
+Listed from the innermost to the outermost.
 
 ### 1. `limit_payload`
 
@@ -89,7 +81,7 @@ Table order = coding/config order (`default_middleware_stack`, `mod.rs:80-169`).
 | Name | Type | Default |
 |---|---|---|
 | `enable` | `bool` | `false` |
-| `allow_origins` | `Vec<String>` | `["*"]` |
+| `allow_origins` | `Vec<String>` | none: required when enabled. `["*"]` allows any site |
 | `allow_headers` | `Vec<String>` | `["*"]` |
 | `allow_methods` | `Vec<String>` | `["*"]` |
 | `expose_headers` | `Vec<String>` | `[]` (empty) |
@@ -160,6 +152,8 @@ Table order = coding/config order (`default_middleware_stack`, `mod.rs:80-169`).
 | `enable` | `bool` | `false` |
 | `timeout` | `u64` (milliseconds) | `5000` (`timeout.rs:38-40`) |
 
+This limits the app, not the client: how long the server waits for headers, a body or the next request is [`server.timeouts`](/docs/reference/configuration#server). It cannot stop a handler that [blocks its thread](/docs/how-to/add-controller#do-not-block-the-thread).
+
 ### 8. `static`
 
 - **Config key:** `static` (Rust field `static_assets`, `#[serde(rename = "static")]`, `mod.rs:197-199`) · **Struct:** `static_assets::StaticAssets` (`static_assets.rs:24-43`)
@@ -173,11 +167,11 @@ Table order = coding/config order (`default_middleware_stack`, `mod.rs:80-169`).
 | `must_exist` | `bool` | `true` |
 | `folder.uri` | `String` | `"/static"` |
 | `folder.path` | `PathBuf` | `"assets/static"` |
-| `fallback` | `PathBuf` | `"assets/static/404.html"` |
+| `fallback` | `PathBuf` | `"assets/static/404.html"`: the page for a missing file, sent with `404`. An `index.html` read from disk answers a path without a file extension with `200` |
 | `precompressed` | `bool` | `false` (serves `.gz` variants when `true`) |
-| `cache_control` | `Option<String>` | `None` (e.g. `"max-age=31536000"`) |
+| `cache_control` | `Option<String>`, not sent with an error or the `fallback` file | `None` (e.g. `"max-age=31536000"`) |
 
-> Under the `embedded_assets` feature, this swaps at compile time for `static_assets_embedded::StaticAssets` (`mod.rs:21-27`) — same config key (`"static"`) and knob surface, assets baked into the binary instead of read from disk.
+> Under the `embedded-assets` feature, this swaps at compile time for `static_assets_embedded::StaticAssets` (`mod.rs:21-27`) — same config key (`"static"`) and knob surface, assets baked into the binary instead of read from disk.
 
 ### 9. `spa`
 
@@ -199,34 +193,34 @@ Table order = coding/config order (`default_middleware_stack`, `mod.rs:80-169`).
 | `cache_control.html` | `Option<String>` | `"no-cache"` (`~` sends none) |
 | `cache_control.other` | `Option<String>` | `"no-cache"` (`~` sends none) |
 
-> `spa` always reads from disk, also under the `embedded_assets` feature.
+> `spa` always reads from disk, also under the `embedded-assets` feature.
 
 ### 10. `secure_headers`
 
 - **Config key:** `secure_headers` · **Struct:** `secure_headers::SecureHeader { enable, preset, overrides }` (`secure_headers.rs:78-86`)
-- **Default:** **disabled**.
-- **Purpose:** injects a preset bundle of security headers (CSP, X-Frame-Options, etc.), individually overridable.
+- **Default:** **enabled** in every environment, with the `rails` preset: the default headers of a Rails app. A block that does not name a `preset` uses `github`. Set `enable: false` to send none.
+- **Purpose:** injects a preset bundle of security headers, individually overridable. A header the handler set itself is kept. `rails` sends `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `X-Permitted-Cross-Domain-Policies: none`, `Referrer-Policy: strict-origin-when-cross-origin` and `X-XSS-Protection: 0`; `github` adds a Content-Security-Policy, HSTS and `X-Download-Options`.
 - **Knobs:**
 
 | Name | Type | Default |
 |---|---|---|
-| `enable` | `bool` | `false` |
-| `preset` | `String` | `"github"` (`secure_headers.rs:94-96`) — other presets: `owasp`, `empty` (`secure_headers.json`) |
-| `overrides` | `Option<BTreeMap<String, String>>` | `None` |
+| `enable` | `bool` | `true` |
+| `preset` | `String` | `"github"` — other presets: `rails`, `owasp`, `empty` (`secure_headers.json`) |
+| `overrides` | `Option<BTreeMap<String, String>>` | `None`. Names in any case; a misspelling of a known security header does not load |
 
 ### 11. `forgery_protection`
 
 - **Config key:** `forgery_protection` · **Struct:** `forgery_protection::ForgeryProtection { enable, mode, exempt, trusted_origins, field, header, cookie }` → `forgery_protection::Middleware` (`forgery_protection.rs`)
-- **Default:** **disabled**. The server-rendered starter turns it on.
+- **Default:** **enabled** when `auth.session` is configured, because only a cookie is sent along by another site; otherwise disabled. A written block is on unless it says `enable: false`.
 - **Purpose:** refuses cross-site `POST`/`PUT`/`PATCH`/`DELETE` with `403`. Rails' `protect_from_forgery`. `GET`, `HEAD`, `OPTIONS` and `TRACE` are never checked.
 - **Modes:**
   - `header` (default): a request is cross-site when `Sec-Fetch-Site` is anything but `same-origin` or `none`; without that header, when `Origin` does not match `Host` (host case and default ports ignored; a proxy must pass `Host` through). A request with neither header (curl, a script, a server) passes. Error body: `cross_site_request`.
-  - `token`: runs the `header` check, then every unsafe request must send the authenticity token in the `X-CSRF-Token` header or the `authenticity_token` form field (urlencoded or multipart). The raw token lives in a signed cookie keyed off the session secret, named `__Host-loco_csrf` when cookies are `Secure`; each render of it is masked, so it differs on every page. The form field is read from a body up to the app-wide `limit_payload` (over it: `413`); larger uploads send the header or are exempt. Error body: `invalid_authenticity_token`. Needs the `auth_session` feature.
+  - `token`: runs the `header` check, then every unsafe request must send the authenticity token in the `X-CSRF-Token` header or the `authenticity_token` form field (urlencoded or multipart). The raw token lives in a signed cookie keyed off the session secret, named `__Host-loco_csrf` when cookies are `Secure`; each render of it is masked, so it differs on every page. The form field is read from a body up to the app-wide `limit_payload` (over it: `413`); larger uploads send the header or are exempt. Error body: `invalid_authenticity_token`. Needs the `auth` feature.
 - **Knobs:**
 
 | Name | Type | Default |
 |---|---|---|
-| `enable` | `bool` | `false` |
+| `enable` | `bool` | `true` |
 | `mode` | `header` \| `token` | `header` |
 | `exempt` | `Vec<String>` | `[]` — path prefixes never checked (webhooks, a bearer-token API) |
 | `trusted_origins` | `Vec<String>` | `[]` — extra origins allowed to post, e.g. `https://admin.example.com` (both modes) |
@@ -285,8 +279,8 @@ If neither `file` nor `not_found` is set, the bundled `fallback.html` is served.
 - **Config key:** `respond_to` · **Struct:** `respond_to::Config { enable, prefix, extension, sign_in_path }` (`respond_to.rs`)
 - **Default:** **disabled**.
 - **Purpose:** answers any route as JSON when the path ends in `.json` or starts with `prefix`. It strips that part, routes the request to the same handler with `Accept: application/json` (so `Format`/`RespondTo` read `Json`), and turns browser responses into JSON: redirects become `{"ok":true,"redirect":to}`, a redirect to `sign_in_path` becomes `401`, an HTML-only success becomes `406`. See [Respond in multiple formats](/docs/how-to/respond-formats).
-- **Ordering:** it wraps the finished router, so it must stay after `fallback` and `static` in the stack.
-- **Security note:** middleware layered after it sees the path as sent (`/admin.json`, `/api/v1/admin`), not the route that runs. Do not guard routes by path in such a middleware; use `Routes::layer` or the handler.
+- **Ordering:** it wraps the finished router, so it must stay outside `fallback` and `static` in the stack.
+- **Security note:** middleware placed outside it sees the path as sent (`/admin.json`, `/api/v1/admin`), not the route that runs. Do not guard routes by path in such a middleware; use `layer(..)` on the route or its `scope`, or the handler.
 - **Prefix:** pick one no route uses. With `prefix: /api`, the starter's `/api/...` routes are no longer reachable.
 - **Knobs:**
 
@@ -310,37 +304,42 @@ If neither `file` nor `not_found` is set, the bundled `fallback.html` is served.
 | `""` (empty string) | middleware disabled — no header |
 | any other string | `X-Powered-By: <string>` |
 
-## Editing the stack: `MiddlewareStackExt`
+## Middlewares not listed above
 
-`Hooks::middlewares` hands you the `Vec<Box<dyn MiddlewareLayer>>` that
-`default_middleware_stack` produced. To tweak it rather than rebuild it from
-scratch, the `MiddlewareStackExt` trait
-(`src/controller/middleware/mod.rs:187-198`) adds four Rails-style edits,
-implemented for that `Vec` and re-exported from `loco_rs::prelude`
-(`src/prelude.rs:39`), so it is already in scope in generated apps:
+### `host_authorization`
 
-| Method | Effect |
-|---|---|
-| `insert_before(name, middleware)` | Insert immediately before the first middleware whose `name()` matches |
-| `insert_after(name, middleware)` | Insert immediately after it |
-| `replace(name, middleware)` | Swap it out in place |
-| `delete(name)` | Remove it |
+- **Config key:** `server.hosts` (not under `middlewares`)
+- **Default:** on in production, for the host in `server.host`; off elsewhere.
+- **Purpose:** Rails' `config.hosts`. A request for a host that is not allowed gets `403`; `X-Forwarded-Host`, when sent, is checked too. The health checks (`/up`, `/_ping`, `/_health` and `/_readiness`) always answer. Outside production the answer names the refused host.
+- **Values:** `example.com`, `example.com:8443`, `.example.com` (and subdomains), an address or a range (`10.0.0.0/8`), `*`. `["*"]` turns it off, and production logs a warning about it at start. Production does not start with an empty list, nor without a list when `server.host` names no public host (`localhost`, say).
 
-Each returns `&mut Self`, so calls chain. Middlewares are matched by
-`MiddlewareLayer::name()`, and positions are positions in the `Vec` — which,
-per the LIFO note above, means "before" in `Vec` order is *later* in request
-order.
+### `content_security_policy`
 
-If nothing matches `name`, the operation logs a warning rather than failing:
-`insert_before` / `insert_after` still append the new middleware (so it isn't
-silently dropped), while `replace` / `delete` leave the stack untouched.
+- **Config key:** `server.csp` (not under `middlewares`)
+- **Default:** off.
+- **Purpose:** sends `Content-Security-Policy` with a fresh nonce per request. It runs inside `secure_headers`, whose preset policy yields to it; a response that sets the header itself keeps its own.
+- **Knobs:** `default_src`, `script_src`, `style_src`, `img_src`, `font_src`, `connect_src`, `media_src`, `object_src`, `frame_src`, `child_src`, `worker_src`, `manifest_src`, `base_uri`, `form_action`, `frame_ancestors` (lists of sources; `self`, `none`, `https`, `data` and the other keywords are written without quotes or colons), `upgrade_insecure_requests`, `report_uri`, `report_only`, and `nonce_directives` (default `[script_src]`; only directives the policy sets get the nonce).
+- **Nonce:** templates use `<script nonce="{{ csp_nonce() }}">` or `{{ csp_meta_tag() }}`. Handlers take `loco_rs::controller::middleware::content_security_policy::CspNonce`, which is a `500` when no policy is configured.
 
-```rust
-fn middlewares(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer>> {
-    let mut stack = loco_rs::controller::middleware::default_middleware_stack(ctx);
-    stack.delete("powered_by").insert_after("etag", Box::new(MyMiddleware));
-    stack
-}
+```yaml
+server:
+  csp:
+    default_src: [self, https]
+    script_src: [self, https]
+    object_src: [none]
+```
+
+### `method_override`
+
+- **Config key:** `method_override` · `{ enable }`
+- **Default:** **enabled**.
+- **Purpose:** Rails' `Rack::MethodOverride`. A `POST` of a URL-encoded form (up to 1 MB) whose `_method` field is `patch`, `put` or `delete` is routed as that method, since an HTML form can only `POST`.
+
+```html
+<form action="/session" method="post">
+  <input type="hidden" name="_method" value="delete">
+  <button>Sign out</button>
+</form>
 ```
 
 ## Introspecting the stack
@@ -350,4 +349,25 @@ cargo loco middleware           # list every middleware and its enabled state
 cargo loco middleware --config  # also print each middleware's JSON config
 ```
 
-`src/cli.rs:100-104`, backed by `list_middlewares` (`src/boot.rs:588-597`), which calls each middleware's `name()`, `is_enabled()`, and `config()`.
+## Editing the stack: `Hooks::middleware`
+
+`Hooks::middleware` is Rails' `config.middleware`: the stack arrives holding
+the built-in layers, **outermost first**, and you edit it by type. Per-built-in
+settings stay in `config/<env>.yaml`.
+
+```rust
+fn middleware(stack: &mut MiddlewareStack) {
+    stack.insert_after::<RequestId>(Tenant::layer()); // sees requests after RequestId
+    stack.insert_before::<PoweredBy>(Audit::layer());
+    stack.swap::<Fallback>(MyFallback);
+    stack.remove::<PoweredBy>();
+}
+```
+
+`push` adds at the inner end (next to the routes, Rails' `use`), `unshift` at
+the outer end. A type that is not in the stack fails boot with every missing
+name in one error, before the database is touched.
+
+`cargo loco middleware` prints the layers the app serves, outermost first and
+numbered; `--json` gives `{"ok":true,"middleware":[{"position":1,"name":..,..}]}`
+(layer config only with `--config`).

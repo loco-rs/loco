@@ -1,0 +1,23 @@
+{
+  "mutation": {
+    "caught": 38,
+    "missed": 0,
+    "shard": "0/50",
+    "timeout": 0,
+    "total": 38,
+    "unviable": 12
+  },
+  "repeat_identical": true,
+  "tiers": {
+    "V0": "pass",
+    "V1": "pass",
+    "V2": "pass",
+    "V3": "pass",
+    "V4": "pass",
+    "V5": "pass"
+  },
+  "sha": "421c712c3",
+  "kpi12_apps": "n/a (corpus does not compile on this SHA)",
+  "strict_clippy": "pass (rc 0: loco-orm --all-features, loco-orm-conformance, loco-rs, loco-gen, loco-gen --all-features)",
+  "f8_claim": false
+}

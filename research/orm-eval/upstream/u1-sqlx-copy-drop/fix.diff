@@ -1,0 +1,13 @@
+--- a/src/copy.rs	2026-12-05 18:42:47.949941935 +0000
++++ b/src/copy.rs	2026-12-05 18:42:48.003433482 +0000
+@@ -314,6 +314,10 @@
+                     "PgCopyIn dropped without calling finish() or fail()",
+                 ))
+                 .expect("BUG: PgCopyIn abort message should not be too large");
++            // The `Query` that started the COPY will still produce a `ReadyForQuery` after the
++            // server answers `CopyFail` with an `ErrorResponse`. Account for it so that
++            // `wait_until_ready()` drains the reply before the connection is used again.
++            conn.inner.pending_ready_for_query_count += 1;
+         }
+     }
+ }

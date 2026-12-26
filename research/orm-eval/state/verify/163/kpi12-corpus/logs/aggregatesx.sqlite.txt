@@ -1,0 +1,8 @@
+ok   AG01
+ok   AG02
+ok   AG03
+ok   AG04
+ok   AG05
+ok   AG06
+ok   AG07
+aggregatesx: 7 steps, 0 differences

@@ -3,56 +3,58 @@
 # Building Loco apps
 
 Loco is **Rails for Rust**. When unsure how something should work, the answer is
-almost always "the way Rails does it." Where Loco diverges it is because Rust
-forced it, never because Loco disagreed with Rails.
+almost always "the way Rails does it." `doctrine.md` has one table of what is
+different, and why.
 
 ## The three rules that prevent most mistakes
 
 1. **Generate, then edit.** `cargo loco generate <thing>` writes the file *and*
-   the wiring (`mod` declarations, route registration, worker registration).
+   the wiring (`mod` declarations, route registration, job registration).
    Rust has no autoloading, so hand-written wiring is where "the code exists but
    is never reached" bugs come from.
 2. **Use the batteries.** Loco ships an ORM, queue, scheduler, mailer, task
    runner, storage, cache, and test harness. Adding a crate — or hand-writing
    infrastructure — for something Loco already does is the most common way
    agent-written Loco code goes wrong. See the P1 table in `doctrine.md`.
-3. **Fat model, slim controller.** Finders and creation on `impl Model`, state
-   transitions on `impl ActiveModel`. Handlers parse, call one or two model
+3. **Fat model, slim controller.** Finders, creation and state transitions on
+   the model's `impl` (`impl User`). Handlers parse, call one or two model
    methods, and render.
 
 ## Everything hangs off `AppContext`
 
-Handlers receive it as `State(ctx): State<AppContext>`. Eight fields, and they
+Handlers receive it as `State(ctx): State<AppContext>`. Eleven fields, and they
 are the answer to most "how do I get at X" questions:
 
 | Field | Use |
 |---|---|
-| `ctx.db` | `DatabaseConnection` — all Sea-ORM calls |
-| `ctx.config` | typed `config/<env>.yaml`; **the only** source of settings |
+| `ctx.db` | `Db` — loco-orm calls take no database argument: they run on the one in scope (see [how a query finds its database](https://loco.rs/docs/explanation/finding-the-database)); name another with `.on(&db)` |
+| `ctx.config` | typed `config/<env>.yaml`; **the only** source of settings. Your own `settings:` block: `ctx.settings::<T>()` (parsed once), `Settings(s): Settings<T>` in a handler |
 | `ctx.mailer` | mailer transport (mailers use it via `&ctx`) |
 | `ctx.storage` | file storage abstraction |
 | `ctx.cache` | cache abstraction |
-| `ctx.queue_provider` | background queue (workers use it via `&ctx`) |
-| `ctx.shared_store` | `Arc<SharedStore>`, typed DI slot; populated in `Hooks::after_context` |
+| `ctx.queue_provider` | background queue (jobs use it via `&ctx`) |
+| `ctx.shared_store` | `Arc<SharedStore>`, typed DI slot; populated in `Hooks::after_context`, read in a handler with `Service(svc): Service<Arc<Svc>>` |
 | `ctx.environment` | current environment |
+| `ctx.clock` | the current time: `ctx.clock.now()` (or `loco_rs::clock::now()` without a ctx); tests move it with `ctx.clock.travel(..)` |
+| `ctx.routes` | the route table: `ctx.path(posts::show, id)` / `ctx.url_for(..)` build a URL from the handler (in a handler: `path(posts::show, id)`), `ctx.routes.routes()` lists every route |
+| `ctx.errors` | error reporter: `ctx.errors.report(&err, loco_rs::context!(..))`, to the sinks `errors.sinks` names |
 
 ## Which file does what
 
 ```
 src/
-  app.rs                  Hooks impl: routes, workers, tasks, seeds, initializers
-  controllers/            thin handlers + `routes()` returning `Routes`
+  app.rs                  Hooks impl: jobs, tasks, seeds, initializers
+  routes.rs               every route: `draw(routes: &mut RouteSet)`
+  controllers/            thin `pub` handlers
   models/
-    _entities/            GENERATED from schema — never hand-edit
-    <name>.rs             your domain logic; re-exports from _entities
-  dtos/                   typed JSON DTOs: `common.rs` (Page<T>, ApiError) + one per scaffolded model (db apps)
-  views/                  the starter's own response types (auth.rs, or home.rs without a db)
-                          — either way, entities never go on the wire directly
-  workers/                BackgroundWorker impls
+    <name>.rs             the `#[model]` struct (fields = columns) + your domain logic
+  migrations/             loco-orm migrations (`impl Change`), listed in mod.rs
+  views/                  your own response types: `common.rs` (ApiError) + one per scaffolded model, `PostView::new(&post)`
+                          — either way, models never go on the wire directly
+  jobs/                   Job impls (`perform_later`), registered in Hooks::jobs
   mailers/                mailer structs + templates/
   tasks/                  Task impls (the `rake task` equivalent)
   initializers/           startup wiring
-migration/src/            Sea-ORM migrations
 config/<env>.yaml         all settings, incl. middleware and scheduler
 tests/requests/           request tests via `loco_rs::testing::prelude`
 ```
@@ -71,33 +73,37 @@ Then, by subject:
 
 | File | When |
 |---|---|
-| **`doctrine.md`** | **Read this before writing any Loco code.** What good looks like, the seven Rust-forced divergences from Rails, the task/worker/scheduler decision table, and the ranked smell list. |
+| **`doctrine.md`** | **Read this before writing any Loco code.** What good looks like, the table of differences from Rails, the task/job/scheduler decision table, and the ranked smell list. |
+| `cli.md` | Every `cargo loco` command and flag. Generated from the command line parser. |
+| `app.md` | This app's models, routes, jobs and tasks. `loco new` writes it and `cargo loco skills` rewrites it from the compiled app; `cargo loco skills --check` fails when it is stale. It is in an app's own copy of these files, not in the published ones. |
 | `api-index.md` | You need to know whether a `loco_rs` symbol exists or what it is called. Generated from rustdoc — it cannot drift. Check here *before* guessing an API name. |
-| `sea-orm-index.md` | **Anything touching the database.** A Loco app is Loco *plus* Sea-ORM, and the ORM is API you write directly, not a detail the framework hides. Its query surface is almost entirely traits — `ColumnTrait`, `QueryFilter`, `QueryOrder`, `PaginatorTrait` — so the method you want is on a trait, not on the type it appears to belong to. |
+| `orm-index.md` | **Anything touching the database.** The complete public surface of loco-orm (`loco_rs::orm`), generated from rustdoc JSON. The ORM is API you write directly, not a detail the framework hides: columns are associated constants (`Post::title`), and their operators (`eq`, `ge`, `ilike`, `in_list`) live on traits the prelude imports for you. |
 | `recipes/model-and-migration.md` | Adding or changing a model, columns, relations, migrations |
 | `recipes/endpoint.md` | Adding a controller, route, params, response |
 | `recipes/background-job.md` | Work that must outlive the request |
 | `recipes/task-and-schedule.md` | CLI tasks and anything recurring |
 | `recipes/mailer.md` | Sending email |
-| `recipes/cache.md` | Caching anything. **Read before using `ctx.cache`** — the default cache is a black hole that silently stores nothing |
+| `recipes/cache.md` | Caching anything. **Read before using `ctx.cache`** — a `Null` cache (no `cache:` block) stores nothing and its writes error |
 | `recipes/config.md` | Settings, environments, secrets, and anything that differs between dev and production |
 | `recipes/middleware.md` | Middleware composition, ordering, config |
-| `recipes/auth.md` | JWT, API keys, protecting handlers |
+| `recipes/auth.md` | Sign-in, protecting routes, JWT, API keys, OAuth, rate limits |
 | `recipes/testing.md` | Request tests, model tests, fixtures, snapshots |
+| `recipes/observability.md` | Why did a request fail or run slowly: request log, `cargo loco logs`, error reporting, strict loading, production `--write` |
 
 ## Do not guess API names
 
-`api-index.md` and `sea-orm-index.md` are the complete public surfaces of
-`loco_rs` and `sea-orm`, generated from rustdoc JSON and grouped by module.
+`api-index.md` and `orm-index.md` are the complete public surfaces of
+`loco_rs` and loco-orm (`loco_rs::orm`), generated from rustdoc JSON and grouped
+by module.
 Symbols that sound plausible but **do not exist**: `loco_rs::app::AppState`,
-`loco_rs::jobs::Job`, `loco_rs::controller::Controller`,
+`loco_rs::controller::Controller`,
 `loco_rs::mailer::send_mail`, `loco_rs::db::Pool`. If you are about to write an
 import or call you have not verified, check the index first.
 
-The inverse mistake is more common: a method that **does** exist and appears not
-to, because Sea-ORM's query surface is traits and the trait is not imported.
-`.filter()` works from the prelude and `.order_by_desc()` on the next line does
-not. See `errors.md` §1 before concluding a method is wrong.
+The inverse mistake is more common: reaching for the Rails or SQL name of a
+method that exists under another one. `.ge()` not `.gte()`, `.in_list()` not
+`.is_in()`, `a | b` not `Cond::or`, `change().set(Post::title, ..).update()` not
+`save()`. See `errors.md` §1 before concluding a method is missing.
 
 ## Escape hatch — reading framework source
 
@@ -119,24 +125,38 @@ application code must not copy. For "what does good app code look like," read
 
 ```sh
 cargo loco start                          # run the server
-cargo loco generate model posts title:string content:text
-cargo loco generate scaffold posts title:string   # adaptive: no --api/--html flag
-cargo loco generate controller|worker|mailer|task|migration <name>
-cargo loco db migrate|entities|reset|seed
+cargo loco generate model post title:string content:text
+cargo loco generate scaffold post title:string   # JSON, HTML, Inertia or React pages, whichever the app uses
+cargo loco generate controller|job|mailer|task|migration <name>
+cargo loco destroy scaffold post                 # undo a generate, wiring included
+cargo loco db migrate|rollback|reset|status|seed
 cargo loco task <name>                    # run a task
-cargo loco scheduler --list               # inspect scheduled jobs
+cargo loco scheduler --list               # inspect scheduled jobs (needs `scheduler:` in config)
 cargo loco routes                         # every registered route
+cargo loco describe --json                # models, columns, associations, scopes, routes, jobs, tasks
+cargo loco eval 'Post::count()' --json    # one expression; the database refuses writes unless --write
+cargo loco console --sandbox              # a prompt over the models; rolled back on exit
+cargo loco runner script.rs               # full Rust with `ctx` and `db` in scope
+cargo loco skills                         # rewrite cli.md and app.md from the compiled app
 cargo loco doctor                         # diagnose environment/config
+cargo loco doctor --wiring                # find jobs/tasks/controllers never registered
 cargo loco version
 ```
+
+**Ask the app before reading its source.** `describe` and `eval` run the
+compiled app, so they cannot be out of date; a grep can. `console`, `eval` and
+`runner` need the `console` cargo feature, and see the models listed in
+`Hooks::models`. Console syntax is Rhai, close to Rust: `Post::find(1).title`,
+`app.get("/api/posts/7").status`, `sql("SELECT 1")`. `#[scope]` functions are
+callable as they are; mark other methods `#[console]`.
 
 ## Before you call it done
 
 - `cargo fmt --all`
 - `cargo clippy --all-targets -- -D warnings`
 - `cargo test`
-- No entity serialized straight to a response; no `tokio::spawn`; no
-  `std::env::var`; no `.unwrap()` in a handler; no edits under `_entities/`.
+- No model serialized straight to a response; no `tokio::spawn`; no
+  `std::env::var`; no `.unwrap()` in a handler.
 
 ---
 

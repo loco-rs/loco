@@ -1,0 +1,21 @@
+--- loco-orm/src/render/mod.rs
++++ replace && with || in strip_direction
+@@ -231,17 +231,17 @@
+     let mut out = text.trim_end().to_owned();
+     for _ in 0..2 {
+         let lower = out.to_ascii_lowercase();
+         let cut = ["nulls first", "nulls last", "asc", "desc"]
+             .iter()
+             .find_map(|tail| {
+                 let at = lower.len().checked_sub(tail.len())?;
+                 let head = &lower[..at];
+-                (lower.ends_with(tail) && head.ends_with(char::is_whitespace)).then_some(at)
++                (lower.ends_with(tail) || /* ~ changed by cargo-mutants ~ */ head.ends_with(char::is_whitespace)).then_some(at)
+             });
+         match cut {
+             Some(at) => out.truncate(out[..at].trim_end().len()),
+             None => break,
+         }
+     }
+     out
+ }

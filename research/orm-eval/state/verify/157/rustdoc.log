@@ -1,0 +1,53 @@
+   Compiling proc-macro2 v1.0.107
+   Compiling thiserror v2.0.21
+   Compiling quote v1.0.47
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling loco-orm-macros v0.1.0 (/home/user/loco/loco-orm-macros)
+   Compiling synstructure v0.14.0
+   Compiling zerofrom-derive v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling zerovec-derive v0.11.7
+    Checking zerofrom v0.1.8
+   Compiling displaydoc v0.2.7
+   Compiling serde_derive v1.0.230
+    Checking yoke v0.8.4
+    Checking zerovec v0.11.9
+    Checking zerotrie v0.2.5
+   Compiling tokio-macros v2.7.2
+    Checking tinystr v0.8.5
+    Checking icu_locale_core v2.4.0
+    Checking potential_utf v0.1.6
+    Checking icu_collections v2.4.0
+    Checking icu_provider v2.4.0
+    Checking tokio v1.54.2
+    Checking icu_properties v2.4.0
+    Checking serde v1.0.230
+    Checking icu_normalizer v2.4.0
+    Checking chrono v0.4.46
+    Checking idna_adapter v1.2.2
+    Checking idna v1.1.0
+   Compiling tracing-attributes v0.1.32
+   Compiling thiserror-impl v2.0.21
+    Checking tracing v0.1.45
+    Checking url v2.5.9
+    Checking rust_decimal v1.43.0
+    Checking chrono-tz v0.10.4
+    Checking serde_yaml_ng v0.10.0
+    Checking tokio-stream v0.1.19
+    Checking sqlx-core v0.9.1
+    Checking sqlx-postgres v0.9.1
+    Checking sqlx-sqlite v0.9.1
+    Checking sqlx v0.9.1
+    Checking loco-orm-sqlite-ffi v0.1.0 (/home/user/loco/loco-orm-sqlite-ffi)
+ Documenting loco-orm v0.1.0 (/home/user/loco/loco-orm)
+warning: unresolved link to `Record::destroy`
+    --> loco-orm/src/query.rs:2781:76
+     |
+2781 |     /// Load the matching rows and delete each through its own [`destroy`](Record::destroy), hooks
+     |                                                                            ^^^^^^^^^^^^^^^ no item named `Record` in scope
+     |
+     = note: `#[warn(rustdoc::broken_intra_doc_links)]` on by default
+
+warning: `loco-orm` (lib doc) generated 1 warning
+    Finished `dev` profile [unoptimized] target(s) in 23.52s

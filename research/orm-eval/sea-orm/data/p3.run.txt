@@ -1,0 +1,1 @@
+p3 result: Err(Query(SqlxError(Database(SqliteError { code: 1, message: "no such column: users.email" }))))

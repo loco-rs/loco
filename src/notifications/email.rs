@@ -58,8 +58,7 @@ impl EmailContent {
         }
     }
 
-    /// Renders a mailer template directory (`subject.t`, `text.t`,
-    /// `html.t`), the same layout `cargo loco generate mailer` creates, with
+    /// Renders a template directory (`subject.t`, `text.t`, `html.t`) with
     /// `locals` — typically the notifier itself.
     ///
     /// # Errors
@@ -115,12 +114,12 @@ pub(super) async fn send(
     content: EmailContent,
 ) -> Result<()> {
     let (to, from) = resolve(ctx, to, from)?;
-    let Some(mailer) = &ctx.mailer else {
+    if !ctx.mailer.is_configured() {
         return Err(Error::string(
             "email notification but no mailer is configured: add a `mailer:` config block",
         ));
-    };
-    mailer
+    }
+    ctx.mailer
         .mail_multi(&MultiEmail {
             from: Some(from),
             to,

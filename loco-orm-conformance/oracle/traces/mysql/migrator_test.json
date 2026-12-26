@@ -1,0 +1,4352 @@
+{
+  "file": "test/cases/migrator_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_current_version",
+      "class": "MigratorTest",
+      "name": "test_current_version",
+      "line": 289,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 294,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1000,
+          "value": 1000,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('1000')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_down_calls_down",
+      "class": "MigratorTest",
+      "name": "test_down_calls_down",
+      "line": 278,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 273,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 279,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM `ar_internal_metadata` WHERE `ar_internal_metadata`.`key` = 'environment' ORDER BY `ar_internal_metadata`.`key` ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('0')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('1')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('2')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 274,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 279,
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 275,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 279,
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 284,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "DELETE FROM `schema_migrations` WHERE `schema_migrations`.`version` = '2'",
+              "name": "ActiveRecord::SchemaMigration Destroy"
+            },
+            {
+              "sql": "DELETE FROM `schema_migrations` WHERE `schema_migrations`.`version` = '1'",
+              "name": "ActiveRecord::SchemaMigration Destroy"
+            },
+            {
+              "sql": "DELETE FROM `schema_migrations` WHERE `schema_migrations`.`version` = '0'",
+              "name": "ActiveRecord::SchemaMigration Destroy"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 285,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 286,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 7
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_finds_migrations",
+      "class": "MigratorTest",
+      "name": "test_finds_migrations",
+      "line": 92,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 96,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 95,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 97,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 95,
+          "expected": "ValidPeopleHaveLastNames",
+          "value": "ValidPeopleHaveLastNames",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 96,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 95,
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 97,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 95,
+          "expected": "WeNeedReminders",
+          "value": "WeNeedReminders",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 96,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 95,
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 97,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 95,
+          "expected": "InnocentJointable",
+          "value": "InnocentJointable",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_finds_migrations_from_two_directories",
+      "class": "MigratorTest",
+      "name": "test_finds_migrations_from_two_directories",
+      "line": 110,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 119,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 118,
+          "expected": 20090101010101,
+          "value": 20090101010101,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 120,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 118,
+          "expected": "PeopleHaveHobbies",
+          "value": "PeopleHaveHobbies",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 119,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 118,
+          "expected": 20090101010202,
+          "value": 20090101010202,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 120,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 118,
+          "expected": "PeopleHaveDescriptions",
+          "value": "PeopleHaveDescriptions",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 119,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 118,
+          "expected": 20100101010101,
+          "value": 20100101010101,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 120,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 118,
+          "expected": "ValidWithTimestampsPeopleHaveLastNames",
+          "value": "ValidWithTimestampsPeopleHaveLastNames",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 119,
+          "occurrence": 3,
+          "kind": "assert_equal",
+          "at": 118,
+          "expected": 20100201010101,
+          "value": 20100201010101,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 120,
+          "occurrence": 3,
+          "kind": "assert_equal",
+          "at": 118,
+          "expected": "ValidWithTimestampsWeNeedReminders",
+          "value": "ValidWithTimestampsWeNeedReminders",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 119,
+          "occurrence": 4,
+          "kind": "assert_equal",
+          "at": 118,
+          "expected": 20100301010101,
+          "value": 20100301010101,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 120,
+          "occurrence": 4,
+          "kind": "assert_equal",
+          "at": 118,
+          "expected": "ValidWithTimestampsInnocentJointable",
+          "value": "ValidWithTimestampsInnocentJointable",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_finds_migrations_in_numbered_directory",
+      "class": "MigratorTest",
+      "name": "test_finds_migrations_in_numbered_directory",
+      "line": 124,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 126,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 9,
+          "value": 9,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 127,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "AddExpressions",
+          "value": "AddExpressions",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_finds_migrations_in_subdirectories",
+      "class": "MigratorTest",
+      "name": "test_finds_migrations_in_subdirectories",
+      "line": 101,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 105,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 104,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 104,
+          "expected": "ValidPeopleHaveLastNames",
+          "value": "ValidPeopleHaveLastNames",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 105,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 104,
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 106,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 104,
+          "expected": "WeNeedReminders",
+          "value": "WeNeedReminders",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 105,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 104,
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 106,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 104,
+          "expected": "InnocentJointable",
+          "value": "InnocentJointable",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_finds_pending_migrations",
+      "class": "MigratorTest",
+      "name": "test_finds_pending_migrations",
+      "line": 141,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 146,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('1')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 147,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::Migration"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Migration"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_get_all_versions",
+      "class": "MigratorTest",
+      "name": "test_get_all_versions",
+      "line": 507,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 513,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            1,
+            2,
+            3
+          ],
+          "value": [
+            1,
+            2,
+            3
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM `ar_internal_metadata` WHERE `ar_internal_metadata`.`key` = 'environment' ORDER BY `ar_internal_metadata`.`key` ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('1')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('2')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('3')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 516,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            1,
+            2
+          ],
+          "value": [
+            1,
+            2
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "DELETE FROM `schema_migrations` WHERE `schema_migrations`.`version` = '3'",
+              "name": "ActiveRecord::SchemaMigration Destroy"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 519,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            1
+          ],
+          "value": [
+            1
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "DELETE FROM `schema_migrations` WHERE `schema_migrations`.`version` = '2'",
+              "name": "ActiveRecord::SchemaMigration Destroy"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 522,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+
+          ],
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "DELETE FROM `schema_migrations` WHERE `schema_migrations`.`version` = '1'",
+              "name": "ActiveRecord::SchemaMigration Destroy"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 29
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_migrations_status",
+      "class": "MigratorTest",
+      "name": "test_migrations_status",
+      "line": 150,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 156,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              "down",
+              "001",
+              "Valid people have last names"
+            ],
+            [
+              "up",
+              "002",
+              "We need reminders"
+            ],
+            [
+              "down",
+              "003",
+              "Innocent jointable"
+            ],
+            [
+              "up",
+              "010",
+              "********** NO FILE **********"
+            ]
+          ],
+          "value": [
+            [
+              "down",
+              "001",
+              "Valid people have last names"
+            ],
+            [
+              "up",
+              "002",
+              "We need reminders"
+            ],
+            [
+              "down",
+              "003",
+              "Innocent jointable"
+            ],
+            [
+              "up",
+              "010",
+              "********** NO FILE **********"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES (2)",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES (10)",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_migrations_status_from_two_directories",
+      "class": "MigratorTest",
+      "name": "test_migrations_status_from_two_directories",
+      "line": 230,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 236,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              "down",
+              "20090101010101",
+              "People have hobbies"
+            ],
+            [
+              "down",
+              "20090101010202",
+              "People have descriptions"
+            ],
+            [
+              "up",
+              "20100101010101",
+              "Valid with timestamps people have last names"
+            ],
+            [
+              "down",
+              "20100201010101",
+              "Valid with timestamps we need reminders"
+            ],
+            [
+              "down",
+              "20100301010101",
+              "Valid with timestamps innocent jointable"
+            ],
+            [
+              "up",
+              "20160528010101",
+              "********** NO FILE **********"
+            ]
+          ],
+          "value": [
+            [
+              "down",
+              "20090101010101",
+              "People have hobbies"
+            ],
+            [
+              "down",
+              "20090101010202",
+              "People have descriptions"
+            ],
+            [
+              "up",
+              "20100101010101",
+              "Valid with timestamps people have last names"
+            ],
+            [
+              "down",
+              "20100201010101",
+              "Valid with timestamps we need reminders"
+            ],
+            [
+              "down",
+              "20100301010101",
+              "Valid with timestamps innocent jointable"
+            ],
+            [
+              "up",
+              "20160528010101",
+              "********** NO FILE **********"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('20100101010101')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('20160528010101')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_migrations_status_in_subdirectories",
+      "class": "MigratorTest",
+      "name": "test_migrations_status_in_subdirectories",
+      "line": 199,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 205,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              "down",
+              "001",
+              "Valid people have last names"
+            ],
+            [
+              "up",
+              "002",
+              "We need reminders"
+            ],
+            [
+              "down",
+              "003",
+              "Innocent jointable"
+            ],
+            [
+              "up",
+              "010",
+              "********** NO FILE **********"
+            ]
+          ],
+          "value": [
+            [
+              "down",
+              "001",
+              "Valid people have last names"
+            ],
+            [
+              "up",
+              "002",
+              "We need reminders"
+            ],
+            [
+              "down",
+              "003",
+              "Innocent jointable"
+            ],
+            [
+              "up",
+              "010",
+              "********** NO FILE **********"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES (2)",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES (10)",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_migrations_status_order_new_and_old_version",
+      "class": "MigratorTest",
+      "name": "test_migrations_status_order_new_and_old_version",
+      "line": 164,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 171,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              "up",
+              "230",
+              "Add people hobby"
+            ],
+            [
+              "up",
+              "231",
+              "Add people last name"
+            ],
+            [
+              "up",
+              "20210716122844",
+              "Add people description"
+            ],
+            [
+              "up",
+              "20210716123013",
+              "Add people number of legs"
+            ]
+          ],
+          "value": [
+            [
+              "up",
+              "230",
+              "Add people hobby"
+            ],
+            [
+              "up",
+              "231",
+              "Add people last name"
+            ],
+            [
+              "up",
+              "20210716122844",
+              "Add people description"
+            ],
+            [
+              "up",
+              "20210716123013",
+              "Add people number of legs"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES (230)",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES (231)",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES (20210716122844)",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES (20210716123013)",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 7,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_migrations_status_order_new_and_old_version_applied_out_of_order",
+      "class": "MigratorTest",
+      "name": "test_migrations_status_order_new_and_old_version_applied_out_of_order",
+      "line": 179,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 191,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              "up",
+              "230",
+              "Add people hobby"
+            ],
+            [
+              "up",
+              "231",
+              "Add people last name"
+            ],
+            [
+              "down",
+              "20210716122844",
+              "Add people description"
+            ],
+            [
+              "up",
+              "20210716123013",
+              "Add people number of legs"
+            ]
+          ],
+          "value": [
+            [
+              "up",
+              "230",
+              "Add people hobby"
+            ],
+            [
+              "up",
+              "231",
+              "Add people last name"
+            ],
+            [
+              "down",
+              "20210716122844",
+              "Add people description"
+            ],
+            [
+              "up",
+              "20210716123013",
+              "Add people number of legs"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES (230)",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES (231)",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES (20210716123013)",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_migrations_status_with_schema_define_in_subdirectories",
+      "class": "MigratorTest",
+      "name": "test_migrations_status_with_schema_define_in_subdirectories",
+      "line": 213,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 221,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              "up",
+              "001",
+              "Valid people have last names"
+            ],
+            [
+              "up",
+              "002",
+              "We need reminders"
+            ],
+            [
+              "up",
+              "003",
+              "Innocent jointable"
+            ]
+          ],
+          "value": [
+            [
+              "up",
+              "001",
+              "Valid people have last names"
+            ],
+            [
+              "up",
+              "002",
+              "We need reminders"
+            ],
+            [
+              "up",
+              "003",
+              "Innocent jointable"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (version) VALUES (3)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (version) VALUES\n(2),\n(1);",
+              "name": null
+            },
+            {
+              "sql": "SELECT * FROM `ar_internal_metadata` WHERE `ar_internal_metadata`.`key` = 'environment' ORDER BY `ar_internal_metadata`.`key` ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load"
+            },
+            {
+              "sql": "UPDATE `ar_internal_metadata` SET `ar_internal_metadata`.`value` = 'default_env', `ar_internal_metadata`.`updated_at` = '2026-12-02 17:19:55.393678' WHERE `ar_internal_metadata`.`key` = 'environment'",
+              "name": "ActiveRecord::InternalMetadata Update"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_migrator_db_has_no_schema_migrations_table",
+      "class": "MigratorTest",
+      "name": "test_migrator_db_has_no_schema_migrations_table",
+      "line": 470,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 476,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "table_exists?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `schema_migrations`",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 478,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "table_exists?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `schema_migrations` (`version` varchar(255) NOT NULL PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM `ar_internal_metadata` WHERE `ar_internal_metadata`.`key` = 'environment' ORDER BY `ar_internal_metadata`.`key` ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load"
+            },
+            {
+              "sql": "UPDATE `ar_internal_metadata` SET `ar_internal_metadata`.`value` = 'arunit', `ar_internal_metadata`.`updated_at` = '2026-12-02 17:19:55.025091' WHERE `ar_internal_metadata`.`key` = 'environment'",
+              "name": "ActiveRecord::InternalMetadata Update"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('1')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 8
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_migrator_double_down",
+      "class": "MigratorTest",
+      "name": "test_migrator_double_down",
+      "line": 344,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 348,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 351,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              {
+                "__sym": "up"
+              },
+              1
+            ]
+          ],
+          "value": [
+            [
+              {
+                "__sym": "up"
+              },
+              1
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM `ar_internal_metadata` WHERE `ar_internal_metadata`.`key` = 'environment' ORDER BY `ar_internal_metadata`.`key` ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('1')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 356,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              {
+                "__sym": "down"
+              },
+              1
+            ]
+          ],
+          "value": [
+            [
+              {
+                "__sym": "down"
+              },
+              1
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "DELETE FROM `schema_migrations` WHERE `schema_migrations`.`version` = '1'",
+              "name": "ActiveRecord::SchemaMigration Destroy"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 360,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+
+          ],
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 362,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 8
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_migrator_double_up",
+      "class": "MigratorTest",
+      "name": "test_migrator_double_up",
+      "line": 331,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 334,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 337,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              {
+                "__sym": "up"
+              },
+              1
+            ]
+          ],
+          "value": [
+            [
+              {
+                "__sym": "up"
+              },
+              1
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM `ar_internal_metadata` WHERE `ar_internal_metadata`.`key` = 'environment' ORDER BY `ar_internal_metadata`.`key` ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('1')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 341,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+
+          ],
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM `ar_internal_metadata` WHERE `ar_internal_metadata`.`key` = 'environment' ORDER BY `ar_internal_metadata`.`key` ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_migrator_forward",
+      "class": "MigratorTest",
+      "name": "test_migrator_forward",
+      "line": 481,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 486,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM `ar_internal_metadata` WHERE `ar_internal_metadata`.`key` = 'environment' ORDER BY `ar_internal_metadata`.`key` ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('1')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 489,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM `ar_internal_metadata` WHERE `ar_internal_metadata`.`key` = 'environment' ORDER BY `ar_internal_metadata`.`key` ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('2')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('3')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 492,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM `ar_internal_metadata` WHERE `ar_internal_metadata`.`key` = 'environment' ORDER BY `ar_internal_metadata`.`key` ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 23
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_migrator_going_down_due_to_version_target",
+      "class": "MigratorTest",
+      "name": "test_migrator_going_down_due_to_version_target",
+      "line": 406,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 412,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              {
+                "__sym": "up"
+              },
+              1
+            ]
+          ],
+          "value": [
+            [
+              {
+                "__sym": "up"
+              },
+              1
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM `ar_internal_metadata` WHERE `ar_internal_metadata`.`key` = 'environment' ORDER BY `ar_internal_metadata`.`key` ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('1')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 416,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              {
+                "__sym": "down"
+              },
+              1
+            ]
+          ],
+          "value": [
+            [
+              {
+                "__sym": "down"
+              },
+              1
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "DELETE FROM `schema_migrations` WHERE `schema_migrations`.`version` = '1'",
+              "name": "ActiveRecord::SchemaMigration Destroy"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 420,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              {
+                "__sym": "up"
+              },
+              1
+            ],
+            [
+              {
+                "__sym": "up"
+              },
+              2
+            ],
+            [
+              {
+                "__sym": "up"
+              },
+              3
+            ]
+          ],
+          "value": [
+            [
+              {
+                "__sym": "up"
+              },
+              1
+            ],
+            [
+              {
+                "__sym": "up"
+              },
+              2
+            ],
+            [
+              {
+                "__sym": "up"
+              },
+              3
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM `ar_internal_metadata` WHERE `ar_internal_metadata`.`key` = 'environment' ORDER BY `ar_internal_metadata`.`key` ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('1')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('2')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('3')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 12
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_migrator_interleaved_migrations",
+      "class": "MigratorTest",
+      "name": "test_migrator_interleaved_migrations",
+      "line": 246,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 250,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM `ar_internal_metadata` WHERE `ar_internal_metadata`.`key` = 'environment' ORDER BY `ar_internal_metadata`.`key` ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('1')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 251,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 255,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM `ar_internal_metadata` WHERE `ar_internal_metadata`.`key` = 'environment' ORDER BY `ar_internal_metadata`.`key` ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('3')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 256,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 257,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 264,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "DELETE FROM `schema_migrations` WHERE `schema_migrations`.`version` = '3'",
+              "name": "ActiveRecord::SchemaMigration Destroy"
+            },
+            {
+              "sql": "DELETE FROM `schema_migrations` WHERE `schema_migrations`.`version` = '1'",
+              "name": "ActiveRecord::SchemaMigration Destroy"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 265,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 266,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 10
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_migrator_one_down",
+      "class": "MigratorTest",
+      "name": "test_migrator_one_down",
+      "line": 308,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 312,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              {
+                "__sym": "up"
+              },
+              1
+            ],
+            [
+              {
+                "__sym": "up"
+              },
+              2
+            ],
+            [
+              {
+                "__sym": "up"
+              },
+              3
+            ]
+          ],
+          "value": [
+            [
+              {
+                "__sym": "up"
+              },
+              1
+            ],
+            [
+              {
+                "__sym": "up"
+              },
+              2
+            ],
+            [
+              {
+                "__sym": "up"
+              },
+              3
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM `ar_internal_metadata` WHERE `ar_internal_metadata`.`key` = 'environment' ORDER BY `ar_internal_metadata`.`key` ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('1')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('2')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('3')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 317,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              {
+                "__sym": "down"
+              },
+              3
+            ],
+            [
+              {
+                "__sym": "down"
+              },
+              2
+            ]
+          ],
+          "value": [
+            [
+              {
+                "__sym": "down"
+              },
+              3
+            ],
+            [
+              {
+                "__sym": "down"
+              },
+              2
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "DELETE FROM `schema_migrations` WHERE `schema_migrations`.`version` = '3'",
+              "name": "ActiveRecord::SchemaMigration Destroy"
+            },
+            {
+              "sql": "DELETE FROM `schema_migrations` WHERE `schema_migrations`.`version` = '2'",
+              "name": "ActiveRecord::SchemaMigration Destroy"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 7
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_migrator_one_up",
+      "class": "MigratorTest",
+      "name": "test_migrator_one_up",
+      "line": 297,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 301,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              {
+                "__sym": "up"
+              },
+              1
+            ]
+          ],
+          "value": [
+            [
+              {
+                "__sym": "up"
+              },
+              1
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM `ar_internal_metadata` WHERE `ar_internal_metadata`.`key` = 'environment' ORDER BY `ar_internal_metadata`.`key` ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('1')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 305,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              {
+                "__sym": "up"
+              },
+              2
+            ]
+          ],
+          "value": [
+            [
+              {
+                "__sym": "up"
+              },
+              2
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM `ar_internal_metadata` WHERE `ar_internal_metadata`.`key` = 'environment' ORDER BY `ar_internal_metadata`.`key` ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('2')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 7
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_migrator_one_up_one_down",
+      "class": "MigratorTest",
+      "name": "test_migrator_one_up_one_down",
+      "line": 320,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 324,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              {
+                "__sym": "up"
+              },
+              1
+            ]
+          ],
+          "value": [
+            [
+              {
+                "__sym": "up"
+              },
+              1
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM `ar_internal_metadata` WHERE `ar_internal_metadata`.`key` = 'environment' ORDER BY `ar_internal_metadata`.`key` ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('1')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 328,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              {
+                "__sym": "down"
+              },
+              1
+            ]
+          ],
+          "value": [
+            [
+              {
+                "__sym": "down"
+              },
+              1
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "DELETE FROM `schema_migrations` WHERE `schema_migrations`.`version` = '1'",
+              "name": "ActiveRecord::SchemaMigration Destroy"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 7
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_migrator_output_when_running_multiple_migrations",
+      "class": "MigratorTest",
+      "name": "test_migrator_output_when_running_multiple_migrations",
+      "line": 423,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 429,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM `ar_internal_metadata` WHERE `ar_internal_metadata`.`key` = 'environment' ORDER BY `ar_internal_metadata`.`key` ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('1')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('2')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('3')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 433,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM `ar_internal_metadata` WHERE `ar_internal_metadata`.`key` = 'environment' ORDER BY `ar_internal_metadata`.`key` ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 436,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "DELETE FROM `schema_migrations` WHERE `schema_migrations`.`version` = '3'",
+              "name": "ActiveRecord::SchemaMigration Destroy"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 14
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_migrator_output_when_running_single_migration",
+      "class": "MigratorTest",
+      "name": "test_migrator_output_when_running_single_migration",
+      "line": 439,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 446,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "1",
+          "value": "1",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM `ar_internal_metadata` WHERE `ar_internal_metadata`.`key` = 'environment' ORDER BY `ar_internal_metadata`.`key` ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('1')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_migrator_rollback",
+      "class": "MigratorTest",
+      "name": "test_migrator_rollback",
+      "line": 449,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 455,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 3,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM `ar_internal_metadata` WHERE `ar_internal_metadata`.`key` = 'environment' ORDER BY `ar_internal_metadata`.`key` ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('1')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('2')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('3')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 458,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "DELETE FROM `schema_migrations` WHERE `schema_migrations`.`version` = '3'",
+              "name": "ActiveRecord::SchemaMigration Destroy"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 461,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "DELETE FROM `schema_migrations` WHERE `schema_migrations`.`version` = '2'",
+              "name": "ActiveRecord::SchemaMigration Destroy"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 464,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "DELETE FROM `schema_migrations` WHERE `schema_migrations`.`version` = '1'",
+              "name": "ActiveRecord::SchemaMigration Destroy"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 467,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 37
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_migrator_verbosity",
+      "class": "MigratorTest",
+      "name": "test_migrator_verbosity",
+      "line": 365,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 370,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": 0,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM `ar_internal_metadata` WHERE `ar_internal_metadata`.`key` = 'environment' ORDER BY `ar_internal_metadata`.`key` ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('1')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 375,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": 0,
+          "value": 3,
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "DELETE FROM `schema_migrations` WHERE `schema_migrations`.`version` = '1'",
+              "name": "ActiveRecord::SchemaMigration Destroy"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 7
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_migrator_verbosity_off",
+      "class": "MigratorTest",
+      "name": "test_migrator_verbosity_off",
+      "line": 378,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 383,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM `ar_internal_metadata` WHERE `ar_internal_metadata`.`key` = 'environment' ORDER BY `ar_internal_metadata`.`key` ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('1')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 385,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "DELETE FROM `schema_migrations` WHERE `schema_migrations`.`version` = '1'",
+              "name": "ActiveRecord::SchemaMigration Destroy"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 7
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_migrator_with_duplicate_names",
+      "class": "MigratorTest",
+      "name": "test_migrator_with_duplicate_names",
+      "line": 50,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::DuplicateMigrationNameError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::DuplicateMigrationNameError",
+            "message": "\n\nMultiple migrations have the name Chunky.\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "Multiple migrations have the name Chunky"
+          },
+          "value": "\n\nMultiple migrations have the name Chunky.\n\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 2
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_migrator_with_duplicate_versions",
+      "class": "MigratorTest",
+      "name": "test_migrator_with_duplicate_versions",
+      "line": 58,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 59,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::DuplicateMigrationVersionError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::DuplicateMigrationVersionError",
+            "message": "\n\nMultiple migrations have the version number 1.\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_migrator_with_missing_version_numbers",
+      "class": "MigratorTest",
+      "name": "test_migrator_with_missing_version_numbers",
+      "line": 65,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 66,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::UnknownMigrationVersionError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::UnknownMigrationVersionError",
+            "message": "\n\nNo migration with version number 3.\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 71,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::UnknownMigrationVersionError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::UnknownMigrationVersionError",
+            "message": "\n\nNo migration with version number -1.\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 76,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::UnknownMigrationVersionError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::UnknownMigrationVersionError",
+            "message": "\n\nNo migration with version number 0.\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::UnknownMigrationVersionError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::UnknownMigrationVersionError",
+            "message": "\n\nNo migration with version number 3.\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 86,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::UnknownMigrationVersionError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::UnknownMigrationVersionError",
+            "message": "\n\nNo migration with version number -1.\n\n"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 16
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_only_loads_pending_migrations",
+      "class": "MigratorTest",
+      "name": "test_only_loads_pending_migrations",
+      "line": 495,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 504,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              {
+                "__sym": "up"
+              },
+              2
+            ],
+            [
+              {
+                "__sym": "up"
+              },
+              3
+            ]
+          ],
+          "value": [
+            [
+              {
+                "__sym": "up"
+              },
+              2
+            ],
+            [
+              {
+                "__sym": "up"
+              },
+              3
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('1')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM `ar_internal_metadata` WHERE `ar_internal_metadata`.`key` = 'environment' ORDER BY `ar_internal_metadata`.`key` ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('2')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('3')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_relative_migrations",
+      "class": "MigratorTest",
+      "name": "test_relative_migrations",
+      "line": 130,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 138,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__opaque": "ActiveRecord::MigrationProxy"
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_target_version_zero_should_run_only_once",
+      "class": "MigratorTest",
+      "name": "test_target_version_zero_should_run_only_once",
+      "line": 388,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 393,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              {
+                "__sym": "up"
+              },
+              1
+            ]
+          ],
+          "value": [
+            [
+              {
+                "__sym": "up"
+              },
+              1
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM `ar_internal_metadata` WHERE `ar_internal_metadata`.`key` = 'environment' ORDER BY `ar_internal_metadata`.`key` ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('1')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 398,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              {
+                "__sym": "down"
+              },
+              1
+            ]
+          ],
+          "value": [
+            [
+              {
+                "__sym": "down"
+              },
+              1
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "DELETE FROM `schema_migrations` WHERE `schema_migrations`.`version` = '1'",
+              "name": "ActiveRecord::SchemaMigration Destroy"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 403,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+
+          ],
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 10
+    },
+    {
+      "id": "test/cases/migrator_test.rb::MigratorTest#test_up_calls_up",
+      "class": "MigratorTest",
+      "name": "test_up_calls_up",
+      "line": 269,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 273,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT GET_LOCK('8557973396189518245', 0)",
+              "name": null
+            },
+            {
+              "sql": "SELECT `schema_migrations`.`version` FROM `schema_migrations` ORDER BY `schema_migrations`.`version` ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SELECT * FROM `ar_internal_metadata` WHERE `ar_internal_metadata`.`key` = 'environment' ORDER BY `ar_internal_metadata`.`key` ASC LIMIT 1",
+              "name": "ActiveRecord::InternalMetadata Load"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('0')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('1')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "INSERT INTO `schema_migrations` (`version`) VALUES ('2')",
+              "name": "ActiveRecord::SchemaMigration Create"
+            },
+            {
+              "sql": "SELECT RELEASE_LOCK('8557973396189518245')",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 274,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 275,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2,
+          "value": 2,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 4
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "trilogy",
+  "runs": 2
+}

@@ -1,0 +1,14 @@
+error[E0599]: the method `change` exists for struct `Partial<Person>`, but its trait bounds were not satisfied
+  --> tests/ui/persistence_dirty__test_attributes_assigned_but_not_selected_are_dirty.rs:16:22
+   |
+16 |     people.remove(0).change().update().on(db).await?;
+   |                      ^^^^^^ method cannot be called on `Partial<Person>` due to unsatisfied trait bounds
+   |
+  ::: $WORKSPACE/loco-orm/src/query/partial.rs
+   |
+   | pub struct Partial<M> {
+   | --------------------- doesn't satisfy `Partial<Person>: Keyed` or `Partial<Person>: Record`
+   |
+   = note: the following trait bounds were not satisfied:
+           `Partial<Person>: Keyed`
+           which is required by `Partial<Person>: Record`

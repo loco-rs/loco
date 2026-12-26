@@ -9,6 +9,7 @@
 //! elliptic-curve backends a shared-secret token never uses.
 use base64::{
     engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
+    write::EncoderStringWriter,
     Engine,
 };
 use hmac::{Hmac, Mac};
@@ -34,16 +35,18 @@ pub enum JWTAlgorithm {
 }
 
 impl JWTAlgorithm {
-    fn sign(self, key: &[u8], message: &[u8]) -> Vec<u8> {
-        fn run<M: Mac + hmac::digest::KeyInit>(key: &[u8], message: &[u8]) -> Vec<u8> {
+    /// Appends `.` and the signature of `token` to it.
+    fn sign(self, key: &[u8], token: &mut String) {
+        fn run<M: Mac + hmac::digest::KeyInit>(key: &[u8], token: &mut String) {
             let mut mac = <M as Mac>::new_from_slice(key).expect("HMAC accepts any key length");
-            mac.update(message);
-            mac.finalize().into_bytes().to_vec()
+            mac.update(token.as_bytes());
+            token.push('.');
+            URL_SAFE_NO_PAD.encode_string(mac.finalize().into_bytes(), token);
         }
         match self {
-            Self::HS256 => run::<Hmac<Sha256>>(key, message),
-            Self::HS384 => run::<Hmac<Sha384>>(key, message),
-            Self::HS512 => run::<Hmac<Sha512>>(key, message),
+            Self::HS256 => run::<Hmac<Sha256>>(key, token),
+            Self::HS384 => run::<Hmac<Sha384>>(key, token),
+            Self::HS512 => run::<Hmac<Sha512>>(key, token),
         }
     }
 
@@ -119,16 +122,30 @@ pub struct UserClaims {
 ///
 /// auth::jwt::JWT::new("PqRwLF2rhHe8J22oBeHy");
 /// ```
-#[derive(Debug)]
 pub struct JWT {
-    secret: String,
+    /// Decoded once; a bad secret is reported by each use.
+    key: Result<Vec<u8>, base64::DecodeError>,
     algorithm: JWTAlgorithm,
 }
 
+impl std::fmt::Debug for JWT {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("JWT")
+            .field("algorithm", &self.algorithm)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Unix seconds on the current clock (see [`crate::clock::now`]), so a test
+/// that travels the app's clock expires tokens.
 fn now() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs())
+    u64::try_from(crate::clock::now().timestamp()).unwrap_or(0)
+}
+
+/// The signing key in a configured secret, which is standard base64 with its
+/// padding.
+pub(crate) fn decode_secret(secret: &str) -> Result<Vec<u8>, base64::DecodeError> {
+    STANDARD.decode(secret)
 }
 
 fn decode_segment<T: DeserializeOwned>(segment: &str) -> JWTResult<T> {
@@ -136,12 +153,19 @@ fn decode_segment<T: DeserializeOwned>(segment: &str) -> JWTResult<T> {
     Ok(serde_json::from_slice(&bytes)?)
 }
 
+fn encode_segment<T: Serialize>(value: &T, token: &mut String) -> JWTResult<()> {
+    let mut text = EncoderStringWriter::from_consumer(token, &URL_SAFE_NO_PAD);
+    serde_json::to_writer(&mut text, value)?;
+    text.into_inner();
+    Ok(())
+}
+
 impl JWT {
     /// Creates a new [`JWT`] instance with the specified secret key.
     #[must_use]
     pub fn new(secret: &str) -> Self {
         Self {
-            secret: secret.to_string(),
+            key: decode_secret(secret),
             algorithm: JWT_ALGORITHM,
         }
     }
@@ -158,10 +182,10 @@ impl JWT {
         self
     }
 
-    fn key(&self) -> JWTResult<Vec<u8>> {
-        STANDARD
-            .decode(&self.secret)
-            .map_err(JWTError::InvalidSecret)
+    fn key(&self) -> JWTResult<&[u8]> {
+        self.key
+            .as_deref()
+            .map_err(|err| JWTError::InvalidSecret(err.clone()))
     }
 
     /// Generates a new JWT with specified claims and an expiration time.
@@ -192,12 +216,11 @@ impl JWT {
             alg: self.algorithm,
         };
 
-        let mut token = URL_SAFE_NO_PAD.encode(serde_json::to_vec(&header)?);
+        let mut token = String::with_capacity(256);
+        encode_segment(&header, &mut token)?;
         token.push('.');
-        token.push_str(&URL_SAFE_NO_PAD.encode(serde_json::to_vec(&claims)?));
-        let signature = self.algorithm.sign(&key, token.as_bytes());
-        token.push('.');
-        token.push_str(&URL_SAFE_NO_PAD.encode(signature));
+        encode_segment(&claims, &mut token)?;
+        self.algorithm.sign(key, &mut token);
         Ok(token)
     }
 
@@ -229,17 +252,19 @@ impl JWT {
         let signature = URL_SAFE_NO_PAD
             .decode(signature)
             .map_err(JWTError::Base64)?;
-        if !self.algorithm.verify(&key, message.as_bytes(), &signature) {
+        if !self.algorithm.verify(key, message.as_bytes(), &signature) {
             return Err(JWTError::InvalidSignature);
         }
 
-        let raw: Map<String, Value> = decode_segment(claims)?;
+        let claims: UserClaims = decode_segment(claims)?;
         // Kept from the previous `jsonwebtoken` validator: an `aud` claim is
         // rejected unless an audience is configured, and none can be.
-        if matches!(raw.get("aud"), Some(Value::String(_) | Value::Array(_))) {
+        if matches!(
+            claims.claims.get("aud"),
+            Some(Value::String(_) | Value::Array(_))
+        ) {
             return Err(JWTError::InvalidAudience);
         }
-        let claims: UserClaims = serde_json::from_value(Value::Object(raw))?;
         if claims.exp < now() {
             return Err(JWTError::ExpiredSignature);
         }
@@ -287,6 +312,49 @@ mod tests {
         ]}, {
             assert_debug_snapshot!(test_name, jwt.validate(&token));
         });
+    }
+
+    #[tokio::test]
+    async fn tokens_expire_when_the_clock_travels() {
+        let jwt = JWT::new("PqRwLF2rhHe8J22oBeHy");
+        let clock = crate::clock::Clock::system();
+        clock.freeze();
+        let token = clock
+            .scope(async {
+                let token = jwt
+                    .generate_token(60, "pid".to_string(), Map::new())
+                    .unwrap();
+                assert!(jwt.validate(&token).is_ok());
+                clock.travel(chrono::Duration::seconds(61));
+                assert!(matches!(
+                    jwt.validate(&token),
+                    Err(JWTError::ExpiredSignature)
+                ));
+                token
+            })
+            .await;
+        // Outside the scope, the wall clock has not moved.
+        assert!(jwt.validate(&token).is_ok());
+    }
+
+    #[test]
+    fn validating_builds_only_the_header_and_claims() {
+        let jwt = JWT::new("PqRwLF2rhHe8J22oBeHy");
+        let token = jwt
+            .generate_token(60, "pid".to_string(), Map::new())
+            .unwrap();
+        let validated = allocation_counter::measure(|| {
+            jwt.validate(&token).unwrap();
+        });
+        // Each segment decoded, `typ` and `pid`, and what serde sets aside
+        // for the claims it has no field for.
+        assert!(validated.count_total <= 6, "{}", validated.count_total);
+    }
+
+    #[test]
+    fn debug_output_has_no_secret() {
+        let jwt = format!("{:?}", JWT::new("PqRwLF2rhHe8J22oBeHy"));
+        assert_eq!(jwt, "JWT { algorithm: HS512, .. }");
     }
 
     #[rstest]

@@ -1,0 +1,367 @@
+{
+  "file": "test/cases/validations/validations_context_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/validations/validations_context_test.rb::ValidationsContextTest#test_with_a_class_that_adds_errors_on_create_and_validating_a_new_model",
+      "class": "ValidationsContextTest",
+      "name": "test_with_a_class_that_adds_errors_on_create_and_validating_a_new_model",
+      "line": 39,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "base",
+                  "type": "Validation error from validator",
+                  "message": "Validation error from validator",
+                  "full_message": "Validation error from validator"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": [
+            "Validation error from validator"
+          ],
+          "expected": "Validation error from validator",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": [
+                "Validation error from validator"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/validations_context_test.rb::ValidationsContextTest#test_with_a_class_that_adds_errors_on_create_and_validating_a_new_model_with_no_arguments",
+      "class": "ValidationsContextTest",
+      "name": "test_with_a_class_that_adds_errors_on_create_and_validating_a_new_model_with_no_arguments",
+      "line": 27,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/validations_context_test.rb::ValidationsContextTest#test_with_a_class_that_adds_errors_on_multiple_contexts_and_validating_a_new_model",
+      "class": "ValidationsContextTest",
+      "name": "test_with_a_class_that_adds_errors_on_multiple_contexts_and_validating_a_new_model",
+      "line": 46,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "base",
+                  "type": "Validation error from validator",
+                  "message": "Validation error from validator",
+                  "full_message": "Validation error from validator"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 53,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": [
+            "Validation error from validator"
+          ],
+          "expected": "Validation error from validator",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": [
+                "Validation error from validator"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "base",
+                  "type": "Validation error from validator",
+                  "message": "Validation error from validator",
+                  "full_message": "Validation error from validator"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 56,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": [
+            "Validation error from validator"
+          ],
+          "expected": "Validation error from validator",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": [
+                "Validation error from validator"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/validations_context_test.rb::ValidationsContextTest#test_with_a_class_that_adds_errors_on_update_and_validating_a_new_model",
+      "class": "ValidationsContextTest",
+      "name": "test_with_a_class_that_adds_errors_on_update_and_validating_a_new_model",
+      "line": 33,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/validations_context_test.rb::ValidationsContextTest#test_with_a_class_that_validating_a_model_for_a_multiple_contexts",
+      "class": "ValidationsContextTest",
+      "name": "test_with_a_class_that_validating_a_model_for_a_multiple_contexts",
+      "line": 59,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 66,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "base",
+                  "type": "Validation error from validator",
+                  "message": "Validation error from validator",
+                  "full_message": "Validation error from validator"
+                },
+                {
+                  "attribute": "base",
+                  "type": "Another validation error from validator",
+                  "message": "Another validation error from validator",
+                  "full_message": "Another validation error from validator"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": [
+            "Validation error from validator",
+            "Another validation error from validator"
+          ],
+          "expected": "Validation error from validator",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": [
+                "Validation error from validator",
+                "Another validation error from validator"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 68,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": [
+            "Validation error from validator",
+            "Another validation error from validator"
+          ],
+          "expected": "Another validation error from validator",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": [
+                "Validation error from validator",
+                "Another validation error from validator"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

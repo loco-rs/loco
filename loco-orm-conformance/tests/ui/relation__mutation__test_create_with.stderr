@@ -1,0 +1,5 @@
+error[E0599]: no associated function or constant named `foo` found for struct `loco_orm_conformance::ar::assoc::r1::Post` in the current scope
+ --> tests/ui/relation__mutation__test_create_with.rs:7:45
+  |
+7 |     let _ = Post::query().create_with(Post::foo);
+  |                                             ^^^ associated function or constant not found in `loco_orm_conformance::ar::assoc::r1::Post`

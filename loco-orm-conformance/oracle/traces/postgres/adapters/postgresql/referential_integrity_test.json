@@ -1,0 +1,537 @@
+{
+  "file": "test/cases/adapters/postgresql/referential_integrity_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/referential_integrity_test.rb::PostgreSQLReferentialIntegrityTest#test_all_foreign_keys_valid_having_foreign_keys_in_multiple_schemas",
+      "class": "PostgreSQLReferentialIntegrityTest",
+      "name": "test_all_foreign_keys_valid_having_foreign_keys_in_multiple_schemas",
+      "line": 106,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 126,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE SCHEMA referential_integrity_test_schema;\n\nCREATE TABLE referential_integrity_test_schema.nodes (\n  id          BIGSERIAL,\n  parent_id   INT      NOT NULL,\n  PRIMARY KEY(id),\n  CONSTRAINT fk_parent_node FOREIGN KEY(parent_id)\n                            REFERENCES referential_integrity_test_schema.nodes(id)\n);\n",
+              "name": null
+            },
+            {
+              "sql": "SELECT count(*) AS count\n  FROM information_schema.table_constraints\n WHERE constraint_schema = 'referential_integrity_test_schema'\n   AND constraint_type = 'FOREIGN KEY';\n",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 7,
+      "schema_queries": 18
+    },
+    {
+      "id": "test/cases/adapters/postgresql/referential_integrity_test.rb::PostgreSQLReferentialIntegrityTest#test_all_foreign_keys_valid_having_foreign_keys_with_partitioned_table",
+      "class": "PostgreSQLReferentialIntegrityTest",
+      "name": "test_all_foreign_keys_valid_having_foreign_keys_with_partitioned_table",
+      "line": 132,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 159,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE table_referenced_by_partioned_table (\n  id          BIGSERIAL,\n  PRIMARY KEY(id)\n);\n\nCREATE TABLE partitioned_table_with_foreign_key (\n  id          BIGSERIAL,\n  company_id   INT      NOT NULL,\n  PRIMARY KEY(company_id, id),\n  CONSTRAINT fk_reference FOREIGN KEY(company_id)\n                            REFERENCES table_referenced_by_partioned_table(id)\n) PARTITION BY LIST (company_id);\n\nCREATE TABLE partitioned_table_with_foreign_key_1 PARTITION OF partitioned_table_with_foreign_key FOR VALUES IN (1);\n",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "do $$\n  declare r record;\nBEGIN\nFOR r IN (\n  SELECT FORMAT(\n    'UPDATE pg_catalog.pg_constraint SET convalidated=false WHERE conname = ''%1$I'' AND connamespace::regnamespace = ''%2$I''::regnamespace AND conrelid::regclass = ''%3$I''::regclass; ALTER TABLE %2$I.%3$I VALIDATE CONSTRAINT %1$I;',\n    constraint_name,\n    table_schema,\n    table_name\n  ) AS constraint_check\n  FROM information_schema.table_constraints WHERE constraint_type = 'FOREIGN KEY'\n)\n  LOOP\n    EXECUTE (r.constraint_check);\n  END LOOP;\nEND;\n$$;\n",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT count(*) AS count\nFROM pg_constraint\nWHERE convalidated = false\n  AND conrelid::regclass IN ('partitioned_table_with_foreign_key'::regclass, 'partitioned_table_with_foreign_key_1'::regclass);\n",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 18
+    },
+    {
+      "id": "test/cases/adapters/postgresql/referential_integrity_test.rb::PostgreSQLReferentialIntegrityTest#test_does_not_break_nested_transactions",
+      "class": "PostgreSQLReferentialIntegrityTest",
+      "name": "test_does_not_break_nested_transactions",
+      "line": 85,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 167,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 88,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BROKEN;",
+              "name": null
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 167,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 88,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_3",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BROKEN;",
+              "name": null
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_3",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 20
+    },
+    {
+      "id": "test/cases/adapters/postgresql/referential_integrity_test.rb::PostgreSQLReferentialIntegrityTest#test_does_not_break_transactions",
+      "class": "PostgreSQLReferentialIntegrityTest",
+      "name": "test_does_not_break_transactions",
+      "line": 74,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 167,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 77,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BROKEN;",
+              "name": null
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 167,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 77,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SAVEPOINT active_record_2",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BROKEN;",
+              "name": null
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_2",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT 1",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 20
+    },
+    {
+      "id": "test/cases/adapters/postgresql/referential_integrity_test.rb::PostgreSQLReferentialIntegrityTest#test_does_not_print_warning_if_no_invalid_foreign_key_exception_was_raised",
+      "class": "PostgreSQLReferentialIntegrityTest",
+      "name": "test_does_not_print_warning_if_no_invalid_foreign_key_exception_was_raised",
+      "line": 60,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 63,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::StatementInvalid"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "Should be re-raised"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BROKEN;",
+              "name": null
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 69,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 63,
+          "expected": "Should be re-raised",
+          "value": "Should be re-raised",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 71,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "blank?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 19
+    },
+    {
+      "id": "test/cases/adapters/postgresql/referential_integrity_test.rb::PostgreSQLReferentialIntegrityTest#test_only_catch_active_record_errors_others_bubble_up",
+      "class": "PostgreSQLReferentialIntegrityTest",
+      "name": "test_only_catch_active_record_errors_others_bubble_up",
+      "line": 98,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 101,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "something is not right."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 19
+    },
+    {
+      "id": "test/cases/adapters/postgresql/referential_integrity_test.rb::PostgreSQLReferentialIntegrityTest#test_should_reraise_invalid_foreign_key_exception_and_show_warning",
+      "class": "PostgreSQLReferentialIntegrityTest",
+      "name": "test_should_reraise_invalid_foreign_key_exception_and_show_warning",
+      "line": 45,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 48,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::InvalidForeignKey"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::InvalidForeignKey",
+            "message": "Should be re-raised"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BROKEN;",
+              "name": null
+            },
+            {
+              "sql": "ROLLBACK TO SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 48,
+          "expected": "Should be re-raised",
+          "value": "Should be re-raised",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 56,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "WARNING: Rails was not able to disable referential integrity"
+          },
+          "value": "WARNING: Rails was not able to disable referential integrity.\n\nThis is most likely caused due to missing permissions.\nRails needs superuser privileges to disable referential integrity.\n\n    cause: PG::InsufficientPrivilege\n\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 57,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "cause: PG::InsufficientPrivilege"
+          },
+          "value": "WARNING: Rails was not able to disable referential integrity.\n\nThis is most likely caused due to missing permissions.\nRails needs superuser privileges to disable referential integrity.\n\n    cause: PG::InsufficientPrivilege\n\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 190
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 19
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

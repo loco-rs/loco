@@ -1,0 +1,15 @@
+error[E0061]: this method takes 1 argument but 0 arguments were supplied
+ --> tests/ui/arel__select_manager__test_outer_join_noops_on_nil.rs:9:27
+  |
+9 |     let _ = User::query().left_joins();
+  |                           ^^^^^^^^^^-- argument #1 is missing
+  |
+note: method defined here
+ --> $WORKSPACE/loco-orm/src/query.rs
+  |
+  |     pub fn left_joins<J, I>(mut self, relation: J) -> Query<M, J::Outer, L>
+  |            ^^^^^^^^^^
+help: provide the argument
+  |
+9 |     let _ = User::query().left_joins(/* relation */);
+  |                                      ++++++++++++++

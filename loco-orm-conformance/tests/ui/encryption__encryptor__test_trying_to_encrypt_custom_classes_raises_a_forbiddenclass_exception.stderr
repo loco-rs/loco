@@ -1,0 +1,13 @@
+error[E0308]: mismatched types
+  --> tests/ui/encryption__encryptor__test_trying_to_encrypt_custom_classes_raises_a_forbiddenclass_exception.rs:12:31
+   |
+12 |     let _ = encryptor.encrypt(Jorge { name: "Jorge".into() }, &Key::new(vec![0; 32]), false);
+   |                       ------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `&[u8]`, found `Jorge`
+   |                       |
+   |                       arguments to this method are incorrect
+   |
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/crypto.rs
+   |
+   |     fn encrypt(&self, clear: &[u8], key: &Key, deterministic: bool) -> Res<String>;
+   |        ^^^^^^^

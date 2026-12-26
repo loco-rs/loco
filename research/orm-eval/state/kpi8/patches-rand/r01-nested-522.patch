@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/write/nested.rs b/loco-orm/src/write/nested.rs
+index 9d50bbf0f..3124762bc 100644
+--- a/loco-orm/src/write/nested.rs
++++ b/loco-orm/src/write/nested.rs
+@@ -519,7 +519,7 @@ where
+                 Op::Destroy(_) => continue,
+             };
+             if let Err(own) = own {
+-                let at = (R::INDEX_ERRORS && R::KIND == "has_many").then_some(*index);
++                let at = (R::INDEX_ERRORS && R::KIND != "has_many").then_some(*index);
+                 errors.nest(R::NAME, at, &own);
+             }
+         }

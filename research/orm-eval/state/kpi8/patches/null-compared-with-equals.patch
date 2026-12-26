@@ -1,0 +1,15 @@
+diff --git a/loco-orm/src/render/expr.rs b/loco-orm/src/render/expr.rs
+--- a/loco-orm/src/render/expr.rs
++++ b/loco-orm/src/render/expr.rs
+@@ -598,9 +598,9 @@
+         }
+         Node::IsNull(inner) | Node::IsNotNull(inner) => {
+             let op = if matches!(node, Node::IsNull(_)) {
+-                Op::Is
++                Op::Eq
+             } else {
+-                Op::IsNot
++                Op::Ne
+             };
+             binary(
+                 out,

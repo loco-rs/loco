@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/migrate/tasks.rs b/loco-orm/src/migrate/tasks.rs
+index 35aa9b49b..af699edda 100644
+--- a/loco-orm/src/migrate/tasks.rs
++++ b/loco-orm/src/migrate/tasks.rs
+@@ -554,7 +554,7 @@ impl DatabaseTasks {
+                     .await?;
+                 let main = rows
+                     .iter()
+-                    .find(|r| r.get_string(1).ok().flatten().as_deref() == Some("main"));
++                    .find(|r| r.get_string(1).ok().flatten().as_deref() != Some("main"));
+                 match main.and_then(|r| r.get_string(2).ok().flatten()) {
+                     Some(file) if !file.is_empty() => file,
+                     _ => ":memory:".to_owned(),

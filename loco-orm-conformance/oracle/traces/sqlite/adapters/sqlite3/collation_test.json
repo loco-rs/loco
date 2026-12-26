@@ -1,0 +1,430 @@
+{
+  "file": "test/cases/adapters/sqlite3/collation_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/sqlite3/collation_test.rb::SQLite3CollationTest#test_add_column_with_collation",
+      "class": "SQLite3CollationTest",
+      "name": "test_add_column_with_collation",
+      "line": 42,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 46,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "string"
+          },
+          "value": {
+            "__sym": "string"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"collation_table_sqlite3\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"collation_table_sqlite3\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"string_nocase\" varchar COLLATE \"NOCASE\", \"text_rtrim\" text COLLATE \"RTRIM\", \"decimal_col\" decimal(6,2), \"string_after_decimal_nocase\" varchar COLLATE \"NOCASE\")",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"collation_table_sqlite3\" ADD \"title\" varchar COLLATE \"RTRIM\"",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 47,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "RTRIM",
+          "value": "RTRIM",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/collation_test.rb::SQLite3CollationTest#test_change_column_with_collation",
+      "class": "SQLite3CollationTest",
+      "name": "test_change_column_with_collation",
+      "line": 50,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "text"
+          },
+          "value": {
+            "__sym": "text"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"collation_table_sqlite3\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"collation_table_sqlite3\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"string_nocase\" varchar COLLATE \"NOCASE\", \"text_rtrim\" text COLLATE \"RTRIM\", \"decimal_col\" decimal(6,2), \"string_after_decimal_nocase\" varchar COLLATE \"NOCASE\")",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"collation_table_sqlite3\" ADD \"description\" varchar",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"acollation_table_sqlite3\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"string_nocase\" varchar COLLATE \"NOCASE\", \"text_rtrim\" text COLLATE \"RTRIM\", \"decimal_col\" decimal(6,2), \"string_after_decimal_nocase\" varchar COLLATE \"NOCASE\", \"description\" varchar)",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"acollation_table_sqlite3\" (\"id\",\"string_nocase\",\"text_rtrim\",\"decimal_col\",\"string_after_decimal_nocase\",\"description\")\n                     SELECT \"id\",\"string_nocase\",\"text_rtrim\",\"decimal_col\",\"string_after_decimal_nocase\",\"description\" FROM \"collation_table_sqlite3\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"collation_table_sqlite3\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"collation_table_sqlite3\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"string_nocase\" varchar COLLATE \"NOCASE\", \"text_rtrim\" text COLLATE \"RTRIM\", \"decimal_col\" decimal(6,2), \"string_after_decimal_nocase\" varchar COLLATE \"NOCASE\", \"description\" text COLLATE \"RTRIM\")",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO \"collation_table_sqlite3\" (\"id\",\"string_nocase\",\"text_rtrim\",\"decimal_col\",\"string_after_decimal_nocase\",\"description\")\n                     SELECT \"id\",\"string_nocase\",\"text_rtrim\",\"decimal_col\",\"string_after_decimal_nocase\",\"description\" FROM \"acollation_table_sqlite3\"",
+              "name": "SQL"
+            },
+            {
+              "sql": "DROP TABLE \"acollation_table_sqlite3\"",
+              "name": null
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 56,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "RTRIM",
+          "value": "RTRIM",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 20
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/collation_test.rb::SQLite3CollationTest#test_schema_dump_includes_collation",
+      "class": "SQLite3CollationTest",
+      "name": "test_schema_dump_includes_collation",
+      "line": 59,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 61,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.string\\s+\"string_nocase\",\\s+collation: \"NOCASE\"$"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  create_table \"collation_table_sqlite3\", force: :cascade do |t|\n    t.string \"string_nocase\", collation: \"NOCASE\"\n    t.text \"text_rtrim\", collation: \"RTRIM\"\n    t.decimal \"decimal_col\", precision: 6, scale: 2\n    t.string \"string_after_decimal_nocase\", collation: \"NOCASE\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 827
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"collation_table_sqlite3\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"collation_table_sqlite3\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"string_nocase\" varchar COLLATE \"NOCASE\", \"text_rtrim\" text COLLATE \"RTRIM\", \"decimal_col\" decimal(6,2), \"string_after_decimal_nocase\" varchar COLLATE \"NOCASE\")",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            }
+          ]
+        },
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "t\\.text\\s+\"text_rtrim\",\\s+collation: \"RTRIM\"$"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  create_table \"collation_table_sqlite3\", force: :cascade do |t|\n    t.string \"string_nocase\", collation: \"NOCASE\"\n    t.text \"text_rtrim\", collation: \"RTRIM\"\n    t.decimal \"decimal_col\", precision: 6, scale: 2\n    t.string \"string_after_decimal_nocase\", collation: \"NOCASE\"\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 877
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 15
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/collation_test.rb::SQLite3CollationTest#test_string_column_with_collation",
+      "class": "SQLite3CollationTest",
+      "name": "test_string_column_with_collation",
+      "line": 25,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "string"
+          },
+          "value": {
+            "__sym": "string"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"collation_table_sqlite3\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"collation_table_sqlite3\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"string_nocase\" varchar COLLATE \"NOCASE\", \"text_rtrim\" text COLLATE \"RTRIM\", \"decimal_col\" decimal(6,2), \"string_after_decimal_nocase\" varchar COLLATE \"NOCASE\")",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "NOCASE",
+          "value": "NOCASE",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "string"
+          },
+          "value": {
+            "__sym": "string"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 33,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "NOCASE",
+          "value": "NOCASE",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/collation_test.rb::SQLite3CollationTest#test_text_column_with_collation",
+      "class": "SQLite3CollationTest",
+      "name": "test_text_column_with_collation",
+      "line": 36,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "text"
+          },
+          "value": {
+            "__sym": "text"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS \"collation_table_sqlite3\"",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE \"collation_table_sqlite3\" (\"id\" integer PRIMARY KEY AUTOINCREMENT NOT NULL, \"string_nocase\" varchar COLLATE \"NOCASE\", \"text_rtrim\" text COLLATE \"RTRIM\", \"decimal_col\" decimal(6,2), \"string_after_decimal_nocase\" varchar COLLATE \"NOCASE\")",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 39,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "RTRIM",
+          "value": "RTRIM",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 2
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

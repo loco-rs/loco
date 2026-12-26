@@ -5,28 +5,30 @@ sidebar:
   order: 3
 ---
 
-`cargo loco generate <kind>` (alias `cargo loco g <kind>`) scaffolds application code from templates baked into the `loco-gen` crate. The `generate` subcommand itself is compiled only under `#[cfg(debug_assertions)]` (`src/cli.rs:140`) — it is available in ordinary (dev/debug) builds but is compiled out of `--release` binaries. The kinds that touch the database (`model`, `migration`, `scaffold`) are additionally gated behind the `with-db` Cargo feature (on by default) — see [feature flags](/docs/reference/feature-flags).
+`cargo loco generate <kind>` (alias `cargo loco g <kind>`) scaffolds application code from templates baked into the `loco-gen` crate. The `generate` subcommand itself is compiled only under `#[cfg(debug_assertions)]` — it is available in ordinary (dev/debug) builds but is compiled out of `--release` binaries. The kinds that touch the database (`model`, `migration`, `scaffold`) are additionally gated behind a database feature (`sqlite`, on by default, or `postgres`) — see [feature flags](/docs/reference/feature-flags).
 
 This page is the exhaustive dictionary of generator kinds and the field-type mini-language (`name:type`) they all share. It transcribes `loco-gen/src/lib.rs` (the `Component` enum), `loco-gen/src/column.rs` (the field-type/column model), `loco-gen/src/infer.rs` (naming/inflection conventions), and `src/cli.rs` (the CLI surface), re-verified against `HEAD`.
 
-## Generator kinds
+`cargo loco destroy <kind> <name>` (alias `d`) undoes a generator. See [Undo a generator](#undo-a-generator).
 
-`Component` enum: `loco-gen/src/lib.rs:237`. CLI subcommand enum `ComponentArg`: `src/cli.rs:175` (also gated `#[cfg(debug_assertions)]`).
+## Generator kinds
 
 | Kind | CLI syntax | Feature gate | Notes |
 |---|---|---|---|
-| **model** | `cargo loco generate model <name> [field:type ...] [--without-tz]` | `with-db` | Creates a Sea-ORM entity + model file + migration + tests. `lib.rs:239`, `cli.rs:197` |
-| **migration** | `cargo loco generate migration <name> [field:type ...] [--without-tz]` | `with-db` | Standalone migration file; no model/entity. Name-based operation inference (create/add/remove/join) — see [Migration-name inference](#migration-name-inference). `lib.rs:250`, `cli.rs:250` |
-| **scaffold** | `cargo loco generate scaffold <name> [field:type ...] [--without-tz] [--no-auth]` | `with-db` | Full CRUD: entity, migration, DTOs, controller, routes, and a model test — plus typed React hooks/pages when the app has a `frontend/`. Adaptive, no kind flag. `lib.rs:102`, `cli.rs:268` |
-| **controller** | `cargo loco generate controller <name> [action ...] [--auth]` | none | Controller (JSON API) + routes + a request test only — no model/migration. `lib.rs:117`, `cli.rs:299` |
-| **task** | `cargo loco generate task <name>` | none | One-off/CLI task stub, registered in `src/tasks/mod.rs`. `lib.rs:284` |
-| **scheduler** | `cargo loco generate scheduler` | none | Writes `config/scheduler.yaml`. `lib.rs:288` |
-| **worker** | `cargo loco generate worker <name>` | none | Background worker stub in `src/workers/`, registered in `src/workers/mod.rs`. `lib.rs:289` |
-| **mailer** | `cargo loco generate mailer <name>` | none | Mailer struct in `src/mailers/<name>.rs` + embedded `welcome/{subject,html,text}.t` templates. `lib.rs:293` |
+| **model** | `cargo loco generate model <name> [field:type ...] [--without-tz]` | `sqlite` or `postgres` | Creates a `#[model]` struct in `src/models/<singular>.rs`, a `create_<plural>` migration in `src/migrations/` (registered in `src/migrations/mod.rs`), a test in `tests/models/<singular>.rs`, and the fixtures `one` and `two` in `tests/fixtures/<plural>.yml` |
+| **migration** | `cargo loco generate migration <name> [field:type ...] [--without-tz]` | `sqlite` or `postgres` | Standalone migration file in `src/migrations/`, registered in `src/migrations/mod.rs`; no model. Name-based operation inference (create/add/remove/join) — see [Migration-name inference](#migration-name-inference) |
+| **scaffold** | `cargo loco generate scaffold <name> [field:type ...] [--without-tz] [--no-auth]` | `sqlite` or `postgres` | Full CRUD: model, migration, controller, routes, tests, and what the app renders: JSON, HTML pages, or Inertia pages, plus typed React hooks/pages when the app has a `frontend/`. No kind flag |
+| **authentication** | `cargo loco generate authentication` | `sqlite` or `postgres` | Sign-in with email and password, as Rails 8's generator: `User` and `Session` models, their migration, `sessions` and `passwords` controllers, `PasswordsMailer` and the job that sends its mail, request tests, and the wiring in `app.rs` and `config/`. See [Authentication](#authentication) |
+| **oauth** | `cargo loco generate oauth <provider>` | none | See [Sign in with GitHub, Google or OAuth2](/docs/how-to/oauth-sign-in) |
+| **controller** | `cargo loco generate controller <name> [action ...] [--no-auth]` | none | Controller + routes + a request test only — no model/migration. An action it does not know is drawn as a `GET`; the message lists every route, to change in `src/routes.rs` |
+| **task** | `cargo loco generate task <name>` | none | One-off/CLI task stub with a test, registered in `Hooks::tasks`. |
+| **scheduler** | `cargo loco generate scheduler` | none | Writes `config/scheduler.yaml`. |
+| **job** | `cargo loco generate job <name>` | none | `Job` in `src/jobs/` with a test, registered in `Hooks::jobs`. |
+| **mailer** | `cargo loco generate mailer <name> [mail ...]` | none | Mailer struct in `src/mailers/<name>_mailer.rs`, and `<mail>.html.tera` and `<mail>.text.tera` in `assets/views/<name>_mailer/` for each mail. `user` and `UserMailer` name the same mailer |
 | **notifier** | `cargo loco generate notifier <name>` | none (the app needs the `notifications` feature, which it enables in `Cargo.toml`) | Notifier struct in `src/notifiers/<name>.rs`, registered in `src/notifiers/mod.rs`, plus a `notifications:` block in `config/*.yaml`. See [Send notifications](/docs/how-to/send-notifications). |
-| **data** | `cargo loco generate data <name>` | none | Data-loader struct + a `data/<name>/data.json` static file. `lib.rs:297` |
+| **data** | `cargo loco generate data <name>` | none | Data-loader struct + a `data/<name>/data.json` static file. |
 | **deployment** | `cargo loco generate deployment <docker\|nginx\|lambda>` | none | `kind` is a **positional** value, not a `--kind` flag (see [Deployment](#deployment)). |
-| **override** | `cargo loco generate override [template_path] [--info]` | none | Copies built-in templates into the app's `.loco-templates/` so you can customize them. `cli.rs:373` |
+| **override** | `cargo loco generate override [template_path] [--info]` | none | Copies built-in templates into the app's `.loco-templates/` so you can customize them. |
 
 ### Model, migration, scaffold
 
@@ -34,50 +36,100 @@ All three take `name` and a list of `field:type` pairs (the [field-type mini-lan
 
 ```bash
 # empty model
-cargo loco generate model posts
+cargo loco generate model post
 
 # model with fields
-cargo loco generate model posts title:string! content:text
+cargo loco generate model post title:string! content:text
 
 # model with a belongs-to reference (adds a `director_id` FK column on `movies`)
-cargo loco generate model movies long_title:string director:references award:references:prize_id
+cargo loco generate model movie long_title:string director:references award:references:prize_id
+
+# the Rails spellings work too: no type is a string, `:index` and `:uniq` add an index
+cargo loco generate model person name email:string:uniq born_on:date
 
 # migration adding columns to an existing table
-cargo loco generate migration AddNameAndAgeToUsers name:string age:int
+cargo loco generate migration AddNameAndAgeToUsers name:string age:integer
 
-# scaffold (model + DTOs + controller; adds React hooks/pages if the app has a frontend/)
-cargo loco generate scaffold posts title:string! user:references
+# scaffold (model + views + controller + pages, whichever the app renders)
+cargo loco generate scaffold post title:string! user:references
 ```
 
-After generating a `migration`, apply it and regenerate entities: `cargo loco db migrate && cargo loco db entities`.
+Generators find the places to add code to by parsing `src/routes.rs`, `src/app.rs` and `src/migrations/mod.rs`, so those files can have any layout and need no marker comments. When a generator cannot add its code, for example because there is no `fn draw` in `src/routes.rs`, it says what is missing and writes nothing.
 
-### Scaffold / controller kind
+After generating a `model`, `migration` or `scaffold`, apply it with `cargo loco db migrate`. There is nothing else to regenerate: the `#[model]` struct is the definition, and the generator never runs a database command for you. A `references` field also gets a `#[belongs_to]` on the new model and a matching `#[has_many]` injected into the target model.
 
-**There is no kind flag.** The 1.0 generators are adaptive: `controller` always generates a JSON API controller, and `scaffold` generates the JSON API plus — when the app has a `frontend/` (a clientside React SPA) — typed React Query hooks and pages for the resource. Headless apps get the backend only. Scaffold detects this from `frontend/src/routes.tsx` (`src/cli.rs`, `Component::Scaffold { frontend }`). For what the frontend half generates and how the TypeScript types stay in sync with your Rust DTOs, see [Build a typed React SPA](/docs/how-to/build-a-spa).
+### Authentication
+
+`cargo loco generate authentication` needs a database, and stops without writing anything when a `User` or `Session` model exists. A new app with a database already has its output.
+
+The app's shape decides the flavour. With `src/initializers/view_engine.rs` it writes HTML forms (`/session/new`, `/passwords/new`) and sets `auth.strategies: [session]`. In an [Inertia app](/docs/how-to/build-an-inertia-app) it writes the same as React pages in `frontend/src/pages/`. Otherwise, a JSON API (`/api/session`, `/api/passwords`) that answers a JWT naming a row in `sessions`, with `strategies: [jwt]` and, where a config file has none, the `auth.jwt` settings. Set `JWT_SECRET` in production.
+
+A reset link lasts 15 minutes and sets one password: a second request with it, even at the same moment, gets the answer for an invalid link.
+
+It adds `routes.layer(RequireAuthentication)` to `src/routes.rs`, so every route needs a signed-in user except the ones drawn in `routes.allow_unauthenticated(..)`, where the sign-in routes go. It also writes `tests/requests/prepare_data.rs` (`sign_in_ann`), which scaffolded request tests use. See [Protect a route](/docs/how-to/jwt-auth).
+
+The routes `scaffold` and `controller` draw are protected by `RequireAuthentication`. A `references` column to `user` makes the scaffold take `CurrentUser<User>` and scope rows to that user, and `--no-auth`, on either generator, draws the routes in `routes.allow_unauthenticated(..)`.
+
+### Fixtures
+
+`model` and `scaffold` write `tests/fixtures/<plural>.yml`, as Rails does, with two rows: `one` and `two`. Every test starts with them. A reference takes the first row of the other table's fixtures.
+
+When a required column has no value to invent, such as a reference to a table without fixtures, the file has no rows and names the column in a comment.
+
+### What a scaffold writes
+
+There is no kind flag: `scaffold` looks at the app.
+
+| The app | `scaffold` writes |
+|---|---|
+| renders HTML (`src/initializers/view_engine.rs`, from `loco new --assets serverside`) | a controller with Rails' seven actions, and `index`, `show`, `new`, `edit` and a form and a partial for one record (`_post.html`) in `assets/views/<plural>/` |
+| is an [Inertia app](/docs/how-to/build-an-inertia-app) | a controller that renders Inertia pages, and the pages |
+| has a React SPA in `frontend/` | a JSON API under `/api`, typed React Query hooks and pages. See [Build a typed React SPA](/docs/how-to/build-a-spa) |
+| anything else | a JSON API under `/api`: `index`, `show`, `create`, `update` and `destroy` |
+
+`controller` writes empty actions.
 
 ### Authentication on generated routes
 
-A **scaffold is authenticated by default**: all five CRUD handlers take an `auth::JWT` extractor, so an anonymous request answers `401 Unauthorized`. This is deliberate — a scaffolded resource is backed by a real table, and shipping it open by accident is the more expensive mistake. Pass **`--no-auth`** to generate the same controller with public routes:
+In an app with [authentication](#authentication), which every new app with a database has, the routes of a `scaffold` and a `controller` need a signed-in user: an anonymous request to a JSON route answers `401`, and a browser is sent to the sign-in page. Pass **`--no-auth`** to draw them in `routes.allow_unauthenticated(..)` instead:
 
 ```bash
-# authenticated (default) — requires `Authorization: Bearer <token>`
-cargo loco generate scaffold posts title:string!
+# needs a signed-in user
+cargo loco generate scaffold post title:string!
 
 # public
-cargo loco generate scaffold posts title:string! --no-auth
+cargo loco generate scaffold post title:string! --no-auth
+cargo loco generate controller pages about --no-auth
 ```
 
-The authenticated scaffold prints a one-line reminder that its routes require a JWT, and points at `--no-auth`; `--no-auth` itself prints only the plain "controller was added" line (the note sits inside an `{% if auth %}` in `scaffold/api/controller.t:3`). Either way the React frontend half is unchanged: the SPA sends its bearer token when it has one, and a public API ignores it.
+In an app without authentication every route is public. To change it later, move the line in `src/routes.rs` in or out of the `allow_unauthenticated` block: nothing in the controller depends on it. See [Protect a route](/docs/how-to/jwt-auth).
 
-A generated **controller is public by default** — it has no model behind it yet, so there is nothing to protect until you write the handler bodies. **`--auth`** is the opt-in mirror, adding the same `auth::JWT` extractor to every handler (and generating a request test that asserts the route rejects anonymous callers):
+### Names a generator refuses
+
+A generator checks every name before it writes anything, and says what to write instead:
+
+- a Rust keyword as a model, a field, a controller, an action, a task, a job, a mailer or a notifier. A column can keep the name: `kind:string` in the generator, then `#[column(name = "type")]` on the field;
+- a model called like a type the generated code uses: `Record`, `Query`, `Form`, `Json`, `Uuid` and a few more;
+- a name that starts with a digit or ends with an underscore, or a table name over 63 characters;
+- a field given twice, `id`, or a field called like a method of every model, such as `count`;
+- a model or a table the app already has: change it with `generate migration Add<Column>To<Table>`;
+- `references` to a table no model or migration has;
+- an `array` column in an app whose development database is SQLite.
+
+An action is written in snake case: `aboutUs` becomes `about_us`.
+
+### Undo a generator
 
 ```bash
-cargo loco generate controller posts --auth
+cargo loco generate scaffold post title:string!
+cargo loco destroy scaffold post
 ```
 
-To add or remove auth after generating, add or delete the `_auth: auth::JWT,` argument on the handlers you care about — nothing else in the controller depends on it. For how the token is issued and where it is read from, see [JWT authentication](/docs/how-to/jwt-auth) and [JWT locations](/docs/how-to/jwt-locations).
+`destroy` deletes the files `generate` wrote and takes out the lines it added to other files: `mod` lines, routes, the migration's entry, the `#[has_many]` on another model. It reads what to undo from `.loco/generated/`, where `generate` records it; commit that directory.
 
-The pre-1.0 `--api` / `--html` / `--htmx` flags (and `-k/--kind`, plus the `ScaffoldKind` enum) were removed with the adaptive rebuild. For backward compatibility the generators still **accept** `--api` (a no-op — it's the headless default) and `--html`/`--htmx` (which error with a pointer to the React SPA frontend that replaced server-rendered views), so existing tutorials and scripts don't fail with a clap `unexpected argument` error (`warn_legacy_scaffold_kind`, `src/cli.rs`).
+A file several runs share, such as `src/jobs/mod.rs` or the mailer layouts in `assets/views/layouts/`, stays until the last run that needs it is undone.
+
+It stops, and changes nothing, when one of the files was edited since. `--force` deletes it anyway. Roll the migration back first (`cargo loco db rollback`): once its file is gone, the migrator cannot.
 
 ### Deployment
 
@@ -101,7 +153,7 @@ cargo loco generate deployment lambda   # writes src/bin/lambda.rs, adds lambda_
 
 ### Override
 
-Copies a built-in `.t` template (or a whole folder) into the local `.loco-templates/` directory (`DEFAULT_LOCAL_TEMPLATE`, `loco-gen/src/template.rs:8`) so subsequent generation runs use your copy instead of the built-in one. Delete the local copy to revert to the built-in template.
+Copies a built-in `.t` template (or a whole folder) into the local `.loco-templates/` directory (`DEFAULT_LOCAL_TEMPLATE`, `loco-gen/src/template.rs:8`) so subsequent generation runs use your copy instead of the built-in one. Delete the local copy, or run `cargo loco destroy override <path>`, to revert to the built-in template.
 
 ```bash
 # list all overridable templates
@@ -124,48 +176,52 @@ cargo loco generate override .
 
 Every `field:type` argument to `model`/`migration`/`scaffold` is resolved in `loco-gen/src/column.rs` — the `parse_column` function and the `ScalarType` enum. Transcribed in full below (re-verified against `HEAD`).
 
-**Suffix convention:** no suffix = nullable `Option<T>`; **`!`** = required (non-null); **`^`** = unique (implies non-null). Not every base type has all three variants — `bool`, `tstz`, and `json` have no `^` (unique) form.
+**Suffix convention:** no suffix = nullable `Option<T>`; **`!`** = required (non-null); **`^`** = unique (implies non-null). After the type, **`:index`** adds an index and **`:uniq`** (or `:unique`) a unique one, as in Rails; `:uniq` leaves the column nullable. A field with no type is a `string`. Not every base type has all three variants — `bool`, `tstz`, and `json` have no `^` (unique) form.
 
 Writing both (`string!^`, `string^!`) is accepted and means the same as `^` alone, since `^` already implies non-null. On a parametrized type either flag may also ride on the base name ahead of the parameters — `decimal_len!:8:24` and `decimal_len:8:24!` are the same column.
 
-**1.0 change:** `int` now maps to **`i64` / `BIGINT`** (`big_integer`), matching the framework's i64 primary keys. Pre-1.0, `int` was `i32`. `unsigned` is an alias of `big_unsigned` (also i64). Use `small_int`/`small_unsigned` if you specifically need 16-bit columns.
+**1.0 change:** `int` now maps to **`i64` / `BIGINT`** (`bigint`), matching the framework's i64 primary keys. Pre-1.0, `int` was `i32`. `unsigned` is an alias of `big_unsigned` (also i64). Use `small_int`/`small_unsigned` if you specifically need 16-bit columns.
 
-| `type` (suffix variants) | Rust type | `ColType` variant | Arity |
+**Rails names:** `integer` is `int`, `bigint` is `big_int`, `boolean` is `bool`, `datetime` and `timestamp` are `tstz`, `binary` is `blob`, `decimal{10,2}` is `decimal_len:10:2`, and `belongs_to` is `references`. Rails' `datetime` keeps a point in time, so it is `tstz` here; Loco's `date_time` is a date and a time without a zone.
+
+| `type` (suffix variants) | Rust type | Migration column call | Arity |
 |---|---|---|---|
-| `uuid` / `uuid!` / `uuid^` | `Option<Uuid>` / `Uuid` / `Uuid` | `UuidNull` / `Uuid` / `UuidUniq` | — |
-| `string` / `string!` / `string^` | `Option<String>` / `String` / `String` | `StringNull` / `String` / `StringUniq` | — |
-| `text` / `text!` / `text^` | `Option<String>` / `String` / `String` | `TextNull` / `Text` / `TextUniq` | — |
-| `small_int` / `!` / `^` | `Option<i16>` / `i16` / `i16` | `SmallIntegerNull` / `SmallInteger` / `SmallIntegerUniq` | — |
-| `small_unsigned` / `!` / `^` | `Option<i16>` / `i16` / `i16` | `SmallIntegerNull` / `SmallInteger` / `SmallIntegerUniq` — same `ColType` as `small_int`, see below | — |
-| `int` / `!` / `^` **(⚠ i64, was i32 pre-1.0)** | `Option<i64>` / `i64` / `i64` | `BigIntegerNull` / `BigInteger` / `BigIntegerUniq` | — |
-| `big_int` / `!` / `^` (alias of `int`) | `Option<i64>` / `i64` / `i64` | `BigIntegerNull` / `BigInteger` / `BigIntegerUniq` | — |
-| `unsigned` / `!` / `^` (alias of `big_unsigned`) | `Option<i64>` / `i64` / `i64` | `BigUnsignedNull` / `BigUnsigned` / `BigUnsignedUniq` | — |
-| `big_unsigned` / `!` / `^` | `Option<i64>` / `i64` / `i64` | `BigUnsignedNull` / `BigUnsigned` / `BigUnsignedUniq` | — |
-| `float` / `!` / `^` | `Option<f32>` / `f32` / `f32` | `FloatNull` / `Float` / `FloatUniq` | — |
-| `double` / `!` / `^` | `Option<f64>` / `f64` / `f64` | `DoubleNull` / `Double` / `DoubleUniq` | — |
-| `decimal` / `!` / `^` | `Option<Decimal>` / `Decimal` / `Decimal` | `DecimalNull` / `Decimal` / `DecimalUniq` | — |
-| `decimal_len` / `!` / `^` | `Option<Decimal>` / `Decimal` / `Decimal` | `DecimalLenNull` / `DecimalLen` / `DecimalLenUniq` | **2** (precision, scale) |
-| `bool` / `!` (no `^`) | `Option<bool>` / `bool` | `BooleanNull` / `Boolean` | — |
-| `tstz` / `!` (no `^`) | `Option<DateTimeWithTimeZone>` / `DateTimeWithTimeZone` | `TimestampWithTimeZoneNull` / `TimestampWithTimeZone` | — |
-| `date` / `!` / `^` | `Option<Date>` / `Date` / `Date` | `DateNull` / `Date` / `DateUniq` | — |
-| `time` / `!` / `^` | `Option<Time>` / `Time` / `Time` | `TimeNull` / `Time` / `TimeUniq` | — |
-| `date_time` / `!` / `^` | `Option<DateTime>` / `DateTime` / `DateTime` | `DateTimeNull` / `DateTime` / `DateTimeUniq` | — |
-| `json` / `!` (no `^`) | `Option<serde_json::Value>` / `serde_json::Value` | `JsonNull` / `Json` | — |
-| `jsonb` / `!` / `^` | `Option<serde_json::Value>` / `serde_json::Value` / `serde_json::Value` | `JsonBinaryNull` / `JsonBinary` / `JsonBinaryUniq` | — |
-| `blob` / `!` / `^` | `Option<Vec<u8>>` / `Vec<u8>` / `Vec<u8>` | `BlobNull` / `Blob` / `BlobUniq` | — |
-| `money` / `!` / `^` | `Option<Decimal>` / `Decimal` / `Decimal` | `MoneyNull` / `Money` / `MoneyUniq` | — |
-| `binary_len` / `!` / `^` | `Option<Vec<u8>>` / `Vec<u8>` / `Vec<u8>` | `BinaryLenNull` / `BinaryLen` / `BinaryLenUniq` | **1** (length) |
-| `var_binary` / `!` / `^` | `Option<Vec<u8>>` / `Vec<u8>` / `Vec<u8>` | `VarBinaryNull` / `VarBinary` / `VarBinaryUniq` | **1** (length) |
-| `array` / `!` / `^` | `Option<Vec<T>>` (see below) | `array_null` / `array` / `array_uniq` (generator emits `ColType::array(ArrayColType::…)` etc.) | **1** (element type) |
-| `enum` / `!` / `^` | `Option<T>` / `T` / `T`, where `T` is the PascalCase singular of the *column* name (`status` → `Status`) | `StringNull` / `String` / `StringUniq` — stored as a string column | **1** (comma-separated values, e.g. `status:enum:draft,published`) |
+| `uuid` / `uuid!` / `uuid^` | `Option<Uuid>` / `Uuid` / `Uuid` | `t.uuid(..)` | — |
+| `string` / `string!` / `string^` | `Option<String>` / `String` / `String` | `t.string(..)` | — |
+| `text` / `text!` / `text^` | `Option<String>` / `String` / `String` | `t.text(..)` | — |
+| `small_int` / `!` / `^` | `Option<i16>` / `i16` / `i16` | `t.small_integer(..)` | — |
+| `small_unsigned` / `!` / `^` | `Option<i16>` / `i16` / `i16` | `t.small_integer(..)` — same as `small_int`, see below | — |
+| `int` / `!` / `^` **(⚠ i64, was i32 pre-1.0)** | `Option<i64>` / `i64` / `i64` | `t.bigint(..)` | — |
+| `big_int` / `!` / `^` (alias of `int`) | `Option<i64>` / `i64` / `i64` | `t.bigint(..)` | — |
+| `unsigned` / `!` / `^` (alias of `big_unsigned`) | `Option<i64>` / `i64` / `i64` | `t.bigint(..)` | — |
+| `big_unsigned` / `!` / `^` | `Option<i64>` / `i64` / `i64` | `t.bigint(..)` | — |
+| `float` / `!` / `^` | `Option<f32>` / `f32` / `f32` | `t.float(..)` | — |
+| `double` / `!` / `^` | `Option<f64>` / `f64` / `f64` | `t.double(..)` | — |
+| `decimal` / `!` / `^` | `Option<Decimal>` / `Decimal` / `Decimal` | `t.decimal_unbounded(..)` | — |
+| `decimal_len` / `!` / `^` | `Option<Decimal>` / `Decimal` / `Decimal` | `t.decimal(.., p, s)` | **2** (precision, scale) |
+| `bool` / `!` (no `^`) | `Option<bool>` / `bool` | `t.boolean(..)` | — |
+| `tstz` / `!` (no `^`) | `Option<Timestamp>` / `Timestamp` | `t.timestamp(..)` | — |
+| `date` / `!` / `^` | `Option<Date>` / `Date` / `Date` | `t.date(..)` | — |
+| `time` / `!` / `^` | `Option<Time>` / `Time` / `Time` | `t.time(..)` | — |
+| `date_time` / `!` / `^` | `Option<NaiveDateTime>` / `NaiveDateTime` / `NaiveDateTime` | `t.datetime(..)` | — |
+| `json` / `!` (no `^`) | `Option<orm::Json<serde_json::Value>>` / `orm::Json<serde_json::Value>` | `t.json(..)` | — |
+| `jsonb` / `!` / `^` | as `json` | `t.jsonb(..)` (`json` on SQLite) | — |
+| `blob` / `!` / `^` | `Option<Vec<u8>>` / `Vec<u8>` / `Vec<u8>` | `t.binary(..)` | — |
+| `money` / `!` / `^` | `Option<Decimal>` / `Decimal` / `Decimal` | `t.decimal(.., 19, 4)` | — |
+| `binary_len` / `!` / `^` | `Option<Vec<u8>>` / `Vec<u8>` / `Vec<u8>` | `t.binary(..)` (the length is not kept) | **1** (length) |
+| `var_binary` / `!` / `^` | `Option<Vec<u8>>` / `Vec<u8>` / `Vec<u8>` | `t.binary(..)` (the length is not kept) | **1** (length) |
+| `array` / `!` / `^` | `Option<Vec<T>>` (see below) | `t.array(.., \|e\| { e.<element>(); })` | **1** (element type) |
+| `enum` / `!` / `^` | `Option<T>` / `T` / `T`, where `T` is a `#[db_enum]` named model + column (`status` on `posts` → `PostStatus`) | `t.enum_text(.., ["draft", "published"])` | **1** (comma-separated values, e.g. `status:enum:draft,published`) |
 
-`decimal`, `money`, and `decimal_len` all resolve to the same Rust type (`rust_decimal::Decimal`); the `ColType` distinguishes the SQL representation.
+The suffix becomes a modifier on the call: no suffix adds `.null()`, `^` adds `.unique()`. On text columns `!` and `^` also add `#[validate(presence)]` / `#[validate(uniqueness)]` to the model field (`Column::orm_validate`). The calls come from `Column::orm_call` and `Column::orm_rust_type` in `loco-gen/src/column.rs`.
 
-`small_unsigned` deliberately emits the **signed** `SmallInteger*` `ColType` rather than sea-orm's `SmallUnsigned` (`loco-gen/src/column.rs:465`). Neither SQLite nor Postgres has native unsigned integers, and `SmallUnsigned` round-trips as `i16` on SQLite but `i32` on Postgres — so the generated model and DTO would not compile against Postgres. `i16` matches the DTO on both backends.
+`decimal`, `money`, and `decimal_len` all resolve to the same Rust type (`rust_decimal::Decimal`); the column call distinguishes the SQL representation. `decimal_len` and `money` also put `#[column(decimal(p, s))]` on the model field, so a value is rounded to the column's scale when it is assigned, as in Rails.
+
+`small_unsigned` deliberately emits a **signed** `small_integer` column (`loco-gen/src/column.rs`). Neither SQLite nor Postgres has native unsigned integers, so the model and view field is `i16` on both backends.
 
 ### Enums
 
-`enum` takes its values as a single comma-separated parameter: `status:enum:draft,published,archived`. The column itself is a plain string in the database. The scaffold generates a real Rust enum next to the DTO — named after the column (`status` → `Status`), one variant per value, `#[serde(rename_all = "snake_case")]`, with a `From<String>` impl and a ts-rs export for the frontend — and the scaffolded form renders the field as a `<select>` over those values.
+`enum` takes its values as a single comma-separated parameter: `status:enum:draft,published,archived`. The column is a text column with a CHECK over those values (`t.enum_text(..)`). The model file gets a `#[db_enum(text, crate = loco_rs::orm)]` Rust enum named after the model and column (`status` on `posts` → `PostStatus`), one variant per value, and the field is typed with it. The scaffold also generates a matching enum of the same name next to the view — `#[serde(rename_all = "snake_case")]`, `From` impls to and from the model enum, and a ts-rs export for the frontend — and the scaffolded form renders the field as a `<select>` over those values.
 
 ### Arrays
 
@@ -180,11 +236,11 @@ Writing both (`string!^`, `string^!`) is accepted and means the same as `^` alon
 | `double` | `f64` |
 | `bool` | `bool` |
 
-**Note:** array element types are consistent with the scalars in 1.0 — `array:int` generates a 64-bit `BigInt` array (element type `i64`), matching the scalar `int` → `i64` change, per `array_col_type_name` in `loco-gen/src/column.rs` (`ScalarType::Int | ScalarType::BigInt => "BigInt"`). A `column.rs` unit test pins this, asserting `array:big_int!` → `array(ArrayColType::BigInt)`.
+**Note:** array element types are consistent with the scalars in 1.0 — `array:int` generates a 64-bit array (`e.bigint()`, element type `i64`), matching the scalar `int` → `i64` change. `array:float` (`e.float()`) is `real[]`, which `Vec<f32>` reads. Arrays are PostgreSQL-only: loco-orm rejects an array column on SQLite.
 
 ### References (belongs-to foreign keys)
 
-A field typed `references` (not in the table above — handled separately in `loco-gen/src/infer.rs:29-54`) generates a belongs-to foreign-key column instead of a regular column:
+A field typed `references` (not in the table above — handled separately in `loco-gen/src/infer.rs:29-54`) generates `t.references("<name>_id", "<names>").foreign_key(true)` (plus `.null()` for `references?`) instead of a regular column, and a `#[belongs_to]` on the model (`#[belongs_to(name: Target, optional)]` for `references?`). The attribute adds the `name_id: Id<Target>` field (`Option<Id<Target>>` when optional) itself; the struct declares none:
 
 | Syntax | Meaning |
 |---|---|
@@ -206,25 +262,25 @@ For `cargo loco generate migration <Name> ...`, `guess_migration_type` (`loco-ge
 | `Add<Columns>To<Table>` | `AddColumns` |
 | `Remove<Columns>From<Table>` | `RemoveColumns` |
 | `Rename<Old>To<New>On<Table>` | `RenameColumn` (takes no `field:type` arguments — the column keeps its type) |
-| `CreateJoinTable<A>And<B>` | `CreateJoinTable` — both sides are singularized into `a_b` (`loco-gen/src/migration.rs:54`), then the template pluralizes that name for the table itself (`templates/migration/join_table.t:4`). So `CreateJoinTableUsersAndGroups` creates the table **`user_groups`**, with `user` and `group` reference columns |
+| `CreateJoinTable<A>And<B>`, or `CreateJoinTable<A><B> a b` as in Rails (`CreateJoinTablePostTag post tag`) | `CreateJoinTable` — both sides are singularized (`loco-gen/src/infer.rs`), then the template (`loco-gen/src/migration.rs:53-60`) calls `s.create_join_table(<plural a>, <plural b>, ..)`, which names the table after both plurals sorted. So `CreateJoinTableUsersAndGroups` creates the table **`groups_users`**, with `group_id` and `user_id` key columns |
 | anything else | `Empty` |
 
 ```bash
-# renames movies.title to movies.name, with a down() that renames it back
+# renames movies.title to movies.name; `s.rename_column` is reversible, so `db rollback` renames it back
 cargo loco generate migration RenameTitleToNameOnMovies
 ```
 
-Multi-word names work — `RenameFirstNameToGivenNameOnUserProfiles` — because the parser anchors on the last `On` and the first `To` before it rather than counting words.
+Multi-word names work — `RenameFirstNameToGivenNameOnUserProfiles` — because the parser anchors on the last `On` and the first `To` before it rather than counting words. So do `CreateUserProfiles`, `AddAgeToUserProfiles` (the table follows the last `To`) and `RemoveAgeFromUserProfiles` (the first `From`).
 
 :::caution
-`Empty` is the fallback for a name Loco can't read, and its `up()` is `todo!()` — running `cargo loco db migrate` will panic until you write the body. That's deliberate: a stub that silently succeeded would be recorded as applied and your schema would be permanently out of step. The generator says so when it creates one.
+`Empty` is the fallback for a name Loco can't read. Its `change` body is empty, as in Rails: write it before `cargo loco db migrate`, which records the migration as applied either way. The generator says so when it creates one, and refuses fields it would have to drop.
 :::
 
-## Inflection conventions (`cruet` vs `heck`)
+## How a name is spelled
 
-Documented at `loco-gen/src/infer.rs:1-14`: **`cruet`** is used *only* for pluralization/singularization (`to_plural`/`to_singular` — table names); **`heck`** is used for *all* case conversion (snake_case columns, PascalCase entity/struct names). The two crates disagree on acronym/digit casing (e.g. `i32`→`i_32` under `cruet` vs `i32` under `heck`; `HTTPServer`→`Httpserver` under `cruet` vs `HttpServer` under `heck`), so mixing them corrupts generated identifiers. The one deliberate exception: `guess_migration_type` normalizes the raw migration command name with `cruet`'s snake-casing before splitting it into keyword parts, because the parser is tuned to that specific behavior.
+A model has one name, whichever way you type it. `Post`, `post` and `posts` all give the struct `Post` in `src/models/post.rs` and the table `posts`. Plurals are Active Support's, the same rules `#[model]` uses for the table name. Digits stay with the word before them, as in Rails: `item01`, `item_01` and `Item01` all give `Item01`, `item01.rs` and `item01s`, and `item01:references` points at `item01s`.
 
 ## Related reference pages
 
-- [Feature flags](/docs/reference/feature-flags) — `with-db` and the other Cargo features gating generators.
-- Schema/`ColType` migration DSL and query pagination reference pages cover the migration-writer side (`add_column`, `add_reference`, `ColType`) in depth.
+- [Feature flags](/docs/reference/feature-flags) — the Cargo features gating generators.
+- [Schema DSL](/docs/reference/schema-dsl) and [Query DSL & pagination](/docs/reference/query-pagination) cover the migration-writer side (`create_table`, `add_column`, `add_reference`) and the query side in depth.

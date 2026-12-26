@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/migrate/schema.rs b/loco-orm/src/migrate/schema.rs
+index c320a671d..0d506bd55 100644
+--- a/loco-orm/src/migrate/schema.rs
++++ b/loco-orm/src/migrate/schema.rs
+@@ -2733,7 +2733,7 @@ impl Schema {
+     /// `create_table(name, force: true)`: drops the table first when there is one
+     /// (`DROP TABLE IF EXISTS`), then creates it; inverse `drop_table`.
+     pub fn create_table_force(&mut self, name: &str, f: impl FnOnce(&mut TableBuilder)) {
+-        self.create_table_cond(name, f, false, Force::Drop);
++        self.create_table_cond(name, f, true, Force::Drop);
+     }
+ 
+     /// `create_table(name, force: :cascade)`: `DROP TABLE IF EXISTS .. CASCADE`, then create

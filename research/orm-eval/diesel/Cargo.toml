@@ -1,0 +1,42 @@
+[package]
+name = "diesel-scenario"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+# crates.io release 2.4.0 == version in the clone (clone HEAD = 2.4.0 + unreleased fixes)
+diesel = { version = "=2.4.0", features = ["sqlite", "chrono", "returning_clauses_for_sqlite_3_35"] }
+diesel_migrations = { version = "=2.4.0", features = ["sqlite"] }
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+serde_json = "1"
+
+[[example]]
+name = "p1"
+path = "probes/p1.rs"
+[[example]]
+name = "p2"
+path = "probes/p2.rs"
+[[example]]
+name = "p3"
+path = "probes/p3.rs"
+[[example]]
+name = "p4"
+path = "probes/p4.rs"
+[[example]]
+name = "p5"
+path = "probes/p5.rs"
+[[example]]
+name = "p6"
+path = "probes/p6.rs"
+[[example]]
+name = "p7"
+path = "probes/p7.rs"
+[[example]]
+name = "p4b"
+path = "probes/p4b.rs"
+[[example]]
+name = "p6b"
+path = "probes/p6b.rs"

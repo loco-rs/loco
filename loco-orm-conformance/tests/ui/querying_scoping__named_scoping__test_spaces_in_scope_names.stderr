@@ -1,0 +1,21 @@
+error: missing parameters for function definition
+  --> tests/ui/querying_scoping__named_scoping__test_spaces_in_scope_names.rs:11:17
+   |
+11 |     pub fn title containing space() -> Query<Topic> {
+   |                 ^
+   |
+help: add a parameter list
+   |
+11 |     pub fn title() containing space() -> Query<Topic> {
+   |                 ++
+
+error: expected one of `->`, `<`, `where`, or `{`, found `containing`
+  --> tests/ui/querying_scoping__named_scoping__test_spaces_in_scope_names.rs:11:18
+   |
+10 | impl Topic {
+   |            - while parsing this item list starting here
+11 |     pub fn title containing space() -> Query<Topic> {
+   |                  ^^^^^^^^^^ expected one of `->`, `<`, `where`, or `{`
+...
+14 | }
+   | - the item list ends here

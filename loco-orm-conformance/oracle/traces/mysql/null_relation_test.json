@@ -1,0 +1,1418 @@
+{
+  "file": "test/cases/null_relation_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/null_relation_test.rb::NullRelationTest#test_async_query_on_null_relation",
+      "class": "NullRelationTest",
+      "name": "test_async_query_on_null_relation",
+      "line": 34,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert_equal",
+              "value": {
+                "__relation": "Developer",
+                "records": [
+
+                ]
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/null_relation_test.rb::NullRelationTest#test_none",
+      "class": "NullRelationTest",
+      "name": "test_none",
+      "line": 15,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 16,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert_equal",
+              "value": {
+                "__relation": "Developer",
+                "unloaded_sql": "SELECT `developers`.`id`, `developers`.`name`, `developers`.`salary`, `developers`.`firm_id`, `developers`.`mentor_id`, `developers`.`legacy_created_at`, `developers`.`legacy_updated_at`, `developers`.`legacy_created_on`, `developers`.`legacy_updated_on` FROM `developers` WHERE (1=0)"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": {
+                "__relation": "Developer",
+                "unloaded_sql": "SELECT `developers`.`id`, `developers`.`name`, `developers`.`salary`, `developers`.`firm_id`, `developers`.`mentor_id`, `developers`.`legacy_created_at`, `developers`.`legacy_updated_at`, `developers`.`legacy_created_on`, `developers`.`legacy_updated_on` FROM `developers` WHERE (1=0)"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/null_relation_test.rb::NullRelationTest#test_none_chainable",
+      "class": "NullRelationTest",
+      "name": "test_none_chainable",
+      "line": 22,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 23,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "expected": {
+            "args": [
+              0
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert_equal",
+              "value": {
+                "__relation": "Developer",
+                "unloaded_sql": "SELECT `developers`.`id`, `developers`.`name`, `developers`.`salary`, `developers`.`firm_id`, `developers`.`mentor_id`, `developers`.`legacy_created_at`, `developers`.`legacy_updated_at`, `developers`.`legacy_created_on`, `developers`.`legacy_updated_on` FROM `developers` WHERE (1=0) AND `developers`.`name` = 'David'"
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/null_relation_test.rb::NullRelationTest#test_none_chainable_to_existing_scope_extension_method",
+      "class": "NullRelationTest",
+      "name": "test_none_chainable_to_existing_scope_extension_method",
+      "line": 28,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT @@FOREIGN_KEY_CHECKS",
+              "name": null
+            },
+            {
+              "sql": "SET FOREIGN_KEY_CHECKS = 0",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM `comments`;\nDELETE FROM `posts`;\nINSERT INTO `comments` (`id`, `post_id`, `body`, `type`, `label`, `tags_count`, `children_count`, `parent_id`, `author_type`, `author_id`, `resource_id`, `resource_type`, `origin_id`, `origin_type`, `developer_id`, `updated_at`, `deleted_at`, `comments`, `company`) VALUES (1, 1, 'Thank you for the welcome', 'Comment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:20:23.432008', DEFAULT, DEFAULT, DEFAULT), (2, 1, 'Thank you again for the welcome', 'Comment', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:20:23.432008', DEFAULT, DEFAULT, DEFAULT), (3, 2, 'Don\\'t think too hard', 'SpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:20:23.432008', DEFAULT, DEFAULT, DEFAULT), (5, 4, 'Very Special type', 'VerySpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:20:23.432008', DEFAULT, DEFAULT, DEFAULT), (6, 4, 'Special type', 'SpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:20:23.432008', DEFAULT, DEFAULT, DEFAULT), (7, 4, 'Special type 2', 'SpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:20:23.432008', DEFAULT, DEFAULT, DEFAULT), (8, 4, 'Normal type', 'Comment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:20:23.432008', DEFAULT, DEFAULT, DEFAULT), (9, 5, 'Normal type', 'Comment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:20:23.432008', DEFAULT, DEFAULT, DEFAULT), (10, 5, 'Special Type', 'SpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:20:23.432008', DEFAULT, DEFAULT, DEFAULT), (11, 7, 'go wild', 'SpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:20:23.432008', DEFAULT, DEFAULT, DEFAULT), (12, 4, 'Sub special comment', 'SubSpecialComment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:20:23.432008', DEFAULT, DEFAULT, DEFAULT), (13, 5, 'afrase', 'Comment', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, '2026-12-02 17:20:23.432008', DEFAULT, DEFAULT, 15);\nINSERT INTO `posts` (`id`, `author_id`, `title`, `body`, `type`, `legacy_comments_count`, `taggings_with_delete_all_count`, `taggings_with_destroy_count`, `tags_count`, `indestructible_tags_count`, `tags_with_destroy_count`, `tags_with_nullify_count`, `deleted_at`) VALUES (1, 1, 'Welcome to the weblog', 'Such a lovely day', 'Post', 2, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (2, 1, 'So I was thinking', 'Like I hopefully always am', 'SpecialPost', 1, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (3, 0, 'I don\\'t have any comments', 'I just don\\'t want to', 'Post', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (4, 1, 'sti comments', 'hello', 'Post', 5, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (5, 1, 'sti me', 'hello', 'StiPost', 2, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (6, 1, 'habtm sti test', 'hello', 'Post', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (7, 2, 'eager loading with OR\\'d conditions', 'hello', 'Post', 1, DEFAULT, DEFAULT, 3, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (8, 3, 'misc post by bob', 'hello', 'Post', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (9, 2, 'misc post by mary', 'hullo', 'Post', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (10, 3, 'other post by bob', 'hello', 'Post', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (11, 2, 'other post by mary', 'hello', 'Post', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "SET FOREIGN_KEY_CHECKS = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 6
+    },
+    {
+      "id": "test/cases/null_relation_test.rb::NullRelationTest#test_none_chained_to_methods_firing_queries_straight_to_db",
+      "class": "NullRelationTest",
+      "name": "test_none_chained_to_methods_firing_queries_straight_to_db",
+      "line": 40,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 41,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert_equal",
+              "value": [
+
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/null_relation_test.rb::NullRelationTest#test_null_relation_average",
+      "class": "NullRelationTest",
+      "name": "test_null_relation_average",
+      "line": 98,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 99,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert_nil",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": {
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/null_relation_test.rb::NullRelationTest#test_null_relation_average_async",
+      "class": "NullRelationTest",
+      "name": "test_null_relation_average_async",
+      "line": 105,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert_equal",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_nil",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": {
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/null_relation_test.rb::NullRelationTest#test_null_relation_content_size_methods",
+      "class": "NullRelationTest",
+      "name": "test_null_relation_content_size_methods",
+      "line": 50,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/null_relation_test.rb::NullRelationTest#test_null_relation_count",
+      "class": "NullRelationTest",
+      "name": "test_null_relation_count",
+      "line": 82,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 83,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": {
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/null_relation_test.rb::NullRelationTest#test_null_relation_count_async",
+      "class": "NullRelationTest",
+      "name": "test_null_relation_count_async",
+      "line": 89,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 90,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert_equal",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": {
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/null_relation_test.rb::NullRelationTest#test_null_relation_in_where_condition",
+      "class": "NullRelationTest",
+      "name": "test_null_relation_in_where_condition",
+      "line": 113,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 114,
+          "occurrence": 0,
+          "kind": "assert_operator",
+          "value": 12,
+          "expected": [
+            {
+              "__sym": ">"
+            },
+            0
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM `comments`",
+              "name": "Comment Count"
+            }
+          ]
+        },
+        {
+          "line": 115,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT COUNT(*) FROM `comments` WHERE `comments`.`post_id` IN (SELECT `posts`.`id` FROM `posts` WHERE (1=0))",
+              "name": "Comment Count"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/null_relation_test.rb::NullRelationTest#test_null_relation_maximum",
+      "class": "NullRelationTest",
+      "name": "test_null_relation_maximum",
+      "line": 98,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 99,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert_nil",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": {
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/null_relation_test.rb::NullRelationTest#test_null_relation_maximum_async",
+      "class": "NullRelationTest",
+      "name": "test_null_relation_maximum_async",
+      "line": 105,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert_equal",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_nil",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": {
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/null_relation_test.rb::NullRelationTest#test_null_relation_metadata_methods",
+      "class": "NullRelationTest",
+      "name": "test_null_relation_metadata_methods",
+      "line": 72,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 73,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": "SELECT `developers`.`id`, `developers`.`name`, `developers`.`salary`, `developers`.`firm_id`, `developers`.`mentor_id`, `developers`.`legacy_created_at`, `developers`.`legacy_updated_at`, `developers`.`legacy_created_on`, `developers`.`legacy_updated_on` FROM `developers` WHERE (1=0)",
+          "expected": " WHERE (1=0)",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": "SELECT `developers`.`id`, `developers`.`name`, `developers`.`salary`, `developers`.`firm_id`, `developers`.`mentor_id`, `developers`.`legacy_created_at`, `developers`.`legacy_updated_at`, `developers`.`legacy_created_on`, `developers`.`legacy_updated_on` FROM `developers` WHERE (1=0)"
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+          },
+          "value": {
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/null_relation_test.rb::NullRelationTest#test_null_relation_minimum",
+      "class": "NullRelationTest",
+      "name": "test_null_relation_minimum",
+      "line": 98,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 99,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert_nil",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": {
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/null_relation_test.rb::NullRelationTest#test_null_relation_minimum_async",
+      "class": "NullRelationTest",
+      "name": "test_null_relation_minimum_async",
+      "line": 105,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 106,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert_equal",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_nil",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": {
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/null_relation_test.rb::NullRelationTest#test_null_relation_sum",
+      "class": "NullRelationTest",
+      "name": "test_null_relation_sum",
+      "line": 82,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 83,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": {
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/null_relation_test.rb::NullRelationTest#test_null_relation_sum_async",
+      "class": "NullRelationTest",
+      "name": "test_null_relation_sum_async",
+      "line": 89,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 90,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert_equal",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": {
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/null_relation_test.rb::NullRelationTest#test_null_relation_used_with_constraints",
+      "class": "NullRelationTest",
+      "name": "test_null_relation_used_with_constraints",
+      "line": 62,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert_no_queries",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `posts`.* FROM `posts` ORDER BY `posts`.`id` ASC LIMIT 1",
+              "name": "Post Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/null_relation_test.rb::NullRelationTest#test_null_relation_where_values_hash",
+      "class": "NullRelationTest",
+      "name": "test_null_relation_where_values_hash",
+      "line": 77,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 78,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "salary": 100000
+          },
+          "value": {
+            "salary": 100000
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "trilogy",
+  "runs": 2
+}

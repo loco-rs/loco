@@ -1,0 +1,12 @@
+---
+source: loco-gen/tests/templates/oauth.rs
+expression: "read(&tree, \"src/routes.rs\")"
+---
+use loco_rs::prelude::*;
+
+use crate::controllers;
+
+pub fn draw(routes: &mut RouteSet) {
+    loco_rs::auth::oauth::routes::<controllers::oauth::OAuth>(routes);
+    routes.get("/api", controllers::home::current);
+}

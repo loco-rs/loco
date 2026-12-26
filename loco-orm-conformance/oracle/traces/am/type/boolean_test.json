@@ -1,0 +1,408 @@
+{
+  "file": "test/cases/type/boolean_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/type/boolean_test.rb::ActiveModel::Type::BooleanTest#test_type_cast_boolean",
+      "class": "ActiveModel::Type::BooleanTest",
+      "name": "test_type_cast_boolean",
+      "line": 8,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 10,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 11,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 15,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 16,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 17,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 19,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 20,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 21,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 22,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 23,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 24,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 31,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 39,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 41,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 46,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 47,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

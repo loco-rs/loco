@@ -53,7 +53,7 @@ jobs:
       # `loco-rs-ci.yml`. If you change the lint set there, change it here, or
       # this stops predicting anything.
       - name: Run cargo clippy
-        run: cargo clippy --workspace --all-features -- -D warnings -W clippy::pedantic -W clippy::nursery -W rust-2018-idioms
+        run: cargo clippy --workspace --exclude 'loco-orm-bench*' --exclude 'loco-orm-conformance*' --exclude loco-orm-corpus --exclude loco-orm-fault --all-features -- -D warnings -W clippy::pedantic -W clippy::nursery -W rust-2018-idioms
 
       - name: Run cargo fmt
         run: cargo fmt --all -- --check

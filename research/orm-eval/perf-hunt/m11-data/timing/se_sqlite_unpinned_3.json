@@ -1,0 +1,16 @@
+{
+  "b1_find_by_pk": 100.1160686,
+  "b1_find_post_by_pk_us": 100.1160686,
+  "b2_list_100": 622.6949529999999,
+  "b2_list_100_posts_us": 622.6949529999999,
+  "b3_insert": 325.10116320000003,
+  "b3_insert_post_us": 325.10116320000003,
+  "b4_update_one_column": 159.6336824,
+  "b4_update_one_column_us": 159.6336824,
+  "b5_eager_100_users_posts": 5974.657515,
+  "b5_eager_users_posts_load_many_us": 5974.657515,
+  "b5_variant_dense_entity_loader_us": 5710.552155,
+  "b5_variant_find_with_related_join_us": 11519.733365,
+  "backend": "sqlite",
+  "notes": "median of 5 runs, microseconds per op; sea-orm 2.0.4 + sqlx-sqlite 0.9, default ConnectOptions (pool), journal_mode=WAL, synchronous=NORMAL, --release"
+}

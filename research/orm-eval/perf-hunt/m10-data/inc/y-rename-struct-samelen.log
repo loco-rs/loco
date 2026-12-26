@@ -1,0 +1,1191 @@
+   Compiling ct-y v0.1.0 (/home/user/orm-bench-work/ct/y)
+time:   0.000; rss:   36MB ->   37MB (   +1MB)	parse_crate
+time:   0.000; rss:   39MB ->   39MB (   +0MB)	incr_comp_prepare_session_directory
+time:   0.001; rss:  171MB ->  171MB (   +0MB)	incr_comp_garbage_collect_session_directories
+time:   0.000; rss:  205MB ->  205MB (   +0MB)	crate_injection
+time:   0.214; rss:  205MB ->  386MB ( +181MB)	expand_crate
+time:   0.214; rss:  205MB ->  386MB ( +181MB)	macro_expand_crate
+time:   0.008; rss:  386MB ->  386MB (   +0MB)	AST_validation
+time:   0.004; rss:  386MB ->  388MB (   +2MB)	finalize_imports
+time:   0.006; rss:  388MB ->  388MB (   +1MB)	compute_effective_visibilities
+time:   0.310; rss:  388MB ->  455MB (  +67MB)	late_resolve_crate
+time:   0.000; rss:  455MB ->  455MB (   +0MB)	resolve_check_unused
+error[E0425]: cannot find type `score` in this scope
+    --> src/m29.rs:1459:49
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named struct `scorf` defined here
+...
+1459 |     unsafe impl ::core::clone::TrivialClone for score { }
+     |                                                 ^^^^^
+     |
+help: a struct with a similar name exists
+     |
+1459 -     unsafe impl ::core::clone::TrivialClone for score { }
+1459 +     unsafe impl ::core::clone::TrivialClone for scorf { }
+     |
+help: consider importing one of these items
+     |
+ 557 +     use crate::item00::__names::score;
+     |
+ 557 +     use crate::item00::score;
+     |
+ 557 +     use crate::item01::__names::score;
+     |
+ 557 +     use crate::item01::score;
+     |
+     = and 55 other candidates
+
+error[E0425]: cannot find type `score` in this scope
+    --> src/m29.rs:1461:35
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named struct `scorf` defined here
+...
+1461 |     impl ::core::clone::Clone for score {
+     |                                   ^^^^^
+     |
+help: a struct with a similar name exists
+     |
+1461 -     impl ::core::clone::Clone for score {
+1461 +     impl ::core::clone::Clone for scorf {
+     |
+help: consider importing one of these items
+     |
+ 557 +     use crate::item00::__names::score;
+     |
+ 557 +     use crate::item00::score;
+     |
+ 557 +     use crate::item01::__names::score;
+     |
+ 557 +     use crate::item01::score;
+     |
+     = and 55 other candidates
+
+error[E0425]: cannot find type `score` in this scope
+    --> src/m29.rs:1463:28
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named struct `scorf` defined here
+...
+1463 |         fn clone(&self) -> score { *self }
+     |                            ^^^^^
+     |
+help: a struct with a similar name exists
+     |
+1463 -         fn clone(&self) -> score { *self }
+1463 +         fn clone(&self) -> scorf { *self }
+     |
+help: consider importing one of these items
+     |
+ 557 +     use crate::item00::__names::score;
+     |
+ 557 +     use crate::item00::score;
+     |
+ 557 +     use crate::item01::__names::score;
+     |
+ 557 +     use crate::item01::score;
+     |
+     = and 55 other candidates
+
+error[E0425]: cannot find type `score` in this scope
+    --> src/m29.rs:1466:35
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named struct `scorf` defined here
+...
+1466 |     impl ::core::marker::Copy for score { }
+     |                                   ^^^^^
+     |
+help: a struct with a similar name exists
+     |
+1466 -     impl ::core::marker::Copy for score { }
+1466 +     impl ::core::marker::Copy for scorf { }
+     |
+help: consider importing one of these items
+     |
+ 557 +     use crate::item00::__names::score;
+     |
+ 557 +     use crate::item00::score;
+     |
+ 557 +     use crate::item01::__names::score;
+     |
+ 557 +     use crate::item01::score;
+     |
+     = and 55 other candidates
+
+error[E0425]: cannot find type `score` in this scope
+    --> src/m29.rs:1468:33
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named struct `scorf` defined here
+...
+1468 |     impl ::core::fmt::Debug for score {
+     |                                 ^^^^^
+     |
+help: a struct with a similar name exists
+     |
+1468 -     impl ::core::fmt::Debug for score {
+1468 +     impl ::core::fmt::Debug for scorf {
+     |
+help: consider importing one of these items
+     |
+ 557 +     use crate::item00::__names::score;
+     |
+ 557 +     use crate::item00::score;
+     |
+ 557 +     use crate::item01::__names::score;
+     |
+ 557 +     use crate::item01::score;
+     |
+     = and 55 other candidates
+
+error[E0425]: cannot find type `score` in this scope
+    --> src/m29.rs:1474:44
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named struct `scorf` defined here
+...
+1474 |     impl ::loco_orm::__private::Column for score {
+     |                                            ^^^^^
+     |
+help: a struct with a similar name exists
+     |
+1474 -     impl ::loco_orm::__private::Column for score {
+1474 +     impl ::loco_orm::__private::Column for scorf {
+     |
+help: consider importing one of these items
+     |
+ 557 +     use crate::item00::__names::score;
+     |
+ 557 +     use crate::item00::score;
+     |
+ 557 +     use crate::item01::__names::score;
+     |
+ 557 +     use crate::item01::score;
+     |
+     = and 55 other candidates
+
+error[E0425]: cannot find type `score` in this scope
+    --> src/m29.rs:1486:44
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named struct `scorf` defined here
+...
+1486 |     impl<V: ::loco_orm::__private::Operand<score, f64>>
+     |                                            ^^^^^
+     |
+help: a struct with a similar name exists
+     |
+1486 -     impl<V: ::loco_orm::__private::Operand<score, f64>>
+1486 +     impl<V: ::loco_orm::__private::Operand<scorf, f64>>
+     |
+help: consider importing one of these items
+     |
+ 557 +     use crate::item00::__names::score;
+     |
+ 557 +     use crate::item00::score;
+     |
+ 557 +     use crate::item01::__names::score;
+     |
+ 557 +     use crate::item01::score;
+     |
+     = and 55 other candidates
+
+error[E0425]: cannot find value `score` in this scope
+    --> src/m29.rs:1491:44
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named unit struct `scorf` defined here
+...
+1491 |             ::loco_orm::__private::compare(score, __op, self)
+     |                                            ^^^^^
+     |
+help: a unit struct with a similar name exists
+     |
+1491 -             ::loco_orm::__private::compare(score, __op, self)
+1491 +             ::loco_orm::__private::compare(scorf, __op, self)
+     |
+help: consider importing one of these unit structs
+     |
+ 557 +     use crate::item00::score;
+     |
+ 557 +     use crate::item01::score;
+     |
+ 557 +     use crate::item02::score;
+     |
+ 557 +     use crate::item03::score;
+     |
+     = and 25 other candidates
+
+error[E0425]: cannot find type `score` in this scope
+    --> src/m29.rs:1500:46
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named struct `scorf` defined here
+...
+1500 |     impl<V: ::loco_orm::__private::Comparand<score, W>, W>
+     |                                              ^^^^^
+     |
+help: a struct with a similar name exists
+     |
+1500 -     impl<V: ::loco_orm::__private::Comparand<score, W>, W>
+1500 +     impl<V: ::loco_orm::__private::Comparand<scorf, W>, W>
+     |
+help: consider importing one of these items
+     |
+ 557 +     use crate::item00::__names::score;
+     |
+ 557 +     use crate::item00::score;
+     |
+ 557 +     use crate::item01::__names::score;
+     |
+ 557 +     use crate::item01::score;
+     |
+     = and 55 other candidates
+
+error[E0425]: cannot find value `score` in this scope
+    --> src/m29.rs:1505:52
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named unit struct `scorf` defined here
+...
+1505 |             ::loco_orm::__private::compare_ordered(score, __op, self)
+     |                                                    ^^^^^
+     |
+help: a unit struct with a similar name exists
+     |
+1505 -             ::loco_orm::__private::compare_ordered(score, __op, self)
+1505 +             ::loco_orm::__private::compare_ordered(scorf, __op, self)
+     |
+help: consider importing one of these unit structs
+     |
+ 557 +     use crate::item00::score;
+     |
+ 557 +     use crate::item01::score;
+     |
+ 557 +     use crate::item02::score;
+     |
+ 557 +     use crate::item03::score;
+     |
+     = and 25 other candidates
+
+error[E0425]: cannot find type `score` in this scope
+    --> src/m29.rs:1508:10
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named struct `scorf` defined here
+...
+1508 |     impl score {
+     |          ^^^^^
+     |
+help: a struct with a similar name exists
+     |
+1508 -     impl score {
+1508 +     impl scorf {
+     |
+help: consider importing one of these items
+     |
+ 557 +     use crate::item00::__names::score;
+     |
+ 557 +     use crate::item00::score;
+     |
+ 557 +     use crate::item01::__names::score;
+     |
+ 557 +     use crate::item01::score;
+     |
+     = and 55 other candidates
+
+error[E0425]: cannot find type `score` in this scope
+    --> src/m29.rs:1553:9
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named struct `scorf` defined here
+...
+1553 |         score {
+     |         ^^^^^
+     |
+help: a struct with a similar name exists
+     |
+1553 -         score {
+1553 +         scorf {
+     |
+help: consider importing one of these items
+     |
+ 557 +     use crate::item00::__names::score;
+     |
+ 557 +     use crate::item00::score;
+     |
+ 557 +     use crate::item01::__names::score;
+     |
+ 557 +     use crate::item01::score;
+     |
+     = and 55 other candidates
+
+error[E0425]: cannot find type `score` in this scope
+    --> src/m29.rs:1552:45
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named struct `scorf` defined here
+...
+1552 |     impl<R: ::loco_orm::__private::ArithRhs<score>> ::core::ops::Add<R> for
+     |                                             ^^^^^
+     |
+help: a struct with a similar name exists
+     |
+1552 -     impl<R: ::loco_orm::__private::ArithRhs<score>> ::core::ops::Add<R> for
+1552 +     impl<R: ::loco_orm::__private::ArithRhs<scorf>> ::core::ops::Add<R> for
+     |
+help: consider importing one of these items
+     |
+ 557 +     use crate::item00::__names::score;
+     |
+ 557 +     use crate::item00::score;
+     |
+ 557 +     use crate::item01::__names::score;
+     |
+ 557 +     use crate::item01::score;
+     |
+     = and 55 other candidates
+
+error[E0425]: cannot find type `score` in this scope
+    --> src/m29.rs:1565:9
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named struct `scorf` defined here
+...
+1565 |         score {
+     |         ^^^^^
+     |
+help: a struct with a similar name exists
+     |
+1565 -         score {
+1565 +         scorf {
+     |
+help: consider importing one of these items
+     |
+ 557 +     use crate::item00::__names::score;
+     |
+ 557 +     use crate::item00::score;
+     |
+ 557 +     use crate::item01::__names::score;
+     |
+ 557 +     use crate::item01::score;
+     |
+     = and 55 other candidates
+
+error[E0425]: cannot find type `score` in this scope
+    --> src/m29.rs:1564:45
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named struct `scorf` defined here
+...
+1564 |     impl<R: ::loco_orm::__private::ArithRhs<score>> ::core::ops::Sub<R> for
+     |                                             ^^^^^
+     |
+help: a struct with a similar name exists
+     |
+1564 -     impl<R: ::loco_orm::__private::ArithRhs<score>> ::core::ops::Sub<R> for
+1564 +     impl<R: ::loco_orm::__private::ArithRhs<scorf>> ::core::ops::Sub<R> for
+     |
+help: consider importing one of these items
+     |
+ 557 +     use crate::item00::__names::score;
+     |
+ 557 +     use crate::item00::score;
+     |
+ 557 +     use crate::item01::__names::score;
+     |
+ 557 +     use crate::item01::score;
+     |
+     = and 55 other candidates
+
+error[E0425]: cannot find type `score` in this scope
+    --> src/m29.rs:1577:9
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named struct `scorf` defined here
+...
+1577 |         score {
+     |         ^^^^^
+     |
+help: a struct with a similar name exists
+     |
+1577 -         score {
+1577 +         scorf {
+     |
+help: consider importing one of these items
+     |
+ 557 +     use crate::item00::__names::score;
+     |
+ 557 +     use crate::item00::score;
+     |
+ 557 +     use crate::item01::__names::score;
+     |
+ 557 +     use crate::item01::score;
+     |
+     = and 55 other candidates
+
+error[E0425]: cannot find type `score` in this scope
+    --> src/m29.rs:1576:45
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named struct `scorf` defined here
+...
+1576 |     impl<R: ::loco_orm::__private::ArithRhs<score>> ::core::ops::Mul<R> for
+     |                                             ^^^^^
+     |
+help: a struct with a similar name exists
+     |
+1576 -     impl<R: ::loco_orm::__private::ArithRhs<score>> ::core::ops::Mul<R> for
+1576 +     impl<R: ::loco_orm::__private::ArithRhs<scorf>> ::core::ops::Mul<R> for
+     |
+help: consider importing one of these items
+     |
+ 557 +     use crate::item00::__names::score;
+     |
+ 557 +     use crate::item00::score;
+     |
+ 557 +     use crate::item01::__names::score;
+     |
+ 557 +     use crate::item01::score;
+     |
+     = and 55 other candidates
+
+error[E0425]: cannot find type `score` in this scope
+    --> src/m29.rs:1589:9
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named struct `scorf` defined here
+...
+1589 |         score {
+     |         ^^^^^
+     |
+help: a struct with a similar name exists
+     |
+1589 -         score {
+1589 +         scorf {
+     |
+help: consider importing one of these items
+     |
+ 557 +     use crate::item00::__names::score;
+     |
+ 557 +     use crate::item00::score;
+     |
+ 557 +     use crate::item01::__names::score;
+     |
+ 557 +     use crate::item01::score;
+     |
+     = and 55 other candidates
+
+error[E0425]: cannot find type `score` in this scope
+    --> src/m29.rs:1588:45
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named struct `scorf` defined here
+...
+1588 |     impl<R: ::loco_orm::__private::ArithRhs<score>> ::core::ops::Div<R> for
+     |                                             ^^^^^
+     |
+help: a struct with a similar name exists
+     |
+1588 -     impl<R: ::loco_orm::__private::ArithRhs<score>> ::core::ops::Div<R> for
+1588 +     impl<R: ::loco_orm::__private::ArithRhs<scorf>> ::core::ops::Div<R> for
+     |
+help: consider importing one of these items
+     |
+ 557 +     use crate::item00::__names::score;
+     |
+ 557 +     use crate::item00::score;
+     |
+ 557 +     use crate::item01::__names::score;
+     |
+ 557 +     use crate::item01::score;
+     |
+     = and 55 other candidates
+
+error[E0425]: cannot find type `score` in this scope
+    --> src/m29.rs:1601:9
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named struct `scorf` defined here
+...
+1601 |         score {
+     |         ^^^^^
+     |
+help: a struct with a similar name exists
+     |
+1601 -         score {
+1601 +         scorf {
+     |
+help: consider importing one of these items
+     |
+ 557 +     use crate::item00::__names::score;
+     |
+ 557 +     use crate::item00::score;
+     |
+ 557 +     use crate::item01::__names::score;
+     |
+ 557 +     use crate::item01::score;
+     |
+     = and 55 other candidates
+
+error[E0425]: cannot find type `score` in this scope
+    --> src/m29.rs:1600:45
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named struct `scorf` defined here
+...
+1600 |     impl<R: ::loco_orm::__private::ArithRhs<score>> ::core::ops::Rem<R> for
+     |                                             ^^^^^
+     |
+help: a struct with a similar name exists
+     |
+1600 -     impl<R: ::loco_orm::__private::ArithRhs<score>> ::core::ops::Rem<R> for
+1600 +     impl<R: ::loco_orm::__private::ArithRhs<scorf>> ::core::ops::Rem<R> for
+     |
+help: consider importing one of these items
+     |
+ 557 +     use crate::item00::__names::score;
+     |
+ 557 +     use crate::item00::score;
+     |
+ 557 +     use crate::item01::__names::score;
+     |
+ 557 +     use crate::item01::score;
+     |
+     = and 55 other candidates
+
+error[E0425]: cannot find type `score` in module `item29`
+    --> src/m29.rs:1820:30
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named struct `scorf` defined here
+...
+1820 |     pub const score: item29::score = item29::score;
+     |                              ^^^^^
+     |
+help: a struct with a similar name exists
+     |
+1820 -     pub const score: item29::score = item29::score;
+1820 +     pub const score: item29::scorf = item29::score;
+     |
+help: consider importing one of these items
+     |
+   1 + use crate::item00::__names::score;
+     |
+   1 + use crate::item00::score;
+     |
+   1 + use crate::item01::__names::score;
+     |
+   1 + use crate::item01::score;
+     |
+     = and 55 other candidates
+help: if you import `score`, refer to it directly
+     |
+1820 -     pub const score: item29::score = item29::score;
+1820 +     pub const score: score = item29::score;
+     |
+
+error[E0425]: cannot find value `score` in module `item29`
+    --> src/m29.rs:1820:46
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named unit struct `scorf` defined here
+...
+1820 |     pub const score: item29::score = item29::score;
+     |                                              ^^^^^
+     |
+help: a unit struct with a similar name exists
+     |
+1820 -     pub const score: item29::score = item29::score;
+1820 +     pub const score: item29::score = item29::scorf;
+     |
+help: consider importing one of these unit structs
+     |
+   1 + use crate::item00::score;
+     |
+   1 + use crate::item01::score;
+     |
+   1 + use crate::item02::score;
+     |
+   1 + use crate::item03::score;
+     |
+     = and 25 other candidates
+help: if you import `score`, refer to it directly
+     |
+1820 -     pub const score: item29::score = item29::score;
+1820 +     pub const score: item29::score = score;
+     |
+
+error[E0425]: cannot find type `score` in module `item29`
+    --> src/m29.rs:2058:58
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named struct `scorf` defined here
+...
+2058 |         value: impl ::loco_orm::__private::Value<item29::score, f64>)
+     |                                                          ^^^^^
+     |
+help: a struct with a similar name exists
+     |
+2058 -         value: impl ::loco_orm::__private::Value<item29::score, f64>)
+2058 +         value: impl ::loco_orm::__private::Value<item29::scorf, f64>)
+     |
+help: consider importing one of these items
+     |
+   1 + use crate::item00::__names::score;
+     |
+   1 + use crate::item00::score;
+     |
+   1 + use crate::item01::__names::score;
+     |
+   1 + use crate::item01::score;
+     |
+     = and 55 other candidates
+help: if you import `score`, refer to it directly
+     |
+2058 -         value: impl ::loco_orm::__private::Value<item29::score, f64>)
+2058 +         value: impl ::loco_orm::__private::Value<score, f64>)
+     |
+
+error[E0425]: cannot find type `score` in module `item29`
+    --> src/m29.rs:2061:56
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named struct `scorf` defined here
+...
+2061 |                 ::loco_orm::__private::Value::<item29::score,
+     |                                                        ^^^^^
+     |
+help: a struct with a similar name exists
+     |
+2061 -                 ::loco_orm::__private::Value::<item29::score,
+2061 +                 ::loco_orm::__private::Value::<item29::scorf,
+     |
+help: consider importing one of these items
+     |
+   1 + use crate::item00::__names::score;
+     |
+   1 + use crate::item00::score;
+     |
+   1 + use crate::item01::__names::score;
+     |
+   1 + use crate::item01::score;
+     |
+     = and 55 other candidates
+help: if you import `score`, refer to it directly
+     |
+2061 -                 ::loco_orm::__private::Value::<item29::score,
+2061 +                 ::loco_orm::__private::Value::<score,
+     |
+
+error[E0425]: cannot find type `score` in module `item29`
+    --> src/m29.rs:2069:58
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named struct `scorf` defined here
+...
+2069 |         value: impl ::loco_orm::__private::Value<item29::score, f64>)
+     |                                                          ^^^^^
+     |
+help: a struct with a similar name exists
+     |
+2069 -         value: impl ::loco_orm::__private::Value<item29::score, f64>)
+2069 +         value: impl ::loco_orm::__private::Value<item29::scorf, f64>)
+     |
+help: consider importing one of these items
+     |
+   1 + use crate::item00::__names::score;
+     |
+   1 + use crate::item00::score;
+     |
+   1 + use crate::item01::__names::score;
+     |
+   1 + use crate::item01::score;
+     |
+     = and 55 other candidates
+help: if you import `score`, refer to it directly
+     |
+2069 -         value: impl ::loco_orm::__private::Value<item29::score, f64>)
+2069 +         value: impl ::loco_orm::__private::Value<score, f64>)
+     |
+
+error[E0425]: cannot find type `score` in module `item29`
+    --> src/m29.rs:2073:56
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named struct `scorf` defined here
+...
+2073 |                 ::loco_orm::__private::Value::<item29::score,
+     |                                                        ^^^^^
+     |
+help: a struct with a similar name exists
+     |
+2073 -                 ::loco_orm::__private::Value::<item29::score,
+2073 +                 ::loco_orm::__private::Value::<item29::scorf,
+     |
+help: consider importing one of these items
+     |
+   1 + use crate::item00::__names::score;
+     |
+   1 + use crate::item00::score;
+     |
+   1 + use crate::item01::__names::score;
+     |
+   1 + use crate::item01::score;
+     |
+     = and 55 other candidates
+help: if you import `score`, refer to it directly
+     |
+2073 -                 ::loco_orm::__private::Value::<item29::score,
+2073 +                 ::loco_orm::__private::Value::<score,
+     |
+
+error[E0425]: cannot find type `score` in module `item29`
+    --> src/m29.rs:2468:51
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named struct `scorf` defined here
+...
+2468 |         V: ::loco_orm::__private::Present<item29::score, f64> +
+     |                                                   ^^^^^
+     |
+help: a struct with a similar name exists
+     |
+2468 -         V: ::loco_orm::__private::Present<item29::score, f64> +
+2468 +         V: ::loco_orm::__private::Present<item29::scorf, f64> +
+     |
+help: consider importing one of these items
+     |
+   1 + use crate::item00::__names::score;
+     |
+   1 + use crate::item00::score;
+     |
+   1 + use crate::item01::__names::score;
+     |
+   1 + use crate::item01::score;
+     |
+     = and 55 other candidates
+help: if you import `score`, refer to it directly
+     |
+2468 -         V: ::loco_orm::__private::Present<item29::score, f64> +
+2468 +         V: ::loco_orm::__private::Present<score, f64> +
+     |
+
+error[E0425]: cannot find type `score` in module `item29`
+    --> src/m29.rs:2469:48
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named struct `scorf` defined here
+...
+2469 |         ::loco_orm::__private::Operand<item29::score, f64, Null =
+     |                                                ^^^^^
+     |
+help: a struct with a similar name exists
+     |
+2469 -         ::loco_orm::__private::Operand<item29::score, f64, Null =
+2469 +         ::loco_orm::__private::Operand<item29::scorf, f64, Null =
+     |
+help: consider importing one of these items
+     |
+   1 + use crate::item00::__names::score;
+     |
+   1 + use crate::item00::score;
+     |
+   1 + use crate::item01::__names::score;
+     |
+   1 + use crate::item01::score;
+     |
+     = and 55 other candidates
+help: if you import `score`, refer to it directly
+     |
+2469 -         ::loco_orm::__private::Operand<item29::score, f64, Null =
+2469 +         ::loco_orm::__private::Operand<score, f64, Null =
+     |
+
+error[E0425]: cannot find type `score` in module `item29`
+    --> src/m29.rs:2472:48
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named struct `scorf` defined here
+...
+2472 |         ::loco_orm::__private::Operand<item29::score,
+     |                                                ^^^^^
+     |
+help: a struct with a similar name exists
+     |
+2472 -         ::loco_orm::__private::Operand<item29::score,
+2472 +         ::loco_orm::__private::Operand<item29::scorf,
+     |
+help: consider importing one of these items
+     |
+   1 + use crate::item00::__names::score;
+     |
+   1 + use crate::item00::score;
+     |
+   1 + use crate::item01::__names::score;
+     |
+   1 + use crate::item01::score;
+     |
+     = and 55 other candidates
+help: if you import `score`, refer to it directly
+     |
+2472 -         ::loco_orm::__private::Operand<item29::score,
+2472 +         ::loco_orm::__private::Operand<score,
+     |
+
+error[E0425]: cannot find type `score` in module `item29`
+    --> src/m29.rs:2474:37
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named struct `scorf` defined here
+...
+2474 |         Self(self.0.__put::<item29::score, V, I>(value))
+     |                                     ^^^^^
+     |
+help: a struct with a similar name exists
+     |
+2474 -         Self(self.0.__put::<item29::score, V, I>(value))
+2474 +         Self(self.0.__put::<item29::scorf, V, I>(value))
+     |
+help: consider importing one of these items
+     |
+   1 + use crate::item00::__names::score;
+     |
+   1 + use crate::item00::score;
+     |
+   1 + use crate::item01::__names::score;
+     |
+   1 + use crate::item01::score;
+     |
+     = and 55 other candidates
+help: if you import `score`, refer to it directly
+     |
+2474 -         Self(self.0.__put::<item29::score, V, I>(value))
+2474 +         Self(self.0.__put::<score, V, I>(value))
+     |
+
+error[E0425]: cannot find type `score` in module `item29`
+    --> src/m29.rs:2577:37
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named struct `scorf` defined here
+...
+2577 | impl item29::__settable for item29::score {}
+     |                                     ^^^^^
+     |
+help: a struct with a similar name exists
+     |
+2577 - impl item29::__settable for item29::score {}
+2577 + impl item29::__settable for item29::scorf {}
+     |
+help: consider importing one of these items
+     |
+   1 + use crate::item00::__names::score;
+     |
+   1 + use crate::item00::score;
+     |
+   1 + use crate::item01::__names::score;
+     |
+   1 + use crate::item01::score;
+     |
+     = and 55 other candidates
+help: if you import `score`, refer to it directly
+     |
+2577 - impl item29::__settable for item29::score {}
+2577 + impl item29::__settable for score {}
+     |
+
+error[E0425]: cannot find type `score` in module `item29`
+    --> src/m29.rs:2578:37
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named struct `scorf` defined here
+...
+2578 | impl item29::__willable for item29::score {}
+     |                                     ^^^^^
+     |
+help: a struct with a similar name exists
+     |
+2578 - impl item29::__willable for item29::score {}
+2578 + impl item29::__willable for item29::scorf {}
+     |
+help: consider importing one of these items
+     |
+   1 + use crate::item00::__names::score;
+     |
+   1 + use crate::item00::score;
+     |
+   1 + use crate::item01::__names::score;
+     |
+   1 + use crate::item01::score;
+     |
+     = and 55 other candidates
+help: if you import `score`, refer to it directly
+     |
+2578 - impl item29::__willable for item29::score {}
+2578 + impl item29::__willable for score {}
+     |
+
+error[E0425]: cannot find type `score` in module `item29`
+    --> src/m29.rs:2579:52
+     |
+1456 |     pub struct scorf;
+     |     ----------------- similarly named struct `scorf` defined here
+...
+2579 | impl ::loco_orm::__private::Assignable for item29::score {}
+     |                                                    ^^^^^
+     |
+help: a struct with a similar name exists
+     |
+2579 - impl ::loco_orm::__private::Assignable for item29::score {}
+2579 + impl ::loco_orm::__private::Assignable for item29::scorf {}
+     |
+help: consider importing one of these items
+     |
+   1 + use crate::item00::__names::score;
+     |
+   1 + use crate::item00::score;
+     |
+   1 + use crate::item01::__names::score;
+     |
+   1 + use crate::item01::score;
+     |
+     = and 55 other candidates
+help: if you import `score`, refer to it directly
+     |
+2579 - impl ::loco_orm::__private::Assignable for item29::score {}
+2579 + impl ::loco_orm::__private::Assignable for score {}
+     |
+
+time:   0.130; rss:  455MB ->  457MB (   +2MB)	resolve_report_errors
+time:   0.007; rss:  457MB ->  457MB (   +0MB)	resolve_postprocess
+time:   0.459; rss:  386MB ->  457MB (  +71MB)	resolve_crate
+time:   0.004; rss:  458MB ->  458MB (   +0MB)	write_dep_info
+time:   0.004; rss:  458MB ->  458MB (   +0MB)	complete_gated_feature_checking
+warning: the feature `rustc_attrs` is internal to the compiler or standard library
+ --> src/lib.rs:4:89
+  |
+4 | #![feature(trivial_clone, structural_match, fmt_helpers_for_derive, coverage_attribute, rustc_attrs, liballoc_internals)]
+  |                                                                                         ^^^^^^^^^^^
+  |
+  = note: using it is strongly discouraged
+  = note: `#[warn(internal_features)]` on by default
+
+warning: the feature `liballoc_internals` is internal to the compiler or standard library
+ --> src/lib.rs:4:102
+  |
+4 | #![feature(trivial_clone, structural_match, fmt_helpers_for_derive, coverage_attribute, rustc_attrs, liballoc_internals)]
+  |                                                                                                      ^^^^^^^^^^^^^^^^^^
+  |
+  = note: using it is strongly discouraged
+
+warning: unnecessary trailing semicolon
+    --> src/m00.rs:2763:17
+     |
+2763 |                 ;
+     |                 ^ help: remove this semicolon
+     |
+     = note: `#[warn(redundant_semicolons)]` (part of `#[warn(unused)]`) on by default
+
+warning: unnecessary trailing semicolon
+    --> src/m01.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m02.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m03.rs:3207:17
+     |
+3207 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m04.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m05.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m06.rs:3207:17
+     |
+3207 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m07.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m08.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m09.rs:3207:17
+     |
+3207 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m10.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m11.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m12.rs:3207:17
+     |
+3207 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m13.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m14.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m15.rs:3207:17
+     |
+3207 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m16.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m17.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m18.rs:3207:17
+     |
+3207 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m19.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m20.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m21.rs:3207:17
+     |
+3207 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m22.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m23.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m24.rs:3207:17
+     |
+3207 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m25.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m26.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m27.rs:3207:17
+     |
+3207 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m28.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+warning: unnecessary trailing semicolon
+    --> src/m29.rs:2968:17
+     |
+2968 |                 ;
+     |                 ^ help: remove this semicolon
+
+time:   0.000; rss:  461MB ->  461MB (   +0MB)	drop_ast
+time:   0.000; rss:  474MB ->  474MB (   +0MB)	drop_ast
+time:   0.000; rss:  479MB ->  479MB (   +0MB)	drop_ast
+time:   0.000; rss:  488MB ->  488MB (   +0MB)	drop_ast
+time:   0.000; rss:  489MB ->  489MB (   +0MB)	drop_ast
+time:   0.000; rss:  503MB ->  503MB (   +0MB)	drop_ast
+time:   0.000; rss:  506MB ->  506MB (   +0MB)	drop_ast
+time:   0.000; rss:  516MB ->  516MB (   +0MB)	looking_for_entry_point
+time:   0.000; rss:  516MB ->  516MB (   +0MB)	check_externally_implementable_items
+time:   0.001; rss:  516MB ->  516MB (   +0MB)	unused_lib_feature_checking
+time:   0.084; rss:  516MB ->  521MB (   +5MB)	misc_checking_1
+error[E0206]: the trait `Copy` cannot be implemented for this type
+    --> src/m29.rs:1466:35
+     |
+1466 |     impl ::core::marker::Copy for score { }
+     |                                   ^^^^^ type is not a structure or enumeration
+
+time:   1.596; rss:  521MB ->  703MB ( +182MB)	coherence_checking
+time:   0.006; rss:  742MB ->  742MB (   +0MB)	dumping_rustc_attr_data
+time:   2.252; rss:  521MB ->  742MB ( +221MB)	type_check_crate
+time:   3.022; rss:  742MB ->  864MB ( +122MB)	MIR_borrow_checking
+Some errors have detailed explanations: E0206, E0425.
+For more information about an error, try `rustc --explain E0206`.
+time:   6.657; rss:   27MB ->   85MB (  +58MB)	total
+warning: `ct-y` (lib) generated 32 warnings
+error: could not compile `ct-y` (lib) due to 35 previous errors; 32 warnings emitted

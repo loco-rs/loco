@@ -1,0 +1,11 @@
+error[E0599]: no method named `unqiue` found for mutable reference `&mut IndexBuilder` in the current scope
+ --> tests/ui/mig_migration__index__test_valid_index_options.rs:8:36
+  |
+8 |     s.add_index("testings", "foo").unqiue();
+  |                                    ^^^^^^
+  |
+help: there is a method `unique` with a similar name
+  |
+8 -     s.add_index("testings", "foo").unqiue();
+8 +     s.add_index("testings", "foo").unique();
+  |

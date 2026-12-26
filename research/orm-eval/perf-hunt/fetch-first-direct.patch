@@ -1,0 +1,14 @@
+diff --git a/loco-orm/src/driver/mod.rs b/loco-orm/src/driver/mod.rs
+index 036a09cfc..cd1709e61 100644
+--- a/loco-orm/src/driver/mod.rs
++++ b/loco-orm/src/driver/mod.rs
+@@ -541,6 +541,9 @@ impl Pool {
+         match self {
+             #[cfg(feature = "sqlite")]
+             Self::Sqlite(pool) => {
++                if let Some(rows) = pool.try_direct(&statement) {
++                    return Ok(rows.into_iter().next());
++                }
+                 let mut conn = sqlite_acquire(pool).await?;
+                 sqlite::fetch_first(&mut *conn, statement).await
+             }

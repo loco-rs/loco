@@ -421,7 +421,7 @@ mod tests {
     ///
     /// This used to be a real S3 client aimed at a nonexistent bucket, which
     /// made these unit tests do network I/O and confined them to
-    /// `--features storage_aws_s3`.
+    /// `--features storage-s3`.
     struct Unwritable;
 
     fn refused() -> StorageError {

@@ -1,0 +1,15 @@
+error[E0382]: use of moved value: `transaction`
+  --> tests/ui/transactions__test_mark_transaction_state_as_rolledback.rs:10:5
+   |
+ 8 |     let transaction = db.begin().await.unwrap();
+   |         ----------- move occurs because `transaction` has type `loco_orm::Transaction<'_>`, which does not implement the `Copy` trait
+ 9 |     transaction.commit().await.unwrap();
+   |                 -------- `transaction` moved due to this method call
+10 |     transaction.rollback().await.unwrap();
+   |     ^^^^^^^^^^^ value used here after move
+   |
+note: `loco_orm::Transaction::<'_>::commit` takes ownership of the receiver `self`, which moves `transaction`
+  --> $WORKSPACE/loco-orm/src/exec.rs
+   |
+   |     pub async fn commit(self) -> Result<()> {
+   |                         ^^^^

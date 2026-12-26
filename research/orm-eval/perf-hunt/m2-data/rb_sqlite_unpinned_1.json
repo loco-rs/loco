@@ -1,0 +1,17 @@
+{
+  "orm": "activerecord 8.1.4.1 / ruby 3.3.6",
+  "backend": "sqlite",
+  "yjit": null,
+  "unit": "us/op (median of 5 runs); c5 and c7 are per batch (1000 rows / 100 rows)",
+  "c1_nested_includes_3level": 15233.525940000163,
+  "c2_has_many_through_includes": 7561.88699499944,
+  "c3_polymorphic_includes": 2399.4567399995503,
+  "c4_scope_join": 416.58147599991935,
+  "c5_insert_all_1k": 36103.872000012416,
+  "c6_update_all": 92.42831550000119,
+  "c7_delete_all_100": 418.63975000978826,
+  "c8_count": 91.16210950014647,
+  "c9_exists": 83.42981499999951,
+  "c10_pluck_100": 123.99329399977432,
+  "c11_find_by_indexed": 43.74351799997385
+}

@@ -1,0 +1,1 @@
+collection_cache_key__test_cache_key_for_relation_with_custom_select_and_limit: L55 digest differs; Rails digests SQL with literal select "developers.*" (unquoted), Loco renders "developers".* (needs a raw select-list expression to match)

@@ -7,83 +7,87 @@ sidebar:
 
 Goal: send a transactional email (welcome message, password reset, notification) from a controller or task, without blocking the request while SMTP does its thing.
 
-A mailer delivers over SMTP in the background, using the same [background worker](/docs/how-to/add-worker) infrastructure — calling a mailer enqueues a `MailerWorker` job (on the `"mailer"` queue) and returns immediately.
+A mailer method builds a mail, and the caller chooses when it is sent. `deliver_later` renders the mail, queues a `DeliverMailJob` on the `"mailer"` queue and returns; a [worker](/docs/how-to/add-worker) then sends it over SMTP. `deliver_now` sends it before it returns and queues nothing. Loco registers `DeliverMailJob` itself, so `Hooks::jobs` does not list it.
 
 ## 1. Generate a mailer
 
 ```sh
-cargo loco generate mailer auth
+cargo loco generate mailer user welcome
 ```
 
-This creates `src/mailers/auth.rs`, adds `pub mod auth;` to `src/mailers/mod.rs`, and scaffolds a `welcome/` template directory plus a `shared/` one holding the partials every mailer can extend:
+This creates `src/mailers/user_mailer.rs`, adds `pub mod user_mailer;` to `src/mailers/mod.rs`, and writes the templates of the `welcome` mail and the layouts they extend. `UserMailer` works as the name too; name several mails to get several.
 
 ```
-src/
-  mailers/
-    auth/
-      welcome/       <-- one directory per email, holding all its parts
-        subject.t
-        html.t
-        text.t
-    shared/          <-- layout partials shared by all mailers, written once
-      base.t
-      subject.t
-      text.t
-    auth.rs          <-- mailer definition
+src/mailers/user_mailer.rs
+assets/views/
+  layouts/mailer.html.tera
+  layouts/mailer.text.tera
+  user_mailer/welcome.html.tera
+  user_mailer/welcome.text.tera
 ```
 
-The generated mailer looks like this:
+A release build reads the templates of a mail once, so restart it after you edit one. A debug build reads them for every mail.
+
+(An app with a database already has `PasswordsMailer`, which mails the password reset link.)
+
+A mailer is a struct with one function per mail. The function returns a `Mail`; the caller decides when it is sent:
 
 ```rust
-#![allow(non_upper_case_globals)]
 use loco_rs::prelude::*;
-use serde_json::json;
+use serde::Serialize;
 
-static shared: Dir<'_> = include_dir!("src/mailers/shared");
-static welcome: Dir<'_> = include_dir!("src/mailers/auth/welcome");
+use crate::models::user::User;
 
-#[allow(clippy::module_name_repetitions)]
-pub struct AuthMailer {}
-impl Mailer for AuthMailer {}
-impl AuthMailer {
-    pub async fn send_welcome(ctx: &AppContext, to: &str, msg: &str) -> Result<()> {
-        Self::mail_template_with_shared(
-            ctx,
-            &welcome,
-            &[&shared],
-            mailer::Args {
-                to: to.to_string(),
-                locals: json!({
-                  "message": msg,
-                  "domain": ctx.config.server.full_url()
-                }),
-                ..Default::default()
-            },
-        )
-        .await?;
-        Ok(())
+pub struct UserMailer;
+
+impl Mailer for UserMailer {}
+
+/// What the `welcome` templates see (`assets/views/user_mailer/`).
+#[derive(Debug, Serialize)]
+pub struct Welcome {
+    pub email: String,
+}
+
+impl UserMailer {
+    pub fn welcome(user: &User) -> Mail<Welcome> {
+        let locals = Welcome { email: user.email.clone() };
+        Self::mail("welcome", locals)
+            .to(&user.email)
+            .subject("Welcome")
     }
 }
 ```
 
-A template directory must contain exactly three files — `subject.t`, `html.t`, `text.t` (all Tera templates, rendered against `locals`). Missing any one of them is an error at send time.
+The templates are Tera, and extend the layout:
+
+```html
+{% extends "layouts/mailer.html.tera" %}
+{% block content %}
+<h1>Welcome</h1>
+<p>You signed up as {{ email }}.</p>
+{% endblock content %}
+```
+
+A mail is rendered outside a request, so a template cannot build a URL. Build it in the function with `ctx.url_for(..)` and pass it in as a local.
+
+To add another mail, add a function, its locals and its two templates.
 
 ## 2. Call it from a controller
 
 ```rust
-use crate::mailers::auth::AuthMailer;
+use crate::mailers::user_mailer::UserMailer;
 
 async fn register(
     State(ctx): State<AppContext>,
     Json(params): Json<RegisterParams>,
 ) -> Result<Response> {
-    // .. register the user ..
-    AuthMailer::send_welcome(&ctx, &user.email, "Welcome!").await?;
+    let user = User::register(&params.email, &params.password).await?;
+    UserMailer::welcome(&user).deliver_later(&ctx).await?;
     format::json(())
 }
 ```
 
-`mail`/`mail_template` return as soon as the job is enqueued — actual SMTP delivery happens in a worker process.
+`deliver_later` returns as soon as the job is enqueued; the SMTP delivery happens in a worker, as the `DeliverMailJob` that `cargo loco jobs list` shows. `deliver_now` sends before it returns. Inside a `transaction(..)` block the mail goes out after the commit, and not at all after a rollback.
 
 ## 3. Configure SMTP
 
@@ -121,55 +125,72 @@ mailer:
 | `implicit` | 465 (typical) | Connection is encrypted from the first byte (SMTPS). **Required** for providers that only accept implicit TLS — `STARTTLS` will not work against a 465 listener. |
 | `none` | — | Cleartext, no TLS. Local sinks (Mailpit, mailtutan) only. |
 
+The server has 60 seconds to take a mail, plus 1 second for every 100 kB. After that the delivery job fails, as on any other mail error: it is logged, and a queue keeps it as `failed`, so you can retry it with `cargo loco jobs retry`.
+
 If `tls` is omitted, the legacy `secure` field still works: `secure: true` → `starttls`, `secure: false` → `none`. If you're setting up a provider that documents "port 465 / SMTPS," set `tls: implicit` explicitly — `secure: true` alone cannot express that mode.
 
-## 4. Set a default from-address or priority
+## 4. Set defaults and a priority
 
-Override `opts()` on your mailer:
+`defaults()` is Rails' `default from: ..`: what every mail of the mailer has unless the mail says otherwise. `opts()` holds the queue priority:
 
 ```rust
-impl Mailer for AuthMailer {
+use loco_rs::{mailer::MailerOpts, prelude::*};
+
+impl Mailer for UserMailer {
+    fn defaults() -> MailDefaults {
+        MailDefaults::new()
+            .from("Acme <noreply@acme.example>")
+            .reply_to("support@acme.example")
+    }
+
     fn opts() -> MailerOpts {
-        MailerOpts {
-            from: "Acme <noreply@acme.example>".to_string(),
-            reply_to: None,
-            priority: 100, // default background-queue priority for mailer jobs
-        }
+        MailerOpts { priority: 200, ..Default::default() }
     }
 }
 ```
 
-Mailer jobs enqueue at priority `100` by default (`DEFAULT_MAILER_PRIORITY`) — see [Choose a queue backend](/docs/how-to/choose-queue-backend#priority-queues) for what priority means across queue backends. Raise it if a particular mailer's messages (e.g. password resets) should jump ahead of lower-priority background work.
+Mails sent with `deliver_later` are queued at priority `100` by default (`DEFAULT_MAILER_PRIORITY`) — see [Choose a queue backend](/docs/how-to/choose-queue-backend#priority-queues) for what priority means across queue backends. Raise it if a particular mailer's messages (e.g. password resets) should jump ahead of lower-priority background work.
 
-## 5. CC, BCC, and threading headers
+### A mail with a secret in it
 
-`Args` (passed to `mail_template`) and `Email` (passed to `mail`) both support `cc`, `bcc`, and a `headers` field for threading:
+`deliver_later` renders the mail and queues the text. A reset link or a one-time code would sit in the queue table until the mail is sent, and after that until the job is purged. Queue the record instead and make the token in the job. The sign-in that `cargo loco generate authentication` writes does the same, with the address someone typed:
 
 ```rust
-Self::mail_template(
-    ctx,
-    &welcome,
-    mailer::Args {
-        to: user.email.clone(),
-        cc: Some("audit@acme.example".to_string()),
-        bcc: Some("archive@acme.example".to_string()),
-        headers: Some(mailer::EmailHeaders {
-            in_reply_to: Some(original_message_id.clone()),
-            references: Some(original_message_id.clone()),
-            message_id: None,
-        }),
-        locals: json!({ "name": user.name }),
-        ..Default::default()
-    },
-)
-.await?;
+use loco_rs::prelude::*;
+
+use crate::{mailers::passwords_mailer::PasswordsMailer, models::user::User};
+
+pub struct PasswordResetMailJob;
+
+impl Job for PasswordResetMailJob {
+    type Args = User; // queued as the user's id
+
+    async fn perform(ctx: &AppContext, user: User) -> Result<()> {
+        PasswordsMailer::reset(ctx, &user)?.deliver_now(ctx).await
+    }
+}
+
+// in a handler:
+PasswordResetMailJob::perform_later(&ctx, &user).await?;
 ```
 
-`EmailHeaders` maps to `References`/`In-Reply-To`/`Message-ID`, useful for grouping notification emails into a single thread in the recipient's mail client.
+## 5. CC, BCC, and headers
+
+```rust
+Self::mail("reply", locals)
+    .to(&user.email)
+    .cc("audit@acme.example")
+    .bcc("archive@acme.example")
+    .header("In-Reply-To", &original_message_id)
+    .header("References", &original_message_id)
+    .subject("Re: your ticket")
+```
+
+`In-Reply-To` and `References` group mails into one thread in the recipient's mail client.
 
 ## 6. Run the mailer worker
 
-Mailer delivery goes through the background worker infrastructure, so a worker process must be running to actually send anything:
+Mailer delivery goes through the background worker infrastructure. With `workers.mode: BackgroundAsync` (what `loco new --bg async` sets up) the job runs inside the server process and nothing else is needed. With `BackgroundQueue`, a worker process must be running to actually send anything:
 
 ```sh
 cargo loco start --worker            # dedicated worker process
@@ -189,26 +210,22 @@ If mail is dispatched through a worker, set `workers.mode: ForegroundBlocking` i
 
 ```rust
 use loco_rs::testing::prelude::*;
+use myapp::app::App;
 
 #[tokio::test]
-#[serial]
-async fn can_register() {
-    configure_insta!();
+async fn registering_sends_a_welcome() -> Result<()> {
+    let app = boot_test::<App>().await?;
 
-    request::<App, _, _>(|request, ctx| async move {
-        // .. call the endpoint that sends an email ..
+    // .. call the endpoint that sends an email ..
 
-        with_settings!({ filters => cleanup_email() }, {
-            assert_debug_snapshot!(ctx.mailer.unwrap().deliveries());
-        });
-    })
-    .await;
+    app.assert_emails(1);
+    Ok(())
 }
 ```
 
-`deliveries()` (available under the `testing` feature) reports how many emails were "sent" and their content, so you can assert on both.
+`app.deliveries()` holds the messages, to assert on their content.
 
 ## Reference
 
 - All `mailer:` YAML keys: [Configuration reference](/docs/reference/configuration#mailer)
-- Worker modes and running a worker process: [Add a background worker](/docs/how-to/add-worker)
+- Worker modes and running a worker process: [Add a background job](/docs/how-to/add-worker)

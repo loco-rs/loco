@@ -1,0 +1,30 @@
+error[E0277]: the trait bound `i64: loco_orm::expr::NullSafe<loco_orm::col::Col<Book, __names::format_record_id, 0, 1>, loco_orm::expr::Plain>` is not satisfied
+  --> tests/ui/relation__field_ordered_values__test_in_order_of_with_out_of_bound_integer_does_not_match_nulls.rs:12:63
+   |
+12 |     let _ = Book::query().in_order_of(Book::format_record_id, [i64::from(i32::MAX) + 1, 5]);
+   |                                                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `loco_orm::expr::Operand<loco_orm::col::Col<Book, __names::format_record_id, 0, 1>, i32>` is not implemented for `i64`
+   |
+help: the trait `loco_orm::expr::Operand<X, i64>` is implemented for `i64`
+  --> $WORKSPACE/loco-orm/src/expr.rs
+   |
+   |               impl<X: IntoExpr<Type = $t>> Operand<X, $t> for $v {
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+   | / values! {
+   | |     bool => [bool];
+   | |     i16 => [i16];
+   | |     i32 => [i32];
+...  |
+   | |     serde_json::Value => [serde_json::Value];
+   | | }
+   | |_- in this macro invocation
+   = note: required for `i64` to implement `loco_orm::expr::NullSafe<loco_orm::col::Col<Book, __names::format_record_id, 0, 1>, loco_orm::expr::Plain>`
+note: required by a bound in `Query::<M, S, L>::in_order_of`
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub fn in_order_of<X, V, W, I>(mut self, column: X, values: V) -> Self
+   |            ----------- required by a bound in this associated function
+...
+   |         V::Item: NullSafe<X, W>,
+   |                  ^^^^^^^^^^^^^^ required by this bound in `Query::<M, S, L>::in_order_of`
+   = note: this error originates in the macro `values` (in Nightly builds, run with -Z macro-backtrace for more info)

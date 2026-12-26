@@ -1,0 +1,19 @@
+ok   E01
+ok   E02
+ok   E03
+ok   E04
+ok   E05
+ok   E06
+ok   E07
+ok   E08
+ok   E09
+ok   E10
+ok   E11
+ok   E12
+ok   E13
+ok   E14
+ok   E15
+ok   E16
+ok   E17
+ok   E18
+estate: 18 steps, 0 differences

@@ -21,12 +21,12 @@ logger:
 ```
 
 - `level`: `off` | `trace` | `debug` | `info` | `warn` | `error`.
-- `format`: `compact` | `pretty` | `json`.
-- `pretty_backtrace`: when `true`, forces `RUST_BACKTRACE=1` and nicely-formatted panic backtraces. It's a development convenience — turn it off in performance-sensitive production deployments.
+- `format`: `rails` | `compact` | `pretty` | `json`.
+- `pretty_backtrace`: when `true`, captures backtraces of errors and prints one for a panic, as `RUST_BACKTRACE=1` does. It does not set the variable, so other crates that read it are not affected. It's a development convenience — turn it off in performance-sensitive production deployments.
 
 ## 2. Know the filtering precedence
 
-Loco doesn't just apply `level` globally to every crate — by default it whitelists a small set of modules (`loco_rs`, `sea_orm_migration`, `tower_http`, `sqlx::query`, `playground`, `loco_gen`) plus your own app crate, and applies `level` only to those. Everything else stays quiet.
+Loco doesn't just apply `level` globally to every crate — by default it whitelists a small set of modules (`loco_rs`, `loco_orm`, `tower_http`, `sqlx::query`, `playground`, `loco_gen`) plus your own app crate, and applies `level` only to those. Everything else stays quiet.
 
 Three ways to control this, in strict precedence order:
 
@@ -46,7 +46,8 @@ Three ways to control this, in strict precedence order:
 
 ## 3. Choose a format per environment
 
-- `compact` — human-readable single-line output; good default for local development.
+- `rails` — one block per request with its SQL, as Rails' development log; what `loco new` writes for development. See [See what a request did](/docs/how-to/see-what-a-request-did).
+- `compact` — human-readable single-line output.
 - `pretty` — multi-line, more spacious human-readable output.
 - `json` — structured, one JSON object per line; use this in production so a log aggregator (Loki, CloudWatch, Datadog, etc.) can parse fields directly.
 
@@ -82,13 +83,63 @@ logger:
 
 With `rotation: daily` and the settings above, you'll get files like `./logs/myapp.<date>.log`, rotated once a day, with only the newest 7 kept around.
 
-## 5. Verify
+## 5. Filter secrets out of the log
+
+Every log line is filtered, as Rails' `config.filter_parameters` but for all of the log: a value whose name contains one of the filter's parts is written as `[FILTERED]`. That covers `?token=..` in a URL, a `tracing` field, a JSON body, a `Debug` dump and the values in the SQL log. Without configuration the list is Rails' and `card_number`:
+
+```yaml
+logger:
+  filter_parameters: [passw, email, secret, token, _key, crypt, salt, certificate, otp, ssn, cvv, cvc, card_number]
+```
+
+A list you set replaces the default, so keep the parts you still want.
+
+The names of `#[encrypts]` columns are added to the list when the app is compiled, for every model in its `src/` and in the crates it depends on by `path`, so they are filtered from the first request on. A model from a registry or git crate is added when it is listed in `Hooks::models`, else when it is first used, with a warning in the log. Rails adds the name with its model, `user.phone`; Loco adds `phone`, which hides that name everywhere.
+
+A layer you add in `Hooks::init_logger` is filtered when it is built with `loco_rs::logger::init_layer` or writes through `loco_rs::logger::filter::Filtered`.
+
+### Where the filter applies
+
+The same filter hides values in:
+
+- the arguments in `cargo loco jobs list` and `jobs show`, also with `--json`, nested and in lists. `cargo loco jobs dump` writes the raw arguments, because `jobs import` reads them back;
+- the text of any log line, of the development error page and of an error report, where the value has no name beside it: `tracing::info!("got {password}")`. Hidden this way are the filtered params of the request (path, query, JSON, form and multipart body), its `Authorization` and `Cookie` headers and other headers with a filtered name, the filtered arguments of a job, and every credential the app read with `ctx.credential(..)`;
+- the text of an SQL statement. A string or a number written into raw SQL is `[FILTERED]`, whatever its column is, in the log, in the error and on the error page. A bound value is shown unless its column or param is filtered, so bind values you want to see. `sqlx`'s own statement log is off, because it cannot be filtered;
+- the text of a panic: on stderr, on the development error page, in the error reporter and in a job's last error. The values of the filtered params of the request, or of the filtered arguments of the job, are also removed where the text has no name beside them;
+- a database error that quotes a value. The value of a filtered column or param is written as `[FILTERED]`, other values stay. PostgreSQL's detail and hint are not part of the error at all.
+
+Rails filters none of these texts; Loco does because `{params:?}` in a `panic!` is common in Rust.
+
+A type that derives `FilteredDebug` in place of `Debug` hides its filtered fields wherever it is printed. The generators write it on params types:
+
+```rust
+use loco_rs::prelude::*;
+use serde::Deserialize;
+
+#[derive(FilteredDebug, Deserialize)]
+pub struct SignInParams {
+    pub name: String,
+    pub password: String, // printed as [FILTERED]
+}
+```
+
+### What is not caught
+
+- A value your code puts in a message on its own, `panic!("no user for {code}")`, when `code` is not the value of a filtered param or job argument. That includes one that was changed first, such as trimmed, decoded or lowercased.
+- A filtered value shorter than 4 characters, unless the text has it between quotes; one of 4 to 7 characters inside a longer word. Removing those would garble the rest.
+- What your code prints itself with `println!` or `dbg!`.
+- The message of a panic hook you install after the app has booted: it gets the text as it was.
+- A value written into the SQL text, by `raw` with `format!` or with prepared statements off. Bind it instead.
+- An unquoted value in a line your code writes, when the filtered value of the request is too long to look for (more than 2 MB of them in one body, 64 KB in one multipart field) or its body is too broken to read. The text of an error is then left out altogether, and your own line is cut at its first quote.
+- A path no route takes. `/passwords/<token>` is logged with the token filtered, because the route names that part; `/passwords/<token>/nope` is logged as it came, because nothing names it. Rails logs the path in clear in both cases, and filters only the query string.
+
+## 6. Verify
 
 Start the app and confirm the shape you expect shows up:
 
 ```sh
 cargo loco start
-# ... watch stdout for compact/pretty/json-formatted lines at the level you set
+# ... watch stdout for lines in the format and level you set
 ```
 
 If you enabled a file appender, tail the log directory:

@@ -5,7 +5,7 @@ sidebar:
   order: 15
 ---
 
-**Goal:** turn on one of Loco's 16 built-in middlewares, or write your own when none of them fit, and confirm it's actually running.
+**Goal:** turn on one of Loco's built-in middlewares, or write your own when none of them fit, and confirm it's actually running.
 
 This assumes a working app. For the full config-key/knob table for every built-in middleware, see the [Middleware catalog reference](/docs/reference/middleware).
 
@@ -41,7 +41,7 @@ remote_ip              {"enable":true,"source":"RightmostXForwardedFor"}
 compression            {"enable":true}
 timeout_request        (disabled)
 static                 (disabled)
-secure_headers         (disabled)
+secure_headers         {"enable":true,"preset":"rails","overrides":null}
 logger                 {"config":{"enable":true},"environment":"development"}
 request_id             {"enable":true}
 fallback               {"enable":true,"code":200,"file":null,"not_found":null}
@@ -52,6 +52,18 @@ powered_by             {"ident":"loco.rs"}
 
 ## 3. Common examples
 
+Two are set on `server` itself, not under `middlewares`: the allowed hosts (on in production for the host in `server.host`) and the Content Security Policy:
+
+```yaml
+server:
+  hosts: [example.com, .example.org]
+  csp:
+    default_src: [self, https]
+    script_src: [self, https]
+```
+
+See [`host_authorization` and `content_security_policy`](/docs/reference/middleware#host_authorization).
+
 Set a request body size limit:
 
 ```yaml
@@ -61,7 +73,7 @@ server:
       body_limit: 5mb   # or "disable" to remove the limit entirely
 ```
 
-Turn on CORS (disabled by default — note the field is `expose_headers`, **plural**):
+Turn on CORS (disabled by default; it needs `allow_origins`, and `["*"]` allows any site — note the field is `expose_headers`, **plural**):
 
 ```yaml
 server:
@@ -97,16 +109,19 @@ Then use the extractor for a middleware that exposes one, e.g. `RemoteIP`:
 ```rust
 use loco_rs::prelude::*;
 
+use crate::{models::post::Post, views::posts::PostView};
+
 #[debug_handler]
-pub async fn list(ip: RemoteIP, State(ctx): State<AppContext>) -> Result<Response> {
+pub async fn list(ip: RemoteIP) -> Result<Response> {
     tracing::info!(%ip, "handling request");
-    format::json(Entity::find().all(&ctx.db).await?)
+    let posts = Post::query().all().await?;
+    format::json(posts.into_iter().map(|post| PostView::new(&post)).collect::<Vec<_>>())
 }
 ```
 
 ## 4. Apply a middleware to a single route instead of globally
 
-Config-driven middleware always applies to every route in the app. To scope a `tower::Layer` to one controller or route, use `Routes::layer` — see [Add a controller § 7](/docs/how-to/add-controller#7-apply-a-tower-layer-to-just-one-controller-or-route).
+Config-driven middleware always applies to every route in the app. To scope a `tower::Layer` to one controller or route, call `layer(..)` on the route, or in a `scope` — see [Add a controller § 6](/docs/how-to/add-controller#6-apply-a-towerlayer-to-some-routes).
 
 ## 5. Write a custom middleware
 
@@ -160,20 +175,18 @@ async fn add_header(mut res: Response) -> Response {
 }
 ```
 
-Register it alongside (or instead of) the default stack by overriding the `middlewares` hook on `App` in `src/app.rs`:
+Add it to the stack in the `middleware` hook of `src/app.rs`:
 
 ```rust
 impl Hooks for App {
     // ...
-    fn middlewares(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer>> {
-        let mut mids = middleware::default_middleware_stack(ctx);
-        mids.push(Box::new(middlewares::hello::HelloHeader { enable: true }));
-        mids
+    fn middleware(stack: &mut MiddlewareStack) {
+        stack.push(middlewares::hello::HelloHeader { enable: true });
     }
 }
 ```
 
-Remember the ordering rule: `AppRoutes::to_router` applies this `Vec` one `.layer(...)` call at a time, and each new layer wraps the router as the **outer** layer — so the middleware **last** in the vec is the **first** to see an incoming request (LIFO). Push your custom middleware onto whichever end of the vec matches where it needs to sit relative to `logger`/`catch_panic`/etc. See the [Middleware catalog § stack ordering](/docs/reference/middleware#stack-ordering-build-order-vs-request-order-lifo) for the full explanation and the built-in coding order.
+The stack is ordered outermost first: the first layer sees a request first. `push` adds at the inner end, next to the routes, and `unshift` at the outer end. To place a layer next to a built-in one, name that one by type: `stack.insert_after::<RequestId>(..)`, `insert_before`, `swap` and `remove`. See the [Middleware catalog](/docs/reference/middleware#editing-the-stack-hooksmiddleware).
 
 ## Verify
 

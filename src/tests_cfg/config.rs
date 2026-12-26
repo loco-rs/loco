@@ -6,17 +6,20 @@ use crate::{
     logger, scheduler,
 };
 
+#[cfg(test)]
 use tree_fs::{Tree, TreeBuilder};
 
 #[must_use]
 pub fn test_config() -> Config {
     Config {
         logger: config::Logger {
+            spans: false,
             enable: false,
             pretty_backtrace: true,
             level: logger::LogLevel::Off,
             format: logger::Format::Json,
             override_filter: None,
+            filter_parameters: None,
             file_appender: None,
         },
         server: config::Server {
@@ -24,9 +27,14 @@ pub fn test_config() -> Config {
             port: 5555,
             host: "localhost".to_string(),
             ident: None,
+            hosts: None,
+            csp: None,
+            timeouts: config::Timeouts::default(),
+            max_connections: None,
+            max_page_size: 100,
             middlewares: middleware::Config::default(),
         },
-        #[cfg(feature = "with-db")]
+        #[cfg(loco_db)]
         database: get_database_config(),
         queue: None,
         auth: None,
@@ -38,6 +46,11 @@ pub fn test_config() -> Config {
         webhooks: std::collections::BTreeMap::new(),
         initializers: None,
         settings: None,
+        errors: config::Errors::default(),
+        shutdown_timeout: 25_000,
+        credentials: crate::credentials::Credentials::default(),
+        sources: config::Sources::default(),
+        development_secrets: config::DevelopmentSecrets::default(),
         scheduler: Some(scheduler::Config {
             jobs: HashMap::from([(
                 "job 1".to_string(),
@@ -54,13 +67,9 @@ pub fn test_config() -> Config {
             output: scheduler::Output::STDOUT,
         }),
         // Always use in-memory cache for tests if available
-        #[cfg(feature = "cache_inmem")]
         cache: config::CacheConfig::InMem(config::InMemCacheConfig {
             max_capacity: 32 * 1024 * 1024, // Use explicit value instead of default
         }),
-        // If cache_inmem is not enabled, use null cache
-        #[cfg(not(feature = "cache_inmem"))]
-        cache: config::CacheConfig::Null,
         storage: config::StorageConfig::Null,
     }
 }
@@ -68,6 +77,9 @@ pub fn test_config() -> Config {
 #[must_use]
 pub fn get_database_config() -> config::Database {
     config::Database {
+        strict_loading_by_default: false,
+        query_log_tags: false,
+        query_log_request_id: false,
         uri: "sqlite::memory:".to_string(),
         enable_logging: false,
         min_connections: 1,
@@ -80,6 +92,7 @@ pub fn get_database_config() -> config::Database {
         dangerously_truncate: false,
         dangerously_recreate: false,
         run_on_start: None,
+        replica_uri: None,
     }
 }
 
@@ -90,6 +103,7 @@ pub fn get_database_config() -> config::Database {
 /// # Panics
 ///
 /// Panics if the temporary folder cannot be created.
+#[cfg(test)]
 #[must_use]
 pub fn get_sqlite_test_config(db_filename: &str) -> (config::Database, Tree) {
     let tree_fs = TreeBuilder::default()

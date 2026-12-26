@@ -18,9 +18,8 @@ Each check prints one line with a status icon, and a description on the line(s) 
 ```
 ✅ DB connection: success
 ✅ queue connection: success
-❌ SeaORM CLI was not found
-   To fix, run:
-      $ cargo install sea-orm-cli
+❌ DB connection: fails
+   <the connection error>
 ```
 
 - ✅ = `Ok`
@@ -29,37 +28,40 @@ Each check prints one line with a status icon, and a description on the line(s) 
 
 If **any** check comes back `NotOk`, the process exits with a non-zero status — wire `cargo loco doctor` into CI to fail the build on a broken DB/queue connection or an outdated dependency.
 
+Before the first `cargo loco db prepare`, the database, its tables or the queue's tables are missing. `doctor` then says to run `cargo loco db prepare`, in the check and in the `hint` of `--json`.
+
 ## 2. What gets checked
 
 `doctor` always runs:
 
 | Check | Condition | What it does |
 |---|---|---|
-| Database | `with-db` enabled | Connects, pings, and verifies access using `config.database`. |
+| Database | `sqlite` or `postgres` enabled | Connects, pings, and verifies access using `config.database`. |
+| Schema | `sqlite` or `postgres` enabled | Compares every model of `Hooks::models` with its table: a missing table or column, and a nullable column behind a field that is not an `Option`. `cargo loco db migrate` and a boot in development log the same. |
 | Queue | `workers.mode` is `BackgroundQueue` | Creates the queue provider and pings it; reports `NotConfigure` if no queue is set up. |
 | Initializer checks | any registered `Initializer` implements `check()` | Runs each one, prefixing its message with `Initializer {name}: `. |
+| Dotenv | always | Reports which `.env*` files fed config rendering, and whether they are safe. |
+| Routes | always | Lists route conflicts (which would stop the boot) and suspicious routes. |
 
-...and, **only when the resolved environment is not `production`**, three more:
+...and, **only when the resolved environment is not `production`**, these:
 
 | Check | What it does |
 |---|---|
-| Deps | Reads `Cargo.lock` and flags any "blessed" dependency below its minimum version. |
-| SeaOrmCLI | Runs `sea-orm-cli --version` and checks it against the minimum. |
+| Deps | Reads the nearest `Cargo.lock`, in the app's folder or above it, and flags any "blessed" dependency below its minimum version. A missing file is a failed check. |
 | PublishedLocoVersion | Compares your `loco-rs` version against what's published on crates.io. |
+| Spawn | With a database: scans `src/` for a bare `tokio::spawn` whose future reaches the ORM (it names `ctx`, `db`, `Current`, a transaction or a model). The spawned task loses the request's database scope, so it warns (⚠️) with each `file:line` and suggests `loco_rs::spawn`. A future that reaches the ORM only through a helper function is not found. |
 
-Blessed minimum versions: `tokio 1.33.0`, `sea-orm 2.0.0-rc`, `validator 0.20.0`, `axum 0.8.1` (the `sea-orm` floor names the `2.0.0-rc` line so pre-release and stable `2.0` both clear it).
+Blessed minimum versions: `tokio 1.33.0`, `validator 0.20.0`, `axum 0.8.1`. There is no external ORM CLI to check: migrations and the schema are handled by `cargo loco db` itself.
 
-In `production` those three are replaced by a single ProductionSafety check, which flags configuration that is fine on a laptop and harmful on a server (a loopback `server.binding`, `logger.pretty_backtrace`, and similar).
+In `production` these are replaced by a single ProductionSafety check, which flags configuration that is fine on a laptop and harmful on a server (a development or short secret, an open `server.hosts`, a loopback `server.binding`, `logger.pretty_backtrace`, and similar). It names each setting, and any of them makes `doctor` exit with an error.
 
 ## 3. Check a production environment
 
-Deployed environments typically don't have `sea-orm-cli` installed, may not have network access to crates.io, and don't need a "you're behind on X" nag on every boot. Which set of checks runs follows from the environment `doctor` resolved — there is no separate filter:
+Deployed environments typically don't have a full Rust toolchain or `Cargo.lock` next to the binary, may not have network access to crates.io, and don't need a "you're behind on X" nag on every boot. Which set of checks runs follows from the environment `doctor` resolved — there is no separate filter:
 
 ```sh
 cargo loco doctor --environment production
 ```
-
-`--production` (short `-p`) is a deprecated alias for exactly that. It prints a deprecation warning and then **switches the environment to production**, so it also changes which config file is loaded and which database is opened — it is not a way to run dev-environment checks with production filtering, and it never was safe to read it that way.
 
 ## 4. Inspect resolved configuration with `--config`
 
@@ -74,22 +76,49 @@ cargo loco doctor --config
 Environment: development
 ```
 
-This complements the [configuration reference](/docs/reference/configuration#loading-precedence) — if a setting doesn't look like what you expect, `doctor --config` shows you the config *after* file precedence, environment resolution, and Tera templating have all been applied, not just what's on disk.
+This complements the [configuration reference](/docs/reference/configuration#loading-precedence) — if a setting doesn't look like what you expect, `doctor --config` shows you the config *after* file precedence, environment resolution, and Tera templating have all been applied, not just what's on disk. Secrets print as `[secret]`.
 
-## 5. Add your own checks
+## 5. Find what was never registered
+
+Rust has no autoloading, so a file no list names is never reached. `--wiring` reads `src/` and the lists of `src/app.rs`, and prints the line to add for each controller, job, task, model and migration it finds unlisted. Run it from the project root:
+
+```sh
+cargo loco doctor --wiring
+```
+
+```
+❌ Wiring: model `models::post::Post` is not registered in Hooks::models
+   add: models.register::<crate::models::post::Post>();
+```
+
+Some of these stop earlier. `perform_later` returns an error for a job that `Hooks::jobs` does not list, and a migration file that the `migrations!` list leaves out does not compile. A boot in development logs unlisted models as a warning.
+
+## 6. Add your own checks
 
 If you ship a custom [`Initializer`](/docs/how-to/add-middleware), implement its `check` method and `doctor` will pick it up automatically — no extra wiring needed:
 
 ```rust
-use loco_rs::doctor::{Check, CheckStatus};
+use loco_rs::{
+    doctor::{Check, CheckStatus},
+    prelude::*,
+};
 
-async fn check(&self, app_context: &AppContext) -> loco_rs::Result<Option<Check>> {
-    // return None to opt out, or Some(Check { .. }) to report a result
-    Ok(Some(Check {
-        status: CheckStatus::Ok,
-        message: "connected".to_string(),
-        description: None,
-    }))
+pub struct SearchInitializer;
+
+#[async_trait]
+impl Initializer for SearchInitializer {
+    fn name(&self) -> String {
+        "search".to_string()
+    }
+
+    async fn check(&self, _ctx: &AppContext) -> Result<Option<Check>> {
+        // return None to opt out, or Some(Check { .. }) to report a result
+        Ok(Some(Check {
+            status: CheckStatus::Ok,
+            message: "connected".to_string(),
+            description: None,
+        }))
+    }
 }
 ```
 

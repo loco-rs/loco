@@ -8,13 +8,13 @@ injections:
   append: true
   content: "pub mod {{ file_name }};"
 - into: src/app.rs
-  before: "// tasks-inject"
-  content: "        tasks.register(tasks::{{file_name}}::{{module_name}});"
+  at: tasks
+  skip_if: "tasks::{{file_name}}::{{module_name}}\\)"
+  content: "        tasks.register(crate::tasks::{{file_name}}::{{module_name}});"
 ---
-use loco_rs::prelude::*;
+use loco_rs::{cli::output::say_args, prelude::*};
 
 pub struct {{module_name}};
-#[async_trait]
 impl Task for {{module_name}} {
     fn task(&self) -> TaskInfo {
         TaskInfo {
@@ -22,11 +22,16 @@ impl Task for {{module_name}} {
             detail: "Task generator".to_string(),
         }
     }
-    async fn run(&self, _app_context: &AppContext, _vars: &task::Vars) -> Result<()> {
+    // Write it as `async fn run(..) -> Result<()>` once the body awaits something.
+    fn run(
+        &self,
+        _app_context: &AppContext,
+        _vars: &task::Vars,
+    ) -> impl std::future::Future<Output = Result<()>> + Send {
         // `cargo loco task {{name}} key:value file.txt --flag`
         //   vars.cli_arg("key")  -> the `key:value` pairs
         //   vars.args()          -> every argument, verbatim (`&[String]`)
-        println!("Task {{module_name}} generated");
-        Ok(())
+        say_args(format_args!("Task {{module_name}} generated"));
+        std::future::ready(Ok(()))
     }
 }

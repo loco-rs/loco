@@ -1,0 +1,5 @@
+error[E0599]: no method named `create_insert` found for struct `Query<M, S, L>` in the current scope
+ --> tests/ui/arel__select_manager__test_should_create_insert_managers.rs:9:27
+  |
+9 |     let _ = User::query().create_insert();
+  |                           ^^^^^^^^^^^^^ method not found in `Query<loco_orm_conformance::arel::User>`

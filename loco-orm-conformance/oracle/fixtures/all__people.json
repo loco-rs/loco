@@ -1,0 +1,4 @@
+{
+  "set": "all/people",
+  "error": "ActiveRecord::StatementInvalid: SQLite3::SQLException: no such table: all_people"
+}

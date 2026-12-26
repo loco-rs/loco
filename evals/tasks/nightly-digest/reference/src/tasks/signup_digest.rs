@@ -1,7 +1,7 @@
-use chrono::{offset::Local, Duration};
+use chrono::Duration;
 use loco_rs::prelude::*;
 
-use crate::models::users;
+use crate::models::user::User;
 
 /// Reports how many users signed up in a recent window.
 ///
@@ -12,7 +12,6 @@ use crate::models::users;
 /// implementation.
 pub struct SignupDigest;
 
-#[async_trait]
 impl Task for SignupDigest {
     fn task(&self) -> TaskInfo {
         TaskInfo {
@@ -30,8 +29,8 @@ impl Task for SignupDigest {
             .and_then(|raw| raw.parse().ok())
             .unwrap_or(24);
 
-        let since = Local::now() - Duration::hours(hours);
-        let count = users::Model::count_registered_since(&ctx.db, since.into()).await?;
+        let since = ctx.clock.now() - Duration::hours(hours);
+        let count = User::count_registered_since(since).await?;
 
         tracing::info!(hours, count, "signup digest");
         Ok(())

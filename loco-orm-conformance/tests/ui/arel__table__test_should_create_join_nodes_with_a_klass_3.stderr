@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+ --> tests/ui/arel__table__test_should_create_join_nodes_with_a_klass_3.rs:8:57
+  |
+8 |     let _ = User::query().right_join_as::<Users2, _, _>("foo");
+  |                           ----------------------------- ^^^^^ expected `Cond<_>`, found `&str`
+  |                           |
+  |                           arguments to this method are incorrect
+  |
+  = note: expected struct `Cond<_>`
+          found reference `&'static str`
+note: method defined here
+ --> $WORKSPACE/loco-orm/src/query/alias.rs
+  |
+  |     pub fn right_join_as<A, T, I>(mut self, condition: Cond<T>) -> Query<M, S::Plus<A>, L>
+  |            ^^^^^^^^^^^^^

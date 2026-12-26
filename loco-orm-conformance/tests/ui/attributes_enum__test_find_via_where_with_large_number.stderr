@@ -1,0 +1,5 @@
+error: a `#[db_enum(int)]` discriminant is an integer literal that fits `i32`: `Reading = 2`
+  --> tests/ui/attributes_enum__test_find_via_where_with_large_number.rs:11:17
+   |
+11 |     Published = 9223372036854775808,
+   |                 ^^^^^^^^^^^^^^^^^^^

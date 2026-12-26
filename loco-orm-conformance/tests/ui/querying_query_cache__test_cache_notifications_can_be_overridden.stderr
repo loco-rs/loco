@@ -1,0 +1,5 @@
+error[E0599]: no method named `cache_notification_info` found for reference `&Cached<'_, E>` in the current scope
+ --> tests/ui/querying_query_cache__test_cache_notifications_can_be_overridden.rs:7:19
+  |
+7 |     let _ = cache.cache_notification_info("select 1");
+  |                   ^^^^^^^^^^^^^^^^^^^^^^^ method not found in `&Cached<'_, E>`

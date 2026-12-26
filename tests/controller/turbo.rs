@@ -114,10 +114,14 @@ async fn graceful_shutdown_is_not_held_open_by_sse_clients() {
             .into_response())
     }
 
-    let router = loco_rs::controller::AppRoutes::empty()
-        .add_route(Routes::new().add("/", get(stream)))
-        .to_router::<loco_rs::tests_cfg::db::AppHook>(ctx, axum::Router::new())
-        .expect("router");
+    let mut routes = RouteSet::new();
+    routes.get("/", stream);
+    let router = loco_rs::boot::build_router::<loco_rs::tests_cfg::db::AppHook>(
+        routes,
+        ctx,
+        axum::Router::new(),
+    )
+    .expect("router");
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await
         .expect("bind");

@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/write/nested.rs b/loco-orm/src/write/nested.rs
+index 9d50bbf0f..e09fb7ca9 100644
+--- a/loco-orm/src/write/nested.rs
++++ b/loco-orm/src/write/nested.rs
+@@ -865,7 +865,7 @@ where
+                 let prepared = self.resolve_has(Some(&key), &owner_key, db).await?;
+                 let mut errors = ValidationErrors::new();
+                 self.validate_ops(&prepared.0, true, &mut errors);
+-                if !skip && !errors.is_empty() {
++                if !skip || !errors.is_empty() {
+                     return Err(Error::Validation(errors));
+                 }
+                 prepared

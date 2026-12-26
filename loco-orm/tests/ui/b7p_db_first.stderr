@@ -1,0 +1,16 @@
+error[E0061]: this method takes 1 argument but 2 arguments were supplied
+  --> tests/ui/b7p_db_first.rs:18:33
+   |
+18 |     author.assoc(Author::books).delete_all(db, Dependent::Nullify).await?;
+   |                                 ^^^^^^^^^^ -- unexpected argument #1 of type `&loco_orm::Db`
+   |
+note: method defined here
+  --> src/write/assoc.rs
+   |
+   |     pub async fn delete_all<E>(&self, how: Dependent, db: &E) -> Result<u64>
+   |                  ^^^^^^^^^^
+help: remove the extra argument
+   |
+18 -     author.assoc(Author::books).delete_all(db, Dependent::Nullify).await?;
+18 +     author.assoc(Author::books).delete_all(Dependent::Nullify).await?;
+   |

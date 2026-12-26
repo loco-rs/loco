@@ -1,23 +1,27 @@
-use async_trait::async_trait;
 use loco_rs::{
-    app::{AppContext, Hooks, Initializer},
-    bgworker::{BackgroundWorker, Queue},
-    boot::{create_app, BootResult, StartMode},
-    config::Config,
-    controller::AppRoutes,
-    db::{self, truncate_table},
-    environment::Environment,
-    task::Tasks,
     Result,
+    app::{AppContext, Hooks, Initializer},
+    boot::{BootResult, StartMode, create_app},
+    config::Config,
+    controller::RouteSet,
+    db,
+    environment::Environment,
+    jobs::Jobs,
+    task::Tasks,
 };
-use migration::Migrator;
 use std::path::Path;
 
-#[allow(unused_imports)]
-use crate::{controllers, models::_entities::users, tasks, workers::downloader::DownloadWorker};
+use crate::settings::AppSettings;
+use crate::{
+    jobs::{
+        auth_mail_jobs::{MagicLinkMailJob, ResetMailJob, WelcomeMailJob},
+        download_job::DownloadJob,
+    },
+    models::{post::Post, session::Session, user::User},
+    routes, tasks,
+};
 
 pub struct App;
-#[async_trait]
 impl Hooks for App {
     fn app_name() -> &'static str {
         env!("CARGO_CRATE_NAME")
@@ -38,35 +42,46 @@ impl Hooks for App {
         environment: &Environment,
         config: Config,
     ) -> Result<BootResult> {
-        create_app::<Self, Migrator>(mode, environment, config).await
+        create_app::<Self>(mode, environment, config).await
     }
 
     async fn initializers(_ctx: &AppContext) -> Result<Vec<Box<dyn Initializer>>> {
         Ok(vec![])
     }
 
-    fn routes(_ctx: &AppContext) -> AppRoutes {
-        AppRoutes::with_default_routes() // controller routes below
-            .add_route(controllers::auth::routes())
-            .add_route(controllers::posts::routes())
+    async fn after_context(ctx: AppContext) -> Result<AppContext> {
+        // Parse the `settings:` block once, so a typo in it fails boot rather
+        // than the first request that reads it.
+        ctx.settings::<AppSettings>()?;
+        Ok(ctx)
     }
-    async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
-        queue.register(DownloadWorker::build(ctx)).await?;
-        Ok(())
+
+    fn routes(routes: &mut RouteSet) {
+        routes::draw(routes);
+    }
+    fn jobs(jobs: &mut Jobs) {
+        jobs.register::<DownloadJob>();
+        jobs.register::<WelcomeMailJob>();
+        jobs.register::<ResetMailJob>();
+        jobs.register::<MagicLinkMailJob>();
     }
 
     #[allow(unused_variables)]
-    fn register_tasks(tasks: &mut Tasks) {
+    fn tasks(tasks: &mut Tasks) {
         // tasks-inject (do not remove)
         tasks.register(tasks::user_create::UserCreate);
     }
+    fn migrations() -> loco_rs::orm::migrate::Migrations {
+        crate::migrations::all()
+    }
     async fn truncate(ctx: &AppContext) -> Result<()> {
-        truncate_table(&ctx.db, users::Entity).await?;
+        db::truncate::<Post>(&ctx.db).await?;
+        db::truncate::<Session>(&ctx.db).await?;
+        db::truncate::<User>(&ctx.db).await?;
         Ok(())
     }
     async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {
-        db::seed::<users::ActiveModel>(&ctx.db, &base.join("users.yaml").display().to_string())
-            .await?;
+        db::seed::<User>(&ctx.db, &base.join("users.yaml")).await?;
         Ok(())
     }
 }

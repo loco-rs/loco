@@ -1,0 +1,17 @@
+ok   M01
+ok   M02
+ok   M03
+ok   M04
+ok   M05
+ok   M06
+ok   M07
+ok   M08
+ok   M09
+ok   M10
+ok   M11
+ok   M12
+ok   M13
+XPASS M14: now equal; remove it from EXPECTED_DIFF (D1861 (queue 49): t.timestamps is timestamptz here, Rails' datetime_type is timestamp without time zone)
+ok   M15
+XPASS M16: now equal; remove it from EXPECTED_DIFF (D1861 (queue 49): t.timestamps is timestamptz here, Rails' datetime_type is timestamp without time zone)
+migrationsx: 16 steps, 2 differences

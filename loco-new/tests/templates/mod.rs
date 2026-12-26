@@ -15,11 +15,13 @@ mod auth;
 mod background;
 mod config;
 mod db;
+mod deploy;
 mod features;
 mod frontend;
 mod initializers;
 mod mailer;
 mod module_name;
+mod wiring;
 
 pub struct TestGenerator {
     tree: tree_fs::Tree,

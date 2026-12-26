@@ -1,0 +1,38 @@
+loco-orm/src/render/mod.rs:231:5: replace strip_direction -> String with "xyzzy".into()
+loco-orm/src/render/mod.rs:49:40: replace == with != in read_label
+loco-orm/src/render/mod.rs:49:80: replace == with != in read_label
+loco-orm/src/render/mod.rs:179:31: replace == with != in inline_binds
+loco-orm/src/render/mod.rs:179:29: replace match guard c == q with true in inline_binds
+loco-orm/src/render/mod.rs:196:28: replace != with == in inline_binds
+loco-orm/src/render/mod.rs:239:40: replace && with || in strip_direction
+loco-orm/src/write.rs:107:5: replace column_names -> Vec<&'static str> with vec!["xyzzy"]
+loco-orm/src/render/mod.rs:179:29: replace match guard c == q with false in inline_binds
+loco-orm/src/write.rs:107:5: replace column_names -> Vec<&'static str> with vec![]
+loco-orm/src/render/mod.rs:192:22: replace += with *= in inline_binds
+loco-orm/src/render/mod.rs:162:20: replace + with * in dollar_number
+loco-orm/src/render/mod.rs:220:14: replace match guard order.bare with true in distinct_column
+loco-orm/src/render/mod.rs:197:21: replace && with || in inline_binds
+loco-orm/src/write.rs:107:5: replace column_names -> Vec<&'static str> with vec![""]
+loco-orm/src/render/mod.rs:192:22: replace += with -= in inline_binds
+loco-orm/src/render/mod.rs:220:14: replace match guard order.bare with false in distinct_column
+loco-orm/src/render/mod.rs:162:15: replace * with / in dollar_number
+loco-orm/src/render/mod.rs:188:36: replace == with != in inline_binds
+loco-orm/src/render/mod.rs:196:20: replace match guard dialect != crate::error::Dialect::Sqlite && chars.peek().is_some_and(char::is_ascii_digit) with false in inline_binds
+loco-orm/src/render/mod.rs:173:5: replace inline_binds -> Result<String> with Ok(String::new())
+loco-orm/src/render/mod.rs:94:5: replace select_inline -> Result<String> with Ok("xyzzy".into())
+loco-orm/src/render/mod.rs:188:28: replace match guard dialect == crate::error::Dialect::Sqlite with false in inline_binds
+loco-orm/src/render/mod.rs:94:5: replace select_inline -> Result<String> with Ok(String::new())
+loco-orm/src/render/mod.rs:49:47: replace && with || in read_label
+loco-orm/src/render/mod.rs:104:5: replace sanitize_fragment -> Result<String> with Ok("xyzzy".into())
+loco-orm/src/render/mod.rs:49:57: replace == with != in read_label
+loco-orm/src/render/mod.rs:160:5: replace dollar_number -> usize with 1
+loco-orm/src/render/mod.rs:162:20: replace + with - in dollar_number
+loco-orm/src/render/mod.rs:196:20: replace match guard dialect != crate::error::Dialect::Sqlite && chars.peek().is_some_and(char::is_ascii_digit) with true in inline_binds
+loco-orm/src/render/mod.rs:73:40: replace == with != in limited_ids
+loco-orm/src/render/mod.rs:162:15: replace * with + in dollar_number
+loco-orm/src/render/mod.rs:231:5: replace strip_direction -> String with String::new()
+loco-orm/src/render/mod.rs:160:5: replace dollar_number -> usize with 0
+loco-orm/src/render/mod.rs:104:5: replace sanitize_fragment -> Result<String> with Ok(String::new())
+loco-orm/src/render/mod.rs:173:5: replace inline_binds -> Result<String> with Ok("xyzzy".into())
+loco-orm/src/render/mod.rs:188:28: replace match guard dialect == crate::error::Dialect::Sqlite with true in inline_binds
+loco-orm/src/render/mod.rs:49:65: replace && with || in read_label

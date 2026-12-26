@@ -1,0 +1,55 @@
+use super::comments::Comment;
+use super::tags::Tag;
+use super::users::User;
+use loco_rs::prelude::*;
+
+#[db_enum(crate = loco_rs::orm)]
+#[derive(serde::Deserialize)]
+pub enum PostStatus {
+    Draft,
+    Published,
+    Archived,
+}
+
+#[model(crate = loco_rs::orm, timestamps, callbacks)]
+#[derive(serde::Deserialize)]
+#[belongs_to(user: User)]
+#[has_many(comments: Comment, dependent = delete, counter_cache = comments_count)]
+#[has_many(attachments: crate::models::attachments::Attachment, as = attachable)]
+#[has_and_belongs_to_many(tags: Tag, join_table = "posts_tags")]
+pub struct Post {
+    pub id: Id<Post>,
+    pub user_id: Id<User>,
+    #[validate(presence)]
+    #[validate(length(maximum = 120))]
+    pub title: String,
+    pub content: Option<String>,
+    #[column(default)]
+    pub status: PostStatus,
+    #[column(default)]
+    pub comments_count: i64,
+    #[lock_version]
+    pub lock_version: i64,
+}
+
+impl Callbacks for Post {
+    fn before_create(new: &mut Draft<'_, Self>) -> orm::Result<()> {
+        if let Some(title) = new.get(Post::title) {
+            new.set(Post::title, title.trim().to_string());
+        }
+        Ok(())
+    }
+}
+
+#[scopes(crate = loco_rs::orm)]
+impl Post {
+    #[scope]
+    pub fn published(q: ModelQuery<Post>) -> ModelQuery<Post> {
+        q.filter(Post::status.eq(PostStatus::Published))
+    }
+
+    #[scope]
+    pub fn newest(q: ModelQuery<Post>) -> ModelQuery<Post> {
+        q.order(Post::created_at.desc())
+    }
+}

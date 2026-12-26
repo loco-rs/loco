@@ -1,0 +1,13 @@
+warning: unused import: `loco_orm_conformance::prelude::*`
+ --> tests/ui/associations_autosave_association__test_a_marked_for_destruction_record_should_not_be_be_marked_after_reload.rs:4:5
+  |
+4 | use loco_orm_conformance::prelude::*;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+error[E0599]: no method named `marked_for_destruction` found for reference `&loco_orm_conformance::ar::assoc::n2::Pirate` in the current scope
+ --> tests/ui/associations_autosave_association__test_a_marked_for_destruction_record_should_not_be_be_marked_after_reload.rs:8:16
+  |
+8 |         pirate.marked_for_destruction()
+  |                ^^^^^^^^^^^^^^^^^^^^^^ method not found in `&loco_orm_conformance::ar::assoc::n2::Pirate`

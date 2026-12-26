@@ -1,0 +1,1067 @@
+Diff in /home/user/loco/loco-orm/src/ast.rs:532:
+     #[must_use]
+     pub fn subject(&self) -> Option<Self> {
+         if let Self::Binary(left, BinOp::Eq, right) = self
+[31m-            && right.columns_of().is_empty() && !left.columns_of().is_empty() {
+[m[31m-                return Some((**left).clone());
+[m[31m-            }
+[m[32m+            && right.columns_of().is_empty()
+[m[32m+            && !left.columns_of().is_empty()
+[m[32m+        {
+[m[32m+            return Some((**left).clone());
+[m[32m+        }
+[m         let mut seen = self.columns_of();
+         seen.dedup();
+         match seen.as_slice() {
+Diff in /home/user/loco/loco-orm/src/driver/postgres.rs:249:
+ 
+ /// Column names and types per table, read for `COPY` (D767).
+ #[derive(Default, Debug)]
+[31m-pub struct TypeCache(
+[m[31m-    std::sync::Mutex<std::collections::HashMap<String, ColumnTypes>>,
+[m[31m-);
+[m[32m+pub struct TypeCache(std::sync::Mutex<std::collections::HashMap<String, ColumnTypes>>);
+[m 
+ impl TypeCache {
+     fn get(&self, table: &str) -> Option<std::sync::Arc<Vec<(String, String)>>> {
+Diff in /home/user/loco/loco-orm/src/driver/postgres.rs:329:
+             .find(|(name, _)| name == column)
+             .is_some_and(|(_, ty)| super::copy::accepts(bind, ty))
+     });
+[31m-    if matches
+[m[31m-        && let Some(data) = super::copy::encode(&statement.binds, plan.width) {
+[m[31m-            let mut copy = conn.copy_in_raw(&plan.command).await.map_err(fail)?;
+[m[31m-            let sent = match copy.send(data).await {
+[m[31m-                Ok(_) => copy.finish().await,
+[m[31m-                Err(e) => Err(e),
+[m[31m-            };
+[m[31m-            if sent.is_err() {
+[m[31m-                // A table changed outside a migration: read its types afresh next time.
+[m[31m-                cfg.types.forget(&plan.table);
+[m[31m-            }
+[m[31m-            return sent.map_err(fail);
+[m[32m+    if matches && let Some(data) = super::copy::encode(&statement.binds, plan.width) {
+[m[32m+        let mut copy = conn.copy_in_raw(&plan.command).await.map_err(fail)?;
+[m[32m+        let sent = match copy.send(data).await {
+[m[32m+            Ok(_) => copy.finish().await,
+[m[32m+            Err(e) => Err(e),
+[m[32m+        };
+[m[32m+        if sent.is_err() {
+[m[32m+            // A table changed outside a migration: read its types afresh next time.
+[m[32m+            cfg.types.forget(&plan.table);
+[m         }
+[32m+        return sent.map_err(fail);
+[m[32m+    }
+[m     let done = prepare(statement)?
+         .execute(&mut *conn)
+         .await
+Diff in /home/user/loco/loco-orm/src/driver/sqlite.rs:50:
+     if !in_memory {
+         // Rails creates the missing parent directories of the database file.
+         if let Some(parent) = options.get_filename().parent()
+[31m-            && !parent.as_os_str().is_empty() && !config.read_only {
+[m[31m-                std::fs::create_dir_all(parent).map_err(|e| Error::Configuration(e.to_string()))?;
+[m[31m-            }
+[m[32m+            && !parent.as_os_str().is_empty()
+[m[32m+            && !config.read_only
+[m[32m+        {
+[m[32m+            std::fs::create_dir_all(parent).map_err(|e| Error::Configuration(e.to_string()))?;
+[m[32m+        }
+[m         options = options.create_if_missing(!config.read_only);
+         // Rails 8's defaults for a file database (activerecord sqlite3_adapter.rb
+         // DEFAULT_PRAGMAS); the explicit options and `pragmas` below override them.
+Diff in /home/user/loco/loco-orm/src/driver/sqlite.rs:483:
+         let raw = row.try_get_raw(index).map_err(|e| fail(index, e))?;
+         let real = !raw.is_null() && raw.type_info().name().eq_ignore_ascii_case("REAL");
+         drop(raw);
+[31m-        if real
+[m[31m-            && let Some(f) = get_f64(row, index)? {
+[m[31m-                return Decimal::from_str(&format!("{f}"))
+[m[31m-                    .or_else(|_| Decimal::from_scientific(&format!("{f:e}")))
+[m[31m-                    .map(Some)
+[m[31m-                    .map_err(|e| fail(index, format!("`{f}` is not a decimal: {e}")));
+[m[31m-            }
+[m[32m+        if real && let Some(f) = get_f64(row, index)? {
+[m[32m+            return Decimal::from_str(&format!("{f}"))
+[m[32m+                .or_else(|_| Decimal::from_scientific(&format!("{f:e}")))
+[m[32m+                .map(Some)
+[m[32m+                .map_err(|e| fail(index, format!("`{f}` is not a decimal: {e}")));
+[m[32m+        }
+[m     }
+     match text(row, index)? {
+         None => Ok(None),
+Diff in /home/user/loco/loco-orm/src/exec.rs:970:
+     let mut out = Vec::with_capacity(bytes.len());
+     let mut i = 0;
+     while i < bytes.len() {
+[31m-        if bytes[i] == b'%' && i + 2 < bytes.len()
+[m[31m-            && let Ok(byte) = u8::from_str_radix(&text[i + 1..i + 3], 16) {
+[m[31m-                out.push(byte);
+[m[31m-                i += 3;
+[m[31m-                continue;
+[m[31m-            }
+[m[32m+        if bytes[i] == b'%'
+[m[32m+            && i + 2 < bytes.len()
+[m[32m+            && let Ok(byte) = u8::from_str_radix(&text[i + 1..i + 3], 16)
+[m[32m+        {
+[m[32m+            out.push(byte);
+[m[32m+            i += 3;
+[m[32m+            continue;
+[m[32m+        }
+[m         out.push(bytes[i]);
+         i += 1;
+     }
+Diff in /home/user/loco/loco-orm/src/exec.rs:1165:
+                     return Ok(false);
+                 }
+                 if let Some(parent) = std::path::Path::new(path).parent()
+[31m-                    && !parent.as_os_str().is_empty() {
+[m[31m-                        std::fs::create_dir_all(parent)
+[m[31m-                            .map_err(|e| Error::Configuration(e.to_string()))?;
+[m[31m-                    }
+[m[32m+                    && !parent.as_os_str().is_empty()
+[m[32m+                {
+[m[32m+                    std::fs::create_dir_all(parent)
+[m[32m+                        .map_err(|e| Error::Configuration(e.to_string()))?;
+[m[32m+                }
+[m                 let db = Self::connect(url).await?;
+                 db.close().await;
+                 Ok(true)
+Diff in /home/user/loco/loco-orm/src/exec.rs:3389:
+                     .lock()
+                     .unwrap_or_else(std::sync::PoisonError::into_inner)
+                     .take()
+[31m-                {
+[m[31m-                    f();
+[m[31m-                }
+[m[32m+            {
+[m[32m+                f();
+[m[32m+            }
+[m         }));
+     }
+ }
+Diff in /home/user/loco/loco-orm/src/fixtures.rs:82:
+             && matches!(
+                 name.as_str(),
+                 "created_at" | "updated_at" | "created_on" | "updated_on"
+[31m-            ) {
+[m[31m-                found.push(name);
+[m[31m-            }
+[m[32m+            )
+[m[32m+        {
+[m[32m+            found.push(name);
+[m[32m+        }
+[m     }
+     Ok(found)
+ }
+Diff in /home/user/loco/loco-orm/src/integrity.rs:68:
+     }
+     if !switched
+         && let Err(e) = &outcome
+[31m-            && matches!(e.as_db_error(), Some(Error::ForeignKeyViolation(_))) {
+[m[31m-                tracing::warn!(
+[m[31m-                    "WARNING: unable to disable referential integrity: the role is not a \
+[m[32m+        && matches!(e.as_db_error(), Some(Error::ForeignKeyViolation(_)))
+[m[32m+    {
+[m[32m+        tracing::warn!(
+[m[32m+            "WARNING: unable to disable referential integrity: the role is not a \
+[m                      superuser. Foreign keys stay enforced inside the block."
+[31m-                );
+[m[31m-            }
+[m[32m+        );
+[m[32m+    }
+[m     outcome
+ }
+ 
+Diff in /home/user/loco/loco-orm/src/load.rs:60:
+ impl Plan {
+     /// Ask for the rows of `keys` read by the statement `shape` (its key list empty); `build`
+     /// makes the statement for a chunk of keys.
+[31m-    pub(crate) fn add(
+[m[31m-        &mut self,
+[m[31m-        shape: SelectAst,
+[m[31m-        keys: Vec<Bind>,
+[m[31m-        build: BuildFn,
+[m[31m-    ) {
+[m[32m+    pub(crate) fn add(&mut self, shape: SelectAst, keys: Vec<Bind>, build: BuildFn) {
+[m         let at = match self
+             .entries
+             .iter()
+Diff in /home/user/loco/loco-orm/src/load.rs:501:
+             && self.having.is_none()
+     }
+ 
+[31m-
+[m     /// What the relation scope's `unscope` took off (Rails `unscope_values`) leaves the default
+     /// scope under it: every condition for `Clause::Where` (the owner key is the link's `ON`,
+     /// not a scope condition), the conditions on a column for `unscope(column)`.
+Diff in /home/user/loco/loco-orm/src/load.rs:811:
+ 
+     /// `(from column, value)` for each component of `key`.
+     pub(crate) fn source_sets(&self, key: Bind) -> Vec<(&'static str, Bind)> {
+[31m-        self.source_cols().into_iter().zip(split_bind(key)).collect()
+[m[32m+        self.source_cols()
+[m[32m+            .into_iter()
+[m[32m+            .zip(split_bind(key))
+[m[32m+            .collect()
+[m     }
+ 
+     /// `to_table.to_col = key` (`AND` over the components of a composite key).
+Diff in /home/user/loco/loco-orm/src/load.rs:1187:
+ /// target under an alias names the alias. `None` when the scope is not one `retable` rewrites.
+ fn hop_join_on(hop: &Hop, from: &'static str, name: &'static str) -> Option<Node> {
+     if !hop.scope.joins.is_empty()
+[31m-        && let (Some(on), _) = scope_join_on(hop, from, name) {
+[m[31m-            return Some(on);
+[m[31m-        }
+[m[32m+        && let (Some(on), _) = scope_join_on(hop, from, name)
+[m[32m+    {
+[m[32m+        return Some(on);
+[m[32m+    }
+[m     on_named(hop, from, name)
+ }
+ 
+Diff in /home/user/loco/loco-orm/src/load.rs:1459:
+         // A polymorphic link tests the type column of the table it holds: the reached table
+         // here, the table it starts from in the statement of the link before.
+         if let Some(extra) = hop.extra
+[31m-            && extra.0 == hop.to_table {
+[m[31m-                and(extra_node(extra));
+[m[31m-            }
+[m[32m+            && extra.0 == hop.to_table
+[m[32m+        {
+[m[32m+            and(extra_node(extra));
+[m[32m+        }
+[m         if let Some(next) = hops.get(at + 1)
+             && let Some(extra) = next.extra
+[31m-                && extra.0 != next.to_table {
+[m[31m-                    and(extra_node(extra));
+[m[31m-                }
+[m[32m+            && extra.0 != next.to_table
+[m[32m+        {
+[m[32m+            and(extra_node(extra));
+[m[32m+        }
+[m         if let Some(scope) = &hop.scope.filter {
+             and(scope.clone());
+         }
+Diff in /home/user/loco/loco-orm/src/load.rs:3650:
+     }
+ 
+     /// The target rows of `parents` the hop-by-hop read found, as `load_with` keeps them.
+[31m-    fn hop_targets(
+[m[31m-        &self,
+[m[31m-        parents: &[R::Source],
+[m[31m-        fetched: &Fetched,
+[m[31m-    ) -> Result<OwnedTargets<R>> {
+[m[32m+    fn hop_targets(&self, parents: &[R::Source], fetched: &Fetched) -> Result<OwnedTargets<R>> {
+[m         let (pooled, _) = self.split_pool(parents);
+         let mut rows: Vec<(R::Target, Option<R::Key>)> = pooled
+             .into_iter()
+Diff in /home/user/loco/loco-orm/src/load.rs:3670:
+ 
+     /// The targets of each owner, read stage by stage from `fetched` (the pool covers the keys of
+     /// the last link it holds a row for).
+[31m-    fn hop_rows(
+[m[31m-        &self,
+[m[31m-        parents: &[R::Source],
+[m[31m-        fetched: &Fetched,
+[m[31m-    ) -> Result<OwnedTargets<R>> {
+[m[32m+    fn hop_rows(&self, parents: &[R::Source], fetched: &Fetched) -> Result<OwnedTargets<R>> {
+[m         let mut hops = self.hops();
+         apply_deleted(&mut hops, self.deleted);
+         let last = hops.len() - 1;
+Diff in /home/user/loco/loco-orm/src/load.rs:3777:
+ 
+     /// The rows this include reads from a batch's `fetched`: pooled rows, then the rows of its
+     /// own keys, one per owner for a single-row relation.
+[31m-    fn planned_rows(
+[m[31m-        &self,
+[m[31m-        parents: &[R::Source],
+[m[31m-        fetched: &Fetched,
+[m[31m-    ) -> Result<OwnedTargets<R>> {
+[m[32m+    fn planned_rows(&self, parents: &[R::Source], fetched: &Fetched) -> Result<OwnedTargets<R>> {
+[m         let (pooled, unique) = self.split_pool(parents);
+         let width = owner_slot::<R>(&self.hops());
+         let mut rows: Vec<(R::Target, Option<R::Key>)> = pooled
+Diff in /home/user/loco/loco-orm/src/load.rs:3802:
+         Ok(rows)
+     }
+ 
+[31m-    fn split_pool(
+[m[31m-        &self,
+[m[31m-        parents: &[R::Source],
+[m[31m-    ) -> Pooled<R> {
+[m[32m+    fn split_pool(&self, parents: &[R::Source]) -> Pooled<R> {
+[m         let mut unique: Vec<R::Key> = Vec::new();
+         let mut seen = crate::error::fx::FxHashSet::default();
+         for key in parents.iter().filter_map(R::source_key) {
+Diff in /home/user/loco/loco-orm/src/load.rs:4083:
+                 }
+                 _ => self.nested.load(&targets, db).await?,
+             };
+[31m-            let mut groups: crate::error::fx::FxHashMap<R::Key, Grouped<R, N>> =
+[m[31m-                Default::default();
+[m[32m+            let mut groups: crate::error::fx::FxHashMap<R::Key, Grouped<R, N>> = Default::default();
+[m             for ((target, value), owner) in targets.into_iter().zip(values).zip(owners) {
+                 if let Some(key) = owner {
+                     groups.entry(key).or_default().push((target, value));
+Diff in /home/user/loco/loco-orm/src/load.rs:5634:
+ }
+ 
+ /// The `(row, nested values)` pairs under one owner key.
+[31m-type Grouped<R, N> =
+[m[31m-    Vec<(<R as Relation>::Target, <N as LoadSet<<R as Relation>::Target>>::Values)>;
+[m[32m+type Grouped<R, N> = Vec<(
+[m[32m+    <R as Relation>::Target,
+[m[32m+    <N as LoadSet<<R as Relation>::Target>>::Values,
+[m[32m+)>;
+[m 
+ /// Per-hop `(from, to)` key pairs of a walk, and the keys it ended on.
+ type Walked = (Vec<Vec<(Bind, Bind)>>, Vec<Bind>);
+Diff in /home/user/loco/loco-orm/src/migrate/dump.rs:256:
+             }
+             for fk in &mut table.foreign_keys {
+                 if let (Some(name), Some(unnamed)) = (&fk.name, &options.fk_unnamed)
+[31m-                    && unnamed(name) {
+[m[31m-                        fk.name = None;
+[m[31m-                    }
+[m[32m+                    && unnamed(name)
+[m[32m+                {
+[m[32m+                    fk.name = None;
+[m[32m+                }
+[m                 fk.from_table = options.strip(&fk.from_table).to_owned();
+                 fk.to_table = options.strip(&fk.to_table).to_owned();
+             }
+Diff in /home/user/loco/loco-orm/src/migrate/files.rs:249:
+         for migration in scan(&[dir])? {
+             if let Some(dup) = present.iter().find(|m| m.name == migration.name) {
+                 if dup.scope.as_deref() != Some(*scope)
+[31m-                    && let Some(f) = options.on_skip.as_mut() {
+[m[31m-                        f(scope, &migration);
+[m[31m-                    }
+[m[32m+                    && let Some(f) = options.on_skip.as_mut()
+[m[32m+                {
+[m[32m+                    f(scope, &migration);
+[m[32m+                }
+[m                 continue;
+             }
+             let next = last.map_or(0, |v| v + 1);
+Diff in /home/user/loco/loco-orm/src/migrate/tasks.rs:507:
+             None => migrator.up().await?,
+         };
+         let mut lines = migrator.take_messages();
+[31m-        if options.verbose && applied.is_empty()
+[m[31m-            && let Some(scope) = scope {
+[m[31m-                lines.push(format!("No migrations ran. (using {scope} scope)"));
+[m[31m-            }
+[m[32m+        if options.verbose
+[m[32m+            && applied.is_empty()
+[m[32m+            && let Some(scope) = scope
+[m[32m+        {
+[m[32m+            lines.push(format!("No migrations ran. (using {scope} scope)"));
+[m[32m+        }
+[m         let output = if lines.is_empty() {
+             String::new()
+         } else {
+Diff in /home/user/loco/loco-orm/src/pool_settings.rs:68:
+         let pool = get("pool");
+         let max = get("max_connections");
+         if let (Some(Some(p)), Some(Some(m))) = (pool, max)
+[31m-            && count("pool", p)? != count("max_connections", m)? {
+[m[31m-                return Err(bad(format!(
+[m[32m+            && count("pool", p)? != count("max_connections", m)?
+[m[32m+        {
+[m[32m+            return Err(bad(format!(
+[m                     "Ambiguous configuration: 'pool' ({p}) and 'max_connections' ({m}) are set to different values. Use 'max_connections' only."
+                 )));
+[31m-            }
+[m[32m+        }
+[m         if pool.is_some() && get("min_connections").is_some() {
+             return Err(bad(
+                 "Ambiguous configuration: 'pool' and 'min_connections' are both set; use 'max_connections' and 'min_connections' instead.".into(),
+Diff in /home/user/loco/loco-orm/src/query.rs:750:
+     {
+         let mut ast = self.ast;
+         ast.columns = model_columns::<N>();
+[31m-        if N::SCOPED && N::TABLE == M::TABLE
+[m[31m-            && let Some(scope) = N::__default_scope(Query::<N>::raw()).into_ast().filter {
+[m[31m-                ast.filter = Some(match ast.filter.take() {
+[m[31m-                    Some(filter) => filter.and(scope),
+[m[31m-                    None => scope,
+[m[31m-                });
+[m[31m-            }
+[m[32m+        if N::SCOPED
+[m[32m+            && N::TABLE == M::TABLE
+[m[32m+            && let Some(scope) = N::__default_scope(Query::<N>::raw()).into_ast().filter
+[m[32m+        {
+[m[32m+            ast.filter = Some(match ast.filter.take() {
+[m[32m+                Some(filter) => filter.and(scope),
+[m[32m+                None => scope,
+[m[32m+            });
+[m[32m+        }
+[m         if N::TABLE != M::TABLE {
+             ast.invalid = Some(format!(
+                 "`widen` reads a query of `{}` as `{}`, which is over another table",
+Diff in /home/user/loco/loco-orm/src/query.rs:1692:
+                     if let Some(bind) = logical
+                         .and_then(|l| key_bind_of(&row, key_at, l).transpose())
+                         .transpose()?
+[31m-                        && seen.insert(format!("{bind:?}")) {
+[m[31m-                            ids.push(bind);
+[m[31m-                        }
+[m[32m+                        && seen.insert(format!("{bind:?}"))
+[m[32m+                    {
+[m[32m+                        ids.push(bind);
+[m[32m+                    }
+[m                 }
+                 if ids.is_empty() {
+                     return Ok(Vec::new());
+Diff in /home/user/loco/loco-orm/src/query.rs:2300:
+                 _ => total,
+             };
+             if let Some(o) = offset
+[31m-                && total.saturating_sub(o) < expected {
+[m[31m-                    expected = total.saturating_sub(o);
+[m[31m-                }
+[m[32m+                && total.saturating_sub(o) < expected
+[m[32m+            {
+[m[32m+                expected = total.saturating_sub(o);
+[m[32m+            }
+[m             self.ast.and_filter(in_list(&keys));
+             let rows = self.all(db).await?;
+             if rows.len() as u64 == expected {
+Diff in /home/user/loco/loco-orm/src/query.rs:2473:
+     let mut ast = SelectAst::new(chain.table, model_columns::<R::Target>());
+     ast.joins = chain.joins;
+     ast.pending = chain.pending;
+[31m-    let names = hops.first().map(|hop| hop.source_cols()).unwrap_or_default();
+[m[32m+    let names = hops
+[m[32m+        .first()
+[m[32m+        .map(|hop| hop.source_cols())
+[m[32m+        .unwrap_or_default();
+[m     let items = match first {
+         Node::Row(items) if items.len() == names.len() => items,
+         Node::Row(_) => return Query::<R::Target>::new().none(),
+Diff in /home/user/loco/loco-orm/src/query.rs:2869:
+     /// record to hold the loaded target, so the join only joins: the target's columns join the
+     /// scope, nullable, for conditions and order, and the rows are the projection's.
+     #[must_use]
+[31m-    pub fn eager_load<E, I>(
+[m[31m-        mut self,
+[m[31m-        spec: E,
+[m[31m-    ) -> Select<Added<S, <E::Rel as Relation>::Target>, T>
+[m[32m+    pub fn eager_load<E, I>(mut self, spec: E) -> Select<Added<S, <E::Rel as Relation>::Target>, T>
+[m     where
+         E: crate::load::EagerSpec,
+         <E::Rel as Relation>::Source: Within<S, I>,
+Diff in /home/user/loco/loco-orm/src/render/ddl.rs:229:
+     let pg = dialect == Dialect::Postgres;
+     // Rails raises `ArgumentError` for a precision no timestamp type has (D266).
+     if let Precision::Digits(n @ 7..) = precision
+[31m-        && matches!(ty, ColType::Time | ColType::Timestamp | ColType::DateTime) {
+[m[31m-            return Err(Error::Configuration(format!(
+[m[31m-                "No {} type has precision of {n}. The allowed range of precision is from 0 to 6",
+[m[31m-                match (ty, pg) {
+[m[31m-                    (ColType::Time, _) => "time",
+[m[31m-                    (_, true) => "timestamp",
+[m[31m-                    (_, false) => "datetime",
+[m[31m-                }
+[m[31m-            )));
+[m[31m-        }
+[m[32m+        && matches!(ty, ColType::Time | ColType::Timestamp | ColType::DateTime)
+[m[32m+    {
+[m[32m+        return Err(Error::Configuration(format!(
+[m[32m+            "No {} type has precision of {n}. The allowed range of precision is from 0 to 6",
+[m[32m+            match (ty, pg) {
+[m[32m+                (ColType::Time, _) => "time",
+[m[32m+                (_, true) => "timestamp",
+[m[32m+                (_, false) => "datetime",
+[m[32m+            }
+[m[32m+        )));
+[m[32m+    }
+[m     let digits = |default: Option<u32>| match precision {
+         Precision::Default => default,
+         Precision::Unset => None,
+Diff in /home/user/loco/loco-orm/src/write/graph.rs:708:
+                 errors.nest_flat(&own);
+             }
+         } else if let Root::Existing(changes) = &self.root
+[31m-            && let Err(own) = changes.validate_rules() {
+[m[31m-                errors.nest_flat(&own);
+[m[31m-            }
+[m[32m+            && let Err(own) = changes.validate_rules()
+[m[32m+        {
+[m[32m+            errors.nest_flat(&own);
+[m[32m+        }
+[m         self.kids
+             .__validate(&mut errors, self.indexed, &mut Vec::new());
+         // `size(min, max)` over the records attached to a relation (D221).
+Diff in /home/user/loco/loco-orm/src/write/graph.rs:803:
+     #[must_use]
+     pub fn association_changed<R: Relation<Source = M>>(&self, relation: R) -> bool {
+         if let Root::Existing(changes) = &self.root
+[31m-            && changes.association_changed(relation) {
+[m[31m-                return true;
+[m[31m-            }
+[m[32m+            && changes.association_changed(relation)
+[m[32m+        {
+[m[32m+            return true;
+[m[32m+        }
+[m         self.kids.__link_pending(R::NAME)
+     }
+ 
+Diff in /home/user/loco/loco-orm/src/write/graph.rs:1094:
+             // A draft marked for destruction is never written; a stored one is deleted
+             // where the relation destroys (`autosave`).
+             if let (Root::Existing(changes), MODE_ON) = (&self.root, mode_)
+[31m-                && let Some(record) = changes.__record() {
+[m[31m-                    delete_record::<M, E>(record, db).await?;
+[m[31m-                }
+[m[32m+                && let Some(record) = changes.__record()
+[m[32m+            {
+[m[32m+                delete_record::<M, E>(record, db).await?;
+[m[32m+            }
+[m             return Ok(None);
+         }
+         match (&self.root, mode_) {
+Diff in /home/user/loco/loco-orm/src/write/graph.rs:1642:
+ ) {
+     // The owner gives a has_many / has_one child its foreign key when it saves it, so the
+     // child is not blank on it (Rails' `inverse_of` sets the parent on the built child).
+[31m-    if R::KIND != "belongs_to" && !R::THROUGH
+[m[31m-        && let Some(hop) = R::hops().first() {
+[m[31m-            for column in hop.to_cols() {
+[m[31m-                own.forgive(column, &ErrorKind::Blank);
+[m[31m-            }
+[m[32m+    if R::KIND != "belongs_to"
+[m[32m+        && !R::THROUGH
+[m[32m+        && let Some(hop) = R::hops().first()
+[m[32m+    {
+[m[32m+        for column in hop.to_cols() {
+[m[32m+            own.forgive(column, &ErrorKind::Blank);
+[m         }
+[32m+    }
+[m     if own.is_empty() {
+         return;
+     }
+Diff in /home/user/loco/loco-orm/src/write/graph.rs:1966:
+         if parent.__marked() {
+             // Rails nulls the key and destroys the parent in the same save.
+             if mode::<R>() == Mode::On {
+[31m-                values.extend(hop.source_cols().into_iter().map(|c| (c, null_bind::<M>(c))));
+[m[32m+                values.extend(
+[m[32m+                    hop.source_cols()
+[m[32m+                        .into_iter()
+[m[32m+                        .map(|c| (c, null_bind::<M>(c))),
+[m[32m+                );
+[m             }
+             self.destroy_after = Some(parent);
+             return Ok(());
+Diff in /home/user/loco/loco-orm/src/write.rs:548:
+     };
+     let chain = if M::HOOKED { M::__chain() } else { None };
+     if let Some(chain) = chain
+[31m-        && chain.run_before_validation(draft, op).is_err() {
+[m[31m-            return Err(crate::error::ValidationErrors::new());
+[m[31m-        }
+[m[32m+        && chain.run_before_validation(draft, op).is_err()
+[m[32m+    {
+[m[32m+        return Err(crate::error::ValidationErrors::new());
+[m[32m+    }
+[m     let outcome = match check_rules::<M>(draft) {
+         Err(Error::Validation(errors)) => Err(errors),
+         _ => Ok(()),
+Diff in /home/user/loco/loco-orm/src/write.rs:1518:
+     defer_settled::<M, E>(record, op, db)?;
+     // Committed on its own: `after_commit_in` has nothing to wait for (D395).
+     if !db.__in_transaction()
+[31m-        && let Some(pool) = db.__pool() {
+[m[31m-            record.__after_commit_in(op, pool).await?;
+[m[31m-        }
+[m[32m+        && let Some(pool) = db.__pool()
+[m[32m+    {
+[m[32m+        record.__after_commit_in(op, pool).await?;
+[m[32m+    }
+[m     if let Some(chain) = M::__chain() {
+         match op {
+             Op::Delete => chain.finish_destroy(record, pending)?,
+Diff in /home/user/loco/loco-orm/src/write.rs:2275:
+     /// The stored value and the one to write, for a column the changeset changes (Rails
+     /// `attribute_change_to_be_saved`); `None` when it does not change it.
+     #[must_use]
+[31m-    pub fn attribute_change<C: Column<Model = M>>(
+[m[31m-        &self,
+[m[31m-        _column: C,
+[m[31m-    ) -> dirty::Change<C::Type> {
+[m[32m+    pub fn attribute_change<C: Column<Model = M>>(&self, _column: C) -> dirty::Change<C::Type> {
+[m         dirty::change_to::<M, C>(&self.changes())
+     }
+ 
+Diff in /home/user/loco/loco-orm/src/write.rs:2353:
+     pub fn clear_change<C: Column<Model = M>>(mut self, _column: C) -> Self {
+         self.forced.retain(|(name, _)| *name != C::NAME);
+         if let Some(at) = self.sets.iter().position(|(name, _)| *name == C::NAME)
+[31m-            && let (_, Node::Bind(bind)) = self.sets.remove(at) {
+[m[31m-                self.accepted.retain(|(name, _)| *name != C::NAME);
+[m[31m-                self.accepted.push((C::NAME, bind));
+[m[31m-            }
+[m[32m+            && let (_, Node::Bind(bind)) = self.sets.remove(at)
+[m[32m+        {
+[m[32m+            self.accepted.retain(|(name, _)| *name != C::NAME);
+[m[32m+            self.accepted.push((C::NAME, bind));
+[m[32m+        }
+[m         self
+     }
+ 
+Diff in /home/user/loco/loco-orm/src/write.rs:3444:
+ }
+ 
+ /// Picks the `ON CONFLICT` clause from the insert's columns and the returned ones.
+[31m-type ConflictFn<'a> = dyn Fn(&[&'static str], &[&'static str]) -> Option<crate::ast::ConflictAst> + 'a;
+[m[32m+type ConflictFn<'a> =
+[m[32m+    dyn Fn(&[&'static str], &[&'static str]) -> Option<crate::ast::ConflictAst> + 'a;
+[m 
+ /// An in-flight `update_in`: the record and what it changed.
+[31m-type UpdateFuture<'a, M> =
+[m[31m-    std::pin::Pin<Box<dyn std::future::Future<Output = Result<(M, Vec<AttributeChange<M>>)>> + Send + 'a>>;
+[m[32m+type UpdateFuture<'a, M> = std::pin::Pin<
+[m[32m+    Box<dyn std::future::Future<Output = Result<(M, Vec<AttributeChange<M>>)>> + Send + 'a>,
+[m[32m+>;
+[m 
+Diff in /home/user/loco/loco-orm/tests/features_validations.rs:55:
+         chain.validate(|draft, errors| {
+             if let (Some(starts), Some(ends)) =
+                 (draft.get(Event::starts_at), draft.get(Event::ends_at))
+[31m-                && ends <= starts {
+[m[31m-                    errors.add(Event::ends_at, "must be after starts_at");
+[m[31m-                }
+[m[32m+                && ends <= starts
+[m[32m+            {
+[m[32m+                errors.add(Event::ends_at, "must be after starts_at");
+[m[32m+            }
+[m         });
+     }
+ }
+Diff in /home/user/loco/loco-orm/tests/st_log_filter.rs:19:
+     let sink = Arc::clone(&lines);
+     db.on_statement(move |e| {
+         if e.sql().contains("from users")
+[31m-            && let Some(line) = e.log_line() {
+[m[31m-                sink.lock().unwrap().push(line);
+[m[31m-            }
+[m[32m+            && let Some(line) = e.log_line()
+[m[32m+        {
+[m[32m+            sink.lock().unwrap().push(line);
+[m[32m+        }
+[m     });
+     let sql = "select id from users where \"auth_token\" = ?";
+     {
+Diff in /home/user/loco/loco-orm-conformance/tests/arel/main.rs:3:
+ //!
+ //! A module still written `mod x {}` has no ports yet; give it a file
+ //! (`tests/arel/<module>.rs`) when porting its first test.
+[31m-#![allow(non_snake_case, dead_code, unused_must_use, unused_imports, clippy::useless_conversion, clippy::await_holding_lock, clippy::type_complexity)]
+[m[32m+#![allow(
+[m[32m+    non_snake_case,
+[m[32m+    dead_code,
+[m[32m+    unused_must_use,
+[m[32m+    unused_imports,
+[m[32m+    clippy::useless_conversion,
+[m[32m+    clippy::await_holding_lock,
+[m[32m+    clippy::type_complexity
+[m[32m+)]
+[m 
+ /// `arel/attributes_test.rb`: 3 manifest rows, 0 `port`.
+ mod arel__attributes {}
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__belongs_to_associations.rs:1583:
+     let events = std::sync::Arc::new(std::sync::Mutex::new(Vec::<bool>::new()));
+     let seen = std::sync::Arc::clone(&events);
+     db.on_statement(move |event| {
+[31m-        if event.operation() == loco_orm::Operation::Select && event.sql().contains("\"companies\"")
+[m[31m-            && let Ok(mut list) = seen.lock() {
+[m[31m-                list.push(event.is_async());
+[m[31m-            }
+[m[32m+        if event.operation() == loco_orm::Operation::Select
+[m[32m+            && event.sql().contains("\"companies\"")
+[m[32m+            && let Ok(mut list) = seen.lock()
+[m[32m+        {
+[m[32m+            list.push(event.is_async());
+[m[32m+        }
+[m     });
+     let mut loading = client.related(Client::firm).load_async(db);
+     loading.get().await.unwrap();
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__has_many_hm.rs:1537:
+     let events = std::sync::Arc::new(std::sync::Mutex::new(Vec::<bool>::new()));
+     let seen = std::sync::Arc::clone(&events);
+     db.on_statement(move |event| {
+[31m-        if event.operation() == loco_orm::Operation::Select && event.sql().contains("\"companies\"")
+[m[31m-            && let Ok(mut list) = seen.lock() {
+[m[31m-                list.push(event.is_async());
+[m[31m-            }
+[m[32m+        if event.operation() == loco_orm::Operation::Select
+[m[32m+            && event.sql().contains("\"companies\"")
+[m[32m+            && let Ok(mut list) = seen.lock()
+[m[32m+        {
+[m[32m+            list.push(event.is_async());
+[m[32m+        }
+[m     });
+     // `firm.association(:clients).async_load_target`, then `wait_for_async_query`.
+     let mut loading = EgClient::query()
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/associations__has_one_associations.rs:683:
+     let events = std::sync::Arc::new(std::sync::Mutex::new(Vec::<bool>::new()));
+     let seen = std::sync::Arc::clone(&events);
+     db.on_statement(move |event| {
+[31m-        if event.operation() == loco_orm::Operation::Select && event.sql().contains("\"accounts\"")
+[m[31m-            && let Ok(mut list) = seen.lock() {
+[m[31m-                list.push(event.is_async());
+[m[31m-            }
+[m[32m+        if event.operation() == loco_orm::Operation::Select
+[m[32m+            && event.sql().contains("\"accounts\"")
+[m[32m+            && let Ok(mut list) = seen.lock()
+[m[32m+        {
+[m[32m+            list.push(event.is_async());
+[m[32m+        }
+[m     });
+     let mut loading = firm.related(Company::account).load_async(db);
+     loading.get().await.unwrap();
+Diff in /home/user/loco/loco-orm-conformance/tests/associations/main.rs:3:
+ //!
+ //! A module still written `mod x {}` has no ports yet; give it a file
+ //! (`tests/associations/<module>.rs`) when porting its first test.
+[31m-#![allow(non_snake_case, dead_code, unused_must_use, unused_imports, clippy::useless_conversion, clippy::await_holding_lock, clippy::type_complexity)]
+[m[32m+#![allow(
+[m[32m+    non_snake_case,
+[m[32m+    dead_code,
+[m[32m+    unused_must_use,
+[m[32m+    unused_imports,
+[m[32m+    clippy::useless_conversion,
+[m[32m+    clippy::await_holding_lock,
+[m[32m+    clippy::type_complexity
+[m[32m+)]
+[m #![recursion_limit = "512"]
+ 
+ mod common;
+Diff in /home/user/loco/loco-orm-conformance/tests/at_attribute_methods/main.rs:1:
+ //! Unit AT (D254): `attribute_methods_test.rb` and `attribute_methods/time_zone_converter_test.rb`
+ //! (the two rows of `attribute_methods/read_test.rb` are na). One module per Rails file; the
+ //! rows triaged to a known gap are in `gaps`.
+[31m-#![allow(non_snake_case, dead_code, unused_must_use, unused_imports, clippy::useless_conversion, clippy::await_holding_lock, clippy::type_complexity)]
+[m[32m+#![allow(
+[m[32m+    non_snake_case,
+[m[32m+    dead_code,
+[m[32m+    unused_must_use,
+[m[32m+    unused_imports,
+[m[32m+    clippy::useless_conversion,
+[m[32m+    clippy::await_holding_lock,
+[m[32m+    clippy::type_complexity
+[m[32m+)]
+[m 
+ mod attribute_methods;
+ mod gaps;
+Diff in /home/user/loco/loco-orm-conformance/tests/at_attributes/main.rs:1:
+ //! Conformance tests, unit AT (D254): `aggregations_test.rb`. `attributes_test.rb` is VI's (D266),
+ //! `multiparameter_attributes_test.rb` is na(R03). See PORTING.md.
+[31m-#![allow(non_snake_case, dead_code, unused_must_use, unused_imports, clippy::useless_conversion, clippy::await_holding_lock, clippy::type_complexity)]
+[m[32m+#![allow(
+[m[32m+    non_snake_case,
+[m[32m+    dead_code,
+[m[32m+    unused_must_use,
+[m[32m+    unused_imports,
+[m[32m+    clippy::useless_conversion,
+[m[32m+    clippy::await_holding_lock,
+[m[32m+    clippy::type_complexity
+[m[32m+)]
+[m 
+ mod aggregations;
+ 
+Diff in /home/user/loco/loco-orm-conformance/tests/at_enum/main.rs:1:
+ //! `enum_test.rb` (unit AT, D254): Rails `enum` declarations as `#[db_enum]` columns.
+[31m-#![allow(non_snake_case, dead_code, unused_must_use, unused_imports, clippy::useless_conversion, clippy::await_holding_lock, clippy::type_complexity)]
+[m[32m+#![allow(
+[m[32m+    non_snake_case,
+[m[32m+    dead_code,
+[m[32m+    unused_must_use,
+[m[32m+    unused_imports,
+[m[32m+    clippy::useless_conversion,
+[m[32m+    clippy::await_holding_lock,
+[m[32m+    clippy::type_complexity
+[m[32m+)]
+[m 
+ mod enum_test;
+ mod models;
+Diff in /home/user/loco/loco-orm-conformance/tests/at_forbidden/main.rs:1:
+ //! Unit AT (D254): `forbidden_attributes_protection_test.rb` and `filter_attributes_test.rb`.
+[31m-#![allow(non_snake_case, dead_code, unused_must_use, unused_imports, clippy::useless_conversion, clippy::await_holding_lock, clippy::type_complexity)]
+[m[32m+#![allow(
+[m[32m+    non_snake_case,
+[m[32m+    dead_code,
+[m[32m+    unused_must_use,
+[m[32m+    unused_imports,
+[m[32m+    clippy::useless_conversion,
+[m[32m+    clippy::await_holding_lock,
+[m[32m+    clippy::type_complexity
+[m[32m+)]
+[m 
+ mod filter_attributes;
+ mod forbidden_attributes_protection;
+Diff in /home/user/loco/loco-orm-conformance/tests/at_serialized/main.rs:1:
+ //! Conformance tests, unit AT (D254): `serialized_attribute_test.rb`. See PORTING.md.
+[31m-#![allow(non_snake_case, dead_code, unused_must_use, unused_imports, clippy::useless_conversion, clippy::await_holding_lock, clippy::type_complexity)]
+[m[32m+#![allow(
+[m[32m+    non_snake_case,
+[m[32m+    dead_code,
+[m[32m+    unused_must_use,
+[m[32m+    unused_imports,
+[m[32m+    clippy::useless_conversion,
+[m[32m+    clippy::await_holding_lock,
+[m[32m+    clippy::type_complexity
+[m[32m+)]
+[m 
+ mod models;
+ mod serialized_attribute;
+Diff in /home/user/loco/loco-orm-conformance/tests/at_store/main.rs:1:
+ //! Conformance tests for `store_test.rb` (unit AT, D254).
+[31m-#![allow(non_snake_case, dead_code, unused_must_use, unused_imports, clippy::useless_conversion, clippy::await_holding_lock, clippy::type_complexity)]
+[m[32m+#![allow(
+[m[32m+    non_snake_case,
+[m[32m+    dead_code,
+[m[32m+    unused_must_use,
+[m[32m+    unused_imports,
+[m[32m+    clippy::useless_conversion,
+[m[32m+    clippy::await_holding_lock,
+[m[32m+    clippy::type_complexity
+[m[32m+)]
+[m 
+ mod models;
+ mod store;
+Diff in /home/user/loco/loco-orm-conformance/tests/at_types/main.rs:2:
+ //! (`*_precision_test`, `date_time_test`, `boolean_test`, `binary_test`,
+ //! `numeric_data_test`, `types_test`, `type/*`). One module per Rails file, one test per
+ //! manifest row, named exactly after its id. See PORTING.md.
+[31m-#![allow(non_snake_case, dead_code, unused_must_use, unused_imports, clippy::useless_conversion, clippy::await_holding_lock, clippy::type_complexity)]
+[m[32m+#![allow(
+[m[32m+    non_snake_case,
+[m[32m+    dead_code,
+[m[32m+    unused_must_use,
+[m[32m+    unused_imports,
+[m[32m+    clippy::useless_conversion,
+[m[32m+    clippy::await_holding_lock,
+[m[32m+    clippy::type_complexity
+[m[32m+)]
+[m 
+ mod binary;
+ mod boolean;
+Diff in /home/user/loco/loco-orm-conformance/tests/callbacks/main.rs:3:
+ //!
+ //! A module still written `mod x {}` has no ports yet; give it a file
+ //! (`tests/callbacks/<module>.rs`) when porting its first test.
+[31m-#![allow(non_snake_case, dead_code, unused_must_use, unused_imports, clippy::useless_conversion, clippy::await_holding_lock, clippy::type_complexity)]
+[m[32m+#![allow(
+[m[32m+    non_snake_case,
+[m[32m+    dead_code,
+[m[32m+    unused_must_use,
+[m[32m+    unused_imports,
+[m[32m+    clippy::useless_conversion,
+[m[32m+    clippy::await_holding_lock,
+[m[32m+    clippy::type_complexity
+[m[32m+)]
+[m 
+ /// `callbacks_test.rb`: 21 manifest rows, 4 `port`.
+ mod callbacks;
+Diff in /home/user/loco/loco-orm-conformance/tests/migrations/main.rs:3:
+ //!
+ //! A module still written `mod x {}` has no ports yet; give it a file
+ //! (`tests/migrations/<module>.rs`) when porting its first test.
+[31m-#![allow(non_snake_case, dead_code, unused_must_use, unused_imports, clippy::useless_conversion, clippy::await_holding_lock, clippy::type_complexity)]
+[m[32m+#![allow(
+[m[32m+    non_snake_case,
+[m[32m+    dead_code,
+[m[32m+    unused_must_use,
+[m[32m+    unused_imports,
+[m[32m+    clippy::useless_conversion,
+[m[32m+    clippy::await_holding_lock,
+[m[32m+    clippy::type_complexity
+[m[32m+)]
+[m 
+ mod s2_gaps;
+ 
+Diff in /home/user/loco/loco-orm-conformance/tests/misc/main.rs:1:
+ //! Conformance tests, area `misc` (D255): one module per batch file, one test per manifest row,
+ //! named exactly after its id. See PORTING.md.
+[31m-#![allow(non_snake_case, dead_code, unused_must_use, unused_imports, clippy::useless_conversion, clippy::await_holding_lock, clippy::type_complexity)]
+[m[32m+#![allow(
+[m[32m+    non_snake_case,
+[m[32m+    dead_code,
+[m[32m+    unused_must_use,
+[m[32m+    unused_imports,
+[m[32m+    clippy::useless_conversion,
+[m[32m+    clippy::await_holding_lock,
+[m[32m+    clippy::type_complexity
+[m[32m+)]
+[m 
+ mod base_test;
+ mod cache_key;
+Diff in /home/user/loco/loco-orm-conformance/tests/persistence/main.rs:3:
+ //!
+ //! A module still written `mod x {}` has no ports yet; give it a file
+ //! (`tests/persistence/<module>.rs`) when porting its first test.
+[31m-#![allow(non_snake_case, dead_code, unused_must_use, unused_imports, clippy::useless_conversion, clippy::await_holding_lock, clippy::type_complexity)]
+[m[32m+#![allow(
+[m[32m+    non_snake_case,
+[m[32m+    dead_code,
+[m[32m+    unused_must_use,
+[m[32m+    unused_imports,
+[m[32m+    clippy::useless_conversion,
+[m[32m+    clippy::await_holding_lock,
+[m[32m+    clippy::type_complexity
+[m[32m+)]
+[m 
+ mod dy;
+ mod ea;
+Diff in /home/user/loco/loco-orm-conformance/tests/querying/main.rs:3:
+ //!
+ //! A module still written `mod x {}` has no ports yet; give it a file
+ //! (`tests/querying/<module>.rs`) when porting its first test.
+[31m-#![allow(non_snake_case, dead_code, unused_must_use, unused_imports, clippy::useless_conversion, clippy::await_holding_lock, clippy::type_complexity)]
+[m[32m+#![allow(
+[m[32m+    non_snake_case,
+[m[32m+    dead_code,
+[m[32m+    unused_must_use,
+[m[32m+    unused_imports,
+[m[32m+    clippy::useless_conversion,
+[m[32m+    clippy::await_holding_lock,
+[m[32m+    clippy::type_complexity
+[m[32m+)]
+[m 
+ mod hb;
+ mod rr;
+Diff in /home/user/loco/loco-orm-conformance/tests/querying/relation__load_async.rs:578:
+     db.on_statement(move |event| {
+         if event.operation() == loco_orm::Operation::Select
+             && event.sql().contains("FROM \"posts\"")
+[31m-            && let Ok(mut list) = sink.lock() {
+[m[31m-                list.push((
+[m[31m-                    event.is_async(),
+[m[31m-                    std::thread::current().id(),
+[m[31m-                    event.lock_wait(),
+[m[31m-                ));
+[m[31m-            }
+[m[32m+            && let Ok(mut list) = sink.lock()
+[m[32m+        {
+[m[32m+            list.push((
+[m[32m+                event.is_async(),
+[m[32m+                std::thread::current().id(),
+[m[32m+                event.lock_wait(),
+[m[32m+            ));
+[m[32m+        }
+[m     });
+     seen
+ }
+Diff in /home/user/loco/loco-orm-conformance/tests/querying/scoping__relation_scoping.rs:40:
+     fn ser(&self) -> serde_json::Value {
+         let mut v = loco_orm_conformance::ser::record(self.0);
+         if let Some(attrs) = v["attributes"].as_object_mut()
+[31m-            && let Some(name) = attrs.remove("first_name") {
+[m[31m-                attrs.insert("last_name".into(), name);
+[m[31m-            }
+[m[32m+            && let Some(name) = attrs.remove("first_name")
+[m[32m+        {
+[m[32m+            attrs.insert("last_name".into(), name);
+[m[32m+        }
+[m         v
+     }
+ }
+Diff in /home/user/loco/loco-orm-conformance/tests/querying/scoping__relation_scoping.rs:557:
+ mod ds {
+     use loco_orm_conformance::ar::assoc::d1::BySalary;
+     use loco_orm_conformance::ar::assoc::f1::Comment;
+[31m-    use loco_orm_conformance::ar::ds::{
+[m[31m-        DsAuthor, DsPerson, FirstPost, SpecialPostDs,
+[m[31m-    };
+[m[32m+    use loco_orm_conformance::ar::ds::{DsAuthor, DsPerson, FirstPost, SpecialPostDs};
+[m     use loco_orm_conformance::prelude::*;
+ 
+     /// `fixtures :authors, :author_addresses, :developers, :projects, :comments, :posts, :people,
+Diff in /home/user/loco/loco-orm-conformance/tests/serialization/main.rs:1:
+ //! Conformance tests, area `serialization` (D255): one module per batch file, one test per manifest row,
+ //! named exactly after its id. See PORTING.md.
+[31m-#![allow(non_snake_case, dead_code, unused_must_use, unused_imports, clippy::useless_conversion, clippy::await_holding_lock, clippy::type_complexity)]
+[m[32m+#![allow(
+[m[32m+    non_snake_case,
+[m[32m+    dead_code,
+[m[32m+    unused_must_use,
+[m[32m+    unused_imports,
+[m[32m+    clippy::useless_conversion,
+[m[32m+    clippy::await_holding_lock,
+[m[32m+    clippy::type_complexity
+[m[32m+)]
+[m 
+ mod serialization;
+ 
+Diff in /home/user/loco/loco-orm-conformance/tests/transactions/main.rs:3:
+ //!
+ //! A module still written `mod x {}` has no ports yet; give it a file
+ //! (`tests/transactions/<module>.rs`) when porting its first test.
+[31m-#![allow(non_snake_case, dead_code, unused_must_use, unused_imports, clippy::useless_conversion, clippy::await_holding_lock, clippy::type_complexity)]
+[m[32m+#![allow(
+[m[32m+    non_snake_case,
+[m[32m+    dead_code,
+[m[32m+    unused_must_use,
+[m[32m+    unused_imports,
+[m[32m+    clippy::useless_conversion,
+[m[32m+    clippy::await_holding_lock,
+[m[32m+    clippy::type_complexity
+[m[32m+)]
+[m 
+ mod au_gaps;
+ /// `transaction_instrumentation_test.rb`: 21 manifest rows, 0 `port`.
+Diff in /home/user/loco/loco-orm-conformance/tests/validations/main.rs:3:
+ //!
+ //! A module still written `mod x {}` has no ports yet; give it a file
+ //! (`tests/validations/<module>.rs`) when porting its first test.
+[31m-#![allow(non_snake_case, dead_code, unused_must_use, unused_imports, clippy::useless_conversion, clippy::await_holding_lock, clippy::type_complexity)]
+[m[32m+#![allow(
+[m[32m+    non_snake_case,
+[m[32m+    dead_code,
+[m[32m+    unused_must_use,
+[m[32m+    unused_imports,
+[m[32m+    clippy::useless_conversion,
+[m[32m+    clippy::await_holding_lock,
+[m[32m+    clippy::type_complexity
+[m[32m+)]
+[m 
+ mod dy;
+ /// `validations_test.rb`: 21 manifest rows, 12 `port`.
+Diff in /home/user/loco/loco-orm-conformance/tests/vi_attributes/main.rs:1:
+ //! Unit VI (D266): the rows of `attributes_test.rb` that need the attribute API
+ //! (`Attr<T: AttributeType>`, `#[column(initial = f)]`, virtual attributes with a default).
+[31m-#![allow(non_snake_case, dead_code, unused_must_use, unused_imports, clippy::useless_conversion, clippy::await_holding_lock, clippy::type_complexity)]
+[m[32m+#![allow(
+[m[32m+    non_snake_case,
+[m[32m+    dead_code,
+[m[32m+    unused_must_use,
+[m[32m+    unused_imports,
+[m[32m+    clippy::useless_conversion,
+[m[32m+    clippy::await_holding_lock,
+[m[32m+    clippy::type_complexity
+[m[32m+)]
+[m 
+ mod attributes;
+ 
+Diff in /home/user/loco/loco-orm-conformance/tests/vi_precision/main.rs:2:
+ //! need a per-column precision on the model field (`#[column(precision = n)]`) and the
+ //! builder's range check. `create_table` + `add_column` is migration steps on a scratch
+ //! database (`Mig`); the model reads and writes that table through `m.db()`.
+[31m-#![allow(non_snake_case, dead_code, unused_must_use, unused_imports, clippy::useless_conversion, clippy::await_holding_lock, clippy::type_complexity)]
+[m[32m+#![allow(
+[m[32m+    non_snake_case,
+[m[32m+    dead_code,
+[m[32m+    unused_must_use,
+[m[32m+    unused_imports,
+[m[32m+    clippy::useless_conversion,
+[m[32m+    clippy::await_holding_lock,
+[m[32m+    clippy::type_complexity
+[m[32m+)]
+[m 
+ mod common;
+ mod date_time_precision;

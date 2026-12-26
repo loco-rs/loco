@@ -1,11 +1,16 @@
-// this is because not using with-db renders some of the structs below unused
-// TODO: should be more properly aligned with extracting out the db-related gen
-// code and then feature toggling it
+//! The generators behind `cargo loco generate`. They write source files, so only a
+//! development build of an app has them: a release build compiles none of this crate,
+//! unless `release` is on, as in the `loco` command.
+#![cfg(any(debug_assertions, feature = "release"))]
+// Without `with-db` some of the items below are unused.
 #![allow(dead_code)]
 mod rrgen;
-pub use rrgen::{GenResult, RRgen};
+pub use rrgen::{set_stdout_to_stderr, GenResult, RRgen};
 use serde_json::{json, Value};
+#[cfg(feature = "with-db")]
+mod authentication;
 mod controller;
+mod files;
 use colored::Colorize;
 use std::fmt::Write;
 use std::{
@@ -13,20 +18,34 @@ use std::{
     path::{Path, PathBuf},
 };
 
+#[cfg(feature = "app-update")]
+pub mod app_update;
+#[cfg(feature = "with-db")]
+mod attachments;
 pub mod column;
+pub mod destroy;
+#[cfg(feature = "with-db")]
+mod fixture;
 #[cfg(feature = "with-db")]
 mod infer;
+mod inflect;
+mod job;
+mod mailer;
 #[cfg(feature = "with-db")]
 mod migration;
 #[cfg(feature = "with-db")]
 mod model;
+mod names;
 mod notifier;
 mod oauth;
 #[cfg(feature = "with-db")]
 mod scaffold;
+#[cfg(feature = "with-db")]
+pub mod schema;
 pub mod template;
 #[cfg(test)]
 mod testutil;
+mod wiring;
 
 #[derive(Debug)]
 pub struct GenerateResults {
@@ -67,8 +86,8 @@ pub enum DeploymentKind {
         port: i32,
     },
     Lambda {
-        /// Whether the app uses a database. Controls the `Migrator` import and
-        /// the `create_app` generic in the generated Lambda entrypoint.
+        /// Whether the app uses a database. Controls whether the generated Lambda
+        /// entrypoint boots with the app's migrations.
         db: bool,
         /// Runtime asset directories to bundle into the Lambda zip, alongside
         /// the always-included `config/`. Detected from the app's config so
@@ -112,14 +131,12 @@ pub enum Component {
         /// Model and params fields, eg. title:string hits:int
         fields: Vec<(String, String)>,
 
-        /// Whether to also emit the React-SPA frontend (hooks + pages + routes
-        /// injection). Set when the app has a clientside `frontend/`; when
-        /// `false` only the typed backend (DTO + controller) is emitted.
+        /// Whether to also write React pages over the JSON API: set when the
+        /// app has a client-side `frontend/`.
         frontend: bool,
 
-        /// Whether the generated handlers take an `auth::JWT` extractor.
-        /// Scaffolds are authenticated by default (secure by default); the CLI
-        /// sets this to `false` for `--no-auth`, which emits public routes.
+        /// Whether the routes need a signed-in user. The CLI sets this to
+        /// `false` for `--no-auth`.
         auth: bool,
     },
     Controller {
@@ -129,9 +146,8 @@ pub enum Component {
         /// Action names
         actions: Vec<String>,
 
-        /// Whether the generated handlers take an `auth::JWT` extractor.
-        /// Unlike the scaffold, a bare controller is public by default — it has
-        /// no model or DTO to protect — and the CLI sets this via `--auth`.
+        /// Whether the routes need a signed-in user, in an app that has
+        /// authentication. The CLI sets this to `false` for `--no-auth`.
         auth: bool,
     },
     Task {
@@ -139,13 +155,19 @@ pub enum Component {
         name: String,
     },
     Scheduler {},
-    Worker {
+    /// The tables and route of file attachments.
+    #[cfg(feature = "with-db")]
+    Attachments {},
+    /// A background job: `src/jobs/<name>_job.rs`, registered in `Hooks::jobs`.
+    Job {
         /// Name of the thing to generate
         name: String,
     },
     Mailer {
         /// Name of the thing to generate
         name: String,
+        /// The mails it sends: a method and two templates each
+        actions: Vec<String>,
     },
     /// A notification type delivered to Slack, webhooks and email.
     Notifier {
@@ -159,6 +181,10 @@ pub enum Component {
     Deployment {
         kind: DeploymentKind,
     },
+    /// Sign-in with an email address and a password: users, sessions and the
+    /// password reset.
+    #[cfg(feature = "with-db")]
+    Authentication {},
     /// OAuth sign-in for one provider (`github`, `google`, or a generic one).
     OAuth {
         /// The provider's name; also its key under `auth.oauth.providers`.
@@ -178,6 +204,21 @@ pub struct AppInfo {
     pub working_dir: PathBuf,
 }
 
+/// The host name of `server.host`, the app's public URL: no scheme, port or
+/// path. An IPv6 address keeps its brackets, as nginx writes it.
+fn host_name(url: &str) -> &str {
+    let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let host = authority
+        .rsplit_once('@')
+        .map_or(authority, |(_, host)| host);
+    if host.starts_with('[') {
+        host.find(']').map_or(host, |end| &host[..=end])
+    } else {
+        host.split_once(':').map_or(host, |(name, _)| name)
+    }
+}
+
 #[must_use]
 pub fn new_generator() -> RRgen {
     RRgen::default()
@@ -187,22 +228,25 @@ pub fn new_generator() -> RRgen {
 ///
 /// # Errors
 ///
-/// This function will return an error if it fails
+/// When it fails, the app is as it was: a generator writes all of its files or
+/// none.
 pub fn generate(rrgen: &RRgen, component: Component, appinfo: &AppInfo) -> Result<GenerateResults> {
-    /*
-    (1)
-    XXX: remove hooks generic from child generator, materialize it here and pass it
-         means each generator accepts a [component, config, context] tuple
-         this will allow us to test without an app instance
-    (2) proceed to test individual generators
-     */
+    files::transaction(|| generate_component(rrgen, component, appinfo))
+}
+
+fn generate_component(
+    rrgen: &RRgen,
+    component: Component,
+    appinfo: &AppInfo,
+) -> Result<GenerateResults> {
+    names::check(rrgen, &component, appinfo)?;
     let get_result = match component {
         #[cfg(feature = "with-db")]
         Component::Model {
             name,
             with_tz,
             fields,
-        } => model::generate(rrgen, &name, with_tz, &fields, appinfo)?,
+        } => model::generate(rrgen, &inflect::spelled(&name), with_tz, &fields, appinfo)?,
         #[cfg(feature = "with-db")]
         Component::Scaffold {
             name,
@@ -210,7 +254,15 @@ pub fn generate(rrgen: &RRgen, component: Component, appinfo: &AppInfo) -> Resul
             fields,
             frontend,
             auth,
-        } => scaffold::generate(rrgen, &name, with_tz, &fields, frontend, auth, appinfo)?,
+        } => scaffold::generate(
+            rrgen,
+            &inflect::spelled(&name),
+            with_tz,
+            &fields,
+            frontend,
+            auth,
+            appinfo,
+        )?,
         #[cfg(feature = "with-db")]
         Component::Migration {
             name,
@@ -226,19 +278,19 @@ pub fn generate(rrgen: &RRgen, component: Component, appinfo: &AppInfo) -> Resul
             let vars = json!({"name": name, "pkg_name": appinfo.app_name});
             render_template(rrgen, Path::new("task"), &vars)?
         }
+        #[cfg(feature = "with-db")]
+        Component::Attachments {} => attachments::generate(rrgen, appinfo)?,
         Component::Scheduler {} => {
             let vars = json!({"pkg_name": appinfo.app_name});
             render_template(rrgen, Path::new("scheduler"), &vars)?
         }
-        Component::Worker { name } => {
-            let vars = json!({"name": name, "pkg_name": appinfo.app_name});
-            render_template(rrgen, Path::new("worker"), &vars)?
-        }
-        Component::Mailer { name } => {
-            let vars = json!({ "name": name });
-            render_template(rrgen, Path::new("mailer"), &vars)?
+        Component::Job { name } => job::generate(rrgen, &name, appinfo)?,
+        Component::Mailer { name, actions } => {
+            mailer::generate(rrgen, &appinfo.working_dir, &name, &actions)?
         }
         Component::Notifier { name } => notifier::generate(rrgen, &name, appinfo)?,
+        #[cfg(feature = "with-db")]
+        Component::Authentication {} => authentication::generate(rrgen, appinfo)?,
         Component::OAuth { provider } => oauth::generate(rrgen, &provider, appinfo)?,
         Component::Deployment { kind } => match kind {
             DeploymentKind::Docker {
@@ -253,10 +305,9 @@ pub fn generate(rrgen: &RRgen, component: Component, appinfo: &AppInfo) -> Resul
                 render_template(rrgen, Path::new("deployment/docker"), &vars)?
             }
             DeploymentKind::Nginx { host, port } => {
-                let host = host.replace("http://", "").replace("https://", "");
                 let vars = json!({
                     "pkg_name": appinfo.app_name,
-                    "domain": host,
+                    "domain": host_name(&host),
                     "port": port
                 });
                 render_template(rrgen, Path::new("deployment/nginx"), &vars)?
@@ -288,76 +339,143 @@ pub fn generate(rrgen: &RRgen, component: Component, appinfo: &AppInfo) -> Resul
     Ok(get_result)
 }
 
-/// Path of the migrator that decides which migrations actually run.
-#[cfg(feature = "with-db")]
-const MIGRATOR: &str = "migration/src/lib.rs";
+/// Whether the app at `root` renders its pages with Inertia: its frontend
+/// depends on an `@inertiajs` package.
+#[must_use]
+pub fn is_inertia(root: &Path) -> bool {
+    files::read_to_string(&root.join("frontend/package.json"))
+        .is_ok_and(|package| package.contains("\"@inertiajs/"))
+}
 
-/// Anchor the generator injects the registration line above.
-#[cfg(feature = "with-db")]
-const MIGRATOR_ANCHOR: &str = "inject-above";
+/// Whether the app has what [`Component::Authentication`] writes: every route
+/// is behind a sign-in there, so a generated handler does not ask for one.
+pub(crate) fn has_authentication(rrgen: &RRgen) -> bool {
+    let model = |name: &str, table: &str| {
+        rrgen.exists(&format!("src/models/{name}.rs"))
+            || rrgen.exists(&format!("src/models/{table}.rs"))
+    };
+    model("session", "sessions") && model("user", "users")
+}
 
-/// Fails if a migration exists on disk but is not registered in the migrator.
+/// The migration list: the `migrations!(..)` macro call that names every
+/// migration module and so decides which ones actually run.
+#[cfg(feature = "with-db")]
+const MIGRATIONS_LIST: &str = "src/migrations/mod.rs";
+
+/// Fails if a migration exists on disk but is not listed in [`MIGRATIONS_LIST`].
 ///
-/// A migration is registered by two injections into [`MIGRATOR`]: a `mod`
-/// declaration and a `Box::new(..)` entry in `migrations()`. rrgen 0.6 fails
-/// when either injection cannot find its anchor, which covers the migration
-/// being generated right now.
+/// A migration is registered by one injection: its module name goes into the
+/// `migrations!(..)` list, which also declares the `mod`. The generation that
+/// is happening right now cannot get this wrong: without that list it is an
+/// error.
 ///
 /// This covers what that cannot: a registration that went missing on an earlier
-/// run or by hand. The migrator is ordinary source, and an entry deleted from it
-/// leaves no trace — the migration still compiles, so nothing complains; it
-/// never runs, so the table is never created; `db entities` then correctly finds
-/// no table and writes an empty entity; and the failure finally surfaces as a
-/// 500 on the first insert. Checking the whole directory on every generation is
-/// the cheapest place to notice.
+/// run or by hand. The list is ordinary source, and an entry deleted from it
+/// leaves no trace. The file is no longer a module, so it is not even compiled;
+/// the migration never runs, the table is never created, and the failure finally
+/// surfaces as an error on the first query. Checking the whole directory on
+/// every generation is the cheapest place to notice.
 #[cfg(feature = "with-db")]
 fn verify_migrations_registered(working_dir: &Path) -> Result<()> {
-    let migrator_path = working_dir.join(MIGRATOR);
-    // No migrator: an app generated without a database. Nothing to check.
-    let Ok(migrator) = fs::read_to_string(&migrator_path) else {
+    let list_path = working_dir.join(MIGRATIONS_LIST);
+    // No migrations list: an app generated without a database. Nothing to check.
+    let Ok(list) = files::read_to_string(&list_path) else {
         return Ok(());
     };
 
-    let Ok(entries) = fs::read_dir(migrator_path.parent().unwrap_or(working_dir)) else {
-        return Ok(());
-    };
-
-    let mut unregistered = entries
-        .filter_map(std::result::Result::ok)
-        .filter_map(|entry| {
-            let path = entry.path();
-            let stem = path.file_stem()?.to_str()?;
-            // Migration modules are `m<date>_<time>_<name>`; `lib.rs` and any
+    let folder = list_path.parent().unwrap_or(working_dir);
+    let unregistered = files::names_in(folder)
+        .into_iter()
+        .filter_map(|name| {
+            let stem = name.strip_suffix(".rs")?;
+            // Migration modules are `m<date>_<time>_<name>`; `mod.rs` and any
             // helper module are not.
-            let is_migration = path.extension().is_some_and(|ext| ext == "rs")
-                && stem.starts_with('m')
-                && stem[1..].starts_with(|c: char| c.is_ascii_digit());
-            is_migration.then(|| stem.to_string())
+            stem.strip_prefix('m')?
+                .starts_with(|c: char| c.is_ascii_digit())
+                .then(|| stem.to_string())
         })
-        .filter(|module| {
-            !migrator.contains(&format!("mod {module};"))
-                || !migrator.contains(&format!("Box::new({module}::Migration)"))
-        })
+        .filter(|module| !is_listed(&list, module))
         .collect::<Vec<_>>();
 
     if unregistered.is_empty() {
         return Ok(());
     }
 
-    unregistered.sort();
-    let list = unregistered
+    let names = unregistered
         .iter()
-        .map(|module| format!("  {module}"))
+        .map(|module| format!("  {module},"))
         .collect::<Vec<_>>()
         .join("\n");
 
     Err(Error::Message(format!(
-        "these migrations exist but are not registered in {MIGRATOR}, so they will never \
-         run:\n{list}\n\nEach one needs both lines:\n  mod <migration>;\n  \
-         Box::new(<migration>::Migration),\n\nThe generator injects the second above the \
-         `{MIGRATOR_ANCHOR}` comment in `migrations()`. If that comment is gone, add it back \
-         — without it the injection silently does nothing and the table is never created."
+        "these migrations exist but are not listed in {MIGRATIONS_LIST}, so they will never \
+         run:\n{names}\n\nAdd each name to the `migrations!` list and run this again. Nothing was \
+         generated."
     )))
+}
+
+/// Whether `module` appears in the list as a whole identifier, not inside a
+/// longer name and not in a comment.
+#[cfg(feature = "with-db")]
+fn is_listed(list: &str, module: &str) -> bool {
+    list.lines().any(|line| {
+        let code = line.split("//").next().unwrap_or_default();
+        code.split(|c: char| !(c.is_alphanumeric() || c == '_'))
+            .any(|word| word == module)
+    })
+}
+
+/// Whether the app's queue runs jobs in a separate process
+/// (`workers.mode: BackgroundQueue`, which is also what an app with no
+/// `workers` block gets). `BackgroundAsync` and `ForegroundBlocking` run them
+/// inside the server, so `start --worker` would be no use there. A config
+/// that cannot be read, or a mode that is not one of the two in-process
+/// names (a templated value, say), counts as needing one.
+fn needs_worker_process(dir: &Path) -> bool {
+    let Ok(yaml) = files::read_to_string(&dir.join("config/development.yaml")) else {
+        return true;
+    };
+    worker_mode_needs_process(&yaml)
+}
+
+fn worker_mode_needs_process(yaml: &str) -> bool {
+    let mode = serde_yaml::from_str::<serde_yaml::Value>(yaml)
+        .ok()
+        .and_then(|doc| doc.get("workers")?.get("mode")?.as_str().map(str::to_owned));
+    !matches!(
+        mode.as_deref().map(str::trim),
+        Some("BackgroundAsync" | "ForegroundBlocking")
+    )
+}
+
+#[cfg(test)]
+mod worker_mode_tests {
+    use super::worker_mode_needs_process as needs;
+
+    #[test]
+    fn reads_the_workers_block_not_any_mode_line() {
+        assert!(needs("workers:\n  mode: BackgroundQueue\n"));
+        assert!(!needs("workers:\n  mode: BackgroundAsync\n"));
+        assert!(!needs("workers:\n  mode: ForegroundBlocking\n"));
+        // No `workers` block: the framework default is a queue.
+        assert!(needs("server:\n  port: 5150\n"));
+        // A `mode:` key elsewhere is not the worker mode.
+        assert!(needs(
+            "logger:\n  mode: BackgroundAsync\nworkers:\n  mode: BackgroundQueue\n"
+        ));
+        assert!(!needs(
+            "logger:\n  mode: BackgroundQueue\nworkers:\n  mode: BackgroundAsync\n"
+        ));
+        // A commented line is not a setting.
+        assert!(needs(
+            "workers:\n  # mode: BackgroundAsync\n  mode: BackgroundQueue\n"
+        ));
+        // A value that is not a plain name is not known to run in-process.
+        assert!(needs(
+            "workers:\n  mode: <%= get_env(name=\"MODE\", default=\"BackgroundAsync\") %>\n"
+        ));
+        assert!(needs("not: [valid"));
+    }
 }
 
 fn render_template(rrgen: &RRgen, template: &Path, vars: &Value) -> Result<GenerateResults> {

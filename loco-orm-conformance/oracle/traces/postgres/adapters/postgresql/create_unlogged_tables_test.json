@@ -1,0 +1,262 @@
+{
+  "file": "test/cases/adapters/postgresql/create_unlogged_tables_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/create_unlogged_tables_test.rb::UnloggedTablesTest#test_gracefully_handles_temporary_tables",
+      "class": "UnloggedTablesTest",
+      "name": "test_gracefully_handles_temporary_tables",
+      "line": 65,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 73,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "t",
+          "value": "t",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TEMPORARY TABLE \"things\" (\"id\" bigserial primary key)",
+              "name": null
+            },
+            {
+              "sql": "SELECT relpersistence FROM pg_class WHERE relname = 'things'",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/create_unlogged_tables_test.rb::UnloggedTablesTest#test_logged_by_default",
+      "class": "UnloggedTablesTest",
+      "name": "test_logged_by_default",
+      "line": 31,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "p",
+          "value": "p",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE \"things\" (\"id\" bigserial primary key)",
+              "name": null
+            },
+            {
+              "sql": "SELECT relpersistence FROM pg_class WHERE relname = 'things'",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/create_unlogged_tables_test.rb::UnloggedTablesTest#test_not_changed_in_change_table",
+      "class": "UnloggedTablesTest",
+      "name": "test_not_changed_in_change_table",
+      "line": 53,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "p",
+          "value": "p",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE \"things\" (\"id\" bigserial primary key)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"things\" ADD \"name\" character varying",
+              "name": null
+            },
+            {
+              "sql": "SELECT relpersistence FROM pg_class WHERE relname = 'things'",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/create_unlogged_tables_test.rb::UnloggedTablesTest#test_not_included_in_schema_dump",
+      "class": "UnloggedTablesTest",
+      "name": "test_not_included_in_schema_dump",
+      "line": 45,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "refute_match",
+          "expected": {
+            "__regexp": "unlogged"
+          },
+          "value": "# This file is auto-generated from the current state of the database. Instead\n# of editing this file, please use the migrations feature of Active Record to\n# incrementally modify your database, and then regenerate this schema definition.\n#\n# This file is the source Rails uses to define your schema when running `bin/rails\n# db:schema:load`. When creating a new database, `bin/rails db:schema:load` tends to\n# be faster and is potentially less error prone than running all of your\n# migrations from scratch. Old migrations may fail to apply correctly if those\n# migrations use external dependencies or application code.\n#\n# It's strongly recommended that you check this file into your version control system.\n\nActiveRecord::Schema[8.1].define(version: 0) do\n  # These are extensions that must be enabled in order to support this database\n  enable_extension \"pg_catalog.plpgsql\"\n  enable_extension \"pgcrypto\"\n  enable_extension \"uuid-ossp\"\n\n  create_table \"things\", force: :cascade do |t|\n  end\nend\n",
+          "inner": [
+            {
+              "kind": "refute_operator",
+              "value": {
+                "__regexp": "unlogged",
+                "options": 1
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": null
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"things\" (\"id\" bigserial primary key)",
+              "name": null
+            },
+            {
+              "sql": "SELECT \"schema_migrations\".\"version\" FROM \"schema_migrations\" ORDER BY \"schema_migrations\".\"version\" ASC",
+              "name": "ActiveRecord::SchemaMigration Load"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO public",
+              "name": "SQL"
+            },
+            {
+              "sql": "SET search_path TO \"$user\", public",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 20
+    },
+    {
+      "id": "test/cases/adapters/postgresql/create_unlogged_tables_test.rb::UnloggedTablesTest#test_unlogged_in_test_environment_when_unlogged_setting_enabled",
+      "class": "UnloggedTablesTest",
+      "name": "test_unlogged_in_test_environment_when_unlogged_setting_enabled",
+      "line": 37,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "u",
+          "value": "u",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"things\" (\"id\" bigserial primary key)",
+              "name": null
+            },
+            {
+              "sql": "SELECT relpersistence FROM pg_class WHERE relname = 'things'",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

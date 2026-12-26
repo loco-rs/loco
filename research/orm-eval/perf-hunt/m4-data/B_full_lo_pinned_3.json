@@ -1,0 +1,16 @@
+{
+  "orm": "loco-orm (typed API)",
+  "backend": "postgres",
+  "unit": "us/op (median of 5 runs); c5 and c7 are per batch (1000 rows / 100 rows)",
+  "c1_nested_includes_3level": 1033.08879,
+  "c2_has_many_through_includes": 606.795275,
+  "c3_polymorphic_includes": 426.60524499999997,
+  "c4_scope_join": 219.491652,
+  "c5_insert_all_1k": 6823.689700000001,
+  "c6_update_all": 131.400669,
+  "c7_delete_all_100": 1305.3922200000002,
+  "c8_count": 506.217009,
+  "c9_exists": 51.1220024,
+  "c10_pluck_100": 101.89507499999999,
+  "c11_find_by_indexed": 59.85970179999999
+}

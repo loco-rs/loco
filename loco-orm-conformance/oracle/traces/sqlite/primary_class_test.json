@@ -1,0 +1,852 @@
+{
+  "file": "test/cases/primary_class_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/primary_class_test.rb::PrimaryClassTest#test_application_record_is_used_if_no_primary_class_is_set",
+      "class": "PrimaryClassTest",
+      "name": "test_application_record_is_used_if_no_primary_class_is_set",
+      "line": 23,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "primary_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "application_record_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "abstract_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/primary_class_test.rb::PrimaryClassTest#test_application_record_shares_a_connection_with_active_record_by_default",
+      "class": "PrimaryClassTest",
+      "name": "test_application_record_shares_a_connection_with_active_record_by_default",
+      "line": 104,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 109,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "primary_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 110,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "application_record_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 111,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/primary_class_test.rb::PrimaryClassTest#test_application_record_shares_a_connection_with_the_primary_abstract_class_if_set",
+      "class": "PrimaryClassTest",
+      "name": "test_application_record_shares_a_connection_with_the_primary_abstract_class_if_set",
+      "line": 119,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 124,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "primary_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 125,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "application_record_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 126,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "abstract_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 127,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/primary_class_test.rb::PrimaryClassTest#test_primary_abstract_class_cannot_be_reset",
+      "class": "PrimaryClassTest",
+      "name": "test_primary_abstract_class_cannot_be_reset",
+      "line": 52,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "The `primary_abstract_class` is already set to PrimaryClassTest::PrimaryAppRecord(abstract). There can only be one `primary_abstract_class` in an application."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/primary_class_test.rb::PrimaryClassTest#test_primary_abstract_class_is_used_over_application_record_if_set",
+      "class": "PrimaryClassTest",
+      "name": "test_primary_abstract_class_is_used_over_application_record_if_set",
+      "line": 62,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 66,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "primary_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "application_record_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 68,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "abstract_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "primary_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 71,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "application_record_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 72,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "abstract_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "primary_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 75,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "application_record_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 76,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "abstract_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/primary_class_test.rb::PrimaryClassTest#test_primary_class_and_primary_abstract_class_behavior",
+      "class": "PrimaryClassTest",
+      "name": "test_primary_class_and_primary_abstract_class_behavior",
+      "line": 34,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "primary_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "application_record_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 39,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "abstract_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 41,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "primary_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "application_record_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "abstract_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "primary_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 46,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "application_record_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 47,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "abstract_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/primary_class_test.rb::PrimaryClassTest#test_setting_primary_abstract_class_explicitly_wins_over_application_record_set_implicitly",
+      "class": "PrimaryClassTest",
+      "name": "test_setting_primary_abstract_class_explicitly_wins_over_application_record_set_implicitly",
+      "line": 82,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 85,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "primary_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 86,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "application_record_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 87,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "abstract_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 91,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "primary_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 92,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "application_record_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 93,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "abstract_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 95,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "primary_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 96,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "application_record_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 97,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "abstract_class?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

@@ -1,0 +1,19 @@
+Running 22 tests in a single process (parallelization threshold is 50)
+Run options: --seed 42758
+
+# Running:
+
+...== 20261214081945 RenameBodyToContentInPosts: reverting =======================
+-- rename_column(:posts, :content, :body)
+   -> 0.0099s
+== 20261214081945 RenameBodyToContentInPosts: reverted (0.0111s) ==============
+
+== 20261214081945 RenameBodyToContentInPosts: migrating =======================
+-- rename_column(:posts, :body, :content)
+   -> 0.0230s
+== 20261214081945 RenameBodyToContentInPosts: migrated (0.0230s) ==============
+
+...................
+
+Finished in 0.385544s, 57.0622 runs/s, 230.8424 assertions/s.
+22 runs, 89 assertions, 0 failures, 0 errors, 0 skips

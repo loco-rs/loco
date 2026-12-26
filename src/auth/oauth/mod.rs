@@ -12,13 +12,13 @@
 //! #[async_trait]
 //! impl OAuthHandler for SignInWithOAuth {
 //!     async fn on_sign_in(ctx: &AppContext, identity: &Identity) -> Result<SignIn> {
-//!         let user = users::Model::upsert_from_identity(&ctx.db, identity).await?;
+//!         let user = User::upsert_from_identity(identity).await?;
 //!         Ok(SignIn::new(user.pid.to_string()))
 //!     }
 //! }
 //!
 //! // in `App::routes`
-//! AppRoutes::with_default_routes().add_route(oauth::routes::<SignInWithOAuth>())
+//! oauth::routes::<SignInWithOAuth>(routes);
 //! ```
 //!
 //! That mounts:
@@ -48,9 +48,8 @@ use std::collections::BTreeMap;
 
 use axum::{
     extract::{OriginalUri, Path, Query, State},
-    http::{header, request::Parts, HeaderMap},
+    http::{header, request::Parts, HeaderMap, Method},
     response::{IntoResponse, Response},
-    routing::get,
 };
 use serde::Deserialize;
 
@@ -66,7 +65,7 @@ use super::{
 use crate::{
     app::AppContext,
     config::{Config, OAuthConfig},
-    controller::{format, Routes},
+    controller::{format, RouteSet},
     Error, Result,
 };
 
@@ -185,6 +184,11 @@ pub struct OAuthFailure {
 
 /// The app side of the sign-in flow.
 #[async_trait::async_trait]
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` does not implement `OAuthHandler`",
+    label = "this type must implement `OAuthHandler`",
+    note = "implement `OAuthHandler` to find or create the user for an identity and return their session id"
+)]
 pub trait OAuthHandler: Send + Sync + 'static {
     /// Find or create the user for `identity` and return their session id.
     ///
@@ -247,14 +251,19 @@ pub trait OAuthHandler: Send + Sync + 'static {
     }
 }
 
-/// The routes for handler `H`, under `/auth`. Add your own with `.add(..)` or
-/// in another controller.
-#[must_use]
-pub fn routes<H: OAuthHandler>() -> Routes {
-    Routes::at("/auth")
-        .add("/sign_out", get(sign_out::<H>).post(sign_out::<H>))
-        .add("/{provider}", get(start).post(start))
-        .add("/{provider}/callback", get(callback::<H>))
+/// Draws the routes for handler `H`, under `/auth`: call it in
+/// `Hooks::routes`, next to your own.
+pub fn routes<H: OAuthHandler>(routes: &mut RouteSet) {
+    let both = [Method::GET, Method::POST];
+    routes
+        .on(both.clone(), "/auth/sign_out", sign_out::<H>)
+        .name("oauth_sign_out");
+    routes
+        .on(both, "/auth/{provider}", start)
+        .name("oauth_start");
+    routes
+        .get("/auth/{provider}/callback", callback::<H>)
+        .name("oauth_callback");
 }
 
 fn oauth_config(ctx: &AppContext) -> Option<&OAuthConfig> {
@@ -272,15 +281,7 @@ fn resolve(ctx: &AppContext, name: &str) -> Result<Provider> {
 fn base_url(ctx: &AppContext) -> String {
     oauth_config(ctx)
         .and_then(|c| c.base_url.clone())
-        .unwrap_or_else(|| {
-            let server = &ctx.config.server;
-            // An https host is assumed to sit behind a proxy on 443.
-            if server.host.starts_with("https://") {
-                server.host.clone()
-            } else {
-                server.full_url()
-            }
-        })
+        .unwrap_or_else(|| ctx.config.server.full_url())
         .trim_end_matches('/')
         .to_string()
 }

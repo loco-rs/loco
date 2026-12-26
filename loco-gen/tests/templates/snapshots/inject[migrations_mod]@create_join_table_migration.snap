@@ -1,0 +1,9 @@
+---
+source: loco-gen/tests/templates/migration.rs
+expression: "fs::read_to_string(migration_path.join(\"mod.rs\")).expect(\"Failed to read mod.rs\")"
+---
+loco_rs::orm::migrations!(crate = loco_rs::orm;
+    m[TIME]_users,
+    m[TIME]_create_join_table_users_and_groups,
+    // inject-above (do not remove this comment)
+);

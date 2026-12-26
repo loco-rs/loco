@@ -3,13 +3,16 @@
 //! sending emails with options like sender, recipient, subject, and content.
 
 use lettre::{
-    message::{header, MultiPart},
+    message::{header, MultiPart, SinglePart},
     transport::smtp::{authentication::Credentials, extension::ClientId},
     AsyncTransport, Message, Tokio1Executor, Transport,
 };
 use tracing::error;
 
 use super::{Email, MultiEmail, Result, DEFAULT_FROM_SENDER};
+use tracing::Instrument as _;
+
+use crate::instrumentation;
 use crate::{config, errors::Error};
 
 /// An enumeration representing the possible transport methods for sending
@@ -20,6 +23,8 @@ pub enum EmailTransport {
     Smtp(lettre::AsyncSmtpTransport<lettre::Tokio1Executor>),
     /// Test/stub transport for testing purposes.
     Test(lettre::transport::stub::StubTransport),
+    /// No transport is configured: sending fails.
+    Unconfigured,
 }
 
 /// A structure representing the email sender, encapsulating the chosen
@@ -29,11 +34,21 @@ pub struct EmailSender {
     pub transport: EmailTransport,
 }
 
-#[cfg(feature = "testing-core")]
+/// The mails sent so far under the test transport, as Rails'
+/// `ActionMailer::Base.deliveries`. Read it in a test with
+/// `ctx.mailer.deliveries()`; any other transport reports none.
 #[derive(Default, Debug)]
 pub struct Deliveries {
+    /// How many mails were sent.
     pub count: usize,
+    /// Each mail as sent, in order: the raw message, headers included.
     pub messages: Vec<String>,
+}
+
+/// How long sending a mail of `bytes` may take. The transport limits only the
+/// connecting, so a server that stops answering would hold the job forever.
+const fn time_to_send(bytes: usize) -> std::time::Duration {
+    std::time::Duration::from_secs(60 + bytes as u64 / 100_000)
 }
 
 impl EmailSender {
@@ -85,6 +100,21 @@ impl EmailSender {
         })
     }
 
+    /// A sender with no transport, what an app without a `mailer:` config
+    /// block has. Every send fails.
+    #[must_use]
+    pub const fn unconfigured() -> Self {
+        Self {
+            transport: EmailTransport::Unconfigured,
+        }
+    }
+
+    /// Whether a transport is set up.
+    #[must_use]
+    pub const fn is_configured(&self) -> bool {
+        !matches!(self.transport, EmailTransport::Unconfigured)
+    }
+
     #[must_use]
     pub fn stub() -> Self {
         Self {
@@ -92,7 +122,15 @@ impl EmailSender {
         }
     }
 
-    #[cfg(feature = "testing-core")]
+    /// How many mails the test transport has taken; none for any other.
+    #[cfg(feature = "console")]
+    pub(crate) fn taken(&self) -> usize {
+        match &self.transport {
+            EmailTransport::Test(stub) => stub.messages().len(),
+            _ => 0,
+        }
+    }
+
     #[must_use]
     pub fn deliveries(&self) -> Deliveries {
         if let EmailTransport::Test(stub) = &self.transport {
@@ -116,6 +154,15 @@ impl EmailSender {
     /// When email doesn't send successfully or has an error to build the
     /// message
     pub async fn mail(&self, email: &Email) -> Result<()> {
+        let started = std::time::Instant::now();
+        self.deliver(email)
+            .instrument(tracing::info_span!(target: "loco_rs::span", "deliver.mailer", otel.kind = "client"))
+            .await?;
+        instrumentation::mail_delivered(&email.subject, started);
+        Ok(())
+    }
+
+    async fn deliver(&self, email: &Email) -> Result<()> {
         let content = MultiPart::alternative_plain_html(email.text.clone(), email.html.clone());
         let mut builder = Message::builder()
             .from(
@@ -170,7 +217,22 @@ impl EmailSender {
     /// When email doesn't send successfully or has an error to build the
     /// message
     pub async fn mail_multi(&self, email: &MultiEmail) -> Result<()> {
-        let content = MultiPart::alternative_plain_html(email.text.clone(), email.html.clone());
+        let started = std::time::Instant::now();
+        self.deliver_multi(email)
+            .instrument(tracing::info_span!(target: "loco_rs::span", "deliver.mailer", otel.kind = "client"))
+            .await?;
+        instrumentation::mail_delivered(&email.subject, started);
+        Ok(())
+    }
+
+    async fn deliver_multi(&self, email: &MultiEmail) -> Result<()> {
+        let content = match (email.text.is_empty(), email.html.is_empty()) {
+            (false, false) | (true, true) => {
+                MultiPart::alternative_plain_html(email.text.clone(), email.html.clone())
+            }
+            (false, true) => MultiPart::mixed().singlepart(SinglePart::plain(email.text.clone())),
+            (true, false) => MultiPart::mixed().singlepart(SinglePart::html(email.html.clone())),
+        };
         let mut builder = Message::builder().from(
             email
                 .from
@@ -207,13 +269,20 @@ impl EmailSender {
             }
         }
 
-        let msg = builder
+        let mut msg = builder
             .subject(email.subject.clone())
             .multipart(content)
             .map_err(|error| {
                 error!(err.msg = %error, err.detail = ?error, "email_building_error");
                 error
             })?;
+
+        for (name, value) in &email.extra_headers {
+            let name = header::HeaderName::new_from_ascii(name.clone())
+                .map_err(|e| Error::Message(format!("invalid header name `{name}`: {e}")))?;
+            msg.headers_mut()
+                .insert_raw(header::HeaderValue::new(name, value.clone()));
+        }
 
         self.send(msg).await
     }
@@ -222,11 +291,28 @@ impl EmailSender {
     async fn send(&self, msg: lettre::Message) -> Result<()> {
         match &self.transport {
             EmailTransport::Smtp(xp) => {
-                xp.send(msg).await?;
+                let raw = msg.formatted();
+                let limit = time_to_send(raw.len());
+                tokio::time::timeout(limit, xp.send_raw(msg.envelope(), &raw))
+                    .await
+                    .map_err(|_| {
+                        Error::Message(format!(
+                            "sending email error: the mail server did not take the mail within {} \
+                             seconds",
+                            limit.as_secs()
+                        ))
+                    })??;
             }
             EmailTransport::Test(xp) => {
                 xp.send(&msg)
                     .map_err(|e| Error::Message(format!("sending email error: {e}")))?;
+            }
+            EmailTransport::Unconfigured => {
+                return Err(Error::Message(
+                    "attempting to send email but no email sender configured: set `mailer.smtp` \
+                     with `enable: true` in config/<env>.yaml, or `mailer.stub: true` in a test"
+                        .to_string(),
+                ));
             }
         }
         Ok(())
@@ -271,6 +357,44 @@ mod tests {
             cfg(Some(MailerTls::Implicit), true).tls_mode(),
             MailerTls::Implicit
         );
+    }
+
+    #[tokio::test]
+    async fn a_mail_server_that_never_answers_is_an_error() {
+        let server = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("a listener");
+        let sender = EmailSender::smtp(&config::SmtpMailer {
+            enable: true,
+            host: "127.0.0.1".to_string(),
+            port: server.local_addr().expect("its address").port(),
+            secure: false,
+            tls: None,
+            auth: None,
+            hello_name: None,
+        })
+        .expect("a sender");
+        let sending = tokio::spawn(async move {
+            sender
+                .mail(&Email {
+                    from: Some("a@example.com".to_string()),
+                    to: "b@example.com".to_string(),
+                    subject: "Hi".to_string(),
+                    text: "Hi".to_string(),
+                    ..Default::default()
+                })
+                .await
+        });
+        // Connected, and then silence.
+        let _connection = server.accept().await.expect("the sender connects");
+        tokio::time::pause();
+
+        let sent = tokio::time::timeout(std::time::Duration::from_secs(3600), sending)
+            .await
+            .expect("the sender gives up")
+            .expect("no panic");
+        let error = sent.expect_err("the mail was not taken").to_string();
+        assert!(error.contains("within 60 seconds"), "{error}");
     }
 
     #[tokio::test]

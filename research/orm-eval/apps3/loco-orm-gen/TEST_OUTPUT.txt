@@ -1,0 +1,83 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.42s
+     Running unittests src/lib.rs (target/debug/deps/blog-b2026967c9d83218)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/main.rs (target/debug/deps/blog_cli-d8204b6130438a89)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/mod.rs (target/debug/deps/mod-dcc0520362406e82)
+
+running 52 tests
+test models::posts::comment_counter_cache_follows_create_and_destroy ... ok
+test models::posts::destroying_a_post_destroys_its_comments ... ok
+test models::posts::feed_loads_authors_and_tags_and_paginates ... ok
+test models::posts::create_with_tags_rolls_back_everything_on_failure ... ok
+test models::posts::migration_renames_body_to_content_and_is_reversible ... ok
+test models::posts::post_requires_title_content_and_limits_title_length ... ok
+test models::posts::post_slug_is_generated_from_title_and_must_be_unique ... ok
+test models::posts::published_scope_excludes_drafts_and_future_posts ... ok
+test models::posts::recent_scope_orders_newest_first ... ok
+test models::posts::tags_attach_to_posts_and_tagged_scope_finds_them ... ok
+test models::posts::user_rejects_bad_or_duplicate_email ... ok
+test models::users::can_authenticate_by_api_key_and_claims_key ... ok
+test models::users::can_create_with_password ... ok
+test models::users::can_find_by_email ... ok
+test models::users::can_find_by_pid ... ok
+test models::users::can_reset_password ... ok
+test models::users::can_set_forgot_password_sent ... ok
+test models::users::can_verification_token ... ok
+test models::users::can_verified ... ok
+test models::users::handle_create_with_password_with_duplicate ... ok
+test models::users::magic_link ... ok
+test models::users::test_can_validate_model ... ok
+test models::users::unique_email_is_validated_by_the_model ... ok
+test requests::auth::can_auth_with_magic_link ... ok
+test requests::auth::can_get_current_user ... ok
+test requests::auth::can_login_with_verify_invalid_password ... ok
+test requests::auth::can_login_with_verify_valid_password ... ok
+test requests::auth::can_login_without_verify ... ok
+test requests::auth::can_register ... ok
+test requests::auth::can_reject_invalid_magic_link_token ... ok
+test requests::auth::can_resend_verification_email ... ok
+test requests::auth::can_reject_invalid_email ... ok
+test requests::auth::can_reset_password ... ok
+test requests::auth::cannot_reset_password_with_an_expired_token ... ok
+test requests::auth::login_with_un_existing_email ... ok
+test requests::auth::invalid_verification_token ... ok
+test requests::auth::cannot_resend_email_if_already_verified ... ok
+test requests::posts::comment_create_bumps_comments_count ... ok
+test requests::posts::comment_create_on_missing_post_is_404 ... ok
+test requests::posts::create_invalid_is_422_and_persists_nothing ... ok
+test requests::posts::create_makes_post_with_slug_and_tags ... ok
+test requests::posts::delete_removes_post_and_comments ... ok
+test requests::posts::index_filters_by_tag ... ok
+test requests::posts::index_lists_published_newest_first_with_author_tags_and_comment_count ... ok
+test requests::posts::index_paginates ... ok
+test requests::posts::show_missing_is_404 ... ok
+test requests::posts::show_returns_post_with_comments ... ok
+test requests::posts::update_changes_title_and_content ... ok
+test tasks::user_create::test_can_run_user_create ... ok
+test tasks::user_create::test_user_create_from_a_task_context ... ok
+test tasks::user_create::test_user_email_already_exists ... ok
+test tasks::user_delete::can_run_user_delete_by_pid ... ok
+
+test result: ok. 52 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 17.63s
+
+     Running tests/support.rs (target/debug/deps/support-b9c66a266977bf15)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests blog
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

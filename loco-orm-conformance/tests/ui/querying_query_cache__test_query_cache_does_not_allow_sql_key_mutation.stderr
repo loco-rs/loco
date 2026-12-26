@@ -1,0 +1,5 @@
+error[E0596]: cannot borrow data in a `&` reference as mutable
+ --> tests/ui/querying_query_cache__test_query_cache_does_not_allow_sql_key_mutation.rs:7:43
+  |
+7 |     let _ = |db: &Db| db.on_statement(|e| e.sql().make_ascii_lowercase());
+  |                                           ^^^^^^^ cannot borrow as mutable

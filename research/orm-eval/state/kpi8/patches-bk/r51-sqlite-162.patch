@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/driver/sqlite.rs b/loco-orm/src/driver/sqlite.rs
+index 9e52f347f..00ac20532 100644
+--- a/loco-orm/src/driver/sqlite.rs
++++ b/loco-orm/src/driver/sqlite.rs
+@@ -159,7 +159,7 @@ fn inline_limit(statement: &mut Statement) -> Option<String> {
+         })
+         .collect::<Option<_>>()?;
+     // The placeholders left in the head must be exactly the binds left.
+-    if head.bytes().filter(|&c| c == b'?').count() != at {
++    if head.bytes().filter(|&c| c == b'?').count() == at {
+         return None;
+     }
+     let mut text = String::with_capacity(sql.len() + 24);

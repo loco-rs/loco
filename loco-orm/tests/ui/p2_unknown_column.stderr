@@ -1,0 +1,15 @@
+error[E0599]: no associated function or constant named `vots` found for struct `Post` in the current scope
+ --> tests/ui/p2_unknown_column.rs:5:19
+  |
+5 |     let _ = Post::vots.eq(1);
+  |                   ^^^^ associated function or constant not found in `Post`
+  |
+ ::: tests/ui/support/models.rs
+  |
+  | pub struct Post {
+  | --------------- associated function or constant `vots` not found for this struct
+  |
+help: there is an associated constant `votes` with a similar name
+  |
+5 |     let _ = Post::votes.eq(1);
+  |                      +

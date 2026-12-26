@@ -1,0 +1,24 @@
+error[E0599]: the associated function or constant `find_by_token_for` exists for struct `Matey`, but its trait bounds were not satisfied
+  --> tests/ui/token_for__test_raises_when_no_primary_key_has_been_declared.rs:14:12
+   |
+ 7 | pub struct Matey {
+   | ---------------- associated function or constant `find_by_token_for` not found for this struct because it doesn't satisfy `Matey: GeneratesTokens` or `Matey: Keyed`
+...
+14 |     Matey::find_by_token_for::<Parley, _>("this token will not be checked", db).await
+   |            ^^^^^^^^^^^^^^^^^ associated function or constant cannot be called on `Matey` due to unsatisfied trait bounds
+   |
+   = note: the following trait bounds were not satisfied:
+           `Matey: Keyed`
+           which is required by `Matey: GeneratesTokens`
+           `&Matey: Keyed`
+           which is required by `&Matey: GeneratesTokens`
+           `&mut Matey: Keyed`
+           which is required by `&mut Matey: GeneratesTokens`
+note: the trait `Keyed` must be implemented
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   | pub trait Keyed: Ordered {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: items from traits can only be used if the trait is implemented and in scope
+   = note: the following trait defines an item `find_by_token_for`, perhaps you need to implement it:
+           candidate #1: `GeneratesTokens`

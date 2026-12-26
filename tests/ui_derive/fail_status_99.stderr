@@ -1,0 +1,5 @@
+error: `status` must be an HTTP status from 100 to 599
+ --> tests/ui_derive/fail_status_99.rs:6:21
+  |
+6 |     #[http(status = 99)]
+  |                     ^^

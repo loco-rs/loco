@@ -1,3 +1,4 @@
+use crate::say::say;
 use colored::Colorize;
 
 use crate::boot::{BootResult, ServeParams};
@@ -22,12 +23,12 @@ pub const BANNER: &str = r"
 
 pub fn print_banner(boot_result: &BootResult, server_config: &ServeParams) {
     let ctx = &boot_result.app_context;
-    println!("{BANNER}");
+    say!("{BANNER}");
     let config = &ctx.config;
 
-    println!("environment: {}", ctx.environment.to_string().green());
+    say!("environment: {}", ctx.environment.to_string().green());
 
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     {
         let mut database = Vec::new();
         if config.database.enable_logging {
@@ -44,7 +45,7 @@ pub fn print_banner(boot_result: &BootResult, server_config: &ServeParams) {
         }
 
         if !database.is_empty() {
-            println!(
+            say!(
                 "   database: {}",
                 database
                     .iter()
@@ -55,14 +56,14 @@ pub fn print_banner(boot_result: &BootResult, server_config: &ServeParams) {
         }
     }
     if config.logger.enable {
-        println!("     logger: {}", config.logger.level.to_string().green());
+        say!("     logger: {}", config.logger.level.to_string().green());
     } else {
-        println!("     logger: {}", "disabled".bright_red());
+        say!("     logger: {}", "disabled".bright_red());
     }
     if cfg!(debug_assertions) {
-        println!("compilation: {}", "debug".bright_red());
+        say!("compilation: {}", "debug".bright_red());
     } else {
-        println!("compilation: {}", "release".green());
+        say!("compilation: {}", "release".green());
     }
 
     let mut modes = Vec::new();
@@ -70,7 +71,8 @@ pub fn print_banner(boot_result: &BootResult, server_config: &ServeParams) {
     if boot_result.router.is_some() {
         modes.push("server".green());
         servingline.push(format!(
-            "listening on http://{}:{}",
+            "{} http://{}:{}",
+            serving_verb(server_config),
             server_config.binding.clone().green(),
             server_config.port.to_string().green()
         ));
@@ -89,7 +91,7 @@ pub fn print_banner(boot_result: &BootResult, server_config: &ServeParams) {
         servingline.push(format!("scheduler is {}", "running".green()));
     }
     if !modes.is_empty() {
-        println!(
+        say!(
             "      modes: {}",
             modes
                 .iter()
@@ -99,6 +101,16 @@ pub fn print_banner(boot_result: &BootResult, server_config: &ServeParams) {
         );
     }
 
-    println!();
-    println!("{}", servingline.join("\n"));
+    say!();
+    say!("{}", servingline.join("\n"));
+}
+
+/// The listener opens after the banner, so a port that is taken is not called
+/// open. An app whose `Hooks::serve` was handed the open socket holds it too.
+fn serving_verb(server_config: &ServeParams) -> &'static str {
+    let address = format!("{}:{}", server_config.binding, server_config.port);
+    match std::net::TcpListener::bind(address) {
+        Err(err) if err.kind() == std::io::ErrorKind::AddrInUse => "starting on",
+        _ => "listening on",
+    }
 }

@@ -5,25 +5,32 @@ sidebar:
   order: 5
 ---
 
-Loco lets you write one `BackgroundWorker` implementation and one `perform_later` call site, then choose — by config, not by code change — whether jobs are durably queued in Redis, Postgres, or SQLite, or not durably queued at all. This page explains the design that makes that swap safe, not the step-by-step of adding a worker (that's [Add a background worker](/docs/how-to/add-worker)) or the exhaustive config keys (that's the [Configuration reference](/docs/reference/configuration#queue) and [Choose a queue backend](/docs/how-to/choose-queue-backend)).
+Loco lets you write one `Job` implementation and one `perform_later` call site, then choose — by config, not by code change — whether jobs are durably queued in Redis, Postgres, or SQLite, or not durably queued at all. This page explains the design that makes that swap safe, not the step-by-step of adding a job (that's [Add a background job](/docs/how-to/add-worker)) or the exhaustive config keys (that's the [Configuration reference](/docs/reference/configuration#queue) and [Choose a queue backend](/docs/how-to/choose-queue-backend)).
 
 ## One trait, one call site, three backends
 
 ```rust
-#[async_trait]
-pub trait BackgroundWorker<A> {
-    fn build(ctx: &AppContext) -> Self;
-    async fn perform(&self, args: A) -> Result<()>;
-    // + queue(), tags(), class_name(), perform_later(), perform_later_with_priority(),
-    //   perform_all_later(), perform_all_later_with_priority()
+pub trait Job {
+    type Args: JobArgs;
+    async fn perform(ctx: &AppContext, args: Self::Args) -> Result<()>;
+    // + queue(), tags(), max_retries(), retry_backoff(), job_name(),
+    //   perform_later(), perform_all_later(), perform_now(), set()
 }
 ```
 
-You implement `perform`, register the worker in `connect_workers`, and enqueue work with `MyWorker::perform_later(&ctx, args).await?`. Nothing in that call references which backend is active — that's decided entirely by `queue.kind` in config (`Redis` | `Postgres` | `Sqlite`), read at boot by `create_queue_provider`. This is the same "config over code" bias covered in [Why batteries included](/docs/explanation/why-batteries-included), applied to durability and delivery semantics: swapping backends is an operational decision (what's already running in your infrastructure, what latency/throughput profile you need), not a rewrite.
+You implement `Job::perform`, register the job in `Hooks::jobs`, and enqueue work with `MyJob::perform_later(&ctx, &args).await?`. Nothing in that call references which backend is active — that's decided entirely by `queue.kind` in config (`Redis` | `Postgres` | `Sqlite`), read at boot by `create_queue_provider`. This is the same "config over code" bias covered in [Why batteries included](/docs/explanation/why-batteries-included), applied to durability and delivery semantics: swapping backends is an operational decision (what's already running in your infrastructure, what latency/throughput profile you need), not a rewrite.
 
-`perform_later` (and its sibling `perform_later_with_priority`) returns `Result<String>` — the job's id — rather than `Result<()>`. That return value matters because it's what you'd hand to `cargo loco jobs cancel`/`requeue` or log for later correlation; treat any `perform_later` call site that discards its return value as intentionally choosing not to track the job, not as the only option.
+`perform_later` returns `Result<String>` — the job's id — rather than `Result<()>`. That return value matters because it's what you'd hand to `cargo loco jobs cancel`/`requeue` or log for later correlation; treat any `perform_later` call site that discards its return value as intentionally choosing not to track the job, not as the only option.
 
-The batch pair, `perform_all_later` and `perform_all_later_with_priority`, follows the same contract for many jobs at once: one `Vec` of ids back, in input order, and one round trip to the queue instead of one per job. Each built-in provider implements `QueueProvider::enqueue_batch` atomically — a single transaction on Postgres/SQLite, a `MULTI`/`EXEC` pipeline on Redis — so a batch either fully enqueues or leaves nothing behind. The trait has a default `enqueue_batch` that loops over `enqueue`, so a third-party provider keeps compiling and gets the batch semantics without the atomicity until it overrides the method. This mirrors Rails' `ActiveJob.perform_all_later`, which falls back to individual enqueues on adapters without bulk support.
+The batch form, `perform_all_later`, follows the same contract for many jobs at once: one `Vec` of ids back, in input order, and one round trip to the queue instead of one per job. Each built-in provider implements `QueueProvider::enqueue_batch` atomically — a single transaction on Postgres/SQLite, a `MULTI`/`EXEC` pipeline on Redis — so a batch either fully enqueues or leaves nothing behind. The trait has a default `enqueue_batch` that loops over `enqueue`, so a third-party provider keeps compiling and gets the batch semantics without the atomicity until it overrides the method. This mirrors Rails' `ActiveJob.perform_all_later`, which falls back to individual enqueues on adapters without bulk support.
+
+## At least once
+
+A queued job runs at least once, and in rare cases twice. Each worker process keeps a heartbeat in the queue's database, as Solid Queue's do. When a process stops writing it, another worker returns its jobs to the queue. Nobody can tell from outside how far such a job had come, so it starts again from the beginning. The alternative, not to run it again, loses work silently. That is why a job should do no harm when it runs twice.
+
+The heartbeat belongs to the process and not to the job, and has a thread of its own. How long a job runs, or whether it ever yields, says nothing about whether its worker is alive. See [when a worker dies](/docs/how-to/choose-queue-backend#when-a-worker-dies).
+
+A job queued in a database transaction follows that transaction: see [inside a transaction](/docs/how-to/add-worker#inside-a-transaction).
 
 ## The two SQL backends share one implementation
 
@@ -50,7 +57,7 @@ All three backends dequeue by priority first, then by age: a higher `i32` priori
 - **Postgres / SQLite** add a `priority` column and an `ORDER BY priority DESC, run_at, id` on dequeue (existing pre-1.0 tables are auto-migrated to add the column). This is a natural fit for a row store with a query planner.
 - **Redis** has no query planner to lean on, so priority is encoded structurally: jobs live in a sorted set (ZSET) scored by *negative* priority, so the highest-priority job sorts first under `ZRANGE`'s ascending order — with `run_at`/id used as an explicit tie-break in the dequeue logic, since the score alone can't carry three levels of ordering.
 
-Redis additionally supports **named queues** (`queue.queues: [high, low, ...]`, first = most important) with two independent workers backed by the default `["default", "mailer"]` queues, and a `Worker::queue()` override to route a specific worker's jobs into one. This is a coarser-grained tool than per-job priority — named queues partition *which pool of workers* picks up a job, while `priority` decides ordering *within* that pool — and the two compose (a named queue can still be priority-ordered internally).
+Redis additionally supports **named queues** (`queue.queues: [high, low, ...]`, first = most important) with two independent workers backed by the default `["default", "mailer"]` queues, and a `Job::queue()` override to route a job into one. This is a coarser-grained tool than per-job priority — named queues partition *which pool of workers* picks up a job, while `priority` decides ordering *within* that pool — and the two compose (a named queue can still be priority-ordered internally).
 
 ## Worker modes: trading durability for simplicity
 
@@ -60,9 +67,28 @@ Redis additionally supports **named queues** (`queue.queues: [high, low, ...]`, 
 |---|---|---|---|
 | `BackgroundQueue` (default) | yes | a separate worker process/thread, dequeuing from the configured `queue:` backend | production |
 | `ForegroundBlocking` | n/a — runs inline | the calling request/task, synchronously | tests, where you want deterministic execution before asserting on side effects |
-| `BackgroundAsync` | no — lost on crash | `tokio::spawn` in the same process | low-stakes, best-effort work where standing up a queue backend isn't worth it |
+| `BackgroundAsync` | no — lost on restart | `tokio::spawn` in the same process | low-stakes, best-effort work where standing up a queue backend isn't worth it |
 
-The reason this is a mode switch rather than a code difference is the same reason the backend is a config switch: `perform_later` and `perform` don't change, so a worker written and tested under `ForegroundBlocking` behaves identically once the app is switched to `BackgroundQueue` in production — the only thing that changes is *when* and *where* `perform` actually executes, not its logic.
+A `BackgroundAsync` job lives only as long as its process. A process that ends, be it the server or a `cargo loco task`, waits up to [`shutdown_timeout`](/docs/reference/configuration#shutdown_timeout) (25 seconds by default) for the jobs that are running, then logs an error `job lost` with the name of each job it did not finish, delayed ones included. After a crash or a `SIGKILL` there is no such line.
+
+The reason this is a mode switch rather than a code difference is the same reason the backend is a config switch: `perform_later` and `perform` don't change, so a job written and tested under `ForegroundBlocking` behaves identically once the app is switched to `BackgroundQueue` in production — the only thing that changes is *when* and *where* `perform` actually executes, not its logic.
+
+## Which database a job uses
+
+A job runs on the database of the app it was enqueued with, in every mode: `perform_later(&ctx, ..)` runs `perform` on `ctx`'s database, even when the code around the call is using another one. A task run with `Tasks::run(&ctx, ..)` does the same. Under `ForegroundBlocking`, a job enqueued inside an open transaction on that database runs in the transaction and sees its uncommitted rows.
+
+## Spawning a task yourself
+
+Each request, task and job runs with the app's database as the one ORM calls use when no executor is named (`loco_orm::Current`). That is task-local state, as is the request's clock, and `tokio::spawn` carries neither over: a future spawned from a handler has no database in scope, so an ORM call in it that names none with `.on(&db)` fails with "no database in scope", and it reads the wall clock even in a test that has called `travel_to`. `loco_rs::spawn` has the same signature as `tokio::spawn` and runs the future on the caller's database and clock:
+
+```rust
+let handle = loco_rs::spawn(async move {
+    // runs on the handler's database
+    Post::find(id).await
+});
+```
+
+Inside a `transaction(..)` block the spawned task gets the pool behind the transaction, not the transaction itself, like a new thread checking out its own connection in Rails. It does not see the block's uncommitted writes, and its own writes are not rolled back with the block. In a test it uses the test's connection, and is rolled back with the test. A spawned task is still not a job: it is not durable or retried, so work that must happen goes through a worker. `cargo loco doctor` warns about a bare `tokio::spawn` whose future reaches the ORM.
 
 ## Choosing a backend
 

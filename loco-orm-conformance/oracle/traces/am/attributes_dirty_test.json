@@ -1,0 +1,1075 @@
+{
+  "file": "test/cases/attributes_dirty_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/attributes_dirty_test.rb::AttributesDirtyTest#test_attribute_mutation",
+      "class": "AttributesDirtyTest",
+      "name": "test_attribute_mutation",
+      "line": 67,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "name_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 72,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "name_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attributes_dirty_test.rb::AttributesDirtyTest#test_be_consistent_with_symbols_arguments_after_the_changes_are_applied",
+      "class": "AttributesDirtyTest",
+      "name": "test_be_consistent_with_symbols_arguments_after_the_changes_are_applied",
+      "line": 59,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 61,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attributes_dirty_test.rb::AttributesDirtyTest#test_changes_accessible_through_both_strings_and_symbols",
+      "class": "AttributesDirtyTest",
+      "name": "test_changes_accessible_through_both_strings_and_symbols",
+      "line": 53,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": [
+            null,
+            "David"
+          ],
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 56,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": [
+            null,
+            "David"
+          ],
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attributes_dirty_test.rb::AttributesDirtyTest#test_changes_to_attribute_values",
+      "class": "AttributesDirtyTest",
+      "name": "test_changes_to_attribute_values",
+      "line": 37,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            null,
+            "John"
+          ],
+          "value": [
+            null,
+            "John"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attributes_dirty_test.rb::AttributesDirtyTest#test_changing_the_attribute_reports_a_change_only_when_the_cast_value_changes",
+      "class": "AttributesDirtyTest",
+      "name": "test_changing_the_attribute_reports_a_change_only_when_the_cast_value_changes",
+      "line": 188,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 193,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 197,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 198,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 199,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "size": [
+              2,
+              5
+            ]
+          },
+          "value": {
+            "size": [
+              2,
+              5
+            ]
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attributes_dirty_test.rb::AttributesDirtyTest#test_changing_the_same_attribute_multiple_times_retains_the_correct_original_value",
+      "class": "AttributesDirtyTest",
+      "name": "test_changing_the_same_attribute_multiple_times_retains_the_correct_original_value",
+      "line": 131,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 136,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "Otto",
+            "Mr. Manfredgensonton"
+          ],
+          "value": [
+            "Otto",
+            "Mr. Manfredgensonton"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 137,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Otto",
+          "value": "Otto",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attributes_dirty_test.rb::AttributesDirtyTest#test_checking_if_an_attribute_has_changed_to_a_particular_value",
+      "class": "AttributesDirtyTest",
+      "name": "test_checking_if_an_attribute_has_changed_to_a_particular_value",
+      "line": 43,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 46,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 47,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attributes_dirty_test.rb::AttributesDirtyTest#test_clear_changes_information_should_reset_all_changes",
+      "class": "AttributesDirtyTest",
+      "name": "test_clear_changes_information_should_reset_all_changes",
+      "line": 145,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 151,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            null,
+            "Dmitry"
+          ],
+          "value": [
+            null,
+            "Dmitry"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 152,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Dmitry",
+          "value": "Dmitry",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 156,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {},
+          "value": {},
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 157,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {},
+          "value": {},
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attributes_dirty_test.rb::AttributesDirtyTest#test_list_of_changed_attribute_keys",
+      "class": "AttributesDirtyTest",
+      "name": "test_list_of_changed_attribute_keys",
+      "line": 31,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "name"
+          ],
+          "value": [
+            "name"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attributes_dirty_test.rb::AttributesDirtyTest#test_previous_value_is_preserved_when_changed_after_save",
+      "class": "AttributesDirtyTest",
+      "name": "test_previous_value_is_preserved_when_changed_after_save",
+      "line": 120,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 121,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {},
+          "value": {},
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 123,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "name": null
+          },
+          "value": {
+            "name": null
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 128,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "name": "Paul"
+          },
+          "value": {
+            "name": "Paul"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attributes_dirty_test.rb::AttributesDirtyTest#test_resetting_attribute",
+      "class": "AttributesDirtyTest",
+      "name": "test_resetting_attribute",
+      "line": 75,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 78,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "name_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attributes_dirty_test.rb::AttributesDirtyTest#test_restore_attributes_can_restore_only_some_attributes",
+      "class": "AttributesDirtyTest",
+      "name": "test_restore_attributes_can_restore_only_some_attributes",
+      "line": 174,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 183,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 184,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Dmitry",
+          "value": "Dmitry",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 185,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "White",
+          "value": "White",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attributes_dirty_test.rb::AttributesDirtyTest#test_restore_attributes_should_restore_all_previous_data",
+      "class": "AttributesDirtyTest",
+      "name": "test_restore_attributes_should_restore_all_previous_data",
+      "line": 160,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 169,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 170,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Dmitry",
+          "value": "Dmitry",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 171,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Red",
+          "value": "Red",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attributes_dirty_test.rb::AttributesDirtyTest#test_saving_should_preserve_model's_previous_changed_status",
+      "class": "AttributesDirtyTest",
+      "name": "test_saving_should_preserve_model's_previous_changed_status",
+      "line": 114,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 117,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "name_previously_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attributes_dirty_test.rb::AttributesDirtyTest#test_saving_should_preserve_previous_changes",
+      "class": "AttributesDirtyTest",
+      "name": "test_saving_should_preserve_previous_changes",
+      "line": 101,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 104,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            null,
+            "Jericho Cane"
+          ],
+          "value": [
+            null,
+            "Jericho Cane"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attributes_dirty_test.rb::AttributesDirtyTest#test_saving_should_reset_model's_changed_status",
+      "class": "AttributesDirtyTest",
+      "name": "test_saving_should_reset_model's_changed_status",
+      "line": 93,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 95,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 97,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 98,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "name_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attributes_dirty_test.rb::AttributesDirtyTest#test_setting_attribute_will_result_in_change",
+      "class": "AttributesDirtyTest",
+      "name": "test_setting_attribute_will_result_in_change",
+      "line": 23,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 24,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "name_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "name_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attributes_dirty_test.rb::AttributesDirtyTest#test_setting_color_to_same_value_should_not_result_in_change_being_recorded",
+      "class": "AttributesDirtyTest",
+      "name": "test_setting_color_to_same_value_should_not_result_in_change_being_recorded",
+      "line": 82,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 84,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "color_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 86,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "color_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 87,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 89,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "color_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 90,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attributes_dirty_test.rb::AttributesDirtyTest#test_setting_new_attributes_should_not_affect_previous_changes",
+      "class": "AttributesDirtyTest",
+      "name": "test_setting_new_attributes_should_not_affect_previous_changes",
+      "line": 107,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 111,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            null,
+            "Jericho Cane"
+          ],
+          "value": [
+            null,
+            "Jericho Cane"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/attributes_dirty_test.rb::AttributesDirtyTest#test_using_attribute_will_change!_with_a_symbol",
+      "class": "AttributesDirtyTest",
+      "name": "test_using_attribute_will_change!_with_a_symbol",
+      "line": 140,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 142,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "size_changed?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

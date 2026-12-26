@@ -1,0 +1,1581 @@
+{
+  "file": "test/cases/migration/index_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_add_index",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_add_index",
+      "line": 236,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 238,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `foo` varchar(100), `bar` varchar(100), `first_name` varchar(255), `last_name` varchar(100), `key` varchar(100), `administrator` boolean)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `index_testings_on_last_name` ON `testings` (`last_name`)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 240,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP INDEX `index_testings_on_last_name` ON `testings`",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 33,
+      "schema_queries": 16
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_add_index_attribute_length_limit",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_add_index_attribute_length_limit",
+      "line": 230,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 233,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `foo` varchar(100), `bar` varchar(100), `first_name` varchar(255), `last_name` varchar(100), `key` varchar(100), `administrator` boolean)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `index_testings_on_foo_and_bar` ON `testings` (`foo`(10), `bar`)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_add_index_does_not_accept_too_long_index_names",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_add_index_does_not_accept_too_long_index_names",
+      "line": 86,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 89,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Index name 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' on table 'testings' is too long (65 characters); the limit is 64 characters"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `foo` varchar(100), `bar` varchar(100), `first_name` varchar(255), `last_name` varchar(100), `key` varchar(100), `administrator` boolean)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 92,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "too long \\(65 characters\\); the limit is 64 characters"
+          },
+          "value": "Index name 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' on table 'testings' is too long (65 characters); the limit is 64 characters",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 102
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 94,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_add_index_fallback_to_short_name",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_add_index_fallback_to_short_name",
+      "line": 120,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 122,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::MySQL::IndexDefinition"
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `foo` varchar(100), `bar` varchar(100), `first_name` varchar(255), `last_name` varchar(100), `key` varchar(100), `administrator` boolean)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `idx_on_foo_bar_first_name_last_name_administrator_5939248142` ON `testings` (`foo`, `bar`, `first_name`, `last_name`, `administrator`)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_add_index_which_already_exists_does_not_raise_error_with_option",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_add_index_which_already_exists_does_not_raise_error_with_option",
+      "line": 98,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 101,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `foo` varchar(100), `bar` varchar(100), `first_name` varchar(255), `last_name` varchar(100), `key` varchar(100), `administrator` boolean)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `index_testings_on_foo` ON `testings` (`foo`)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 105,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::MySQL::IndexDefinition"
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_add_index_with_if_not_exists_matches_exact_index",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_add_index_with_if_not_exists_matches_exact_index",
+      "line": 108,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 111,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::MySQL::IndexDefinition"
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `foo` varchar(100), `bar` varchar(100), `first_name` varchar(255), `last_name` varchar(100), `key` varchar(100), `administrator` boolean)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `index_testings_on_foo_bar` ON `testings` (`foo`, `bar`)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 113,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": {
+            "__opaque": "Trilogy::Result"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "CREATE UNIQUE INDEX `index_testings_on_foo_and_bar` ON `testings` (`foo`, `bar`)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 117,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::MySQL::IndexDefinition"
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_add_index_with_included_column",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_add_index_with_included_column",
+      "line": 294,
+      "outcome": "skip",
+      "message": "current adapter doesn't support include indexes",
+      "assertions": [
+
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_add_index_with_included_column_and_where_clause",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_add_index_with_included_column_and_where_clause",
+      "line": 314,
+      "outcome": "skip",
+      "message": "current adapter doesn't support include indexes",
+      "assertions": [
+
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_add_index_with_multiple_included_columns",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_add_index_with_multiple_included_columns",
+      "line": 304,
+      "outcome": "skip",
+      "message": "current adapter doesn't support include indexes",
+      "assertions": [
+
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_add_index_with_nulls_not_distinct_assert_exists_with_different_values",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_add_index_with_nulls_not_distinct_assert_exists_with_different_values",
+      "line": 331,
+      "outcome": "skip",
+      "message": "current adapter doesn't support nulls not distinct",
+      "assertions": [
+
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_add_index_with_nulls_not_distinct_assert_exists_with_same_values",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_add_index_with_nulls_not_distinct_assert_exists_with_same_values",
+      "line": 324,
+      "outcome": "skip",
+      "message": "current adapter doesn't support nulls not distinct",
+      "assertions": [
+
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_add_index_works_with_long_index_names",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_add_index_works_with_long_index_names",
+      "line": 79,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 82,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::MySQL::IndexDefinition"
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `foo` varchar(100), `bar` varchar(100), `first_name` varchar(255), `last_name` varchar(100), `key` varchar(100), `administrator` boolean)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx` ON `testings` (`foo`)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_add_partial_index",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_add_partial_index",
+      "line": 284,
+      "outcome": "skip",
+      "message": "current adapter doesn't support partial indexes",
+      "assertions": [
+
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_disable_and_enable_index_with_reserved_word_name",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_disable_and_enable_index_with_reserved_word_name",
+      "line": 352,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 356,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `foo` varchar(100), `bar` varchar(100), `first_name` varchar(255), `last_name` varchar(100), `key` varchar(100), `administrator` boolean)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `order` ON `testings` (`foo`)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `testings` ALTER INDEX `order` INVISIBLE\n",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 359,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE `testings` ALTER INDEX `order` VISIBLE\n",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_index_disabling_through_disable_index",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_index_disabling_through_disable_index",
+      "line": 345,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 349,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `foo` varchar(100), `bar` varchar(100), `first_name` varchar(255), `last_name` varchar(100), `key` varchar(100), `administrator` boolean)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `index_testings_on_foo` ON `testings` (`foo`)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `testings` ALTER INDEX `index_testings_on_foo` INVISIBLE\n",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_index_exists",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_index_exists",
+      "line": 178,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 181,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `foo` varchar(100), `bar` varchar(100), `first_name` varchar(255), `last_name` varchar(100), `key` varchar(100), `administrator` boolean)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `index_testings_on_foo` ON `testings` (`foo`)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 182,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_index_exists_on_multiple_columns",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_index_exists_on_multiple_columns",
+      "line": 185,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 188,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `foo` varchar(100), `bar` varchar(100), `first_name` varchar(255), `last_name` varchar(100), `key` varchar(100), `administrator` boolean)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `index_testings_on_foo_and_bar` ON `testings` (`foo`, `bar`)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_index_exists_with_custom_name_checks_columns",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_index_exists_with_custom_name_checks_columns",
+      "line": 191,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 193,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `foo` varchar(100), `bar` varchar(100), `first_name` varchar(255), `last_name` varchar(100), `key` varchar(100), `administrator` boolean)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `my_index` ON `testings` (`foo`, `bar`)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 194,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 195,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 196,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_index_symbol_names",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_index_symbol_names",
+      "line": 170,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 172,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `foo` varchar(100), `bar` varchar(100), `first_name` varchar(255), `last_name` varchar(100), `key` varchar(100), `administrator` boolean)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `symbol_index_name` ON `testings` (`foo`)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 175,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP INDEX `symbol_index_name` ON `testings`",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_index_visibility_through_add_index",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_index_visibility_through_add_index",
+      "line": 339,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 342,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `foo` varchar(100), `bar` varchar(100), `first_name` varchar(255), `last_name` varchar(100), `key` varchar(100), `administrator` boolean)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `index_testings_on_foo` ON `testings` (`foo`) INVISIBLE",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_internal_index_with_name_matching_database_limit",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_internal_index_with_name_matching_database_limit",
+      "line": 162,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 166,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::MySQL::IndexDefinition"
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `foo` varchar(100), `bar` varchar(100), `first_name` varchar(255), `last_name` varchar(100), `key` varchar(100), `administrator` boolean)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx` ON `testings` (`foo`)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_named_index_exists",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_named_index_exists",
+      "line": 211,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 214,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `foo` varchar(100), `bar` varchar(100), `first_name` varchar(255), `last_name` varchar(100), `key` varchar(100), `administrator` boolean)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `custom_index_name` ON `testings` (`foo`)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 215,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 216,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_remove_index_which_does_not_exist_doesnt_raise_with_option",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_remove_index_which_does_not_exist_doesnt_raise_with_option",
+      "line": 125,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 130,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "No indexes found on testings with the options provided."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `foo` varchar(100), `bar` varchar(100), `first_name` varchar(255), `last_name` varchar(100), `key` varchar(100), `administrator` boolean)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `index_testings_on_foo` ON `testings` (`foo`)",
+              "name": null
+            },
+            {
+              "sql": "DROP INDEX `index_testings_on_foo` ON `testings`",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 134,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_remove_index_with_column_array_which_does_not_exist_doesnt_raise_with_option",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_remove_index_with_column_array_which_does_not_exist_doesnt_raise_with_option",
+      "line": 149,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 152,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `foo` varchar(100), `bar` varchar(100), `first_name` varchar(255), `last_name` varchar(100), `key` varchar(100), `administrator` boolean)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `foo` ON `testings` (`foo`)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 154,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 158,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 159,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_remove_index_with_name_which_does_not_exist_doesnt_raise_with_option",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_remove_index_with_name_which_does_not_exist_doesnt_raise_with_option",
+      "line": 139,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 142,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `foo` varchar(100), `bar` varchar(100), `first_name` varchar(255), `last_name` varchar(100), `key` varchar(100), `administrator` boolean)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `foo` ON `testings` (`foo`)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 146,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP INDEX `foo` ON `testings`",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_remove_named_index",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_remove_named_index",
+      "line": 219,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 222,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `foo` varchar(100), `bar` varchar(100), `first_name` varchar(255), `last_name` varchar(100), `key` varchar(100), `administrator` boolean)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `index_testings_on_custom_index_name` ON `testings` (`foo`)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 224,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "No indexes found on testings with the options provided."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 227,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP INDEX `index_testings_on_custom_index_name` ON `testings`",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_remove_nonexistent_index",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_remove_nonexistent_index",
+      "line": 75,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 76,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "No indexes found on testings with the options provided."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `foo` varchar(100), `bar` varchar(100), `first_name` varchar(255), `last_name` varchar(100), `key` varchar(100), `administrator` boolean)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_rename_index",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_rename_index",
+      "line": 31,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `foo` varchar(100), `bar` varchar(100), `first_name` varchar(255), `last_name` varchar(100), `key` varchar(100), `administrator` boolean)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `old_idx` ON `testings` (`foo`)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `testings` RENAME INDEX `old_idx` TO `new_idx`",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::MySQL::IndexDefinition"
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_rename_index_preserves_where_clause",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_rename_index_preserves_where_clause",
+      "line": 49,
+      "outcome": "skip",
+      "message": "Skipped, no message given",
+      "assertions": [
+
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_rename_index_too_long",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_rename_index_too_long",
+      "line": 63,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Index name 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' on table 'testings' is too long (65 characters); the limit is 64 characters"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `foo` varchar(100), `bar` varchar(100), `first_name` varchar(255), `last_name` varchar(100), `key` varchar(100), `administrator` boolean)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `old_idx` ON `testings` (`foo`)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "expected": {
+            "__regexp": "too long \\(65 characters\\); the limit is 64 characters"
+          },
+          "value": "Index name 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx' on table 'testings' is too long (65 characters); the limit is 64 characters",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 102
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 72,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::MySQL::IndexDefinition"
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_rename_index_with_symbol",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_rename_index_with_symbol",
+      "line": 40,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `foo` varchar(100), `bar` varchar(100), `first_name` varchar(255), `last_name` varchar(100), `key` varchar(100), `administrator` boolean)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `old_idx` ON `testings` (`foo`)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `testings` RENAME INDEX `old_idx` TO `new_idx`",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 46,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::MySQL::IndexDefinition"
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_unique_index_exists",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_unique_index_exists",
+      "line": 205,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 208,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `foo` varchar(100), `bar` varchar(100), `first_name` varchar(255), `last_name` varchar(100), `key` varchar(100), `administrator` boolean)",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNIQUE INDEX `index_testings_on_foo` ON `testings` (`foo`)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/index_test.rb::ActiveRecord::Migration::IndexTest#test_valid_index_options",
+      "class": "ActiveRecord::Migration::IndexTest",
+      "name": "test_valid_index_options",
+      "line": 199,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 200,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Unknown key: :unqiue. Valid keys are: :unique, :length, :order, :opclass, :where, :type, :using, :comment, :algorithm, :include, :nulls_not_distinct, :enabled"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `foo` varchar(100), `bar` varchar(100), `first_name` varchar(255), `last_name` varchar(100), `key` varchar(100), `administrator` boolean)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "trilogy",
+  "runs": 2
+}

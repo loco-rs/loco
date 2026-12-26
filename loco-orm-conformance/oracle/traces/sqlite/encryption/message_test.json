@@ -1,0 +1,207 @@
+{
+  "file": "test/cases/encryption/message_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/encryption/message_test.rb::ActiveRecord::Encryption::MessageTest#test_add_header_lets_you_add_headers",
+      "class": "ActiveRecord::Encryption::MessageTest",
+      "name": "test_add_header_lets_you_add_headers",
+      "line": 6,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 10,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "value 1",
+          "value": "value 1",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/message_test.rb::ActiveRecord::Encryption::MessageTest#test_add_headers_lets_you_add_multiple_headers",
+      "class": "ActiveRecord::Encryption::MessageTest",
+      "name": "test_add_headers_lets_you_add_multiple_headers",
+      "line": 13,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 16,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "value 1",
+          "value": "value 1",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 17,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "value 2",
+          "value": "value 2",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/message_test.rb::ActiveRecord::Encryption::MessageTest#test_headers_can't_be_overridden",
+      "class": "ActiveRecord::Encryption::MessageTest",
+      "name": "test_headers_can't_be_overridden",
+      "line": 20,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 24,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::Encryption::Errors::EncryptedContentIntegrity"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::Encryption::Errors::EncryptedContentIntegrity",
+            "message": "Properties can't be overridden: header_1"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::Encryption::Errors::EncryptedContentIntegrity"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::Encryption::Errors::EncryptedContentIntegrity",
+            "message": "Properties can't be overridden: header_1"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/message_test.rb::ActiveRecord::Encryption::MessageTest#test_validates_that_payloads_are_either_nil_or_strings",
+      "class": "ActiveRecord::Encryption::MessageTest",
+      "name": "test_validates_that_payloads_are_either_nil_or_strings",
+      "line": 33,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::Encryption::Errors::ForbiddenClass"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::Encryption::Errors::ForbiddenClass",
+            "message": "Only string payloads allowed"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

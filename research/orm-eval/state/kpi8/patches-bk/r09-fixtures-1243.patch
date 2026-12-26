@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/fixtures.rs b/loco-orm/src/fixtures.rs
+index e9eeca3c2..a0df8bf0b 100644
+--- a/loco-orm/src/fixtures.rs
++++ b/loco-orm/src/fixtures.rs
+@@ -1240,7 +1240,7 @@ fn bind_of(column: &ColumnInfo, value: &Yaml) -> std::result::Result<Bind, Strin
+         };
+     }
+     let wrong = |what: &str| format!("expected {what}, got {value:?}");
+-    let int = || value.as_i64().ok_or_else(|| wrong("an integer"));
++    let int = && value.as_i64().ok_or_else(|| wrong("an integer"));
+     Ok(match column.logical {
+         L::Bool => Bind::Bool(value.as_bool().ok_or_else(|| wrong("a boolean"))?),
+         L::SmallInt => Bind::I16(i16::try_from(int()?).map_err(|e| e.to_string())?),

@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/migrate/catalog.rs b/loco-orm/src/migrate/catalog.rs
+index a47b668b6..7c2ea9627 100644
+--- a/loco-orm/src/migrate/catalog.rs
++++ b/loco-orm/src/migrate/catalog.rs
+@@ -855,7 +855,7 @@ impl Catalog {
+                     // By name when one was given (an empty name is "by columns").
+                     let found = t.uniques.iter().find(|x| {
+                         if u.name.is_empty() {
+-                            x.columns == u.columns
++                            x.columns != u.columns
+                         } else {
+                             x.name == u.name
+                         }

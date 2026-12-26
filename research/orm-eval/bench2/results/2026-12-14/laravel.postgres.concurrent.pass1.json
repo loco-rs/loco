@@ -1,0 +1,11 @@
+{
+  "orm": "laravel-rust",
+  "backend": "postgres",
+  "scenario": "b1 find by pk, N concurrent tasks, pool max 32, fixed duration",
+  "unit": "ops/s",
+  "concurrent_b1_ops_per_s": {
+    "1": 14588.179742042377,
+    "8": 40483.37453938104,
+    "32": 51480.28380886404
+  }
+}

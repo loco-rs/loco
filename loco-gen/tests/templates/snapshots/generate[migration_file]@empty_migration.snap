@@ -1,26 +1,15 @@
 ---
 source: loco-gen/tests/templates/migration.rs
 expression: "fs::read_to_string(&migration_file).expect(\"Failed to read the migration file\")"
-snapshot_kind: text
 ---
-use sea_orm_migration::{prelude::*, schema::*};
+use loco_rs::orm::migrate::prelude::*;
 
-#[derive(DeriveMigrationName)]
 pub struct Migration;
 
-#[async_trait::async_trait]
-impl MigrationTrait for Migration {
-    async fn up(&self, m: &SchemaManager) -> Result<(), DbErr> {
-        // Loco could not infer a schema change from the name `FixUsersTable`, so this
-        // migration does nothing yet. Write the change here — the helpers in
-        // `loco_rs::schema` (`add_column`, `remove_column`, `rename_column`,
-        // `add_reference`, `create_table`, ...) cover the common cases — and
-        // give `down()` the inverse. Until then `db migrate` panics here rather
-        // than recording a migration that changed nothing.
-        todo!("implement `up()` for the `FixUsersTable` migration")
-    }
-
-    async fn down(&self, m: &SchemaManager) -> Result<(), DbErr> {
-        Ok(())
+impl Change for Migration {
+    fn change(&self, _s: &mut Schema) {
+        // Write the change with the schema DSL, on `s`: `s.create_table`,
+        // `s.add_column`, `s.rename_column`, `s.add_reference`, ... It is
+        // reversed automatically on rollback.
     }
 }

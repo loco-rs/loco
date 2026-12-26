@@ -1,27 +1,27 @@
 ---
 title: Generate code with cargo loco generate
-description: "Scaffold models, migrations, controllers, workers, and more with `cargo loco generate <kind>`, using the shared field:type mini-language."
+description: "Scaffold models, migrations, controllers, jobs, and more with `cargo loco generate <kind>`, using the shared field:type mini-language."
 sidebar:
   order: 60
 ---
 
-Goal: scaffold application code (models, migrations, controllers, workers, mailers, deployment files, ...) from Loco's built-in templates instead of hand-writing boilerplate.
+Goal: scaffold application code (models, migrations, controllers, jobs, mailers, deployment files, ...) from Loco's built-in templates instead of hand-writing boilerplate.
 
 ## 1. Know the constraint: debug builds only
 
-`cargo loco generate` (alias `g`) is compiled only in debug builds — `#[cfg(debug_assertions)]` gates the whole subcommand (`src/cli.rs`). It's available whenever you run your app the normal dev way (`cargo run`, `cargo loco start`, `cargo test`), but it is **not present in a `--release` binary**. `model`/`migration`/`scaffold` are additionally gated on the `with-db` feature (on by default).
+`cargo loco generate` (alias `g`) is compiled only in debug builds — `#[cfg(debug_assertions)]` gates the whole subcommand (`src/cli.rs`). It's available whenever you run your app the normal dev way (`cargo run`, `cargo loco start`, `cargo test`), but it is **not present in a `--release` binary**. `model`/`migration`/`scaffold` also need a database feature: `sqlite` (on by default) or `postgres`.
 
 ## 2. Run a generator
 
 ```sh
-# an empty model (entity + migration + test)
-cargo loco generate model posts
+# an empty model (model file + migration + test)
+cargo loco generate model post
 
 # a model with typed fields
-cargo loco generate model posts title:string! content:text
+cargo loco generate model post title:string! content:text
 
-# a full CRUD resource: entity + migration + controller + routes + tests
-cargo loco generate scaffold posts title:string! user:references
+# a full CRUD resource: model + migration + views + controller + routes + tests
+cargo loco generate scaffold post title:string! user:references
 
 # controller only, no model/migration (an `index` action is always generated,
 # so name only the extra actions you want)
@@ -29,63 +29,74 @@ cargo loco generate controller posts show publish
 
 # non-DB generators
 cargo loco generate task cleanup_old_sessions
-cargo loco generate worker send_digest
-cargo loco generate mailer welcome
+cargo loco generate job send_digest
+cargo loco generate mailer user welcome
 cargo loco generate scheduler
 cargo loco generate data countries
 cargo loco generate deployment docker
 ```
 
-Every generator writes files relative to your project root and prints what it created (or, for `model`/`migration`/`scaffold`, injects a `mod` line into the relevant `mod.rs`).
+Every generator writes files relative to your project root and prints what it created (and injects the wiring: `mod` lines, the migration's entry in `src/migrations/mod.rs`, routes in `src/routes.rs`, jobs and tasks in `src/app.rs`).
 
 ## 3. Pick the right kind
 
-| Kind | Needs `with-db` | What you get |
+| Kind | Needs a database | What you get |
 |---|---|---|
-| `model` | yes | Sea-ORM entity + model file + migration + a starter test in `tests/models/` |
-| `migration` | yes | Standalone migration file (add/remove columns, join tables, or an empty stub — inferred from the name) |
-| `scaffold` | yes | Full CRUD: entity, migration, DTOs, controller, routes, a model test — plus typed React hooks/pages when the app has a `frontend/` |
+| `model` | yes | `#[model]` struct in `src/models/<singular>.rs` + a `create_<plural>` migration in `src/migrations/` + a starter test in `tests/models/` + two rows in `tests/fixtures/` |
+| `migration` | yes | Standalone migration file in `src/migrations/` (add/remove columns, join tables, or an empty stub — inferred from the name) |
+| `scaffold` | yes | Full CRUD: model, migration, controller, routes, tests, and HTML pages, Inertia pages or JSON, whichever the app uses — plus typed React hooks/pages when it has a `frontend/` |
 | `controller` | no | Controller + routes + tests, no model |
 | `task` | no | One-off/CLI task stub, registered automatically |
 | `scheduler` | no | `config/scheduler.yaml` starter |
-| `worker` | no | Background worker stub, registered automatically |
-| `mailer` | no | Mailer struct + embedded `subject`/`html`/`text` templates |
+| `job` | no | A `Job` and its test, registered in `Hooks::jobs` |
+| `mailer` | no | Mailer struct + an HTML and a text template for each mail you name |
 | `data` | no | Data-loader struct + a static `data/<name>/data.json` |
 | `deployment` | no | `docker`, `nginx`, or `lambda` deployment files |
 | `override` | no | Copies a built-in template locally so you can edit it — see [Override built-in templates](/docs/how-to/override-templates) |
 
-`scaffold` and `controller` are **adaptive** — no kind flag. They generate a JSON API by default, and a scaffold additionally emits typed React hooks/pages when the app has a `frontend/`. (The old `--api`/`--html`/`--htmx` flags were removed in 1.0: `--api` is still accepted as a no-op so existing commands keep working; server-rendered HTML/HTMX views were replaced by the React SPA frontend.)
+`scaffold` has no kind flag: it writes what the app renders. In an app from `loco new --assets serverside` that is HTML pages with all seven actions; in an API app it is JSON.
 
-Scaffolded routes require a JWT by default, so `curl`-ing one without a bearer token answers `401` — pass `--no-auth` for a public resource. A generated `controller` is public by default; `--auth` is its opt-in mirror. See [Authentication on generated routes](/docs/reference/generators#authentication-on-generated-routes).
+In an app with authentication, which every new app with a database has, the routes of a `scaffold` and a `controller` need a signed-in user, so `curl`-ing one without a token answers `401`. Pass `--no-auth` for public routes. See [Authentication on generated routes](/docs/reference/generators#authentication-on-generated-routes).
 
 This is a summary for orientation only — the exhaustive, verified dictionary of every kind, every flag, and migration-name inference rules is the [Generators & field types reference](/docs/reference/generators); the raw CLI flag shapes are also in the [CLI reference](/docs/reference/cli#2-4-generate-subcommands).
 
 ## 4. Use the field-type mini-language
 
-`model`, `migration`, and `scaffold` all take `name:type` pairs after the resource name. The full table of ~50 base types (with their `!`/`^` suffix variants, arities, and Rust types) lives in the [field-type mini-language reference](/docs/reference/generators#field-type-mini-language) — check it before guessing a type name. A few load-bearing facts to keep in mind while typing field lists:
+`model`, `migration`, and `scaffold` all take `name:type` pairs after the resource name. The full table of ~50 base types (with their `!`/`^` suffix variants, arities, and Rust types) lives in the [field-type mini-language reference](/docs/reference/generators#field-type-mini-language) — check it before guessing a type name. The Rails spellings work: `name` alone is a string, `email:string:uniq`, `age:integer`, `done:boolean`, `at:datetime`. A few load-bearing facts to keep in mind while typing field lists:
 
 - No suffix = nullable (`Option<T>`); `!` = required; `^` = unique (implies required). Not every type has a `^` form (`bool`, `tstz`, `json` don't).
-- **`int` is `i64`/`BIGINT`** in Loco 1.0 (it was `i32` before) — `big_int` is just an alias. Use `small_int`/`small_unsigned` if you need a 16-bit column.
+- `:index` after the type adds an index, `:uniq` a unique one. `:uniq` leaves the column nullable; `^` does not.
+- **`int` is `i64`/`BIGINT`**, and `big_int` is an alias. Use `small_int`/`small_unsigned` if you need a 16-bit column.
 - `name:references` adds a required belongs-to foreign key (`name_id`); `name:references?` makes it nullable; `name:references:custom_id` (optionally with `?`) picks the FK column name explicitly.
 - `array` types take the element type as a second colon segment: `tags:array:string`, `scores:array!:int`.
 
 ```sh
-cargo loco generate model movies long_title:string director:references award:references:prize_id
+cargo loco generate model movie long_title:string director:references award:references:prize_id
 ```
 
 ## 5. Apply generated migrations
 
-Generating a `migration` (standalone or via `scaffold`/`model`) only writes the file — it doesn't touch the database. Apply it and regenerate entities:
+Generating a `migration` (standalone or via `scaffold`/`model`) only writes the file — it doesn't touch the database. Apply it:
 
 ```sh
-cargo loco db migrate && cargo loco db entities
+cargo loco db migrate
 ```
+
+Nothing is regenerated afterwards: the `#[model]` struct is the model. When a standalone migration adds or removes columns, edit the struct's fields in `src/models/<name>.rs` to match.
+
+## 6. Undo a generator
+
+```sh
+cargo loco destroy model post
+```
+
+It deletes the files and the wiring `generate` wrote, and stops if you edited one of them (`--force` deletes it anyway). Roll the migration back first. `generate` records what it wrote in `.loco/generated/`; commit it. `cargo loco destroy override <path>` removes the template copies of `generate override <path>`. See [Undo a generator](/docs/reference/generators#undo-a-generator).
 
 ## Verify it
 
 ```sh
 cargo build          # generators need a debug build to even be available
-cargo loco generate model posts title:string!
+cargo loco generate model post title:string!
 cargo loco db migrate
 cargo test
 ```

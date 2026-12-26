@@ -1,30 +1,116 @@
 ---
-title: Protect a Route with JWT
-description: Add JWT authentication to a route with the JWT and JWTWithUser<T> extractors, implement the Authenticable contract, and generate tokens.
+title: Protect a Route
+description: Require a signed-in user with generate authentication, CurrentUser and RequireAuthentication, using sessions, JWTs or API keys.
 sidebar:
   order: 40
 ---
 
-Goal: require a valid JWT on a handler, and issue tokens your clients can send back.
+Goal: require a signed-in user on a route, and give clients a way to sign in.
 
-Loco ships two axum extractors for JWT-protected routes:
+## 1. Generate authentication
 
-- `auth::JWT` — validates the token and gives you the claims. Works without a database.
-- `auth::JWTWithUser<T>` — validates the token **and** loads the user record from the database via your model's [`Authenticable`](#the-authenticable-contract) implementation. Requires the `with-db` feature.
-
-Both live in `loco_rs::controller::extractor::auth` and are re-exported through `loco_rs::prelude::*` whenever the `auth` feature is on.
-
-If you generated your app with `loco new` and picked a database-backed starter, `with-db` and `auth` are already on by default — see the [feature flags reference](/docs/reference/feature-flags) if you need to check or change that.
-
-## 1. Enable the `auth` feature
-
-`auth` is a **default** feature (`Cargo.toml`): it signs HS256/HS384/HS512 tokens with the pure-Rust RustCrypto `hmac` and `sha2` crates, so no C toolchain is required even in a minimal build. If you depend on `loco-rs` with `default-features = false`, add it back explicitly:
-
-```toml
-loco-rs = { version = "...", default-features = false, features = ["auth", "with-db"] }
+```sh
+cargo loco generate authentication
+cargo loco db migrate
 ```
 
-## 2. Configure the secret and expiration
+A new app with a database already has this. It is Rails 8's generator: sign-in with an email address and a password, and a password reset. It writes the `User` and `Session` models, their migration, the `sessions` and `passwords` controllers, `PasswordsMailer` (sent by `PasswordResetJob`) and request tests, and wires `app.rs` and `config/`.
+
+| The app | Sign-in | `auth.strategies` |
+|---|---|---|
+| has `src/initializers/view_engine.rs` | HTML forms at `/session/new` and `/passwords/new`, and a cookie | `[session]` |
+| any other | JSON at `/api/session` and `/api/passwords`, answering a JWT | `[jwt]` |
+
+There is no registration page. Create a user with `User::register(email, password)`, or, in an app from `loco new`, with the task:
+
+```sh
+cargo loco task user:create email:ann@example.com password:securepassword
+```
+
+In a JSON app:
+
+```sh
+$ curl -X POST localhost:5150/api/session -H 'Content-Type: application/json' \
+    -d '{"email":"ann@example.com","password":"securepassword"}'
+{"token":"eyJ...","user":{"id":1,"email":"ann@example.com"}}
+
+$ curl localhost:5150/api/session -H 'Authorization: Bearer eyJ...'
+{"id":1,"email":"ann@example.com"}
+
+$ curl -X DELETE localhost:5150/api/session -H 'Authorization: Bearer eyJ...'
+```
+
+The token names a row in `sessions`, so signing out revokes it. As in Rails, a row nobody signs out of stays: call `Session::purge_older_than(30)` from a [scheduled task](/docs/how-to/schedule-jobs) to delete the ones started more than 30 days ago.
+
+The reset request queues a `PasswordResetJob` for every address, known or not, and the job starts a second later, so the time the answer takes does not tell who has an account.
+
+ Sign-in and the reset mail are limited to 10 requests in 3 minutes per address.
+
+## 2. Protect routes
+
+The generator adds `routes.layer(RequireAuthentication)` to `src/routes.rs`. It closes every route drawn there, before or after it, except those in `allow_unauthenticated`. Loco's own health checks stay open:
+
+```rust
+// src/routes.rs
+use loco_rs::prelude::*;
+
+use crate::controllers;
+
+pub fn draw(routes: &mut RouteSet) {
+    routes.layer(RequireAuthentication);
+    routes.resources(resources!(controllers::posts));
+    routes.allow_unauthenticated(|routes| {
+        routes.get("/about", controllers::pages::about);
+    });
+}
+```
+
+`Hooks::authentication` in `src/app.rs` names the user model:
+
+```rust no-syntax-check="fragment of Hooks"
+fn authentication() -> loco_rs::auth::Authentication {
+    loco_rs::auth::Authentication::by::<crate::models::user::User>()
+}
+```
+
+So a generated `scaffold` or `controller` is closed without any code in its handlers; `--no-auth` adds their routes to `allow_unauthenticated`. To protect one group only, put the layer in its scope: `routes.scope("/admin", |admin| { admin.layer(RequireAuthentication); .. })`; `allow_unauthenticated` works inside it too.
+
+A signed-out request never reaches the handler. A browser is redirected to `auth.session.sign_in_path` when that is set; anything else gets `401`.
+
+## 3. Read who is signed in
+
+```rust
+use loco_rs::prelude::*;
+
+use crate::models::user::User;
+
+async fn profile(CurrentUser(user): CurrentUser<User>) -> Result<Response> {
+    format::text(&user.email)
+}
+```
+
+`CurrentUser<User>` also protects the handler by itself. `MaybeCurrentUser<User>` never rejects. Both work the same with every strategy.
+
+## Strategies
+
+`auth.strategies` lists how a request may say who it is, tried in order. `CurrentUser` and `RequireAuthentication` read the same list.
+
+```yaml
+auth:
+  strategies: [session, jwt, api_key]
+```
+
+- `session` (the default): the signed session cookie, loaded with `SessionUser::find_by_session_id`.
+- `jwt`: a token at `auth.jwt.location`, loaded with `find_by_claims`, which by default takes the token's `pid` as the session id.
+- `api_key`: an `Authorization: Bearer` key, loaded with `find_by_api_key`. See [the API-key guide](/docs/how-to/api-key-auth).
+
+The names above are in `loco_rs::prelude::*` with the `auth` feature. `auth` is a default feature; with `default-features = false` add it:
+
+```toml
+loco-rs = { version = "...", default-features = false, features = ["auth", "sqlite"] }
+```
+
+## Configure the JWT secret and expiration
 
 Add an `auth.jwt` block to `config/development.yaml` (and every other environment file):
 
@@ -35,106 +121,46 @@ auth:
     expiration: 604800 # required, seconds (7 days)
 ```
 
+Production does not start with a secret that is shorter than 32 characters, a placeholder, or the one in `development.yaml` or `test.yaml`. It needs [`auth.session.secret`](/docs/reference/configuration#authsession-and-authoauth) as well.
+
 Two facts that will save you a confusing error message:
 
-- **The secret must be valid base64.** Loco encodes/decodes tokens with `EncodingKey::from_base64_secret` / `DecodingKey::from_base64_secret`. A plain, non-base64 string doesn't fail at config-load time — it fails later, when a token is generated or validated, with an error that doesn't obviously point at the config. Generate a base64 secret, e.g. `openssl rand -base64 64`, and inject it via `get_env` as above rather than hardcoding it.
+- **The secret must be valid base64.** Loco encodes/decodes tokens with `EncodingKey::from_base64_secret` / `DecodingKey::from_base64_secret`. With any other string no token can be signed, so production does not start; in development and test the error comes with the first token. Generate one with `openssl rand -hex 64` (hex digits are valid base64) and inject it via `get_env` as above rather than hardcoding it.
 - **The default signing algorithm is HS512**, not HS256. It's set in code (`Algorithm::HS512`) and isn't a YAML key — override it only from Rust, via `JWT::algorithm(..)` when constructing the signer.
 
 For the full `auth.jwt` key reference, including `location`, see the [configuration reference](/docs/reference/configuration#auth). Token location (`Bearer` / `Query` / `Cookie`) is covered in its own guide: [Configure where Loco looks for the JWT](/docs/how-to/jwt-locations).
 
-## 3. Generate a token
+## Generate a token
 
-Use `loco_rs::auth::jwt::JWT` (the signer/validator — not to be confused with the extractor of the same name below) to mint a token, typically from a login handler, using the secret and expiration already loaded on `AppContext`:
+Use `loco_rs::auth::jwt::JWT` (the signer) to mint a token, as the generated `sessions` controller does, using the secret and expiration already loaded on `AppContext`:
 
-```rust
-use loco_rs::prelude::*;
+```rust no-syntax-check="handler body fragment"
+// `session` is the row `Session::start(..)` just created
+let jwt = ctx.config.get_jwt_config()?;
+let token = loco_rs::auth::jwt::JWT::new(&jwt.secret)
+    .generate_token(jwt.expiration, session.token, serde_json::Map::new())
+    .map_err(Error::msg)?;
+```
 
-async fn login(State(ctx): State<AppContext>, /* ... */) -> Result<Response> {
-    // `user` is whatever you loaded/verified during login (see hash-passwords.md).
-    let jwt_config = ctx.config.get_jwt_config()?;
+`generate_token` takes the expiration (seconds), the `pid` that becomes `claims.pid`, and an optional `serde_json::Map` of custom claims that get flattened alongside `pid` in the token. It returns a `JWTResult` (errors are `auth::jwt::JWTError`), not Loco's `Result`, so map the error as shown.
 
-    let token = loco_rs::auth::jwt::JWT::new(&jwt_config.secret)
-        .generate_token(jwt_config.expiration, user.pid.to_string(), serde_json::Map::new())
-        .map_err(|e| Error::string(&e.to_string()))?;
+## Tokens another service signs
 
-    format::json(serde_json::json!({ "token": token }))
+`find_by_claims` decides which user a token stands for. The default takes `claims.pid` as a session id, which is what makes sign-out count. Override it when somebody else issues the tokens, for example to find the user by an email claim:
+
+```rust no-syntax-check="one method of `impl SessionUser for User`"
+async fn find_by_claims(
+    _ctx: &AppContext,
+    claims: &loco_rs::auth::jwt::UserClaims,
+) -> Result<Option<Self>> {
+    let Some(email) = claims.claims.get("email").and_then(|email| email.as_str()) else {
+        return Ok(None);
+    };
+    Ok(Self::find_by(Self::email.eq(email)).await?)
 }
 ```
 
-`generate_token` takes the expiration (seconds), the `pid` that becomes `claims.pid`, and an optional `serde_json::Map` of custom claims that get flattened alongside `pid` in the token. It returns a `JWTResult` (errors are `auth::jwt::JWTError`), not Loco's `Result`, so map the error explicitly as shown.
-
-## 4. Protect a route: claims only
-
-Add `auth::JWT` as a handler parameter. Axum runs it as an extractor before your handler body executes; if the token is missing, unparsable, in the wrong location, or expired, the request never reaches your code — Loco returns `401 Unauthorized` for you.
-
-```rust
-use loco_rs::prelude::*;
-use loco_rs::controller::extractor::auth;
-
-async fn current(
-    auth: auth::JWT,
-    State(_ctx): State<AppContext>,
-) -> Result<Response> {
-    format::json(serde_json::json!({ "pid": auth.claims.pid }))
-}
-```
-
-`auth.claims` is `UserClaims { pid, claims, .. }` — use `auth.claims.pid` for the subject, and `auth.claims.claims` for any custom claims you flattened in at generation time. This extractor needs no database, so it works even in DB-less apps.
-
-## 5. Protect a route: claims + loaded user
-
-When the handler needs the actual user row (not just the `pid`), use `auth::JWTWithUser<T>` where `T` is your user model. This requires the `with-db` feature and requires `T` to implement `Authenticable`.
-
-```rust
-use loco_rs::prelude::*;
-use loco_rs::controller::extractor::auth;
-
-async fn current(
-    auth: auth::JWTWithUser<users::Model>,
-    State(_ctx): State<AppContext>,
-) -> Result<Response> {
-    format::json(&auth.user)
-}
-```
-
-Internally, `JWTWithUser` validates the token exactly like `auth::JWT`, then calls `T::find_by_claims_key(&ctx.db, &claims.pid)` to load the user. A database miss becomes `401 Unauthorized`; a database error becomes `500 Internal Server Error`.
-
-## The `Authenticable` contract
-
-Both `JWTWithUser<T>` and `ApiToken<T>` (see the [API-key guide](/docs/how-to/api-key-auth)) require your user model to implement `loco_rs::model::Authenticable`:
-
-```rust
-#[async_trait]
-pub trait Authenticable: Clone {
-    async fn find_by_api_key(db: &DatabaseConnection, api_key: &str) -> ModelResult<Self>;
-    async fn find_by_claims_key(db: &DatabaseConnection, claims_key: &str) -> ModelResult<Self>;
-}
-```
-
-A typical Sea-ORM implementation looks up the row by the relevant column and maps a miss to `ModelError::EntityNotFound`. The trait is `#[async_trait]`, so your `impl` needs the same attribute (`async_trait` is re-exported from `loco_rs::prelude`):
-
-```rust
-#[async_trait]
-impl Authenticable for super::_entities::users::Model {
-    async fn find_by_api_key(db: &DatabaseConnection, api_key: &str) -> ModelResult<Self> {
-        let user = super::_entities::users::Entity::find()
-            .filter(super::_entities::users::Column::ApiKey.eq(api_key))
-            .one(db)
-            .await?;
-        user.ok_or(ModelError::EntityNotFound)
-    }
-
-    async fn find_by_claims_key(db: &DatabaseConnection, claims_key: &str) -> ModelResult<Self> {
-        let user = super::_entities::users::Entity::find()
-            .filter(super::_entities::users::Column::Pid.eq(claims_key))
-            .one(db)
-            .await?;
-        user.ok_or(ModelError::EntityNotFound)
-    }
-}
-```
-
-**Note on scope:** the framework defines the `Authenticable` trait and the extractors above; the user model that implements it comes from `loco new`, not from `loco-gen`. Any app generated with a database — i.e. anything but `--db none`, which is what the `lightweight-service` template picks — already ships `src/models/users.rs` with an `Authenticable` implementation and `src/controllers/auth.rs` mounting the full `/api/auth/*` suite (`register`, `verify/{token}`, `login`, `forgot`, `reset`, `current`, `magic-link`, `resend-verification-mail`). See the [SaaS with auth tutorial](/docs/tutorials/saas-with-auth) for a walkthrough of that flow. With `--db none` there is no user model at all, and the pattern above is your starting point for wiring auth into a model of your own.
+Such a token is accepted until it expires: there is no session to end. Keep `auth.jwt.expiration` short.
 
 ## Verify it works
 
@@ -143,13 +169,14 @@ curl --location '127.0.0.1:5150/api/some/protected/route' \
      --header 'Authorization: Bearer <TOKEN>'
 ```
 
-A missing, malformed, or expired token returns `401 Unauthorized`. A valid token reaches your handler with `auth.claims` (and, for `JWTWithUser`, `auth.user`) populated.
+A missing, malformed, or expired token returns `401 Unauthorized`. So does a valid token whose session was signed out. Otherwise `CurrentUser` holds the user.
 
 ## Related
 
 - [Configure where Loco looks for the JWT](/docs/how-to/jwt-locations) — Bearer / Query / Cookie, single or multiple.
-- [Protect a route with an API key](/docs/how-to/api-key-auth) — `ApiToken<T>`, a separate always-Bearer-header mechanism.
-- [Hash and verify passwords](/docs/how-to/hash-passwords) — for the login handler that issues the token above.
-- [Configuration reference](/docs/reference/configuration#auth) — every `auth.jwt` key.
-- [Feature flags reference](/docs/reference/feature-flags) — `auth` / `with-db` defaults and interactions.
-- [AppContext & prelude reference](/docs/reference/app-context) — what `loco_rs::prelude::*` brings in under `auth`.
+- [Protect a route with an API key](/docs/how-to/api-key-auth)
+- [Sign in with GitHub, Google or OAuth2](/docs/how-to/oauth-sign-in)
+- [Hash and verify passwords](/docs/how-to/hash-passwords) — `#[has_secure_password]`.
+- [Rate limit a route](/docs/how-to/add-controller#8-rate-limit-a-route)
+- [Configuration reference](/docs/reference/configuration#auth) — every `auth` key.
+- [Feature flags reference](/docs/reference/feature-flags) — `auth` and database feature defaults and interactions.

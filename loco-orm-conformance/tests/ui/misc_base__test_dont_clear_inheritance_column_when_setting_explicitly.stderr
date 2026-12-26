@@ -1,0 +1,5 @@
+error[E0599]: no associated function or constant named `set_inheritance_column` found for struct `loco_orm_conformance::models::Topic` in the current scope
+ --> tests/ui/misc_base__test_dont_clear_inheritance_column_when_setting_explicitly.rs:8:12
+  |
+8 |     Topic::set_inheritance_column("my_type");
+  |            ^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `loco_orm_conformance::models::Topic`

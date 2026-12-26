@@ -1,0 +1,21 @@
+error[E0277]: the trait bound `loco_orm::Id<Post>: std::convert::From<loco_orm::Id<User>>` is not satisfied
+ --> tests/ui/dy_rekey_wrong_key_type.rs:5:33
+  |
+5 |     let _ = post.change().rekey(user.id);
+  |                           ----- ^^^^^^^ the trait `std::convert::From<loco_orm::Id<User>>` is not implemented for `loco_orm::Id<Post>`
+  |                           |
+  |                           required by a bound introduced by this call
+  |
+help: the trait `From<loco_orm::Id<User>>` is not implemented for `loco_orm::Id<Post>`
+      but trait `From<i64>` is implemented for it
+ --> src/types.rs
+  |
+  | impl<M, K> From<K> for Id<M, K> {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  = help: for that trait implementation, expected `i64`, found `loco_orm::Id<User>`
+  = note: required for `loco_orm::Id<User>` to implement `Into<loco_orm::Id<Post>>`
+note: required by a bound in `rekey`
+ --> src/write/changeset.rs
+  |
+  |     fn rekey(self, key: impl Into<<Self::Model as Keyed>::Key>) -> Self {
+  |                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `ChangeSetOne::rekey`

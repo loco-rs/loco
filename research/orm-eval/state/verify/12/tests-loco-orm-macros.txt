@@ -1,0 +1,9 @@
+   Compiling syn v2.0.119
+   Compiling loco-orm-macros v0.1.0 (/home/user/loco/loco-orm-macros)
+    Finished `test` profile [unoptimized] target(s) in 3.13s
+     Running unittests src/lib.rs (target/debug/deps/loco_orm_macros-53e0fd8b3bad0f21)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

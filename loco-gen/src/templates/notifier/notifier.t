@@ -7,10 +7,6 @@ injections:
 - into: "src/notifiers/mod.rs"
   append: true
   content: "pub mod {{ module_name }};"
-- into: "src/lib.rs"
-  append: true
-  skip_if: "pub mod notifiers;"
-  content: "pub mod notifiers;"
 ---
 use loco_rs::notifications::{Channel, Message};
 use loco_rs::prelude::*;

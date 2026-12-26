@@ -3,8 +3,8 @@ import starlight from '@astrojs/starlight';
 import sitemap from '@astrojs/sitemap';
 
 // A compact Shiki/VS-Code-shaped theme carrying the warm-dark code palette
-// from the homepage code windows and the docs reference
-// (docs/superpowers/specs/2026-07-17-docs-starlight-reference.html: `.cb`
+// from the homepage code windows
+// (`.cb`
 // bg #191611, bar #221e18, border #28241e, `.k`/`.s`/`.c`/`.t`/`.fn` token
 // colors). Code blocks intentionally stay this warm-dark in BOTH site
 // themes — see starlight.css's `--ec-*` overrides for the surrounding
@@ -116,6 +116,9 @@ export default defineConfig({
                 { slug: 'docs/how-to/add-a-database' },
                 { slug: 'docs/how-to/add-model' },
                 { slug: 'docs/how-to/query-data' },
+                { slug: 'docs/how-to/model-associations' },
+                { slug: 'docs/how-to/model-validations-callbacks' },
+                { slug: 'docs/how-to/transactions-locking' },
                 { slug: 'docs/how-to/paginate' },
                 { slug: 'docs/how-to/seed-data' },
                 { slug: 'docs/how-to/load-data' },
@@ -134,6 +137,7 @@ export default defineConfig({
                 { slug: 'docs/how-to/add-middleware' },
                 { slug: 'docs/how-to/serve-assets' },
                 { slug: 'docs/how-to/build-a-spa' },
+                { slug: 'docs/how-to/build-an-inertia-app' },
                 { slug: 'docs/how-to/websockets' },
               ],
             },
@@ -154,6 +158,7 @@ export default defineConfig({
                 { slug: 'docs/how-to/api-key-auth' },
                 { slug: 'docs/how-to/jwt-locations' },
                 { slug: 'docs/how-to/hash-passwords' },
+                { slug: 'docs/how-to/rotate-encryption-keys' },
               ],
             },
             {

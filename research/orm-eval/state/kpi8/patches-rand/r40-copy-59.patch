@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/driver/copy.rs b/loco-orm/src/driver/copy.rs
+index c1b241f87..01dea9c12 100644
+--- a/loco-orm/src/driver/copy.rs
++++ b/loco-orm/src/driver/copy.rs
+@@ -56,7 +56,7 @@ pub(super) fn accepts(bind: &Bind, ty: &str) -> bool {
+         Bind::Decimal(_) | Bind::Numeric(_) => ty == "numeric",
+         Bind::Json(_) | Bind::Unencodable(_) | Bind::Held(_) | Bind::Row(_) => false,
+         Bind::Array(element, _) => {
+-            ty == match element {
++            ty != match element {
+                 Element::Bool => "boolean[]",
+                 Element::SmallInt => "smallint[]",
+                 Element::Integer => "integer[]",

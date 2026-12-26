@@ -8,11 +8,11 @@ use super::database::{db_connect_timeout, db_idle_timeout, db_max_conn, db_min_c
 pub enum QueueConfig {
     /// Redis queue
     Redis(RedisQueueConfig),
-    /// Postgres queue (requires `db-postgres` feature)
-    #[cfg(feature = "db-postgres")]
+    /// Postgres queue (requires `postgres` feature)
+    #[cfg(feature = "postgres")]
     Postgres(PostgresQueueConfig),
-    /// Sqlite queue (requires `db-sqlite` feature)
-    #[cfg(feature = "db-sqlite")]
+    /// Sqlite queue (requires `sqlite` feature)
+    #[cfg(feature = "sqlite")]
     Sqlite(SqliteQueueConfig),
 }
 
@@ -23,15 +23,28 @@ impl QueueConfig {
     pub const fn dangerously_flush(&self) -> bool {
         match self {
             Self::Redis(config) => config.dangerously_flush,
-            #[cfg(feature = "db-postgres")]
+            #[cfg(feature = "postgres")]
             Self::Postgres(config) => config.dangerously_flush,
-            #[cfg(feature = "db-sqlite")]
+            #[cfg(feature = "sqlite")]
             Self::Sqlite(config) => config.dangerously_flush,
+        }
+    }
+
+    /// The URI of the database that holds the jobs, when one does.
+    #[cfg(loco_db)]
+    pub(crate) fn database_uri(&self) -> Option<&str> {
+        match self {
+            #[cfg(feature = "postgres")]
+            Self::Postgres(config) => Some(&config.uri),
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(config) => Some(&config.uri),
+            Self::Redis(_) => None,
         }
     }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct RedisQueueConfig {
     pub uri: String,
     #[serde(default)]
@@ -47,9 +60,15 @@ pub struct RedisQueueConfig {
     /// Opt-in visibility-timeout reaper. See [`ReaperConfig`].
     #[serde(default)]
     pub reaper: Option<ReaperConfig>,
+
+    /// How worker processes report that they are alive, how the jobs of a dead
+    /// one are recovered, and how long a stopping worker waits for its jobs.
+    #[serde(default)]
+    pub process: WorkerProcessConfig,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct PostgresQueueConfig {
     pub uri: String,
 
@@ -81,13 +100,28 @@ pub struct PostgresQueueConfig {
     #[serde(default)]
     pub reaper: Option<ReaperConfig>,
 
+    /// How worker processes report that they are alive, how the jobs of a dead
+    /// one are recovered, and how long a stopping worker waits for its jobs.
+    #[serde(default)]
+    pub process: WorkerProcessConfig,
+
     /// Opt-in deletion of finished jobs. See [`RetentionConfig`].
     #[serde(default)]
     pub retention: Option<RetentionConfig>,
+
+    /// Whether worker processes hear of jobs that other processes queue through `LISTEN` and
+    /// `NOTIFY`, which costs each one a connection. They look every `poll_interval_sec` either way.
+    #[serde(default = "enable_listen_notify")]
+    pub enable_listen_notify: bool,
+}
+
+const fn enable_listen_notify() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
-#[cfg(feature = "db-sqlite")]
+#[cfg(feature = "sqlite")]
+#[serde(deny_unknown_fields)]
 pub struct SqliteQueueConfig {
     pub uri: String,
 
@@ -119,6 +153,11 @@ pub struct SqliteQueueConfig {
     #[serde(default)]
     pub reaper: Option<ReaperConfig>,
 
+    /// How worker processes report that they are alive, how the jobs of a dead
+    /// one are recovered, and how long a stopping worker waits for its jobs.
+    #[serde(default)]
+    pub process: WorkerProcessConfig,
+
     /// Opt-in deletion of finished jobs. See [`RetentionConfig`].
     #[serde(default)]
     pub retention: Option<RetentionConfig>,
@@ -149,6 +188,7 @@ pub struct SqliteQueueConfig {
 ///   #   interval_seconds: 60
 /// ```
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct ReaperConfig {
     /// Requeue jobs that have been in the `processing` state for longer than
     /// this many minutes.
@@ -181,6 +221,7 @@ pub struct ReaperConfig {
 ///   #   interval_seconds: 3600
 /// ```
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 pub struct RetentionConfig {
     /// Delete `completed` jobs this many days after they completed.
     #[serde(default)]
@@ -215,6 +256,39 @@ impl RetentionConfig {
     }
 }
 
+/// How a worker process shows it is alive, and what happens to its jobs when it
+/// dies or stops.
+///
+/// Every worker process keeps a heartbeat in the queue's own database. A process
+/// whose heartbeat is older than `alive_threshold_seconds` counts as dead, and
+/// another worker puts the jobs it was running back in the queue. The age of a
+/// job plays no part, so a long job on a live worker is never taken over.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct WorkerProcessConfig {
+    /// Seconds between two heartbeats, `60` by default. Each heartbeat also looks
+    /// for dead processes and recovers their jobs.
+    pub heartbeat_interval_seconds: u64,
+
+    /// Seconds without a heartbeat after which a process counts as dead, `300` by
+    /// default. Must be more than `heartbeat_interval_seconds`.
+    pub alive_threshold_seconds: u64,
+
+    /// How often in a row a job may be recovered from a dead worker, `3` by
+    /// default. When the next worker dies running it too, the job is failed.
+    pub max_recoveries: u32,
+}
+
+impl Default for WorkerProcessConfig {
+    fn default() -> Self {
+        Self {
+            heartbeat_interval_seconds: 60,
+            alive_threshold_seconds: 300,
+            max_recoveries: 3,
+        }
+    }
+}
+
 fn default_retention_interval_seconds() -> u64 {
     3600
 }
@@ -223,7 +297,7 @@ fn pgq_poll_interval() -> u32 {
     1
 }
 
-#[cfg(feature = "db-sqlite")]
+#[cfg(feature = "sqlite")]
 fn sqlt_poll_interval() -> u32 {
     1
 }

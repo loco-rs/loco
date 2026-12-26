@@ -1,0 +1,15 @@
+error[E0061]: this method takes 1 argument but 0 arguments were supplied
+  --> tests/ui/relation_relations__test_find_by_requires_at_least_one_argument_2.rs:20:19
+   |
+20 |     Post::query().find_by().on(db).await.required()
+   |                   ^^^^^^^-- argument #1 is missing
+   |
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub async fn find_by<C, I, E>(self, condition: C, db: &E) -> Result<Option<L::Output>>
+   |                  ^^^^^^^
+help: provide the argument
+   |
+20 |     Post::query().find_by(/* condition */).on(db).await.required()
+   |                           +++++++++++++++

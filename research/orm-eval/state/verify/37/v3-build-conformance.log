@@ -1,0 +1,163 @@
+   Compiling loco-orm v0.1.0 (/home/user/loco/loco-orm)
+warning: unused import: `Result`
+  --> loco-orm/src/render/expr.rs:15:36
+   |
+15 | use crate::error::{Dialect, Error, Result};
+   |                                    ^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused macro definition: `entry`
+  --> loco-orm/src/render/mod.rs:27:14
+   |
+27 | macro_rules! entry {
+   |              ^^^^^
+   |
+   = note: `#[warn(unused_macros)]` (part of `#[warn(unused)]`) on by default
+
+   Compiling loco-orm-conformance v0.1.0 (/home/user/loco/loco-orm-conformance)
+warning: `loco-orm` (lib) generated 2 warnings (run `cargo fix --lib -p loco-orm` to apply 1 suggestion)
+warning: unused import: `crate::ser::Ser`
+ --> loco-orm-conformance/src/ar/assoc/l1.rs:4:5
+  |
+4 | use crate::ser::Ser;
+  |     ^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `loco-orm-conformance` (lib test) generated 1 warning (1 duplicate)
+warning: `loco-orm-conformance` (lib) generated 1 warning
+warning: unused import: `Comment`
+ --> loco-orm-conformance/tests/querying/relations_q3.rs:8:39
+  |
+8 | use loco_orm_conformance::ar::assoc::{Comment, Post};
+  |                                       ^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `valid`
+   --> loco-orm-conformance/tests/validations/validations__uniqueness_validation.rs:465:10
+    |
+465 |     let (valid, sql) = capture(async {
+    |          ^^^^^ help: if this is intentional, prefix it with an underscore: `_valid`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: constant `TAKEN` is never used
+  --> loco-orm-conformance/tests/validations/validations__uniqueness_validation.rs:17:7
+   |
+17 | const TAKEN: &str = "has already been taken";
+   |       ^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `loco-orm-conformance` (test "validations") generated 2 warnings (run `cargo fix --test "validations" -p loco-orm-conformance` to apply 1 suggestion)
+warning: constant `TITLES` is never used
+  --> loco-orm-conformance/tests/querying/relation__load_async.rs:41:7
+   |
+41 | const TITLES: &str = "Welcome to the weblog";
+   |       ^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused `Loading` that must be used
+   --> loco-orm-conformance/tests/querying/relation__load_async.rs:323:5
+    |
+323 |     rows.unwrap();
+    |     ^^^^^^^^^^^^^
+    |
+    = note: a Loading does nothing useful unless read with `get` or `wait`
+    = note: `#[warn(unused_must_use)]` (part of `#[warn(unused)]`) on by default
+help: use `let _ = ...` to ignore the resulting value
+    |
+323 |     let _ = rows.unwrap();
+    |     +++++++
+
+warning: unused import: `VerySpecialComment`
+   --> loco-orm-conformance/tests/associations/associations__cascaded_eager_loading.rs:296:53
+    |
+296 |         Author, Post, Reply, SpecialComment, Topic, VerySpecialComment,
+    |                                                     ^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused import: `Citation`
+  --> loco-orm-conformance/tests/associations/associations__eager.rs:11:53
+   |
+11 |     AddressedAuthor, AuthorAddress, AuthorFavorite, Citation, Client as F3Client, Person as F3Person,
+   |                                                     ^^^^^^^^
+
+warning: unused import: `Client`
+  --> loco-orm-conformance/tests/associations/associations__eager.rs:16:47
+   |
+16 | use loco_orm_conformance::ar::assoc::{Author, Client, Comment, Company, Post};
+   |                                               ^^^^^^
+
+warning: unused import: `loco_orm_conformance::ar::assoc::c1::*`
+    --> loco-orm-conformance/tests/associations/associations__has_many_associations.rs:1238:5
+     |
+1238 | use loco_orm_conformance::ar::assoc::c1::*;
+     |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `Comment`
+  --> loco-orm-conformance/tests/associations/associations__nested_through_associations.rs:18:43
+   |
+18 | use loco_orm_conformance::ar::assoc::f1::{Comment, Tag};
+   |                                           ^^^^^^^
+
+warning: unused import: `loco_orm_conformance::oracle::Dialect`
+ --> loco-orm-conformance/tests/associations/schema_reflection.rs:9:5
+  |
+9 | use loco_orm_conformance::oracle::Dialect;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: unused import: `loco_orm_conformance::oracle::Dialect`
+  --> loco-orm-conformance/tests/migrations/tasks__database_tasks.rs:14:5
+   |
+14 | use loco_orm_conformance::oracle::Dialect;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `firms_before`
+   --> loco-orm-conformance/tests/associations/a5.rs:384:10
+    |
+384 |     let (firms_before, clients_before) = (firms(&tx).await, clients(&tx).await);
+    |          ^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_firms_before`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `tx`
+   --> loco-orm-conformance/tests/associations/autosave_association.rs:408:9
+    |
+408 |     let tx = cx.tx().await;
+    |         ^^ help: if this is intentional, prefix it with an underscore: `_tx`
+
+warning: unused variable: `ship_`
+   --> loco-orm-conformance/tests/associations/nested_attributes.rs:349:18
+    |
+349 |     let (pirate, ship_) = pirate_with_ship(&tx).await;
+    |                  ^^^^^ help: if this is intentional, prefix it with an underscore: `_ship_`
+
+warning: constant `HAS_ONE` is never used
+  --> loco-orm-conformance/tests/associations/a5.rs:15:7
+   |
+15 | const HAS_ONE: &[&str] = &["companies", "accounts"];
+   |       ^^^^^^^
+   |
+   = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `loco-orm-conformance` (test "querying") generated 3 warnings (run `cargo fix --test "querying" -p loco-orm-conformance` to apply 1 suggestion)
+warning: `loco-orm-conformance` (test "migrations") generated 1 warning (run `cargo fix --test "migrations" -p loco-orm-conformance` to apply 1 suggestion)
+warning: `loco-orm-conformance` (test "associations") generated 10 warnings (run `cargo fix --test "associations" -p loco-orm-conformance` to apply 9 suggestions)
+    Finished `test` profile [unoptimized] target(s) in 2m 33s
+  Executable unittests src/lib.rs (target/debug/deps/loco_orm_conformance-80f18289f9be9080)
+  Executable tests/arel/main.rs (target/debug/deps/arel-2ac0486985a35122)
+  Executable tests/associations/main.rs (target/debug/deps/associations-246be69eea7d2f3c)
+  Executable tests/callbacks/main.rs (target/debug/deps/callbacks-c66e2f68644c29a8)
+  Executable tests/migrations/main.rs (target/debug/deps/migrations-f813790256946fbf)
+  Executable tests/persistence/main.rs (target/debug/deps/persistence-9a2573c5b4565b78)
+  Executable tests/querying/main.rs (target/debug/deps/querying-79bbe59498cc4219)
+  Executable tests/transactions/main.rs (target/debug/deps/transactions-2570832dde97a07b)
+  Executable tests/ui.rs (target/debug/deps/ui-60b0868e1c3d9a09)
+  Executable tests/validations/main.rs (target/debug/deps/validations-90e11b34b143aa96)

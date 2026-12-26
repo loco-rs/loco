@@ -1,0 +1,43 @@
+--------------------------------------------------------------------------------
+Ir                   
+--------------------------------------------------------------------------------
+635,645,579 (100.0%)  PROGRAM TOTALS
+
+--------------------------------------------------------------------------------
+Ir                    file:function
+--------------------------------------------------------------------------------
+335,769,419 (52.82%)  ./nptl/./nptl/pthread_create.c:start_thread [/usr/lib/x86_64-linux-gnu/libc.so.6]
+335,637,779 (52.80%)  ???:<std::sys::thread::unix::Thread>::new::thread_start [/home/user/orm-bench-target/sqlx-raw/release/bench]
+326,034,308 (51.29%)  ???:<std::thread::lifecycle::spawn_unchecked<<sqlx_sqlite::connection::worker::ConnectionWorker>::establish::{closure#0}::{closure#0}, ()>::{closure#1} as core::ops::function::FnOnce<()>>::call_once::{shim:vtable#0} [/home/user/orm-bench-target/sqlx-raw/release/bench]
+326,031,698 (51.29%)  ???:std::sys::backtrace::__rust_begin_short_backtrace::<<sqlx_sqlite::connection::worker::ConnectionWorker>::establish::{closure#0}::{closure#0}, ()> [/home/user/orm-bench-target/sqlx-raw/release/bench]
+299,876,111 (47.18%)  ???:0x000000000001f530 [/usr/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2]
+299,387,495 (47.10%)  ???:(below main) [/home/user/orm-bench-target/sqlx-raw/release/bench]
+299,387,483 (47.10%)  ./csu/../csu/libc-start.c:__libc_start_main@@GLIBC_2.34 [/usr/lib/x86_64-linux-gnu/libc.so.6]
+299,387,300 (47.10%)  ./csu/../sysdeps/nptl/libc_start_call_main.h:(below main) [/usr/lib/x86_64-linux-gnu/libc.so.6]
+299,384,635 (47.10%)  ???:main [/home/user/orm-bench-target/sqlx-raw/release/bench]
+299,384,624 (47.10%)  ???:std::rt::lang_start_internal [/home/user/orm-bench-target/sqlx-raw/release/bench]
+299,272,000 (47.08%)  ???:std::rt::lang_start::<core::result::Result<(), anyhow::Error>>::{closure#0} [/home/user/orm-bench-target/sqlx-raw/release/bench]
+299,271,990 (47.08%)  ???:std::sys::backtrace::__rust_begin_short_backtrace::<fn() -> core::result::Result<(), anyhow::Error>, core::result::Result<(), anyhow::Error>> [/home/user/orm-bench-target/sqlx-raw/release/bench]
+299,271,986 (47.08%)  ???:bench::main [/home/user/orm-bench-target/sqlx-raw/release/bench]
+299,217,958 (47.07%)  ???:<tokio::runtime::runtime::Runtime>::block_on::<bench::main::{closure#0}> [/home/user/orm-bench-target/sqlx-raw/release/bench]
+299,216,972 (47.07%)  ???:tokio::runtime::context::runtime::enter_runtime::<<tokio::runtime::scheduler::multi_thread::MultiThread>::block_on<bench::main::{closure#0}>::{closure#0}, core::result::Result<(), anyhow::Error>> [/home/user/orm-bench-target/sqlx-raw/release/bench]
+299,216,124 (47.07%)  ???:<tokio::runtime::park::CachedParkThread>::block_on::<bench::main::{closure#0}> [/home/user/orm-bench-target/sqlx-raw/release/bench]
+298,744,136 (47.00%)  ???:bench::main::{closure#0} [/home/user/orm-bench-target/sqlx-raw/release/bench]
+282,831,108 (44.50%)  ???:<sqlx_sqlite::connection::execute::ExecuteIter as core::iter::traits::iterator::Iterator>::next [/home/user/orm-bench-target/sqlx-raw/release/bench]
+265,402,199 (41.75%)  ???:<sqlx_core::query_as::QueryAs<sqlx_sqlite::database::Sqlite, sqlx_raw_bench::models::Post, sqlx_sqlite::arguments::SqliteArguments>>::fetch_all::<&sqlx_core::pool::Pool<sqlx_sqlite::database::Sqlite>>::{closure#0} [/home/user/orm-bench-target/sqlx-raw/release/bench]
+264,802,376 (41.66%)  ???:<futures_util::stream::try_stream::try_collect::TryCollect<core::pin::Pin<alloc::boxed::Box<dyn futures_core::stream::Stream<Item = core::result::Result<sqlx_raw_bench::models::Post, sqlx_core::error::Error>> + core::marker::Send>>, alloc::vec::Vec<sqlx_raw_bench::models::Post>> as core::future::future::Future>::poll [/home/user/orm-bench-target/sqlx-raw/release/bench]
+262,440,669 (41.29%)  ???:<futures_util::stream::stream::map::Map<core::pin::Pin<alloc::boxed::Box<dyn futures_core::stream::Stream<Item = core::result::Result<sqlx_sqlite::row::SqliteRow, sqlx_core::error::Error>> + core::marker::Send>>, <sqlx_core::query_as::QueryAs<sqlx_sqlite::database::Sqlite, sqlx_raw_bench::models::Post, sqlx_sqlite::arguments::SqliteArguments>>::fetch<&sqlx_core::pool::Pool<sqlx_sqlite::database::Sqlite>>::{closure#0}> as futures_core::stream::Stream>::poll_next [/home/user/orm-bench-target/sqlx-raw/release/bench]
+156,579,492 (24.63%)  ???:<sqlx_sqlite::row::SqliteRow>::current [/home/user/orm-bench-target/sqlx-raw/release/bench]
+141,364,717 (22.24%)  ???:<sqlx_raw_bench::models::Post as sqlx_core::from_row::FromRow<sqlx_sqlite::row::SqliteRow>>::from_row [/home/user/orm-bench-target/sqlx-raw/release/bench]
+130,395,393 (20.51%)  ???:sqlite3_value_dup [/home/user/orm-bench-target/sqlx-raw/release/bench]
+120,331,149 (18.93%)  ???:<sqlx_sqlite::statement::handle::StatementHandle>::step [/home/user/orm-bench-target/sqlx-raw/release/bench]
+119,402,472 (18.78%)  ???:sqlite3_step [/home/user/orm-bench-target/sqlx-raw/release/bench]
+117,299,660 (18.45%)  ???:sqlite3VdbeExec [/home/user/orm-bench-target/sqlx-raw/release/bench]
+106,952,181 (16.83%)  ???:core::ptr::drop_glue::<sqlx_sqlite::row::SqliteRow> [/home/user/orm-bench-target/sqlx-raw/release/bench]
+104,093,711 (16.38%)  ???:sqlite3Malloc.part.0 [/home/user/orm-bench-target/sqlx-raw/release/bench]
+ 97,146,054 (15.28%)  ???:<sqlx_sqlite::value::ValueHandle as core::ops::drop::Drop>::drop [/home/user/orm-bench-target/sqlx-raw/release/bench]
+ 96,153,642 (15.13%)  ???:sqlite3_value_free [/home/user/orm-bench-target/sqlx-raw/release/bench]
+ 92,021,613 (14.48%)  ???:sqlite3_free [/home/user/orm-bench-target/sqlx-raw/release/bench]
+ 67,528,442 (10.62%)  ???:sqlite3_malloc [/home/user/orm-bench-target/sqlx-raw/release/bench]
+ 67,503,258 (10.62%)  ./malloc/./malloc/malloc.c:free [/usr/lib/x86_64-linux-gnu/libc.so.6]
+ 60,450,000 ( 9.51%)  ???:<chrono::datetime::DateTime<chrono::offset::utc::Utc> as sqlx_core::decode::Decode<sqlx_sqlite::database::Sqlite>>::decode [/home/user/orm-bench-target/sqlx-raw/release/bench]

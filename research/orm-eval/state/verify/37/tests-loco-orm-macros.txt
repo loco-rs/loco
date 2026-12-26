@@ -1,0 +1,11 @@
+    Finished `test` profile [unoptimized] target(s) in 0.14s
+     Running unittests src/lib.rs (target/debug/deps/loco_orm_macros-53e0fd8b3bad0f21)
+
+running 4 tests
+test tests::migrations_takes_a_crate_path ... ok
+test tests::hooks_keyword_names_callbacks ... ok
+test tests::db_enum_takes_a_crate_path ... ok
+test tests::crate_path_replaces_every_loco_orm ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+

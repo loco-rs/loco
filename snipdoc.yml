@@ -14,7 +14,6 @@ snippets:
   quick-installation-command:
     content: |-
       cargo install loco
-      cargo install sea-orm-cli # Only when DB is needed
     path: ./snipdoc.yml
   loco-cli-new-from-template:
     content: |-
@@ -71,14 +70,13 @@ snippets:
             ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
                       https://loco.rs
 
-      listening on port 5150
+      listening on http://localhost:5150
     path: ./snipdoc.yml
   doctor-command:
     content: |-
       $ cargo loco doctor
           Finished dev [unoptimized + debuginfo] target(s) in 0.32s
           Running `target/debug/myapp-cli doctor`
-      ✅ SeaORM CLI is installed
       ✅ DB connection: success
       ✅ Redis connection: success
     path: ./snipdoc.yml
@@ -96,7 +94,7 @@ snippets:
     path: ./snipdoc.yml
   scaffold-post-command:
     content: cargo loco generate scaffold posts
-      name:string title:string content:text --api
+      name:string title:string content:text
     path: ./snipdoc.yml
   generate-task-help-command:
     content: cd ./examples/demo && cargo loco generate task --help
@@ -107,11 +105,11 @@ snippets:
   list-tasks-command:
     content: cargo loco task
     path: ./snipdoc.yml
-  migrate-down-command:
-    content: cargo loco db down
+  migrate-rollback-command:
+    content: cargo loco db rollback
     path: ./snipdoc.yml
-  migrate-down-n-command:
-    content: cargo loco db down 2
+  migrate-rollback-n-command:
+    content: cargo loco db rollback 2
     path: ./snipdoc.yml
   scheduler-generate-command:
     content: cargo loco generate scheduler

@@ -1,0 +1,17 @@
+error: `filter_attributes` takes a list of `AttrFilter`s: `filter_attributes = [AttrFilter::name_contains("token")]`; `[]` filters nothing
+ --> tests/ui/attributes_filter_attributes_rejects_non_list.rs:7:51
+  |
+7 | #[model(table_name = "books", filter_attributes = "title")]
+  |                                                   ^^^^^^^
+
+error[E0308]: mismatched types
+  --> tests/ui/attributes_filter_attributes_rejects_non_list.rs:13:51
+   |
+13 | #[model(table_name = "pens", filter_attributes = ["title"])]
+   | --------------------------------------------------^^^^^^^---
+   | |                                                 |
+   | |                                                 expected `AttrFilter`, found `&str`
+   | arguments to this method are incorrect
+   |
+note: method defined here
+  --> $RUST/alloc/src/vec/mod.rs

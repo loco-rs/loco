@@ -1,0 +1,39 @@
+    Finished `test` profile [unoptimized] target(s) in 0.96s
+     Running unittests src/lib.rs (target/debug/deps/loco_orm-1520d0c5918bca99)
+
+running 13 tests
+test migrate::catalog::tests::words ... ok
+test migrate::catalog::tests::sha256_known_answer ... ok
+test migrate::recorder::tests::join_table_names ... ok
+test query::compose::tests::chained_set_operations_nest ... ok
+test migrate::catalog::tests::index_names_follow_rails ... ok
+test render::ddl::tests::foreign_key_name_with_a_quote_is_a_capability_check ... ok
+test query::compose::tests::reverse_without_order_or_key_is_pending ... ok
+test render::tests::empty_with_clause_is_never_built ... ok
+test render::ddl::tests::sqlite_inline_foreign_key_name_is_dropped ... ok
+test render::ddl::tests::sea_query_ddl_paths_render_on_both_dialects ... ok
+test render::tests::insert_update_delete_render_on_both_dialects ... ok
+test render::tests::row_locks_are_a_capability_check ... ok
+test render::tests::renderer_avoids_panicking_builder_apis ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/a3_features.rs (target/debug/deps/a3_features-d6d9e9cb6212e190)
+
+running 3 tests
+test widening_snapshots ... ok
+test sqlite ... ok
+test postgres ... FAILED
+
+failures:
+
+---- postgres stdout ----
+Error: PoolTimeout
+
+
+failures:
+    postgres
+
+test result: FAILED. 2 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.06s
+
+error: test failed, to rerun pass `-p loco-orm --test a3_features`

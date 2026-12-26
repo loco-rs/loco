@@ -1,0 +1,3 @@
+Run stopped at 07:38 during the third V5 repeat: a runner time limit ended the shell, not a test.
+Not run: repeat 3, loco-rs suites, eval.sh, summary.json, bench, kpi.
+Mutants ran on toolchain 1.97 (the +1.98 pin is pending, D3815).

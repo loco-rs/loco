@@ -1,0 +1,639 @@
+{
+  "file": "test/cases/translation_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/translation_test.rb::ActiveModelI18nTests#test_human_attribute_name_does_not_modify_options",
+      "class": "ActiveModelI18nTests",
+      "name": "test_human_attribute_name_does_not_modify_options",
+      "line": 135,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 138,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":default": "Cool gender"
+          },
+          "value": {
+            ":default": "Cool gender"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/translation_test.rb::ActiveModelI18nTests#test_human_does_not_modify_options",
+      "class": "ActiveModelI18nTests",
+      "name": "test_human_does_not_modify_options",
+      "line": 129,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 132,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            ":default": "person model"
+          },
+          "value": {
+            ":default": "person model"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/translation_test.rb::ActiveModelI18nTests#test_raise_on_missing_translations",
+      "class": "ActiveModelI18nTests",
+      "name": "test_raise_on_missing_translations",
+      "line": 141,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 143,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 142,
+          "expected": {
+            "args": [
+              {
+                "__class": "I18n::MissingTranslationData"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "I18n::MissingTranslationData",
+            "message": "Translation missing. Options considered were:\n- en.activemodel.attributes.person.name\n- en.attributes.name"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/translation_test.rb::ActiveModelI18nTests#test_translated_attributes_when_nil",
+      "class": "ActiveModelI18nTests",
+      "name": "test_translated_attributes_when_nil",
+      "line": 107,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 109,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Addresses",
+          "value": "Addresses",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/translation_test.rb::ActiveModelI18nTests#test_translated_deeply_nested_attributes_when_nil",
+      "class": "ActiveModelI18nTests",
+      "name": "test_translated_deeply_nested_attributes_when_nil",
+      "line": 112,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 114,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Addresses/contacts",
+          "value": "Addresses/contacts",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/translation_test.rb::ActiveModelI18nTests#test_translated_deeply_nested_model_attributes",
+      "class": "ActiveModelI18nTests",
+      "name": "test_translated_deeply_nested_model_attributes",
+      "line": 68,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Deeply Nested Address Street",
+          "value": "Deeply Nested Address Street",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/translation_test.rb::ActiveModelI18nTests#test_translated_model_attributes",
+      "class": "ActiveModelI18nTests",
+      "name": "test_translated_model_attributes",
+      "line": 16,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "person name attribute",
+          "value": "person name attribute",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/translation_test.rb::ActiveModelI18nTests#test_translated_model_attributes_falling_back_to_default",
+      "class": "ActiveModelI18nTests",
+      "name": "test_translated_model_attributes_falling_back_to_default",
+      "line": 35,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Name",
+          "value": "Name",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/translation_test.rb::ActiveModelI18nTests#test_translated_model_attributes_using_default_option",
+      "class": "ActiveModelI18nTests",
+      "name": "test_translated_model_attributes_using_default_option",
+      "line": 26,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "name default attribute",
+          "value": "name default attribute",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/translation_test.rb::ActiveModelI18nTests#test_translated_model_attributes_using_default_option_as_symbol",
+      "class": "ActiveModelI18nTests",
+      "name": "test_translated_model_attributes_using_default_option_as_symbol",
+      "line": 30,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "name default attribute",
+          "value": "name default attribute",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/translation_test.rb::ActiveModelI18nTests#test_translated_model_attributes_using_default_option_as_symbol_and_falling_back_to_default",
+      "class": "ActiveModelI18nTests",
+      "name": "test_translated_model_attributes_using_default_option_as_symbol_and_falling_back_to_default",
+      "line": 39,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Name",
+          "value": "Name",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/translation_test.rb::ActiveModelI18nTests#test_translated_model_attributes_with_ancestor",
+      "class": "ActiveModelI18nTests",
+      "name": "test_translated_model_attributes_with_ancestor",
+      "line": 48,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "child name attribute",
+          "value": "child name attribute",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/translation_test.rb::ActiveModelI18nTests#test_translated_model_attributes_with_ancestors_fallback",
+      "class": "ActiveModelI18nTests",
+      "name": "test_translated_model_attributes_with_ancestors_fallback",
+      "line": 53,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "person name attribute",
+          "value": "person name attribute",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/translation_test.rb::ActiveModelI18nTests#test_translated_model_attributes_with_attribute_matching_namespaced_model_name",
+      "class": "ActiveModelI18nTests",
+      "name": "test_translated_model_attributes_with_attribute_matching_namespaced_model_name",
+      "line": 58,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "person gender",
+          "value": "person gender",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 65,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "person gender attribute",
+          "value": "person gender attribute",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/translation_test.rb::ActiveModelI18nTests#test_translated_model_attributes_with_default",
+      "class": "ActiveModelI18nTests",
+      "name": "test_translated_model_attributes_with_default",
+      "line": 21,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 23,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "name default attribute",
+          "value": "name default attribute",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/translation_test.rb::ActiveModelI18nTests#test_translated_model_attributes_with_symbols",
+      "class": "ActiveModelI18nTests",
+      "name": "test_translated_model_attributes_with_symbols",
+      "line": 43,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "person name attribute",
+          "value": "person name attribute",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/translation_test.rb::ActiveModelI18nTests#test_translated_model_names",
+      "class": "ActiveModelI18nTests",
+      "name": "test_translated_model_names",
+      "line": 83,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 85,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "person model",
+          "value": "person model",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/translation_test.rb::ActiveModelI18nTests#test_translated_model_when_missing_translation",
+      "class": "ActiveModelI18nTests",
+      "name": "test_translated_model_when_missing_translation",
+      "line": 88,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 89,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Person",
+          "value": "Person",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/translation_test.rb::ActiveModelI18nTests#test_translated_model_with_default_key_when_missing_both_translations",
+      "class": "ActiveModelI18nTests",
+      "name": "test_translated_model_with_default_key_when_missing_both_translations",
+      "line": 125,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 126,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Person",
+          "value": "Person",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/translation_test.rb::ActiveModelI18nTests#test_translated_model_with_default_value_when_missing_translation",
+      "class": "ActiveModelI18nTests",
+      "name": "test_translated_model_with_default_value_when_missing_translation",
+      "line": 121,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 122,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "dude",
+          "value": "dude",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/translation_test.rb::ActiveModelI18nTests#test_translated_model_with_namespace",
+      "class": "ActiveModelI18nTests",
+      "name": "test_translated_model_with_namespace",
+      "line": 92,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 94,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "gender model",
+          "value": "gender model",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/translation_test.rb::ActiveModelI18nTests#test_translated_nested_model_attributes",
+      "class": "ActiveModelI18nTests",
+      "name": "test_translated_nested_model_attributes",
+      "line": 73,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 75,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Person Address Street",
+          "value": "Person Address Street",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/translation_test.rb::ActiveModelI18nTests#test_translated_nested_model_attributes_with_namespace_fallback",
+      "class": "ActiveModelI18nTests",
+      "name": "test_translated_nested_model_attributes_with_namespace_fallback",
+      "line": 78,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 80,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Cool Address Street",
+          "value": "Cool Address Street",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/translation_test.rb::ActiveModelI18nTests#test_translated_subclass_model",
+      "class": "ActiveModelI18nTests",
+      "name": "test_translated_subclass_model",
+      "line": 97,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 99,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "child model",
+          "value": "child model",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/translation_test.rb::ActiveModelI18nTests#test_translated_subclass_model_when_ancestor_translation",
+      "class": "ActiveModelI18nTests",
+      "name": "test_translated_subclass_model_when_ancestor_translation",
+      "line": 102,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 104,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "person model",
+          "value": "person model",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/translation_test.rb::ActiveModelI18nTests#test_translated_subclass_model_when_missing_translation",
+      "class": "ActiveModelI18nTests",
+      "name": "test_translated_subclass_model_when_missing_translation",
+      "line": 117,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 118,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Child",
+          "value": "Child",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

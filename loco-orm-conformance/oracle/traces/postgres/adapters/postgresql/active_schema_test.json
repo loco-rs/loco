@@ -1,0 +1,763 @@
+{
+  "file": "test/cases/adapters/postgresql/active_schema_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/active_schema_test.rb::PostgresqlActiveSchemaTest#test_add_index",
+      "class": "PostgresqlActiveSchemaTest",
+      "name": "test_add_index",
+      "line": 34,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 36,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "CREATE UNIQUE INDEX \"index_people_on_last_name\" ON \"people\" (\"last_name\") WHERE state = 'active'",
+          "value": "CREATE UNIQUE INDEX \"index_people_on_last_name\" ON \"people\" (\"last_name\") WHERE state = 'active'",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 39,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "CREATE UNIQUE INDEX \"index_people_on_lower_last_name\" ON \"people\" (lower(last_name))",
+          "value": "CREATE UNIQUE INDEX \"index_people_on_lower_last_name\" ON \"people\" (lower(last_name))",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "CREATE UNIQUE INDEX \"index_people_on_last_name_varchar_pattern_ops\" ON \"people\" (last_name varchar_pattern_ops)",
+          "value": "CREATE UNIQUE INDEX \"index_people_on_last_name_varchar_pattern_ops\" ON \"people\" (last_name varchar_pattern_ops)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "CREATE INDEX CONCURRENTLY \"index_people_on_last_name\" ON \"people\" (\"last_name\")",
+          "value": "CREATE INDEX CONCURRENTLY \"index_people_on_last_name\" ON \"people\" (\"last_name\")",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "CREATE INDEX CONCURRENTLY IF NOT EXISTS \"index_people_on_last_name\" ON \"people\" (\"last_name\")",
+          "value": "CREATE INDEX CONCURRENTLY IF NOT EXISTS \"index_people_on_last_name\" ON \"people\" (\"last_name\")",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "CREATE INDEX \"index_people_on_last_name_and_first_name\" ON \"people\" (\"last_name\" DESC, \"first_name\" ASC)",
+          "value": "CREATE INDEX \"index_people_on_last_name_and_first_name\" ON \"people\" (\"last_name\" DESC, \"first_name\" ASC)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 52,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "CREATE INDEX \"index_people_on_last_name_and_first_name\" ON \"people\" (\"last_name\" DESC, \"first_name\" ASC)",
+          "value": "CREATE INDEX \"index_people_on_last_name_and_first_name\" ON \"people\" (\"last_name\" DESC, \"first_name\" ASC)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 56,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 54,
+          "expected": "CREATE INDEX \"index_people_on_last_name\" ON \"people\" USING gin (\"last_name\")",
+          "value": "CREATE INDEX \"index_people_on_last_name\" ON \"people\" USING gin (\"last_name\")",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 59,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 54,
+          "expected": "CREATE INDEX CONCURRENTLY \"index_people_on_last_name\" ON \"people\" USING gin (\"last_name\")",
+          "value": "CREATE INDEX CONCURRENTLY \"index_people_on_last_name\" ON \"people\" USING gin (\"last_name\")",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 54,
+          "expected": "CREATE UNIQUE INDEX \"index_people_on_last_name\" ON \"people\" USING gin (\"last_name\") WHERE state = 'active'",
+          "value": "CREATE UNIQUE INDEX \"index_people_on_last_name\" ON \"people\" USING gin (\"last_name\") WHERE state = 'active'",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 65,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 54,
+          "expected": "CREATE UNIQUE INDEX \"index_people_on_lower_last_name\" ON \"people\" USING gin (lower(last_name))",
+          "value": "CREATE UNIQUE INDEX \"index_people_on_lower_last_name\" ON \"people\" USING gin (lower(last_name))",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 56,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 54,
+          "expected": "CREATE INDEX \"index_people_on_last_name\" ON \"people\" USING gist (\"last_name\")",
+          "value": "CREATE INDEX \"index_people_on_last_name\" ON \"people\" USING gist (\"last_name\")",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 59,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 54,
+          "expected": "CREATE INDEX CONCURRENTLY \"index_people_on_last_name\" ON \"people\" USING gist (\"last_name\")",
+          "value": "CREATE INDEX CONCURRENTLY \"index_people_on_last_name\" ON \"people\" USING gist (\"last_name\")",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 62,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 54,
+          "expected": "CREATE UNIQUE INDEX \"index_people_on_last_name\" ON \"people\" USING gist (\"last_name\") WHERE state = 'active'",
+          "value": "CREATE UNIQUE INDEX \"index_people_on_last_name\" ON \"people\" USING gist (\"last_name\") WHERE state = 'active'",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 65,
+          "occurrence": 1,
+          "kind": "assert_equal",
+          "at": 54,
+          "expected": "CREATE UNIQUE INDEX \"index_people_on_lower_last_name\" ON \"people\" USING gist (lower(last_name))",
+          "value": "CREATE UNIQUE INDEX \"index_people_on_lower_last_name\" ON \"people\" USING gist (lower(last_name))",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 56,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 54,
+          "expected": "CREATE INDEX \"index_people_on_last_name\" ON \"people\" USING hash (\"last_name\")",
+          "value": "CREATE INDEX \"index_people_on_last_name\" ON \"people\" USING hash (\"last_name\")",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 59,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 54,
+          "expected": "CREATE INDEX CONCURRENTLY \"index_people_on_last_name\" ON \"people\" USING hash (\"last_name\")",
+          "value": "CREATE INDEX CONCURRENTLY \"index_people_on_last_name\" ON \"people\" USING hash (\"last_name\")",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 62,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 54,
+          "expected": "CREATE UNIQUE INDEX \"index_people_on_last_name\" ON \"people\" USING hash (\"last_name\") WHERE state = 'active'",
+          "value": "CREATE UNIQUE INDEX \"index_people_on_last_name\" ON \"people\" USING hash (\"last_name\") WHERE state = 'active'",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 65,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "at": 54,
+          "expected": "CREATE UNIQUE INDEX \"index_people_on_lower_last_name\" ON \"people\" USING hash (lower(last_name))",
+          "value": "CREATE UNIQUE INDEX \"index_people_on_lower_last_name\" ON \"people\" USING hash (lower(last_name))",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 56,
+          "occurrence": 3,
+          "kind": "assert_equal",
+          "at": 54,
+          "expected": "CREATE INDEX \"index_people_on_last_name\" ON \"people\" USING btree (\"last_name\")",
+          "value": "CREATE INDEX \"index_people_on_last_name\" ON \"people\" USING btree (\"last_name\")",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 59,
+          "occurrence": 3,
+          "kind": "assert_equal",
+          "at": 54,
+          "expected": "CREATE INDEX CONCURRENTLY \"index_people_on_last_name\" ON \"people\" USING btree (\"last_name\")",
+          "value": "CREATE INDEX CONCURRENTLY \"index_people_on_last_name\" ON \"people\" USING btree (\"last_name\")",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 62,
+          "occurrence": 3,
+          "kind": "assert_equal",
+          "at": 54,
+          "expected": "CREATE UNIQUE INDEX \"index_people_on_last_name\" ON \"people\" USING btree (\"last_name\") WHERE state = 'active'",
+          "value": "CREATE UNIQUE INDEX \"index_people_on_last_name\" ON \"people\" USING btree (\"last_name\") WHERE state = 'active'",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 65,
+          "occurrence": 3,
+          "kind": "assert_equal",
+          "at": 54,
+          "expected": "CREATE UNIQUE INDEX \"index_people_on_lower_last_name\" ON \"people\" USING btree (lower(last_name))",
+          "value": "CREATE UNIQUE INDEX \"index_people_on_lower_last_name\" ON \"people\" USING btree (lower(last_name))",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 69,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "CREATE INDEX \"index_people_on_last_name\" ON \"people\" USING gist (\"last_name\" bpchar_pattern_ops)",
+          "value": "CREATE INDEX \"index_people_on_last_name\" ON \"people\" USING gist (\"last_name\" bpchar_pattern_ops)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 72,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "CREATE INDEX \"index_people_on_last_name_and_first_name\" ON \"people\" (\"last_name\" DESC NULLS LAST, \"first_name\" ASC)",
+          "value": "CREATE INDEX \"index_people_on_last_name_and_first_name\" ON \"people\" (\"last_name\" DESC NULLS LAST, \"first_name\" ASC)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 75,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "CREATE INDEX \"index_people_on_last_name\" ON \"people\" (\"last_name\" NULLS FIRST)",
+          "value": "CREATE INDEX \"index_people_on_last_name\" ON \"people\" (\"last_name\" NULLS FIRST)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 78,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "CREATE INDEX IF NOT EXISTS \"index_people_on_last_name\" ON \"people\" (\"last_name\")",
+          "value": "CREATE INDEX IF NOT EXISTS \"index_people_on_last_name\" ON \"people\" (\"last_name\")",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 82,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "CREATE INDEX \"index_people_on_last_name\" ON \"people\" (\"last_name\") NULLS NOT DISTINCT",
+          "value": "CREATE INDEX \"index_people_on_last_name\" ON \"people\" (\"last_name\") NULLS NOT DISTINCT",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 85,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Algorithm must be one of the following: :concurrently"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 10
+    },
+    {
+      "id": "test/cases/adapters/postgresql/active_schema_test.rb::PostgresqlActiveSchemaTest#test_create_database_with_collation_and_ctype",
+      "class": "PostgresqlActiveSchemaTest",
+      "name": "test_create_database_with_collation_and_ctype",
+      "line": 26,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "CREATE DATABASE \"aimonetti\" ENCODING = 'UTF8' LC_COLLATE = 'ja_JP.UTF8' LC_CTYPE = 'ja_JP.UTF8'",
+          "value": "CREATE DATABASE \"aimonetti\" ENCODING = 'UTF8' LC_COLLATE = 'ja_JP.UTF8' LC_CTYPE = 'ja_JP.UTF8'",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/active_schema_test.rb::PostgresqlActiveSchemaTest#test_create_database_with_encoding",
+      "class": "PostgresqlActiveSchemaTest",
+      "name": "test_create_database_with_encoding",
+      "line": 20,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 21,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "CREATE DATABASE \"matt\" ENCODING = 'utf8'",
+          "value": "CREATE DATABASE \"matt\" ENCODING = 'utf8'",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 22,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "CREATE DATABASE \"aimonetti\" ENCODING = 'latin1'",
+          "value": "CREATE DATABASE \"aimonetti\" ENCODING = 'latin1'",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 23,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "CREATE DATABASE \"aimonetti\" ENCODING = 'latin1'",
+          "value": "CREATE DATABASE \"aimonetti\" ENCODING = 'latin1'",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/active_schema_test.rb::PostgresqlActiveSchemaTest#test_create_database_with_locale_provider_and_locale",
+      "class": "PostgresqlActiveSchemaTest",
+      "name": "test_create_database_with_locale_provider_and_locale",
+      "line": 30,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 31,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "CREATE DATABASE \"aimonetti\" ENCODING = 'utf8' LOCALE_PROVIDER = 'builtin' LOCALE = 'C.UTF-8'",
+          "value": "CREATE DATABASE \"aimonetti\" ENCODING = 'utf8' LOCALE_PROVIDER = 'builtin' LOCALE = 'C.UTF-8'",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/active_schema_test.rb::PostgresqlActiveSchemaTest#test_remove_index",
+      "class": "PostgresqlActiveSchemaTest",
+      "name": "test_remove_index",
+      "line": 90,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 97,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "DROP INDEX CONCURRENTLY \"index_people_on_last_name\"",
+          "value": "DROP INDEX CONCURRENTLY \"index_people_on_last_name\"",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 99,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Algorithm must be one of the following: :concurrently"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/active_schema_test.rb::PostgresqlActiveSchemaTest#test_remove_index_when_name_is_specified",
+      "class": "PostgresqlActiveSchemaTest",
+      "name": "test_remove_index_when_name_is_specified",
+      "line": 106,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 108,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "DROP INDEX CONCURRENTLY \"index_people_on_last_name\"",
+          "value": "DROP INDEX CONCURRENTLY \"index_people_on_last_name\"",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/active_schema_test.rb::PostgresqlActiveSchemaTest#test_remove_index_with_wrong_option",
+      "class": "PostgresqlActiveSchemaTest",
+      "name": "test_remove_index_with_wrong_option",
+      "line": 111,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 112,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "No name or columns specified"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

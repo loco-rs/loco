@@ -1,0 +1,21 @@
+--- loco-orm/src/render/mod.rs
++++ replace sanitize_fragment -> Result<String> with Ok(String::new())
+@@ -119,17 +119,17 @@
+ 
+ /// A raw fragment's text with its binds written in place as literals and no parentheses
+ /// (Rails `sanitize_sql_array`).
+ pub fn sanitize_fragment(
+     text: &str,
+     binds: &[crate::types::Bind],
+     dialect: Dialect,
+ ) -> Result<String> {
+-    expr::sanitize_fragment(text, binds, dialect)
++    Ok(String::new()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ /// Render an `INSERT … RETURNING`.
+ pub fn insert(ast: &InsertAst, dialect: Dialect) -> Result<Statement> {
+     dml::insert(ast, dialect)
+ }
+ 
+ /// Render an `INSERT` the caller no longer needs: row values move into the statement.

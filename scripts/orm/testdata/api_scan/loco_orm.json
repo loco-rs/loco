@@ -1,0 +1,750 @@
+{
+ "crate_version": "0.1.0",
+ "external_crates": {
+  "5": {
+   "html_root_url": null,
+   "name": "sea_query"
+  },
+  "6": {
+   "html_root_url": null,
+   "name": "sqlx"
+  },
+  "7": {
+   "html_root_url": null,
+   "name": "alloc"
+  },
+  "8": {
+   "html_root_url": null,
+   "name": "core"
+  }
+ },
+ "format_version": 45,
+ "includes_private": false,
+ "index": {
+  "0": {
+   "crate_id": 0,
+   "id": 0,
+   "inner": {
+    "module": {
+     "is_crate": true,
+     "is_stripped": false,
+     "items": [
+      1,
+      2,
+      3,
+      4
+     ]
+    }
+   },
+   "name": "loco_orm",
+   "visibility": "public"
+  },
+  "1": {
+   "crate_id": 0,
+   "id": 1,
+   "inner": {
+    "module": {
+     "is_crate": false,
+     "is_stripped": false,
+     "items": [
+      10,
+      11,
+      12,
+      13,
+      14
+     ]
+    }
+   },
+   "name": "query",
+   "visibility": "public"
+  },
+  "10": {
+   "attrs": [],
+   "crate_id": 0,
+   "docs": null,
+   "id": 10,
+   "inner": {
+    "function": {
+     "generics": {
+      "params": [],
+      "where_predicates": []
+     },
+     "has_body": true,
+     "header": {},
+     "sig": {
+      "inputs": [
+       [
+        "column",
+        {
+         "borrowed_ref": {
+          "is_mutable": false,
+          "lifetime": null,
+          "type": {
+           "primitive": "str"
+          }
+         }
+        }
+       ]
+      ],
+      "is_c_variadic": false,
+      "output": null
+     }
+    }
+   },
+   "name": "order_by_name",
+   "visibility": "public"
+  },
+  "11": {
+   "attrs": [],
+   "crate_id": 0,
+   "docs": null,
+   "id": 11,
+   "inner": {
+    "function": {
+     "generics": {
+      "params": [],
+      "where_predicates": []
+     },
+     "has_body": true,
+     "header": {},
+     "sig": {
+      "inputs": [],
+      "is_c_variadic": false,
+      "output": {
+       "resolved_path": {
+        "args": null,
+        "id": 100,
+        "path": "sea_query::Value"
+       }
+      }
+     }
+    }
+   },
+   "name": "to_value",
+   "visibility": "public"
+  },
+  "12": {
+   "attrs": [],
+   "crate_id": 0,
+   "docs": null,
+   "id": 12,
+   "inner": {
+    "function": {
+     "generics": {
+      "params": [],
+      "where_predicates": []
+     },
+     "has_body": true,
+     "header": {},
+     "sig": {
+      "inputs": [],
+      "is_c_variadic": false,
+      "output": {
+       "resolved_path": {
+        "args": {
+         "angle_bracketed": {
+          "args": [
+           {
+            "type": {
+             "dyn_trait": {
+              "lifetime": null,
+              "traits": [
+               {
+                "generic_params": [],
+                "trait": {
+                 "args": null,
+                 "id": 104,
+                 "path": "Any"
+                }
+               }
+              ]
+             }
+            }
+           }
+          ],
+          "constraints": []
+         }
+        },
+        "id": 103,
+        "path": "Box"
+       }
+      }
+     }
+    }
+   },
+   "name": "any_box",
+   "visibility": "public"
+  },
+  "13": {
+   "attrs": [],
+   "crate_id": 0,
+   "docs": null,
+   "id": 13,
+   "inner": {
+    "function": {
+     "generics": {
+      "params": [],
+      "where_predicates": []
+     },
+     "has_body": true,
+     "header": {},
+     "sig": {
+      "inputs": [
+       [
+        "col",
+        {
+         "resolved_path": {
+          "args": {
+           "angle_bracketed": {
+            "args": [
+             {
+              "type": {
+               "generic": "M"
+              }
+             },
+             {
+              "type": {
+               "primitive": "i32"
+              }
+             }
+            ],
+            "constraints": []
+           }
+          },
+          "id": 106,
+          "path": "Column"
+         }
+        }
+       ]
+      ],
+      "is_c_variadic": false,
+      "output": {
+       "resolved_path": {
+        "args": null,
+        "id": 107,
+        "path": "Query"
+       }
+      }
+     }
+    }
+   },
+   "name": "filter_ok",
+   "visibility": "public"
+  },
+  "14": {
+   "crate_id": 0,
+   "id": 14,
+   "inner": {
+    "struct": {
+     "generics": {
+      "params": [],
+      "where_predicates": []
+     },
+     "impls": [],
+     "kind": {
+      "plain": {
+       "fields": [
+        15
+       ],
+       "has_stripped_fields": false
+      }
+     }
+    }
+   },
+   "name": "Spec",
+   "visibility": "public"
+  },
+  "15": {
+   "crate_id": 0,
+   "id": 15,
+   "inner": {
+    "struct_field": {
+     "resolved_path": {
+      "args": null,
+      "id": 108,
+      "path": "String"
+     }
+    }
+   },
+   "name": "table",
+   "visibility": "public"
+  },
+  "2": {
+   "crate_id": 0,
+   "id": 2,
+   "inner": {
+    "module": {
+     "is_crate": false,
+     "is_stripped": false,
+     "items": [
+      20
+     ]
+    }
+   },
+   "name": "relation",
+   "visibility": "public"
+  },
+  "20": {
+   "crate_id": 0,
+   "id": 20,
+   "inner": {
+    "struct": {
+     "generics": {
+      "params": [],
+      "where_predicates": []
+     },
+     "impls": [
+      21,
+      22,
+      23
+     ],
+     "kind": {
+      "plain": {
+       "fields": [],
+       "has_stripped_fields": true
+      }
+     }
+    }
+   },
+   "name": "HasMany",
+   "visibility": "public"
+  },
+  "21": {
+   "crate_id": 0,
+   "id": 21,
+   "inner": {
+    "impl": {
+     "blanket_impl": null,
+     "for": {
+      "resolved_path": {
+       "args": null,
+       "id": 20,
+       "path": "HasMany"
+      }
+     },
+     "generics": {
+      "params": [],
+      "where_predicates": []
+     },
+     "is_negative": false,
+     "is_synthetic": false,
+     "is_unsafe": false,
+     "items": [],
+     "provided_trait_methods": [],
+     "trait": {
+      "args": null,
+      "id": 105,
+      "path": "Deref"
+     }
+    }
+   },
+   "name": null,
+   "visibility": "default"
+  },
+  "22": {
+   "crate_id": 0,
+   "id": 22,
+   "inner": {
+    "impl": {
+     "blanket_impl": null,
+     "for": {
+      "resolved_path": {
+       "args": null,
+       "id": 20,
+       "path": "HasMany"
+      }
+     },
+     "generics": {
+      "params": [],
+      "where_predicates": []
+     },
+     "is_negative": false,
+     "is_synthetic": false,
+     "is_unsafe": false,
+     "items": [
+      24,
+      25,
+      26
+     ],
+     "provided_trait_methods": [],
+     "trait": null
+    }
+   },
+   "name": null,
+   "visibility": "default"
+  },
+  "23": {
+   "crate_id": 0,
+   "id": 23,
+   "inner": {
+    "impl": {
+     "blanket_impl": null,
+     "for": {
+      "resolved_path": {
+       "args": null,
+       "id": 20,
+       "path": "HasMany"
+      }
+     },
+     "generics": {
+      "params": [],
+      "where_predicates": []
+     },
+     "is_negative": false,
+     "is_synthetic": true,
+     "is_unsafe": false,
+     "items": [],
+     "provided_trait_methods": [],
+     "trait": {
+      "args": null,
+      "id": 109,
+      "path": "Send"
+     }
+    }
+   },
+   "name": null,
+   "visibility": "default"
+  },
+  "24": {
+   "attrs": [],
+   "crate_id": 0,
+   "docs": null,
+   "id": 24,
+   "inner": {
+    "function": {
+     "generics": {
+      "params": [],
+      "where_predicates": []
+     },
+     "has_body": true,
+     "header": {},
+     "sig": {
+      "inputs": [
+       [
+        "self",
+        {
+         "borrowed_ref": {
+          "is_mutable": false,
+          "lifetime": null,
+          "type": {
+           "generic": "Self"
+          }
+         }
+        }
+       ]
+      ],
+      "is_c_variadic": false,
+      "output": {
+       "resolved_path": {
+        "args": {
+         "angle_bracketed": {
+          "args": [
+           {
+            "type": {
+             "resolved_path": {
+              "args": null,
+              "id": 20,
+              "path": "HasMany"
+             }
+            }
+           }
+          ],
+          "constraints": []
+         }
+        },
+        "id": 110,
+        "path": "Vec"
+       }
+      }
+     }
+    }
+   },
+   "name": "fetch_all",
+   "visibility": "public"
+  },
+  "25": {
+   "attrs": [],
+   "crate_id": 0,
+   "docs": null,
+   "id": 25,
+   "inner": {
+    "function": {
+     "generics": {
+      "params": [],
+      "where_predicates": []
+     },
+     "has_body": true,
+     "header": {},
+     "sig": {
+      "inputs": [
+       [
+        "self",
+        {
+         "generic": "Self"
+        }
+       ]
+      ],
+      "is_c_variadic": false,
+      "output": {
+       "generic": "Self"
+      }
+     }
+    }
+   },
+   "name": "with_comments",
+   "visibility": "public"
+  },
+  "26": {
+   "attrs": [],
+   "crate_id": 0,
+   "docs": null,
+   "id": 26,
+   "inner": {
+    "function": {
+     "generics": {
+      "params": [],
+      "where_predicates": []
+     },
+     "has_body": true,
+     "header": {},
+     "sig": {
+      "inputs": [
+       [
+        "self",
+        {
+         "generic": "Self"
+        }
+       ]
+      ],
+      "is_c_variadic": false,
+      "output": {
+       "generic": "Self"
+      }
+     }
+    }
+   },
+   "name": "filter",
+   "visibility": "public"
+  },
+  "27": {
+   "attrs": [],
+   "crate_id": 0,
+   "docs": null,
+   "id": 27,
+   "inner": {
+    "function": {
+     "generics": {
+      "params": [],
+      "where_predicates": []
+     },
+     "has_body": true,
+     "header": {},
+     "sig": {
+      "inputs": [],
+      "is_c_variadic": false,
+      "output": null
+     }
+    }
+   },
+   "name": "hidden",
+   "visibility": "crate"
+  },
+  "3": {
+   "crate_id": 0,
+   "id": 3,
+   "inner": {
+    "module": {
+     "is_crate": false,
+     "is_stripped": false,
+     "items": [
+      30
+     ]
+    }
+   },
+   "name": "raw",
+   "visibility": "public"
+  },
+  "30": {
+   "attrs": [],
+   "crate_id": 0,
+   "docs": null,
+   "id": 30,
+   "inner": {
+    "function": {
+     "generics": {
+      "params": [],
+      "where_predicates": []
+     },
+     "has_body": true,
+     "header": {},
+     "sig": {
+      "inputs": [
+       [
+        "sql",
+        {
+         "borrowed_ref": {
+          "is_mutable": false,
+          "lifetime": null,
+          "type": {
+           "primitive": "str"
+          }
+         }
+        }
+       ]
+      ],
+      "is_c_variadic": false,
+      "output": {
+       "resolved_path": {
+        "args": {
+         "angle_bracketed": {
+          "args": [
+           {
+            "type": {
+             "resolved_path": {
+              "args": null,
+              "id": 102,
+              "path": "SqliteRow"
+             }
+            }
+           }
+          ],
+          "constraints": []
+         }
+        },
+        "id": 110,
+        "path": "Vec"
+       }
+      }
+     }
+    }
+   },
+   "name": "fetch_rows",
+   "visibility": "public"
+  },
+  "4": {
+   "crate_id": 0,
+   "id": 4,
+   "inner": {
+    "use": {
+     "id": 101,
+     "is_glob": false,
+     "name": "Row",
+     "source": "sqlx::Row"
+    }
+   },
+   "name": "Row",
+   "visibility": "public"
+  }
+ },
+ "paths": {
+  "100": {
+   "crate_id": 5,
+   "kind": "enum",
+   "path": [
+    "sea_query",
+    "value",
+    "Value"
+   ]
+  },
+  "101": {
+   "crate_id": 6,
+   "kind": "trait",
+   "path": [
+    "sqlx",
+    "row",
+    "Row"
+   ]
+  },
+  "102": {
+   "crate_id": 6,
+   "kind": "struct",
+   "path": [
+    "sqlx",
+    "sqlite",
+    "SqliteRow"
+   ]
+  },
+  "103": {
+   "crate_id": 7,
+   "kind": "struct",
+   "path": [
+    "alloc",
+    "boxed",
+    "Box"
+   ]
+  },
+  "104": {
+   "crate_id": 8,
+   "kind": "trait",
+   "path": [
+    "core",
+    "any",
+    "Any"
+   ]
+  },
+  "105": {
+   "crate_id": 8,
+   "kind": "trait",
+   "path": [
+    "core",
+    "ops",
+    "Deref"
+   ]
+  },
+  "106": {
+   "crate_id": 0,
+   "kind": "struct",
+   "path": [
+    "loco_orm",
+    "column",
+    "Column"
+   ]
+  },
+  "107": {
+   "crate_id": 0,
+   "kind": "struct",
+   "path": [
+    "loco_orm",
+    "query",
+    "Query"
+   ]
+  },
+  "108": {
+   "crate_id": 7,
+   "kind": "struct",
+   "path": [
+    "alloc",
+    "string",
+    "String"
+   ]
+  },
+  "109": {
+   "crate_id": 8,
+   "kind": "trait",
+   "path": [
+    "core",
+    "marker",
+    "Send"
+   ]
+  },
+  "110": {
+   "crate_id": 7,
+   "kind": "struct",
+   "path": [
+    "alloc",
+    "vec",
+    "Vec"
+   ]
+  },
+  "20": {
+   "crate_id": 0,
+   "kind": "struct",
+   "path": [
+    "loco_orm",
+    "relation",
+    "HasMany"
+   ]
+  }
+ },
+ "root": 0
+}

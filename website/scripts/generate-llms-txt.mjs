@@ -122,6 +122,9 @@ function buildLlmsTxt(pages) {
     `- [API index](${SITE}/skills/loco/api-index.md): Every public loco_rs symbol with signature, generated from rustdoc. Check a name here rather than guessing it.`,
   );
   lines.push(
+    `- [ORM index](${SITE}/skills/loco/orm-index.md): Every public loco-orm symbol (\`loco_rs::orm\`) with signature, generated from rustdoc. Models, queries, migrations.`,
+  );
+  lines.push(
     `- [Recipes](${SITE}/skills/loco/SKILL.md): Task-shaped guides — models and migrations, endpoints, background jobs, tasks and scheduling, mailers, middleware, auth, testing.`,
   );
   lines.push('');

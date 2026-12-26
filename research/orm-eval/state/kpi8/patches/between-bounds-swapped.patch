@@ -1,0 +1,15 @@
+diff --git a/loco-orm/src/render/expr.rs b/loco-orm/src/render/expr.rs
+--- a/loco-orm/src/render/expr.rs
++++ b/loco-orm/src/render/expr.rs
+@@ -651,9 +651,9 @@
+         } => {
+             atom::<D, S>(inner, out)?;
+             out.push(" BETWEEN ");
+-            atom::<D, S>(low, out)?;
++            atom::<D, S>(high, out)?;
+             out.push(" AND ");
+-            atom::<D, S>(high, out)
++            atom::<D, S>(low, out)
+         }
+         Node::Like {
+             expr: inner,

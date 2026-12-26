@@ -6,7 +6,7 @@
 //! custom route. These utilities are designed for test environments and use
 //! hardcoded ports and bindings.
 
-use loco_rs::{boot, controller::AppRoutes, prelude::*, tests_cfg::db::AppHook};
+use loco_rs::{boot, prelude::*, tests_cfg::db::AppHook};
 
 /// A simple asynchronous handler for GET requests.
 async fn get_action() -> Result<Response> {
@@ -64,14 +64,11 @@ async fn wait_until_ready(binding: &str, port: i32) {
 /// Starts the server with a basic route (GET and POST) at the root (`/`), using
 /// the given application context.
 pub async fn start_from_ctx(ctx: AppContext, port: Option<i32>) -> tokio::task::JoinHandle<()> {
-    let app_router = AppRoutes::empty()
-        .add_route(
-            Routes::new()
-                .add("/", get(get_action))
-                .add("/", post(post_action)),
-        )
-        .to_router::<AppHook>(ctx.clone(), axum::Router::new())
-        .expect("to router");
+    let mut routes = RouteSet::new();
+    routes.get("/", get_action);
+    routes.post("/", post_action);
+    let app_router =
+        boot::build_router::<AppHook>(routes, ctx.clone(), axum::Router::new()).expect("to router");
 
     let boot = boot::BootResult {
         app_context: ctx,
@@ -91,10 +88,9 @@ pub async fn start_with_route(
     method: axum::routing::MethodRouter<AppContext>,
     port: Option<i32>,
 ) -> tokio::task::JoinHandle<()> {
-    let app_router = AppRoutes::empty()
-        .add_route(Routes::new().add(uri, method))
-        .to_router::<AppHook>(ctx.clone(), axum::Router::new())
-        .expect("to router");
+    let app = axum::Router::new().route(uri, method);
+    let app_router =
+        boot::build_router::<AppHook>(RouteSet::new(), ctx.clone(), app).expect("to router");
 
     let boot = boot::BootResult {
         app_context: ctx,

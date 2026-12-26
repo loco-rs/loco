@@ -1,0 +1,722 @@
+{
+  "file": "test/cases/secure_token_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/secure_token_test.rb::SecureTokenTest#test_generating_token_on_initialize_does_not_affect_reading_from_the_column",
+      "class": "SecureTokenTest",
+      "name": "test_generating_token_on_initialize_does_not_affect_reading_from_the_column",
+      "line": 19,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "abc123",
+          "value": "abc123",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"users\" (\"token\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "#<Class:0x00007fde2fa74e40> Create",
+              "binds": [
+                "abc123",
+                "2026-12-23 09:59:24.839761",
+                "2026-12-23 09:59:24.839761"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "abc123",
+          "value": "abc123",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = $1 LIMIT $2",
+              "name": " Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 31,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "abc123",
+          "value": "abc123",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = $1 LIMIT $2",
+              "name": " Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/secure_token_test.rb::SecureTokenTest#test_generating_token_on_initialize_happens_only_once",
+      "class": "SecureTokenTest",
+      "name": "test_generating_token_on_initialize_happens_only_once",
+      "line": 34,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "    ",
+          "value": "    ",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"users\" (\"token\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "#<Class:0x00007fde2fbaed88> Create",
+              "binds": [
+                "    ",
+                "2026-12-23 09:59:24.736981",
+                "2026-12-23 09:59:24.736981"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 46,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "    ",
+          "value": "    ",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = $1 LIMIT $2",
+              "name": " Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 47,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "    ",
+          "value": "    ",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"users\".* FROM \"users\" WHERE \"users\".\"id\" = $1 LIMIT $2",
+              "name": " Load",
+              "binds": [
+                1,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/secure_token_test.rb::SecureTokenTest#test_generating_token_on_initialize_is_skipped_if_column_was_not_selected",
+      "class": "SecureTokenTest",
+      "name": "test_generating_token_on_initialize_is_skipped_if_column_was_not_selected",
+      "line": 50,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 57,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": {
+            "__record": null,
+            "attributes": {
+              "id": 1
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"users\" (\"token\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3) RETURNING \"id\"",
+              "name": "#<Class:0x00007fde2fb824e0> Create",
+              "binds": [
+                "vWJe9L3VwyggJdW9HXsiSzZ1",
+                "2026-12-23 09:59:24.341354",
+                "2026-12-23 09:59:24.341354"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"users\".\"id\" FROM \"users\" ORDER BY \"users\".\"id\" DESC LIMIT $1",
+              "name": " Load",
+              "binds": [
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/secure_token_test.rb::SecureTokenTest#test_regenerating_the_secure_token",
+      "class": "SecureTokenTest",
+      "name": "test_regenerating_the_secure_token",
+      "line": 62,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 69,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "HyJLNV5LB3SSUcqGhmpTkG4q",
+          "value": "Sr7iMwRTB8G4A2VSu4ptYsgD",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "User Create",
+              "binds": [
+                "Sr7iMwRTB8G4A2VSu4ptYsgD",
+                "XoXNZUJsJjPA7E9b9W7Zvb17m8EqQoBp6apy",
+                "2026-12-23 09:59:24.965070",
+                "2026-12-23 09:59:24.965070"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"users\" SET \"token\" = $1, \"updated_at\" = $2 WHERE \"users\".\"id\" = $3",
+              "name": "User Update",
+              "binds": [
+                "HyJLNV5LB3SSUcqGhmpTkG4q",
+                "2026-12-23 09:59:24.966426",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "UPDATE \"users\" SET \"auth_token\" = $1, \"updated_at\" = $2 WHERE \"users\".\"id\" = $3",
+              "name": "User Update",
+              "binds": [
+                "Gt2Sk1jRWxJ8SPEF3EcAdcYU6QGKm7LTN797",
+                "2026-12-23 09:59:24.973704",
+                1
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "Gt2Sk1jRWxJ8SPEF3EcAdcYU6QGKm7LTN797",
+          "value": "XoXNZUJsJjPA7E9b9W7Zvb17m8EqQoBp6apy",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        },
+        {
+          "line": 72,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 24,
+          "value": 24,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 73,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 36,
+          "value": 36,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/secure_token_test.rb::SecureTokenTest#test_token_calls_the_setter_method",
+      "class": "SecureTokenTest",
+      "name": "test_token_calls_the_setter_method",
+      "line": 102,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 117,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "oDstEYL5B8Qai7L3BeDtwiQR_modified",
+          "value": "oDstEYL5B8Qai7L3BeDtwiQR_modified",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "expected",
+            "value"
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0,
+      "schema_queries_volatile": true
+    },
+    {
+      "id": "test/cases/secure_token_test.rb::SecureTokenTest#test_token_length_cannot_be_less_than_24_characters",
+      "class": "SecureTokenTest",
+      "name": "test_token_length_cannot_be_less_than_24_characters",
+      "line": 83,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 84,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::SecureToken::MinimumLengthError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::SecureToken::MinimumLengthError",
+            "message": "Token requires a minimum length of 24 characters."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/secure_token_test.rb::SecureTokenTest#test_token_on_callback",
+      "class": "SecureTokenTest",
+      "name": "test_token_on_callback",
+      "line": 91,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 99,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "present?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/secure_token_test.rb::SecureTokenTest#test_token_value_not_overwritten_when_present",
+      "class": "SecureTokenTest",
+      "name": "test_token_value_not_overwritten_when_present",
+      "line": 76,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 80,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "custom-secure-token",
+          "value": "custom-secure-token",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "User Create",
+              "binds": [
+                "custom-secure-token",
+                "1PqeTKeA7XzMgNq3Qpccr713qX2fjbBE6MX6",
+                "2026-12-23 09:59:24.614242",
+                "2026-12-23 09:59:24.614242"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/secure_token_test.rb::SecureTokenTest#test_token_values_are_generated_for_specified_attributes_and_persisted_on_save",
+      "class": "SecureTokenTest",
+      "name": "test_token_values_are_generated_for_specified_attributes_and_persisted_on_save",
+      "line": 11,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": "u7YhNELgx9tTpEQ23gq3SsVH",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO \"users\" (\"token\", \"auth_token\", \"created_at\", \"updated_at\") VALUES ($1, $2, $3, $4) RETURNING \"id\"",
+              "name": "User Create",
+              "binds": [
+                "u7YhNELgx9tTpEQ23gq3SsVH",
+                "uMwQXH7GKSsRGePncSnaUGuDZ3utYkKn1okq",
+                "2026-12-23 09:59:24.184171",
+                "2026-12-23 09:59:24.184171"
+              ]
+            },
+            {
+              "sql": "RELEASE SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "refute_nil",
+          "value": "uMwQXH7GKSsRGePncSnaUGuDZ3utYkKn1okq",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 15,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 24,
+          "value": 24,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 16,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 36,
+          "value": 36,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3,
+      "schema_queries_volatile": true
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

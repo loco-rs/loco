@@ -1,5 +1,6 @@
-{%- if settings.auth -%} 
-pub mod auth;
-{%- else -%} 
+{%- if settings.db -%}
+pub mod common;
+{% endif -%}
+{%- if not settings.auth or not settings.asset -%}
 pub mod home;
 {%- endif -%}

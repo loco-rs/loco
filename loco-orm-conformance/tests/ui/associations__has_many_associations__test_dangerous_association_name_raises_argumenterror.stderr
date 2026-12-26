@@ -1,0 +1,11 @@
+error: relation `new` collides with a field or a model verb
+ --> tests/ui/associations__has_many_associations__test_dangerous_association_name_raises_argumenterror.rs:9:12
+  |
+9 | #[has_many(new: Thing)]
+  |            ^^^
+
+error: relation `update` collides with a field or a model verb
+  --> tests/ui/associations__has_many_associations__test_dangerous_association_name_raises_argumenterror.rs:15:12
+   |
+15 | #[has_many(update: Thing)]
+   |            ^^^^^^

@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `firm_id` found for struct `Account` in the current scope
+  --> tests/ui/sa_has_many_default_foreign_key_unknown.rs:8:12
+   |
+ 8 | pub struct Firm {
+   |            ^^^^ associated function or constant not found in `Account`
+...
+13 | pub struct Account {
+   | ------------------ associated function or constant `firm_id` not found for this struct

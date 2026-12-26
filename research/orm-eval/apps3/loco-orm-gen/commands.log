@@ -1,0 +1,10 @@
+$ loco new -p . -n blog --db sqlite --bg async --assets none -a     # loco built from this checkout; LOCO_DEV_MODE_PATH=/home/user/loco
+$ cargo loco generate model posts author:references{to_table=users} title:string! slug:string^ content:text! published_at:tstz comments_count:int!
+$ cargo loco generate model comments post:references author:references{to_table=users} body:text!
+$ cargo loco generate model tags name:string^
+$ cargo loco generate migration CreateJoinTablePostsAndTags
+$ cargo loco generate migration RenameBodyToContentOnPosts
+$ cargo loco generate controller posts index show create update delete
+$ cargo loco generate controller comments create
+# hand edits afterwards: models (validations, callbacks, scopes, feed, create_with_tags), migrations (title limit, body column, index,
+# integer counter), controllers, dtos/posts.rs, tests; generated stub tests for comments/tags removed; db-postgres added to Cargo.toml features.

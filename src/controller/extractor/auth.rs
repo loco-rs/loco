@@ -1,173 +1,32 @@
-//! Axum middleware for validating token header
+//! Finding the credential of a request that carries a token.
 //!
-//! # Example:
-//!
-//! ```
-//! use loco_rs::prelude::*;
-//! use serde::Serialize;
-//! use axum::extract::State;
-//! use loco_rs::controller::extractor::auth;
-//!
-//! #[derive(Serialize)]
-//! pub struct TestResponse {
-//!     pub pid: String,
-//! }
-//!
-//! async fn current(
-//!     auth: auth::JWT,
-//!     State(ctx): State<AppContext>,
-//! ) -> Result<Response> {
-//!     format::json(TestResponse{ pid: auth.claims.pid})
-//! }
-//! ```
-use std::collections::HashMap;
+//! What `auth.strategies: [jwt]` and `[api_key]` read. Handlers take
+//! [`CurrentUser`](crate::auth::session::CurrentUser), whatever the strategy.
+use std::{borrow::Cow, collections::HashMap};
 
 use axum::{
-    extract::{FromRef, FromRequestParts, Query},
+    extract::Query,
     http::{request::Parts, HeaderMap},
 };
 use axum_extra::extract::cookie;
-use serde::{Deserialize, Serialize};
 use tracing;
 
 use crate::{app::AppContext, auth, config::JWT as JWTConfig, errors::Error, Result as LocoResult};
-
-#[cfg(feature = "with-db")]
-use crate::model::{Authenticable, ModelError};
-
-// ---------------------------------------
-//
-// JWT Auth extractor
-//
-// ---------------------------------------
 
 // Define constants for token prefix and authorization header
 const TOKEN_PREFIX: &str = "Bearer ";
 const AUTH_HEADER: &str = "authorization";
 
-// Define a struct to represent user authentication information serialized
-// to/from JSON
-#[cfg(feature = "with-db")]
-#[derive(Debug, Deserialize, Serialize)]
-pub struct JWTWithUser<T: Authenticable> {
-    pub claims: auth::jwt::UserClaims,
-    pub user: T,
-}
-
-// Implement the FromRequestParts trait for the Auth struct
-#[cfg(feature = "with-db")]
-impl<S, T> FromRequestParts<S> for JWTWithUser<T>
-where
-    AppContext: FromRef<S>,
-    S: Send + Sync,
-    T: Authenticable,
-{
-    type Rejection = Error;
-
-    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Error> {
-        let ctx: AppContext = AppContext::from_ref(state);
-
-        let claims = validate_jwt(&ctx, parts)?;
-
-        let user = T::find_by_claims_key(&ctx.db, &claims.pid)
-            .await
-            .map_err(|e| map_auth_model_error(e, "jwt"))?;
-
-        Ok(Self { claims, user })
-    }
-}
-
-/// Maps a model-lookup error from an auth extractor into an HTTP [`Error`]:
-/// not-found → 401, DB failure → 500, anything else → 401. `context` labels the
-/// auth path in the error log.
-#[cfg(feature = "with-db")]
-fn map_auth_model_error(err: ModelError, context: &str) -> Error {
-    match err {
-        ModelError::EntityNotFound => Error::Unauthorized("not found".to_string()),
-        ModelError::DbErr(db_err) => {
-            tracing::error!(context, error = %db_err, "database error during authentication");
-            Error::InternalServerError
-        }
-        _ => {
-            tracing::error!(context, error = %err, "authentication error");
-            Error::Unauthorized("could not authorize".to_string())
-        }
-    }
-}
-
-// Define a struct to represent user authentication information serialized
-// to/from JSON
-#[derive(Debug, Deserialize, Serialize)]
-pub struct JWT {
-    pub claims: auth::jwt::UserClaims,
-}
-
-// Implement the FromRequestParts trait for the Auth struct
-impl<S> FromRequestParts<S> for JWT
-where
-    AppContext: FromRef<S>,
-    S: Send + Sync,
-{
-    type Rejection = Error;
-
-    // Extraction is pure header/state inspection, so there is nothing to await.
-    // `async fn` stays because the shape is axum's, not ours: dropping it means
-    // spelling the desugared `impl Future` by hand at every extractor in the
-    // framework, which is noisier and no faster at the scale of one header read.
-    #[allow(clippy::unused_async_trait_impl)]
-    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Error> {
-        extract_jwt_from_request_parts(parts, state)
-    }
-}
-
-/// Optional JWT extraction: yields `Some(JWT)` when a valid token is present
-/// and `None` otherwise (missing, malformed, or invalid). Lets a handler take
-/// `Option<JWT>` for endpoints that serve both authenticated and anonymous
-/// callers. Never rejects.
-impl<S> axum::extract::OptionalFromRequestParts<S> for JWT
-where
-    AppContext: FromRef<S>,
-    S: Send + Sync,
-{
-    type Rejection = std::convert::Infallible;
-
-    // See the note on the `FromRequestParts` impl above.
-    #[allow(clippy::unused_async_trait_impl)]
-    async fn from_request_parts(
-        parts: &mut Parts,
-        state: &S,
-    ) -> Result<Option<Self>, Self::Rejection> {
-        Ok(extract_jwt_from_request_parts(parts, state).ok())
-    }
-}
-
-/// extract a [JWT] token from request parts, using a non-mutable reference to the [Parts]
-///
-/// # Errors
-/// Return an error when JWT token not configured or when the token is not valid
-pub fn extract_jwt_from_request_parts<S>(parts: &Parts, state: &S) -> Result<JWT, Error>
-where
-    AppContext: FromRef<S>,
-    S: Send + Sync,
-{
-    let ctx: AppContext = AppContext::from_ref(state);
-
-    let claims = validate_jwt(&ctx, parts)?;
-
-    Ok(JWT { claims })
-}
-
 /// Extract, and validate a JWT token from request `parts` against the given `ctx`, returning the
 /// decoded claims.
 ///
-/// This is the shared token-validate-and-decode step used by both [`JWT`] and `JWTWithUser`
-/// extraction: locate the token in one of the configured locations (bearer header / cookie /
-/// query, tried in the configured order), then verify its signature and decode its claims.
+/// Locates the token in one of the configured locations (bearer header / cookie / query, tried
+/// in the configured order), then verifies its signature and decodes its claims.
 ///
 /// # Errors
 /// Return an error when JWT token not configured, the token cannot be found in any of the
 /// configured locations, or when the token is not valid
-fn validate_jwt(ctx: &AppContext, parts: &Parts) -> Result<auth::jwt::UserClaims, Error> {
+pub fn validate_jwt(ctx: &AppContext, parts: &Parts) -> Result<auth::jwt::UserClaims, Error> {
     let token = extract_token(get_jwt_from_config(ctx)?, parts)?;
 
     let jwt_secret = ctx.config.get_jwt_config()?;
@@ -176,7 +35,7 @@ fn validate_jwt(ctx: &AppContext, parts: &Parts) -> Result<auth::jwt::UserClaims
         .validate(&token)
         .map(|claims| claims.claims)
         .map_err(|err| {
-            tracing::error!("JWT validation error: {}", err);
+            tracing::debug!("JWT validation error: {}", err);
             Error::Unauthorized("token is not valid".to_string())
         })
 }
@@ -185,7 +44,7 @@ fn validate_jwt(ctx: &AppContext, parts: &Parts) -> Result<auth::jwt::UserClaims
 ///
 /// # Errors
 /// Return an error when JWT token not configured
-pub fn get_jwt_from_config(ctx: &AppContext) -> LocoResult<&JWTConfig> {
+fn get_jwt_from_config(ctx: &AppContext) -> LocoResult<&JWTConfig> {
     ctx.config
         .auth
         .as_ref()
@@ -200,10 +59,8 @@ pub fn get_jwt_from_config(ctx: &AppContext) -> LocoResult<&JWTConfig> {
 ///
 /// Returns an error when the token cannot be extracted from any of the configured locations,
 /// such as missing headers, invalid formats, or inaccessible request data.
-pub fn extract_token(jwt_config: &JWTConfig, parts: &Parts) -> LocoResult<String> {
-    let locations = get_jwt_locations(jwt_config.location.as_ref());
-
-    for location in &locations {
+fn extract_token<'a>(jwt_config: &JWTConfig, parts: &'a Parts) -> LocoResult<Cow<'a, str>> {
+    for location in get_jwt_locations(jwt_config.location.as_ref()) {
         if let Ok(token) = extract_token_from_location(location, parts) {
             return Ok(token);
         }
@@ -216,23 +73,27 @@ pub fn extract_token(jwt_config: &JWTConfig, parts: &Parts) -> LocoResult<String
 /// Get the list of JWT locations to try, with Bearer as default
 fn get_jwt_locations(
     config: Option<&crate::config::JWTLocationConfig>,
-) -> Vec<&crate::config::JWTLocation> {
+) -> &[crate::config::JWTLocation] {
     match config {
-        Some(crate::config::JWTLocationConfig::Single(location)) => vec![location],
-        Some(crate::config::JWTLocationConfig::Multiple(locations)) => locations.iter().collect(),
-        None => vec![&crate::config::JWTLocation::Bearer],
+        Some(crate::config::JWTLocationConfig::Single(location)) => std::slice::from_ref(location),
+        Some(crate::config::JWTLocationConfig::Multiple(locations)) => locations,
+        None => &[crate::config::JWTLocation::Bearer],
     }
 }
 
 /// Extract token from a specific location
-fn extract_token_from_location(
+fn extract_token_from_location<'a>(
     location: &crate::config::JWTLocation,
-    parts: &Parts,
-) -> LocoResult<String> {
+    parts: &'a Parts,
+) -> LocoResult<Cow<'a, str>> {
     match location {
-        crate::config::JWTLocation::Query { name } => extract_token_from_query(name, parts),
-        crate::config::JWTLocation::Cookie { name } => extract_token_from_cookie(name, parts),
-        crate::config::JWTLocation::Bearer => extract_token_from_header(&parts.headers),
+        crate::config::JWTLocation::Query { name } => {
+            extract_token_from_query(name, parts).map(Cow::Owned)
+        }
+        crate::config::JWTLocation::Cookie { name } => {
+            extract_token_from_cookie(name, parts).map(Cow::Owned)
+        }
+        crate::config::JWTLocation::Bearer => bearer(&parts.headers).map(Cow::Borrowed),
     }
 }
 
@@ -242,22 +103,24 @@ fn extract_token_from_location(
 ///
 /// When token is not valid or not found
 pub fn extract_token_from_header(headers: &HeaderMap) -> LocoResult<String> {
-    let token = headers
+    bearer(headers).map(str::to_string)
+}
+
+fn bearer(headers: &HeaderMap) -> LocoResult<&str> {
+    headers
         .get(AUTH_HEADER)
         .ok_or_else(|| Error::Unauthorized(format!("header {AUTH_HEADER} token not found")))?
         .to_str()
         .map_err(|err| Error::Unauthorized(err.to_string()))?
         .strip_prefix(TOKEN_PREFIX)
-        .ok_or_else(|| Error::Unauthorized(format!("error strip {AUTH_HEADER} value")))?;
-
-    Ok(token.to_string())
+        .ok_or_else(|| Error::Unauthorized(format!("error strip {AUTH_HEADER} value")))
 }
 
 /// Extract a token value from cookie
 ///
 /// # Errors
 /// when token value from cookie is not found
-pub fn extract_token_from_cookie(name: &str, parts: &Parts) -> LocoResult<String> {
+fn extract_token_from_cookie(name: &str, parts: &Parts) -> LocoResult<String> {
     // LogoResult
     let jar: cookie::CookieJar = cookie::CookieJar::from_headers(&parts.headers);
     Ok(jar
@@ -270,7 +133,7 @@ pub fn extract_token_from_cookie(name: &str, parts: &Parts) -> LocoResult<String
 ///
 /// # Errors
 /// when token value from cookie is not found
-pub fn extract_token_from_query(name: &str, parts: &Parts) -> LocoResult<String> {
+fn extract_token_from_query(name: &str, parts: &Parts) -> LocoResult<String> {
     // LogoResult
     let parameters: Query<HashMap<String, String>> =
         Query::try_from_uri(&parts.uri).map_err(|err| Error::Unauthorized(err.to_string()))?;
@@ -278,46 +141,6 @@ pub fn extract_token_from_query(name: &str, parts: &Parts) -> LocoResult<String>
         .get(name)
         .cloned()
         .ok_or_else(|| Error::Unauthorized(format!("`{name}` query parameter not found")))
-}
-
-// ---------------------------------------
-//
-// API Token Auth / Extractor
-//
-// ---------------------------------------
-#[cfg(feature = "with-db")]
-#[derive(Debug, Deserialize, Serialize)]
-// Represents the data structure for the API token.
-pub struct ApiToken<T: Authenticable> {
-    pub user: T,
-}
-
-// Implementing the `FromRequestParts` trait for `ApiToken` to enable extracting
-// it from the request.
-#[cfg(feature = "with-db")]
-impl<S, T> FromRequestParts<S> for ApiToken<T>
-where
-    AppContext: FromRef<S>,
-    S: Send + Sync,
-    T: Authenticable,
-{
-    type Rejection = Error;
-
-    // Extracts `ApiToken` from the request parts.
-    async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Error> {
-        // Extract API key from the request header.
-        let api_key = extract_token_from_header(&parts.headers)?;
-
-        // Convert the state reference to the application context.
-        let state: AppContext = AppContext::from_ref(state);
-
-        // Retrieve user information based on the API key from the database.
-        let user = T::find_by_api_key(&state.db, &api_key)
-            .await
-            .map_err(|e| map_auth_model_error(e, "api_key"))?;
-
-        Ok(Self { user })
-    }
 }
 
 #[cfg(test)]
@@ -887,57 +710,6 @@ mod tests {
         assert_eq!(result.unwrap(), "query_token_value");
     }
 
-    #[tokio::test]
-    async fn optional_jwt_returns_some_for_valid_token() {
-        let mut ctx = crate::tests_cfg::app::get_app_context().await;
-        let secret = "PqRwLF2rhHe8J22oBeHy".to_string();
-        ctx.config.auth = Some(crate::config::Auth {
-            jwt: Some(JWTConfig {
-                location: None,
-                secret: secret.clone(),
-                expiration: 3600,
-            }),
-            ..Default::default()
-        });
-
-        let token = auth::jwt::JWT::new(&secret)
-            .generate_token(3600, "test_pid_123".to_string(), serde_json::Map::new())
-            .expect("generate token");
-
-        let request = axum::http::Request::builder()
-            .header(AUTH_HEADER, format!("{TOKEN_PREFIX}{token}"))
-            .body(())
-            .unwrap();
-        let (mut parts, ()) = request.into_parts();
-
-        let result =
-            <JWT as axum::extract::OptionalFromRequestParts<AppContext>>::from_request_parts(
-                &mut parts, &ctx,
-            )
-            .await
-            .expect("optional extraction never rejects");
-
-        let jwt = result.expect("expected Some(JWT) for a valid token");
-        assert_eq!(jwt.claims.pid, "test_pid_123");
-    }
-
-    #[tokio::test]
-    async fn optional_jwt_returns_none_without_auth_header() {
-        let ctx = crate::tests_cfg::app::get_app_context().await;
-
-        let request = axum::http::Request::builder().body(()).unwrap();
-        let (mut parts, ()) = request.into_parts();
-
-        let result =
-            <JWT as axum::extract::OptionalFromRequestParts<AppContext>>::from_request_parts(
-                &mut parts, &ctx,
-            )
-            .await
-            .expect("optional extraction never rejects");
-
-        assert!(result.is_none());
-    }
-
     #[test]
     fn test_extract_token_error_message_for_missing_token() {
         let jwt_config = JWTConfig {
@@ -963,5 +735,22 @@ mod tests {
         assert!(result.is_err());
         let error_msg = result.unwrap_err().to_string();
         assert!(error_msg.contains("auth.jwt.location configuration"));
+    }
+
+    #[test]
+    fn a_bearer_token_is_read_without_a_copy() {
+        let (mut parts, ()) = axum::http::Request::new(()).into_parts();
+        parts
+            .headers
+            .insert(AUTH_HEADER, HeaderValue::from_static("Bearer token-1"));
+        let config = JWTConfig {
+            secret: String::new(),
+            expiration: 1,
+            location: None,
+        };
+        let counted = allocation_counter::measure(|| {
+            assert_eq!(extract_token(&config, &parts).unwrap(), "token-1");
+        });
+        assert_eq!(counted.count_total, 0);
     }
 }

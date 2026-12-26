@@ -1,0 +1,85 @@
+error[E0277]: `{integer}` is not a relation
+  --> tests/ui/associations__eager__test_preload_with_invalid_argument.rs:13:21
+   |
+13 |     Author::query().includes(10).all().on(db).await
+   |                     ^^^^^^^^ not a relation constant
+   |
+   = help: the trait `Relation` is not implemented for `{integer}`
+   = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
+   = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
+help: the trait `loco_orm::query::PreloadArg<M, L, ()>` is implemented for `()`
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   | impl<M: Model, L> PreloadArg<M, L, ()> for () {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: required for `{integer}` to implement `loco_orm::load::Preload<Author>`
+   = note: required for `{integer}` to implement `loco_orm::query::PreloadArg<Author, (), loco_orm::query::PreloadOne>`
+
+error[E0277]: `{integer}` is not a relation
+  --> tests/ui/associations__eager__test_preload_with_invalid_argument.rs:13:5
+   |
+13 |     Author::query().includes(10).all().on(db).await
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a relation constant
+   |
+   = help: the trait `Relation` is not implemented for `{integer}`
+   = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
+   = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
+note: required by a bound in `Include`
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   | pub struct Include<R: Relation, N = ()> {
+   |                       ^^^^^^^^ required by this bound in `Include`
+
+error[E0277]: `{integer}` is not a relation
+  --> tests/ui/associations__eager__test_preload_with_invalid_argument.rs:13:5
+   |
+13 |     Author::query().includes(10).all().on(db).await
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a relation constant
+   |
+   = help: the trait `Relation` is not implemented for `{integer}`
+   = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
+   = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
+note: required by a bound in `Include`
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   | pub struct Include<R: Relation, N = ()> {
+   |                       ^^^^^^^^ required by this bound in `Include`
+
+error[E0277]: `{integer}` is not a relation
+  --> tests/ui/associations__eager__test_preload_with_invalid_argument.rs:13:47
+   |
+13 |     Author::query().includes(10).all().on(db).await
+   |                                               ^^^^^ not a relation constant
+   |
+   = help: the trait `Relation` is not implemented for `{integer}`
+   = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
+   = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
+note: required by a bound in `Include`
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   | pub struct Include<R: Relation, N = ()> {
+   |                       ^^^^^^^^ required by this bound in `Include`
+
+error[E0308]: mismatched types
+  --> tests/ui/associations__eager__test_preload_with_invalid_argument.rs:13:5
+   |
+13 |     Author::query().includes(10).all().on(db).await
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Result<Vec<Author>, Error>`, found `Result<Vec<LoadedAuthor<...>>, ...>`
+   |
+   = note: expected enum `std::result::Result<Vec<Author>, loco_orm::Error>`
+              found enum `std::result::Result<Vec<LoadedAuthor<(Include<{integer}>, ())>>, loco_orm::Error>`
+
+error[E0599]: no associated function or constant named `does_not_exists` found for struct `Author` in the current scope
+  --> tests/ui/associations__eager__test_preload_with_invalid_argument.rs:17:38
+   |
+ 8 | pub struct Author {
+   | ----------------- associated function or constant `does_not_exists` not found for this struct
+...
+17 |     Author::query().includes(Author::does_not_exists).all().on(db).await
+   |                                      ^^^^^^^^^^^^^^^ associated function or constant not found in `Author`
+   |
+help: there is an associated function `__in_exists` with a similar name
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   |     fn exists<E: Executor>(db: &E) -> impl Future<Output = Result<bool>> + Send {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

@@ -32,6 +32,19 @@ fn assert_dockerfile_rust_meets_msrv(dockerfile: &str) {
     );
 }
 
+/// A binary needs the glibc it was linked with, or a later one: both stages name the same Debian.
+fn assert_dockerfile_stages_share_a_debian(dockerfile: &str) {
+    let images: Vec<&str> = dockerfile
+        .lines()
+        .filter_map(|line| line.strip_prefix("FROM "))
+        .filter_map(|image| image.split(' ').next())
+        .collect();
+    let built_on = images[0].rsplit('-').next().unwrap();
+    assert_eq!(images[1], format!("debian:{built_on}-slim"));
+    // That Debian has a glibc that reads packed relocations.
+    assert!(dockerfile.contains("-- -C link-arg=-Wl,-z,pack-relative-relocs\n"));
+}
+
 #[rstest::rstest]
 fn can_generate_docker(
     #[values(vec![], vec![std::path::PathBuf::from("404.html"), PathBuf::from("asset")])]
@@ -84,9 +97,10 @@ fn can_generate_docker(
         );
     });
 
-    assert_dockerfile_rust_meets_msrv(
-        &fs::read_to_string(tree_fs.root.join("Dockerfile")).expect("Dockerfile missing"),
-    );
+    let dockerfile =
+        fs::read_to_string(tree_fs.root.join("Dockerfile")).expect("Dockerfile missing");
+    assert_dockerfile_rust_meets_msrv(&dockerfile);
+    assert_dockerfile_stages_share_a_debian(&dockerfile);
 
     assert_eq!(
         fs::read_to_string(tree_fs.root.join(".dockerignore")).expect(".dockerignore missing"),
@@ -95,6 +109,10 @@ Dockerfile
 .dockerignore
 .git
 .gitignore
+**/.env*
+**/config/local.yaml
+**/config/*.local.yaml
+config/credentials/*.key
 "
     );
 }
@@ -136,6 +154,50 @@ fn can_generate_nginx() {
         fs::read_to_string(tree_fs.root.join("nginx").join("default.conf"))
             .expect("nginx config missing")
     );
+}
+
+/// `server.host` is the app's public URL: nginx takes its host name alone, and
+/// proxies to the app on this machine.
+#[rstest::rstest]
+#[case("https://example.com:8443", "example.com")]
+#[case("http://example.com:3000/app/", "example.com")]
+#[case("example.com", "example.com")]
+#[case("http://[::1]:5150", "[::1]")]
+fn nginx_takes_the_host_name_of_server_host(#[case] host: &str, #[case] name: &str) {
+    let tree_fs = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
+    let rrgen = RRgen::with_working_dir(&tree_fs.root);
+    generate(
+        &rrgen,
+        Component::Deployment {
+            kind: DeploymentKind::Nginx {
+                host: host.to_string(),
+                port: 5150,
+            },
+        },
+        &AppInfo {
+            app_name: "tester".to_string(),
+            working_dir: tree_fs.root.clone(),
+        },
+    )
+    .expect("Generation failed");
+
+    let config = fs::read_to_string(tree_fs.root.join("nginx").join("default.conf"))
+        .expect("nginx config missing");
+    assert!(config.contains(&format!("server_name {name};")), "{config}");
+    assert_eq!(
+        config.matches("proxy_pass http://127.0.0.1:5150/;").count(),
+        2,
+        "{config}"
+    );
+    assert!(
+        config.contains("proxy_set_header Host $http_host;"),
+        "{config}"
+    );
+    assert!(
+        config.contains(&format!("proxy_set_header Host {name};")),
+        "{config}"
+    );
+    assert!(config.contains("listen 80 default_server;"), "{config}");
 }
 
 #[rstest::rstest]

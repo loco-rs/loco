@@ -1,0 +1,12 @@
+{
+  "orm": "activerecord 8.1.4.1 / ruby 3.3.6",
+  "backend": "postgres",
+  "yjit": null,
+  "scenario": "b1 find by pk, N concurrent threads (GVL), pool 32, fixed duration",
+  "unit": "ops/s",
+  "concurrent_b1_ops_per_s": {
+    "1": 7127.077251648784,
+    "8": 3476.889433703546,
+    "32": 2114.224694867065
+  }
+}

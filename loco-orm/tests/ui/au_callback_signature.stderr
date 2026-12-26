@@ -1,0 +1,8 @@
+error[E0308]: mismatched types
+  --> tests/ui/au_callback_signature.rs:10:65
+   |
+10 | #[has_many(readers: Reader, foreign_key = post_id, before_add = note)]
+   |                                                                 ^^^^ expected fn pointer, found fn item
+   |
+   = note: expected fn pointer `for<'a, 'b> fn(Owner<'a, Post>, Member<'b, Reader>) -> std::result::Result<(), loco_orm::Error>`
+                 found fn item `for<'a, 'b> fn(&'a Post, &'b Reader) -> std::result::Result<(), loco_orm::Error> {note}`

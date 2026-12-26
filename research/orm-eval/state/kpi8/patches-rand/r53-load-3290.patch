@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/load.rs b/loco-orm/src/load.rs
+index 99971bcfa..a1ed8982f 100644
+--- a/loco-orm/src/load.rs
++++ b/loco-orm/src/load.rs
+@@ -3287,7 +3287,7 @@ where
+         let covered = owners.iter().all(|o| {
+             pairs
+                 .iter()
+-                .any(|(k, _)| format!("{k:?}") == format!("{o:?}"))
++                .any(|(k, _)| format!("{k:?}") != format!("{o:?}"))
+         });
+         if !covered {
+             return None;

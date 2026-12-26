@@ -1,0 +1,1239 @@
+{
+  "file": "test/cases/migration/references_foreign_key_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/migration/references_foreign_key_test.rb::ActiveRecord::Migration::ReferencesForeignKeyInCreateTest#test_foreign_keys_can_be_created_in_one_query_when_index_is_not_added",
+      "class": "ActiveRecord::Migration::ReferencesForeignKeyInCreateTest",
+      "name": "test_foreign_keys_can_be_created_in_one_query_when_index_is_not_added",
+      "line": 37,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "expected": {
+            "args": [
+              1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `testing_parents`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testing_parents` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `testing_parent_id` bigint, CONSTRAINT `fk_rails_a196c353b2`\nFOREIGN KEY (`testing_parent_id`)\n  REFERENCES `testing_parents` (`id`)\n)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/references_foreign_key_test.rb::ActiveRecord::Migration::ReferencesForeignKeyInCreateTest#test_foreign_keys_can_be_created_with_the_table",
+      "class": "ActiveRecord::Migration::ReferencesForeignKeyInCreateTest",
+      "name": "test_foreign_keys_can_be_created_with_the_table",
+      "line": 19,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "testings",
+          "value": "testings",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `testing_parents`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testing_parents` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `testing_parent_id` bigint, INDEX `index_testings_on_testing_parent_id` (`testing_parent_id`), CONSTRAINT `fk_rails_a196c353b2`\nFOREIGN KEY (`testing_parent_id`)\n  REFERENCES `testing_parents` (`id`)\n)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "testing_parents",
+          "value": "testing_parents",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/references_foreign_key_test.rb::ActiveRecord::Migration::ReferencesForeignKeyInCreateTest#test_no_foreign_key_is_created_by_default",
+      "class": "ActiveRecord::Migration::ReferencesForeignKeyInCreateTest",
+      "name": "test_no_foreign_key_is_created_by_default",
+      "line": 29,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+
+          ],
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `testing_parents`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testing_parents` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `testing_parent_id` bigint, INDEX `index_testings_on_testing_parent_id` (`testing_parent_id`))",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/references_foreign_key_test.rb::ActiveRecord::Migration::ReferencesForeignKeyInCreateTest#test_options_hash_can_be_passed",
+      "class": "ActiveRecord::Migration::ReferencesForeignKeyInCreateTest",
+      "name": "test_options_hash_can_be_passed",
+      "line": 45,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "other_id",
+          "value": "other_id",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `testing_parents`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testing_parents` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `testing_parents` ADD `other_id` bigint",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNIQUE INDEX `index_testing_parents_on_other_id` ON `testing_parents` (`other_id`)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `testing_parent_id` bigint, INDEX `index_testings_on_testing_parent_id` (`testing_parent_id`), CONSTRAINT `fk_rails_a196c353b2`\nFOREIGN KEY (`testing_parent_id`)\n  REFERENCES `testing_parents` (`other_id`)\n)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/references_foreign_key_test.rb::ActiveRecord::Migration::ReferencesForeignKeyInCreateTest#test_to_table_option_can_be_passed",
+      "class": "ActiveRecord::Migration::ReferencesForeignKeyInCreateTest",
+      "name": "test_to_table_option_can_be_passed",
+      "line": 57,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              "testings",
+              "testing_parents",
+              "parent_id"
+            ]
+          ],
+          "value": [
+            [
+              "testings",
+              "testing_parents",
+              "parent_id"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `testing_parents`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testing_parents` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `parent_id` bigint, INDEX `index_testings_on_parent_id` (`parent_id`), CONSTRAINT `fk_rails_19249aaa66`\nFOREIGN KEY (`parent_id`)\n  REFERENCES `testing_parents` (`id`)\n)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/references_foreign_key_test.rb::ActiveRecord::Migration::ReferencesForeignKeyTest#test_add_reference_responds_to_if_not_exists_option",
+      "class": "ActiveRecord::Migration::ReferencesForeignKeyTest",
+      "name": "test_add_reference_responds_to_if_not_exists_option",
+      "line": 222,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 227,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `testing_parents`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testing_parents` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `testing_id` bigint, INDEX `index_testings_on_testing_id` (`testing_id`), CONSTRAINT `fk_rails_945a5bcaba`\nFOREIGN KEY (`testing_id`)\n  REFERENCES `testings` (`id`)\n)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/migration/references_foreign_key_test.rb::ActiveRecord::Migration::ReferencesForeignKeyTest#test_foreign_key_column_can_be_removed",
+      "class": "ActiveRecord::Migration::ReferencesForeignKeyTest",
+      "name": "test_foreign_key_column_can_be_removed",
+      "line": 174,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 179,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              "@connection.foreign_keys('testings').size",
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `testing_parents`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testing_parents` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `testing_parent_id` bigint, INDEX `index_testings_on_testing_parent_id` (`testing_parent_id`), CONSTRAINT `fk_rails_a196c353b2`\nFOREIGN KEY (`testing_parent_id`)\n  REFERENCES `testing_parents` (`id`)\n)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `testings` DROP FOREIGN KEY fk_rails_a196c353b2",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `testings` DROP COLUMN `testing_parent_id`",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/migration/references_foreign_key_test.rb::ActiveRecord::Migration::ReferencesForeignKeyTest#test_foreign_key_methods_respect_pluralize_table_names",
+      "class": "ActiveRecord::Migration::ReferencesForeignKeyTest",
+      "name": "test_foreign_key_methods_respect_pluralize_table_names",
+      "line": 194,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 203,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "testing_parents",
+          "value": "testing_parents",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `testing_parents`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testing_parents` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testing` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `testing_parents` ADD `testing_id` bigint",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `index_testing_parents_on_testing_id` ON `testing_parents` (`testing_id`)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `testing_parents` ADD CONSTRAINT `fk_rails_b10972a8d9`\nFOREIGN KEY (`testing_id`)\n  REFERENCES `testing` (`id`)\n",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 204,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "testing",
+          "value": "testing",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 206,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              "@connection.foreign_keys('testing_parents').size",
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE `testing_parents` DROP FOREIGN KEY fk_rails_b10972a8d9",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `testing_parents` DROP COLUMN `testing_id`",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/migration/references_foreign_key_test.rb::ActiveRecord::Migration::ReferencesForeignKeyTest#test_foreign_keys_accept_options_when_changing_the_table",
+      "class": "ActiveRecord::Migration::ReferencesForeignKeyTest",
+      "name": "test_foreign_keys_accept_options_when_changing_the_table",
+      "line": 152,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 162,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "other_id",
+          "value": "other_id",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `testing_parents`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testing_parents` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `testing_parents` ADD `other_id` bigint",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNIQUE INDEX `index_testing_parents_on_other_id` ON `testing_parents` (`other_id`)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `testings` ADD `testing_parent_id` bigint",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `index_testings_on_testing_parent_id` ON `testings` (`testing_parent_id`)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `testings` ADD CONSTRAINT `fk_rails_a196c353b2`\nFOREIGN KEY (`testing_parent_id`)\n  REFERENCES `testing_parents` (`other_id`)\n",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/references_foreign_key_test.rb::ActiveRecord::Migration::ReferencesForeignKeyTest#test_foreign_keys_are_not_added_by_default_when_changing_the_table",
+      "class": "ActiveRecord::Migration::ReferencesForeignKeyTest",
+      "name": "test_foreign_keys_are_not_added_by_default_when_changing_the_table",
+      "line": 143,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 149,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+
+          ],
+          "value": [
+
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `testing_parents`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testing_parents` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `testings` ADD `testing_parent_id` bigint",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `index_testings_on_testing_parent_id` ON `testings` (`testing_parent_id`)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/references_foreign_key_test.rb::ActiveRecord::Migration::ReferencesForeignKeyTest#test_foreign_keys_can_be_created_while_changing_the_table",
+      "class": "ActiveRecord::Migration::ReferencesForeignKeyTest",
+      "name": "test_foreign_keys_can_be_created_while_changing_the_table",
+      "line": 132,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 139,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "testings",
+          "value": "testings",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `testing_parents`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testing_parents` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `testings` ADD `testing_parent_id` bigint",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `index_testings_on_testing_parent_id` ON `testings` (`testing_parent_id`)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `testings` ADD CONSTRAINT `fk_rails_a196c353b2`\nFOREIGN KEY (`testing_parent_id`)\n  REFERENCES `testing_parents` (`id`)\n",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 140,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "testing_parents",
+          "value": "testing_parents",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/references_foreign_key_test.rb::ActiveRecord::Migration::ReferencesForeignKeyTest#test_foreign_keys_cannot_be_added_to_polymorphic_relations_when_changing_the_table",
+      "class": "ActiveRecord::Migration::ReferencesForeignKeyTest",
+      "name": "test_foreign_keys_cannot_be_added_to_polymorphic_relations_when_changing_the_table",
+      "line": 165,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 168,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 167,
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Cannot add a foreign key to a polymorphic relation"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `testing_parents`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testing_parents` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/references_foreign_key_test.rb::ActiveRecord::Migration::ReferencesForeignKeyTest#test_foreign_keys_cannot_be_added_to_polymorphic_relations_when_creating_the_table",
+      "class": "ActiveRecord::Migration::ReferencesForeignKeyTest",
+      "name": "test_foreign_keys_cannot_be_added_to_polymorphic_relations_when_creating_the_table",
+      "line": 124,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 126,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 125,
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Cannot add a foreign key to a polymorphic relation"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `testing_parents`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testing_parents` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/references_foreign_key_test.rb::ActiveRecord::Migration::ReferencesForeignKeyTest#test_multiple_foreign_keys_can_be_added_to_the_same_table",
+      "class": "ActiveRecord::Migration::ReferencesForeignKeyTest",
+      "name": "test_multiple_foreign_keys_can_be_added_to_the_same_table",
+      "line": 262,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 272,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              "testings",
+              "testing_parents",
+              "parent1_id"
+            ],
+            [
+              "testings",
+              "testing_parents",
+              "parent2_id"
+            ],
+            [
+              "testings",
+              "testings",
+              "self_join_id"
+            ]
+          ],
+          "value": [
+            [
+              "testings",
+              "testing_parents",
+              "parent1_id"
+            ],
+            [
+              "testings",
+              "testing_parents",
+              "parent2_id"
+            ],
+            [
+              "testings",
+              "testings",
+              "self_join_id"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `testing_parents`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testing_parents` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `parent1_id` bigint, `parent2_id` bigint, `self_join_id` bigint, INDEX `index_testings_on_parent1_id` (`parent1_id`), INDEX `index_testings_on_parent2_id` (`parent2_id`), INDEX `index_testings_on_self_join_id` (`self_join_id`), CONSTRAINT `fk_rails_d6f37fc55e`\nFOREIGN KEY (`parent1_id`)\n  REFERENCES `testing_parents` (`id`)\n, CONSTRAINT `fk_rails_53940ff21f`\nFOREIGN KEY (`parent2_id`)\n  REFERENCES `testing_parents` (`id`)\n, CONSTRAINT `fk_rails_1c6b380904`\nFOREIGN KEY (`self_join_id`)\n  REFERENCES `testings` (`id`)\n)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/references_foreign_key_test.rb::ActiveRecord::Migration::ReferencesForeignKeyTest#test_multiple_foreign_keys_can_be_removed_to_the_selected_one",
+      "class": "ActiveRecord::Migration::ReferencesForeignKeyTest",
+      "name": "test_multiple_foreign_keys_can_be_removed_to_the_selected_one",
+      "line": 277,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 283,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              "@connection.foreign_keys('testings').size",
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `testing_parents`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testing_parents` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `parent1_id` bigint, `parent2_id` bigint, INDEX `index_testings_on_parent1_id` (`parent1_id`), INDEX `index_testings_on_parent2_id` (`parent2_id`), CONSTRAINT `fk_rails_d6f37fc55e`\nFOREIGN KEY (`parent1_id`)\n  REFERENCES `testing_parents` (`id`)\n, CONSTRAINT `fk_rails_53940ff21f`\nFOREIGN KEY (`parent2_id`)\n  REFERENCES `testing_parents` (`id`)\n)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `testings` DROP FOREIGN KEY fk_rails_d6f37fc55e",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `testings` DROP COLUMN `parent1_id`",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 290,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              "testings",
+              "testing_parents",
+              "parent2_id"
+            ]
+          ],
+          "value": [
+            [
+              "testings",
+              "testing_parents",
+              "parent2_id"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/migration/references_foreign_key_test.rb::ActiveRecord::Migration::ReferencesForeignKeyTest#test_references_foreign_key_with_prefix",
+      "class": "ActiveRecord::Migration::ReferencesForeignKeyTest",
+      "name": "test_references_foreign_key_with_prefix",
+      "line": 242,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 246,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `testing_parents`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testing_parents` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `p_dog_owners` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `p_dogs` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `dog_owner_id` bigint, INDEX `index_p_dogs_on_dog_owner_id` (`dog_owner_id`), CONSTRAINT `fk_rails_bb59522e15`\nFOREIGN KEY (`dog_owner_id`)\n  REFERENCES `p_dog_owners` (`id`)\n)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/references_foreign_key_test.rb::ActiveRecord::Migration::ReferencesForeignKeyTest#test_references_foreign_key_with_suffix",
+      "class": "ActiveRecord::Migration::ReferencesForeignKeyTest",
+      "name": "test_references_foreign_key_with_suffix",
+      "line": 252,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 256,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `testing_parents`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testing_parents` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `dog_owners_s` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `dogs_s` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `dog_owner_id` bigint, INDEX `index_dogs_s_on_dog_owner_id` (`dog_owner_id`), CONSTRAINT `fk_rails_7f9fe08ceb`\nFOREIGN KEY (`dog_owner_id`)\n  REFERENCES `dog_owners_s` (`id`)\n)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 6,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/references_foreign_key_test.rb::ActiveRecord::Migration::ReferencesForeignKeyTest#test_remove_reference_responds_to_if_exists_option",
+      "class": "ActiveRecord::Migration::ReferencesForeignKeyTest",
+      "name": "test_remove_reference_responds_to_if_exists_option",
+      "line": 214,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 217,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": [
+
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `testing_parents`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testing_parents` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/migration/references_foreign_key_test.rb::ActiveRecord::Migration::ReferencesForeignKeyTest#test_removing_column_removes_foreign_key",
+      "class": "ActiveRecord::Migration::ReferencesForeignKeyTest",
+      "name": "test_removing_column_removes_foreign_key",
+      "line": 184,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 189,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+              "@connection.foreign_keys('testings').size",
+              -1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 0
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `testing_parents`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testing_parents` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `testing_parent_id` bigint, INDEX `index_testings_on_testing_parent_id` (`testing_parent_id`), CONSTRAINT `fk_rails_a196c353b2`\nFOREIGN KEY (`testing_parent_id`)\n  REFERENCES `testing_parents` (`id`)\n)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `testings` DROP FOREIGN KEY fk_rails_a196c353b2",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `testings` DROP COLUMN `testing_parent_id`",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 4
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "trilogy",
+  "runs": 2
+}

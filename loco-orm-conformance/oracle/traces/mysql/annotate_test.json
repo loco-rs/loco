@@ -1,0 +1,356 @@
+{
+  "file": "test/cases/annotate_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/annotate_test.rb::AnnotateTest#test_annotate_is_sanitized",
+      "class": "AnnotateTest",
+      "name": "test_annotate_is_sanitized",
+      "line": 19,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 23,
+          "occurrence": 0,
+          "kind": "assert_queries_match",
+          "expected": {
+            "args": [
+              {
+                "__regexp": "SELECT `posts`\\.`id` FROM `posts` /\\* \\* /foo/ \\* \\*/"
+              }
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": {
+                "__record": "Post",
+                "attributes": {
+                  "id": 1
+                }
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_operator",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT @@FOREIGN_KEY_CHECKS",
+              "name": null
+            },
+            {
+              "sql": "SET FOREIGN_KEY_CHECKS = 0",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM `posts`;\nINSERT INTO `posts` (`id`, `author_id`, `title`, `body`, `type`, `legacy_comments_count`, `taggings_with_delete_all_count`, `taggings_with_destroy_count`, `tags_count`, `indestructible_tags_count`, `tags_with_destroy_count`, `tags_with_nullify_count`, `deleted_at`) VALUES (1, 1, 'Welcome to the weblog', 'Such a lovely day', 'Post', 2, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (2, 1, 'So I was thinking', 'Like I hopefully always am', 'SpecialPost', 1, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (3, 0, 'I don\\'t have any comments', 'I just don\\'t want to', 'Post', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (4, 1, 'sti comments', 'hello', 'Post', 5, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (5, 1, 'sti me', 'hello', 'StiPost', 2, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (6, 1, 'habtm sti test', 'hello', 'Post', DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (7, 2, 'eager loading with OR\\'d conditions', 'hello', 'Post', 1, DEFAULT, DEFAULT, 3, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (8, 3, 'misc post by bob', 'hello', 'Post', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (9, 2, 'misc post by mary', 'hullo', 'Post', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (10, 3, 'other post by bob', 'hello', 'Post', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT), (11, 2, 'other post by mary', 'hello', 'Post', DEFAULT, DEFAULT, DEFAULT, 1, DEFAULT, DEFAULT, DEFAULT, DEFAULT)",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "SET FOREIGN_KEY_CHECKS = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `posts`.`id` FROM `posts` /* * /foo/ * */ ORDER BY `posts`.`id` ASC LIMIT 1",
+              "name": "Post Load"
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_queries_match",
+          "expected": {
+            "args": [
+              {
+                "__regexp": "SELECT `posts`\\.`id` FROM `posts` /\\* \\*\\* //foo// \\*\\* \\*/"
+              }
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": {
+                "__record": "Post",
+                "attributes": {
+                  "id": 1
+                }
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_operator",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `posts`.`id` FROM `posts` /* ** //foo// ** */ ORDER BY `posts`.`id` ASC LIMIT 1",
+              "name": "Post Load"
+            }
+          ]
+        },
+        {
+          "line": 33,
+          "occurrence": 0,
+          "kind": "assert_queries_match",
+          "expected": {
+            "args": [
+              {
+                "__regexp": "SELECT `posts`\\.`id` FROM `posts` /\\* \\* \\* //foo// \\* \\* \\*/"
+              }
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": {
+                "__record": "Post",
+                "attributes": {
+                  "id": 1
+                }
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_operator",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `posts`.`id` FROM `posts` /* * * //foo// * * */ ORDER BY `posts`.`id` ASC LIMIT 1",
+              "name": "Post Load"
+            }
+          ]
+        },
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_queries_match",
+          "expected": {
+            "args": [
+              {
+                "__regexp": "SELECT `posts`\\.`id` FROM `posts` /\\* \\* /foo/ \\* \\*/ /\\* \\* /bar \\*/"
+              }
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": {
+                "__record": "Post",
+                "attributes": {
+                  "id": 1
+                }
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_operator",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `posts`.`id` FROM `posts` /* * /foo/ * */ /* * /bar */ ORDER BY `posts`.`id` ASC LIMIT 1",
+              "name": "Post Load"
+            }
+          ]
+        },
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "assert_queries_match",
+          "expected": {
+            "args": [
+              {
+                "__regexp": "SELECT `posts`\\.`id` FROM `posts` /\\* \\+ MAX_EXECUTION_TIME\\(1\\) \\*/"
+              }
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": {
+                "__record": "Post",
+                "attributes": {
+                  "id": 1
+                }
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_operator",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `posts`.`id` FROM `posts` /* + MAX_EXECUTION_TIME(1) */ ORDER BY `posts`.`id` ASC LIMIT 1",
+              "name": "Post Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/annotate_test.rb::AnnotateTest#test_annotate_wraps_content_in_an_inline_comment",
+      "class": "AnnotateTest",
+      "name": "test_annotate_wraps_content_in_an_inline_comment",
+      "line": 9,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert_queries_match",
+          "expected": {
+            "args": [
+              {
+                "__regexp": "SELECT `posts`\\.`id` FROM `posts` /\\* foo \\*/"
+              }
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": {
+                "__record": "Post",
+                "attributes": {
+                  "id": 1
+                }
+              }
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_operator",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT `posts`.`id` FROM `posts` /* foo */ ORDER BY `posts`.`id` ASC LIMIT 1",
+              "name": "Post Load"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "trilogy",
+  "runs": 2
+}

@@ -1,0 +1,9 @@
+ok   WH01
+ok   WH02
+ok   WH03
+ok   WH04
+ok   WH05
+DIFF WH06
+  loco: {"associated_both":[3,3,6],"missing_both":[1,4,7,8,9],"missing_reviews_loaned":[5],"reviewed_or_loaned":[2,3,5,6]}
+  ar:   {"associated_both":[3,6],"missing_both":[1,4,7,8,9],"missing_reviews_loaned":[5],"reviewed_or_loaned":[2,3,5,6]}
+wherex: 6 steps, 1 differences

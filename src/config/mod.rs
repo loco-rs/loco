@@ -34,18 +34,23 @@ use tracing::info;
 mod auth;
 mod cache;
 mod database;
+mod errors;
 mod logger;
 mod mailer;
 mod notifications;
+mod production;
 mod queue;
 mod server;
+mod sources;
 mod storage;
+mod strict;
 mod template;
 mod webhooks;
 
 pub use auth::*;
 pub use cache::*;
 pub use database::*;
+pub use errors::*;
 pub use logger::*;
 pub use mailer::*;
 pub use notifications::*;
@@ -54,6 +59,11 @@ pub use server::*;
 pub use storage::*;
 pub use webhooks::*;
 
+#[cfg(feature = "auth")]
+pub(crate) use production::session_secret_problem;
+pub(crate) use production::{problems, refuse_unsafe, DevelopmentSecrets};
+pub(crate) use sources::{redact, Sources};
+
 use crate::{environment::Environment, scheduler, Error, Result};
 
 static DEFAULT_FOLDER: OnceLock<PathBuf> = OnceLock::new();
@@ -61,16 +71,21 @@ static DEFAULT_FOLDER: OnceLock<PathBuf> = OnceLock::new();
 fn get_default_folder() -> &'static PathBuf {
     DEFAULT_FOLDER.get_or_init(|| PathBuf::from("config"))
 }
+
+const fn default_shutdown_timeout() -> u64 {
+    25_000
+}
+
 /// Main application configuration structure.
 ///
 /// This struct encapsulates various configuration settings. The configuration
 /// can be customized through YAML files for different environments.
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[non_exhaustive]
 pub struct Config {
     pub logger: Logger,
     pub server: Server,
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     pub database: Database,
     #[serde(default)]
     pub cache: CacheConfig,
@@ -105,6 +120,34 @@ pub struct Config {
     pub settings: Option<serde_json::Value>,
 
     pub scheduler: Option<scheduler::Config>,
+
+    /// How long the process may take to stop, in milliseconds, counted from
+    /// the shutdown signal. Requests and background jobs in progress have
+    /// this long to finish, both at the same time; what is left is cut off
+    /// and logged. Keep it below the time the platform waits before it kills
+    /// the process, which is often 30 seconds. `0` cuts them off at once.
+    /// Default 25000.
+    #[serde(default = "default_shutdown_timeout")]
+    pub shutdown_timeout: u64,
+
+    /// How errors are answered, such as `validation_response`; see
+    /// [`Errors`].
+    #[serde(default)]
+    pub errors: Errors,
+
+    /// The environment's decrypted credentials; read with
+    /// [`Config::credential`]. Never serialized or printed.
+    #[serde(skip)]
+    pub(crate) credentials: crate::credentials::Credentials,
+
+    /// Which values came from environment variables and credentials.
+    #[serde(skip)]
+    pub(crate) sources: Sources,
+
+    /// What the development and test configs use as secrets. Read in
+    /// production only.
+    #[serde(skip)]
+    pub(crate) development_secrets: DevelopmentSecrets,
 }
 
 /// Initializers configuration
@@ -114,11 +157,13 @@ pub struct Config {
 /// ```yaml
 /// # config/development.yaml
 /// initializers:
-///  oauth2:
-///   authorization_code: # Authorization code grant type
-///     - client_identifier: google # Identifier for the `OAuth2` provider.
-///       Replace 'google' with your provider's name if different, must be
-///       unique within the oauth2 config. ... # other fields
+///   oauth2:
+///     authorization_code: # Authorization code grant type
+///       # Identifier for the `OAuth2` provider. Replace 'google' with your
+///       # provider's name if different, must be unique within the oauth2
+///       # config.
+///       - client_identifier: google
+/// ```
 pub type Initializers = BTreeMap<String, serde_json::Value>;
 
 impl Config {
@@ -143,13 +188,29 @@ impl Config {
     ///
     /// # Errors
     ///
-    /// When the block does not deserialize into `T`.
+    /// When the block does not deserialize into `T`. The error does not quote
+    /// a value that came from an environment variable or a credential.
     pub fn settings<T: serde::de::DeserializeOwned>(&self) -> Result<T> {
-        let raw = self
-            .settings
-            .clone()
-            .unwrap_or_else(|| serde_json::Value::Object(serde_json::Map::new()));
-        Ok(serde_json::from_value(raw)?)
+        let empty = serde_json::Value::Object(serde_json::Map::new());
+        let raw = self.settings.as_ref().unwrap_or(&empty);
+        T::deserialize(raw).or_else(|err| self.settings_from_variables(raw, err))
+    }
+
+    /// The second try for `settings`, after serde failed with `err`: reads a
+    /// text field that a variable fills from the variable, so `password:
+    /// <%= get_env(name="PW") %>` accepts a password of digits.
+    fn settings_from_variables<T: serde::de::DeserializeOwned>(
+        &self,
+        raw: &serde_json::Value,
+        err: serde_json::Error,
+    ) -> Result<T> {
+        let base = ["settings".to_string()];
+        if !self.sources.touches(&base) {
+            return Err(err.into());
+        }
+        let raw = serde_yaml::to_value(raw).map_err(|_| err)?;
+        strict::decode(&raw, &base, &self.sources, false)
+            .map_err(|problem| Error::JSON(serde::de::Error::custom(problem)))
     }
 
     /// Creates a new configuration instance based on the specified environment.
@@ -187,17 +248,25 @@ impl Config {
     /// let config = Config::from_folder(&Environment::Development, Path::new("config"))?;
     /// ```
     pub fn from_folder(env: &Environment, path: &Path) -> Result<Self> {
+        // `.env*` files feed `get_env` below. Every entry point (CLI,
+        // playground, `boot_test`) loads config through here.
+        crate::env_vars::load_dotenv(&env.to_string());
+
         // `{env}.yaml` is the base configuration, `{env}.local.yaml` is an
         // optional, git-ignorable override layered on top of it. When both
         // exist they are deep-merged (local wins), rather than one file
         // replacing the other entirely.
+        let files = crate::credentials::CredentialFiles::new(path, &env.to_string());
+        let credentials = files.load()?;
+        let _scope = crate::tera::credential_scope(credentials.clone(), &files.encrypted);
+
         let base_path = path.join(format!("{env}.yaml"));
         let local_path = path.join(format!("{env}.local.yaml"));
 
         let base_exists = base_path.exists();
         let local_exists = local_path.exists();
 
-        let (merged, selected_path_display) = match (base_exists, local_exists) {
+        let ((merged, sources), selected_path_display) = match (base_exists, local_exists) {
             (false, false) => {
                 return Err(Error::Message(format!(
                     "no configuration file found in folder: {}",
@@ -213,10 +282,11 @@ impl Config {
                 local_path.display().to_string(),
             ),
             (true, true) => {
-                let base = Self::load_yaml_value(&base_path)?;
-                let local = Self::load_yaml_value(&local_path)?;
+                let (base, base_sources) = Self::load_yaml_value(&base_path)?;
+                let (local, local_sources) = Self::load_yaml_value(&local_path)?;
+                let sources = base_sources.merge(local_sources);
                 (
-                    merge_yaml(base, local),
+                    (merge_yaml(base, local), sources),
                     format!(
                         "{} (merged with {})",
                         base_path.display(),
@@ -231,7 +301,139 @@ impl Config {
             "loading environment from"
         );
 
-        serde_yaml::from_value(merged).map_err(|err| Error::YAMLFile(err, selected_path_display))
+        let mut config = Self::decode(&merged, &sources).map_err(|problem| {
+            Error::YAMLFile(serde::de::Error::custom(problem), selected_path_display)
+        })?;
+        config.sources = sources;
+        if *env == Environment::Production {
+            config.development_secrets = DevelopmentSecrets::in_folder(path);
+        }
+        config.credentials = credentials;
+        Ok(config)
+    }
+
+    /// Decodes a merged configuration. Every key must be one that Loco reads,
+    /// except in `settings:` and under the names an app chooses itself.
+    fn decode(
+        merged: &serde_yaml::Value,
+        sources: &Sources,
+    ) -> std::result::Result<Self, strict::Problem> {
+        let config: Self = strict::decode(merged, &[], sources, true)?;
+
+        // `kind: Null` and `from: Bearer` take no other key, but serde does
+        // not refuse one there.
+        let mut unknown = Vec::new();
+        for (path, tag) in [
+            (vec!["cache"], "kind"),
+            (vec!["storage"], "kind"),
+            (vec!["auth", "jwt", "location"], "from"),
+        ] {
+            let path: Vec<String> = path.into_iter().map(ToString::to_string).collect();
+            let bare = |kind: &str| matches!(kind, "Null" | "Bearer");
+            unknown.extend(strict::extra_keys(merged, &path, tag, bare));
+        }
+        unknown.extend(config.misspelled_names());
+        if !unknown.is_empty() {
+            return Err(strict::Problem(strict::unknown_keys_message(
+                &unknown, sources,
+            )));
+        }
+
+        let providers = config.auth.iter().filter_map(|auth| auth.oauth.as_ref());
+        for (name, provider) in providers.flat_map(|oauth| &oauth.providers) {
+            if provider.strategy.is_none() && !matches!(name.as_str(), "github" | "google") {
+                let path = ["auth", "oauth", "providers", name];
+                let near =
+                    strict::misspelled(&path[..3], [name].into_iter(), &["github", "google"]);
+                let hint = near.first().map_or_else(String::new, |near| {
+                    format!("did you mean `{}`? Otherwise ", near.valid[0])
+                });
+                return Err(strict::Problem(format!(
+                    "`{}` is not a provider Loco knows: {hint}set its `strategy: generic`, with \
+                     `authorize_url`, `token_url` and `userinfo_url`",
+                    path.join(".")
+                )));
+            }
+        }
+
+        config
+            .server
+            .middlewares
+            .cors
+            .as_ref()
+            .filter(|cors| cors.enable)
+            .map_or(
+                Ok(()),
+                crate::controller::middleware::cors::Cors::check_origins,
+            )
+            .map_err(|err| strict::Problem(err.to_string()))?;
+
+        // The one initializer whose shape is Loco's: a database per name.
+        #[cfg(loco_db)]
+        if let Some(multi_db) = merged.get("initializers").and_then(|i| i.get("multi_db")) {
+            strict::decode::<Option<BTreeMap<String, Database>>>(
+                multi_db,
+                &["initializers".to_string(), "multi_db".to_string()],
+                sources,
+                true,
+            )?;
+        }
+
+        Ok(config)
+    }
+
+    /// Names the app chooses that are a slip away from one that has a meaning:
+    /// they would do nothing, silently.
+    fn misspelled_names(&self) -> Vec<strict::UnknownKey> {
+        const PARAMS: &[&str] = &[
+            "access_type",
+            "acr_values",
+            "allow_signup",
+            "audience",
+            "connection",
+            "display",
+            "domain_hint",
+            "id_token_hint",
+            "include_granted_scopes",
+            "login",
+            "login_hint",
+            "max_age",
+            "nonce",
+            "organization",
+            "prompt",
+            "resource",
+            "response_mode",
+            "screen_hint",
+            "ui_locales",
+        ];
+        let mut found = Vec::new();
+        let headers = self.server.middlewares.secure_headers.as_ref();
+        if let Some(overrides) = headers.and_then(|headers| headers.overrides.as_ref()) {
+            found.extend(strict::misspelled(
+                &["server", "middlewares", "secure_headers", "overrides"],
+                overrides.keys(),
+                crate::controller::middleware::secure_headers::KNOWN,
+            ));
+        }
+        let providers = self.auth.iter().filter_map(|auth| auth.oauth.as_ref());
+        for (name, provider) in providers.flat_map(|oauth| &oauth.providers) {
+            found.extend(strict::misspelled(
+                &["auth", "oauth", "providers", name, "authorize_params"],
+                provider.authorize_params.keys(),
+                PARAMS,
+            ));
+        }
+        found
+    }
+
+    /// The credential at a dotted name (`smtp.password`) from the
+    /// environment's encrypted credentials (`config/credentials/<env>.yml.enc`),
+    /// or `None`.
+    #[must_use]
+    pub fn credential(&self, name: &str) -> Option<String> {
+        let value = self.credentials.get(name)?;
+        crate::instrumentation::scrub::credential_read(&value);
+        Some(value)
     }
 
     /// Reads a single YAML config file, renders its template tags, and parses
@@ -243,12 +445,32 @@ impl Config {
     /// # Errors
     /// Returns an error naming `path` when the file cannot be read, rendered,
     /// or parsed as YAML.
-    fn load_yaml_value(path: &Path) -> Result<serde_yaml::Value> {
+    fn load_yaml_value(path: &Path) -> Result<(serde_yaml::Value, Sources)> {
         let content = fs::read_to_string(path)?;
-        let rendered = template::render(&content)?;
+        template::warn_legacy_delimiters(&content, &mut std::io::stderr());
+        let (rendered, reads) = template::render_file(&content, path)?;
+        let file = sources::File { content, reads };
 
-        serde_yaml::from_str(&rendered)
-            .map_err(|err| Error::YAMLFile(err, path.to_string_lossy().to_string()))
+        match serde_yaml::from_str(&rendered) {
+            Ok(value) => Ok((value, Sources::of(file))),
+            Err(err) => {
+                let breaking = sources::breaking(&file);
+                let message = if breaking.is_empty() {
+                    redact(&err.to_string(), &file.reads.values().cloned().collect())
+                } else {
+                    let names: Vec<String> = breaking.iter().map(ToString::to_string).collect();
+                    format!(
+                        "the value of {} is not valid YAML where it is used; put double quotes \
+                         around the `<%= .. %>` tag",
+                        names.join(", ")
+                    )
+                };
+                Err(Error::YAMLFile(
+                    serde::de::Error::custom(message),
+                    path.to_string_lossy().to_string(),
+                ))
+            }
+        }
     }
 
     /// Get a reference to the JWT configuration.
@@ -291,12 +513,53 @@ fn merge_yaml(base: serde_yaml::Value, override_: serde_yaml::Value) -> serde_ya
     }
 }
 
+impl Config {
+    /// The merged configuration as JSON with every secret replaced by
+    /// `"[secret]"`: what `cargo loco config show` prints. See
+    /// [`crate::credentials::mask`] for what counts as a secret.
+    ///
+    /// # Errors
+    /// When the configuration does not serialize.
+    pub fn masked_json(&self) -> Result<serde_json::Value> {
+        let mut value = serde_json::to_value(self)?;
+        crate::credentials::mask(&mut value, &self.credentials, &self.sources);
+        Ok(value)
+    }
+}
+
+/// `Debug` shows the masked configuration, so `{:?}` of a config never prints
+/// a secret.
+impl std::fmt::Debug for Config {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.masked_json() {
+            Ok(v) => write!(f, "Config {v}"),
+            Err(_) => f.write_str("Config { .. }"),
+        }
+    }
+}
+
+/// Prints the configuration as YAML with secrets masked.
 impl std::fmt::Display for Config {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let content = serde_yaml::to_string(self).unwrap_or_default();
+        let content = self
+            .masked_json()
+            .ok()
+            .and_then(|v| serde_yaml::to_string(&v).ok())
+            .unwrap_or_default();
         write!(f, "{content}")
     }
 }
+
+/// `url: <%= get_env(name="..", default="") %>` renders to `url: `, which YAML
+/// reads as null.
+pub(crate) fn null_is_empty<'de, D: serde::Deserializer<'de>>(
+    value: D,
+) -> Result<String, D::Error> {
+    Ok(Option::<String>::deserialize(value)?.unwrap_or_default())
+}
+
+#[cfg(test)]
+mod loading_tests;
 
 #[cfg(test)]
 mod tests {
@@ -334,6 +597,22 @@ mod tests {
         assert_eq!(settings, AppSettings { page_size: 25 });
     }
 
+    #[test]
+    fn settings_are_read_without_copying_the_block() {
+        let read = |len: usize| {
+            let unread = "x".repeat(len);
+            let config = with_settings(Some(serde_json::json!({
+                "page_size": 25,
+                "unread": unread,
+            })));
+            allocation_counter::measure(|| {
+                config.settings::<AppSettings>().expect("settings");
+            })
+            .bytes_total
+        };
+        assert_eq!(read(1), read(100_000));
+    }
+
     /// The reason this method exists. Hand-rolling with `.ok()` cannot tell a
     /// typo'd block from a missing one, and silently runs on defaults.
     #[test]
@@ -341,9 +620,14 @@ mod tests {
         let err = with_settings(Some(serde_json::json!({"page_size": "twenty"})))
             .settings::<AppSettings>()
             .expect_err("a malformed block must not read as absent");
+        // `Error::bt()` wraps the error when RUST_BACKTRACE is set; look through it.
+        let inner = match err {
+            Error::WithBacktrace { inner, .. } => *inner,
+            other => other,
+        };
         assert!(
-            matches!(err, Error::JSON(_)),
-            "expected the deserialization error to surface, got: {err:?}"
+            matches!(inner, Error::JSON(_)),
+            "expected the deserialization error to surface, got: {inner:?}"
         );
     }
 
@@ -360,16 +644,6 @@ server:
   host: localhost
 mailer:
   stub: true
-database:
-  uri: "sqlite::memory:"
-  enable_logging: false
-  connect_timeout: 500
-  idle_timeout: 500
-  min_connections: 1
-  max_connections: 1
-  auto_migrate: false
-  dangerously_truncate: false
-  dangerously_recreate: false
 settings:
   base_only: base
   shared_map:
@@ -380,6 +654,29 @@ settings:
     - 2
     - 3
 "#;
+
+    /// An app without a database refuses this block, and one with a database
+    /// needs it.
+    const DATABASE_YAML: &str = if cfg!(loco_db) {
+        r#"
+database:
+  uri: "sqlite::memory:"
+  enable_logging: false
+  connect_timeout: 500
+  idle_timeout: 500
+  min_connections: 1
+  max_connections: 1
+  auto_migrate: false
+  dangerously_truncate: false
+  dangerously_recreate: false
+"#
+    } else {
+        ""
+    };
+
+    fn base_yaml() -> String {
+        format!("{BASE_YAML}{DATABASE_YAML}")
+    }
 
     const LOCAL_YAML: &str = r"
 server:
@@ -397,7 +694,7 @@ settings:
     fn base_and_local_are_deep_merged_with_local_precedence() {
         let tree = TreeBuilder::default()
             .drop(true)
-            .add_file("test.yaml", BASE_YAML)
+            .add_file("test.yaml", &base_yaml())
             .add_file("test.local.yaml", LOCAL_YAML)
             .create()
             .expect("create temp config folder");
@@ -434,7 +731,7 @@ settings:
     #[test]
     fn a_jwt_cookie_location_survives_the_whole_config_loader() {
         let yaml = format!(
-            "{BASE_YAML}auth:\n  jwt:\n    secret: shh\n    expiration: 604800\n    \
+            "{BASE_YAML}{DATABASE_YAML}auth:\n  jwt:\n    secret: shh\n    expiration: 604800\n    \
              location:\n      from: Cookie\n      name: auth_token\n"
         );
 
@@ -459,7 +756,7 @@ settings:
     #[test]
     fn a_bad_jwt_location_in_a_real_config_names_the_problem() {
         let yaml = format!(
-            "{BASE_YAML}auth:\n  jwt:\n    secret: shh\n    expiration: 604800\n    \
+            "{BASE_YAML}{DATABASE_YAML}auth:\n  jwt:\n    secret: shh\n    expiration: 604800\n    \
              location:\n      from: cookie\n      name: auth_token\n"
         );
 
@@ -483,7 +780,7 @@ settings:
     fn only_base_present_uses_base() {
         let tree = TreeBuilder::default()
             .drop(true)
-            .add_file("test.yaml", BASE_YAML)
+            .add_file("test.yaml", &base_yaml())
             .create()
             .expect("create temp config folder");
 
@@ -501,7 +798,7 @@ settings:
     fn only_local_present_uses_local() {
         let tree = TreeBuilder::default()
             .drop(true)
-            .add_file("test.local.yaml", BASE_YAML)
+            .add_file("test.local.yaml", &base_yaml())
             .create()
             .expect("create temp config folder");
 
@@ -581,6 +878,7 @@ nested:
     /// config written with the YAML-safe `<% %>` delimiters must (a) be valid
     /// YAML before rendering, so formatters cannot corrupt it, and (b) still
     /// resolve environment variables into correctly *typed* fields.
+    #[cfg(loco_db)]
     #[test]
     fn yaml_safe_templates_are_valid_yaml_and_resolve_typed_env_values() {
         // Deliberately unique names so parallel tests cannot collide.
@@ -648,5 +946,83 @@ database:
         );
         // Untouched vars fall back to their typed defaults.
         assert_eq!(config.database.connect_timeout, 500);
+    }
+
+    /// `credential(name=..)` reads the environment's encrypted credentials; the
+    /// value reaches the typed config, and never the masked output.
+    #[cfg(loco_db)]
+    #[test]
+    fn credentials_feed_the_config_and_are_masked() {
+        let yaml = r#"
+logger:
+  enable: false
+  level: info
+  format: compact
+server:
+  port: 5150
+  host: localhost
+mailer:
+  smtp:
+    enable: true
+    host: localhost
+    port: 25
+    secure: false
+    auth:
+      user: bob
+      password: "<%= credential(name="smtp.password") %>"
+database:
+  uri: "sqlite::memory:"
+  enable_logging: false
+  connect_timeout: 500
+  idle_timeout: 500
+  min_connections: 1
+  max_connections: 1
+  auto_migrate: false
+  dangerously_truncate: false
+  dangerously_recreate: false
+"#;
+        let tree = TreeBuilder::default()
+            .drop(true)
+            .add("test.yaml", yaml)
+            .create()
+            .unwrap();
+        let files = crate::credentials::CredentialFiles::new(&tree.root, "test");
+
+        // No credentials file: an error naming the credential and the fix.
+        let err = Config::from_folder(&Environment::Test, &tree.root)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("smtp.password"), "{err}");
+        assert!(err.contains("credentials edit"), "{err}");
+
+        assert!(files.ensure_key().unwrap());
+        files
+            .write("smtp:\n  password: correct-horse-battery\n")
+            .unwrap();
+        let config = Config::from_folder(&Environment::Test, &tree.root).unwrap();
+        assert_eq!(
+            config.credential("smtp.password").as_deref(),
+            Some("correct-horse-battery")
+        );
+        let smtp = config.mailer.as_ref().unwrap().smtp.as_ref().unwrap();
+        assert_eq!(
+            smtp.auth.as_ref().unwrap().password,
+            "correct-horse-battery"
+        );
+
+        let shown = config.masked_json().unwrap();
+        assert_eq!(shown["mailer"]["smtp"]["auth"]["password"], "[secret]");
+        assert_eq!(shown["mailer"]["smtp"]["auth"]["user"], "bob");
+        for printed in [format!("{config}"), format!("{config:?}")] {
+            assert!(!printed.contains("correct-horse-battery"), "{printed}");
+        }
+
+        // A key that does not open the file names where it came from.
+        std::fs::write(&files.key, "00".repeat(32)).unwrap();
+        let err = Config::from_folder(&Environment::Test, &tree.root)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("could not decrypt"), "{err}");
+        assert!(err.contains("test.key"), "{err}");
     }
 }

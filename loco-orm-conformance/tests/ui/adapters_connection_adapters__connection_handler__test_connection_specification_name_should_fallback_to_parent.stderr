@@ -1,0 +1,13 @@
+warning: unused import: `loco_orm_conformance::prelude::*`
+ --> tests/ui/adapters_connection_adapters__connection_handler__test_connection_specification_name_should_fallback_to_parent.rs:4:5
+  |
+4 | use loco_orm_conformance::prelude::*;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+error[E0599]: no associated function or constant named `connection_specification_name` found for struct `loco_orm_conformance::models::Post` in the current scope
+ --> tests/ui/adapters_connection_adapters__connection_handler__test_connection_specification_name_should_fallback_to_parent.rs:7:19
+  |
+7 |     let _ = Post::connection_specification_name();
+  |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `loco_orm_conformance::models::Post`

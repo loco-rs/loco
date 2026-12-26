@@ -1,0 +1,19 @@
+error[E0308]: mismatched types
+ --> tests/ui/serialization_coders__yaml_column__test_load_raises_on_other_classes.rs:7:48
+  |
+7 |     let _ = <Yaml<String> as Codec>::load(Some(&[0_u8]));
+  |                                           ---- ^^^^^^^ expected `&str`, found `&[u8; 1]`
+  |                                           |
+  |                                           arguments to this enum variant are incorrect
+  |
+  = note: expected reference `&str`
+             found reference `&[u8; 1]`
+help: the type constructed contains `&[u8; 1]` due to the type of the argument passed
+ --> tests/ui/serialization_coders__yaml_column__test_load_raises_on_other_classes.rs:7:43
+  |
+7 |     let _ = <Yaml<String> as Codec>::load(Some(&[0_u8]));
+  |                                           ^^^^^-------^
+  |                                                |
+  |                                                this argument influences the type of `Some`
+note: tuple variant defined here
+ --> $RUST/core/src/option.rs

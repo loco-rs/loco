@@ -1,0 +1,5 @@
+error: `#[soft_delete]` needs an `Option<Timestamp>` field
+ --> tests/ui/so_soft_delete_not_timestamp.rs:7:21
+  |
+7 |     pub deleted_at: Option<String>,
+  |                     ^^^^^^^^^^^^^^

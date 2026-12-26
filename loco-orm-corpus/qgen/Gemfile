@@ -1,0 +1,5 @@
+source "https://rubygems.org"
+# Same versions as research/orm-eval/activerecord/Gemfile; pg is only needed for the cross-dialect run.
+gem "activerecord", "8.1.4.1"
+gem "sqlite3", "~> 2.1"
+gem "pg", "~> 1.5", require: false, groups: [:postgres]

@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+ --> tests/ui/be_sqlite_bad_timeout.rs:6:65
+  |
+6 |     let _ = ConnectOptions::new("sqlite::memory:").lock_timeout("usa");
+  |                                                    ------------ ^^^^^ expected `Option<Duration>`, found `&str`
+  |                                                    |
+  |                                                    arguments to this method are incorrect
+  |
+  = note:   expected enum `Option<Duration>`
+          found reference `&'static str`
+note: method defined here
+ --> src/exec.rs
+  |
+  |     pub const fn lock_timeout(mut self, d: Option<Duration>) -> Self {
+  |                  ^^^^^^^^^^^^

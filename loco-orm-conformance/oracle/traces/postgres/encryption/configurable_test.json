@@ -1,0 +1,322 @@
+{
+  "file": "test/cases/encryption/configurable_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/encryption/configurable_test.rb::ActiveRecord::Encryption::ConfigurableTest#test_.configure_configures_initial_config_properties",
+      "class": "ActiveRecord::Encryption::ConfigurableTest",
+      "name": "test_.configure_configures_initial_config_properties",
+      "line": 12,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 23,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "the primary key",
+          "value": "the primary key",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 24,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "the deterministic key",
+          "value": "the deterministic key",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "the salt",
+          "value": "the salt",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::Encryption::DerivedSecretKeyProvider"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Encryption::DerivedSecretKeyProvider"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/configurable_test.rb::ActiveRecord::Encryption::ConfigurableTest#test_can_access_context_properties_with_top_level_getters",
+      "class": "ActiveRecord::Encryption::ConfigurableTest",
+      "name": "test_can_access_context_properties_with_top_level_getters",
+      "line": 8,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 9,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "ActiveRecord::Encryption::DerivedSecretKeyProvider"
+          },
+          "value": {
+            "__opaque": "ActiveRecord::Encryption::DerivedSecretKeyProvider"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/configurable_test.rb::ActiveRecord::Encryption::ConfigurableTest#test_can_add_listeners_that_will_get_invoked_when_declaring_encrypted_attributes",
+      "class": "ActiveRecord::Encryption::ConfigurableTest",
+      "name": "test_can_add_listeners_that_will_get_invoked_when_declaring_encrypted_attributes",
+      "line": 29,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__class": null
+          },
+          "value": {
+            "__class": null
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 41,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "isbn"
+          },
+          "value": {
+            "__sym": "isbn"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/configurable_test.rb::ActiveRecord::Encryption::ConfigurableTest#test_exclude_the_installation_of_autofiltered_params",
+      "class": "ActiveRecord::Encryption::ConfigurableTest",
+      "name": "test_exclude_the_installation_of_autofiltered_params",
+      "line": 70,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 82,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/configurable_test.rb::ActiveRecord::Encryption::ConfigurableTest#test_installing_autofiltered_parameters_will_add_the_encrypted_attribute_as_a_filter_parameter_using_the_dot_notation",
+      "class": "ActiveRecord::Encryption::ConfigurableTest",
+      "name": "test_installing_autofiltered_parameters_will_add_the_encrypted_attribute_as_a_filter_parameter_using_the_dot_notation",
+      "line": 44,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": [
+            "named_pirate.catchphrase"
+          ],
+          "expected": "named_pirate.catchphrase",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": [
+                "named_pirate.catchphrase"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/configurable_test.rb::ActiveRecord::Encryption::ConfigurableTest#test_installing_autofiltered_parameters_will_work_with_unnamed_classes",
+      "class": "ActiveRecord::Encryption::ConfigurableTest",
+      "name": "test_installing_autofiltered_parameters_will_work_with_unnamed_classes",
+      "line": 57,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": [
+            "catchphrase"
+          ],
+          "expected": "catchphrase",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": [
+                "catchphrase"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

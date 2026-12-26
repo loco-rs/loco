@@ -1,0 +1,123 @@
+[workspace]
+
+[package]
+name = "lightweight"
+version = "0.1.0"
+edition = "2021"
+publish = false
+default-run = "lightweight-cli"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+# A statement without `.await` does nothing: an error, not a warning.
+[lints.rust]
+unused_must_use = "deny"
+
+[workspace.dependencies]
+loco-rs = { version="*", path = "../../..", default-features = false }
+
+[dependencies]
+loco-rs = { workspace = true , features = ["cli"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1" }
+tokio = { version = "1.45", default-features = false, features = [
+  "rt-multi-thread",
+] }
+async-trait = { version = "0.1" }
+axum = { version = "0.8" }
+tracing = { version = "0.1" }
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+regex = { version = "1.11" }
+
+[[bin]]
+name = "lightweight-cli"
+path = "src/bin/main.rs"
+required-features = []
+
+[dev-dependencies]
+# `testing` leaves out the HTML selector assertions (`assert_css_*`); use
+# `features = ["testing-html"]` to get them, at the cost of a slower first
+# `cargo test`.
+loco-rs = { workspace = true, features = ["testing"] }
+insta = { version = "1.34", features = ["filters"] }
+
+
+# Dev builds keep file and line tables (backtraces, panics, `RUST_BACKTRACE`)
+# but skip full variable debug info. This roughly halves the rebuild time after
+# an edit and the size of `target/`. For a debugger, use the `debugging`
+# profile: `cargo build --profile debugging`.
+[profile.dev]
+debug = "line-tables-only"
+# Without this, the dependencies optimised below also go through ThinLTO, one
+# crate at a time: a slower first build, and no faster an app.
+lto = "off"
+
+# Dependencies build without debug info and without their own debug checks. Your
+# crates keep both, so backtraces and overflow panics in app code work as before.
+[profile.dev.package."*"]
+opt-level = 0
+debug = false
+debug-assertions = false
+overflow-checks = false
+
+# Loco keeps its checks, and its generators exist only with them.
+[profile.dev.package.loco-rs]
+opt-level = 1
+debug-assertions = true
+overflow-checks = true
+[profile.dev.package.loco-core]
+opt-level = 1
+debug-assertions = true
+overflow-checks = true
+[profile.dev.package.loco-gen]
+debug-assertions = true
+
+# Every request runs these; lightly optimised, they cost little to build.
+[profile.dev.package.http]
+opt-level = 1
+[profile.dev.package.hyper]
+opt-level = 1
+[profile.dev.package.httparse]
+opt-level = 1
+[profile.dev.package.http-body]
+opt-level = 1
+[profile.dev.package.http-body-util]
+opt-level = 1
+[profile.dev.package.axum]
+opt-level = 1
+[profile.dev.package.axum-core]
+opt-level = 1
+[profile.dev.package.tower]
+opt-level = 1
+[profile.dev.package.tracing-core]
+opt-level = 1
+[profile.dev.package.tracing-subscriber]
+opt-level = 1
+[profile.dev.package.sharded-slab]
+opt-level = 1
+[profile.dev.package.serde_core]
+opt-level = 1
+[profile.dev.package.serde_json]
+opt-level = 1
+[profile.dev.package.zmij]
+opt-level = 1
+[profile.dev.package.bytes]
+opt-level = 1
+[profile.dev.package.memchr]
+opt-level = 1
+[profile.dev.package.hashbrown]
+opt-level = 1
+[profile.dev.package.chrono]
+opt-level = 1
+
+# Dependencies as one unit each: a smaller binary in the same build time. As one
+# unit, the framework itself would build for longer.
+[profile.release.package."*"]
+codegen-units = 1
+[profile.release.package.loco-core]
+codegen-units = 16
+
+# Full debug info for stepping through code in a debugger.
+[profile.debugging]
+inherits = "dev"
+debug = true

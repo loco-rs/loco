@@ -1,0 +1,12 @@
+{
+  "corpus/sqlite": {
+    "units": 181,
+    "seconds": 410,
+    "per_second": 0.4415
+  },
+  "corpus/postgres": {
+    "units": 181,
+    "seconds": 561,
+    "per_second": 0.3226
+  }
+}

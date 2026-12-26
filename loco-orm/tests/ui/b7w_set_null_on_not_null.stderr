@@ -1,0 +1,16 @@
+error[E0277]: column `loco_orm::col::Col<User, user::__names::name, 0, 2>` is `std::string::String`; it cannot take `Option<std::string::String>`
+ --> tests/ui/b7w_set_null_on_not_null.rs:8:10
+  |
+8 |         .set(User::name, None::<String>)
+  |          ^^^ expected a `std::string::String` value or an expression of that type
+  |
+  = help: the trait `loco_orm::upsert::SetValue<loco_orm::col::Col<User, user::__names::name, 0, 2>, std::string::String, NotNull, (loco_orm::expr::Plain, (User, _))>` is not implemented for `Option<std::string::String>`
+  = note: a NOT NULL column takes a value or an expression that cannot be NULL; a nullable one also `Some(..)` and `None`
+note: required by a bound in `UpsertOn::<M, S, R>::set`
+ --> src/upsert.rs
+  |
+  |     pub fn set<C, V, W, O, I>(mut self, column: C, value: V) -> UpsertOn<M, Setting, R>
+  |            --- required by a bound in this associated function
+...
+  |         V: SetValue<C, C::Type, C::Null, (W, O)>,
+  |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `UpsertOn::<M, S, R>::set`

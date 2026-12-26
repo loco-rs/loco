@@ -1,0 +1,18 @@
+{
+  "round": 0,
+  "verdict": "fail",
+  "corpus_apps": 181,
+  "corpus_apps_agree": 172,
+  "corpus_unexplained": 9,
+  "corpus_disagree": [
+    "arrayjson",
+    "callbackscope",
+    "errorsapi",
+    "geodata",
+    "guild",
+    "migrationsx",
+    "scopesx2",
+    "shards",
+    "wherex"
+  ]
+}

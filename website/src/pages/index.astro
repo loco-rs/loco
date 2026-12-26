@@ -1,9 +1,9 @@
 ---
-// Hero (Task 6) + static keyword strip, ported verbatim (markup + styles)
-// from the reference `.strip`/`.row` block — see
-// docs/superpowers/specs/2026-07-17-homepage-direction-a-reference.html.
-// Explicitly no marquee / auto-scroll (rejected in the plan's Global
-// Constraints).
+// Homepage: the hero + a static keyword strip (the `.strip`/`.row`
+// block), then the pillars and the code deck.
+//
+// The strip is static on purpose: no marquee
+// or auto-scroll.
 import Base from '../layouts/Base.astro';
 import Nav from '../components/Nav.astro';
 import Footer from '../components/Footer.astro';
@@ -17,7 +17,7 @@ import Deck from '../components/Deck.astro';
   <div class="strip">
     <div class="wrap">
       <div class="row">
-        <span>batteries-included</span><span>·</span><span>Rails, in Rust</span><span>·</span><span>SeaORM</span><span>·</span><span>Axum</span><span>·</span><span>background jobs</span><span>·</span><span>test-driven</span>
+        <span>batteries-included</span><span>·</span><span>Rails, in Rust</span><span>·</span><span>loco-orm</span><span>·</span><span>Axum</span><span>·</span><span>background jobs</span><span>·</span><span>test-driven</span>
       </div>
     </div>
   </div>

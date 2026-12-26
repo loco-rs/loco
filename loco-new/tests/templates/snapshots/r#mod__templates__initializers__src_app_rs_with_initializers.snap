@@ -2,26 +2,25 @@
 source: tests/templates/initializers.rs
 expression: "std::fs::read_to_string(generator.path(\"src/app.rs\")).expect(\"could not open file\")"
 ---
-use async_trait::async_trait;
 use loco_rs::{
-    app::{AppContext, Hooks, Initializer},
-    bgworker::{
-        Queue},
+    app::{
+        AppContext, Hooks,
+    },
     boot::{create_app, BootResult, StartMode},
+    cli,
     config::Config,
-    controller::AppRoutes,
+    controller::RouteSet,
     environment::Environment,
     task::Tasks,
     Result,
 };
-
 #[allow(unused_imports)]
 use crate::{
-    controllers ,tasks
+    routes, tasks
 };
+use crate::settings::AppSettings;
 
 pub struct App;
-#[async_trait]
 impl Hooks for App {
     fn app_name() -> &'static str {
         env!("CARGO_CRATE_NAME")
@@ -41,20 +40,27 @@ impl Hooks for App {
         create_app::<Self>(mode, environment, config).await
     }
 
-    async fn initializers(_ctx: &AppContext) -> Result<Vec<Box<dyn Initializer>>> {
-        Ok(vec![])
+    fn after_context(
+        ctx: AppContext,
+    ) -> impl std::future::Future<Output = Result<AppContext>> + Send {
+        // Parse the `settings:` block once, so a typo in it fails boot rather
+        // than the first request that reads it.
+        std::future::ready(ctx.settings::<AppSettings>().map(|_| ctx))
     }
 
-    fn routes(_ctx: &AppContext) -> AppRoutes {
-        AppRoutes::with_default_routes() // controller routes below
-            .add_route(controllers::home::routes())
-    }
-    async fn connect_workers(_ctx: &AppContext, _queue: &Queue) -> Result<()> {
-        Ok(())
+    fn routes(routes: &mut RouteSet) {
+        routes::draw(routes);
     }
 
     #[allow(unused_variables)]
-    fn register_tasks(tasks: &mut Tasks) {
+    fn tasks(tasks: &mut Tasks) {
         // tasks-inject (do not remove) 
     }
+}
+
+/// The program, which `src/bin/main.rs` runs. It is compiled here, with the app, so a change
+/// to the app leaves only the binary to link.
+#[must_use]
+pub fn main() -> cli::Main {
+    Box::pin(cli::main::<App>())
 }

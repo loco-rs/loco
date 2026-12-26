@@ -1,0 +1,17 @@
+ok   WA01
+ok   WA02
+ok   WA03
+ok   WA04
+ok   WA05
+ok   WA06
+ok   WA07
+ok   WA08
+ok   WA09
+ok   WA10
+ok   WA11
+ok   WA12
+ok   WA13
+ok   WA14
+ok   WA15
+ok   WA16
+whereassoc: 16 steps, 0 differences

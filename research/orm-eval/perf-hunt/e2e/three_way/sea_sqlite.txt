@@ -1,0 +1,9 @@
+sea_sqlite conc=8 index rep=1 rps=760 p50=10.37ms p99=17.46ms ok={'200': 6077} success=1.000
+sea_sqlite conc=8 index rep=2 rps=826 p50=9.59ms p99=15.19ms ok={'200': 6600} success=1.000
+sea_sqlite conc=8 index rep=3 rps=784 p50=10.07ms p99=16.58ms ok={'200': 6266} success=1.000
+sea_sqlite conc=8 show rep=1 rps=2255 p50=3.47ms p99=5.56ms ok={'200': 18040} success=1.000
+sea_sqlite conc=8 show rep=2 rps=2460 p50=3.17ms p99=5.31ms ok={'200': 19680} success=1.000
+sea_sqlite conc=8 show rep=3 rps=2491 p50=3.12ms p99=5.30ms ok={'200': 19922} success=1.000
+sea_sqlite conc=8 create rep=1 rps=5168 p50=1.11ms p99=6.35ms ok={'201': 4941, '422': 1641, '500': 34768} success=1.000
+sea_sqlite conc=8 create rep=2 rps=5221 p50=1.10ms p99=6.13ms ok={'201': 5061, '422': 1821, '500': 34891} success=1.000
+sea_sqlite conc=8 create rep=3 rps=5334 p50=1.09ms p99=5.88ms ok={'201': 5237, '422': 1873, '500': 35564} success=1.000

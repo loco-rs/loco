@@ -1,113 +1,88 @@
 ---
 title: Write DB model tests
-description: Boot a database-backed test app with boot_test, seed fixtures, and get automatic per-test DB cleanup via BootResultWrapper's Drop.
+description: Boot the app with boot_test, read fixtures by label, and let each test's transaction roll back.
 sidebar:
   order: 51
 ---
 
-Goal: exercise your Sea-ORM models against a real database in a test, with fixture data loaded and the database cleaned up afterwards — with no manual teardown code.
+Goal: exercise your models against a real database, with fixtures loaded and nothing left behind.
 
-This page covers the `with-db` half of the `testing` feature (`db.rs`): `boot_test`, `seed`, and the two DB-lifecycle strategies Loco supports. For HTTP-level tests, see [request tests](/docs/how-to/request-tests); for insta snapshots/redactions, see [Fixtures & snapshots](/docs/how-to/fixtures-snapshots).
+As in Rails, `boot_test::<App>()` runs each test inside a transaction that is rolled back when the test ends. Tests run in parallel and need no cleanup. For HTTP tests see [request tests](/docs/how-to/request-tests).
 
-## 1. Enable the features
+## 1. Enable the feature
+
+Apps made by `loco new` already have it:
 
 ```toml
 [dev-dependencies]
 loco-rs = { version = "*", features = ["testing"] }
-serial_test = "*"
 ```
 
-`with-db` (on by default) must also be enabled on your `loco-rs` dependency for `db.rs`'s helpers (`seed`, `boot_test_with_create_db`, `TestSupport`, ...) to be compiled in.
+## 2. Write fixtures
 
-## 2. Pick a DB-lifecycle strategy
-
-Loco supports two ways to run DB tests, and both are legitimate — pick based on whether your test suite shares one test database or spins up a throwaway one per test.
-
-### A. Shared test DB + truncate-before-boot (what `loco new` generates)
-
-Point `config/test.yaml`'s `database.uri` at one test database (SQLite file or Postgres DB) and set `dangerously_truncate: true`. Every `boot_test::<App>()` call then truncates the configured tables before the test body runs, so each test starts from a clean slate — as long as tests run one at a time:
+One YAML file per table under `tests/fixtures`, each row under a label. `generate model` writes the first two rows.
 
 ```yaml
-# config/test.yaml
-database:
-  uri: "sqlite://demo_test.sqlite?mode=rwc"
-  dangerously_truncate: true
+# tests/fixtures/users.yml
+ann:
+  email: ann@example.com
+  password_digest: "$2b$04$IfYdFfWEb65Hy0j8V22lUO.rNPxoDWwbQvXCE1Lz7Ordib97iKxAC" # "password"
 ```
 
+A row's id comes from its label, so another file refers to it by name (`user: ann`). They are loaded once per test binary. `db/seeds` is something else: the development data behind [`cargo loco db seed`](/docs/how-to/seed-data).
+
+## 3. Write the test
+
 ```rust
-use demo::app::App;
+use myapp::{app::App, models::user::User};
 use loco_rs::testing::prelude::*;
-use serial_test::serial;
 
 #[tokio::test]
-#[serial] // required: tests share one DB, so they must not interleave
-async fn can_find_by_pid() {
-    let boot = boot_test::<App>().await.expect("failed to boot test app");
-    seed::<App>(&boot.app_context).await.expect("failed to seed");
+async fn finds_a_user_by_email() -> Result<()> {
+    let app = boot_test::<App>().await?;
+    let ann = app.fixture::<User>("ann").await?; // Rails' users(:ann)
 
-    let existing = Model::find_by_pid(&boot.app_context.db, "11111111-1111-1111-1111-111111111111").await;
-    assert!(existing.is_ok());
+    let found = app.scope(User::find_by_email(&ann.email)).await?;
+
+    assert_eq!(found.map(|user| user.id), Some(ann.id));
+    Ok(())
 }
 ```
 
-> ⚠️ `dangerously_truncate` clears data on every `boot_test` call — never point it at a database you care about (never production). Control exactly which tables get truncated via the `truncate` hook on your `Hooks` impl (`async fn truncate(ctx: &AppContext) -> Result<()> { truncate_table(&ctx.db, users::Entity).await?; Ok(()) }` — `truncate_table` returns `Result<(), DbErr>`, so it needs the `?`).
+A request, job or task finds its database by itself. A test calling model code does not, so wrap the call in `app.scope(..)`. A single call goes in as it is, `app.scope(User::count()).await?`; wrap several statements in `app.scope(async { .. })`.
 
-### B. Fresh, unique database per test (no `#[serial]` needed for DB isolation)
-
-`boot_test_with_create_db::<App>()` creates a brand-new, uniquely-named database before booting, and returns a `BootResultWrapper` instead of a plain `BootResult`:
+## 4. Options
 
 ```rust
-use demo::app::App;
-use loco_rs::testing::prelude::*;
-
-#[tokio::test]
-async fn can_register_in_isolated_db() {
-    let boot = boot_test_with_create_db::<App>()
-        .await
-        .expect("failed to boot test app with a fresh db");
-
-    // BootResultWrapper derefs to BootResult, so `boot.app_context` works as usual
-    seed::<App>(&boot.app_context).await.expect("failed to seed");
-    // ... exercise boot.app_context.db ...
-
-} // <- `boot` drops here: the throwaway database is cleaned up automatically
+let app = boot_test::<App>()
+    .fixture_path("tests/fixtures/billing") // Rails' fixture_paths
+    .isolated()                             // real commits, a database of its own
+    .await?;
 ```
 
-How the unique DB is provisioned depends on the scheme of `config.database.uri` (dispatched in `init_test_db_creation`):
+- `isolated()` is Rails' `use_transactional_tests = false`: for a test that needs a real commit, a second connection or a transaction isolation level. Databases named in the `multi_db` initializer are then opened as configured, and what the test writes to them stays.
+- `config(config)` boots with a configuration you built instead of `config/test.yaml`.
+- On PostgreSQL all tests share the configured database, and each holds its row locks until it ends. A test that updates or destroys a row should create its own rather than change a fixture other tests change too, or it waits until they end.
+- The same goes for unique values: two tests inserting `ann@example.com` wait on each other. Give each test its own values, or boot `isolated()`.
 
-| URI scheme | Backing strategy |
-|---|---|
-| `postgres://` | Creates a new database named `_loco_test_{10-char-random}_{unix-timestamp}` on the same Postgres server. |
-| `sqlite://` | Backs the DB with a `tree-fs` temporary file (`test.sqlite` in a fresh temp dir). |
-| anything else | No-op passthrough (`Any`) — used as-is, no isolation. |
+## 5. What the test's transaction covers
 
-### `BootResultWrapper` auto-cleans on `Drop`
+Everything the app does in a test runs on the test's connection, as in Rails: requests, jobs, mailers, tasks, tasks started with `loco_rs::spawn`, streams, `ctx.db` and its clones, replicas, and the databases of the `multi_db` initializer.
 
-`BootResultWrapper` (only present with `with-db`) wraps a `BootResult` plus the `Box<dyn TestSupport>` that created the throwaway DB:
+- A transaction the app opens, with `transaction(..)` or `ctx.db.begin()`, is a savepoint inside the test's. Commit, rollback and nesting work as usual, and `after_commit` and `after_rollback` run when the app's own transaction ends.
+- A create, update or destroy that fails, for example on a unique index, undoes only itself. The test goes on. A failed raw statement does not have a savepoint: on PostgreSQL the test's transaction is aborted, as in Rails. Put it in a `transaction(..)` if the test expects it to fail.
+- While one transaction is open, other tasks of the same test wait for it. A transaction that waits for such a task cannot end, so the task gets an error after 5 seconds.
+- An isolation level is checked and then ignored, because the test's transaction has already begun.
+- A task that is still running when the test ends gets an error from its next statement. It never writes to the shared database or to another test. Await its `JoinHandle` if the test needs its rows.
+- Checking a connection out of the pool yourself (`db.acquire()`, `db.connection_pool()`) is refused with an error. Use `isolated()` for that.
+- A database the app opens with `loco_rs::db::connect` is covered like the named ones. One it opens with `Db::connect` is not: call `.pinned()` on it in tests.
 
-- It `Deref`s to `BootResult`, so `boot.app_context`, `boot.router`, etc. all work exactly like the plain `boot_test` return value.
-- Its `Drop` implementation calls `test_db.cleanup_db()` — for Postgres this `DROP DATABASE`s the throwaway DB on a spawned blocking task; for SQLite it removes the temp directory. This runs automatically at the end of the test function's scope, with no explicit teardown call needed.
+A test run that is killed cannot drop the databases its `isolated()` tests made. The next run that uses the database server or the temporary folder removes them. It leaves those of a run still in progress.
 
-> **Caveat:** if the test process is killed mid-run (e.g. `Ctrl+C`), `Drop` never fires and the throwaway database/schema is left behind — you'll need to remove it manually (`DROP DATABASE _loco_test_...` for Postgres, or delete the leftover temp dir for SQLite).
-
-## 3. Seed fixture data
-
-`seed::<App>(&ctx)` loads fixtures from the hardcoded `src/fixtures` folder by delegating to your `Hooks::seed` implementation:
-
-```rust
-seed::<App>(&boot.app_context).await.expect("failed to seed");
-```
-
-This is the same fixture format used by `cargo loco db seed` — see the [`db seed` CLI reference](/docs/reference/cli#2-2-db-subcommands) for the on-disk layout and the `--from <DIR>` flag if you keep fixtures elsewhere.
-
-## 4. Generated model tests already do this for you
-
-`cargo loco generate model <name> ...` (and `scaffold`) scaffold a starter test in `tests/models/<name>.rs` that already follows pattern A above — `boot_test::<App>()`, `seed::<App>()`, a local `configure_insta!()` macro for snapshot naming, and a commented-out `assert_debug_snapshot!` call for you to fill in. See [Using generators](/docs/how-to/use-generators).
+Outside `boot_test`, loco-orm's [fixtures](https://github.com/loco-rs/loco/blob/master/loco-orm/docs/guide/fixtures.md) can be built from strings and loaded into any transaction.
 
 ## Verify it
 
 ```sh
 cargo test
 ```
-
-For pattern A, run the whole suite (or at least the model tests) together so `#[serial]` can do its job — running a single test in isolation (`cargo test can_find_by_pid`) also works, but mixing serial and non-serial DB tests in the same binary without `#[serial]` on all of them will produce flaky failures from concurrent truncation.

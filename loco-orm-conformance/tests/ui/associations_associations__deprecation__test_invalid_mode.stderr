@@ -1,0 +1,5 @@
+error[E0599]: no variant, associated function, or constant named `Invalid` found for enum `DeprecationMode` in the current scope
+ --> tests/ui/associations_associations__deprecation__test_invalid_mode.rs:7:51
+  |
+7 |     DeprecatedAssociations::mode(DeprecationMode::Invalid)
+  |                                                   ^^^^^^^ variant, associated function, or constant not found in `DeprecationMode`

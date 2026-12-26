@@ -1,0 +1,5 @@
+error: `primary_key = (..)` names `nope`, which is not a field of this struct
+ --> tests/ui/d187_unknown_field.rs:3:35
+  |
+3 | #[model(primary_key = (author_id, nope))]
+  |                                   ^^^^

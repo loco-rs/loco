@@ -1,0 +1,159 @@
+   Compiling sqlx-core v0.9.1
+   Compiling sqlx-postgres v0.9.1
+   Compiling sqlx-sqlite v0.9.1
+   Compiling sqlx v0.9.1
+   Compiling loco-orm v0.1.0 (/home/user/loco/loco-orm)
+   Compiling loco-orm-conformance v0.1.0 (/home/user/loco/loco-orm-conformance)
+    Finished `test` profile [unoptimized] target(s) in 19.12s
+     Running unittests src/lib.rs (target/debug/deps/loco_orm_conformance-ce23ed60336387c9)
+
+running 8 tests
+test oracle::tests::labels ... ok
+test oracle::tests::masks_and_compares ... ok
+test sql::tests::a_fragment_window_reads_the_binds_after_the_placeholders_before_it ... ok
+test sql::tests::bind_vs_literal ... ok
+test sql::tests::bind_vs_literal_needs_the_bound_value_to_equal_the_literal ... ok
+test sql::tests::composed_reasons_and_fragments ... ok
+test sql::tests::literals_normalise_sensibly ... ok
+test sql::tests::normalises_quotes_case_and_placeholders ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/arel/main.rs (target/debug/deps/arel-a314451d3c1945d0)
+
+running 31 tests
+test arel__attributes__attribute::arel__attributes__attribute__test_asc_should_generate_asc_in_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_desc_should_generate_desc_in_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_eq_should_handle_nil ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_gt_should_accept_various_data_types ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_gt_should_generate_in_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_in_should_generate_in_in_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_lteq_all_should_generate_ands_in_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_lteq_any_should_generate_ors_in_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_maximum_should_generate_proper_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_minimum_should_generate_proper_sql ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_not_eq_should_handle_nil ... ok
+test arel__attributes__attribute::arel__attributes__attribute__test_not_in_can_be_constructed_with_a_union ... ok
+test arel__attributes__math::arel__attributes__math__test_count_should_be_compatible_with_math_operator ... ok
+test arel__attributes__math::arel__attributes__math__test_maximum_should_be_compatible_with_math_operator ... ok
+test arel__delete_manager::arel__delete_manager__test_from_uses_from ... ok
+test arel__delete_manager::arel__delete_manager__test_where_uses_where_values ... ok
+test arel__nodes__count::arel__nodes__count__test_eq_should_compare_the_count ... ok
+test arel__select_manager::arel__select_manager__test_delete_copies_where ... ok
+test arel__select_manager::arel__select_manager__test_from_makes_sql ... ok
+test arel__select_manager::arel__select_manager__test_take_knows_take ... ok
+test arel__select_manager::arel__select_manager__test_where_knows_where ... ok
+test arel__update_manager::arel__update_manager__test_set_updates_with_null ... ok
+test arel__visitors__postgres::arel__visitors__postgres__test_locking_allows_a_custom_string_to_be_used_as_a_lock ... ok
+test arel__visitors__postgres::arel__visitors__postgres__test_locking_defaults_to_for_update ... ok
+test arel__visitors__postgres::arel__visitors__postgres__test_nodes_matches_should_know_how_to_visit_case_sensitive ... ok
+test arel__visitors__to_sql::arel__visitors__to_sql__test_the_to_sql_visitor_nodes_equality_should_escape_strings ... ok
+test arel__visitors__to_sql::arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_can_handle_three_dot_ranges ... ok
+test arel__visitors__to_sql::arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_division ... ok
+test arel__visitors__to_sql::arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_can_handle_two_dot_ranges ... ok
+test arel__visitors__to_sql::arel__visitors__to_sql__test_the_to_sql_visitor_nodes_ordering_should_handle_nulls_first ... ok
+test arel__visitors__to_sql::arel__visitors__to_sql__test_the_to_sql_visitor_nodes_ordering_should_handle_nulls_last_reversed ... ok
+
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.48s
+
+     Running tests/associations/main.rs (target/debug/deps/associations-89682ea4dbd779ec)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/callbacks/main.rs (target/debug/deps/callbacks-9ee2287bbd7c456a)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/migrations/main.rs (target/debug/deps/migrations-ed8a807f1e4f8947)
+
+running 23 tests
+test migration__change_schema::migration__change_schema__test_add_column_not_null_with_default ... ok
+test migration__change_schema::migration__change_schema__test_change_column_null ... ok
+test migration__change_schema::migration__change_schema__test_create_table_adds_id ... ok
+test migration__change_schema::migration__change_schema__test_create_table_with_defaults ... ok
+test migration__change_table::migration__change_table__test_index_creates_index_with_options ... ok
+test migration__change_table::migration__change_table__test_integer_creates_integer_column ... ok
+test migration__change_table::migration__change_table__test_remove_drops_single_column ... ok
+test migration__columns::migration__columns__test_remove_column_with_index ... ok
+test migration__columns::migration__columns__test_rename_column_preserves_default_value_not_null ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_add_enum_value ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_change_column ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_create_table ... ok
+test migration__command_recorder::migration__command_recorder__test_invert_drop_table_without_a_block_nor_option ... ok
+test migration__command_recorder::migration__command_recorder__test_irreversible_commands_raise_exception ... ok
+test migration__command_recorder::migration__command_recorder__test_record ... ok
+test migration__foreign_key::migration__foreign_key__test_add_foreign_key_inferes_column ... ok
+test migration__index::migration__index__test_add_index ... ok
+test migration__references_foreign_key::migration__references_foreign_key__test_foreign_keys_can_be_created_with_the_table ... ok
+test migration__references_foreign_key::migration__references_foreign_key__test_multiple_foreign_keys_can_be_added_to_the_same_table ... ok
+test migration__rename_table::migration__rename_table__test_rename_table_does_not_rename_custom_named_index ... ok
+test migrator::migrator__test_migrator_one_down ... ok
+test migrator::migrator__test_migrator_one_up ... ok
+test migrator::migrator__test_migrator_rollback ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.77s
+
+     Running tests/persistence/main.rs (target/debug/deps/persistence-fc68fe700611aa98)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/querying/main.rs (target/debug/deps/querying-8bd1cd276adb3346)
+
+running 4 tests
+test calculations::calculations__test_count_with_column_parameter ... ok
+test calculations::calculations__test_pluck_and_distinct ... ok
+test calculations::calculations__test_should_count_manual_with_count_all ... ok
+test calculations::calculations__test_should_sum_field_with_conditions ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.83s
+
+     Running tests/transactions/main.rs (target/debug/deps/transactions-f6f8f343dbf4801b)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/ui.rs (target/debug/deps/ui-3872c920982fa609)
+
+running 1 test
+test ui ...     Checking tracing v0.1.44
+    Checking sqlx-core v0.9.1
+    Checking sqlx-sqlite v0.9.1
+    Checking sqlx-postgres v0.9.1
+    Checking sqlx v0.9.1
+    Checking loco-orm v0.1.0 (/home/user/loco/loco-orm)
+    Checking loco-orm-conformance v0.1.0 (/home/user/loco/loco-orm-conformance)
+    Checking loco-orm-conformance-tests v0.0.0 (/home/user/loco/target/tests/trybuild/loco-orm-conformance)
+    Finished `dev` profile [unoptimized] target(s) in 14.18s
+
+
+test [0m[1mtests/ui/mig_migration__columns__test_remove_column_no_second_parameter_raises_exception.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/mig_migrator__test_migrator_with_duplicate_versions.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/arel__select_manager__test_update_creates_an_update_statement.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/arel__update_manager__test_set_takes_a_list_of_lists.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/arel__visitors__postgres__test_should_escape_limit.rs[0m ... [0m[32mok
+[0mtest [0m[1mtests/ui/arel__visitors__to_sql__test_the_to_sql_visitor_should_escape_limit.rs[0m ... [0m[32mok
+[0m
+
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.68s
+
+     Running tests/validations/main.rs (target/debug/deps/validations-800c5598de9fc6ae)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests loco_orm_conformance
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

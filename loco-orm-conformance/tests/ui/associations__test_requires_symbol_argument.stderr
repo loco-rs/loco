@@ -1,0 +1,5 @@
+error: expected identifier
+  --> tests/ui/associations__test_requires_symbol_argument.rs:11:14
+   |
+11 | #[belongs_to("author": Author)]
+   |              ^^^^^^^^

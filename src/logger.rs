@@ -1,6 +1,14 @@
 //! initialization application logger.
 
-use std::sync::OnceLock;
+mod fields;
+pub mod filter;
+pub(crate) mod late;
+mod lines;
+
+use std::{
+    io::{Stdout, Write as _},
+    sync::{Arc, Once, OnceLock},
+};
 
 use serde::{Deserialize, Serialize};
 use serde_variant::to_variant_name;
@@ -9,7 +17,20 @@ use tracing_subscriber::{
     fmt, fmt::MakeWriter, layer::SubscriberExt, util::SubscriberInitExt, EnvFilter, Layer, Registry,
 };
 
-use crate::{app::Hooks, config, Error, Result};
+#[cfg(feature = "cli")]
+use crate::{app::AppContext, environment::Environment};
+use crate::{
+    app::{
+        object::{hooks_of, AnyApp},
+        Hooks,
+    },
+    config,
+    instrumentation::format::{LocoFormat, LongLine, Style},
+    Error, Result,
+};
+
+/// A tracing layer [`Hooks::log_layers`] adds next to Loco's.
+pub type BoxedLayer = Box<dyn Layer<Registry> + Sync + Send>;
 
 // Define an enumeration for log levels
 #[derive(Debug, Default, Clone, Deserialize, Serialize)]
@@ -45,6 +66,10 @@ pub enum Format {
     Pretty,
     #[serde(rename = "json")]
     Json,
+    /// Rails' development log: one block per request with its SQL, other
+    /// events as their message.
+    #[serde(rename = "rails")]
+    Rails,
 }
 
 // Define an enumeration for log file appender rotation
@@ -71,15 +96,61 @@ impl std::fmt::Display for LogLevel {
 // Function to initialize the logger based on the provided configuration
 const MODULE_WHITELIST: &[&str] = &[
     "loco_rs",
-    "sea_orm_migration",
+    "loco_orm",
     "tower_http",
     "sqlx::query",
     "playground",
     "loco_gen",
 ];
 
+/// The targets that log every SQL statement at DEBUG: sqlx's statement log, Loco's
+/// `enable_logging` hook and loco-orm's query log. `cargo loco db` keeps them at INFO
+/// unless the level is `trace` or `--verbose` is given (see [`init_for_db_command`]).
+const SQL_TARGETS: &[&str] = &[
+    "sqlx::query",
+    "loco_rs::db",
+    "loco_rs::sql",
+    "loco_orm::sql",
+];
+
+/// Under `format: rails` a request's block shows its SQL, and the block
+/// replaces the HTTP trace.
+const RAILS_QUIET: &str = "loco_orm::sql=warn,sqlx::query=warn,loco_rs::db=warn,tower_http=warn";
+
+/// The audit log of production write commands, kept whatever the level is.
+const AUDIT_TARGET: &str = "loco_rs::audit";
+
+/// The tracing spans for exporters, off unless `logger.spans` or `format: rails`
+/// (whose lines do not show span fields).
+const NO_SPANS: &str = "loco_rs::span=off,loco_orm::span=off";
+
 // Keep nonblocking file appender work guard
 static NONBLOCKING_WORK_GUARD_KEEP: OnceLock<WorkerGuard> = OnceLock::new();
+static DEV_LOG_GUARD_KEEP: OnceLock<WorkerGuard> = OnceLock::new();
+
+/// The lines for the console.
+static CONSOLE: OnceLock<Arc<lines::Lines<Stdout>>> = OnceLock::new();
+
+fn console() -> &'static Arc<lines::Lines<Stdout>> {
+    CONSOLE.get_or_init(|| Arc::new(lines::Lines::new(std::io::stdout())))
+}
+
+/// Leaves writing the console's lines to a thread of its own until the guard is
+/// dropped, which writes the last ones; a panic writes those there are before
+/// its message, since it may abort the process.
+pub(crate) fn batch() -> Option<lines::Batch<Stdout>> {
+    static FLUSHED: Once = Once::new();
+    // No layer writes to the console.
+    let console = CONSOLE.get()?;
+    FLUSHED.call_once(|| {
+        let next = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |panic| {
+            let _ = console.flush();
+            next(panic);
+        }));
+    });
+    console.batch()
+}
 
 ///
 /// Tracing filtering rules:
@@ -102,13 +173,103 @@ static NONBLOCKING_WORK_GUARD_KEEP: OnceLock<WorkerGuard> = OnceLock::new();
 /// Fails if cannot initialize logger or set up an appender (in case the option
 /// is enabled)
 pub fn init<H: Hooks>(config: &config::Logger) -> Result<()> {
-    init_for_app(H::app_name(), config)
+    init_of(hooks_of::<H>(), config)
+}
+
+pub(crate) fn init_of(hooks: AnyApp, config: &config::Logger) -> Result<()> {
+    init_for_app(hooks.app_name(), config, Extra::default())
+}
+
+/// [`init`] for a `cargo loco` command: the app's [`Hooks::log_layers`], and
+/// for the development server the JSON-lines file `cargo loco logs` reads.
+#[cfg(feature = "cli")]
+pub(crate) fn init_for_command(hooks: AnyApp, ctx: &AppContext, server: bool) -> Result<()> {
+    let dev_log = (server && ctx.environment == Environment::Development)
+        .then(|| dev_log_path(&ctx.environment));
+    init_for_app(
+        hooks.app_name(),
+        &ctx.config.logger,
+        Extra {
+            quiet_sql: false,
+            layers: hooks.log_layers(ctx)?,
+            dev_log,
+        },
+    )
+}
+
+/// Where the development server writes its JSON-lines log, and where
+/// `cargo loco logs` reads it.
+#[cfg(feature = "cli")]
+pub(crate) fn dev_log_path(environment: &Environment) -> std::path::PathBuf {
+    std::path::Path::new("log").join(format!("{environment}.jsonl"))
+}
+
+/// What a command adds to the configured logger.
+#[derive(Default)]
+struct Extra {
+    /// A `db` command: the statement targets stop at INFO.
+    quiet_sql: bool,
+    layers: Vec<BoxedLayer>,
+    dev_log: Option<std::path::PathBuf>,
+}
+
+/// [`init`] for a `cargo loco db` command: unless `verbose`, the SQL statement targets
+/// stop at INFO when the level is `debug`, so `db migrate` prints its one line per
+/// migration (Rails' `== 20240101000001 create_posts: migrated (0.0012s)`) instead of
+/// every statement. `trace`, `RUST_LOG` and `override_filter` still show them.
+///
+/// # Errors
+/// As [`init`].
+#[cfg(all(loco_db, feature = "cli"))]
+pub(crate) fn init_for_db_command(
+    hooks: AnyApp,
+    config: &config::Logger,
+    verbose: bool,
+) -> Result<()> {
+    init_for_app(
+        hooks.app_name(),
+        config,
+        Extra {
+            quiet_sql: !verbose,
+            ..Extra::default()
+        },
+    )
+}
+
+/// [`init`] for `cargo loco console`: warnings and errors only, unless the level is `trace`.
+/// The prompt prints each line's SQL itself, and the first `app.get(..)` boots the router, which
+/// logs every route. `RUST_LOG` and `override_filter` still show it all.
+///
+/// # Errors
+/// As [`init`].
+#[cfg(all(feature = "console", loco_db))]
+pub(crate) fn init_for_console(hooks: AnyApp, config: &config::Logger) -> Result<()> {
+    let mut config = config.clone();
+    if !matches!(
+        config.level,
+        LogLevel::Trace | LogLevel::Error | LogLevel::Off
+    ) {
+        config.level = LogLevel::Warn;
+    }
+    init_of(hooks, &config)
+}
+
+/// Whether the console lines are coloured: unless `NO_COLOR` is set.
+fn colour() -> bool {
+    std::env::var_os("NO_COLOR").is_none_or(|value| value.is_empty())
 }
 
 // The body lives outside the generic so each app does not compile its own
 // copy of the subscriber stack.
-fn init_for_app(app_name: &str, config: &config::Logger) -> Result<()> {
-    let mut layers: Vec<Box<dyn Layer<Registry> + Sync + Send>> = Vec::new();
+fn init_for_app(app_name: &str, config: &config::Logger, extra: Extra) -> Result<()> {
+    filter::install(config.filter_parameters.as_deref());
+    let mut layers: Vec<BoxedLayer> = extra.layers;
+    // An app's own layer reads a span's fields where it likes.
+    let ours = layers.is_empty();
+    let logging = config.enable || config.file_appender.as_ref().is_some_and(|f| f.enable);
+    if logging && let Some(path) = &extra.dev_log {
+        layers.extend(dev_log_layer(path));
+    }
 
     if let Some(file_appender_config) = config.file_appender.as_ref()
         && file_appender_config.enable
@@ -166,17 +327,44 @@ fn init_for_app(app_name: &str, config: &config::Logger) -> Result<()> {
     }
 
     if config.enable {
-        let stdout_layer = init_layer(std::io::stdout, &config.format, true);
-        layers.push(stdout_layer);
+        // Under `--json` stdout holds the one JSON object: logs go to stderr.
+        let console_layer = if crate::say::json_mode() {
+            init_layer(std::io::stderr, &config.format, colour())
+        } else {
+            init_layer(
+                lines::Shared(Arc::clone(console())),
+                &config.format,
+                colour(),
+            )
+        };
+        layers.push(console_layer);
     }
 
     if !layers.is_empty() {
-        let env_filter =
-            env_filter_for_app(app_name, config.override_filter.as_ref(), &config.level);
-        tracing_subscriber::registry()
-            .with(layers)
-            .with(env_filter)
-            .init();
+        // `db` commands keep their statements under their own `--verbose`.
+        let rails = !extra.quiet_sql && config.enable && matches!(config.format, Format::Rails);
+        let env_filter = env_filter_for_app(
+            app_name,
+            config.override_filter.as_ref(),
+            &config.level,
+            extra.quiet_sql,
+            Targets {
+                rails,
+                spans: config.spans || matches!(config.format, Format::Rails),
+            },
+        );
+        // A directive may ask for a span's fields; these name targets alone.
+        let late = ours
+            && env_filter
+                .to_string()
+                .parse::<tracing_subscriber::filter::Targets>()
+                .is_ok();
+        let subscriber = tracing_subscriber::registry().with(layers).with(env_filter);
+        if late {
+            subscriber.with(late::LateFields).init();
+        } else {
+            subscriber.init();
+        }
     }
     Ok(())
 }
@@ -197,13 +385,55 @@ fn init_for_app(app_name: &str, config: &config::Logger) -> Result<()> {
 /// validated [`LogLevel`], so the constructed filter always parses.
 #[must_use]
 pub fn init_env_filter<H: Hooks>(override_filter: Option<&String>, level: &LogLevel) -> EnvFilter {
-    env_filter_for_app(H::app_name(), override_filter, level)
+    init_env_filter_of(hooks_of::<H>(), override_filter, level)
+}
+
+pub(crate) fn init_env_filter_of(
+    hooks: AnyApp,
+    override_filter: Option<&String>,
+    level: &LogLevel,
+) -> EnvFilter {
+    env_filter_for_app(
+        hooks.app_name(),
+        override_filter,
+        level,
+        false,
+        Targets::default(),
+    )
+}
+
+/// The built-in whitelist filter at `level`; with `quiet_sql` and `level` `debug`, the
+/// [`SQL_TARGETS`] stay at `info`.
+fn whitelist_directives(app_name: &str, level: &LogLevel, quiet_sql: bool) -> String {
+    let sql_level = if quiet_sql && matches!(level, LogLevel::Debug) {
+        &LogLevel::Info
+    } else {
+        level
+    };
+    MODULE_WHITELIST
+        .iter()
+        .filter(|m| !SQL_TARGETS.contains(m))
+        .map(|m| format!("{m}={level}"))
+        .chain(std::iter::once(format!("{app_name}={level}")))
+        .chain(SQL_TARGETS.iter().map(|m| format!("{m}={sql_level}")))
+        .chain(std::iter::once(format!("{AUDIT_TARGET}=info")))
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+/// What the format asks of the built-in filter.
+#[derive(Default, Clone, Copy)]
+struct Targets {
+    rails: bool,
+    spans: bool,
 }
 
 fn env_filter_for_app(
     app_name: &str,
     override_filter: Option<&String>,
     level: &LogLevel,
+    quiet_sql: bool,
+    targets: Targets,
 ) -> EnvFilter {
     EnvFilter::try_from_default_env()
         .or_else(|_| {
@@ -211,19 +441,49 @@ fn env_filter_for_app(
             // or, if no override give them the default whitelisted filter (most common)
             override_filter.map_or_else(
                 || {
-                    EnvFilter::try_new(
-                        MODULE_WHITELIST
-                            .iter()
-                            .map(|m| format!("{m}={level}"))
-                            .chain(std::iter::once(format!("{app_name}={level}")))
-                            .collect::<Vec<_>>()
-                            .join(","),
-                    )
+                    let mut directives = whitelist_directives(app_name, level, quiet_sql);
+                    if !targets.spans {
+                        directives.push(',');
+                        directives.push_str(NO_SPANS);
+                    }
+                    if targets.rails {
+                        // Later directives for a target replace earlier ones.
+                        directives.push(',');
+                        directives.push_str(RAILS_QUIET);
+                    }
+                    EnvFilter::try_new(directives)
                 },
                 EnvFilter::try_new,
             )
         })
         .expect("logger initialization failed")
+}
+
+/// Whether an output at `level` has the text of the statements the app runs,
+/// decided as [`env_filter_for_app`] does.
+pub(crate) fn logs_statements(override_filter: Option<&str>, level: &LogLevel) -> bool {
+    let from_env = std::env::var(EnvFilter::DEFAULT_ENV)
+        .ok()
+        .filter(|directives| EnvFilter::try_new(directives).is_ok());
+    logs_statements_with(from_env.as_deref().or(override_filter), level)
+}
+
+fn logs_statements_with(directives: Option<&str>, level: &LogLevel) -> bool {
+    let Some(directives) = directives else {
+        return matches!(level, LogLevel::Debug | LogLevel::Trace);
+    };
+    directives
+        .parse::<tracing_subscriber::filter::Targets>()
+        .map_or_else(
+            // Directives for spans or fields: the text may be wanted there.
+            |_| {
+                EnvFilter::try_new(directives)
+                    .ok()
+                    .and_then(|filter| filter.max_level_hint())
+                    .is_none_or(|most| most >= tracing::level_filters::LevelFilter::DEBUG)
+            },
+            |targets| targets.would_enable("loco_rs::sql", &tracing::Level::DEBUG),
+        )
 }
 
 /// Builds a single boxed tracing [`Layer`] for `make_writer` in the given
@@ -234,6 +494,8 @@ fn env_filter_for_app(
 /// [`crate::app::Hooks::init_logger`] can attach Loco's formatted layer to a
 /// custom writer (a socket, an in-memory buffer, a second sink) without
 /// reimplementing the compact/pretty/json formatting choice.
+///
+/// The lines it writes are filtered ([`filter`]).
 pub fn init_layer<W2>(
     make_writer: W2,
     format: &Format,
@@ -242,37 +504,184 @@ pub fn init_layer<W2>(
 where
     W2: for<'writer> MakeWriter<'writer> + Sync + Send + 'static,
 {
+    let writer = Arc::new(match format {
+        Format::Pretty => filter::Filtered::pretty(make_writer),
+        _ => filter::Filtered::new(make_writer),
+    });
+    let long: LongLine = {
+        let writer = SharedWriter(Arc::clone(&writer));
+        Box::new(move |meta, line| {
+            // As the layer does with an error of its writer.
+            let _ = writer.make_writer_for(meta).write_all(line);
+        })
+    };
+    let writer = SharedWriter(writer);
     match format {
         Format::Compact => fmt::Layer::default()
             .with_ansi(ansi)
-            .with_writer(make_writer)
+            .with_writer(writer)
+            .fmt_fields(filter::FilteredFields)
             .compact()
+            .map_event_format(|inner| LocoFormat {
+                inner,
+                long,
+                style: Style::Plain,
+            })
             .boxed(),
         Format::Pretty => fmt::Layer::default()
             .with_ansi(ansi)
-            .with_writer(make_writer)
+            .with_writer(writer)
             .pretty()
+            .map_event_format(|inner| LocoFormat {
+                inner,
+                long,
+                style: Style::Plain,
+            })
             .boxed(),
         Format::Json => fmt::Layer::default()
             .with_ansi(ansi)
-            .with_writer(make_writer)
+            .with_writer(writer)
             .json()
+            .fmt_fields(fields::JsonObject)
+            .map_event_format(|inner| LocoFormat {
+                inner,
+                long,
+                style: Style::Json,
+            })
             .boxed(),
+        Format::Rails => fmt::Layer::default()
+            .with_ansi(ansi)
+            .with_writer(writer)
+            // Its lines are the event's own, and the request's block.
+            .fmt_fields(filter::NoFields)
+            .compact()
+            .map_event_format(|inner| LocoFormat {
+                inner,
+                long,
+                style: Style::Rails,
+            })
+            .boxed(),
+    }
+}
+
+/// A [`MakeWriter`] with two owners.
+struct SharedWriter<M>(Arc<M>);
+
+impl<'a, M: MakeWriter<'a>> MakeWriter<'a> for SharedWriter<M> {
+    type Writer = M::Writer;
+
+    fn make_writer(&'a self) -> Self::Writer {
+        self.0.make_writer()
+    }
+
+    fn make_writer_for(&'a self, meta: &tracing::Metadata<'_>) -> Self::Writer {
+        self.0.make_writer_for(meta)
+    }
+}
+
+/// Writes to `file` on a thread of its own. The default is a queue of 128,000
+/// lines, 4 MB that every start would write to, which then drops lines when it is
+/// full. This one is small and waits for the file.
+fn dev_log_writer(
+    file: impl std::io::Write + Send + 'static,
+) -> (tracing_appender::non_blocking::NonBlocking, WorkerGuard) {
+    tracing_appender::non_blocking::NonBlockingBuilder::default()
+        .buffered_lines_limit(4096)
+        .lossy(false)
+        .finish(file)
+}
+
+/// JSON lines appended to `path`; `None`, with a warning on stderr, when the
+/// file cannot be opened.
+fn dev_log_layer(path: &std::path::Path) -> Option<BoxedLayer> {
+    let open = || {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+    };
+    match open() {
+        Ok(file) => {
+            let (writer, guard) = dev_log_writer(file);
+            DEV_LOG_GUARD_KEEP.set(guard).ok()?;
+            Some(init_layer(writer, &Format::Json, false))
+        }
+        Err(err) => {
+            crate::say::say_err!("cannot write {}: {err}", path.display());
+            None
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    #[cfg(loco_db)]
+    use std::env;
     use std::{
-        env,
         io::Write,
         sync::{Arc, Mutex},
     };
 
+    #[cfg(loco_db)]
     use serial_test::serial;
 
     use super::*;
+    #[cfg(loco_db)]
     use crate::tests_cfg::db::AppHook;
+
+    #[test]
+    fn statements_are_written_where_their_target_is_at_debug() {
+        for (directives, level, written) in [
+            (None, LogLevel::Info, false),
+            (None, LogLevel::Off, false),
+            (None, LogLevel::Debug, true),
+            (None, LogLevel::Trace, true),
+            (Some("info"), LogLevel::Debug, false),
+            (Some("info,loco_rs=debug"), LogLevel::Info, true),
+            (Some("info,loco_rs::sql=debug"), LogLevel::Info, true),
+            (Some("info,my_app=debug"), LogLevel::Info, false),
+            (Some("info,[request{id=1}]=debug"), LogLevel::Info, true),
+        ] {
+            assert_eq!(
+                logs_statements_with(directives, &level),
+                written,
+                "{directives:?} {level:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_slow_disk_loses_no_line_of_the_development_log() {
+        struct Slow(std::sync::mpsc::Receiver<()>, Arc<Mutex<usize>>);
+        impl Write for Slow {
+            fn write(&mut self, line: &[u8]) -> std::io::Result<usize> {
+                // Waits until the test lets go of the other end.
+                let _ = self.0.recv();
+                *self.1.lock().unwrap() += 1;
+                Ok(line.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let (disk, waits) = std::sync::mpsc::channel();
+        let written = Arc::new(Mutex::new(0));
+        let (mut writer, guard) = dev_log_writer(Slow(waits, written.clone()));
+        let app = std::thread::spawn(move || {
+            for _ in 0..130_000 {
+                writer.write_all(b"x\n").unwrap();
+            }
+            writer.error_counter().dropped_lines()
+        });
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        drop(disk);
+        assert_eq!(app.join().unwrap(), 0);
+        drop(guard);
+        assert_eq!(*written.lock().unwrap(), 130_000);
+    }
 
     // A `MakeWriter` that captures everything written to it in an in-memory
     // buffer so we can inspect the *shape* of the formatted output produced
@@ -328,6 +737,38 @@ mod tests {
     }
 
     #[test]
+    fn the_rails_log_formats_no_field_of_a_span() {
+        struct Counted(std::cell::Cell<usize>);
+        impl std::fmt::Debug for Counted {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                self.0.set(self.0.get() + 1);
+                f.write_str("counted")
+            }
+        }
+        let formatted = |formats: &[Format]| {
+            let writers = formats.iter().map(|_| BufferWriter::default());
+            let writers: Vec<_> = writers.collect();
+            let layers = formats.iter().zip(&writers);
+            let layers = layers.map(|(format, writer)| init_layer(writer.clone(), format, false));
+            let subscriber = tracing_subscriber::registry().with(layers.collect::<Vec<_>>());
+            let value = Counted(std::cell::Cell::default());
+            tracing::subscriber::with_default(subscriber, || {
+                let span = tracing::info_span!("s", ?value, late = tracing::field::Empty);
+                span.record("late", tracing::field::debug(&value));
+                span.in_scope(|| tracing::info!("said"));
+            });
+            let lines: Vec<_> = writers.iter().map(BufferWriter::contents).collect();
+            (value.0.get(), lines)
+        };
+        let (count, lines) = formatted(&[Format::Rails]);
+        assert_eq!((count, lines), (0, vec!["said\n".to_string()]));
+        // A log beside it still gets them.
+        let (count, lines) = formatted(&[Format::Rails, Format::Compact]);
+        assert_eq!(count, 2);
+        assert!(lines[1].contains("value=counted late=counted"), "{lines:?}");
+    }
+
+    #[test]
     fn test_init_layer_json_emits_json_object() {
         let output = capture_layer_output(&Format::Json);
         let trimmed = output.trim();
@@ -366,6 +807,79 @@ mod tests {
         assert!(output.contains("hello world"), "output: {output}");
     }
 
+    #[test]
+    fn a_request_line_of_any_length_is_written_whole_and_once() {
+        for length in [10, 100_000] {
+            let record = format!(r#"{{"event":"request","path":"/{}"}}"#, "a".repeat(length));
+            let writer = BufferWriter::default();
+            let layer = init_layer(writer.clone(), &Format::Json, false);
+            let subscriber = tracing_subscriber::registry().with(layer);
+            tracing::subscriber::with_default(subscriber, || {
+                tracing::info!(target: "loco_rs::request", record = record.as_str());
+            });
+            assert_eq!(writer.contents(), format!("{record}\n"));
+        }
+    }
+
+    #[test]
+    fn a_long_request_line_hides_its_secrets_too() {
+        for format in [Format::Json, Format::Rails] {
+            let path = format!("/{}?password=hunter2secret", "a".repeat(100_000));
+            let record = serde_json::json!({"event": "request", "method": "GET", "path": path});
+            let record = record.to_string();
+            let writer = BufferWriter::default();
+            let subscriber =
+                tracing_subscriber::registry().with(init_layer(writer.clone(), &format, false));
+            tracing::subscriber::with_default(subscriber, || {
+                tracing::info!(target: "loco_rs::request", record = record.as_str());
+            });
+            let output = writer.contents();
+            assert!(output.len() > 100_000, "{format:?}: {}", output.len());
+            assert!(!output.contains("hunter2secret"), "{format:?}");
+        }
+    }
+
+    #[test]
+    fn an_opening_quote_or_escape_does_not_hide_a_secret() {
+        let filter = filter::ParameterFilter::default();
+        assert_eq!(
+            filter.line(r#"query=Some("token=abc&page=2")"#),
+            r#"query=Some("token=[FILTERED]&page=2")"#
+        );
+        assert_eq!(
+            filter.line(r#"{"err":"Message(\"invalid token=abc\")"}"#),
+            r#"{"err":"Message(\"invalid token=[FILTERED]\")"}"#
+        );
+    }
+
+    #[test]
+    fn every_format_filters_secrets() {
+        for format in [Format::Compact, Format::Pretty, Format::Json, Format::Rails] {
+            for ansi in [false, true] {
+                let writer = BufferWriter::default();
+                let layer = init_layer(writer.clone(), &format, ansi);
+                let subscriber = tracing_subscriber::registry().with(layer);
+                tracing::subscriber::with_default(subscriber, || {
+                    let span = tracing::info_span!("request", uri = "/reset?token=leak1");
+                    let _entered = span.enter();
+                    tracing::info!(
+                        password = "leak2 words",
+                        api_key = %"leak3 more",
+                        kept = "shown",
+                        "sent {{\"secret\":\"leak4\"}}"
+                    );
+                });
+                let output = writer.contents();
+                assert!(output.contains("[FILTERED]"), "{output}");
+                assert!(output.contains("shown"), "{output}");
+                for part in ["leak", "words", "more"] {
+                    assert!(!output.contains(part), "{format:?} ansi={ansi}: {output}");
+                }
+            }
+        }
+    }
+
+    #[cfg(loco_db)]
     fn restore_rust_log(original: std::result::Result<String, env::VarError>) {
         match original {
             Ok(v) => {
@@ -381,6 +895,7 @@ mod tests {
         }
     }
 
+    #[cfg(loco_db)]
     #[test]
     #[serial(rust_log_env)]
     fn test_init_env_filter_default_whitelist_uses_configured_level() {
@@ -406,6 +921,7 @@ mod tests {
         restore_rust_log(original);
     }
 
+    #[cfg(loco_db)]
     #[test]
     #[serial(rust_log_env)]
     fn test_init_env_filter_override_filter_replaces_whitelist_when_no_rust_log() {
@@ -425,6 +941,7 @@ mod tests {
         restore_rust_log(original);
     }
 
+    #[cfg(loco_db)]
     #[test]
     #[serial(rust_log_env)]
     fn test_init_env_filter_rust_log_takes_precedence_over_override_and_whitelist() {
@@ -441,6 +958,156 @@ mod tests {
             rendered, "error",
             "RUST_LOG should win over override_filter"
         );
+
+        restore_rust_log(original);
+    }
+
+    #[cfg(loco_db)]
+    #[test]
+    #[serial(rust_log_env)]
+    fn test_db_command_filter_keeps_sql_targets_at_info_only_at_debug() {
+        let original = env::var("RUST_LOG");
+        // SAFETY: test-local env setup; serialized via #[serial] so no other
+        // test observes `RUST_LOG` concurrently.
+        unsafe { env::remove_var("RUST_LOG") };
+
+        let quiet = env_filter_for_app("TEST", None, &LogLevel::Debug, true, Targets::default())
+            .to_string();
+        for target in SQL_TARGETS {
+            assert!(quiet.contains(&format!("{target}=info")), "{quiet}");
+        }
+        assert!(quiet.contains("loco_rs=debug"), "{quiet}");
+        assert!(quiet.contains("TEST=debug"), "{quiet}");
+
+        // `--verbose`, `trace` and the server's filter leave the statements on.
+        for (level, quiet_sql, want) in [
+            (LogLevel::Debug, false, "debug"),
+            (LogLevel::Trace, true, "trace"),
+            (LogLevel::Info, true, "info"),
+        ] {
+            let rendered =
+                env_filter_for_app("TEST", None, &level, quiet_sql, Targets::default()).to_string();
+            for target in SQL_TARGETS {
+                assert!(
+                    rendered.contains(&format!("{target}={want}")),
+                    "{level}: {rendered}"
+                );
+            }
+        }
+        assert_eq!(
+            init_env_filter::<AppHook>(None, &LogLevel::Debug).to_string(),
+            env_filter_for_app(
+                AppHook::app_name(),
+                None,
+                &LogLevel::Debug,
+                false,
+                Targets::default()
+            )
+            .to_string()
+        );
+
+        // An `override_filter` is the user's own: kept as written.
+        let override_filter = "sqlx::query=debug".to_string();
+        let rendered = env_filter_for_app(
+            "TEST",
+            Some(&override_filter),
+            &LogLevel::Debug,
+            true,
+            Targets::default(),
+        )
+        .to_string();
+        assert_eq!(rendered, "sqlx::query=debug");
+
+        restore_rust_log(original);
+    }
+
+    #[cfg(loco_db)]
+    struct CreatePosts;
+
+    #[cfg(loco_db)]
+    impl loco_orm::migrate::Change for CreatePosts {
+        fn change(&self, s: &mut loco_orm::migrate::Schema) {
+            s.create_table("posts", |t| {
+                t.id();
+                t.string("title");
+            });
+        }
+    }
+
+    /// Runs one migration the way `cargo loco db migrate` does, with statement logging on
+    /// (`enable_logging`), under the filter `db` commands get at `level`, and returns the
+    /// log plus the progress lines.
+    #[cfg(loco_db)]
+    async fn migrate_under_db_command_filter(
+        level: LogLevel,
+        verbose: bool,
+    ) -> (String, Vec<String>) {
+        let writer = BufferWriter::default();
+        let subscriber = tracing_subscriber::registry()
+            .with(init_layer(writer.clone(), &Format::Compact, false))
+            .with(env_filter_for_app(
+                "TEST",
+                None,
+                &level,
+                !verbose,
+                Targets::default(),
+            ));
+        let guard = tracing::subscriber::set_default(subscriber);
+
+        let mut config = crate::tests_cfg::config::test_config().database;
+        config.enable_logging = true;
+        let db = crate::db::connect(&config, &crate::clock::Clock::system())
+            .await
+            .expect("connect");
+        let lines = Arc::new(Mutex::new(Vec::new()));
+        let sink = lines.clone();
+        crate::db::with_progress(
+            loco_orm::migrate::Migrator::new(
+                &db,
+                loco_orm::migrate::Migrations::new().add(
+                    20_240_101_000_001,
+                    "create_posts",
+                    CreatePosts,
+                ),
+            ),
+            move |line| sink.lock().expect("lock").push(line.to_string()),
+        )
+        .up()
+        .await
+        .expect("migrate");
+        tracing::info!(target: "loco_rs::boot", "after the migration");
+        db.close().await;
+        drop(guard);
+
+        let lines = lines.lock().expect("lock").clone();
+        (writer.contents(), lines)
+    }
+
+    #[cfg(loco_db)]
+    #[tokio::test(flavor = "current_thread")]
+    #[serial(rust_log_env)]
+    async fn test_db_migrate_logs_no_sql_at_debug_unless_verbose_or_trace() {
+        let original = env::var("RUST_LOG");
+        // SAFETY: test-local env setup; serialized via #[serial] so no other
+        // test observes `RUST_LOG` concurrently.
+        unsafe { env::remove_var("RUST_LOG") };
+
+        // The development default (`level: debug`): the progress line, no statements.
+        let (log, lines) = migrate_under_db_command_filter(LogLevel::Debug, false).await;
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        assert!(lines[0].starts_with("== 20240101000001 create_posts: migrated ("));
+        assert!(!log.contains("CREATE TABLE"), "statements logged: {log}");
+        assert!(!log.contains("sqlx::query"), "statements logged: {log}");
+        assert!(
+            log.contains("after the migration"),
+            "other events kept: {log}"
+        );
+
+        // `--verbose` and `trace` show them.
+        let (log, _) = migrate_under_db_command_filter(LogLevel::Debug, true).await;
+        assert!(log.contains("CREATE TABLE"), "--verbose: {log}");
+        let (log, _) = migrate_under_db_command_filter(LogLevel::Trace, false).await;
+        assert!(log.contains("CREATE TABLE"), "trace: {log}");
 
         restore_rust_log(original);
     }

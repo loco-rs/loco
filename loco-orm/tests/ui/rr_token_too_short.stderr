@@ -1,0 +1,5 @@
+error: a secure token is at least 24 characters (Rails `MinimumLengthError`)
+ --> tests/ui/rr_token_too_short.rs:7:36
+  |
+7 |     #[column(secure_token(length = 12))]
+  |                                    ^^

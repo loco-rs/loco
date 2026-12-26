@@ -1,0 +1,13 @@
+error[E0308]: mismatched types
+  --> tests/ui/base__test_invalid_limit.rs:24:33
+   |
+24 |     let _ = Post::query().limit("asdfadf");
+   |                           ----- ^^^^^^^^^ expected `u64`, found `&str`
+   |                           |
+   |                           arguments to this method are incorrect
+   |
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub const fn limit(mut self, n: u64) -> Self {
+   |                  ^^^^^

@@ -1,0 +1,22 @@
+_fixture:
+  ignore: template
+
+DEFAULTS: &DEFAULTS
+  active: true
+
+template:
+  name: Template
+
+david:
+  <<: *DEFAULTS
+  name: David
+
+mary:
+  <<: *DEFAULTS
+  name: Mary
+  active: false
+
+erb_author:
+  <<: *DEFAULTS
+  id: <%= 40 + 2 %>
+  name: Author <%= 6 * 7 %>

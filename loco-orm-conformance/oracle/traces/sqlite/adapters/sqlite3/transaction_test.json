@@ -1,0 +1,507 @@
+{
+  "file": "test/cases/adapters/sqlite3/transaction_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/sqlite3/transaction_test.rb::SQLite3TransactionTest#test_opens_a_`read_uncommitted`_transaction",
+      "class": "SQLite3TransactionTest",
+      "name": "test_opens_a_`read_uncommitted`_transaction",
+      "line": 42,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "refute_empty",
+          "at": 43,
+          "value": [
+            {
+              "id": 1,
+              "title": "foo"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO zines (title) VALUES ('foo')",
+              "name": null
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA read_uncommitted",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA read_uncommitted=ON",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT * FROM zines WHERE title = 'foo'",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 5,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/transaction_test.rb::SQLite3TransactionTest#test_raises_when_trying_to_open_a_read_uncommitted_transaction_but_shared-cache_mode_is_turned_off",
+      "class": "SQLite3TransactionTest",
+      "name": "test_raises_when_trying_to_open_a_read_uncommitted_transaction_but_shared-cache_mode_is_turned_off",
+      "line": 30,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 31,
+          "expected": {
+            "args": [
+              {
+                "__class": "StandardError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "StandardError",
+            "message": "You need to enable the shared-cache mode in SQLite mode before attempting to change the transaction isolation level"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_match",
+          "at": 31,
+          "expected": "You need to enable the shared-cache mode",
+          "value": "You need to enable the shared-cache mode in SQLite mode before attempting to change the transaction isolation level",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/transaction_test.rb::SQLite3TransactionTest#test_raises_when_trying_to_open_a_transaction_in_a_isolation_level_other_than_`read_uncommitted`",
+      "class": "SQLite3TransactionTest",
+      "name": "test_raises_when_trying_to_open_a_transaction_in_a_isolation_level_other_than_`read_uncommitted`",
+      "line": 20,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 22,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 21,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::TransactionIsolationError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::TransactionIsolationError",
+            "message": "SQLite3 only supports the `read_uncommitted` transaction isolation level"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/transaction_test.rb::SQLite3TransactionTest#test_reset_the_read_uncommitted_PRAGMA_when_a_transaction_is_committed",
+      "class": "SQLite3TransactionTest",
+      "name": "test_reset_the_read_uncommitted_PRAGMA_when_a_transaction_is_committed",
+      "line": 75,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 76,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 81,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 76,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA read_uncommitted",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA read_uncommitted=ON",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 84,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 76,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA read_uncommitted=0",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/transaction_test.rb::SQLite3TransactionTest#test_reset_the_read_uncommitted_PRAGMA_when_a_transaction_is_rolled_back",
+      "class": "SQLite3TransactionTest",
+      "name": "test_reset_the_read_uncommitted_PRAGMA_when_a_transaction_is_rolled_back",
+      "line": 60,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 61,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 66,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 61,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA read_uncommitted",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA read_uncommitted=ON",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 71,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 61,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ROLLBACK TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA read_uncommitted=0",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/transaction_test.rb::SQLite3TransactionTest#test_set_the_read_uncommitted_PRAGMA_to_its_previous_value",
+      "class": "SQLite3TransactionTest",
+      "name": "test_set_the_read_uncommitted_PRAGMA_to_its_previous_value",
+      "line": 88,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 93,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 89,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 95,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 89,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA read_uncommitted",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA read_uncommitted=ON",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 98,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 89,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA read_uncommitted=1",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/transaction_test.rb::SQLite3TransactionTest#test_shared_cached?_is_false_when_cache-mode_is_disabled",
+      "class": "SQLite3TransactionTest",
+      "name": "test_shared_cached?_is_false_when_cache-mode_is_disabled",
+      "line": 12,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 16,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "at": 15,
+          "expected": "shared_cache?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/sqlite3/transaction_test.rb::SQLite3TransactionTest#test_shared_cached?_is_true_when_cache-mode_is_enabled",
+      "class": "SQLite3TransactionTest",
+      "name": "test_shared_cached?_is_true_when_cache-mode_is_enabled",
+      "line": 6,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 8,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 7,
+          "expected": "shared_cache?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

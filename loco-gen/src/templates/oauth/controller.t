@@ -5,9 +5,9 @@ injections:
 - into: src/controllers/mod.rs
   append: true
   content: "pub mod oauth;"
-- into: src/app.rs
-  after: "AppRoutes::"
-  content: "            .add_route(controllers::oauth::routes())"
+- into: src/routes.rs
+  at: routes
+  content: "    {% if protected %}routes.allow_unauthenticated(|routes| {\n        loco_rs::auth::oauth::routes::<controllers::oauth::OAuth>(routes);\n    });{% else %}loco_rs::auth::oauth::routes::<controllers::oauth::OAuth>(routes);{% endif %}"
 ---
 //! OAuth sign-in (`cargo loco generate oauth <provider>`).
 //!
@@ -19,8 +19,8 @@ injections:
 //! Providers live in `config/*.yaml` under `auth.oauth.providers`.
 //! Read the signed-in user in any handler with `CurrentUser<String>` (the id
 //! `on_sign_in` returned), or implement `SessionUser` for your user model and
-//! take `CurrentUser<users::Model>`.
-use loco_rs::{auth::oauth, prelude::*};
+//! take `CurrentUser<User>`.
+use loco_rs::prelude::*;
 
 pub struct OAuth;
 
@@ -35,11 +35,13 @@ impl OAuthHandler for OAuth {
     ///
     /// Return `Err(Error::Unauthorized(..))` to refuse a sign-in.
     async fn on_sign_in(_ctx: &AppContext, identity: &Identity) -> Result<SignIn> {
+{%- if protected %}
+        // TODO: find or create the `User` for `identity`, then sign them in:
+        // `Ok(SignIn::new(Session::start(&user, RemoteIP::None, None).await?.token))`.
+        Err(Error::Unauthorized(format!("no account for {}", identity.provider)))
+{%- else %}
         // TODO: upsert a user from `identity` and return its `pid`.
         Ok(SignIn::new(format!("{}:{}", identity.provider, identity.uid)))
+{%- endif %}
     }
-}
-
-pub fn routes() -> Routes {
-    oauth::routes::<OAuth>()
 }

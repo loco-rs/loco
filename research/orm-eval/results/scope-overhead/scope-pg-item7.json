@@ -1,0 +1,205 @@
+{
+  "backend": "postgres",
+  "micro": {
+    "explicit &db": {
+      "median_ns": 0.299,
+      "p99_ns": 0.303,
+      "allocs_per_op": 0.0
+    },
+    "db.scope lookup": {
+      "median_ns": 17.03,
+      "p99_ns": 30.337,
+      "allocs_per_op": 0.0
+    },
+    "inside transaction (Tx slot)": {
+      "median_ns": 17.028,
+      "p99_ns": 30.375,
+      "allocs_per_op": 0.0
+    },
+    "process default": {
+      "median_ns": 21.078,
+      "p99_ns": 34.722,
+      "allocs_per_op": 0.0
+    },
+    "nested scope x3": {
+      "median_ns": 17.026,
+      "p99_ns": 29.744,
+      "allocs_per_op": 0.0
+    }
+  },
+  "e2e": {
+    "b1": {
+      "explicit_ns": 61317.9567,
+      "scoped_ns": 60280.2574,
+      "delta_ns": -1037.6993000000002,
+      "delta_pct": -1.6923253086807442
+    },
+    "b2": {
+      "explicit_ns": 147636.478,
+      "scoped_ns": 144639.336,
+      "delta_ns": -2997.1419999999925,
+      "delta_pct": -2.0300822944313213
+    },
+    "b3": {
+      "explicit_ns": 134833.5758,
+      "scoped_ns": 129764.3412,
+      "delta_ns": -5069.234599999996,
+      "delta_pct": -3.7596233504325687
+    },
+    "b4": {
+      "explicit_ns": 117150.049,
+      "scoped_ns": 116193.4806,
+      "delta_ns": -956.5684000000037,
+      "delta_pct": -0.8165326503619335
+    },
+    "b5": {
+      "explicit_ns": 1250582.38,
+      "scoped_ns": 1220073.075,
+      "delta_ns": -30509.304999999935,
+      "delta_pct": -2.43960777697827
+    }
+  },
+  "glue": {
+    "trivial handler": {
+      "bare_ns": 1.30118,
+      "scope_wrapped_ns": 44.04909,
+      "delta_ns": 42.74791
+    },
+    "handler with one find": {
+      "explicit_ns": 57848.09685,
+      "scoped_ns": 57225.0317,
+      "delta_ns": -623.0651500000022,
+      "delta_pct": -1.0770711292639563
+    }
+  },
+  "conc": [
+    {
+      "tasks": 1,
+      "mode": "explicit",
+      "ops_per_s": 4213.0,
+      "p50_us": 222.0,
+      "p99_us": 430.0,
+      "errors": 0
+    },
+    {
+      "tasks": 1,
+      "mode": "scoped",
+      "ops_per_s": 4448.0,
+      "p50_us": 217.0,
+      "p99_us": 358.0,
+      "errors": 0
+    },
+    {
+      "tasks": 1,
+      "mode": "explicit",
+      "ops_per_s": 4449.0,
+      "p50_us": 215.0,
+      "p99_us": 363.0,
+      "errors": 0
+    },
+    {
+      "tasks": 1,
+      "mode": "scoped",
+      "ops_per_s": 4536.75,
+      "p50_us": 209.0,
+      "p99_us": 353.0,
+      "errors": 0
+    },
+    {
+      "tasks": 64,
+      "mode": "explicit",
+      "ops_per_s": 14490.0,
+      "p50_us": 4179.0,
+      "p99_us": 11534.0,
+      "errors": 0
+    },
+    {
+      "tasks": 64,
+      "mode": "scoped",
+      "ops_per_s": 15209.0,
+      "p50_us": 4015.0,
+      "p99_us": 11799.0,
+      "errors": 0
+    },
+    {
+      "tasks": 64,
+      "mode": "explicit",
+      "ops_per_s": 14582.75,
+      "p50_us": 4245.0,
+      "p99_us": 10248.0,
+      "errors": 0
+    },
+    {
+      "tasks": 64,
+      "mode": "scoped",
+      "ops_per_s": 14312.5,
+      "p50_us": 4172.0,
+      "p99_us": 11771.0,
+      "errors": 0
+    },
+    {
+      "tasks": 1024,
+      "mode": "explicit",
+      "ops_per_s": 15413.75,
+      "p50_us": 66775.0,
+      "p99_us": 81281.0,
+      "errors": 0
+    },
+    {
+      "tasks": 1024,
+      "mode": "scoped",
+      "ops_per_s": 12539.25,
+      "p50_us": 83034.0,
+      "p99_us": 98627.0,
+      "errors": 0
+    },
+    {
+      "tasks": 1024,
+      "mode": "explicit",
+      "ops_per_s": 15449.75,
+      "p50_us": 67273.0,
+      "p99_us": 76157.0,
+      "errors": 0
+    },
+    {
+      "tasks": 1024,
+      "mode": "scoped",
+      "ops_per_s": 15602.25,
+      "p50_us": 66947.0,
+      "p99_us": 77841.0,
+      "errors": 0
+    },
+    {
+      "tasks": 10000,
+      "mode": "explicit",
+      "ops_per_s": 20530.5,
+      "p50_us": 507855.0,
+      "p99_us": 715286.0,
+      "errors": 0
+    },
+    {
+      "tasks": 10000,
+      "mode": "scoped",
+      "ops_per_s": 24241.0,
+      "p50_us": 430758.0,
+      "p99_us": 700217.0,
+      "errors": 0
+    },
+    {
+      "tasks": 10000,
+      "mode": "explicit",
+      "ops_per_s": 20540.75,
+      "p50_us": 521304.0,
+      "p99_us": 646915.0,
+      "errors": 0
+    },
+    {
+      "tasks": 10000,
+      "mode": "scoped",
+      "ops_per_s": 20561.25,
+      "p50_us": 464703.0,
+      "p99_us": 843849.0,
+      "errors": 0
+    }
+  ]
+}

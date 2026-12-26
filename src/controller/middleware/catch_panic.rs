@@ -5,14 +5,24 @@
 //! internal server error response. This middleware helps ensure that the
 //! application can gracefully handle unexpected errors without crashing the
 //! server.
-use axum::Router as AXRouter;
+use std::panic::AssertUnwindSafe;
+
+use axum::{extract::Request, response::Response, Router as AXRouter};
+use futures_util::{future::BoxFuture, FutureExt as _};
 use serde::{Deserialize, Serialize};
-use tower_http::catch_panic::CatchPanicLayer;
 
 use crate::{
     app::AppContext,
-    controller::{middleware::MiddlewareLayer, IntoResponse},
-    errors, Result,
+    controller::{
+        middleware::{
+            steps::{self, Next, Step},
+            MiddlewareLayer,
+        },
+        IntoResponse,
+    },
+    errors,
+    instrumentation::{self, scrub},
+    Result,
 };
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -27,14 +37,15 @@ pub struct CatchPanic {
 /// and returning an internal server error response.
 #[allow(clippy::needless_pass_by_value)]
 fn handle_panic(err: Box<dyn std::any::Any + Send + 'static>) -> axum::response::Response {
-    let err = err.downcast_ref::<String>().map_or_else(
-        || err.downcast_ref::<&str>().map_or("no error details", |s| s),
-        |s| s.as_str(),
-    );
+    let err =
+        scrub::panic_message(&*err).map_or_else(|| "no error details".to_string(), scrub::text);
 
-    tracing::error!(err.msg = err, "server_panic");
-
-    errors::Error::InternalServerError.into_response()
+    if instrumentation::readers_of_an_error(true).event {
+        tracing::error!(err.msg = err, "server_panic");
+    }
+    let response = errors::Error::InternalServerError.into_response();
+    instrumentation::panicked(&err);
+    response
 }
 
 impl MiddlewareLayer for CatchPanic {
@@ -52,9 +63,25 @@ impl MiddlewareLayer for CatchPanic {
         serde_json::to_value(self)
     }
 
+    fn step(&self) -> Result<Option<Box<dyn Step>>> {
+        Ok(Some(Box::new(Catch)))
+    }
+
     /// Applies the Catch Panic middleware layer to the Axum router.
     fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
-        Ok(app.layer(CatchPanicLayer::custom(handle_panic)))
+        steps::apply(self, app)
+    }
+}
+
+struct Catch;
+
+impl Step for Catch {
+    fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
+        // Inside the block, so that a step that panics in its call is caught.
+        let run = AssertUnwindSafe(async move { next.run(req).await });
+        run.catch_unwind()
+            .map(|response| response.unwrap_or_else(handle_panic))
+            .boxed()
     }
 }
 

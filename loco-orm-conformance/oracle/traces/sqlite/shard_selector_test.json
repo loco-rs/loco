@@ -1,0 +1,350 @@
+{
+  "file": "test/cases/shard_selector_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/shard_selector_test.rb::ActiveRecord::ShardSelectorTest#test_middleware_can_change_shards",
+      "class": "ActiveRecord::ShardSelectorTest",
+      "name": "test_middleware_can_change_shards",
+      "line": 27,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 29,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 33,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 33,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            200,
+            {},
+            [
+              "body"
+            ]
+          ],
+          "value": [
+            200,
+            {},
+            [
+              "body"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/shard_selector_test.rb::ActiveRecord::ShardSelectorTest#test_middleware_can_do_granular_database_connection_switching",
+      "class": "ActiveRecord::ShardSelectorTest",
+      "name": "test_middleware_can_do_granular_database_connection_switching",
+      "line": 45,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 67,
+          "occurrence": 0,
+          "kind": "refute",
+          "at": 72,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 68,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 72,
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 72,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            200,
+            {},
+            [
+              "body"
+            ]
+          ],
+          "value": [
+            200,
+            {},
+            [
+              "body"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 73,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__sym": "shard_one"
+          },
+          "value": {
+            "__sym": "shard_one"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/shard_selector_test.rb::ActiveRecord::ShardSelectorTest#test_middleware_can_handle_string_shards",
+      "class": "ActiveRecord::ShardSelectorTest",
+      "name": "test_middleware_can_handle_string_shards",
+      "line": 36,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert",
+          "at": 42,
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            200,
+            {},
+            [
+              "body"
+            ]
+          ],
+          "value": [
+            200,
+            {},
+            [
+              "body"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/shard_selector_test.rb::ActiveRecord::ShardSelectorTest#test_middleware_can_turn_off_lock_option",
+      "class": "ActiveRecord::ShardSelectorTest",
+      "name": "test_middleware_can_turn_off_lock_option",
+      "line": 18,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 20,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "at": 24,
+          "expected": "shard_swapping_prohibited?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 24,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            200,
+            {},
+            [
+              "body"
+            ]
+          ],
+          "value": [
+            200,
+            {},
+            [
+              "body"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/shard_selector_test.rb::ActiveRecord::ShardSelectorTest#test_middleware_locks_to_shard_by_default",
+      "class": "ActiveRecord::ShardSelectorTest",
+      "name": "test_middleware_locks_to_shard_by_default",
+      "line": 9,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 11,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "at": 15,
+          "expected": "shard_swapping_prohibited?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 15,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            200,
+            {},
+            [
+              "body"
+            ]
+          ],
+          "value": [
+            200,
+            {},
+            [
+              "body"
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

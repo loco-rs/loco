@@ -1,0 +1,3 @@
+You are Sonnet feature+port unit Q2 (query cache). 95 rows are deferred(query-cache): query_cache_test.toml 66, plus calculations/batches/finder rows.
+Do, ~120 min: 1. Build an explicit, typed query cache: e.g. `db.cached(|db| async { .. })` / a `Cached<Conn>` wrapper scoped to a block (no ambient or task-local connection), keyed by rendered SQL + binds, cleared by any write through that connection, `uncached`, cache hit/miss observable for tests (a typed counter or event, not log strings). 2. Port the rows; Rails-middleware/thread rows → na with a reason code or known_gap.
+Models in src/ar/assoc/q2.rs. Guide section `## 55.`. DECISIONS: "## D119 — Unit Q2: query cache". Read: loco-orm-conformance/PORTING.md, loco-orm/tests/q5_features.rs, DECISIONS D61, D87, D93.

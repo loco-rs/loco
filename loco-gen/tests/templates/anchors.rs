@@ -30,11 +30,7 @@ fn read(relative: &str) -> String {
 }
 
 /// Both the template new apps are built from and the example apps users clone.
-const MIGRATORS: [&str; 3] = [
-    "loco-new/base_template/migration/src/lib.rs.t",
-    "examples/demo/migration/src/lib.rs",
-    "examples/reference_spa/migration/src/lib.rs",
-];
+const MIGRATORS: [&str; 1] = ["loco-new/base_template/src/migrations/mod.rs.t"];
 
 const ROUTE_TABLES: [&str; 2] = [
     "loco-new/base_template/frontend/src/routes.tsx",
@@ -44,8 +40,9 @@ const ROUTE_TABLES: [&str; 2] = [
 /// The scaffold also injects a nav entry, so a generated resource is reachable
 /// from somewhere other than the address bar. Same rrgen 0.6 rule applies: lose
 /// the anchor and `loco g scaffold` fails outright.
-const HOME_PAGES: [&str; 2] = [
+const HOME_PAGES: [&str; 3] = [
     "loco-new/base_template/frontend/src/pages/Home.tsx",
+    "loco-new/base_template/frontend_inertia/src/pages/Home.tsx",
     "examples/reference_spa/frontend/src/pages/Home.tsx",
 ];
 
@@ -59,6 +56,16 @@ fn every_migrator_keeps_the_anchor_migrations_are_registered_at() {
              a migration in it"
         );
     }
+}
+
+#[test]
+fn new_apps_keep_the_anchor_models_are_listed_at() {
+    let app = "loco-new/base_template/src/app.rs.t";
+    assert!(
+        read(app).contains("// models-inject"),
+        "{app} has no `// models-inject` comment, so `loco g model` cannot list a model in \
+         `Hooks::models`"
+    );
 }
 
 #[test]
@@ -85,4 +92,13 @@ fn every_home_page_keeps_the_anchor_the_scaffold_links_from() {
              the resource it just generated"
         );
     }
+}
+
+#[test]
+fn every_routes_file_keeps_the_function_routes_are_drawn_in() {
+    let routes = "loco-new/base_template/src/routes.rs.t";
+    assert!(
+        read(routes).contains("pub fn draw("),
+        "{routes} has no `fn draw(`, so `loco g scaffold` cannot draw a route in it"
+    );
 }

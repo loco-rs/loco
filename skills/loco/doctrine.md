@@ -2,18 +2,21 @@
 
 Loco is Rails for Rust. That is not a tagline — it is the design contract. When
 you are unsure how something should work in Loco, the answer is almost always
-"the way Rails does it." Where Loco diverges, it diverges because Rust forced
-it, never because Loco disagreed with Rails.
+"the way Rails does it." Where it is not, the [table of
+differences](#where-loco-differs-from-rails) says what Loco does instead, and
+whether Rust forced that or Loco chose it.
 
 This file tells you what good Loco code looks like. Read it before writing any.
 
 ---
 
-## What Loco inherits from Rails, unchanged
+## What Loco inherits from Rails
 
-**Convention over configuration.** File layout, naming, and wiring are fixed.
-`src/models/users.rs`, `src/controllers/auth.rs`, `src/mailers/auth.rs`,
-`migration/src/mYYYYMMDD_HHMMSS_name.rs`. Do not invent a layout. Do not add a
+**Convention over configuration.** File layout, naming, and wiring are fixed,
+as in Rails; the paths themselves are Loco's. `src/models/user.rs`,
+`src/controllers/sessions.rs`, `src/mailers/passwords_mailer.rs`,
+`src/migrations/mYYYYMMDD_HHMMSS_name.rs`. Models are singular files,
+controllers and views plural. Do not invent a layout. Do not add a
 `services/` or `repositories/` or `utils/` directory — Rails does not have them
 and neither does Loco. If you feel the need for one, the code belongs on a model.
 
@@ -32,7 +35,7 @@ Active Record, on purpose.
 
 ---
 
-## Where Rust forced a divergence — and what it looks like
+## Where Rust forced a difference — and what it looks like
 
 This is the part you must internalize, because these are the places where
 guessing "what would Rails do" produces code that does not compile, and guessing
@@ -41,57 +44,53 @@ guessing "what would Rails do" produces code that does not compile, and guessing
 ### 1. No `method_missing` → you write the finders yourself
 
 Rails synthesizes `User.find_by_email(...)` at runtime. Rust has no such thing,
-so Loco's convention is that you **write it explicitly on `impl Model`**. The
+so Loco's convention is that you **write it explicitly on `impl User`**. The
 doctrine is unchanged — a named finder on the model — only the implementation is
 manual.
 
 ```rust
-impl Model {
+impl User {
     /// # Errors
-    /// Returns `ModelError::EntityNotFound` if no such user exists.
-    pub async fn find_by_email(db: &DatabaseConnection, email: &str) -> ModelResult<Self> {
-        users::Entity::find()
-            .filter(model::query::condition().eq(users::Column::Email, email).build())
-            .one(db)
-            .await?
-            .ok_or_else(|| ModelError::EntityNotFound)
+    /// On a database error. A missing user is `Ok(None)`.
+    pub async fn find_by_email(email: &str) -> orm::Result<Option<Self>> {
+        Self::find_by(Self::email.eq(email)).await
     }
 }
 ```
 
-A raw `Entity::find().filter(...)` inside a controller is the fat-controller
-smell. It means a finder that should exist on the model does not.
+A raw `User::filter(...)` inside a controller is the fat-controller smell. It
+means a finder that should exist on the model does not.
 
-### 2. Ownership → state transitions consume `self` and return the persisted `Model`
+### 2. Ownership → state transitions consume `self` and return the persisted record
 
-Rails mutates in place: `user.update!(verified_at: Time.now)`. Rust's ownership
-model makes in-place mutation of a persisted row awkward, so Loco's convention is
-a **consuming transition on `impl ActiveModel`** that returns the new `Model`:
+Rails mutates in place: `user.update!(verified_at: Time.now)`. A loco-orm record
+is a plain value — assigning a field changes nothing in the database, and there
+is no `save` — so Loco's convention is a **consuming transition on the model**
+that says what changes and returns the updated record:
 
 ```rust
-impl ActiveModel {
-    pub async fn verified(mut self, db: &DatabaseConnection) -> ModelResult<Model> {
-        self.email_verified_at = ActiveValue::Set(Some(Local::now().into()));
-        Ok(self.update(db).await?)
+impl User {
+    pub async fn verified(self) -> orm::Result<Self> {
+        self.change().set(User::email_verified_at, Some(orm::now()?)).update().await
     }
 }
 ```
 
-Called as `user.into_active_model().verified(&ctx.db).await?`. Same doctrine as
-Rails — a named domain operation on the model, not a field poke in a controller.
-Ownership just made it a consuming method instead of a mutating one.
+Called as `user.verified().await?`. Same doctrine as Rails — a named
+domain operation on the model, not a field poke in a controller. Ownership just
+made it a consuming method instead of a mutating one.
 
 ### 3. No autoloading → the generators are not optional
 
 Rails autoloads `app/models/*.rb`. Rust requires explicit `mod` declarations,
-route registration, and worker registration in `src/app.rs`. That wiring is
+route registration, and job registration in `src/app.rs`. That wiring is
 mechanical, easy to get subtly wrong, and there is a generator for every piece
 of it. **This makes `cargo loco generate` more important in Loco than `rails g`
 is in Rails, not less.** Generate first, then edit the generated file.
 
-Never hand-edit `src/models/_entities/` — it is regenerated from the database
-schema and your edits will be destroyed. Your code goes in `src/models/<name>.rs`,
-which re-exports from `_entities`.
+There is no generated layer to keep in sync: the `#[model]` struct in
+`src/models/<name>.rs` *is* the model, and its fields must match the columns the
+migrations create. Change the schema with a migration, then change the struct.
 
 ### 4. No inheritance → `ApplicationController` becomes middleware + extractors
 
@@ -100,9 +99,10 @@ Rust has no class inheritance, so Loco splits that into two mechanisms:
 
 - **Cross-cutting, per-request infrastructure** (CORS, compression, timeout,
   logging, limits) is **middleware**, configured in `config/*.yaml`.
-- **Per-handler requirements** (is this user logged in?) are **extractors** in
-  the handler signature: `auth: auth::JWT`. The type system enforces it — a
-  handler that takes `auth::JWT` cannot run unauthenticated.
+- **Who may call it** is `routes.layer(RequireAuthentication)` for whole groups
+  of routes, and an **extractor** in the handler signature:
+  `CurrentUser(user): CurrentUser<User>`. A handler that takes it cannot run
+  signed out.
 
 Middleware order is **LIFO**: the last middleware added is the first to meet the
 outside world. This is the opposite of the naive reading and it is the single
@@ -114,7 +114,7 @@ Rails raises and a rescue handler turns it into a 500. Loco returns
 `loco_rs::Result<T>` and `?` propagates. Consequences:
 
 - Handlers return `Result<Response>`. Use `?`. Never `.unwrap()` or `.expect()`
-  in a handler or worker — a panic there is a crashed request, not a 500.
+  in a handler or job — a panic there is a crashed request, not a 500.
 - `ModelError` converts into `Error` automatically, so a model call inside a
   handler is just `.await?`.
 - Return the framework's typed errors (`Error::NotFound`,
@@ -125,6 +125,19 @@ Rails raises and a rescue handler turns it into a 500. Loco returns
   `.or_err("...")` from the prelude instead of `.map_err(|e| Error::string(..))`.
   It keeps the original error as `source()`. It is not named `context`, so it
   does not clash with `anyhow::Context`.
+- Rust has no `!` or `?` in method names, so the ORM spells Rails names one way:
+  - a write under its Rails name raises in Rails and returns `Result` here
+    (`destroy` is `destroy!`, `create` is `create!`); the Rails non-bang
+    that answers `false` is `try_` (`try_destroy`);
+  - a finder under its Rails name answers `Option`; the bang finder is
+    `_or_fail` (`first_or_fail` is `first!`, `take_or_fail` is `take!`);
+  - a bang that writes at once is `_now` (`increment_now` is `increment!`,
+    `toggle_now` is `toggle!`);
+  - a predicate drops the `?` (`has_changes_to_save()` on a change, `new_record()`
+    on what `find_or_initialize_by` answers, `loaded()`), and keeps `is_` only where the plain
+    name is already the builder (`is_strict_loading`).
+- `destroy` runs callbacks, `dependent` relations, counter caches and touches;
+  `delete` is one `DELETE` with none of them, as in Rails.
 
 ### 6. Mixins → traits
 
@@ -132,10 +145,10 @@ Rails uses `include Concern`. Loco uses traits, and the important ones are:
 
 | Trait | Rails ancestor | Purpose |
 |---|---|---|
-| `Validatable` | `validates :email, ...` | declarative validation on `ActiveModel` |
-| `ActiveModelBehavior` | `before_save` callbacks | lifecycle hooks; call `self.validate()?` here |
-| `Authenticable` | Devise's user contract | lets the auth middleware find your user |
-| `Hooks` | `config/application.rb` | app-level wiring: routes, workers, tasks, seeds |
+| `#[validate(..)]` on a field | `validates :email, ...` | declarative validation, run by every `create`/`update` |
+| `Callbacks` (opt in with `#[model(callbacks)]`) | `before_save` callbacks | lifecycle hooks: fill derived fields, halt a write |
+| `SessionUser` | Devise's user contract | lets `CurrentUser` find your user, whatever the strategy (session, JWT, API key) |
+| `Hooks` | `config/application.rb` | app-level wiring: routes, jobs, tasks, seeds |
 
 ### 7. Ruby's runtime config → typed, declarative YAML
 
@@ -148,7 +161,57 @@ ad-hoc env reads scattered through handlers.
 
 ---
 
-## Task vs. Worker vs. Scheduler
+## Where Loco differs from Rails
+
+Everything not listed here should work the way Rails does it. "Rust" means the
+language or its compile step leaves no other way; "Choice" means Rails' way was
+possible and Loco took another one.
+
+| Rails | Loco | Why |
+|---|---|---|
+| **Files** | | |
+| `app/models`, `app/controllers`, `app/jobs`, .. | `src/models`, `src/controllers`, `src/jobs`, .. | Choice: `src/` is where Cargo looks by default; a `path` in `Cargo.toml` could say `app/` |
+| `posts_controller.rb`, `PostsController` | `src/controllers/posts.rs`, a module of functions with no suffix | Choice of name; there is no class to name |
+| `config/routes.rb` | `src/routes.rs` | Choice: routes are Rust code, so they live with the rest of it |
+| `db/migrate/20240101000000_create_posts.rb` | `src/migrations/m20240101_000000_create_posts.rs` | Rust: migrations are compiled in, and a module name cannot start with a digit. The place is a choice |
+| `app/views/posts/show.html.erb` | `assets/views/posts/show.html` (Tera); `src/views/` holds the response structs | Choice |
+| `lib/tasks/posts.rake`, `rails posts:publish` | `src/tasks/`, `cargo loco task posts:publish` | Choice |
+| `test/controllers`, `test/models` | `tests/requests`, `tests/models` | `tests/` is Cargo's default; `requests` is a choice (RSpec's name) |
+| `db/seeds.rb` | `Hooks::seed`, which loads `db/seeds/*.yaml` | Choice |
+| `config/environments/*.rb` and initializers in Ruby | one typed `config/<env>.yaml`; code in `src/initializers/` | Rust has no script to evaluate at boot; YAML is a choice |
+| `RAILS_MASTER_KEY`, `config/credentials.yml.enc` | `LOCO_MASTER_KEY`, a credentials file per environment | Choice |
+| **Wiring** | | |
+| Zeitwerk loads a file by its name | a `mod` line, and jobs and tasks listed in `src/app.rs`; the generators write both | Rust |
+| columns are read from the database at boot | columns are the fields of the `#[model]` struct; a migration that adds one needs the field too | Rust: fields are checked at compile time. Writing them by hand rather than generating them is a choice |
+| `db/schema.rb` is written after every migrate | `cargo loco db schema dump` writes `db/schema.rs` when you ask | Choice |
+| **Models** | | |
+| `User.find_by_email(..)` | `User::find_by(User::email.eq(..))`, or a finder you write | Rust: no `method_missing` |
+| `post.title = ..; post.save` | `post.change().set(Post::title, ..).update()` | Choice: a record is a plain value, so a changed field cannot be mistaken for a saved one |
+| `save` answers `false`, `save!` raises | `create`/`update`/`destroy` return `Result`; `try_destroy` answers `false` | Rust: no `!` in a method name, and no exceptions |
+| `first` / `first!` | `first()` / `first_or_fail()` | Rust: the same |
+| `where(age: 18..)`, `in: [..]` | `User::filter(User::age.ge(18))`, `.in_list(..)`; in a rule, `in_range` and `when` for `in:` and `if:` | Rust: `where`, `in` and `if` are keywords |
+| `validates :password, confirmation: true` | `#[validate(confirmation)]` on the field and a `#[transient]` field `<name>_confirmation` | The same |
+| `after_create_commit` | `after_commit_on` | Choice |
+| `transaction { }` inside a transaction joins it; `requires_new: true` | the same for `transaction(..)`; the savepoint is `tx.transaction(..)` | The nesting is Rails'; the spelling is a choice |
+| **Controllers and views** | | |
+| `ApplicationController`, `before_action` | layers on routes and extractors in the handler's arguments | Rust: no inheritance |
+| `before_action :set_post` | `Record(post): Record<Post>` | The same idea as an extractor |
+| `params.require(:post).permit(..)` | a params struct with the fields a client may send | Rust: a body has a type |
+| `render json: @post` | `format::json(PostView::new(&post))` | Choice: a model has no `Serialize`, so a password hash cannot leak |
+| `post_path(post)` | `path(posts::show, &post)` | Choice: the handler is the name, so a stale link does not compile |
+| instance variables in a mailer | a struct of locals, passed to `Self::mail(..)` | Rust: no instance variables to copy |
+| **Commands** | | |
+| `rails db:migrate`, `rails server`, `rails g`, `rails d` | `cargo loco db migrate`, `start`, `generate`, `destroy`; the Rails spellings are accepted | Choice |
+| `db:setup` | `db prepare` (`db:setup` runs it) | Choice |
+| `db:migrate VERSION=x`, `db:migrate:up`, `:down`, `:reset` | `db migrate --to x`, `--up x`, `--down x`, `db reset --no-seed`; the Rails spellings are accepted | Choice |
+| `rails destroy` works the file names out again and deletes edited files too | `destroy` reads the record `generate` left in `.loco/generated/` and stops at a file you edited | Choice |
+| `string`, `integer`, `boolean`, `datetime`, .. | the same names, or Loco's `int`, `bool`, `tstz`, ..; `!` marks a column required, as in Rails 8 | Choice: Loco has more types to name |
+| `date_time` does not exist | Loco's `date_time` has no time zone; Rails' `datetime` becomes `tstz` | Choice |
+| generators `resource`, `helper`, `channel`, `mailbox`, `system_test`, `integration_test`, `jbuilder` | none | Choice: not built |
+
+---
+
+## Task vs. Job vs. Scheduler
 
 Rails answers this cleanly and Loco copies the answer exactly. Getting this
 wrong is the most common structural mistake in generated Loco code.
@@ -156,7 +219,7 @@ wrong is the most common structural mistake in generated Loco code.
 | Loco | Rails ancestor | Triggered by | Runs in | Use when |
 |---|---|---|---|---|
 | **`Task`** | `rake task` | a human, at a CLI: `cargo loco task <name>` | its own process, runs once, exits | one-off or operational work: backfills, reports, imports, admin surgery |
-| **`BackgroundWorker`** | Active Job | your code, during a request: `perform_later` | a queue worker process | the request must return before the work finishes: email, thumbnails, webhooks |
+| **`Job`** | Active Job | your code, during a request: `perform_later` | a queue worker process | the request must return before the work finishes: email, thumbnails, webhooks |
 | **Scheduler** | `whenever` / cron | the clock, per the `scheduler:` block in `config/<env>.yaml` | **shells out** to a task or command | something must happen on a wall-clock schedule |
 
 The critical structural fact: **the scheduler does not contain work.** Its `Job`
@@ -168,7 +231,7 @@ on a cron expression. Exactly like `whenever` generating a crontab that calls
 
 Decision procedure:
 
-- Does a user's HTTP request need to return before this finishes? → **Worker**.
+- Does a user's HTTP request need to return before this finishes? → **Job**.
 - Does it need to happen every night at 3am? → **Task**, plus a **scheduler**
   entry pointing at it.
 - Will a human run it by hand, once or occasionally? → **Task**.
@@ -177,7 +240,7 @@ Decision procedure:
 
 `tokio::spawn` is never the answer. It is not durable, not retried, not
 observable, and dies with the process. If you find yourself reaching for it, you
-want a `BackgroundWorker`.
+want a `Job`.
 
 ---
 
@@ -193,24 +256,28 @@ mode in agent-written Loco code.
 
 | You need | Use | Not |
 |---|---|---|
-| send email | a mailer in `src/mailers/`, `AuthMailer::send_welcome(&ctx, &user)` | `lettre`, a hand-built SMTP client |
-| hash a password | `loco_rs::hash::hash_password` / `verify_password` | `argon2`, `bcrypt`, `rand` directly |
-| run work out-of-band | `BackgroundWorker` + `perform_later` | `tokio::spawn` |
+| send email | a mailer in `src/mailers/`, `PostMailer::updated(&post, &user).deliver_later(&ctx)`; one with a token goes through a job on the record | `lettre`, a hand-built SMTP client |
+| sign users in | `cargo loco generate authentication` | hand-written sign-in |
+| store a password | `#[has_secure_password]` on the model | `argon2`, `bcrypt`, `rand` directly |
+| hash another secret | `loco_rs::hash::hash_password` / `verify_password` | the same |
+| run work out-of-band | `Job` + `perform_later` | `tokio::spawn` |
 | retry a failing job | the queue's retry configuration | a hand-rolled loop with `tokio::time::sleep` |
 | store a file | `ctx.storage` | `std::fs`, an S3 SDK |
 | cache a value | `ctx.cache` | a `HashMap` in a `OnceLock` |
-| a unique public id | the generated `pid` (`Uuid`) | your own id scheme |
-| paginate | `model::query::PaginationQuery` | manual `LIMIT`/`OFFSET` arithmetic |
-| validate | `Validatable` | `if` checks in a handler |
-| read a setting | `ctx.config` | `std::env::var` |
+| a unique public id | a `Uuid` column filled by `#[column(generate = ..)]` | your own id scheme |
+| paginate | `Query<PaginationQuery>` in, `.paginate(page, page_size)`, `Pager` out | manual `LIMIT`/`OFFSET` arithmetic |
+| validate | `#[validate(..)]` on the model | `if` checks in a handler |
+| read a setting | one `AppSettings` struct: `Settings<T>` in a handler, `ctx.settings::<T>()` elsewhere; `.env` for local values | `std::env::var`, `dotenvy` |
+| the current time | `ctx.clock.now()`, or `loco_rs::clock::now()` where no ctx is in reach | `Utc::now()`, `Local::now()`, `SystemTime::now()` |
 
 Reinvention does not always show up in `Cargo.toml`. A hand-rolled retry loop
 adds no dependency and is still a P1 violation.
 
 ### P2 — Fat model, slim controller
 
-Finders and creation on `impl Model`. State transitions on `impl ActiveModel`,
-consuming `self`, returning the persisted `Model`. The handler orchestrates:
+Finders, creation and state transitions on the model's `impl` (`impl User`).
+Transitions consume `self` and return the updated record. The handler
+orchestrates:
 
 ```rust
 #[debug_handler]
@@ -218,22 +285,27 @@ async fn register(
     State(ctx): State<AppContext>,
     Json(params): Json<RegisterParams>,
 ) -> Result<Response> {
-    let user = users::Model::create_with_password(&ctx.db, &params).await?;
-    AuthMailer::send_welcome(&ctx, &user).await?;
-    OnboardingWorker::perform_later(&ctx, OnboardingWorkerArgs { user_id: user.id }).await?;
-    let user = user.into_active_model().set_onboarding_started(&ctx.db).await?;
-    format::json(UserResponse::from(&user))
+    let user = User::register(&params.email, &params.password).await?;
+    AccountMailer::welcome(&ctx, &user)?.deliver_later(&ctx).await?;
+    OnboardingJob::perform_later(&ctx, &user).await?;
+    let user = user.set_onboarding_started().await?;
+    format::json(UserView::new(&user))
 }
 ```
 
-If `src/models/<name>.rs` is nothing but `impl ActiveModelBehavior for ActiveModel {}`
-while the controller is 80 lines, the design is inverted.
+If `src/models/<name>.rs` is nothing but the `#[model]` struct while the
+controller is 80 lines, the design is inverted.
 
 ### P3 — Validation and invariants live on the model
 
-`Validatable` for field rules. `ActiveModelBehavior::before_save` to enforce them
-(`self.validate()?`) and to fill derived fields (`pid`, `api_key`). Do not
-duplicate a rule inline in a handler that the model already enforces.
+`#[validate(..)]` on the field for rules (`email`, `length(minimum = 2)`,
+`uniqueness`); every `create` and `update` runs them. `#[column(generate = ..)]` for
+derived fields (a public id, a slug), and `Callbacks` for anything that needs code.
+Do not duplicate a rule inline in a handler that the model already enforces.
+
+The shape of a request is checked at the edge instead: `Valid<Json<T>>` runs the
+params struct's `validator` rules before the handler body, and `ValidWith` adds
+rules that need the database (`recipes/endpoint.md`, "Validating input").
 
 ### P4 — Config, not environment
 
@@ -241,17 +313,25 @@ duplicate a rule inline in a handler that the model already enforces.
 
 ### P5 — Respect the framework's contracts
 
-- A multi-statement invariant needs a transaction: `db.begin()` … `txn.commit()`.
+- A multi-statement invariant needs a transaction: `transaction(async |_tx| { .. }).await`.
   A check-then-insert without one is a race, not a validation.
-- Never serialize an entity straight to the client. `format::json(user)` on a
-  `users::Model` leaks the password hash and API key. Render a DTO from
-  `src/dtos/` or `src/views/`.
+- Never serialize a model straight to the client. `#[model]` does not derive
+  `Serialize`, and adding it so `format::json(user)` compiles leaks the
+  password hash and API key. Render a view struct from
+  `src/views/`.
 - Use `loco_rs::prelude::*`. If you are importing `axum::` types directly in a
   controller, you are probably re-deriving something the prelude gives you.
 
+**Never block the thread in a handler.** All requests share a few threads (one
+per CPU core), and a thread is free only at an `.await`. `std::thread::sleep`,
+`std::fs` on large files, a blocking client, or heavy CPU work stops every other
+request on that thread; a few at once stop the whole server, `/_ping` included.
+Use the async version, wrap it in
+`tokio::task::spawn_blocking(move || ..).await`, or make it a `Job`.
+
 ### P6 — Generate, then edit
 
-`cargo loco generate model|scaffold|controller|worker|mailer|task|migration`.
+`cargo loco generate model|scaffold|controller|job|mailer|task|migration`.
 The generator writes the file *and* the wiring. Hand-written wiring is where
 "the code exists but is never reached" bugs come from.
 
@@ -261,13 +341,37 @@ The generator writes the file *and* the wiring. Hand-written wiring is where
 
 If you produce any of these, the code is not idiomatic Loco:
 
-1. An entity serialized directly to a response (leaks credentials).
-2. `tokio::spawn` for background work.
+1. A model serialized directly to a response (leaks credentials).
+2. `tokio::spawn` for background work, or blocking code in a handler (P5).
 3. A new dependency for something in the P1 table.
 4. Business logic or raw queries in a handler while the model file is empty.
 5. `std::env::var` in application code.
 6. A hand-rolled retry/backoff loop.
 7. Check-then-insert with no transaction.
-8. Inline `if` validation duplicating a `Validatable` rule.
-9. Edits inside `src/models/_entities/`.
+8. Inline `if` validation duplicating a `#[validate]` rule.
+9. A field assigned on a record (`user.name = ..`) and expected to persist →
+   `user.change().set(User::name, ..).update()`.
 10. `.unwrap()` / `.expect()` in a handler or worker.
+11. `Utc::now()` / `Local::now()` in app code → `ctx.clock.now()` (or
+    `loco_rs::clock::now()`), so tests can travel the clock instead of sleeping.
+12. `ctx.config.settings::<T>()` in a handler → `Settings<T>` (parsed once,
+    validated in `after_context`).
+13. `ctx.shared_store.get::<T>().ok_or(..)` in a handler → `Service<T>`.
+14. A hand-rolled uniqueness or existence query in a handler
+    (`Post::filter(..).count()` before an insert) → `Rules::unique` /
+    `Rules::exists` in a `ValidateWith` impl, extracted with `ValidWith`.
+15. A counter kept with `ctx.cache.get` then `insert` (loses updates when two
+    requests overlap) → `ctx.cache.increment` / `increment_with_expiry`. The
+    same goes for a "is someone already doing this" flag → `ctx.cache.lock`.
+16. `.await?.ok_or(Error::NotFound)?` or a local `not_found()` helper →
+    `.await.or_404()?` (`OrNotFound`, in the prelude).
+17. A hand-written `impl From<MyError> for loco_rs::Error` (usually via
+    `CustomError`) → `impl HttpError for MyError`, or
+    `#[derive(HttpError)]`.
+18. `format!("/posts/{}", id)` (or a URL typed into a template) for one of
+    your own routes → `path(posts::show, &post)` in a handler,
+    `ctx.url_for(posts::show, id)` in a mailer or worker,
+    `{{ path(to='posts::show', id=post.id) }}` in a view. A renamed handler
+    then fails to compile instead of leaving a dead link. Goes with: routes
+    registered as `.add("/", get(list))` → `.get("/", list)`, so the route is
+    known by its handler.

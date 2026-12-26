@@ -1,0 +1,17 @@
+error[E0599]: no method named `find_most_recent` found for struct `HasManyOf<'a, R>` in the current scope
+  --> tests/ui/hb_extension_of_another_relation.rs:19:37
+   |
+19 |     let _ = user.assoc(User::posts).find_most_recent();
+   |                                     ^^^^^^^^^^^^^^^^
+   |
+   = help: items from traits can only be used if the trait is implemented and in scope
+note: `CommentsExtension` defines an item `find_most_recent`, perhaps you need to implement it
+  --> tests/ui/hb_extension_of_another_relation.rs:6:1
+   |
+ 6 | trait CommentsExtension {
+   | ^^^^^^^^^^^^^^^^^^^^^^^
+help: there is a method `instrument` with a similar name, but with different arguments
+  --> $CARGO/tracing-$VERSION/src/instrument.rs
+   |
+   |     fn instrument(self, span: Span) -> Instrumented<Self> {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

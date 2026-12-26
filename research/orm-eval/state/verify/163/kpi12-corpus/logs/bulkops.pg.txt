@@ -1,0 +1,20 @@
+ok   B01
+ok   B02
+ok   B03
+ok   B04
+ok   B05
+ok   B06
+ok   B07
+ok   B08
+ok   B09
+ok   B10
+ok   B11
+ok   B12
+ok   B13
+ok   B14
+ok   B15
+ok   B16
+ok   B17
+ok   B18
+ok   B19
+bulkops: 19 steps, 0 differences

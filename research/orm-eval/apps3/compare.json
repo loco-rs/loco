@@ -1,0 +1,139 @@
+{
+  "tool": "apps3/loc.py: non-blank, non-comment lines in .rs/.rb/.yaml/.yml/.toml; skips target, log, tmp, storage, vendor, snapshots, .claude/.agents",
+  "versions": {
+    "A": "Rails 8.1.4.1 / Ruby 3.3.6 / SQLite",
+    "B": "loco-rs 1.4.0 (crates.io), SeaORM 2.0.4, sea-orm-cli 2.x, SQLite",
+    "C": "loco-rs from this branch, feature orm, loco-orm, SQLite"
+  },
+  "loc": {
+    "rails": {
+      "models": 56,
+      "migrations": 51,
+      "controllers": 61,
+      "tests": 239,
+      "wiring": 0,
+      "generated": 143,
+      "hand_written_total": 407,
+      "grand_total": 550,
+      "domain_total_excl_wiring": 407
+    },
+    "loco-seaorm": {
+      "models": 402,
+      "migrations": 116,
+      "controllers": 237,
+      "tests": 560,
+      "wiring": 256,
+      "generated": 1947,
+      "hand_written_total": 1571,
+      "grand_total": 3518,
+      "domain_total_excl_wiring": 1315
+    },
+    "loco-orm": {
+      "models": 160,
+      "migrations": 69,
+      "controllers": 219,
+      "tests": 519,
+      "wiring": 132,
+      "generated": 0,
+      "hand_written_total": 1099,
+      "grand_total": 1099,
+      "domain_total_excl_wiring": 967
+    },
+    "loco-orm-gen": {
+      "models": 148,
+      "migrations": 64,
+      "controllers": 222,
+      "tests": 590,
+      "wiring": 263,
+      "generated": 1667,
+      "hand_written_total": 1287,
+      "grand_total": 2954,
+      "domain_total_excl_wiring": 1024
+    }
+  },
+  "tests": {
+    "A": {
+      "runs": 22,
+      "assertions": 89,
+      "failures": 0
+    },
+    "B": {
+      "passed": 51,
+      "failed": 0,
+      "spec_tests": 22,
+      "starter_tests": 29
+    },
+    "C": {
+      "passed": 22,
+      "failed": 0,
+      "models": 11,
+      "requests": 11
+    },
+    "loco-orm-gen": {
+      "passed": 52,
+      "failed": 0,
+      "spec_tests": 22
+    }
+  },
+  "e1_bookmark": {
+    "A": {
+      "commands": [
+        "bin/rails g model Bookmark user:references post:references note:string",
+        "bin/rails db:migrate",
+        "bin/rails test"
+      ],
+      "files_new": 3,
+      "files_modified": 2,
+      "schema_regenerated": true,
+      "hand_written_lines": 27,
+      "tests": "24 runs, 0 failures"
+    },
+    "B": {
+      "commands": [
+        "cargo loco generate model bookmark user:references post:references note:string (auto migrates + regenerates entities)",
+        "cargo test"
+      ],
+      "files_new": 4,
+      "files_modified_or_regenerated": 7,
+      "files_total": 11,
+      "files_hand_edited": 2,
+      "hand_written_lines": 39,
+      "generated_lines_touched_approx": 81,
+      "tests": "bookmark ok; existing migration test failed (my test design)"
+    },
+    "C": {
+      "commands": [
+        "cargo fmt",
+        "cargo test"
+      ],
+      "files_new": 2,
+      "files_modified": 5,
+      "hand_written_lines": 43,
+      "tests": "bookmark ok; existing migration test failed (my test design)"
+    }
+  },
+  "notes": "C has no loco new / generators in this branch, so every C file is hand-assembled.",
+  "cold_build_test_seconds": {
+    "rails": {
+      "build": null,
+      "test": 1.2,
+      "total": 1.2
+    },
+    "loco-seaorm": {
+      "build": 89.3,
+      "test": 14.4,
+      "total": 103.7
+    },
+    "loco-orm": {
+      "build": 114.9,
+      "test": 1.8,
+      "total": 116.7
+    },
+    "loco-orm-gen": {
+      "build": 138.4,
+      "test": 18.8,
+      "total": 157.2
+    },
+    "loco_cli_release_build": 67
+  }
+}

@@ -1,6 +1,6 @@
 ---
 title: Sign In with GitHub, Google or OAuth2
-description: Add OAuth2 sign-in with the auth_oauth feature, keep users signed in with a signed cookie session, and read them back with CurrentUser.
+description: Add OAuth2 sign-in with the oauth feature, keep users signed in with a signed cookie session, and read them back with CurrentUser.
 sidebar:
   order: 44
 ---
@@ -11,11 +11,11 @@ Three pieces ship together, in layers:
 
 | Piece | Feature | Rails equivalent |
 |---|---|---|
-| `SignedCookies` (and `EncryptedCookies`) | `auth_session` (`auth_session_encrypted`) | `cookies.signed` / `cookies.encrypted` |
-| `Session`, `CurrentUser<U>`, `MaybeCurrentUser<U>` | `auth_session` | `session`, Devise's `current_user` |
-| `/auth/{provider}` routes, `OAuthHandler`, `Identity` | `auth_oauth` | OmniAuth |
+| `SignedCookies` (and `EncryptedCookies`) | `auth` | `cookies.signed` / `cookies.encrypted` |
+| `Session`, `CurrentUser<U>`, `MaybeCurrentUser<U>` | `auth` | `session`, Devise's `current_user` |
+| `/auth/{provider}` routes, `OAuthHandler`, `Identity` | `oauth` | OmniAuth |
 
-`auth_oauth` turns on `auth_session`, which turns on `auth`. None of them is a default feature.
+`oauth` turns on `auth`. `auth` is a default feature, `oauth` is not.
 
 ## The quick way: the generator
 
@@ -23,7 +23,7 @@ Three pieces ship together, in layers:
 cargo loco generate oauth github
 ```
 
-It writes `src/controllers/oauth.rs`, mounts its routes in `src/app.rs`, adds an `auth.session` secret and an `auth.oauth.providers.github` entry to `config/development.yaml`, `test.yaml` and `production.yaml`, and adds `auth_oauth` to `loco-rs`'s features in `Cargo.toml`. Run it again with another name (`google`, or `okta` for a generic provider) to add a second provider to the same controller.
+It writes `src/controllers/oauth.rs`, mounts its routes in `src/app.rs`, adds an `auth.session` secret and an `auth.oauth.providers.github` entry to `config/development.yaml`, `test.yaml` and `production.yaml`, and adds `oauth` to `loco-rs`'s features in `Cargo.toml`. Run it again with another name (`google`, or `okta` for a generic provider) to add a second provider to the same controller.
 
 Then register an OAuth app with the provider:
 
@@ -42,10 +42,10 @@ Visit `/auth/github`. The rest of this page is what the generator set up, and ho
 ## 1. Enable the feature
 
 ```toml
-loco-rs = { version = "...", features = ["auth_oauth"] }
+loco-rs = { version = "...", features = ["oauth"] }
 ```
 
-`auth_oauth` adds `reqwest` (rustls, ring) for the server-to-server token and profile calls. `auth_session` adds nothing new to the build: signing uses the HMAC-SHA256 that `auth` already compiles. `auth_session_encrypted` adds `aes-gcm`.
+`oauth` adds `reqwest` (rustls, ring) for the server-to-server token and profile calls.
 
 ## 2. Configure the session and providers
 
@@ -56,7 +56,7 @@ auth:
     secret: <%= get_env(name="SESSION_SECRET") %>
     # cookie_name: loco_session
     # max_age: 2592000          # seconds; 30 days
-    # secure: true              # default: true when server.host is https://
+    # secure: true              # default: true in production or when server.host is https://
     # sign_in_path: /login      # where CurrentUser sends signed-out browsers
     # return_to_param: return_to          # the query param it adds
     # navigational_formats: [html]        # which requests get the redirect
@@ -69,18 +69,18 @@ auth:
     # state_cookie_name: loco_oauth_state # prefix; the provider name is appended
     providers:
       github:
-        client_id: <%= get_env(name="GITHUB_CLIENT_ID") %>
-        client_secret: <%= get_env(name="GITHUB_CLIENT_SECRET") %>
+        client_id: '<%= get_env(name="GITHUB_CLIENT_ID") %>'
+        client_secret: '<%= get_env(name="GITHUB_CLIENT_SECRET") %>'
         # scopes: [read:user, user:email]
       google:
-        client_id: <%= get_env(name="GOOGLE_CLIENT_ID") %>
-        client_secret: <%= get_env(name="GOOGLE_CLIENT_SECRET") %>
+        client_id: '<%= get_env(name="GOOGLE_CLIENT_ID") %>'
+        client_secret: '<%= get_env(name="GOOGLE_CLIENT_SECRET") %>'
         authorize_params:
           prompt: select_account
       okta:
         strategy: generic
-        client_id: <%= get_env(name="OKTA_CLIENT_ID") %>
-        client_secret: <%= get_env(name="OKTA_CLIENT_SECRET") %>
+        client_id: '<%= get_env(name="OKTA_CLIENT_ID") %>'
+        client_secret: '<%= get_env(name="OKTA_CLIENT_SECRET") %>'
         authorize_url: https://acme.okta.com/oauth2/v1/authorize
         token_url: https://acme.okta.com/oauth2/v1/token
         userinfo_url: https://acme.okta.com/oauth2/v1/userinfo
@@ -100,14 +100,14 @@ A provider named `github` or `google` uses that preset. Any other name needs `st
 | `pkce` | `true` (S256). Providers without PKCE support ignore it. |
 | `token_auth` | `post` (credentials in the form); `basic` for HTTP Basic |
 
-Without `auth.oauth.base_url`, callback URLs are built from `server.host` (and `server.port`, unless the host is `https://`). Set `base_url` in production so the callback matches what you registered.
+Without `auth.oauth.base_url`, callback URLs are built from `server.host` as written (a plain-HTTP loopback host with no port, such as `http://localhost`, gets `server.port` added). Set `base_url` in production so the callback matches what you registered.
 
 ## 3. Handle the sign-in
 
 Implement `OAuthHandler`. `on_sign_in` gets a normalized `Identity` and returns the id to keep in the session:
 
 ```rust
-use loco_rs::{auth::oauth, prelude::*};
+use loco_rs::prelude::*;
 
 pub struct OAuth;
 
@@ -127,17 +127,14 @@ async fn upsert_user(_ctx: &AppContext, identity: &Identity) -> Result<String> {
     // Find or create the user keyed by (identity.provider, identity.uid).
     Ok(format!("{}:{}", identity.provider, identity.uid))
 }
-
-pub fn routes() -> Routes {
-    oauth::routes::<OAuth>()
-}
 ```
 
-Mount it in `App::routes`:
+Draw its routes in `src/routes.rs`:
 
 ```rust
-AppRoutes::with_default_routes()
-    .add_route(controllers::oauth::routes())
+pub fn draw(routes: &mut RouteSet) {
+    loco_rs::auth::oauth::routes::<controllers::oauth::OAuth>(routes);
+}
 ```
 
 `Identity` carries `provider`, `uid`, `login`, `name`, `email`, `email_verified`, `avatar_url`, `access_token`, `refresh_token`, `expires_at`, `scope` and `raw` (the provider's profile JSON, untouched). Key your users by `(provider, uid)`: `email` and `login` can change. Link a sign-in to an existing account by email only when `email_verified == Some(true)`. For GitHub that means the primary, verified address from `/user/emails`, which needs the `user:email` scope.
@@ -162,14 +159,17 @@ The state cookie (`loco_oauth_state_<provider>`, prefix set by `auth.oauth.state
 
 ### Adding your own routes next to them
 
-`oauth::routes()` returns ordinary `Routes`, so add to them. A literal segment wins over `{provider}`, so a GitHub App install callback can live at `/auth/github/setup`:
+`oauth::routes` draws ordinary routes, so draw yours beside them. A literal segment wins over `{provider}`, so a GitHub App install callback can live at `/auth/github/setup`:
 
 ```rust
-pub fn routes() -> Routes {
-    oauth::routes::<OAuth>().add("/github/setup", get(github_app_setup))
-}
+// src/routes.rs, in `draw`
+loco_rs::auth::oauth::routes::<controllers::oauth::OAuth>(routes);
+routes.get("/auth/github/setup", controllers::oauth::github_app_setup);
+```
 
-async fn github_app_setup(CurrentUser(user): CurrentUser<String>) -> Result<Response> {
+```rust
+// src/controllers/oauth.rs
+pub async fn github_app_setup(CurrentUser(user): CurrentUser<String>) -> Result<Response> {
     format::text(&format!("installed for {user}"))
 }
 ```
@@ -209,6 +209,35 @@ impl OAuthHandler for OAuth {
 }
 ```
 
+## With `generate authentication`
+
+In an app that has the generated [authentication](/docs/how-to/jwt-auth) (a new app with a database does), the user is signed in by a row in `sessions`, so `on_sign_in` returns the token of `Session::start`. `generate oauth` leaves a `TODO` there that refuses the sign-in until you write it:
+
+```rust
+use loco_rs::prelude::*;
+
+use crate::models::{session::Session, user::User};
+
+async fn on_sign_in(_ctx: &AppContext, identity: &Identity) -> Result<SignIn> {
+    let Some(email) = identity.email.as_deref().filter(|_| identity.email_verified == Some(true))
+    else {
+        return Err(Error::Unauthorized("no verified email".to_string()));
+    };
+    let user = match User::find_by_email(email).await? {
+        Some(user) => user,
+        // A password nobody knows; the reset mail sets a real one.
+        None => User::register(email, &loco_rs::hash::random_string(32)).await?,
+    };
+    let session = Session::start(&user, RemoteIP::None, None).await?;
+    Ok(SignIn::new(session.token))
+}
+```
+
+Two settings matter:
+
+- OAuth signs in with the session cookie, so `auth.strategies` must list `session`. An API app has `[jwt]`; use `[session, jwt]`.
+- The `/auth/{provider}` routes must be open: `generate oauth` mounts them in `allow_unauthenticated`.
+
 ## 4. Read the signed-in user
 
 `CurrentUser<String>` gives you the id `on_sign_in` returned:
@@ -225,23 +254,22 @@ async fn home(MaybeCurrentUser(user_id): MaybeCurrentUser<String>) -> Result<Res
 }
 ```
 
-To get a model instead, implement `SessionUser` for it:
+To get a model instead, implement `SessionUser` for it. The generated `User` does, looking up the user of a session token:
 
 ```rust
+// src/models/user.rs
 use loco_rs::{auth::session::SessionUser, prelude::*};
 
 #[async_trait]
-impl SessionUser for users::Model {
-    async fn find_by_session_id(ctx: &AppContext, id: &str) -> Result<Option<Self>> {
-        Ok(users::Entity::find()
-            .filter(users::Column::Pid.eq(id))
-            .one(&ctx.db)
-            .await?)
+impl SessionUser for User {
+    async fn find_by_session_id(_ctx: &AppContext, token: &str) -> Result<Option<Self>> {
+        let owner = Self::query().joins(Self::sessions).filter(Session::token.eq(token));
+        Ok(owner.first().await?)
     }
 }
 
-async fn profile(CurrentUser(user): CurrentUser<users::Model>) -> Result<Response> {
-    format::json(user.name)
+async fn profile(CurrentUser(user): CurrentUser<User>) -> Result<Response> {
+    format::text(&user.email)
 }
 ```
 
@@ -256,9 +284,10 @@ use axum::http::request::Parts;
 use loco_rs::{auth::session::{self, SessionUser}, prelude::*};
 
 #[async_trait]
-impl SessionUser for users::Model {
+impl SessionUser for User {
     async fn find_by_session_id(ctx: &AppContext, id: &str) -> Result<Option<Self>> {
-        Ok(users::Model::find_by_pid(&ctx.db, id).await.ok())
+        let owner = User::query().joins(User::sessions).filter(Session::token.eq(id));
+        Ok(owner.first().on(&ctx.db).await?)
     }
 
     async fn on_signed_out(ctx: &AppContext, parts: &Parts) -> Response {
@@ -308,7 +337,7 @@ auth:
 Nothing in your handlers changes. `Session`, `CurrentUser` and the OAuth routes work the same; the cookie now holds only a signed random id (256 bits), and the data, its expiry and the user id live in the store.
 
 - The session cookie has no `Max-Age`: it ends with the browser. The server ends the session `ttl` after its last use (it slides, so an active user stays signed in). That is why `max_age` applies to the cookie store only, and why remember me, which outlives the browser, has to last longer than `ttl`.
-- **`database`** creates `loco_sessions` and `loco_remember_tokens` the first time a session is used, if they are missing (Postgres and SQLite). The statements run in one transaction under an advisory lock on Postgres, so several processes starting together do not collide, and commands that never touch a session (migrations, tasks) never create them. Only the SHA-256 of the session id is stored, so a leaked table cannot be replayed. Expired rows read as absent and are deleted in batches as sessions are saved; call `SessionStore::purge_expired` from a task to sweep on a schedule.
+- **`database`** creates `loco_sessions` and `loco_remember_tokens` the first time a session is used, if they are missing (Postgres and SQLite). The statements run in one transaction under an advisory lock on Postgres, so several processes starting together do not collide, and commands that never touch a session (migrations, tasks) never create them. Only the SHA-256 of the session id is stored, so a leaked table cannot be replayed. The `data` column is readable JSON and holds the `token` of the user's row in `sessions`. That token does not sign anyone in by itself: the app takes it only from the server-side session, which needs the id in the signed cookie, or from a JWT signed with `auth.jwt.secret`. Sent as a cookie or as a bearer token it is refused. Expired rows read as absent and are deleted in batches as sessions are saved; call `SessionStore::purge_expired` from a task to sweep on a schedule.
 - **`redis`** stores one key per session with a TTL, plus a sorted set per user (members scored by when they expire, dead ones swept on every write) so sign out everywhere finds every live session and series. Its scripts reach keys named by those sets, so it needs a single Redis node; Redis Cluster is not supported. It uses `auth.session.redis_uri`, or the `cache` Redis when that is unset.
 - Signing in with `session.renew()` gives the user a new id, so an id planted before sign-in is dead. Setting a different user id with `set_user_id` rotates the id too, even if you forgot `renew()`. `session.clear()` deletes the record and the browser's remember me series, and stays cleared if you write to the session afterwards (a flash message, say).
 - Writes to an existing session are updates, never inserts: a request that was in flight when the session was signed out or revoked cannot bring it back. The writes of one response (delete the old id, add the new one, rotate the remember series) are one transaction on the `database` store.
@@ -341,9 +370,9 @@ A series has a fixed lifetime, `remember_for` from the sign-in that asked for it
 
 Remember me needs a server-side store. `.remember()` on the `cookie` store returns an error at the call. `?remember=1` on an OAuth link is ignored there, so the sign-in still succeeds. Setting `auth.session.remember_for` with `store: cookie`, or an explicit value that is not longer than `ttl`, or over 400 days (left unset it is 14 days, or `ttl` plus a day if that is longer), stops the app at boot with a message saying so. So do `ttl: 0` and a `remember_cookie_name` equal to `cookie_name`. A response that carries a rotated remember cookie keeps its `Set-Cookie` header, and is marked `Cache-Control: private`, even when the ETag middleware turns it into a `304`. A rotated token that never reached the browser because the request panicked or the write failed looks like a replayed one once the ten seconds pass, and signs that user out everywhere. That is by design.
 
-Server-side stores rely on the `auth_session` middleware to write the session before the response goes out. It is in the default stack; an app that builds its own `Hooks::middlewares` must keep it. If the store write fails, the client gets a `500` and no session cookie.
+Server-side stores rely on the `auth_session` middleware to write the session before the response goes out. It is in the default stack; an app must not remove it in `Hooks::middleware`. If the store write fails, the client gets a `500` and no session cookie.
 
-For single cookies use `SignedCookies` (tamper-evident) or `EncryptedCookies` (also unreadable; feature `auth_session_encrypted`). Both are keyed off the same `auth.session.secret`:
+For single cookies use `SignedCookies` (tamper-evident) or `EncryptedCookies` (also unreadable). Both are keyed off the same `auth.session.secret`:
 
 ```rust
 use loco_rs::prelude::*;
@@ -358,11 +387,11 @@ async fn read(cookies: SignedCookies) -> Result<Response> {
 }
 ```
 
-A tampered cookie, or one signed with a different secret, reads as absent. Every cookie Loco sets is `Path=/; HttpOnly; SameSite=Lax`, plus `Secure` when `server.host` is `https://` (override with `auth.session.secure`) and a `Max-Age`. The OAuth callback is a top-level navigation from the provider's site, and `SameSite=Strict` would drop the state cookie on it, which is why the setting is `Lax`.
+A tampered cookie, or one signed with a different secret, reads as absent. Every cookie Loco sets is `Path=/; HttpOnly; SameSite=Lax`, plus `Secure` in production and when `server.host` is `https://` (override with `auth.session.secure`) and a `Max-Age`. The OAuth callback is a top-level navigation from the provider's site, and `SameSite=Strict` would drop the state cookie on it, which is why the setting is `Lax`.
 
 ## Production checklist
 
-- **Set `auth.session.secret`** from the environment, with a long random value (`openssl rand -base64 64`). Without it, development and test sign cookies with a public default and log a warning. Production refuses (signed-cookie extractors answer `500`), and `cargo loco doctor --production` reports it, along with secrets shorter than 32 characters. Changing the secret signs everyone out.
+- **Set `auth.session.secret`** from the environment, with a long random value (`openssl rand -hex 64`). Without it, development and test sign cookies with a public default and log a warning. Production does not start without it, nor with one shorter than 32 characters or taken from the development config, and `cargo loco doctor --environment production` reports it. Changing the secret signs everyone out.
 - **Set `auth.oauth.base_url`** to your public origin, so callback URLs match what you registered with each provider.
 - **Starting the flow with `POST`.** A `GET /auth/{provider}` lets any page sign a visitor in with whatever account their browser already has at the provider. For plain sign-in that does no harm. For *account linking*, where the identity is attached to the user who is already signed in, it does (OmniAuth's CVE-2015-9284). If you link accounts in `on_sign_in`, start the flow from a CSRF-protected `POST` form.
 - `/auth/sign_out` answers `GET` for simple links. A third-party page can sign users out with it, which is a nuisance, not a breach. Serve sign-out from a `POST` form if that matters to you.
@@ -387,17 +416,18 @@ Most tests only need someone signed in, not the sign-in itself. `sign_in` from `
 
 ```rust
 use loco_rs::testing::prelude::*;
+use myapp::app::App;
 
 #[tokio::test]
-async fn shows_the_dashboard() {
-    request::<App, _, _>(|mut request, ctx| async move {
-        sign_in(&mut request, &ctx, "user-pid").await.unwrap();
-        request.get("/dashboard").await.assert_status_ok();
+async fn shows_the_dashboard() -> Result<()> {
+    let mut app = boot_test::<App>().await?;
 
-        request.clear_cookies(); // signed out again
-        request.get("/dashboard").await.assert_status_unauthorized();
-    })
-    .await;
+    sign_in(&mut app.request, &app.ctx, "user-pid").await?;
+    app.request.get("/dashboard").await.assert_status_ok();
+
+    app.request.clear_cookies(); // signed out again
+    app.request.get("/dashboard").await.assert_status_unauthorized();
+    Ok(())
 }
 ```
 

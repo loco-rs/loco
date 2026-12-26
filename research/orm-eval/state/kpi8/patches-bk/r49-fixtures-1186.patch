@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/fixtures.rs b/loco-orm/src/fixtures.rs
+index e9eeca3c2..974b5835d 100644
+--- a/loco-orm/src/fixtures.rs
++++ b/loco-orm/src/fixtures.rs
+@@ -1183,7 +1183,7 @@ fn render_insert(rows: &[Insert], dialect: Dialect) -> Statement {
+         reports: Vec::new(),
+         skip_cache: false,
+         asynchronous: false,
+-        internal: false,
++        internal: true,
+         label: None,
+         sql: sql.into(),
+         binds,

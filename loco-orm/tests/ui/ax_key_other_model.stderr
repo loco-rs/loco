@@ -1,0 +1,15 @@
+error[E0308]: mismatched types
+  --> tests/ui/ax_key_other_model.rs:25:52
+   |
+25 |     let _ = group.change().will_save_change_to_key(color);
+   |                            ----------------------- ^^^^^ expected `Key<Group, _, _>`, found `Key<Member, Settings, Option<String>>`
+   |                            |
+   |                            arguments to this method are incorrect
+   |
+   = note: expected struct `loco_orm::Key<Group, _, _>`
+              found struct `loco_orm::Key<Member, Settings, std::option::Option<std::string::String>>`
+note: method defined here
+  --> src/write/changeset.rs
+   |
+   |     fn will_save_change_to_key<T: Default, V: PartialEq>(
+   |        ^^^^^^^^^^^^^^^^^^^^^^^

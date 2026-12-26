@@ -1,0 +1,21 @@
+--- loco-orm/src/render/mod.rs
++++ replace == with != in read_label
+@@ -41,17 +41,17 @@
+     thread_local! {
+         static SEEN: std::cell::RefCell<Vec<(usize, usize, &'static Label)>> = const { std::cell::RefCell::new(Vec::new()) };
+     }
+     let key = (model.as_ptr() as usize, model.len());
+     let hit = SEEN.try_with(|seen| {
+         let mut seen = seen.borrow_mut();
+         if let Some(l) = seen
+             .iter()
+-            .find(|(p, n, l)| (*p, *n) == key && l.kind == kind && l.retryable == retryable)
++            .find(|(p, n, l)| (*p, *n) != /* ~ changed by cargo-mutants ~ */ key && l.kind == kind && l.retryable == retryable)
+         {
+             return l.2;
+         }
+         let l = Label::with_retry(model, kind, retryable);
+         seen.push((key.0, key.1, l));
+         l
+     });
+     hit.unwrap_or_else(|_| Label::with_retry(model, kind, retryable))

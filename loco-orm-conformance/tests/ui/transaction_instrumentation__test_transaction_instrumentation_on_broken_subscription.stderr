@@ -1,0 +1,12 @@
+error[E0308]: mismatched types
+ --> tests/ui/transaction_instrumentation__test_transaction_instrumentation_on_broken_subscription.rs:9:32
+  |
+9 |     db.on_transaction(|_event| Err::<(), String>("broken subscriber".to_owned()));
+  |                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `()`, found `Result<(), String>`
+  |
+  = note: expected unit type `()`
+                  found enum `Result<(), std::string::String>`
+help: consider using a semicolon here
+  |
+9 |     db.on_transaction(|_event| { Err::<(), String>("broken subscriber".to_owned()); });
+  |                                +                                                  +++

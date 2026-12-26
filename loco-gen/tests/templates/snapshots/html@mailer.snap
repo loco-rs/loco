@@ -1,0 +1,9 @@
+---
+source: loco-gen/tests/templates/mailer.rs
+expression: read(path)
+---
+{% extends "layouts/mailer.html.tera" %}
+{% block content %}
+<h1>Welcome</h1>
+<p>{{ greeting }},</p>
+{% endblock content %}

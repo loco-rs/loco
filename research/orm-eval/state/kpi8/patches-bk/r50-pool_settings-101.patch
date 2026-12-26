@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/pool_settings.rs b/loco-orm/src/pool_settings.rs
+index 4a696e602..89d82118a 100644
+--- a/loco-orm/src/pool_settings.rs
++++ b/loco-orm/src/pool_settings.rs
+@@ -98,7 +98,7 @@ impl PoolSettings {
+             Some(Some("false")) => None,
+             Some(Some(text)) => {
+                 let v = secs("keepalive", text)?;
+-                (v > 0.0).then(|| duration(v))
++                (v >= 0.0).then(|| duration(v))
+             }
+         };
+         let checkout_timeout = match get("checkout_timeout").flatten() {

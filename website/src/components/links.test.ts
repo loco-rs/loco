@@ -1,5 +1,5 @@
 /**
- * The marketing components were ported "verbatim from the reference mockup",
+ * The marketing components were ported verbatim from a static mockup,
  * and the mockup's placeholders came along with them: both primary CTAs were
  * `href="#"`, the wordmark was a `<div>` so there was no way home from /blog
  * or /casts, the footer's "Docs · GitHub · Discord · Blog" was a single span

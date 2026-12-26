@@ -1,0 +1,5 @@
+error: relation `find` collides with a field or a model verb
+  --> tests/ui/associations__belongs_to_associations__test_dangerous_association_name_raises_argumenterror.rs:11:14
+   |
+11 | #[belongs_to(find: Author)]
+   |              ^^^^

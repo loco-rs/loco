@@ -1,0 +1,89 @@
+{
+  "file": "test/cases/encryption/read_only_null_encryptor_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/encryption/read_only_null_encryptor_test.rb::ActiveRecord::Encryption::ReadOnlyNullEncryptorTest#test_decrypt_returns_the_encrypted_message",
+      "class": "ActiveRecord::Encryption::ReadOnlyNullEncryptorTest",
+      "name": "test_decrypt_returns_the_encrypted_message",
+      "line": 10,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 11,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "some text",
+          "value": "some text",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/read_only_null_encryptor_test.rb::ActiveRecord::Encryption::ReadOnlyNullEncryptorTest#test_encrypt_raises_an_Encryption",
+      "class": "ActiveRecord::Encryption::ReadOnlyNullEncryptorTest",
+      "name": "test_encrypt_raises_an_Encryption",
+      "line": 14,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 15,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::Encryption::Errors::Encryption"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::Encryption::Errors::Encryption",
+            "message": "This encryptor is read-only"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

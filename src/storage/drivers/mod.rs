@@ -2,22 +2,22 @@ use std::{path::Path, time::Duration};
 
 use async_trait::async_trait;
 use bytes::Bytes;
-#[cfg(feature = "storage_opendal")]
+#[cfg(loco_opendal)]
 use opendal::Reader;
 
-#[cfg(feature = "storage_aws_s3")]
+#[cfg(feature = "storage-s3")]
 pub mod aws;
-#[cfg(feature = "storage_azure")]
+#[cfg(feature = "storage-azure")]
 pub mod azure;
-#[cfg(feature = "storage_gcp")]
+#[cfg(feature = "storage-gcs")]
 pub mod gcp;
 pub mod local;
 pub mod mem;
 pub mod null;
-#[cfg(feature = "storage_opendal")]
+#[cfg(loco_opendal)]
 pub mod opendal_adapter;
 
-#[cfg(all(test, feature = "storage_aws_s3"))]
+#[cfg(all(test, feature = "storage-s3"))]
 mod aws_presign_tests;
 
 use super::{stream::BytesStream, StorageError, StorageResult};
@@ -148,22 +148,22 @@ impl ListEntry {
 /// opendal-backed drivers) or an already-materialized byte buffer (used by
 /// custom [`StoreDriver`] implementations built via [`GetResponse::from_bytes`]).
 ///
-/// TODO: Add more methods to `GetResponse` to read the content in different
-/// ways — e.g. read a specific range of bytes from an opendal-backed response.
+/// It reads whole objects: [`bytes`](Self::bytes) at once, or
+/// [`into_stream`](Self::into_stream) piece by piece. There is no ranged read.
 pub struct GetResponse {
     inner: GetResponseInner,
 }
 
 enum GetResponseInner {
     /// An opendal reader — the opendal-backed cloud drivers use this path.
-    #[cfg(feature = "storage_opendal")]
+    #[cfg(loco_opendal)]
     Reader(Reader),
     /// A fully-materialized buffer — custom drivers built from bytes use this.
     Bytes(Bytes),
 }
 
 impl GetResponse {
-    #[cfg(feature = "storage_opendal")]
+    #[cfg(loco_opendal)]
     pub(crate) fn new(stream: Reader) -> Self {
         Self {
             inner: GetResponseInner::Reader(stream),
@@ -189,7 +189,7 @@ impl GetResponse {
     /// Returns a `StorageError` with the reason for the failure.
     pub async fn bytes(&self) -> StorageResult<Bytes> {
         match &self.inner {
-            #[cfg(feature = "storage_opendal")]
+            #[cfg(loco_opendal)]
             GetResponseInner::Reader(reader) => Ok(reader.read(..).await?.to_bytes()),
             GetResponseInner::Bytes(bytes) => Ok(bytes.clone()),
         }
@@ -205,7 +205,7 @@ impl GetResponse {
     /// Returns a `StorageError` if the stream cannot be created.
     pub async fn into_stream(self) -> StorageResult<BytesStream> {
         match self.inner {
-            #[cfg(feature = "storage_opendal")]
+            #[cfg(loco_opendal)]
             GetResponseInner::Reader(reader) => BytesStream::from_reader(reader).await,
             GetResponseInner::Bytes(bytes) => Ok(BytesStream::from_body_stream(
                 futures_util::stream::once(async move { Ok::<_, std::io::Error>(bytes) }),

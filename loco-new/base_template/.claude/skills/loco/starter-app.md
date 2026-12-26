@@ -1,7 +1,7 @@
 # The app you are standing in
 
 `loco new` does not produce an empty project. It produces a working app with
-authentication, a user model, mailers, example tasks, an example worker, and a
+authentication, a user model, mailers, example tasks, an example job, and a
 passing test suite. **Most of what you are about to be asked to build already
 has a working example in the tree.**
 
@@ -12,12 +12,13 @@ is exact.
 
 ## Setting up a new app
 
-Five templates. Picking one answers between one and three follow-up questions:
+Six templates. Picking one answers between one and three follow-up questions:
 
 | Template | DB | Background | Assets |
 |---|---|---|---|
 | Saas App with server side rendering | asks | asks | **serverside** (pinned) |
 | Saas App with client side rendering | asks | asks | **clientside** (pinned) |
+| Saas App with Inertia | asks | asks | **inertia** (pinned) |
 | Rest API (with DB and user auth) | asks | asks | **none** (pinned) |
 | lightweight-service | **none** (pinned) | **async** (pinned) | **none** (pinned) |
 | Advanced | asks | asks | asks |
@@ -27,8 +28,8 @@ The three answers, with their CLI flag values:
 | Flag | Values | Meaning |
 |---|---|---|
 | `--db` | `sqlite` (default), `postgres`, `none` | SQLite is a file, zero setup. Postgres needs a reachable instance. |
-| `--bg` | `async` (default), `queue-redis`, `queue-postgres`, `queue-sqlite`, `blocking` | `async` runs jobs in-process — no separate worker process. `queue-*` needs that backend reachable and a `cargo loco start --worker`. `blocking` **blocks the request** until the job finishes; it is for tests. |
-| `--assets` | `serverside` (default), `clientside`, `none` | `serverside` = Tera templates in `assets/`. `clientside` = a React SPA in `frontend/`. `none` = pure JSON API. |
+| `--bg` | `queue-sqlite` / `queue-postgres` (default, matching `--db`), `async` (default with `--db none`), `queue-redis`, `blocking` | `async` runs jobs in-process — no separate worker process. `queue-*` needs that backend reachable and a `cargo loco start --worker`. `blocking` **blocks the request** until the job finishes; it is for tests. |
+| `--assets` | `serverside` (default), `clientside`, `inertia`, `none` | `serverside` = Tera templates in `assets/`. `clientside` = a React SPA in `frontend/` over a JSON API. `inertia` = React pages in `frontend/` that controllers render, no JSON API. `none` = pure JSON API. |
 
 **Supplying all three flags skips every prompt.** Add `--name` and the run is
 fully non-interactive, which is how you should always invoke it:
@@ -38,14 +39,15 @@ loco new --name blog --db sqlite --bg async --assets none
 ```
 
 `--embedded-assets` bakes static files into the binary. Serverside only — it is
-**silently ignored** for clientside and none.
+**silently ignored** for the others.
 
 ### What to ask the user before running it
 
 You need exactly three facts, and there are good defaults for all of them. Ask
 in this order, and stop asking as soon as the answers are determined:
 
-1. **What kind of app** — JSON API, server-rendered pages, or a React frontend?
+1. **What kind of app** — JSON API, server-rendered pages, React pages rendered by
+   controllers (Inertia), or a React SPA over a JSON API?
    That picks the template and pins `--assets`.
 2. **Which database** — SQLite unless they say otherwise, or they mention
    deploying somewhere with a managed Postgres. `none` only if they explicitly
@@ -64,33 +66,39 @@ With a database (`--db sqlite|postgres`), which is the common case:
 
 ```
 src/
-  app.rs                    Hooks impl — routes, workers, tasks, initializers are registered HERE
-  controllers/auth.rs       register, login, verify, forgot, reset, magic-link — all working
-  views/auth.rs             the DTOs those handlers render
+  app.rs                    Hooks impl — jobs, tasks, initializers are registered HERE
+  routes.rs                 every route is drawn HERE
+  controllers/sessions.rs   sign in and out
+  controllers/passwords.rs  reset a password by mail
   models/
-    _entities/users.rs      GENERATED from the schema — never edit
-    users.rs                the users model: finders, password handling, validation
-  mailers/auth.rs           welcome / forgot / magic_link, with html+text+subject templates
+    user.rs                 the `#[model]` User: `#[has_secure_password]`, finders, validation
+    session.rs              one row per signed-in browser or client
+  mailers/passwords_mailer.rs  the reset link; templates in assets/views/passwords_mailer/
+  jobs/password_reset_job.rs  sends that mail; the queue holds the address, not the link
   tasks/user_create.rs      a working Task
   tasks/user_delete.rs      a second working Task
-  workers/downloader.rs     a working BackgroundWorker
-  dtos/common.rs            Page<T> and ApiError; `scaffold` adds dtos/<plural>.rs (ts-rs DTOs) beside it
-  fixtures/users.yaml       seed data
-migration/src/
-  m20220101_000001_users.rs the users table
+  jobs/download_job.rs      a working Job
+  views/common.rs           ApiError; `scaffold` adds views/<plural>.rs (a ts-rs `<Model>View`) beside it
+  migrations/mod.rs         `orm::migrations!` — the list of migrations, in order
+  migrations/m..._create_users_and_sessions.rs  the users and sessions tables
+db/seeds/users.yaml         seed data for `cargo loco db seed`
 tests/
-  requests/auth.rs          request tests against the auth endpoints
-  models/users.rs           model tests, with insta snapshots
+  requests/sessions.rs      request tests for signing in
+  requests/prepare_data.rs  sign_in_ann: creates a user and signs the test client in
+  tasks/user_create.rs      task tests (and user_delete.rs)
 config/{development,test,production}.yaml
 ```
+
+Each config file includes a `cache:` block (`InMem` in development and test; `Database` in production when the app has a database, else `InMem`), so `ctx.cache` stores values out of the box.
 
 Conditional pieces:
 
 | Condition | You also get |
 |---|---|
-| `--assets serverside` | `assets/` (Tera views, i18n, static files) and `src/initializers/view_engine.rs` |
-| `--assets clientside` | `frontend/` — a Vite + React + react-router SPA with a typed API client, login page, and auth guard |
-| `--db none` | **no** models, migration, mailers, fixtures, or auth. You get `src/controllers/home.rs` + `src/views/home.rs` instead of the auth controller. |
+| `--assets serverside` | `assets/` (Tera views, i18n, static files) and `src/initializers/view_engine.rs`; sign-in is HTML forms and a cookie |
+| `--assets clientside` | `frontend/` — a Vite + React + react-router SPA with a typed API client, login and password reset pages, and auth guard |
+| `--assets inertia` | `frontend/` — Vite + React pages rendered by controllers, with a worked page and form (`src/controllers/greetings.rs`, `frontend/src/pages/Home.tsx`, `tests/requests/greetings.rs`); sign-in is React pages and a cookie. See `recipes/endpoint.md` |
+| `--db none` | **no** models, migration, mailers, fixtures, or auth. You get `src/controllers/home.rs` + `src/views/home.rs` instead. |
 
 Auth and mailers are tied to the database: a db app always has both, a `--db
 none` app has neither. There is no flag to separate them.
@@ -107,38 +115,41 @@ compiles, it is idiomatic by construction, and it is shorter than prose.
 
 | Writing this | Read this first |
 |---|---|
-| a model with finders and validation | `src/models/users.rs` |
-| a migration | `migration/src/m20220101_000001_users.rs` |
-| a controller with routes and params | `src/controllers/auth.rs` |
-| a response DTO | `src/views/auth.rs` |
+| a model with finders and validation | `src/models/user.rs` |
+| a migration | `src/migrations/m..._create_users_and_sessions.rs` |
+| a controller with routes and params | `src/controllers/sessions.rs` |
 | a `Task` | `src/tasks/user_create.rs` |
-| a `BackgroundWorker` | `src/workers/downloader.rs` |
-| a mailer, with templates | `src/mailers/auth.rs` + `src/mailers/auth/welcome/` |
-| a request test | `tests/requests/auth.rs` |
-| a request test that needs a logged-in user | `tests/requests/prepare_data.rs` — `init_user_login` and `auth_header` are already written; do not roll your own |
-| a model test with fixtures | `tests/models/users.rs` |
+| a `Job` | `src/jobs/download_job.rs` |
+| a mailer, with templates | `src/mailers/passwords_mailer.rs` |
+| a request test | `tests/requests/sessions.rs` |
+| a request test that needs a signed-in user | `tests/requests/prepare_data.rs` |
+| a test with the database and fixtures | `tests/tasks/user_create.rs` |
 | registering anything | `src/app.rs` |
 
-`src/app.rs` is the single most important file to read. Every route, worker,
-task, and initializer in the app is registered there, and it shows you the exact
-shape your own registration must take.
+`src/routes.rs` and `src/app.rs` are the most important files to read. Every
+route is drawn in the first; every job, task and initializer is registered in
+the second. They show you the exact shape your own must take.
 
 ---
 
-## What the users model already gives you
+## What authentication already gives you
 
-Do not rebuild any of this:
+This is the output of `cargo loco generate authentication`. Do not rebuild any
+of it:
 
-- password hashing and verification
-- a `pid` (UUID) for every user, generated on save
-- an `api_key`
-- email verification tokens and timestamps
-- password reset tokens with expiry
-- magic-link tokens
-- `Validatable` rules, enforced in `before_save`
+- `User::register`, `find_by_email`, `reset_password`, `sign_out_everywhere`
+- password hashing, `authenticate` and reset tokens, from `#[has_secure_password]`
+- `Session::start` / `Session::end`, so a sign-in can be revoked
+- `CurrentUser<User>` in any handler
+- every route behind `RequireAuthentication` except the ones listed in
+  `allow_unauthenticated`, so what you generate is protected
+- `sign_in_ann` in `tests/requests/prepare_data.rs`
+- a rate limit on sign-in and on the reset mail
+- `#[validate(..)]` rules (email format, unique email), run by every create and update
 
-If a request involves users, extend `src/models/users.rs` rather than creating a
-parallel model.
+There is no registration, email verification or magic link. If a request
+involves users, extend `src/models/user.rs` rather than creating a parallel
+model. See `recipes/auth.md`.
 
 ---
 

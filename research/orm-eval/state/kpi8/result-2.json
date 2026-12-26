@@ -1,0 +1,302 @@
+{
+  "_base": {
+    "excluded": {
+      "ui (loco-orm and loco-orm-conformance trybuild targets)": "fail on the unmutated base in this environment (2 of 181 cases; compiler-output drift); doc tests are not run"
+    },
+    "stages": {
+      "conformance": {
+        "exit": 0,
+        "pass": true,
+        "seconds": 889
+      },
+      "lib": {
+        "exit": 0,
+        "pass": true,
+        "seconds": 12
+      },
+      "loco-orm": {
+        "exit": 0,
+        "pass": true,
+        "seconds": 271
+      }
+    },
+    "status": "green"
+  },
+  "_summary": {
+    "base": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "caught": 38,
+    "classes": 38,
+    "measured_on": [
+      "ef21dbdfb1605a21839b462f367beaa22e4f2233"
+    ],
+    "note": "All 38 classes measured on ef21dbd (verify 65-era base, includes mu_features.rs); first_failing_test is <target>::<test> for every row; no row is weak. The base control (_base) was run on an earlier base (b98e4f3) and not repeated. The patches apply on 7a1a4f8 (verify 68), where they were last re-aimed.",
+    "rate": 1.0,
+    "valid": 38
+  },
+  "autosave-fk-not-written": {
+    "caught": true,
+    "first_failing_test": "a2_features::sqlite",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "belongs-to-key-not-copied": {
+    "caught": true,
+    "first_failing_test": "a2_features::sqlite",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "between-bounds-swapped": {
+    "caught": true,
+    "first_failing_test": "lib::render::expr::tests::insert_select_snapshot",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "composite-key-order-swapped": {
+    "caught": true,
+    "first_failing_test": "mu_features::sqlite",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "count-distinct-counts-duplicates": {
+    "caught": true,
+    "first_failing_test": "r5_features::sqlite",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "count-ignores-limit": {
+    "caught": true,
+    "first_failing_test": "k1_features::sqlite",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "count-skips-default-scope": {
+    "caught": true,
+    "first_failing_test": "mu_features::sqlite",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "counter-cache-not-decremented": {
+    "caught": true,
+    "first_failing_test": "a1_features::sqlite",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "decimal-precision-lost": {
+    "caught": true,
+    "first_failing_test": "mu_features::sqlite",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "default-scope-dropped-by-relation-scope": {
+    "caught": true,
+    "first_failing_test": "mu_features::sqlite",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "default-scope-not-on-relations": {
+    "caught": true,
+    "first_failing_test": "mu_features::sqlite",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "dirty-tracking-text-unchanged": {
+    "caught": true,
+    "first_failing_test": "a2_features::sqlite",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "distinct-drops-order-by": {
+    "caught": true,
+    "first_failing_test": "lib::render::select::tests::clauses_keys_aliases_limits",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "eager-load-duplicate-parent-keys": {
+    "caught": true,
+    "first_failing_test": "mu_features::sqlite",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "group-by-first-key-only": {
+    "caught": true,
+    "first_failing_test": "lib::render::select::tests::seeded_insert_selects_snapshot",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "ident-quote-not-doubled": {
+    "caught": true,
+    "first_failing_test": "lib::render::ddl::tests::dotted_table_names_split_on_the_first_dot",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "ids-eager-duplicates": {
+    "caught": true,
+    "first_failing_test": "c3_features::sqlite",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "in-empty-list-inverted": {
+    "caught": true,
+    "first_failing_test": "lib::render::expr::tests::insert_select_snapshot",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "insert-many-no-timestamps": {
+    "caught": true,
+    "first_failing_test": "i3_features::sqlite",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "last-window-offset-lost": {
+    "caught": true,
+    "first_failing_test": "q4_features::sqlite",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "left-join-aliased-as-inner": {
+    "caught": true,
+    "first_failing_test": "lib::render::select::tests::join_on_chain_parentheses_are_pinned",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "lock-nowait-dropped": {
+    "caught": true,
+    "first_failing_test": "lib::render::select::tests::row_locks_are_pinned",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "lock-share-as-update": {
+    "caught": true,
+    "first_failing_test": "lib::render::select::tests::seeded_insert_selects_snapshot",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "null-compared-with-equals": {
+    "caught": true,
+    "first_failing_test": "lib::render::expr::tests::prec_table_matches_written_parenthesisation",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "page-offset-off-by-one": {
+    "caught": true,
+    "first_failing_test": "mu_features::sqlite",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "paginate-total-is-window": {
+    "caught": true,
+    "first_failing_test": "mu_features::sqlite",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "savepoint-error-released": {
+    "caught": true,
+    "first_failing_test": "features_savepoints::savepoints_nest_and_roll_back_independently",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "savepoint-rollback-only-ignored": {
+    "caught": true,
+    "first_failing_test": "z1_features::sqlite",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "sqlite-offset-without-limit": {
+    "caught": true,
+    "first_failing_test": "lib::render::select::tests::clauses_keys_aliases_limits",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "timestamp-offset-dropped": {
+    "caught": true,
+    "first_failing_test": "mu_features::sqlite",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "touch-parent-new-only-skipped": {
+    "caught": true,
+    "first_failing_test": "lt_features::sqlite",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "transaction-commits-after-error": {
+    "caught": true,
+    "first_failing_test": "tx_features::sqlite",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "uniqueness-includes-self": {
+    "caught": true,
+    "first_failing_test": "features_validations::validations_rules_contexts_and_chain",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "uniqueness-scope-ignored": {
+    "caught": true,
+    "first_failing_test": "dy_features::unique_scoped_by_a_column_rejects_the_same_pair_only",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "unscoped-keeps-default-scope": {
+    "caught": true,
+    "first_failing_test": "mu_features::sqlite",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "update-skips-updated-at": {
+    "caught": true,
+    "first_failing_test": "p1_features::sqlite",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "update-skips-validation": {
+    "caught": true,
+    "first_failing_test": "callbacks_chain::both_dialects",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  },
+  "upsert-conflict-target-ignored": {
+    "caught": true,
+    "first_failing_test": "lib::render::expr::tests::insert_quirks_are_pinned",
+    "measured_on": "ef21dbdfb1605a21839b462f367beaa22e4f2233",
+    "stage": "loco-orm",
+    "status": "caught"
+  }
+}

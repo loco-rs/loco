@@ -1,0 +1,3 @@
+Found 50 mutants to test
+ok       Unmutated baseline in 259s build + 47s test
+50 mutants tested in 46m: 38 caught, 12 unviable

@@ -1,0 +1,2074 @@
+   Compiling loco-orm v0.1.0 (/home/user/loco/loco-orm)
+warning: unused import: `TextEncryptor`
+  --> loco-orm/src/encryption.rs:38:74
+   |
+38 | use crate::crypto::{ContentCodec, ContentEncryptor, JsonSerializer, Res, TextEncryptor, Zlib};
+   |                                                                          ^^^^^^^^^^^^^
+   |
+   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `loco-orm` (lib) generated 1 warning
+    Finished `test` profile [unoptimized] target(s) in 21.05s
+   Doc-tests loco_orm
+
+running 512 tests
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 173) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 117) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 183) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 132) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 272) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 25) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 282) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 358) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 387) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 399) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 211) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 251) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 45) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 469) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 502) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 546) ... FAILED
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 59) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 520) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 665) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 680) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 736) ... ignored
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 484) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 696) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 76) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 822) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 841) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1005) ... ignored
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 427) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 94) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1039) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1013) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1063) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1128) ... ok
+test loco-orm/src/../docs/guide/associations.md - guide_associations (line 781) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1104) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1186) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1444) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1276) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1353) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1400) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1477) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1552) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1590) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1670) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1829) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1742) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1782) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 1855) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 290) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 255) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 27) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 328) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 360) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 313) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 384) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 456) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 422) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 408) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 474) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 530) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 551) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 600) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 482) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 676) ... FAILED
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 509) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 711) ... FAILED
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 647) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 89) ... FAILED
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 570) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 855) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 816) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 981) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 890) ... ok
+test loco-orm/src/../docs/guide/fixtures.md - guide_fixtures (line 100) ... ok
+test loco-orm/src/../docs/guide/migrations.md - guide_migrations (line 170) ... ok
+test loco-orm/src/../docs/guide/basics.md - guide_basics (line 924) ... ok
+test loco-orm/src/../docs/guide/migrations.md - guide_migrations (line 18) ... ok
+test loco-orm/src/../docs/guide/migrations.md - guide_migrations (line 191) ... ok
+test loco-orm/src/../docs/guide/fixtures.md - guide_fixtures (line 14) ... ok
+test loco-orm/src/../docs/guide/migrations.md - guide_migrations (line 252) ... ok
+test loco-orm/src/../docs/guide/migrations.md - guide_migrations (line 299) ... ok
+test loco-orm/src/../docs/guide/migrations.md - guide_migrations (line 335) ... ok
+test loco-orm/src/../docs/guide/migrations.md - guide_migrations (line 374) ... ok
+test loco-orm/src/../docs/guide/migrations.md - guide_migrations (line 50) ... ignored
+test loco-orm/src/../docs/guide/migrations.md - guide_migrations (line 395) ... ok
+test loco-orm/src/../docs/guide/migrations.md - guide_migrations (line 449) ... ok
+test loco-orm/src/../docs/guide/migrations.md - guide_migrations (line 482) ... ok
+test loco-orm/src/../docs/guide/migrations.md - guide_migrations (line 543) ... ok
+test loco-orm/src/../docs/guide/migrations.md - guide_migrations (line 520) ... ok
+test loco-orm/src/../docs/guide/migrations.md - guide_migrations (line 617) ... ok
+test loco-orm/src/../docs/guide/migrations.md - guide_migrations (line 580) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1011) ... ok
+test loco-orm/src/../docs/guide/migrations.md - guide_migrations (line 64) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1034) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1061) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1094) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1081) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 117) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1187) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1169) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1106) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1137) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1215) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1250) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1273) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1231) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1336) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1358) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 136) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1468) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1390) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1508) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1581) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1543) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1605) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1420) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1661) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 165) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 175) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1793) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1722) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1707) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 190) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1837) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1869) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1898) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1933) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1963) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 1983) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2008) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2047) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2028) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 207) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2118) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2069) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2242) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2140) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2217) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2176) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2264) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 233) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2370) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2320) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2405) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2498) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2531) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2344) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2615) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2658) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 249) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2698) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2728) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2761) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 267) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2807) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2820) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2832) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2856) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2876) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2893) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 291) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2933) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2961) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2986) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2999) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3014) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2553) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3053) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3089) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2781) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3134) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3146) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3157) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3168) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3187) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 2438) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3212) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3222) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3238) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3277) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3332) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3359) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3376) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3400) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3408) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3418) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3432) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3455) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3469) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3479) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3030) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 310) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3508) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3525) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3540) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3566) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3592) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3624) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3642) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3659) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3681) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3718) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3494) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3733) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3753) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3770) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 319) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3812) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3822) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3829) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3837) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 348) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3851) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3883) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3911) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3945) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3966) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 3789) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 372) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4022) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4041) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4062) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4082) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4112) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 385) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4127) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4144) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4167) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4193) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4228) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4248) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4259) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4278) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4297) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 431) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4310) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4342) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4374) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4408) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4438) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4455) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4465) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4491) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4515) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4536) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 398) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4565) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4594) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4667) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4681) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4748) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4777) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4802) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4835) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4859) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4871) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4884) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4895) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 40) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4921) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4933) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4941) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4949) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4959) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4971) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 4987) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5007) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 412) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5039) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5052) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5065) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5088) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5110) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5163) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5216) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 490) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5322) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5367) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5387) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5435) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5445) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5493) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5505) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5527) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 455) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 513) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5627) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5646) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5668) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 568) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5691) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5705) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5728) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5772) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5814) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 582) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5842) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5869) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5895) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5914) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5930) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5568) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5942) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5963) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5978) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6011) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6023) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6030) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6061) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6087) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6106) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5259) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6134) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6150) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6163) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6181) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6203) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6218) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6239) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6257) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6267) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6279) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 594) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6303) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6328) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 613) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6391) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6409) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6436) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6470) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6498) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6519) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6526) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 628) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6543) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6568) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6601) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6615) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 653) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 5584) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6676) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6693) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6714) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6726) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6740) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 662) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6755) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6777) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6789) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6812) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6822) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6836) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6856) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6887) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6903) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6919) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6933) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6664) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6959) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6973) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6992) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7007) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7028) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 675) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7065) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7078) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7096) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7044) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7117) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7134) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7151) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7169) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7192) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 6361) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7267) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7284) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7299) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7326) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7350) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7368) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7390) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7415) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7434) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7463) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7496) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7513) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7522) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7543) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7556) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7573) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 695) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7599) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7652) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7709) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7729) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 711) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 759) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7768) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7782) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7801) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7816) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7846) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7863) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7876) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 725) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7923) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7943) ... FAILED
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7989) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7903) ... FAILED
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8000) ... FAILED
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8016) ... FAILED
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8033) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8098) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8116) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 774) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8152) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8161) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8177) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8206) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8222) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8128) ... FAILED
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8233) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8252) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8279) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8320) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8332) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8353) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 801) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8450) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8487) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8527) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8540) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 823) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8570) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 7750) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 841) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8590) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8678) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8615) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8726) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 872) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8636) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8768) ... FAILED
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8783) ... FAILED
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8657) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8802) ... FAILED
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8813) ... FAILED
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8893) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8916) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8925) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8941) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8953) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8964) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8976) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8987) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 9003) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 88) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 884) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 9017) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 9037) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 908) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 9062) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 9083) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 9142) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 9166) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 9192) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 9210) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 9235) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 9257) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 9282) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 9295) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 9339) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 9127) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 9361) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 9399) ... FAILED
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 9104) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 9465) ... FAILED
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 9487) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 934) ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 9512) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 9526) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 9555) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 9573) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 9629) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 9432) ... FAILED
+test loco-orm/src/coded.rs - coded (line 7) ... ignored
+test loco-orm/src/constraints.rs - constraints (line 4) ... ignored
+test loco-orm/src/encryption.rs - encryption (line 18) ... ignored
+test loco-orm/src/encryption_case.rs - encryption_case (line 9) ... ignored
+test loco-orm/src/encryption_context.rs - encryption_context (line 13) ... ignored
+test loco-orm/src/exec.rs - exec::Db::on_statement (line 1392) - compile ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 950) ... ok
+test loco-orm/src/exec.rs - exec::Db::transaction_with (line 1676) - compile ... ok
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 8834) ... ok
+test loco-orm/src/fixtures.rs - fixtures (line 19) ... ignored
+test loco-orm/src/fixtures.rs - fixtures::FixtureSets (line 813) ... ignored
+test loco-orm/src/fixtures.rs - fixtures::fixture_accessors (line 931) ... ignored
+test loco-orm/src/migrate/blocks.rs - migrate::blocks::Schema::reversible (line 90) ... ignored
+test loco-orm/src/migrate/mod.rs - migrate (line 4) ... ignored
+test loco-orm/src/migrate/recorder.rs - migrate::recorder::JoinTable (line 90) ... ignored
+test loco-orm/src/migrate/schema.rs - migrate::schema::Schema::run (line 3943) ... ignored
+test loco-orm/src/exec/cache.rs - exec::cache::Cached (line 107) - compile ... ok
+test loco-orm/src/query.rs - query::Query<M,S,L>::in_order_of (line 947) ... ignored
+test loco-orm/src/query.rs - query::Query<M,S,L>::limit_per (line 1486) ... ignored
+test loco-orm/src/../docs/guide/querying.md - guide_querying (line 975) ... ok
+test loco-orm/src/rails_time.rs - rails_time (line 7) ... ignored
+test loco-orm/src/exec/tx_options.rs - exec::tx_options::TxOptions (line 97) ... ok
+test loco-orm/src/statement_cache.rs - statement_cache (line 8) ... ignored
+test loco-orm/src/upsert.rs - upsert (line 4) ... ignored
+test loco-orm/src/query_logs.rs - query_logs::TagName (line 20) ... ok
+test loco-orm/src/pg_value.rs - pg_value::parse_blank_as_none (line 2374) ... ok
+test loco-orm/src/serializable.rs - serializable (line 8) - compile ... ok
+
+failures:
+
+---- loco-orm/src/../docs/guide/associations.md - guide_associations (line 546) stdout ----
+error: unknown start of token: `
+   --> loco-orm/src/../docs/guide/associations.md:547:79
+    |
+547 | One table, a discriminator column, and a closed Rust family (D116; corpus app `museum`, D1043). Rails'
+    |                                                                               ^
+    |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+    |
+547 - One table, a discriminator column, and a closed Rust family (D116; corpus app `museum`, D1043). Rails'
+547 + One table, a discriminator column, and a closed Rust family (D116; corpus app 'museum`, D1043). Rails'
+    |
+
+error: unknown start of token: `
+   --> loco-orm/src/../docs/guide/associations.md:547:86
+    |
+547 | One table, a discriminator column, and a closed Rust family (D116; corpus app `museum`, D1043). Rails'
+    |                                                                                      ^
+    |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+    |
+547 - One table, a discriminator column, and a closed Rust family (D116; corpus app `museum`, D1043). Rails'
+547 + One table, a discriminator column, and a closed Rust family (D116; corpus app `museum', D1043). Rails'
+    |
+
+error: prefix `Rails` is unknown
+   --> loco-orm/src/../docs/guide/associations.md:547:97
+    |
+547 | One table, a discriminator column, and a closed Rust family (D116; corpus app `museum`, D1043). Rails'
+    |                                                                                                 ^^^^^ unknown prefix
+    |
+    = note: prefixed identifiers and literals are reserved since Rust 2021
+help: consider inserting whitespace here
+    |
+547 | One table, a discriminator column, and a closed Rust family (D116; corpus app `museum`, D1043). Rails '
+    |                                                                                                      +
+
+error[E0762]: unterminated character literal
+   --> loco-orm/src/../docs/guide/associations.md:547:102
+    |
+547 | One table, a discriminator column, and a closed Rust family (D116; corpus app `museum`, D1043). Rails'
+    |                                                                                                      ^
+
+error: aborting due to 4 previous errors
+
+For more information about this error, try `rustc --explain E0762`.
+Couldn't compile the test.
+---- loco-orm/src/../docs/guide/basics.md - guide_basics (line 676) stdout ----
+error: unknown start of token: \u{a7}
+   --> loco-orm/src/../docs/guide/basics.md:678:16
+    |
+678 | > Implemented: §18 has the compiled examples; this block only shows the attribute syntax.
+    |                ^
+
+error: unknown start of token: `
+   --> loco-orm/src/../docs/guide/basics.md:679:1
+    |
+679 | ```rust,ignore
+    | ^^^
+    |
+    = note: character appears 2 more times
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+    |
+679 - ```rust,ignore
+679 + '''rust,ignore
+    |
+
+error: expected item, found `>`
+   --> loco-orm/src/../docs/guide/basics.md:678:1
+    |
+678 | > Implemented: §18 has the compiled examples; this block only shows the attribute syntax.
+    | ^ expected item
+    |
+    = note: for a full list of items that can appear in modules, see <https://doc.rust-lang.org/reference/items.html>
+
+error: aborting due to 3 previous errors
+
+Couldn't compile the test.
+---- loco-orm/src/../docs/guide/basics.md - guide_basics (line 711) stdout ----
+error: unknown start of token: \u{a7}
+   --> loco-orm/src/../docs/guide/basics.md:712:16
+    |
+712 | > Implemented: §18 has the compiled examples; this block only shows the attribute syntax.
+    |                ^
+
+error: unknown start of token: `
+   --> loco-orm/src/../docs/guide/basics.md:713:1
+    |
+713 | ```rust,ignore
+    | ^^^
+    |
+    = note: character appears 2 more times
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+    |
+713 - ```rust,ignore
+713 + '''rust,ignore
+    |
+
+error: expected item, found `>`
+   --> loco-orm/src/../docs/guide/basics.md:712:1
+    |
+712 | > Implemented: §18 has the compiled examples; this block only shows the attribute syntax.
+    | ^ expected item
+    |
+    = note: for a full list of items that can appear in modules, see <https://doc.rust-lang.org/reference/items.html>
+
+error: aborting due to 3 previous errors
+
+Couldn't compile the test.
+---- loco-orm/src/../docs/guide/basics.md - guide_basics (line 89) stdout ----
+error: unknown start of token: \u{a7}
+  --> loco-orm/src/../docs/guide/basics.md:91:72
+   |
+91 | > Syntax sketch, not compiled; every feature shown is implemented (see §18 for validations, and `DbEnum`/`DbIntEnum` below for store...
+   |                                                                        ^
+
+error: unknown start of token: `
+  --> loco-orm/src/../docs/guide/basics.md:91:97
+   |
+91 | > Syntax sketch, not compiled; every feature shown is implemented (see §18 for validations, and `DbEnum`/`DbIntEnum` below for store...
+   |                                                                                                 ^
+   |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+   |
+91 - > Syntax sketch, not compiled; every feature shown is implemented (see §18 for validations, and `DbEnum`/`DbIntEnum` below for stored values).
+91 + > Syntax sketch, not compiled; every feature shown is implemented (see §18 for validations, and 'DbEnum`/`DbIntEnum` below for stored values).
+   |
+
+error: unknown start of token: `
+  --> loco-orm/src/../docs/guide/basics.md:91:104
+   |
+91 | > Syntax sketch, not compiled; every feature shown is implemented (see §18 for validations, and `DbEnum`/`DbIntEnum` below for store...
+   |                                                                                                        ^
+   |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+   |
+91 - > Syntax sketch, not compiled; every feature shown is implemented (see §18 for validations, and `DbEnum`/`DbIntEnum` below for stored values).
+91 + > Syntax sketch, not compiled; every feature shown is implemented (see §18 for validations, and `DbEnum'/`DbIntEnum` below for stored values).
+   |
+
+error: unknown start of token: `
+  --> loco-orm/src/../docs/guide/basics.md:91:106
+   |
+91 | > Syntax sketch, not compiled; every feature shown is implemented (see §18 for validations, and `DbEnum`/`DbIntEnum` below for store...
+   |                                                                                                          ^
+   |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+   |
+91 - > Syntax sketch, not compiled; every feature shown is implemented (see §18 for validations, and `DbEnum`/`DbIntEnum` below for stored values).
+91 + > Syntax sketch, not compiled; every feature shown is implemented (see §18 for validations, and `DbEnum`/'DbIntEnum` below for stored values).
+   |
+
+error: unknown start of token: `
+  --> loco-orm/src/../docs/guide/basics.md:91:116
+   |
+91 | > Syntax sketch, not compiled; every feature shown is implemented (see §18 for validations, and `DbEnum`/`DbIntEnum` below for store...
+   |                                                                                                                    ^
+   |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+   |
+91 - > Syntax sketch, not compiled; every feature shown is implemented (see §18 for validations, and `DbEnum`/`DbIntEnum` below for stored values).
+91 + > Syntax sketch, not compiled; every feature shown is implemented (see §18 for validations, and `DbEnum`/`DbIntEnum' below for stored values).
+   |
+
+error: unknown start of token: `
+  --> loco-orm/src/../docs/guide/basics.md:92:1
+   |
+92 | ```rust,ignore
+   | ^^^
+   |
+   = note: character appears 2 more times
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+   |
+92 - ```rust,ignore
+92 + '''rust,ignore
+   |
+
+error: expected item, found `>`
+  --> loco-orm/src/../docs/guide/basics.md:91:1
+   |
+91 | > Syntax sketch, not compiled; every feature shown is implemented (see §18 for validations, and `DbEnum`/`DbIntEnum` below for store...
+   | ^ expected item
+   |
+   = note: for a full list of items that can appear in modules, see <https://doc.rust-lang.org/reference/items.html>
+
+error: aborting due to 7 previous errors
+
+Couldn't compile the test.
+---- loco-orm/src/../docs/guide/querying.md - guide_querying (line 7943) stdout ----
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7944:1
+     |
+7944 | `sql::collate(expr, collation)` is `expr COLLATE ..` for one statement, in a filter, an order or a group. The column
+     | ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7944 - `sql::collate(expr, collation)` is `expr COLLATE ..` for one statement, in a filter, an order or a group. The column
+7944 + 'sql::collate(expr, collation)` is `expr COLLATE ..` for one statement, in a filter, an order or a group. The column
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7944:31
+     |
+7944 | `sql::collate(expr, collation)` is `expr COLLATE ..` for one statement, in a filter, an order or a group. The column
+     |                               ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7944 - `sql::collate(expr, collation)` is `expr COLLATE ..` for one statement, in a filter, an order or a group. The column
+7944 + `sql::collate(expr, collation)' is `expr COLLATE ..` for one statement, in a filter, an order or a group. The column
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7944:36
+     |
+7944 | `sql::collate(expr, collation)` is `expr COLLATE ..` for one statement, in a filter, an order or a group. The column
+     |                                    ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7944 - `sql::collate(expr, collation)` is `expr COLLATE ..` for one statement, in a filter, an order or a group. The column
+7944 + `sql::collate(expr, collation)` is 'expr COLLATE ..` for one statement, in a filter, an order or a group. The column
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7944:52
+     |
+7944 | `sql::collate(expr, collation)` is `expr COLLATE ..` for one statement, in a filter, an order or a group. The column
+     |                                                    ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7944 - `sql::collate(expr, collation)` is `expr COLLATE ..` for one statement, in a filter, an order or a group. The column
+7944 + `sql::collate(expr, collation)` is `expr COLLATE ..' for one statement, in a filter, an order or a group. The column
+     |
+
+error: prefix `migration` is unknown
+    --> loco-orm/src/../docs/guide/querying.md:7945:13
+     |
+7945 | form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+     |             ^^^^^^^^^ unknown prefix
+     |
+     = note: prefixed identifiers and literals are reserved since Rust 2021
+help: consider inserting whitespace here
+     |
+7945 | form is the migration 's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+     |                      +
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7945:25
+     |
+7945 | form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+     |                         ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7945 - form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+7945 + form is the migration's '.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7945:47
+     |
+7945 | form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+     |                                               ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7945 - form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+7945 + form is the migration's `.collation(Collation)'. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7945:50
+     |
+7945 | form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+     |                                                  ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7945 - form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+7945 + form is the migration's `.collation(Collation)`. 'Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7945:57
+     |
+7945 | form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+     |                                                         ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7945 - form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+7945 + form is the migration's `.collation(Collation)`. `Binary' is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7945:62
+     |
+7945 | form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+     |                                                              ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7945 - form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+7945 + form is the migration's `.collation(Collation)`. `Binary` is 'BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7945:69
+     |
+7945 | form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+     |                                                                     ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7945 - form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+7945 + form is the migration's `.collation(Collation)`. `Binary` is `BINARY' on SQLite and `"C"` on PostgreSQL, `Named` is the
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7945:85
+     |
+7945 | form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+     |                                                                                     ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7945 - form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+7945 + form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and '"C"` on PostgreSQL, `Named` is the
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7945:89
+     |
+7945 | form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+     |                                                                                         ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7945 - form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+7945 + form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"' on PostgreSQL, `Named` is the
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7945:106
+     |
+7945 | form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+     |                                                                                                          ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7945 - form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+7945 + form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, 'Named` is the
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7945:112
+     |
+7945 | form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+     |                                                                                                                ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7945 - form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named` is the
+7945 + form is the migration's `.collation(Collation)`. `Binary` is `BINARY` on SQLite and `"C"` on PostgreSQL, `Named' is the
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7946:50
+     |
+7946 | quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase` there is `Error::Unsupported`
+     |                                                  ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7946 - quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase` there is `Error::Unsupported`
+7946 + quoted collation name on both. PostgreSQL has no 'NOCASE`, so `Collation::NoCase` there is `Error::Unsupported`
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7946:57
+     |
+7946 | quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase` there is `Error::Unsupported`
+     |                                                         ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7946 - quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase` there is `Error::Unsupported`
+7946 + quoted collation name on both. PostgreSQL has no `NOCASE', so `Collation::NoCase` there is `Error::Unsupported`
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7946:63
+     |
+7946 | quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase` there is `Error::Unsupported`
+     |                                                               ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7946 - quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase` there is `Error::Unsupported`
+7946 + quoted collation name on both. PostgreSQL has no `NOCASE`, so 'Collation::NoCase` there is `Error::Unsupported`
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7946:81
+     |
+7946 | quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase` there is `Error::Unsupported`
+     |                                                                                 ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7946 - quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase` there is `Error::Unsupported`
+7946 + quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase' there is `Error::Unsupported`
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7946:92
+     |
+7946 | quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase` there is `Error::Unsupported`
+     |                                                                                            ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7946 - quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase` there is `Error::Unsupported`
+7946 + quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase` there is 'Error::Unsupported`
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7946:111
+     |
+7946 | quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase` there is `Error::Unsupported`
+     |                                                                                                               ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7946 - quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase` there is `Error::Unsupported`
+7946 + quoted collation name on both. PostgreSQL has no `NOCASE`, so `Collation::NoCase` there is `Error::Unsupported'
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7947:10
+     |
+7947 | (compare `lower(col)` instead), the same answer the column form gives.
+     |          ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7947 - (compare `lower(col)` instead), the same answer the column form gives.
+7947 + (compare 'lower(col)` instead), the same answer the column form gives.
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7947:21
+     |
+7947 | (compare `lower(col)` instead), the same answer the column form gives.
+     |                     ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7947 - (compare `lower(col)` instead), the same answer the column form gives.
+7947 + (compare `lower(col)' instead), the same answer the column form gives.
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7948:7
+     |
+7948 | Test: `tests/sr_generated.rs` (`guide_collate`).
+     |       ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7948 - Test: `tests/sr_generated.rs` (`guide_collate`).
+7948 + Test: 'tests/sr_generated.rs` (`guide_collate`).
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7948:29
+     |
+7948 | Test: `tests/sr_generated.rs` (`guide_collate`).
+     |                             ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7948 - Test: `tests/sr_generated.rs` (`guide_collate`).
+7948 + Test: `tests/sr_generated.rs' (`guide_collate`).
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7948:32
+     |
+7948 | Test: `tests/sr_generated.rs` (`guide_collate`).
+     |                                ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7948 - Test: `tests/sr_generated.rs` (`guide_collate`).
+7948 + Test: `tests/sr_generated.rs` ('guide_collate`).
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7948:46
+     |
+7948 | Test: `tests/sr_generated.rs` (`guide_collate`).
+     |                                              ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7948 - Test: `tests/sr_generated.rs` (`guide_collate`).
+7948 + Test: `tests/sr_generated.rs` (`guide_collate').
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7952:5
+     |
+7952 | The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+     |     ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7952 - The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+7952 + The 'loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7952:18
+     |
+7952 | The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+     |                  ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7952 - The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+7952 + The `loco_orm::pg' value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7952:33
+     |
+7952 | The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+     |                                 ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7952 - The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+7952 + The `loco_orm::pg` value types ('Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7952:39
+     |
+7952 | The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+     |                                       ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7952 - The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+7952 + The `loco_orm::pg` value types (`Point', `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7952:42
+     |
+7952 | The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+     |                                          ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7952 - The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+7952 + The `loco_orm::pg` value types (`Point`, 'Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7952:47
+     |
+7952 | The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+     |                                               ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7952 - The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+7952 + The `loco_orm::pg` value types (`Point`, `Line', `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7952:50
+     |
+7952 | The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+     |                                                  ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7952 - The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+7952 + The `loco_orm::pg` value types (`Point`, `Line`, 'LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7952:55
+     |
+7952 | The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+     |                                                       ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7952 - The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+7952 + The `loco_orm::pg` value types (`Point`, `Line`, `LSeg', `Box2D`, `Path`, `Polygon`, `Circle`,
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7952:58
+     |
+7952 | The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+     |                                                          ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7952 - The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+7952 + The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, 'Box2D`, `Path`, `Polygon`, `Circle`,
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7952:64
+     |
+7952 | The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+     |                                                                ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7952 - The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+7952 + The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D', `Path`, `Polygon`, `Circle`,
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7952:67
+     |
+7952 | The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+     |                                                                   ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7952 - The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+7952 + The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, 'Path`, `Polygon`, `Circle`,
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7952:72
+     |
+7952 | The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+     |                                                                        ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7952 - The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+7952 + The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path', `Polygon`, `Circle`,
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7952:75
+     |
+7952 | The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+     |                                                                           ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7952 - The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+7952 + The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, 'Polygon`, `Circle`,
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7952:83
+     |
+7952 | The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+     |                                                                                   ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7952 - The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+7952 + The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon', `Circle`,
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7952:86
+     |
+7952 | The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+     |                                                                                      ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7952 - The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+7952 + The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, 'Circle`,
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7952:93
+     |
+7952 | The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+     |                                                                                             ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7952 - The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle`,
+7952 + The `loco_orm::pg` value types (`Point`, `Line`, `LSeg`, `Box2D`, `Path`, `Polygon`, `Circle',
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7953:1
+     |
+7953 | `Inet`, `Cidr`, `MacAddr`) parse and print PostgreSQL's text forms, so a value typed in a form or
+     | ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7953 - `Inet`, `Cidr`, `MacAddr`) parse and print PostgreSQL's text forms, so a value typed in a form or
+7953 + 'Inet`, `Cidr`, `MacAddr`) parse and print PostgreSQL's text forms, so a value typed in a form or
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7953:6
+     |
+7953 | `Inet`, `Cidr`, `MacAddr`) parse and print PostgreSQL's text forms, so a value typed in a form or
+     |      ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7953 - `Inet`, `Cidr`, `MacAddr`) parse and print PostgreSQL's text forms, so a value typed in a form or
+7953 + `Inet', `Cidr`, `MacAddr`) parse and print PostgreSQL's text forms, so a value typed in a form or
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7953:9
+     |
+7953 | `Inet`, `Cidr`, `MacAddr`) parse and print PostgreSQL's text forms, so a value typed in a form or
+     |         ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7953 - `Inet`, `Cidr`, `MacAddr`) parse and print PostgreSQL's text forms, so a value typed in a form or
+7953 + `Inet`, 'Cidr`, `MacAddr`) parse and print PostgreSQL's text forms, so a value typed in a form or
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7953:14
+     |
+7953 | `Inet`, `Cidr`, `MacAddr`) parse and print PostgreSQL's text forms, so a value typed in a form or
+     |              ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7953 - `Inet`, `Cidr`, `MacAddr`) parse and print PostgreSQL's text forms, so a value typed in a form or
+7953 + `Inet`, `Cidr', `MacAddr`) parse and print PostgreSQL's text forms, so a value typed in a form or
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7953:17
+     |
+7953 | `Inet`, `Cidr`, `MacAddr`) parse and print PostgreSQL's text forms, so a value typed in a form or
+     |                 ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7953 - `Inet`, `Cidr`, `MacAddr`) parse and print PostgreSQL's text forms, so a value typed in a form or
+7953 + `Inet`, `Cidr`, 'MacAddr`) parse and print PostgreSQL's text forms, so a value typed in a form or
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7953:25
+     |
+7953 | `Inet`, `Cidr`, `MacAddr`) parse and print PostgreSQL's text forms, so a value typed in a form or
+     |                         ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7953 - `Inet`, `Cidr`, `MacAddr`) parse and print PostgreSQL's text forms, so a value typed in a form or
+7953 + `Inet`, `Cidr`, `MacAddr') parse and print PostgreSQL's text forms, so a value typed in a form or
+     |
+
+error: prefix `PostgreSQL` is unknown
+    --> loco-orm/src/../docs/guide/querying.md:7953:44
+     |
+7953 | `Inet`, `Cidr`, `MacAddr`) parse and print PostgreSQL's text forms, so a value typed in a form or
+     |                                            ^^^^^^^^^^ unknown prefix
+     |
+     = note: prefixed identifiers and literals are reserved since Rust 2021
+help: consider inserting whitespace here
+     |
+7953 | `Inet`, `Cidr`, `MacAddr`) parse and print PostgreSQL 's text forms, so a value typed in a form or
+     |                                                      +
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7954:15
+     |
+7954 | copied out of `psql` is a Rust value:
+     |               ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7954 - copied out of `psql` is a Rust value:
+7954 + copied out of 'psql` is a Rust value:
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7954:20
+     |
+7954 | copied out of `psql` is a Rust value:
+     |                    ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7954 - copied out of `psql` is a Rust value:
+7954 + copied out of `psql' is a Rust value:
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7956:1
+     |
+7956 | ```rust,ignore
+     | ^^^
+     |
+     = note: character appears 2 more times
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7956 - ```rust,ignore
+7956 + '''rust,ignore
+     |
+
+error: expected one of `!` or `::`, found `(`
+    --> loco-orm/src/../docs/guide/querying.md:7944:14
+     |
+7944 | `sql::collate(expr, collation)` is `expr COLLATE ..` for one statement, in a filter, an order or a group. The column
+     |              ^ expected one of `!` or `::`
+
+error: aborting due to 54 previous errors
+
+Couldn't compile the test.
+---- loco-orm/src/../docs/guide/querying.md - guide_querying (line 7903) stdout ----
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7904:8
+     |
+7904 | # 198. `Isolation::ReadUncommitted` on SQLite (PY, D666)
+     |        ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7904 - # 198. `Isolation::ReadUncommitted` on SQLite (PY, D666)
+7904 + # 198. 'Isolation::ReadUncommitted` on SQLite (PY, D666)
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7904:35
+     |
+7904 | # 198. `Isolation::ReadUncommitted` on SQLite (PY, D666)
+     |                                   ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7904 - # 198. `Isolation::ReadUncommitted` on SQLite (PY, D666)
+7904 + # 198. `Isolation::ReadUncommitted' on SQLite (PY, D666)
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:7906:1
+     |
+7906 | ```rust,ignore
+     | ^^^
+     |
+     = note: character appears 2 more times
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+7906 - ```rust,ignore
+7906 + '''rust,ignore
+     |
+
+error: expected one of `!` or `[`, found `198.`
+    --> loco-orm/src/../docs/guide/querying.md:7904:3
+     |
+7904 | # 198. `Isolation::ReadUncommitted` on SQLite (PY, D666)
+     |   ^^^^ expected one of `!` or `[`
+
+error: aborting due to 4 previous errors
+
+Couldn't compile the test.
+---- loco-orm/src/../docs/guide/querying.md - guide_querying (line 8000) stdout ----
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:8003:1
+     |
+8003 | `Money` columns aggregate and default like any other typed column. `sum` over money is money (`None` for no rows), and a migration...
+     | ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+8003 - `Money` columns aggregate and default like any other typed column. `sum` over money is money (`None` for no rows), and a migration default is a typed `Money`, not a string.
+8003 + 'Money` columns aggregate and default like any other typed column. `sum` over money is money (`None` for no rows), and a migration default is a typed `Money`, not a string.
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:8003:7
+     |
+8003 | `Money` columns aggregate and default like any other typed column. `sum` over money is money (`None` for no rows), and a migration...
+     |       ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+8003 - `Money` columns aggregate and default like any other typed column. `sum` over money is money (`None` for no rows), and a migration default is a typed `Money`, not a string.
+8003 + `Money' columns aggregate and default like any other typed column. `sum` over money is money (`None` for no rows), and a migration default is a typed `Money`, not a string.
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:8003:68
+     |
+8003 | `Money` columns aggregate and default like any other typed column. `sum` over money is money (`None` for no rows), and a migration...
+     |                                                                    ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+8003 - `Money` columns aggregate and default like any other typed column. `sum` over money is money (`None` for no rows), and a migration default is a typed `Money`, not a string.
+8003 + `Money` columns aggregate and default like any other typed column. 'sum` over money is money (`None` for no rows), and a migration default is a typed `Money`, not a string.
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:8003:72
+     |
+8003 | `Money` columns aggregate and default like any other typed column. `sum` over money is money (`None` for no rows), and a migration...
+     |                                                                        ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+8003 - `Money` columns aggregate and default like any other typed column. `sum` over money is money (`None` for no rows), and a migration default is a typed `Money`, not a string.
+8003 + `Money` columns aggregate and default like any other typed column. `sum' over money is money (`None` for no rows), and a migration default is a typed `Money`, not a string.
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:8003:95
+     |
+8003 | `Money` columns aggregate and default like any other typed column. `sum` over money is money (`None` for no rows), and a migration...
+     |                                                                                               ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+8003 - `Money` columns aggregate and default like any other typed column. `sum` over money is money (`None` for no rows), and a migration default is a typed `Money`, not a string.
+8003 + `Money` columns aggregate and default like any other typed column. `sum` over money is money ('None` for no rows), and a migration default is a typed `Money`, not a string.
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:8003:100
+     |
+8003 | `Money` columns aggregate and default like any other typed column. `sum` over money is money (`None` for no rows), and a migration...
+     |                                                                                                    ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+8003 - `Money` columns aggregate and default like any other typed column. `sum` over money is money (`None` for no rows), and a migration default is a typed `Money`, not a string.
+8003 + `Money` columns aggregate and default like any other typed column. `sum` over money is money (`None' for no rows), and a migration default is a typed `Money`, not a string.
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:8003:151
+     |
+8003 | ...money (`None` for no rows), and a migration default is a typed `Money`, not a string.
+     |                                                                   ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+8003 - `Money` columns aggregate and default like any other typed column. `sum` over money is money (`None` for no rows), and a migration default is a typed `Money`, not a string.
+8003 + `Money` columns aggregate and default like any other typed column. `sum` over money is money (`None` for no rows), and a migration default is a typed 'Money`, not a string.
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:8003:157
+     |
+8003 | ...(`None` for no rows), and a migration default is a typed `Money`, not a string.
+     |                                                                   ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+8003 - `Money` columns aggregate and default like any other typed column. `sum` over money is money (`None` for no rows), and a migration default is a typed `Money`, not a string.
+8003 + `Money` columns aggregate and default like any other typed column. `sum` over money is money (`None` for no rows), and a migration default is a typed `Money', not a string.
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:8005:1
+     |
+8005 | ```rust,ignore
+     | ^^^
+     |
+     = note: character appears 2 more times
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+8005 - ```rust,ignore
+8005 + '''rust,ignore
+     |
+
+error: expected one of `!` or `[`, found `211.`
+    --> loco-orm/src/../docs/guide/querying.md:8001:3
+     |
+8001 | # 211. Money sums and defaults (RF, D966)
+     |   ^^^^ expected one of `!` or `[`
+
+error: aborting due to 10 previous errors
+
+Couldn't compile the test.
+---- loco-orm/src/../docs/guide/querying.md - guide_querying (line 8016) stdout ----
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:8019:1
+     |
+8019 | `t.id()` makes a `bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came ...
+     | ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+8019 - `t.id()` makes a `bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came from `serial` (a sequence default) or `IDENTITY`.
+8019 + 't.id()` makes a `bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came from `serial` (a sequence default) or `IDENTITY`.
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:8019:8
+     |
+8019 | `t.id()` makes a `bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came ...
+     |        ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+8019 - `t.id()` makes a `bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came from `serial` (a sequence default) or `IDENTITY`.
+8019 + `t.id()' makes a `bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came from `serial` (a sequence default) or `IDENTITY`.
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:8019:18
+     |
+8019 | `t.id()` makes a `bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came ...
+     |                  ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+8019 - `t.id()` makes a `bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came from `serial` (a sequence default) or `IDENTITY`.
+8019 + `t.id()` makes a 'bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came from `serial` (a sequence default) or `IDENTITY`.
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:8019:25
+     |
+8019 | `t.id()` makes a `bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came ...
+     |                         ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+8019 - `t.id()` makes a `bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came from `serial` (a sequence default) or `IDENTITY`.
+8019 + `t.id()` makes a `bigint' identity key. Any other column can be an identity column too, and reflection says whether a column came from `serial` (a sequence default) or `IDENTITY`.
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:8019:136
+     |
+8019 | ...ity column too, and reflection says whether a column came from `serial` (a sequence default) or `IDENTITY`.
+     |                                                                   ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+8019 - `t.id()` makes a `bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came from `serial` (a sequence default) or `IDENTITY`.
+8019 + `t.id()` makes a `bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came from 'serial` (a sequence default) or `IDENTITY`.
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:8019:143
+     |
+8019 | ...umn too, and reflection says whether a column came from `serial` (a sequence default) or `IDENTITY`.
+     |                                                                   ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+8019 - `t.id()` makes a `bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came from `serial` (a sequence default) or `IDENTITY`.
+8019 + `t.id()` makes a `bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came from `serial' (a sequence default) or `IDENTITY`.
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:8019:169
+     |
+8019 | ...ys whether a column came from `serial` (a sequence default) or `IDENTITY`.
+     |                                                                   ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+8019 - `t.id()` makes a `bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came from `serial` (a sequence default) or `IDENTITY`.
+8019 + `t.id()` makes a `bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came from `serial` (a sequence default) or 'IDENTITY`.
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:8019:178
+     |
+8019 | ...r a column came from `serial` (a sequence default) or `IDENTITY`.
+     |                                                                   ^
+     |
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+8019 - `t.id()` makes a `bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came from `serial` (a sequence default) or `IDENTITY`.
+8019 + `t.id()` makes a `bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came from `serial` (a sequence default) or `IDENTITY'.
+     |
+
+error: unknown start of token: `
+    --> loco-orm/src/../docs/guide/querying.md:8021:1
+     |
+8021 | ```rust,ignore
+     | ^^^
+     |
+     = note: character appears 2 more times
+help: Unicode character '`' (Grave Accent) looks like ''' (Single Quote), but it is not
+     |
+8021 - ```rust,ignore
+8021 + '''rust,ignore
+     |
+
+error: expected one of `!` or `[`, found `212.`
+    --> loco-orm/src/../docs/guide/querying.md:8017:3
+     |
+8017 | # 212. Serial and identity columns (RF, D967)
+     |   ^^^^ expected one of `!` or `[`
+
+error: aborting due to 10 previous errors
+
+Couldn't compile the test.
+---- loco-orm/src/../docs/guide/querying.md - guide_querying (line 8128) stdout ----
+error: cannot find attribute `model` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:8138:3
+     |
+8138 | #[model(table = "foreign_professors")]                      // Rails: self.primary_key = "id"
+     |   ^^^^^
+
+error: cannot find attribute `key` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:8139:39
+     |
+8139 | pub struct ForeignProfessorWithPk { #[key] pub id: i32, pub name: String }
+     |                                       ^^^
+
+error: cannot find attribute `model` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:8135:3
+     |
+8135 | #[model(table = "foreign_professors", key = none)]          // Rails: primary_key is nil
+     |   ^^^^^
+
+error[E0425]: cannot find value `db` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:8129:14
+     |
+8129 | let schema = db.schema();
+     |              ^^ not found in this scope
+
+error[E0728]: `await` is only allowed inside `async` functions and blocks
+    --> loco-orm/src/../docs/guide/querying.md:8130:43
+     |
+8128 | fn main() { #[allow(non_snake_case)] fn _doctest_main_loco_orm_src____docs_guide_querying_md_8128_0() {
+     |                                      ---------------------------------------------------------------- this is not `async`
+8129 | let schema = db.schema();
+8130 | schema.table_exists("foreign_professors").await?;          // false
+     |                                           ^^^^^ only allowed inside `async` functions and blocks
+
+error[E0728]: `await` is only allowed inside `async` functions and blocks
+    --> loco-orm/src/../docs/guide/querying.md:8131:49
+     |
+8128 | fn main() { #[allow(non_snake_case)] fn _doctest_main_loco_orm_src____docs_guide_querying_md_8128_0() {
+     |                                      ---------------------------------------------------------------- this is not `async`
+...
+8131 | schema.data_source_exists("foreign_professors").await?;     // true
+     |                                                 ^^^^^ only allowed inside `async` functions and blocks
+
+error[E0728]: `await` is only allowed inside `async` functions and blocks
+    --> loco-orm/src/../docs/guide/querying.md:8132:25
+     |
+8128 | fn main() { #[allow(non_snake_case)] fn _doctest_main_loco_orm_src____docs_guide_querying_md_8128_0() {
+     |                                      ---------------------------------------------------------------- this is not `async`
+...
+8132 | schema.foreign_tables().await?;                             // ["foreign_professors"]
+     |                         ^^^^^ only allowed inside `async` functions and blocks
+
+error[E0728]: `await` is only allowed inside `async` functions and blocks
+    --> loco-orm/src/../docs/guide/querying.md:8133:51
+     |
+8128 | fn main() { #[allow(non_snake_case)] fn _doctest_main_loco_orm_src____docs_guide_querying_md_8128_0() {
+     |                                      ---------------------------------------------------------------- this is not `async`
+...
+8133 | schema.foreign_table_exists("foreign_professors").await?;   // true
+     |                                                   ^^^^^ only allowed inside `async` functions and blocks
+
+error: aborting due to 8 previous errors
+
+Some errors have detailed explanations: E0425, E0728.
+For more information about an error, try `rustc --explain E0425`.
+Couldn't compile the test.
+---- loco-orm/src/../docs/guide/querying.md - guide_querying (line 8768) stdout ----
+error[E0425]: cannot find value `db` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:8769:13
+     |
+8769 | let guard = db.preventing_writes();
+     |             ^^ not found in this scope
+
+error[E0728]: `await` is only allowed inside `async` functions and blocks
+    --> loco-orm/src/../docs/guide/querying.md:8770:38
+     |
+8768 | fn main() { #[allow(non_snake_case)] fn _doctest_main_loco_orm_src____docs_guide_querying_md_8768_0() {
+     |                                      ---------------------------------------------------------------- this is not `async`
+8769 | let guard = db.preventing_writes();
+8770 | Note::new().body("a").create(&guard).await;                  // Err(Error::ReadOnly)
+     |                                      ^^^^^ only allowed inside `async` functions and blocks
+
+error[E0728]: `await` is only allowed inside `async` functions and blocks
+    --> loco-orm/src/../docs/guide/querying.md:8771:55
+     |
+8768 | fn main() { #[allow(non_snake_case)] fn _doctest_main_loco_orm_src____docs_guide_querying_md_8768_0() {
+     |                                      ---------------------------------------------------------------- this is not `async`
+...
+8771 | Note::new().body("b").create(guard.allowing_writes()).await?;
+     |                                                       ^^^^^ only allowed inside `async` functions and blocks
+
+error[E0433]: cannot find type `Note` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:8770:1
+     |
+8770 | Note::new().body("a").create(&guard).await;                  // Err(Error::ReadOnly)
+     | ^^^^ use of undeclared type `Note`
+
+error[E0433]: cannot find type `Note` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:8771:1
+     |
+8771 | Note::new().body("b").create(guard.allowing_writes()).await?;
+     | ^^^^ use of undeclared type `Note`
+
+error: aborting due to 5 previous errors
+
+Some errors have detailed explanations: E0425, E0433, E0728.
+For more information about an error, try `rustc --explain E0425`.
+Couldn't compile the test.
+---- loco-orm/src/../docs/guide/querying.md - guide_querying (line 8783) stdout ----
+error[E0425]: cannot find value `url` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:8789:40
+     |
+8789 |     settings.apply(ConnectOptions::new(url)).max_age_jitter(0.1),
+     |                                        ^^^ not found in this scope
+
+error[E0728]: `await` is only allowed inside `async` functions and blocks
+    --> loco-orm/src/../docs/guide/querying.md:8790:3
+     |
+8783 | fn main() { #[allow(non_snake_case)] fn _doctest_main_loco_orm_src____docs_guide_querying_md_8783_0() {
+     |                                      ---------------------------------------------------------------- this is not `async`
+...
+8790 | ).await?;
+     |   ^^^^^ only allowed inside `async` functions and blocks
+
+error[E0433]: cannot find type `PoolSettings` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:8784:16
+     |
+8784 | let settings = PoolSettings::from_pairs(&[
+     |                ^^^^^^^^^^^^ use of undeclared type `PoolSettings`
+
+error[E0433]: cannot find type `Db` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:8788:10
+     |
+8788 | let db = Db::connect_with(
+     |          ^^ use of undeclared type `Db`
+
+error[E0433]: cannot find type `ConnectOptions` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:8789:20
+     |
+8789 |     settings.apply(ConnectOptions::new(url)).max_age_jitter(0.1),
+     |                    ^^^^^^^^^^^^^^ use of undeclared type `ConnectOptions`
+
+error: aborting due to 5 previous errors
+
+Some errors have detailed explanations: E0425, E0433, E0728.
+For more information about an error, try `rustc --explain E0425`.
+Couldn't compile the test.
+---- loco-orm/src/../docs/guide/querying.md - guide_querying (line 8802) stdout ----
+error[E0425]: cannot find value `db` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:8803:15
+     |
+8803 | let reading = db.connected_to(Role::Reading);
+     |               ^^ not found in this scope
+
+error[E0728]: `await` is only allowed inside `async` functions and blocks
+    --> loco-orm/src/../docs/guide/querying.md:8804:39
+     |
+8802 | fn main() { #[allow(non_snake_case)] fn _doctest_main_loco_orm_src____docs_guide_querying_md_8802_0() {
+     |                                      ---------------------------------------------------------------- this is not `async`
+8803 | let reading = db.connected_to(Role::Reading);
+8804 | let n = Post::query().count(&reading).await?;
+     |                                       ^^^^^ only allowed inside `async` functions and blocks
+
+error[E0433]: cannot find type `Role` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:8803:31
+     |
+8803 | let reading = db.connected_to(Role::Reading);
+     |                               ^^^^ use of undeclared type `Role`
+
+error[E0433]: cannot find type `Post` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:8804:9
+     |
+8804 | let n = Post::query().count(&reading).await?;
+     |         ^^^^ use of undeclared type `Post`
+
+error: aborting due to 4 previous errors
+
+Some errors have detailed explanations: E0425, E0433, E0728.
+For more information about an error, try `rustc --explain E0425`.
+Couldn't compile the test.
+---- loco-orm/src/../docs/guide/querying.md - guide_querying (line 8813) stdout ----
+error[E0425]: cannot find value `primary` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:8815:25
+     |
+8815 |     ConnectOptions::new(primary).max_connections(10)
+     |                         ^^^^^^^ not found in this scope
+
+error[E0425]: cannot find value `replica` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:8816:22
+     |
+8816 |         .replica_url(replica).replica_max_connections(4),
+     |                      ^^^^^^^ not found in this scope
+
+error[E0728]: `await` is only allowed inside `async` functions and blocks
+    --> loco-orm/src/../docs/guide/querying.md:8817:3
+     |
+8813 | fn main() { #[allow(non_snake_case)] fn _doctest_main_loco_orm_src____docs_guide_querying_md_8813_0() {
+     |                                      ---------------------------------------------------------------- this is not `async`
+...
+8817 | ).await?;
+     |   ^^^^^ only allowed inside `async` functions and blocks
+
+error[E0433]: cannot find type `Db` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:8814:10
+     |
+8814 | let db = Db::connect_with(
+     |          ^^ use of undeclared type `Db`
+
+error[E0433]: cannot find type `ConnectOptions` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:8815:5
+     |
+8815 |     ConnectOptions::new(primary).max_connections(10)
+     |     ^^^^^^^^^^^^^^ use of undeclared type `ConnectOptions`
+
+error: aborting due to 5 previous errors
+
+Some errors have detailed explanations: E0425, E0433, E0728.
+For more information about an error, try `rustc --explain E0425`.
+Couldn't compile the test.
+---- loco-orm/src/../docs/guide/querying.md - guide_querying (line 9399) stdout ----
+error[E0425]: cannot find value `s` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:9400:1
+     |
+9400 | s.create_enum("color", ["blue", "green"]);
+     | ^ not found in this scope
+
+error[E0425]: cannot find value `s` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:9401:1
+     |
+9401 | s.create_table("enums", |t| { t.id(); t.enum_native("best_color", "color").default("blue"); });
+     | ^ not found in this scope
+
+error[E0425]: cannot find value `s` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:9402:1
+     |
+9402 | s.rename_enum_value("color", "blue", "red");          // reverts to "blue"
+     | ^ not found in this scope
+
+error[E0425]: cannot find value `s` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:9403:1
+     |
+9403 | s.drop_enum_if_exists("color", ["blue", "green"]);    // reverts to create_enum
+     | ^ not found in this scope
+
+error[E0425]: cannot find value `s` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:9404:1
+     |
+9404 | s.create_enum("other.mood", ["sad", "ok"]);           // schema-qualified; so is the column type
+     | ^ not found in this scope
+
+error[E0425]: cannot find value `db` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:9405:1
+     |
+9405 | db.schema().enums().await?;                           // [("color", ["blue", "green"])]
+     | ^^ not found in this scope
+
+error[E0425]: cannot find value `db` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:9406:1
+     |
+9406 | db.schema().table_exists("other.moods").await?;
+     | ^^ not found in this scope
+
+error[E0728]: `await` is only allowed inside `async` functions and blocks
+    --> loco-orm/src/../docs/guide/querying.md:9405:21
+     |
+9399 | fn main() { #[allow(non_snake_case)] fn _doctest_main_loco_orm_src____docs_guide_querying_md_9399_0() {
+     |                                      ---------------------------------------------------------------- this is not `async`
+...
+9405 | db.schema().enums().await?;                           // [("color", ["blue", "green"])]
+     |                     ^^^^^ only allowed inside `async` functions and blocks
+
+error[E0728]: `await` is only allowed inside `async` functions and blocks
+    --> loco-orm/src/../docs/guide/querying.md:9406:41
+     |
+9399 | fn main() { #[allow(non_snake_case)] fn _doctest_main_loco_orm_src____docs_guide_querying_md_9399_0() {
+     |                                      ---------------------------------------------------------------- this is not `async`
+...
+9406 | db.schema().table_exists("other.moods").await?;
+     |                                         ^^^^^ only allowed inside `async` functions and blocks
+
+error: aborting due to 9 previous errors
+
+Some errors have detailed explanations: E0425, E0728.
+For more information about an error, try `rustc --explain E0425`.
+Couldn't compile the test.
+---- loco-orm/src/../docs/guide/querying.md - guide_querying (line 9465) stdout ----
+error: expected one of `!` or `::`, found `.`
+    --> loco-orm/src/../docs/guide/querying.md:9466:11
+     |
+9466 | Parent::id.in_query(Kid::query().filter(cond).select(Kid::parent_id))
+     |           ^ expected one of `!` or `::`
+
+error: aborting due to 1 previous error
+
+Couldn't compile the test.
+---- loco-orm/src/../docs/guide/querying.md - guide_querying (line 9432) stdout ----
+error[E0433]: cannot find type `ErrorKind` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:9438:52
+     |
+9438 |     .locale("es", Messages::new().default_message(&ErrorKind::Taken, "ya está en uso"))
+     |                                                    ^^^^^^^^^ use of undeclared type `ErrorKind`
+     |
+help: consider importing this enum
+     |
+9431 + use std::io::ErrorKind;
+     |
+
+error[E0433]: cannot find type `ErrorKind` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:9439:55
+     |
+9439 |     .locale("es-MX", Messages::new().default_message(&ErrorKind::Taken, "ya existe"))
+     |                                                       ^^^^^^^^^ use of undeclared type `ErrorKind`
+     |
+help: consider importing this enum
+     |
+9431 + use std::io::ErrorKind;
+     |
+
+error[E0425]: cannot find value `errors` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:9444:46
+     |
+9444 | let es = locales.translate_in::<Page>("es", &errors)?;
+     |                                              ^^^^^^ not found in this scope
+
+error[E0425]: cannot find type `Page` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:9444:33
+     |
+9444 | let es = locales.translate_in::<Page>("es", &errors)?;
+     |                                 ^^^^ not found in this scope
+     |
+help: you might be missing a type parameter
+     |
+9433 | fn main() { #[allow(non_snake_case)] fn _doctest_main_loco_orm_src____docs_guide_querying_md_9432_0<Page>() {
+     |                                                                                                    ++++++
+
+error[E0425]: cannot find value `errors` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:9447:65
+     |
+9447 | let text = with_locale("es", async { locales.translate::<Page>(&errors) }).await?;
+     |                                                                 ^^^^^^ not found in this scope
+
+error[E0425]: cannot find type `Page` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:9447:58
+     |
+9447 | let text = with_locale("es", async { locales.translate::<Page>(&errors) }).await?;
+     |                                                          ^^^^ not found in this scope
+     |
+help: you might be missing a type parameter
+     |
+9433 | fn main() { #[allow(non_snake_case)] fn _doctest_main_loco_orm_src____docs_guide_querying_md_9432_0<Page>() {
+     |                                                                                                    ++++++
+
+error[E0728]: `await` is only allowed inside `async` functions and blocks
+    --> loco-orm/src/../docs/guide/querying.md:9447:76
+     |
+9433 | fn main() { #[allow(non_snake_case)] fn _doctest_main_loco_orm_src____docs_guide_querying_md_9432_0() {
+     |                                      ---------------------------------------------------------------- this is not `async`
+...
+9447 | let text = with_locale("es", async { locales.translate::<Page>(&errors) }).await?;
+     |                                                                            ^^^^^ only allowed inside `async` functions and blocks
+
+error[E0433]: cannot find type `Messages` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:9437:19
+     |
+9437 |     .locale("en", Messages::new())
+     |                   ^^^^^^^^ use of undeclared type `Messages`
+
+error[E0433]: cannot find type `Messages` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:9438:19
+     |
+9438 |     .locale("es", Messages::new().default_message(&ErrorKind::Taken, "ya está en uso"))
+     |                   ^^^^^^^^ use of undeclared type `Messages`
+
+error[E0433]: cannot find type `Messages` in this scope
+    --> loco-orm/src/../docs/guide/querying.md:9439:22
+     |
+9439 |     .locale("es-MX", Messages::new().default_message(&ErrorKind::Taken, "ya existe"))
+     |                      ^^^^^^^^ use of undeclared type `Messages`
+
+error[E0277]: the `?` operator can only be used in a function that returns `Result` or `Option` (or another type that implements `FromResidual`)
+    --> loco-orm/src/../docs/guide/querying.md:9444:53
+     |
+9433 | fn main() { #[allow(non_snake_case)] fn _doctest_main_loco_orm_src____docs_guide_querying_md_9432_0() {
+     |                                      ---------------------------------------------------------------- this function should return `Result` or `Option` to accept `?`
+...
+9444 | let es = locales.translate_in::<Page>("es", &errors)?;
+     |                                                     ^ cannot use the `?` operator in a function that returns `()`
+     |
+help: consider adding return type
+     |
+9433 ~ fn main() { #[allow(non_snake_case)] fn _doctest_main_loco_orm_src____docs_guide_querying_md_9432_0() -> Result<(), Box<dyn std::error::Error>> {
+9434 | use loco_orm::locale::{with_locale, Locales};
+ ...
+9447 | let text = with_locale("es", async { locales.translate::<Page>(&errors) }).await?;
+9448 +     Ok(())
+     |
+
+error: aborting due to 11 previous errors
+
+Some errors have detailed explanations: E0277, E0425, E0433, E0728.
+For more information about an error, try `rustc --explain E0277`.
+Couldn't compile the test.
+
+failures:
+    loco-orm/src/../docs/guide/associations.md - guide_associations (line 546)
+    loco-orm/src/../docs/guide/basics.md - guide_basics (line 676)
+    loco-orm/src/../docs/guide/basics.md - guide_basics (line 711)
+    loco-orm/src/../docs/guide/basics.md - guide_basics (line 89)
+    loco-orm/src/../docs/guide/querying.md - guide_querying (line 7903)
+    loco-orm/src/../docs/guide/querying.md - guide_querying (line 7943)
+    loco-orm/src/../docs/guide/querying.md - guide_querying (line 8000)
+    loco-orm/src/../docs/guide/querying.md - guide_querying (line 8016)
+    loco-orm/src/../docs/guide/querying.md - guide_querying (line 8128)
+    loco-orm/src/../docs/guide/querying.md - guide_querying (line 8768)
+    loco-orm/src/../docs/guide/querying.md - guide_querying (line 8783)
+    loco-orm/src/../docs/guide/querying.md - guide_querying (line 8802)
+    loco-orm/src/../docs/guide/querying.md - guide_querying (line 8813)
+    loco-orm/src/../docs/guide/querying.md - guide_querying (line 9399)
+    loco-orm/src/../docs/guide/querying.md - guide_querying (line 9432)
+    loco-orm/src/../docs/guide/querying.md - guide_querying (line 9465)
+
+test result: FAILED. 205 passed; 16 failed; 291 ignored; 0 measured; 0 filtered out; finished in 30.41s
+
+all doctests ran in 51.07s; merged doctests compilation took 20.64s
+error: doctest failed, to rerun pass `-p loco-orm --doc`

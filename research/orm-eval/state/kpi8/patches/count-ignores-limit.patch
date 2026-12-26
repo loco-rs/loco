@@ -1,0 +1,12 @@
+diff --git a/loco-orm/src/query.rs b/loco-orm/src/query.rs
+--- a/loco-orm/src/query.rs
++++ b/loco-orm/src/query.rs
+@@ -134,7 +134,7 @@
+     if ast.is_empty_set() {
+         return Ok(0);
+     }
+-    let windowed = ast.limit.is_some() || ast.offset.is_some();
++    let windowed = false;
+     if !ast.set_ops.is_empty() {
+         ast = ast.wrapped("__counted", vec![Node::CountStar]);
+     } else if windowed || ast.distinct || !ast.group_by.is_empty() || ast.having.is_some() {

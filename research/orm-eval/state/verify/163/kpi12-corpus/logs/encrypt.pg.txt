@@ -1,0 +1,16 @@
+ok   EN01
+ok   EN02
+ok   EN03
+ok   EN04
+ok   EN05
+ok   EN06
+ok   EN07
+ok   EN08
+ok   EN09
+ok   EN10
+ok   EN11
+ok   EN12
+ok   EN13
+ok   EN14
+ok   EN15
+encrypt: 15 steps, 0 differences

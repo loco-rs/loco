@@ -1,0 +1,19 @@
+  259.15M PROGRAM TOTALS
+   56.19M ???:walFindFrame.constprop.0
+   25.34M ???:walIndexAppend
+   12.53M ./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:__memcpy_avx_unaligned_erms
+   11.60M ???:walChecksumBytes
+    9.73M ???:sqlite3VdbeExec
+    6.20M ./malloc/./malloc/malloc.c:_int_malloc
+    4.56M ./malloc/./malloc/malloc.c:_int_free
+    4.55M ???:<flume::IntoIter<(sqlx_sqlite::connection::worker::Command, tracing::span::Span)> as core::iter::traits::iterator::Iterator>::next
+    3.74M ???:<flume::async::SendFut<(sqlx_sqlite::connection::worker::Command, tracing::span::Span)> as core::future::future::Future>::poll
+    3.43M ./malloc/./malloc/malloc.c:malloc
+    3.25M ???:<tracing::instrument::Instrumented<<&sqlx_core::pool::Pool<sqlx_sqlite::database::Sqlite> as sqlx_core::executor::Executor>::fetch_many<sqlx_core:
+    3.01M ???:unixShmLock
+    2.85M ???:<tokio::runtime::scheduler::multi_thread::worker::Context>::run
+    2.31M ./malloc/./malloc/malloc.c:free
+    2.17M ???:<tokio::time::timeout::Timeout<<sqlx_core::pool::inner::PoolInner<sqlx_sqlite::database::Sqlite>>::acquire::{closure#0}::{closure#0}> as core::fut
+    1.86M ???:<std::sys::pal::unix::time::Timespec>::sub_timespec
+    1.80M ./nptl/./nptl/pthread_mutex_lock.c:pthread_mutex_lock@@GLIBC_2.2.5
+total 515.7784115

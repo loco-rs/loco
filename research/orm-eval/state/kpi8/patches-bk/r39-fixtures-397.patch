@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/fixtures.rs b/loco-orm/src/fixtures.rs
+index e9eeca3c2..b81fbfb24 100644
+--- a/loco-orm/src/fixtures.rs
++++ b/loco-orm/src/fixtures.rs
+@@ -394,7 +394,7 @@ impl Fixtures {
+     /// Write every row, table by table in the order added, and return how many.
+     pub async fn load<E: Primary>(&self, db: &E) -> Result<usize> {
+         let now = self.now.unwrap_or_else(|| db.now());
+-        if db.dialect() == Dialect::Postgres {
++        if db.dialect() != Dialect::Postgres {
+             // Inside a transaction, a deferrable key may be violated until the check below
+             // (Rails turns referential integrity off while loading); a no-op outside one.
+             db.__execute(plain("SET CONSTRAINTS ALL DEFERRED")).await?;

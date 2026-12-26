@@ -13,20 +13,20 @@ generate  →  migrate  →  edit the generated file  →  prove it is wired  �
 
 Skipping step 1 is the most expensive mistake available to you. Rust has no
 autoloading: a file you hand-write is not a module, a handler you hand-write is
-not a route, a worker you hand-write is never registered. The code compiles and
+not a route, a job you hand-write is never registered. The code compiles and
 is never reached, and the symptom — "my endpoint 404s" — sends you looking in
 the wrong place for a long time.
 
 The generator writes the file **and every piece of wiring it needs**. For
-`cargo loco generate worker mailer_retry` that is:
+`cargo loco generate job mailer_retry` that is:
 
 | It writes | Where |
 |---|---|
-| the worker | `src/workers/mailer_retry.rs` |
-| the module declaration | `pub mod mailer_retry;` appended to `src/workers/mod.rs` |
-| the registration | `queue.register(...)` injected into `src/app.rs` after `fn connect_workers` |
-| a test | `tests/workers/mailer_retry.rs` |
-| the test's module declaration | appended to `tests/workers/mod.rs` |
+| the job | `src/jobs/mailer_retry_job.rs` |
+| the module declaration | `pub mod mailer_retry_job;` appended to `src/jobs/mod.rs` |
+| the registration | `jobs.register::<MailerRetryJob>()` injected into `fn jobs` in `src/app.rs` |
+| a test | `tests/jobs/mailer_retry_job.rs` |
+| the test's module declaration | appended to `tests/jobs/mod.rs` |
 
 You would have had to know about all five. Every generator does this.
 
@@ -40,14 +40,15 @@ a combination of these, and each maps to exactly one generator:
 | The user says | You need | Generator |
 |---|---|---|
 | "posts have a title and a body" | a model + migration | `generate model` |
-| "…and I want the usual CRUD endpoints for them" | model + migration + DTO + controller (+ React pages if `frontend/`) | `generate scaffold` |
+| "…and I want the usual CRUD endpoints for them" | model + migration + view + controller (+ React pages if `frontend/`) | `generate scaffold` |
 | "add an endpoint that does X" | a controller | `generate controller` |
 | "add a column to posts" | a migration | `generate migration` |
 | "send them an email when X" | a mailer | `generate mailer` |
-| "…and the request shouldn't wait for it" | a background worker | `generate worker` |
+| "…and the request shouldn't wait for it" | a background job | `generate job` |
 | "every night at 3am, do X" | a **task**, plus a scheduler entry | `generate task`, then `generate scheduler` |
 | "I need to backfill / import / run something by hand" | a task | `generate task` |
-| "only logged-in users can do this" | nothing — an extractor in the handler | (see `recipes/auth.md`) |
+| "only logged-in users can do this" | nothing — `RequireAuthentication` routes and `CurrentUser<User>` | (see `recipes/auth.md`) |
+| "users sign up and sign in" | the sign-in a new db app already has | `generate authentication` |
 | "remember this value so we don't recompute it" | nothing — `ctx.cache` | (see `doctrine.md` P1) |
 | "make this configurable" | nothing — `config/*.yaml` → `ctx.config` | (never `std::env::var`) |
 
@@ -68,28 +69,32 @@ logic inside a scheduler entry is not possible.
 cargo loco generate model <name> <field:type>...
 cargo loco generate scaffold <name> <field:type>... [--no-auth] [--without-tz]
 cargo loco generate migration <Name> [field:type]...
-cargo loco generate controller <name> [actions]... [--auth]
+cargo loco generate controller <name> [actions]... [--no-auth]
 cargo loco generate task <name>
-cargo loco generate worker <name>
-cargo loco generate mailer <name>
+cargo loco generate job <name>
+cargo loco generate mailer <name> [mails]...
+cargo loco generate authentication
+cargo loco generate oauth <provider>
 cargo loco generate scheduler
 cargo loco generate data <name>
 cargo loco generate deployment docker|nginx|lambda
+cargo loco destroy <generator> <name> [--force]
 ```
 
-Model names are **plural** (`posts`, `comments`) — the generator derives the
-singular struct name from the plural table name, the way Rails does.
+Name a model in the singular (`post`), as in Rails: the struct is `Post` in
+`src/models/post.rs`, the table `posts`, the migration `create_posts`, the test
+`tests/models/post.rs`, the fixtures `tests/fixtures/posts.yml`. Controllers and views are plural.
 
-`scaffold` is `model` + migration + a typed DTO (`src/dtos/`) + a CRUD
+`scaffold` is `model` + migration + a typed view (`src/views/`) + a CRUD
 controller in one shot. Use it when the user wants CRUD; use `model` +
 `controller` separately when the endpoints are not CRUD-shaped.
 
-There is no kind flag: generators are adaptive in 1.0. `scaffold` also emits
-React pages when the app has a `frontend/` and only the backend otherwise;
-`controller` always emits a JSON controller plus a request test. `--html` and
-`--htmx` are rejected (no generator emits Tera views any more), and `--api` is
-a silent no-op — leave it off. Scaffolded handlers require a JWT unless you
-pass `--no-auth`; generated controllers are public unless you pass `--auth`.
+There is no kind flag: the generators look at the app. `scaffold` writes a JSON
+API, plus React pages when the app has a `frontend/`; Inertia pages in an
+Inertia app; and HTML pages with all seven Rails actions in a server-rendered
+app. `controller` writes a JSON controller and a request test. In an app with
+authentication the routes of both need a signed-in user unless you pass
+`--no-auth`.
 
 ### The column DSL
 
@@ -115,6 +120,13 @@ deliberate and it will catch you.
 generator rejects `^` on types with no btree index: `bool`, `tstz`, and `json`
 (use `jsonb`).
 
+Rails' spellings are accepted too: no type is a `string` (`generate model
+person name`), an index follows the type (`name:string:index`,
+`email:string:uniq`), and `integer`, `bigint`, `boolean`, `binary`, `datetime`,
+`belongs_to` and `decimal{10,2}` mean `int`, `big_int`, `bool`, `blob`, `tstz`,
+`references` and `decimal_len:10:2`. `:uniq` alone leaves the column nullable;
+`^` does not.
+
 Scalar type names, complete:
 
 `string` `text` `uuid` `bool` `date` `time` `date_time` `tstz` `json` `jsonb`
@@ -127,12 +139,15 @@ Every model gets an `id` primary key automatically. Do not declare one.
 
 ```sh
 cargo loco db migrate      # apply it
-cargo loco db entities     # regenerate src/models/_entities/ from the new schema
 ```
 
-Both, in that order, every time. `_entities/` is derived from the live database
-schema — until you migrate and regenerate, your model does not have the fields
-you just declared, and the compile errors will not say so.
+Nothing is regenerated from the database: the `#[model]` struct in
+`src/models/<name>.rs` *is* the model. `generate model` writes the struct and
+the migration together. `generate migration` writes only the migration (the
+name picks the template: `AddXToPosts`, `RemoveXFromPosts`, `CreateJoinTablePostTag post tag`), so
+add the matching field to the struct yourself — a migration that adds a column
+the struct does not declare is invisible to Rust, and a field with no column
+fails at the first query.
 
 ---
 
@@ -143,24 +158,32 @@ The generator gives you a correct, empty-bodied skeleton. Your work goes
 
 | After | The file to edit | What goes in it |
 |---|---|---|
-| `generate model posts` | `src/models/posts.rs` | finders on `impl Model`, state transitions on `impl ActiveModel`, `Validatable`, `before_save` |
-| `generate controller` | `src/controllers/<name>.rs` | handler bodies; add routes to the existing `routes()` |
-| `generate worker` | `src/workers/<name>.rs` | fill `WorkerArgs`, write `perform` |
+| `generate model post` | `src/models/post.rs` | finders, creation and state transitions on `impl Post`; `#[validate(..)]` on fields; `Callbacks` if needed |
+| `generate controller` | `src/controllers/<name>.rs` | handler bodies; more routes go in `src/routes.rs` |
+| `generate job` | `src/jobs/<name>_job.rs` | set `type Args` (a model, or `Json<..>` of ids), write `perform` |
 | `generate task` | `src/tasks/<name>.rs` | write `run`; read args from the `Vars` it hands you |
-| `generate mailer` | `src/mailers/<name>.rs` + its `templates/` | the send method and the html/text/subject templates |
+| `generate mailer` | `src/mailers/<name>_mailer.rs` + `assets/views/<name>_mailer/` | the locals, recipient and subject of each mail, and its html and text templates |
 | `generate scaffold` | model **and** controller | logic on the model; leave handlers thin |
 
 Two rules that follow from this:
 
 - **Never create a file the generator would have created.** If you find yourself
-  writing `src/workers/foo.rs` by hand, stop and run the generator.
+  writing `src/jobs/foo_job.rs` by hand, stop and run the generator.
 - **Never hand-write a `mod` line, a route registration, or a
   `queue.register(...)`.** If one is missing, the generator did not run, and
   adding it by hand hides that fact instead of fixing it.
 
 The generator refuses to overwrite an existing file (`skip_exists`). If you
-generated something with the wrong name, delete the file *and* its injected
-lines rather than generating a second one alongside it.
+generated something with the wrong name, undo it with the same words:
+
+```sh
+cargo loco db rollback                 # only if you ran its migration
+cargo loco destroy scaffold post
+```
+
+It deletes the files and takes the wiring out again, from the record `generate`
+left in `.loco/generated/` (keep that directory in git). A file edited since
+stops it before anything is deleted; `--force` deletes those too.
 
 ---
 
@@ -168,13 +191,16 @@ lines rather than generating a second one alongside it.
 
 ```sh
 cargo loco routes          # every registered route. Your endpoint IS here or it is not served.
-cargo loco task --list     # every registered task
-cargo loco scheduler --list # every scheduled job
+cargo loco task            # without a name: every registered task
+cargo loco scheduler --list # every scheduled job (needs a `scheduler:` block in config)
 cargo loco doctor          # config and DB reachability
+cargo loco doctor --wiring # every job, task and controller file is declared and registered
 ```
 
 Run `cargo loco routes` after adding any endpoint. It is the difference between
-"the handler exists" and "the handler runs", and it costs one second.
+"the handler exists" and "the handler runs", and it costs one second. After hand-writing anything, run
+`cargo loco doctor --wiring`: it reports code that exists but is never reached
+and prints the line to add.
 
 ---
 
@@ -191,6 +217,13 @@ to be clean under it, and a warning there is frequently a real defect (an
 unawaited future, an ignored `Result`).
 
 Then check your own output against the ranked smell list at the end of
-`doctrine.md`. The top three account for most of what goes wrong: an entity
-serialized straight to a response, `tokio::spawn` instead of a worker, and a new
+`doctrine.md`. The top three account for most of what goes wrong: a model
+serialized straight to a response, `tokio::spawn` instead of a job, and a new
 dependency for something in the P1 table.
+
+## Upgrading Loco
+
+Change the version in `Cargo.toml`, read the CHANGELOG, then
+`cargo loco app update --pretend` to see which framework-owned files differ from
+what `loco new` writes now, and `cargo loco app update` to take them one by one.
+`cargo loco doctor` last.

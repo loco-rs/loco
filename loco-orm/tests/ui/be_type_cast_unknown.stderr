@@ -1,0 +1,13 @@
+error[E0308]: mismatched types
+ --> tests/ui/be_type_cast_unknown.rs:9:23
+  |
+9 |     let _ = type_cast(Unknown, Dialect::Sqlite);
+  |             --------- ^^^^^^^ expected `Bind`, found `Unknown`
+  |             |
+  |             arguments to this function are incorrect
+  |
+note: function defined here
+ --> src/raw/quoting.rs
+  |
+  | pub fn type_cast(value: Bind, dialect: Dialect) -> Bind {
+  |        ^^^^^^^^^

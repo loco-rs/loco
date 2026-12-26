@@ -1,0 +1,15 @@
+warning: unused import: `loco_orm_conformance::prelude::*`
+ --> tests/ui/associations_nested_attributes__test_should_raise_an_unknownattributeerror_for_non_existing_nested_attributes_for_has_many.rs:4:5
+  |
+4 | use loco_orm_conformance::prelude::*;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+error[E0560]: struct `loco_orm_conformance::ar::assoc::n2::ParrotParams` has no field named `peg_leg`
+ --> tests/ui/associations_nested_attributes__test_should_raise_an_unknownattributeerror_for_non_existing_nested_attributes_for_has_many.rs:8:9
+  |
+8 |         peg_leg: Some(true),
+  |         ^^^^^^^ `loco_orm_conformance::ar::assoc::n2::ParrotParams` does not have this field
+  |
+  = note: available fields are: `id`, `destroy`, `name`

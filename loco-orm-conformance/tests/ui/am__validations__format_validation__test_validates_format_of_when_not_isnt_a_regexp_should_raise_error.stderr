@@ -1,0 +1,16 @@
+error[E0308]: mismatched types
+ --> tests/ui/am__validations__format_validation__test_validates_format_of_when_not_isnt_a_regexp_should_raise_error.rs:8:33
+  |
+6 | #[model(primary_key = none)]
+  | ---------------------------- arguments to this function are incorrect
+7 | struct Topic {
+8 |     #[validate(format(without = 5))]
+  |                                 ^ expected fn pointer, found `usize`
+  |
+  = note: expected fn pointer `for<'a> fn(&'a str) -> bool`
+                   found type `usize`
+note: function defined here
+ --> $WORKSPACE/loco-orm/src/validate.rs
+  |
+  | pub fn format_str(
+  |        ^^^^^^^^^^

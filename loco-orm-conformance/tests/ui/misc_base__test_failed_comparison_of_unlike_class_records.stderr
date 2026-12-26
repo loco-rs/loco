@@ -1,0 +1,5 @@
+error[E0308]: mismatched types
+ --> tests/ui/misc_base__test_failed_comparison_of_unlike_class_records.rs:8:17
+  |
+8 |     vec![topic, post]
+  |                 ^^^^ expected `Topic`, found `Post`

@@ -1,0 +1,5 @@
+2026-12-18T00:50:36Z   - clippy loco-orm --all-features rc=0
+2026-12-18T00:54:09Z   - clippy loco-orm-conformance rc=0
+2026-12-18T00:55:19Z   - clippy loco-rs rc=0
+2026-12-18T00:55:26Z   - clippy loco-gen rc=0
+2026-12-18T00:55:27Z   - clippy loco-gen --all-features rc=0

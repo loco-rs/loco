@@ -1,6 +1,6 @@
 ---
-// Ported from the reference `<nav>` block (markup + styles), see
-// docs/superpowers/specs/2026-07-17-homepage-direction-a-reference.html.
+// The site `<nav>` block (markup + styles): brand, section links, GitHub
+// stars, theme toggle and the call to action.
 import ThemeToggle from './ThemeToggle.astro';
 ---
 
@@ -110,8 +110,8 @@ import ThemeToggle from './ThemeToggle.astro';
     background: var(--red-ink);
     transform: translateY(-1px);
   }
-  /* ThemeToggle.astro (Task 2) renders a bare `<button class="toggle">` with
-     no styles of its own — the reference's `.toggle` rule is nav-owned. */
+  /* ThemeToggle.astro renders a bare `<button class="toggle">` with
+     no styles of its own — the `.toggle` rule is nav-owned. */
   :global(nav .toggle) {
     width: 36px;
     height: 36px;

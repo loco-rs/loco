@@ -2,38 +2,30 @@
 {% set module_name = file_name | pascal_case -%}
 to: src/controllers/{{ file_name }}.rs
 skip_exists: true
-message: "Controller `{{module_name}}` was added successfully.{% if auth %} Its routes require a JWT.{% endif %}"
+message: "Controller `{{module_name}}` was added successfully. It answers GET /api/{{ file_name | plural }}{% for action in actions %}, {{ action.verb | upper }} /api/{{ file_name | plural }}{% if action.path != "/" %}{{ action.path }}{% endif %}{% endfor %}. Change a verb or a path in `src/routes.rs`.{% if closed %} Its routes require a signed-in user.{% endif %}"
 injections:
 - into: src/controllers/mod.rs
   append: true
   content: "pub mod {{ file_name }};"
-- into: src/app.rs
-  after: "AppRoutes::"
-  content: "            .add_route(controllers::{{ file_name }}::routes())"
+- into: src/routes.rs
+  at: routes
+  content: |2-
+{% if open %}        // Open to anyone: drop `allow_unauthenticated` to require a signed-in user.
+        routes.allow_unauthenticated(|open| open.scope({% else %}        routes.scope({% endif %}"/api/{{ file_name | plural }}", |api| {
+            api.get("/", controllers::{{ file_name }}::index);
+            {%- for action in actions %}
+            api.{{ action.verb }}("{{ action.path }}", controllers::{{ file_name }}::{{ action.name }});
+            {%- endfor %}
+        }){% if open %}){% endif %};
 ---
-#![allow(clippy::missing_errors_doc)]
-#![allow(clippy::unnecessary_struct_initialization)]
-#![allow(clippy::unused_async)]
 use loco_rs::prelude::*;
 
-#[debug_handler]
-pub async fn index({% if auth %}_auth: auth::JWT, {% endif %}State(_ctx): State<AppContext>) -> Result<Response> {
+pub async fn index(State(_ctx): State<AppContext>) -> Result<Response> {
     format::empty()
 }
+{%- for action in actions %}
 
-{% for action in actions -%}
-#[debug_handler]
-pub async fn {{action.name}}({% if auth %}_auth: auth::JWT, {% endif %}State(_ctx): State<AppContext>) -> Result<Response> {
+pub async fn {{action.name}}({% if action.member %}Path(_id): Path<i64>, {% endif %}State(_ctx): State<AppContext>) -> Result<Response> {
     format::empty()
 }
-
-{% endfor -%}
-
-pub fn routes() -> Routes {
-    Routes::new()
-        .prefix("api/{{file_name | plural}}/")
-        .add("/", get(index))
-        {%- for action in actions %}
-        .add("{{action.name}}", {{action.verb}}({{action.name}}))
-        {%- endfor %}
-}
+{%- endfor %}

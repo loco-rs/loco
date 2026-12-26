@@ -16,6 +16,10 @@ pub struct LocalStore {
     root: PathBuf,
 }
 
+/// How much of a file one chunk of a stream holds at most. Every chunk is a trip to a thread that may
+/// block.
+const READ_CHUNK: usize = 64 * 1024;
+
 /// Create new filesystem storage rooted at the current working directory.
 ///
 /// Keys are resolved relative to the process working directory, so a key such
@@ -52,9 +56,15 @@ pub fn new_with_prefix(prefix: impl AsRef<Path>) -> StorageResult<Box<dyn StoreD
     Ok(Box::new(LocalStore { root }))
 }
 
+/// Whether Windows reads `segment` as a path on a drive: `C:`, `c:x.txt`.
+fn names_a_drive(segment: &str) -> bool {
+    matches!(segment.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic())
+}
+
 impl LocalStore {
     /// The key `path` names, refused unless every segment is a plain file
-    /// name. `..`, `.`, a drive prefix, a backslash or a NUL byte could point
+    /// name. `..`, `.`, a drive prefix (on every platform, so a key that works
+    /// on one works on all), a backslash or a NUL byte could point
     /// the key outside `root`, so none of them is accepted. The empty key
     /// (the root) and a trailing `/` (a directory) still are.
     fn key(path: &Path) -> StorageResult<String> {
@@ -65,7 +75,7 @@ impl LocalStore {
                 .all(|part| matches!(part, std::path::Component::Normal(_)))
             && key
                 .split('/')
-                .all(|segment| segment != "." && segment != "..");
+                .all(|segment| segment != "." && segment != ".." && !names_a_drive(segment));
         if plain {
             Ok(key)
         } else {
@@ -223,7 +233,7 @@ impl StoreDriver for LocalStore {
         let (_, full) = self.file(path)?;
         let file = tokio::fs::File::open(&full).await?;
         Ok(BytesStream::from_body_stream(
-            tokio_util::io::ReaderStream::new(file),
+            tokio_util::io::ReaderStream::with_capacity(file, READ_CHUNK),
         ))
     }
 
@@ -253,6 +263,23 @@ mod tests {
 
     use super::new_with_prefix;
 
+    #[tokio::test]
+    async fn a_file_is_streamed_in_large_chunks() {
+        let tree = tree_fs::TreeBuilder::default()
+            .drop(true)
+            .create()
+            .expect("temp dir");
+        let store = new_with_prefix(&tree.root).expect("store");
+        let content = Bytes::from(vec![7; 1024 * 1024]);
+        let path = Path::new("file");
+        store.upload(path, &content).await.expect("upload");
+        let stream = store.get_stream(path).await.expect("stream");
+        let chunks: Vec<_> = futures_util::StreamExt::collect(stream).await;
+        assert!(chunks.len() <= 32, "{}", chunks.len());
+        let chunks: Vec<Bytes> = chunks.into_iter().map(Result::unwrap).collect();
+        assert_eq!(chunks.concat(), content);
+    }
+
     /// A key may not reach outside the store's root through any method.
     #[tokio::test]
     async fn keys_that_escape_the_root_are_refused_by_every_method() {
@@ -274,6 +301,10 @@ mod tests {
             "../",
             "a\\..\\..\\outside.txt",
             "a\0b",
+            "C:x.txt",
+            "C:/x.txt",
+            "c:",
+            "a/D:/x.txt",
         ] {
             let bad = Path::new(bad);
             assert!(store.upload(bad, &body).await.is_err(), "upload {bad:?}");
@@ -292,6 +323,10 @@ mod tests {
         );
 
         // Plain keys, the root and directory keys behave as before.
+        for name in ["10:30.txt", "ab:c.txt", "a :b"] {
+            store.upload(Path::new(name), &body).await.unwrap();
+            store.delete(Path::new(name)).await.unwrap();
+        }
         store.upload(Path::new("/a/b.txt"), &body).await.unwrap();
         assert!(tree.root.join("root/a/b.txt").exists());
         assert!(store.exists(Path::new("a/")).await.unwrap());

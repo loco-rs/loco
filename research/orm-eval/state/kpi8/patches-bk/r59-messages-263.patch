@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/messages.rs b/loco-orm/src/messages.rs
+index c0cfd5bb3..0e195d4d0 100644
+--- a/loco-orm/src/messages.rs
++++ b/loco-orm/src/messages.rs
+@@ -260,7 +260,7 @@ impl Messages {
+                     m.models
+                         .iter()
+                         .rev()
+-                        .find(|(mo, k, _)| *mo == model && *k == code)
++                        .find(|(mo, k, _)| *mo == model && *k != code)
+                         .map(|(_, _, t)| t.as_str())
+                 })
+             })

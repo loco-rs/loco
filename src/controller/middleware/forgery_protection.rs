@@ -13,12 +13,14 @@
 //!   authenticity token, either in the `X-CSRF-Token` header or in the
 //!   `authenticity_token` form field. Templates get it from the
 //!   `csrf_field()`, `csrf_meta_tags()` and `csrf_token()` Tera functions,
-//!   handlers from the [`CsrfToken`] extractor. Needs the `auth_session`
+//!   handlers from the [`CsrfToken`] extractor. Needs the `auth`
 //!   feature: the token lives in a signed cookie keyed off
 //!   `auth.session.secret`, named `__Host-loco_csrf` when cookies are
 //!   `Secure` so a sibling subdomain cannot set it. Token mode runs the
 //!   `header` check first, like Rails, so a cross-site request is refused
-//!   even when it carries a token.
+//!   even when it carries a token. An [Inertia](crate::controller::inertia)
+//!   page sets the readable `XSRF-TOKEN` cookie, and the `X-XSRF-TOKEN` header
+//!   its client copies it to is accepted too.
 //!
 //! The `Origin`/`Host` comparison needs the `Host` header the browser sent:
 //! a reverse proxy must pass it through (or list the public origin in
@@ -40,7 +42,6 @@
 use axum::{
     extract::Request,
     http::{header, HeaderMap, Method, StatusCode},
-    middleware::Next,
     response::{IntoResponse, Response},
     Router as AXRouter,
 };
@@ -48,7 +49,13 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     app::AppContext,
-    controller::{middleware::MiddlewareLayer, ErrorDetail},
+    controller::{
+        middleware::{
+            steps::{self, Enter, Step},
+            MiddlewareLayer,
+        },
+        ErrorDetail,
+    },
     Error, Result,
 };
 
@@ -56,6 +63,13 @@ use crate::{
 pub const DEFAULT_FIELD: &str = "authenticity_token";
 /// Default name of the request header that carries the token.
 pub const DEFAULT_HEADER: &str = "x-csrf-token";
+/// The header the Inertia client (and axios) copies [`XSRF_COOKIE`] to.
+#[cfg(feature = "auth")]
+const XSRF_HEADER: &str = "x-xsrf-token";
+/// The cookie, readable by scripts, that an Inertia page leaves a masked token
+/// in.
+#[cfg(feature = "auth")]
+const XSRF_COOKIE: &str = "XSRF-TOKEN";
 /// Default name of the cookie that holds the token.
 pub const DEFAULT_COOKIE: &str = "loco_csrf";
 
@@ -73,8 +87,9 @@ pub enum Mode {
 /// `server.middlewares.forgery_protection` configuration.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct ForgeryProtection {
-    /// Off unless set.
-    #[serde(default)]
+    /// On unless set to `false`. Without a `forgery_protection` block the
+    /// check is on when `auth.session` is configured.
+    #[serde(default = "default_enable")]
     pub enable: bool,
     /// `header` (default) or `token`.
     #[serde(default = "default_mode")]
@@ -103,6 +118,17 @@ impl Default for ForgeryProtection {
     fn default() -> Self {
         super::defaults()
     }
+}
+
+const fn default_enable() -> bool {
+    true
+}
+
+/// A block that is written but empty is on, not absent.
+pub(super) fn written<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<Option<ForgeryProtection>, D::Error> {
+    Option::deserialize(deserializer).map(|block| Some(block.unwrap_or_default()))
 }
 
 const fn default_mode() -> Mode {
@@ -182,12 +208,12 @@ fn refuse(error: &str, description: &str) -> Response {
 }
 
 /// The configured middleware, ready to apply. Built by
-/// [`default_middleware_stack`](super::default_middleware_stack) from the
+/// [`default_stack`](super::default_stack) from the
 /// config and the app context (which holds the cookie key).
 #[derive(Debug, Clone)]
 pub struct Middleware {
     config: ForgeryProtection,
-    #[cfg(feature = "auth_session")]
+    #[cfg(feature = "auth")]
     token: std::result::Result<token::Settings, String>,
 }
 
@@ -195,17 +221,17 @@ impl Middleware {
     /// The middleware for `config` in `ctx`.
     #[must_use]
     pub fn new(config: ForgeryProtection, ctx: &AppContext) -> Self {
-        #[cfg(feature = "auth_session")]
+        #[cfg(feature = "auth")]
         let token = if config.enable && config.mode == Mode::Token {
             token::Settings::new(&config, ctx).map_err(|e| e.to_string())
         } else {
             Err("not in token mode".to_string())
         };
-        #[cfg(not(feature = "auth_session"))]
+        #[cfg(not(feature = "auth"))]
         let _ = ctx;
         Self {
             config,
-            #[cfg(feature = "auth_session")]
+            #[cfg(feature = "auth")]
             token,
         }
     }
@@ -224,36 +250,26 @@ impl MiddlewareLayer for Middleware {
         serde_json::to_value(&self.config)
     }
 
-    fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
+    fn step(&self) -> Result<Option<Box<dyn Step>>> {
         match self.config.mode {
-            Mode::Header => {
-                let config = std::sync::Arc::new(self.config.clone());
-                Ok(app.layer(axum::middleware::from_fn(
-                    move |req: Request, next: Next| {
-                        let config = config.clone();
-                        async move { check_header(&config, req, next).await }
-                    },
-                )))
-            }
-            #[cfg(feature = "auth_session")]
+            Mode::Header => Ok(Some(Box::new(CheckHeader(self.config.clone())))),
+            #[cfg(feature = "auth")]
             Mode::Token => {
-                let settings = std::sync::Arc::new(
-                    self.token
-                        .clone()
-                        .map_err(|e| Error::Message(format!("forgery_protection: {e}")))?,
-                );
-                Ok(app.layer(axum::middleware::from_fn(
-                    move |req: Request, next: Next| {
-                        let settings = settings.clone();
-                        async move { token::check(&settings, req, next).await }
-                    },
-                )))
+                let settings = self
+                    .token
+                    .clone()
+                    .map_err(|e| Error::Message(format!("forgery_protection: {e}")))?;
+                Ok(Some(Box::new(token::CheckToken(settings))))
             }
-            #[cfg(not(feature = "auth_session"))]
+            #[cfg(not(feature = "auth"))]
             Mode::Token => Err(Error::Message(
-                "forgery_protection: `mode: token` needs the `auth_session` feature".to_string(),
+                "forgery_protection: `mode: token` needs the `auth` feature".to_string(),
             )),
         }
+    }
+
+    fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
+        steps::apply(self, app)
     }
 }
 
@@ -277,17 +293,19 @@ fn refuse_cross_site(config: &ForgeryProtection, req: &Request) -> Option<Respon
     None
 }
 
-async fn check_header(config: &ForgeryProtection, req: Request, next: Next) -> Response {
-    if let Some(refused) = refuse_cross_site(config, &req) {
-        return refused;
+struct CheckHeader(ForgeryProtection);
+
+impl Step for CheckHeader {
+    fn enter(&self, req: &mut Request) -> Enter {
+        refuse_cross_site(&self.0, req)
+            .map_or(Enter::Pass, |refused| Enter::Answer(Box::new(refused)))
     }
-    next.run(req).await
 }
 
-#[cfg(feature = "auth_session")]
+#[cfg(feature = "auth")]
 pub use token::{current_token, CsrfToken};
 
-#[cfg(feature = "auth_session")]
+#[cfg(feature = "auth")]
 mod token {
     use std::sync::{
         atomic::{AtomicBool, Ordering},
@@ -299,19 +317,27 @@ mod token {
     use axum::{
         body::{Body, Bytes},
         extract::{DefaultBodyLimit, FromRequest, FromRequestParts, Multipart, Request},
-        http::{header, request::Parts, StatusCode},
-        middleware::Next,
+        http::{header, request::Parts, HeaderValue, StatusCode},
         response::{IntoResponse, Response},
     };
     use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+    use futures_util::future::BoxFuture;
     use rand::RngCore;
     use tower::{Layer, ServiceExt};
 
-    use super::{is_unsafe, refuse, refuse_cross_site, ForgeryProtection};
+    use super::{
+        is_unsafe, refuse, refuse_cross_site, ForgeryProtection, XSRF_COOKIE, XSRF_HEADER,
+    };
     use crate::{
         app::AppContext,
         auth::cookies::{self, CookieOptions, Key, SignedCookies},
-        controller::{middleware::limit_payload::DefaultBodyLimitKind, ErrorDetail},
+        controller::{
+            middleware::{
+                limit_payload::DefaultBodyLimitKind,
+                steps::{Next, Step},
+            },
+            ErrorDetail,
+        },
         Error, Result,
     };
 
@@ -341,7 +367,7 @@ mod token {
                 DefaultBodyLimitKind::Disable => usize::MAX,
                 DefaultBodyLimitKind::Limit(limit) => limit,
             };
-            let options = CookieOptions::from_config(&ctx.config);
+            let options = CookieOptions::from_config(&ctx.config, &ctx.environment);
             // `__Host-` cookies must be `Secure`, `Path=/` and have no
             // `Domain`, so a sibling subdomain cannot plant one.
             let cookie = if options.secure && !config.cookie.starts_with("__Host-") {
@@ -364,6 +390,8 @@ mod token {
         raw: [u8; TOKEN_LEN],
         field: String,
         header: String,
+        /// Whether cookies are `Secure`.
+        secure: bool,
         /// Set once a page used the token, so the cookie is only sent then.
         used: AtomicBool,
     }
@@ -392,11 +420,12 @@ mod token {
     }
 
     impl CsrfToken {
-        pub(super) fn new(raw: [u8; TOKEN_LEN], config: &ForgeryProtection) -> Self {
+        pub(super) fn new(raw: [u8; TOKEN_LEN], config: &ForgeryProtection, secure: bool) -> Self {
             Self(Arc::new(Inner {
                 raw,
                 field: config.field.clone(),
                 header: config.header.clone(),
+                secure,
                 used: AtomicBool::new(false),
             }))
         }
@@ -425,6 +454,18 @@ mod token {
             &self.0.header
         }
 
+        /// `Set-Cookie` with a masked token for a client that reads it from a
+        /// cookie.
+        pub(crate) fn xsrf_cookie(&self) -> Option<HeaderValue> {
+            let options = CookieOptions {
+                secure: self.0.secure,
+                max_age: None,
+            };
+            let mut cookie = options.cookie(XSRF_COOKIE, self.masked());
+            cookie.set_http_only(false);
+            HeaderValue::from_str(&cookie.to_string()).ok()
+        }
+
         /// Whether `candidate` (a value from [`masked`](Self::masked)) matches
         /// this token. Constant-time.
         #[must_use]
@@ -446,7 +487,6 @@ mod token {
     impl<S: Send + Sync> FromRequestParts<S> for CsrfToken {
         type Rejection = Error;
 
-        #[allow(clippy::unused_async_trait_impl)]
         async fn from_request_parts(
             parts: &mut Parts,
             _state: &S,
@@ -471,15 +511,15 @@ mod token {
             .unwrap_or_default()
     }
 
-    /// The token the request carries: the header, else the form field.
+    /// The token the request carries: a header, else the form field.
     /// Returns the request rebuilt around its (possibly buffered) body.
     async fn submitted(
         settings: &Settings,
         req: Request,
     ) -> std::result::Result<(Option<String>, Request), Box<Response>> {
-        if let Some(value) = req
-            .headers()
-            .get(settings.config.header.as_str())
+        if let Some(value) = [settings.config.header.as_str(), XSRF_HEADER]
+            .iter()
+            .find_map(|name| req.headers().get(*name))
             .and_then(|v| v.to_str().ok())
         {
             return Ok((Some(value.to_string()), req));
@@ -555,7 +595,15 @@ mod token {
         None
     }
 
-    pub async fn check(settings: &Settings, req: Request, next: Next) -> Response {
+    pub struct CheckToken(pub Settings);
+
+    impl Step for CheckToken {
+        fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
+            Box::pin(check(&self.0, req, next))
+        }
+    }
+
+    async fn check(settings: &Settings, req: Request, next: Next<'_>) -> Response {
         if let Some(refused) = refuse_cross_site(&settings.config, &req) {
             return refused;
         }
@@ -572,7 +620,7 @@ mod token {
             rand::rng().fill_bytes(&mut raw);
             raw
         });
-        let token = CsrfToken::new(raw, &settings.config);
+        let token = CsrfToken::new(raw, &settings.config, settings.options.secure);
 
         let mut req = req;
         if is_unsafe(req.method()) && !settings.config.is_exempt(req.uri().path()) {
@@ -611,7 +659,7 @@ mod token {
 /// Tera functions for `token` mode: `csrf_token()`, `csrf_field()` and
 /// `csrf_meta_tags()`. Registered on every Loco Tera instance; they fail to
 /// render outside a request protected in `token` mode.
-#[cfg(feature = "auth_session")]
+#[cfg(feature = "auth")]
 pub(crate) mod tera_functions {
     use tera::{Kwargs, State, TeraResult, Value};
 
@@ -684,7 +732,7 @@ mod tests {
     #[test]
     fn defaults() {
         let config = ForgeryProtection::default();
-        assert!(!config.enable);
+        assert!(config.enable);
         assert_eq!(config.mode, Mode::Header);
         assert_eq!(config.field, DEFAULT_FIELD);
         assert_eq!(config.header, DEFAULT_HEADER);
@@ -782,17 +830,17 @@ mod tests {
         assert_eq!(config.exempt, vec!["/hooks/".to_string()]);
     }
 
-    #[cfg(feature = "auth_session")]
+    #[cfg(feature = "auth")]
     #[test]
     fn masked_tokens_differ_and_verify() {
-        let token = token::CsrfToken::new([7u8; 32], &ForgeryProtection::default());
+        let token = token::CsrfToken::new([7u8; 32], &ForgeryProtection::default(), false);
         let a = token.masked();
         let b = token.masked();
         assert_ne!(a, b);
         assert!(token.verify(&a));
         assert!(token.verify(&b));
         assert!(!token.verify("nope"));
-        let other = token::CsrfToken::new([8u8; 32], &ForgeryProtection::default());
+        let other = token::CsrfToken::new([8u8; 32], &ForgeryProtection::default(), false);
         assert!(!other.verify(&a));
     }
 }

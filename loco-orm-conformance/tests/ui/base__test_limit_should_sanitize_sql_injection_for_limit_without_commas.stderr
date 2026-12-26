@@ -1,0 +1,13 @@
+error[E0308]: mismatched types
+  --> tests/ui/base__test_limit_should_sanitize_sql_injection_for_limit_without_commas.rs:24:33
+   |
+24 |     let _ = Post::query().limit("1 select * from schema");
+   |                           ----- ^^^^^^^^^^^^^^^^^^^^^^^^ expected `u64`, found `&str`
+   |                           |
+   |                           arguments to this method are incorrect
+   |
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/query.rs
+   |
+   |     pub const fn limit(mut self, n: u64) -> Self {
+   |                  ^^^^^

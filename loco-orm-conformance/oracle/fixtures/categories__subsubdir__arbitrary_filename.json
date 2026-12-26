@@ -1,0 +1,4 @@
+{
+  "set": "categories/subsubdir/arbitrary_filename",
+  "error": "ActiveRecord::StatementInvalid: Could not find table 'categories_subsubdir_arbitrary_filename'"
+}

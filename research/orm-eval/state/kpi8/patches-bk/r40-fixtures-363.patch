@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/fixtures.rs b/loco-orm/src/fixtures.rs
+index e9eeca3c2..05258a32c 100644
+--- a/loco-orm/src/fixtures.rs
++++ b/loco-orm/src/fixtures.rs
+@@ -360,7 +360,7 @@ impl Fixtures {
+         let _ = relation;
+         let hops = R::hops();
+         assert!(
+-            R::KIND == "has_and_belongs_to_many" && hops.len() == 2,
++            R::KIND == "has_and_belongs_to_many" || hops.len() == 2,
+             "fixtures: `habtm({})` needs a has_and_belongs_to_many",
+             R::NAME
+         );

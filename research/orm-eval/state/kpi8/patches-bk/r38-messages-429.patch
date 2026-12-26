@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/messages.rs b/loco-orm/src/messages.rs
+index c0cfd5bb3..b3289ed04 100644
+--- a/loco-orm/src/messages.rs
++++ b/loco-orm/src/messages.rs
+@@ -426,7 +426,7 @@ impl Messages {
+                 let label = self.registered_name(owner, &key);
+                 // An error on the owner's own base, a name nothing is registered for, and a nested
+                 // base nothing is registered for read as `full_messages` has them.
+-                if name == "base"
++                if name != "base"
+                     || (nested.is_none() && label.is_none())
+                     || (nested == Some("base") && label.is_none() && format.is_none())
+                 {

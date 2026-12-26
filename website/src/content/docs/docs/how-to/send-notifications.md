@@ -79,12 +79,13 @@ impl Notifier for DeployPaused {
 ```rust
 async fn pause(
     State(ctx): State<AppContext>,
+    CurrentUser(user): CurrentUser<User>,
     Json(params): Json<PauseParams>,
 ) -> Result<Response> {
     // .. pause deploys ..
     DeployPaused {
         project: params.project,
-        by: current_user.name,
+        by: user.email,
         reason: params.reason,
     }
     .deliver_later(&ctx)
@@ -101,12 +102,12 @@ async fn pause(
 # config/production.yaml
 notifications:
   slack:
-    webhook_url: <%= get_env(name="SLACK_WEBHOOK_URL", default="") %>
+    webhook_url: <%= get_env(name="SLACK_WEBHOOK_URL") %>
   webhook:
     url: https://hooks.example.com/loco
-    secret: <%= get_env(name="WEBHOOK_SECRET", default="") %>
+    secret: <%= get_env(name="WEBHOOK_SECRET") %>
     headers:
-      Authorization: Bearer <%= get_env(name="WEBHOOK_TOKEN", default="") %>
+      Authorization: Bearer <%= get_env(name="WEBHOOK_TOKEN") %>
   email:
     to: [ops@example.com]
     from: Alerts <alerts@example.com> # default: the mailer default sender
@@ -141,7 +142,10 @@ pub struct DeployPaused {
 }
 
 impl Notifier for DeployPaused {
-    // message() as before
+    fn message(&self) -> Message {
+        // as before
+        Message::new(format!("Deploys paused by {}", self.by))
+    }
 
     fn channels(&self, _ctx: &AppContext) -> Vec<Channel> {
         vec![
@@ -157,7 +161,6 @@ Then tell Loco how to turn a key into a destination:
 
 ```rust
 // src/app.rs
-use loco_rs::model::ModelError;
 use loco_rs::notifications::{self, Destination, Destinations};
 
 struct ProjectHooks;
@@ -170,11 +173,12 @@ impl Destinations for ProjectHooks {
         channel: &str, // "slack" or "webhook"
         key: &str,
     ) -> Result<Option<Destination>> {
-        let project = match projects::Model::find_by_pid(&ctx.db, key).await {
-            Ok(project) => project,
-            // The project was deleted after the job was queued.
-            Err(ModelError::EntityNotFound) => return Ok(None),
-            Err(err) => return Err(err.into()),
+        let Ok(pid) = Uuid::parse_str(key) else {
+            return Ok(None);
+        };
+        // `None`: the project was deleted after the job was queued.
+        let Some(project) = Project::find_by(Project::pid.eq(pid)).await? else {
+            return Ok(None);
         };
         Ok(match channel {
             "slack" => project.slack_url.map(Destination::new),
@@ -194,7 +198,7 @@ impl Hooks for App {
 }
 ```
 
-- `Ok(None)`, or an empty URL, means the destination is gone (the project was deleted, the hook removed). The delivery is logged and dropped, not retried. Map "not found" to `Ok(None)` as above: `find_by_pid` returns `Err(ModelError::EntityNotFound)` for a missing row, and passing that on with `?` would retry a delivery that can never succeed.
+- `Ok(None)`, or an empty URL, means the destination is gone (the project was deleted, the hook removed). The delivery is logged and dropped, not retried. Map "not found" to `Ok(None)` as above: `find_by` returns `Ok(None)` for a missing row, whereas `find` (or `.required()`) returns a not-found error, and passing that on with `?` would retry a delivery that can never succeed.
 - When the delivery runs inline (`deliver_now`, `workers.mode: ForegroundBlocking`, or while recording in tests), a destination that is gone counts as `skipped` in the `Report`, not `accepted`. A queued delivery only finds out when the job runs.
 - An error (the database is down) fails the job, and the queue retries it.
 - `Destination::header(name, value)` adds webhook headers. A header set on the channel (`Channel::webhook_for(key).header(..)`) wins over one from the destination.
@@ -221,7 +225,7 @@ notifications:
 
 A host name in `allow` matches the URL's host exactly and is allowed whatever it resolves to; an IP or a CIDR range allows those addresses for any host. `allow_private: true` allows everything.
 
-The guard is a reusable building block for any outbound request to a user-supplied URL, in `loco_rs::net` (with the `notifications` or `auth_oauth` feature, which bring the HTTP client):
+The guard is a reusable building block for any outbound request to a user-supplied URL, in `loco_rs::net` (with the `notifications` or `oauth` feature, which bring the HTTP client):
 
 ```rust
 use loco_rs::net::OutboundGuard;
@@ -251,6 +255,13 @@ Each channel has a default rendering of the `Message`, and each one can be overr
 ```rust
 impl Notifier for DeployPaused {
     // ..
+    fn message(&self) -> Message {
+        Message::new(format!("Deploys paused by {}", self.by))
+    }
+
+    fn channels(&self, _ctx: &AppContext) -> Vec<Channel> {
+        vec![Channel::slack(), Channel::webhook(), Channel::email()]
+    }
 
     // Slack Block Kit instead of the default `text` message.
     fn slack_payload(&self, message: &Message) -> serde_json::Value {
@@ -271,7 +282,7 @@ impl Notifier for DeployPaused {
 
     // Render mailer templates (subject.t, text.t, html.t) with the notifier as locals.
     fn email(&self, _message: &Message) -> Result<loco_rs::notifications::EmailContent> {
-        loco_rs::notifications::EmailContent::from_template(&deploy_paused_email, self)
+        loco_rs::notifications::EmailContent::from_template(&DEPLOY_PAUSED_EMAIL, self)
     }
 
     // Webhook event name; defaults to the type name in snake_case.
@@ -280,6 +291,8 @@ impl Notifier for DeployPaused {
     }
 }
 ```
+
+`DEPLOY_PAUSED_EMAIL` is the directory of the three templates, built in with the [`include_dir`](https://docs.rs/include_dir) crate: `static DEPLOY_PAUSED_EMAIL: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/src/notifiers/deploy_paused");`.
 
 The default Slack message escapes `&`, `<` and `>` in the title, body and fields, so user text cannot inject `<!channel>` mentions. If you build your own payload, escape user text with `loco_rs::notifications::slack::escape`.
 
@@ -308,7 +321,7 @@ A receiver checks the signature, then rejects old timestamps to stop replays. If
 # receiver's config/<env>.yaml
 webhooks:
   ci:
-    secret: <%= get_env(name="CI_WEBHOOK_SECRET", default="") %>
+    secret: <%= get_env(name="CI_WEBHOOK_SECRET") %>
     scheme: loco
 ```
 
@@ -347,8 +360,8 @@ use loco_rs::notifications::testing;
 
 #[tokio::test]
 async fn pausing_notifies_slack() {
-    let boot = boot_test::<App>().await.unwrap();
-    let ctx = &boot.app_context;
+    let app = boot_test::<App>().await.unwrap();
+    let ctx = &app.ctx;
 
     DeployPaused {
         project: "web".into(),

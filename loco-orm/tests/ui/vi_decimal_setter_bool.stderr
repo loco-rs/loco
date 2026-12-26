@@ -1,0 +1,23 @@
+error[E0277]: `.set` takes a column of `Price` and a value, or a `belongs_to` of `Price` and `&record`
+  --> tests/ui/vi_decimal_setter_bool.rs:12:30
+   |
+12 |     let _ = Price::new().set(Price::amount, true);
+   |                          --- ^^^^^^^^^^^^^ not a column of `Price`, nor a `belongs_to` given a `&` of its target
+   |                          |
+   |                          required by a bound introduced by this call
+   |
+help: the trait `loco_orm::write::SetKey<Price, bool, _>` is not implemented for `price::amount`
+  --> tests/ui/vi_decimal_setter_bool.rs:4:1
+   |
+ 4 | #[model(table_name = "vi_prices")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: a `has_one` keeps its key on the other row
+note: required by a bound in `loco_orm::Build::<M>::set`
+  --> src/write/build.rs
+   |
+   |     pub fn set<K, V, W>(mut self, key: K, value: V) -> Self
+   |            --- required by a bound in this associated function
+   |     where
+   |         K: SetKey<M, V, W>,
+   |            ^^^^^^^^^^^^^^^ required by this bound in `Build::<M>::set`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

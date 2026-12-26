@@ -1,0 +1,9 @@
+error[E0502]: cannot borrow `*errors` as mutable because it is also borrowed as immutable
+  --> tests/ui/am__errors__test_merge_does_not_import_errors_when_merging_with_self.rs:15:5
+   |
+15 |     errors.merge(&*errors);
+   |     ^^^^^^^-----^--------^
+   |     |      |     |
+   |     |      |     immutable borrow occurs here
+   |     |      immutable borrow later used by call
+   |     mutable borrow occurs here

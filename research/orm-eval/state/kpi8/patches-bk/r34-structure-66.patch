@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/structure.rs b/loco-orm/src/structure.rs
+index 652ca7d75..e8923242e 100644
+--- a/loco-orm/src/structure.rs
++++ b/loco-orm/src/structure.rs
+@@ -63,7 +63,7 @@ fn failure(message: impl Into<String>) -> Error {
+ pub fn clean_pg_dump(text: &str) -> String {
+     let mut out = String::with_capacity(text.len());
+     let mut header = true;
+-    let mut skip_blank = false;
++    let mut skip_blank = true;
+     for line in text.lines() {
+         if line.starts_with("\\restrict ") {
+             continue;

@@ -1,0 +1,15 @@
+error[E0061]: this method takes 1 argument but 0 arguments were supplied
+  --> tests/ui/mig_migration__columns__test_add_column_without_column_name.rs:11:11
+   |
+11 |         t.timestamp();
+   |           ^^^^^^^^^-- argument #1 of type `&str` is missing
+   |
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/migrate/schema.rs
+   |
+   |     timestamp => ColType::Timestamp;
+   |     ^^^^^^^^^
+help: provide the argument
+   |
+11 |         t.timestamp(/* &str */);
+   |                     ++++++++++

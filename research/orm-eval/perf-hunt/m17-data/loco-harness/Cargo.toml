@@ -1,0 +1,12 @@
+[package]
+name = "ct-loco"
+version = "0.1.0"
+edition = "2024"
+[dependencies]
+loco-orm = { path = "/home/user/loco/loco-orm" }
+[workspace]
+[profile.dev]
+debug = "line-tables-only"
+[profile.dev.package."*"]
+debug = false
+opt-level = 1

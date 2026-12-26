@@ -1,0 +1,2190 @@
+{
+  "file": "test/cases/migration/columns_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_add_column_without_column_name",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_add_column_without_column_name",
+      "line": 404,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 405,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Missing column name(s) for timestamp"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 410,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Missing column name(s) for timestamp",
+          "value": "Missing column name(s) for timestamp",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_add_rename",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_add_rename",
+      "line": 14,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "bobette",
+          "value": "bobette",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ADD `girlfriend` varchar(255)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `test_models` (`created_at`, `updated_at`, `girlfriend`) VALUES ('2026-12-02 17:18:12.581691', '2026-12-02 17:18:12.581691', 'bobette')",
+              "name": "ActiveRecord::Migration::TestHelper::TestModel Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ALTER TABLE `test_models` RENAME COLUMN `girlfriend` TO `exgirlfriend`",
+              "name": null
+            },
+            {
+              "sql": "SELECT `test_models`.* FROM `test_models` ORDER BY `test_models`.`id` ASC LIMIT 1",
+              "name": "ActiveRecord::Migration::TestHelper::TestModel Load"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_add_timestamps_single_statement",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_add_timestamps_single_statement",
+      "line": 435,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 442,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "expected": {
+            "args": [
+              1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `my_table` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `my_table` ADD `created_at` datetime(6) NOT NULL, ADD `updated_at` datetime(6) NOT NULL",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 447,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "id",
+            "created_at",
+            "updated_at"
+          ],
+          "value": [
+            "id",
+            "created_at",
+            "updated_at"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_change_column",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_change_column",
+      "line": 181,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 187,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::MySQL::Column"
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ADD `age` int",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ADD `approved` boolean DEFAULT TRUE",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 193,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE `test_models` CHANGE `age` `age` varchar(255) DEFAULT NULL",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 194,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::MySQL::Column"
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 197,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::MySQL::Column"
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        },
+        {
+          "line": 205,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE `test_models` CHANGE `approved` `approved` boolean DEFAULT FALSE",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 209,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__opaque": "ActiveRecord::ConnectionAdapters::MySQL::Column"
+          },
+          "passed": true,
+          "opaque": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 7
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_change_column_default",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_change_column_default",
+      "line": 266,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 270,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Tester",
+          "value": "Tester",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ADD `first_name` varchar(255)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ALTER COLUMN `first_name` SET DEFAULT 'Tester'",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_change_column_default_preserves_existing_column_default_function",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_change_column_default_preserves_existing_column_default_function",
+      "line": 300,
+      "outcome": "skip",
+      "message": "Skipped, no message given",
+      "assertions": [
+
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_change_column_default_supports_default_function_with_concatenation_operator",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_change_column_default_supports_default_function_with_concatenation_operator",
+      "line": 314,
+      "outcome": "skip",
+      "message": "Skipped, no message given",
+      "assertions": [
+
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_change_column_default_to_null",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_change_column_default_to_null",
+      "line": 273,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 277,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ADD `first_name` varchar(255)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ALTER COLUMN `first_name` SET DEFAULT NULL",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_change_column_default_to_null_with_not_null",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_change_column_default_to_null_with_not_null",
+      "line": 280,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 286,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ADD `first_name` varchar(255) NOT NULL",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ADD `age` int NOT NULL",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ALTER COLUMN `first_name` DROP DEFAULT",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 290,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE `test_models` ALTER COLUMN `age` DROP DEFAULT",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_change_column_default_with_from_and_to",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_change_column_default_with_from_and_to",
+      "line": 293,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 297,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Tester",
+          "value": "Tester",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ADD `first_name` varchar(255)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ALTER COLUMN `first_name` SET DEFAULT 'Tester'",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_change_column_null_does_not_change_default_functions",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_change_column_null_does_not_change_default_functions",
+      "line": 349,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 356,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(now())",
+          "value": "(now())",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ALTER COLUMN `created_at` SET DEFAULT (now())",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 360,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "(now())",
+          "value": "(now())",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE `test_models` CHANGE `created_at` `created_at` datetime(6) DEFAULT (now())",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_change_column_null_false",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_change_column_null_false",
+      "line": 323,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 327,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::NotNullViolation"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::NotNullViolation",
+            "message": "Trilogy::ProtocolError: 1364: Field 'first_name' doesn't have a default value (trilogy_query_recv)"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ADD `first_name` varchar(255)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` CHANGE `first_name` `first_name` varchar(255) COLLATE utf8mb4_unicode_ci NOT NULL",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `test_models` (`created_at`, `updated_at`) VALUES ('2026-12-02 17:18:13.039891', '2026-12-02 17:18:13.039891')",
+              "name": "ActiveRecord::Migration::TestHelper::TestModel Create"
+            },
+            {
+              "sql": "ROLLBACK",
+              "name": "TRANSACTION"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_change_column_null_true",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_change_column_null_true",
+      "line": 332,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 336,
+          "occurrence": 0,
+          "kind": "assert_difference",
+          "expected": {
+            "args": [
+
+            ],
+            "TestModel.count": 1
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ADD `first_name` varchar(255)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` CHANGE `first_name` `first_name` varchar(255) COLLATE utf8mb4_unicode_ci DEFAULT NULL",
+              "name": null
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM `test_models`",
+              "name": "ActiveRecord::Migration::TestHelper::TestModel Count"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `test_models` (`created_at`, `updated_at`) VALUES ('2026-12-02 17:18:13.273280', '2026-12-02 17:18:13.273280')",
+              "name": "ActiveRecord::Migration::TestHelper::TestModel Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT COUNT(*) FROM `test_models`",
+              "name": "ActiveRecord::Migration::TestHelper::TestModel Count"
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_change_column_null_with_non_boolean_arguments_raises",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_change_column_null_with_non_boolean_arguments_raises",
+      "line": 341,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 343,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "change_column_null expects a boolean value (true for NULL, false for NOT NULL). Got: {:from=>true, :to=>false}"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ADD `first_name` varchar(255)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 346,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "change_column_null expects a boolean value (true for NULL, false for NOT NULL). Got: {:from=>true, :to=>false}",
+          "value": "change_column_null expects a boolean value (true for NULL, false for NOT NULL). Got: {:from=>true, :to=>false}",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_change_column_nullability",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_change_column_nullability",
+      "line": 167,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 169,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ADD `funny` boolean",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 174,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE `test_models` CHANGE `funny` `funny` boolean DEFAULT TRUE NOT NULL",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 178,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE `test_models` CHANGE `funny` `funny` boolean DEFAULT TRUE",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_change_column_to_drop_default_with_null_false",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_change_column_to_drop_default_with_null_false",
+      "line": 226,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 228,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "contributor?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ADD `contributor` boolean DEFAULT TRUE NOT NULL",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 232,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "contributor?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE `test_models` CHANGE `contributor` `contributor` boolean NOT NULL",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 233,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_change_column_with_custom_index_name",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_change_column_with_custom_index_name",
+      "line": 245,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 249,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "test_models_categories_idx"
+          ],
+          "value": [
+            "test_models_categories_idx"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ADD `category` varchar(255)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `test_models_categories_idx` ON `test_models` (`category`)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 252,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "test_models_categories_idx"
+          ],
+          "value": [
+            "test_models_categories_idx"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE `test_models` CHANGE `category` `category` varchar(255) DEFAULT 'article' NOT NULL",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_change_column_with_long_index_name",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_change_column_with_long_index_name",
+      "line": 255,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 263,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "test_models_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          ],
+          "value": [
+            "test_models_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ADD `category` varchar(255)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `test_models_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx` ON `test_models` (`category`)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` CHANGE `category` `category` varchar(255) DEFAULT 'article' NOT NULL",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_change_column_with_new_default",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_change_column_with_new_default",
+      "line": 236,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 238,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "administrator?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ADD `administrator` boolean DEFAULT TRUE",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 242,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "administrator?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE `test_models` CHANGE `administrator` `administrator` boolean DEFAULT FALSE",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_change_column_with_nil_default",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_change_column_with_nil_default",
+      "line": 216,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 218,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "contributor?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ADD `contributor` boolean DEFAULT TRUE",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 222,
+          "occurrence": 0,
+          "kind": "refute_predicate",
+          "expected": "contributor?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE `test_models` CHANGE `contributor` `contributor` boolean DEFAULT NULL",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 223,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_change_type_of_not_null_column",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_change_type_of_not_null_column",
+      "line": 157,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 162,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` CHANGE `updated_at` `updated_at` datetime(6) NOT NULL",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` CHANGE `updated_at` `updated_at` datetime(6) NOT NULL",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_column_with_disabled_index",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_column_with_disabled_index",
+      "line": 392,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 398,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `my_table`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `my_table` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `col_one` bigint, `col_two` bigint, INDEX `index_my_table_on_col_two` (`col_two`) INVISIBLE)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_column_with_index",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_column_with_index",
+      "line": 381,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 386,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `my_table`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `my_table` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `item_number` varchar(255), INDEX `index_my_table_on_item_number` (`item_number`))",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_mysql_rename_column_preserves_auto_increment",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_mysql_rename_column_preserves_auto_increment",
+      "line": 68,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 70,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "auto_increment?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` RENAME COLUMN `id` TO `id_test`",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_remove_column_no_second_parameter_raises_exception",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_remove_column_no_second_parameter_raises_exception",
+      "line": 363,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 364,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "wrong number of arguments (given 1, expected 2..3)"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_remove_column_with_index",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_remove_column_with_index",
+      "line": 127,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 131,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ADD `hat_name` varchar(255)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `index_test_models_on_hat_name` ON `test_models` (`hat_name`)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 133,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE `test_models` DROP COLUMN `hat_name`",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_remove_column_with_multi_column_index",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_remove_column_with_multi_column_index",
+      "line": 136,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 145,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ADD `hat_size` int",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ADD `hat_style` varchar(100)",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNIQUE INDEX `index_test_models_on_hat_style_and_hat_size` ON `test_models` (`hat_style`, `hat_size`)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 153,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "index_test_models_on_hat_style_and_hat_size"
+          ],
+          "value": [
+            "index_test_models_on_hat_style_and_hat_size"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE `test_models` DROP COLUMN `hat_size`",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_remove_columns_single_statement",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_remove_columns_single_statement",
+      "line": 415,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 425,
+          "occurrence": 0,
+          "kind": "assert_queries_count",
+          "expected": {
+            "args": [
+              1
+            ]
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert_equal",
+              "value": 1
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `my_table` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `col_one` int, `col_two` int)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `my_table` DROP COLUMN `col_one`, DROP COLUMN `col_two`",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 430,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "id"
+          ],
+          "value": [
+            "id"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_removing_and_renaming_column_preserves_custom_primary_key",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_removing_and_renaming_column_preserves_custom_primary_key",
+      "line": 367,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 376,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "my_table_id",
+          "value": "my_table_id",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE IF EXISTS `my_table`",
+              "name": null
+            },
+            {
+              "sql": "CREATE TABLE `my_table` (`my_table_id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `col_one` int, `col_two` varchar(128) NOT NULL)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `my_table` DROP COLUMN `col_two`",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `my_table` RENAME COLUMN `col_one` TO `col_three`",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_rename_column",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_rename_column",
+      "line": 43,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": [
+            "id",
+            "created_at",
+            "updated_at",
+            "nick_name"
+          ],
+          "expected": "nick_name",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": [
+                "id",
+                "created_at",
+                "updated_at",
+                "nick_name"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ADD `first_name` varchar(255)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `test_models` (`created_at`, `updated_at`, `first_name`) VALUES ('2026-12-02 17:18:10.378340', '2026-12-02 17:18:10.378340', 'foo')",
+              "name": "ActiveRecord::Migration::TestHelper::TestModel Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ALTER TABLE `test_models` RENAME COLUMN `first_name` TO `nick_name`",
+              "name": null
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "foo"
+          ],
+          "value": [
+            "foo"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `test_models`.* FROM `test_models`",
+              "name": "ActiveRecord::Migration::TestHelper::TestModel Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_rename_column_does_not_rename_custom_named_index",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_rename_column_does_not_rename_custom_named_index",
+      "line": 118,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 122,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ADD `hat_name` varchar(255)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `idx_hat_name` ON `test_models` (`hat_name`)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 124,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "idx_hat_name"
+          ],
+          "value": [
+            "idx_hat_name"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE `test_models` RENAME COLUMN `hat_name` TO `name`",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_rename_column_preserves_default_value_not_null",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_rename_column_preserves_default_value_not_null",
+      "line": 54,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 58,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "70000",
+          "value": "70000",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ADD `salary` int DEFAULT 70000",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": [
+            "id",
+            "created_at",
+            "updated_at",
+            "annual_salary"
+          ],
+          "expected": "annual_salary",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": [
+                "id",
+                "created_at",
+                "updated_at",
+                "annual_salary"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE `test_models` RENAME COLUMN `salary` TO `annual_salary`",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "70000",
+          "value": "70000",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_rename_column_using_symbol_arguments",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_rename_column_using_symbol_arguments",
+      "line": 30,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": [
+            "id",
+            "created_at",
+            "updated_at",
+            "nick_name"
+          ],
+          "expected": "nick_name",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": [
+                "id",
+                "created_at",
+                "updated_at",
+                "nick_name"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ADD `first_name` varchar(255)",
+              "name": null
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "INSERT INTO `test_models` (`created_at`, `updated_at`, `first_name`) VALUES ('2026-12-02 17:18:12.060990', '2026-12-02 17:18:12.060990', 'foo')",
+              "name": "ActiveRecord::Migration::TestHelper::TestModel Create"
+            },
+            {
+              "sql": "COMMIT",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "ALTER TABLE `test_models` RENAME COLUMN `first_name` TO `nick_name`",
+              "name": null
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "foo"
+          ],
+          "value": [
+            "foo"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT `test_models`.* FROM `test_models`",
+              "name": "ActiveRecord::Migration::TestHelper::TestModel Load"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 5
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_rename_column_with_an_index",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_rename_column_with_an_index",
+      "line": 96,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ADD `hat_name` varchar(255)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `index_test_models_on_hat_name` ON `test_models` (`hat_name`)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 103,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "index_test_models_on_name"
+          ],
+          "value": [
+            "index_test_models_on_name"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE `test_models` RENAME COLUMN `hat_name` TO `name`",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` RENAME INDEX `index_test_models_on_hat_name` TO `index_test_models_on_name`",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 3
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_rename_column_with_multi_column_index",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_rename_column_with_multi_column_index",
+      "line": 106,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 112,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "index_test_models_on_hat_style_and_size"
+          ],
+          "value": [
+            "index_test_models_on_hat_style_and_size"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ADD `hat_size` int",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ADD `hat_style` varchar(100)",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNIQUE INDEX `index_test_models_on_hat_style_and_hat_size` ON `test_models` (`hat_style`, `hat_size`)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` RENAME COLUMN `hat_size` TO `size`",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` RENAME INDEX `index_test_models_on_hat_style_and_hat_size` TO `index_test_models_on_hat_style_and_size`",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 115,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "index_test_models_on_style_and_size"
+          ],
+          "value": [
+            "index_test_models_on_style_and_size"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE `test_models` RENAME COLUMN `hat_style` TO `style`",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` RENAME INDEX `index_test_models_on_hat_style_and_size` TO `index_test_models_on_style_and_size`",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_rename_column_with_sql_reserved_word",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_rename_column_with_sql_reserved_word",
+      "line": 89,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 93,
+          "occurrence": 0,
+          "kind": "assert_includes",
+          "value": [
+            "id",
+            "created_at",
+            "updated_at",
+            "group"
+          ],
+          "expected": "group",
+          "inner": [
+            {
+              "kind": "assert_operator",
+              "value": [
+                "id",
+                "created_at",
+                "updated_at",
+                "group"
+              ]
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` ADD `first_name` varchar(255)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` RENAME COLUMN `first_name` TO `group`",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 2
+    },
+    {
+      "id": "test/cases/migration/columns_test.rb::ActiveRecord::Migration::ColumnsTest#test_rename_nonexistent_column",
+      "class": "ActiveRecord::Migration::ColumnsTest",
+      "name": "test_rename_nonexistent_column",
+      "line": 77,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 84,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ActiveRecordError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::StatementInvalid",
+            "message": "Trilogy::ProtocolError: 1054: Unknown column 'nonexistent' in 'test_models' (trilogy_query_recv)"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CREATE TABLE `test_models` (`id` bigint NOT NULL AUTO_INCREMENT PRIMARY KEY, `created_at` datetime(6), `updated_at` datetime(6))",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `test_models` RENAME COLUMN `nonexistent` TO `should_fail`",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 1,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "trilogy",
+  "runs": 2
+}

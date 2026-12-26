@@ -1,6 +1,438 @@
 # Changelog
 
-## Unreleased
+## 2.0.0 - Unreleased
+
+### Breaking
+
+Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco.rs/docs/extras/upgrades) has the steps.
+
+- **SeaORM is replaced by loco-orm**, Loco's own ORM, modelled on Rails' Active Record and reached as `loco_rs::orm`. No `sea-*` crate is left in the dependency tree; the unpublished benchmark, `loco-orm-bench`, compares against SeaORM and Diesel in a workspace of its own. An app has to port its models, queries and migrations; there is no compatibility layer. Supported databases are SQLite and PostgreSQL; MySQL is not supported.
+
+  | Before | After |
+  |---|---|
+  | `src/models/_entities/*.rs` from `cargo loco db entities`, plus an `ActiveModel` | one `#[model(crate = loco_rs::orm)]` struct per table in `src/models/<name>.rs`; `db entities` and `sea-orm-cli` are gone |
+  | the `migration/` crate and its `Migrator` | `src/migrations/` in the app crate, `loco_rs::orm::migrations!(..)`, and the hook `Hooks::migrations` |
+  | `loco_rs::schema::*` helpers | the schema DSL, `loco_rs::orm::migrate::prelude::*` |
+  | `create_app::<Self, Migrator>(..)`, `cli::main::<App, Migrator>()` | `create_app::<Self>(..)`, `cli::main::<App>()` |
+  | `ctx.db: DatabaseConnection`, passed to every query | `ctx.db: loco_rs::orm::Db`; a query runs on the database in scope, or on the one given with `.on(&db)` |
+  | applied versions in `seaql_migrations` | `schema_migrations`; run `cargo loco db migrations import` once before the first `db migrate` |
+  | `Error::DB(DbErr)`, `ModelError::DbErr(..)`, `ModelError::TenantMismatch` | `Error::Orm(..)`, `ModelError::Orm(..)`; the last has no replacement |
+  | `loco_rs::model::query::*` (`condition`, `paginate`, `PageResponse`, ..) | query methods on the model |
+  | `TenantEntity`, `TenantActiveModelExt` | `TenantModel`, `TenantQueryExt` |
+  | `Authenticable::find_by_api_key(db, key)`, `find_by_claims_key(db, key)` | `SessionUser` on the `User` model, see below |
+  | SeaORM names from `loco_rs::prelude::*` (`EntityTrait`, `Set`, `Condition`, ..) | gone; the prelude exports loco-orm's traits |
+
+- **SQLite: values written by 1.x must be converted.** 1.x stored UUIDs as 16-byte blobs, datetimes with a time zone as `2025-03-01T10:00:00+05:00`, and other datetimes and times in forms 2.0 does not write. Unconverted, a row with a UUID fails to load, and dates and times compare and sort wrongly without an error. Back up the database, carry the migration records over, then run the conversion migration of the upgrade guide with your own tables and columns ([step 3](https://loco.rs/docs/extras/upgrades/#step-3-values-stored-by-1x-on-sqlite)). While such values are left, the app names their columns at start, after `cargo loco db migrate`, `db status` and `db migrations import`, and in `cargo loco doctor`. It finds them by the column types 1.x declared, so check columns you made with raw SQL yourself. PostgreSQL needs no conversion.
+- SQLite datetimes are written in Rails' form: `YYYY-MM-DD HH:MM:SS`, with a `.ffffff` fraction only when there is one. A stored value with a `.000000` fraction, which only a 2.0 development version wrote, does not compare equal to it.
+- **Extensions built for 1.x do not work**, because they use the types of `loco-rs` 1.x. Every crate on crates.io that depends on `loco-rs` is affected. Remove it from `Cargo.toml`, or wait for its release for 2.0:
+
+  | Crate | What to do |
+  |---|---|
+  | `loco-oauth2`, `loco-keycloak-auth` | use the `oauth` feature |
+  | `loco-inertia` | use `Inertia` from the prelude |
+  | `loco_shrine` | use [attachments](https://loco.rs/docs/how-to/attach-files) |
+  | `loco-extras` | remove it; it was made for Loco 0.4 |
+  | `opensearch-client`, `rustbasic-passport` | turn off their Loco feature and use them without it |
+  | `activeadmin`, `loco-admin`, `muy-loco-admin`, `vein-admin`, `reefadmin` | no replacement; they are also built on SeaORM entities |
+  | `loco-openapi`, `rhai-loco`, `dynamic-config-loco`, `memdet-loco`, `fhir-loco`, `openehr-loco` | no replacement |
+  | `loco_ransack`, `rust_llm_loco` | no replacement; they need SeaORM entities |
+
+- The minimum Rust version is 1.95.
+- Primary and foreign keys are typed: `Id<Post>`, not `i32` or `i64`. Write `Path<Id<Post>>` in a handler, `Id::new(1)` to make one, and `id.into_inner()` for the number. JSON is unchanged.
+- Rules that `validator` checked in `Validatable` for a model move to `#[validate(..)]` on the `#[model]` fields, with Rails' names: `length(min = 2)` is `length(minimum = 2)`, `max` is `maximum`, `equal` is `is`, `custom(function = "f")` is `custom = f`, `regex` is `format`, and `code` is gone. The default messages and codes are Rails' too. A params struct that derives `validator::Validate` keeps `validator`'s names.
+- The rules `length`, `range`, `numericality`, `comparison`, `inclusion` and `format` on a model refuse a `NULL`, as in Rails; the `validator` crate skipped a `None`. Add `allow_nil` to a rule on a column that may be empty.
+- A failed validation answers `422 {"error", "description", "errors": {field: [messages]}}`. In 1.x it was `400 {"errors": {field: [{code, message}]}}`. Adapt the clients, or set `errors: { validation_response: bad_request }` to keep the old answer.
+- The extractors `auth::JWT`, `auth::JWTWithUser` and `auth::ApiToken` and the trait `Authenticable` are gone. A handler takes `CurrentUser<User>`, `auth.strategies: [session, jwt, api_key]` says which credentials count, and `impl SessionUser for User` finds the user. `SessionId` is the session to end at sign-out.
+- `Hooks::middlewares`, `MiddlewareStackExt` and `default_middleware_stack` are gone. Change the default stack in `Hooks::middleware(stack)`, outermost layer first; `default_stack(&ctx)` returns it.
+- `cargo loco db down` is gone: use `cargo loco db rollback`. `cargo loco db reset` also seeds, as in Rails. `cargo loco doctor --production` is `cargo loco doctor --environment production`.
+- Generated code follows Rails' names: a model is in `src/models/post.rs`, its migration is `create_posts`, a mailer is `UserMailer` with templates in `assets/views/user_mailer/`.
+- `generate controller` and `generate scaffold` write actions that require sign-in when the app has a `User` model; `--no-auth` leaves it out. `--auth`, `--api`, `--html` and `--htmx` are gone: the scaffold writes HTML pages in an app with a view engine, and JSON in any other.
+- Generated list endpoints answer `{"results": [..], "pagination": {..}}` (`Pager`), in place of the starter's own `Page`.
+- `#[debug_handler]` no longer finds the state of a handler that takes no `State(ctx)`, which is common now that queries need no `ctx.db`: write `#[debug_handler(state = AppContext)]`.
+- In `Hooks::truncate` and `Hooks::seed`, `db::truncate_table(&ctx.db, users::Entity)` is `db::truncate::<User>(&ctx.db)`, and `db::seed::<users::ActiveModel>(&ctx.db, "path")` is `db::seed::<User>(&ctx.db, &base.join("users.yaml"))`, which takes a `&Path`.
+- Other public items that are gone or changed:
+
+  | Before | After |
+  |---|---|
+  | `db::{entities, get_tables, dump_tables, reset_autoincrement, verify_access, run_app_seed, run_app_dump}` | gone |
+  | `db::dump_schema(&ctx, file)` | `db::dump_schema(&db)`, which returns the text |
+  | `db::{connect, converge, migrate, down, reset, status}`, `boot::{run_app, run_db}` with a `Migrator` type | no `Migrator` type; `Db` in place of `DatabaseConnection` |
+  | `AppContext::builder(env, db, ..)`, `cache::drivers::db::new(..)` | the same, with a `Db` |
+  | `TeraView::tera` with `embedded-assets`: `tera::Tera` | `Arc<tera::Tera>`; to change the instance, use `TeraView::build_with_post_process` |
+  | `ErrorDetail { errors: Some(value), .. }` | `Some(Box::new(value))` |
+  | `CacheError::Database(DbErr)` | holds a `loco_rs::orm::Error` |
+  | `validation::{into_db_error, ModelValidationMessage}` | gone; a failed save returns `ModelError::Validation` |
+  | bgworker `Driver::record_attempt(pool, id)` | `(pool, id, error)`, in a queue driver of your own |
+  | `MailerWorker`, `MultiMailerWorker`, `NotificationWorker` | `Job`s without fields, which Loco registers; `build(ctx)` is gone |
+  | `doctor::check_seaorm_cli`, `doctor::Resource::SeaOrmCLI` | gone |
+  | a `Config` built in code | new fields, such as `errors`, `server.hosts` and `logger.filter_parameters`; YAML files load as they are |
+- `Hooks` and `Task` are plain async traits: delete `#[async_trait]` from `impl Hooks for App` and from every `impl Task`. The other traits (`Initializer`, `Mailer`, `SessionUser`, ..) keep it.
+- `Hooks::register_tasks` is now `Hooks::tasks`. `Hooks::dump` no longer writes every table by default: it returns an error until the app overrides it. `cargo loco db seed --dump-tables` is gone (`--dump` calls `Hooks::dump`), and `cargo loco db schema` writes `db/schema.rs`.
+- `cargo loco db prepare` never drops anything. It loads `Hooks::schema` only into an empty database, then runs the migrations the schema does not hold. A database that has tables but no row in `schema_migrations` stops it with an error that says what to do. `db prepare` and `db migrate` print a warning that names each migration the database has and the code does not.
+- `cargo loco db schema` writes a file an app compiles as it is: it imports the DSL from `loco_rs::orm` and names the migrations it holds in `s.versions([..])`. Dump the schema again before the next `db prepare` on a new database: a file without that line is refused there. The dump keeps `UNIQUE` constraints, composite primary keys, `smallint` and the names of checks on SQLite, defaults above the range of `i32`, and view queries with aliases; it writes tables and views in the order they need each other, and sequences, functions, triggers, composite types, domains and range types as SQL. What it cannot write is printed by name. `loco_rs::db::dump_schema` returns the `SchemaDump`; call `render()` on it for the text.
+- `cargo loco db reset` also drops composite types, domains, range types, functions and sequences on PostgreSQL.
+- `cargo loco generate` writes `t.jsonb(..)` for a `jsonb` column. It wrote `t.json(..)`, which is `json` on PostgreSQL.
+- `Routes`, `AppRoutes`, `ListRoutes` and the `routes()` function of each controller are gone. To upgrade, add `src/routes.rs` with `pub fn draw(routes: &mut RouteSet)` (the generators write into it), declare it in `lib.rs`, make the handlers `pub`, and change `Hooks::routes`:
+
+  | Before | After |
+  |---|---|
+  | `fn routes(_ctx: &AppContext) -> AppRoutes` | `fn routes(routes: &mut RouteSet) { routes::draw(routes); }` |
+  | `AppRoutes::with_default_routes().add_route(controllers::posts::routes())` | the routes themselves, in `draw` |
+  | `Routes::new().prefix("posts").add("/", get(index))` | `routes.get("/posts", controllers::posts::index)`, or `routes.resources(resources!(controllers::posts))` |
+  | `Routes::layer(..)` | `routes.scope("/posts", \|posts\| { posts.layer(..); .. })` |
+  | `.add_route(oauth::routes::<OAuth>())` | `oauth::routes::<OAuth>(routes)` |
+  | `list_endpoints::<App>(&ctx)` | `boot::drawn_routes::<App>()` |
+  | `AppRoutes::to_router(ctx, router)` in tests | `boot::build_router::<App>(routes, ctx, Router::new())` |
+
+  `cargo loco doctor --wiring` no longer looks for a controller's `routes()`.
+- `BackgroundWorker`, `Hooks::connect_workers` and `cargo loco generate worker` are gone. `Job`, registered in `Hooks::jobs` and written by `cargo loco generate job`, is the one way to run background work, and takes over what only the old trait had:
+
+  | Before | After |
+  |---|---|
+  | `impl BackgroundWorker<Args> for DownloadWorker` with `build(ctx)` | `impl Job for DownloadJob` with `type Args = Json<Args>` (or a model); `perform` receives `ctx` |
+  | `queue.register(DownloadWorker::build(ctx)).await?` in `connect_workers` | `jobs.register::<DownloadJob>()` in `Hooks::jobs` |
+  | `DownloadWorker::perform_later(&ctx, args)` | `DownloadJob::perform_later(&ctx, &Json(args))` |
+  | `perform_later_with_priority(&ctx, args, Some(50))` | `DownloadJob::set().priority(50).perform_later(&ctx, &args)` |
+  | `perform_in(&ctx, args, delay)`, `perform_at(&ctx, args, time)` | `set().wait(delay)`, `set().wait_until(time)` |
+  | `perform_later_unique(&ctx, args, key)` | `set().unique(key)` |
+  | `perform_all_later(&ctx, vec)` | `DownloadJob::perform_all_later(&ctx, &args)` |
+  | `perform_all_later_with_priority(&ctx, vec)` | `set().priority_by(\|args\| ..).perform_all_later(&ctx, &args)` |
+  | `fn queue() -> Option<String>`, `fn tags() -> Vec<String>` | `fn queue() -> Option<&'static str>`, `fn tags() -> &'static [&'static str]`; `set().queue(name)` for a name known at run time |
+  | `fn class_name() -> String` | `fn job_name() -> &'static str` |
+  | `cargo loco generate worker download` | `cargo loco generate job download` |
+
+  Jobs queued by a 1.x app still run when a registered `Job` has their name (return the old one from `job_name()`) and its arguments decode. Any other fails with the reason in its last error, and `cargo loco jobs retry` runs it again.
+- The seed files of `cargo loco db seed` live in `db/seeds/`, as in Rails, not `src/fixtures/`. YAML files left in the old folder make `db seed` fail and name the new one. To upgrade, `mkdir -p db && git mv src/fixtures db/seeds`.
+- Test data is in `tests/fixtures/<table>.yml`, one named row per key, and every test starts with it loaded. The testing helper `seed::<App>(&ctx)` is gone: delete its calls and turn each list in `src/fixtures/*.yaml` that your tests need into named rows. The upgrade guide has a command for it.
+- The deprecated extractors are gone:
+
+  | Before | After |
+  |---|---|
+  | `JsonValidate<T>`, `JsonValidateWithMessage<T>` | `Valid<Json<T>>` |
+  | `FormValidate<T>`, `FormValidateWithMessage<T>` | `Valid<Form<T>>` |
+  | `QueryValidate<T>`, `QueryValidateWithMessage<T>` | `Valid<Query<T>>` |
+  | `SharedStore<T>` as a handler argument | `Service<T>` |
+
+  A failed validation always names the fields; the variants without `WithMessage` answered a bare `400`.
+- `Mailer::mail(ctx, &email)` is now `Mailer::deliver_email(ctx, &email)`; `mail(action, locals)` starts a message from a template. `AppContext::mailer` is an `EmailSender`, no longer an `Option`.
+- The fields of `AppContext` are shared by its clones, so cloning it no longer copies the config. A field can no longer be moved out: write `ctx.config.clone()`. Reading `ctx.config` and setting `ctx.config.server.port` work as before, and setting a field still changes that context alone. The fields are in the new `app::Components`, which `AppContext` derefs to.
+- Cargo features: the default set is `sqlite`, `auth`, `mailer`, `cli`, so an app on PostgreSQL that relied on the defaults must add `postgres`. `testing` no longer includes the `assert_css_*` helpers; add `testing-html`. The other former names (`with-db`, `db-sqlite`, `worker_redis`, `auth_session`, ..) still build in this release and will then be removed; the [feature flags page](https://loco.rs/docs/reference/feature-flags) maps each to its new name.
+- Test helpers: `boot_test::<App>().await?` returns a `TestApp`, not a `BootResult`, and runs the test in a transaction that is rolled back when the test ends. `boot_test_with_create_db`, `boot_test_unique_port`, `request_with_create_db`, `request_config_with_create_db` and `BootResultWrapper` are gone; `boot_test::<App>().isolated().await?` gives a test its own database.
+- `cli::main` reports a failure itself and exits the process with its status, so code after `cli::main(..).await` does not run on error. `boot::list_middlewares` returns a `Result`.
+- `cargo loco routes` prints Rails' table and `cargo loco middleware` lists the layers outermost first, so scripts that read either need changing.
+- The `method_override` middleware is on by default: a form `POST` with a `_method` field is routed as that verb.
+- In production, commands that change something (`db`, `jobs`, `task <name>`, `runner`, `credentials edit`, `scheduler --config`) need `--write`, a non-empty `LOCO_ACTOR` and an audit file they can write: `log/audit.jsonl`, or the one `LOCO_AUDIT_LOG` names. A refused command exits with status 3, and so does a console that refused a line, also after `reload()`. Jobs the scheduler runs are recorded too, shell jobs included, and so are the migrations that `cargo loco start` applies.
+- `console` and `eval` without `--write` also refuse requests other than `GET`, `HEAD` and `OPTIONS`, SQL functions that act outside the transaction, enqueues, and storage and cache writes.
+- In `console` and `eval`, the transactions, sessions, cache writes and in-process jobs of a handler called with `app.` stay inside the sandbox, and read-only mode refuses them. `ctx.db.acquire()` is refused there. Both show why a request was refused.
+- Ctrl-C in `cargo loco console` stops the running line and keeps the session. `Post::pluck("title")` and `delete()` are callable.
+- `loco_rs::orm::console::rhai` holds the parts of Rhai that a console extension is written with, no longer the whole crate; add `rhai` to your `Cargo.toml` for the rest. The `console` feature without `sqlite` or `postgres` is a build error that says so.
+- loco-orm: `Db::canceller` returns a `Canceller` that stops the statements a `Db` is running.
+- A job whose worker died is run again, by default, so a job may run twice; after 3 recoveries it is marked failed. A worker stops on `SIGTERM` and puts the jobs still running back in the queue.
+- `perform_later` and `deliver_later` inside `transaction(..)` reach the queue after the commit, and a rollback drops them.
+- `PgQueue`, `SqliteQueue`, `RunOpts` and the queue configs have new fields. After upgrading, run `cargo loco jobs requeue` once every old worker has stopped.
+- A value the database cannot give back unchanged is refused before the write, with `Error::UnstorableValue` (`400` in a response): on SQLite a decimal it cannot hold exactly; on both, NaN in JSON and JSON nested too deep.
+- A `decimal(p, s)` field is rounded to its scale when it is assigned.
+- The async closure given to `find_each`, `find_in_batches`, `each` or `each_record` cannot change a captured variable: write `|x| { n += 1; async { Ok(()) } }`. The closures given to `transaction_with` and `Connection::transaction` must be `Clone`.
+- Hex signatures in credentials files, signed ids and tokens, and Loco's own webhooks must be lower case, as Loco and Rails write them. The webhook extractor refuses `+` in hex.
+- More than one `active_record_encryption.deterministic_key` is an error at boot.
+- `.set` on a nullable encrypted column takes `Option<String>`, not `Option<Encrypted<..>>`.
+- The generated password reset mail is sent by a job that carries the address, so the queue never holds the token.
+- When the connection is lost during `COMMIT`, neither `after_commit` nor `after_rollback` runs, as in Rails.
+- A statement that names no database fails with `Error::Scope` while a `begin()` guard of the same scope and database is open, because it would run outside the transaction. Write `.on(&tx)`, or `.on(&db)` to run it outside on purpose. With no database in scope the error is also `Error::Scope`, not `Error::Configuration`.
+- `perform_later` of a job that `Hooks::jobs` does not list is an error in every worker mode, also when another app's worker runs the job.
+- A migration file that `migrations!` does not list is a compile error. Name it in a comment in the list to leave it out.
+- In production an app answers only for the host in `server.host` unless `server.hosts` says otherwise; other hosts get `403`, except on the health checks (`/up`, `/_ping`, `/_health`, `/_readiness`). `hosts: ["*"]` accepts any, with a warning at start. Production does not start with `hosts: []`, or without a list when `server.host` names no public host.
+- An unknown configuration key is an error, in every environment. It names the key, its path and the closest valid name, and says what to do about a key that 1.x had. Before, a typo such as `forgery_protecton:` was ignored. `settings:` stays free-form.
+- Production does not start with an unsafe `auth.session.secret` or `auth.jwt.secret`: missing, shorter than 32 characters, a placeholder such as `changeme`, Loco's development secret, or one that `development.yaml` or `test.yaml` holds. The session secret is required, also in an app that only uses JWT. Generate one with `openssl rand -hex 64`.
+- New apps, and the PostgreSQL and SQLite queues, wait 5 seconds for a database connection and close one that was idle for 5 minutes, as in Rails. Both were 500 ms. Set `connect_timeout` and `idle_timeout` to choose other values.
+- Production does not start with an `auth.jwt.secret` that is not valid base64. Before, the app started and every sign-in answered `500`.
+- The `cors` middleware has no default for `allow_origins`: enabled without it, the app does not start. Write `allow_origins: ["*"]` to allow any site.
+- `url_for`, mail links and OAuth callbacks use `server.host` as written, and add `server.port` only to a plain-http loopback host such as `http://localhost`. An app reached directly at another host, such as `http://10.0.0.5:5150`, must put the port in `server.host`.
+- Every log line is filtered, by default with Rails' list (`passw`, `email`, `secret`, `token`, `_key`, ...) and `card_number`. Set `logger.filter_parameters` to change it. The filtered params, `Authorization` and `Cookie` headers of a request and the credentials the app read are hidden wherever their value appears, in every log format, on the development error page and in error reports. Strings and numbers written into raw SQL are hidden as well. `sqlx`'s own statement log is off.
+- `loco_rs::prelude::*` now exports more common names: `Clock`, `clock`, `Service`, `Settings`, `path`, `header`, `StatusCode`, `Valid`, `Invalid`, `Rules`, `Record`, `Mail`, `Flash`, `Inertia`, `Id`, `Db`, `select`, `sql` and others. An app that glob-imports the prelude and defines or imports its own item of such a name must name one explicitly. Gone from it, besides the SeaORM names: `DateTimeUtc` and `DateTimeWithTimeZone` (use `Timestamp`), `query` and `model`.
+- `errors.pages` defaults to `true`. An app that already ships `assets/views/errors/<status>.html` now has those pages rendered for browser requests that hit an error; set `errors.pages: false` to keep JSON only. While the `fallback` middleware is on (the default outside production) it answers unmatched URLs with its own page, so `errors/404.html` shows only for a `404` a handler returns; disable `fallback` to use it for unmatched URLs.
+- Scaffolded 404 bodies are now the framework's `{error, description}`.
+- A `.env` file in the app directory now affects config rendering outside production (the real environment still wins). Scaffolded React forms need the starter's updated `frontend/src/api/client.ts` (`ApiClientError.errors`) in existing SPA apps.
+- When the database refuses connections or its host is not found, requests and `/_readiness` fail at once instead of after `connect_timeout`. Starting an app still waits for its database.
+- `Error::ConnectionNotEstablished` tells you why PostgreSQL could not be reached, with host, port and database. `PoolTimeout` or `ConnectionLost` came before. `Error::NoDatabase` has a new field, `server`, and `TimeoutSource` a new variant, `DatabaseLocked`.
+- A request can ask for at most 100 rows per page (`server.max_page_size`); a larger `page_size` is lowered to that. Use `PaginationUpTo<1000>` where an endpoint may return more.
+- On `SIGTERM`, requests and running jobs have `shutdown_timeout` (25 seconds) to finish. What is cut off is logged, and unfinished jobs go back to the queue. `queue.process.shutdown_timeout_seconds` is gone.
+- `server.timeouts` closes slow connections: 30 seconds for the headers and between parts of the body, 60 for writing, 65 when idle.
+- `app::serve_router` takes the `AppContext`, and the queues' `create_provider` take the shutdown timeout. HTTP/2 without TLS is behind the new `http2` feature, off by default.
+- `CookieOptions::from_config` also takes the environment. Cookies are `Secure` in production unless the config turns it off.
+- `redirect` percent-encodes characters that are not ASCII.
+- Sending a mail over SMTP has a time limit, 60 seconds plus 1 for every 100 kB. A mail server that never answered used to hang the job.
+- With `BackgroundAsync` a process that ends waits up to `shutdown_timeout` for its running jobs and logs `job lost` for the rest. A job that panics is logged as failed.
+- A worker of 1.x that shares a queue with 2.0 no longer takes the jobs 2.0 queued, which it failed, or completed without their arguments. The queue tables store a waiting job as `ready` and a running one as `running` in place of `queued` and `processing`, and Redis keeps them under `ready:<queue>` and `running:<queue>`. 2.0 still runs what 1.x queued, and `cargo loco jobs` prints the same names as before. Change your own SQL that reads the `status` column. To go back to 1.x, let 2.0 empty the queue first; the upgrade guide has the steps.
+- A job run that fails, by an error or a panic, logs one `Job failed` line at `ERROR` with the job's name, id, attempt and request id, and is reported to `ctx.errors` as unhandled, as in Rails. It used to log at `DEBUG` only and was never reported. A run that will be retried counts too. `QueueProvider` has a new method for this, `report_failures_to`, which does nothing by default. `Job::attempts` is now right on the Postgres and SQLite queues while a job runs.
+- A job keeps the id of the request that queued it: on the lines the job logs (the `perform.job` span is now always on), in `cargo loco jobs show` and `jobs list --json`, on the jobs dashboard, and, with `database.query_log_request_id: true`, as `request_id` in the SQL comments of `database.query_log_tags`, which a request's own statements get too. With that id on, the database keeps no prepared statements.
+- `Error::CustomError` prints its code and description, or its status. It printed nothing, so the log said `error=""`.
+- The query that finds a job's record argument no longer names a line of Loco's own source in the log.
+- Casts of numbers, dates and times match Rails; NaN and infinity cast to nil for an integer column.
+- A password is hashed when its digest is read, or else by the write, off the async workers and before it takes a connection. Past a full queue the write fails with `Error::PasswordQueueFull` (`503` in a response). `hash_passwords()` hashes before a transaction of your own.
+- The generated sign-in stores argon2id digests, takes the same time for every refusal, and mails reset links from a job. Bcrypt and argon2id digests both verify, and are upgraded at sign-in to what the model uses.
+- The memory argon2id fills (19 MiB per digest running at once) goes back to the system 5 seconds after the last password. It was kept until the process ended.
+
+- **Rails' default security headers are sent in every environment**, unless `secure_headers` says otherwise: `X-Frame-Options`, `X-Content-Type-Options`, `X-Permitted-Cross-Domain-Policies`, `Referrer-Policy` and `X-XSS-Protection: 0`. They are the new preset `rails`. A `secure_headers` block without `enable` is on, override names match in any case, and the `github` preset has a `Referrer-Policy`.
+- **`forgery_protection` is on when `auth.session` is configured**, and whenever its block is written without `enable: false`.
+- The `static` middleware answers `404` for a missing file, with the `fallback` page. An `index.html` fallback still gives `200` for paths without a file extension.
+- A misspelled security header in `secure_headers.overrides`, a misspelled OAuth parameter in `authorize_params`, and an OAuth provider that is not `github` or `google` and has no `strategy` stop the start.
+- A write that would change a `#[column(readonly)]` column of a stored record without naming it returns `orm::Error::ReadonlyAttribute`, as in Rails: an association writer, nested attributes, a `Graph`, a touch, `increment`, or `dependent = nullify` on a `has_one`. Before, the column was changed.
+- The column constant of a model field (`Post::title`) has the field's visibility. It was always `pub`. Another module that names the column of a private field, also as the foreign key or counter of an association, gets `E0624`: make the field `pub(crate)` or `pub`.
+
+### Added
+
+- `post.assoc(Post::comments).size()`, `is_empty()`, `any()` and `has_none()` read an active `counter_cache` without a statement, as in Rails, and count the rows once something was written through that proxy.
+- `delete_ids` on a collection proxy (Rails `post.tags.delete(1, 2)`): on a many-to-many the join rows go without the targets being read.
+- `update_columns_touching(Stamps::now())`, for Rails' `update_columns(.., touch: true)`; `Stamps::at(time)` and `.and(column)` for its other forms.
+- `dependent = destroy_async` on a `has_many` with `through`, on `belongs_to` and on a polymorphic `belongs_to`; `#[model(destroy_async_batch_size = n)]`; `ensuring_owner_was` on all of them. A job whose owner still exists fails with `orm::Error::OwnerNotDestroyed`, as in Rails. Before, it destroyed nothing and succeeded.
+- `Query::merge` takes a `readonly()` query and gives a readonly one, as in Rails; `ReadonlyQuery::merge`.
+- `AppContext::current()`: the app of the running request, job, task or test scope, for a model callback that queues a job or sends mail. `orm::Error::other(err)` returns that call's error from the callback.
+- `app.scope(..)`, `db.scope(..)` and `tx.scope(..)` take a model call without `async` around it: `app.scope(Post::count()).await`.
+- `cargo loco destroy scaffold post` undoes a `generate`, and stops when a file was edited since, unless `--force` is given.
+- Rails' spellings: `cargo loco s`, `g` and `d`, `generate migration AddSlugToPosts slug:string:uniq`, and Rails' names for field types.
+- `transaction(async |tx| { .. })` in the prelude runs on the database in scope, and `tx.transaction(..)` inside it is a savepoint.
+- Form helpers for the views, and a `to_json` filter.
+- `#[has_secure_password(algorithm = argon2id)]`; bcrypt stays the default.
+- `Session::purge_older_than(days)` in the generated `Session` model.
+- Validation errors as objects, like Rails' `ActiveModel::Error`: `push`, `objects`, `matching(&ErrorFilter)`, `added`, `group_by_attribute`, `to_json_full`, and `ErrorKind::Named` for a type of your own. A message missing from the catalog is an error on request: `Error::MissingTranslation`.
+- `strict = MyError` on a model's rule returns your own error, and `numericality` works on text columns.
+- More of Rails' validation on models: `confirmation`, `with = MyValidator`, `inclusion` in a text or an open range, `format(without = ..)`, `when` and `unless` with lists and closures, and contexts of your own with `#[model(contexts = [..])]`, `on` and `except_on`.
+- `loco_orm::attributes`: attribute sets with types given at run time, like `ActiveModel::Attributes`. `loco_orm::model_callbacks`: callbacks on a type that is no model.
+- On a record: `slice`, `values_at`, `to_key`, `to_partial_path`, `serializable_hash`, `as_json` and `from_json`; on a model `model_name()`, with `#[model(model_name = "Blog::Post")]` to change it.
+- `password_salt()`, `password::set_cost` and `password::set_min_cost`. An app booted in the test environment hashes with the lowest cost.
+- `server.max_connections`, off by default, and in development a warning when a request blocks a server thread for more than 250 ms.
+- Encryption key rotation: `active_record_encryption.primary_key` takes a list; the last key encrypts and every key decrypts. See the how-to "Rotate encryption keys".
+- `#[derive(FilteredDebug)]`: `Debug` that hides the fields `logger.filter_parameters` names.
+- `queue.process` settings for worker heartbeats and recovery, `Transaction::scope`, `Savepoint::scope`, `Db::on_callback_error`, `Db::finish_callbacks` and `Db::pinned_protected`.
+- `cargo loco db migrations import [--dry-run]` carries the migration records of a Loco 1.x database over from SeaORM's `seaql_migrations` to `schema_migrations`, in one transaction and without touching any other table. A record that matches no migration of the app stops it. Until it has run, `db migrate`, `prepare`, `reset`, `truncate` and the other schema commands, and `auto_migrate` at boot, refuse such a database before changing anything and name the command. The upgrade guide has a new [Upgrade from 1.x to 2.0](https://loco.rs/docs/extras/upgrades#upgrade-from-1x-to-20) section with every step, before and after, a migration for the dates and UUIDs 1.x wrote to SQLite, and what to do about each published extension.
+- Inertia, as a starter: `loco new --assets inertia` (or "Saas App with Inertia" in the wizard) writes an app whose controllers render React pages, with a worked page, form and request tests. In such an app `generate scaffold` and `generate authentication` write Inertia pages. The guide is [Build an Inertia app](https://loco.rs/docs/how-to/build-an-inertia-app).
+- Inertia responses follow the protocol of the version 3 client: the page data is in `<script data-page="app">`, `errors` is always a prop and holds what `Invalid::flash_errors` or `Session::flash_errors` flashed, flash messages are the page's `flash`, and error bags, nested partial props and redirects to a `#fragment` work. `InertiaConfig::from_file` takes the shell and the asset version from the frontend build, `InertiaConfig::share` and `Inertia::share` add shared props, and `forgery_protection` in `token` mode accepts the client's `X-XSRF-TOKEN` header. `inertia_page(&res)` reads the page in a request test.
+- A Rails-style log: `logger.format: rails` (what `loco new` writes for development) prints one block per request (route, filtered params, each statement with the line that ran it, jobs enqueued, timings); `format: json` writes the same as one object per line. At level `info` in production the line has the count and time of the statements, not their text or bound values, as in Rails; development, tests and level `debug` have them. `database.query_log_tags` comments statements with their controller and action. Events are tracing spans (`process_action.controller`, `sql.orm`, `perform.job`, `deliver.mailer`); `Hooks::log_layers` adds an exporter and `logger.spans` turns the spans on. In development a server error answers with the source line, the SQL and the request. `ctx.errors.report(&err, context!(..))` sends to the sinks in `errors.sinks`. `database.strict_loading_by_default` makes a lazy association read an error; it is off in a new app. The development server writes `log/development.jsonl`, read with `cargo loco logs --since 5m --level error --json`.
+- Attachments, like Rails' Active Storage: `#[has_one_attached(avatar)]` and `#[has_many_attached(photos)]` on a `#[model(crate = loco_rs::orm)]` model, `user.avatar().attach(upload).await?` and `user.avatar().url(&ctx)?`. Files go to `ctx.storage`, metadata to `loco_blobs` and `loco_attachments` (`cargo loco generate attachments` writes the migration). `destroy` purges a record's attachments. `loco_rs::attachments::routes(routes)` draws the routes that serve files and `direct_upload_routes(routes)` the ones that take browser uploads in the shape `activestorage.js` speaks. `md-5` and `mime_guess` become direct dependencies of the database features.
+- `cargo loco app update`, Rails' `app:update`: compares the app's framework-owned files (config, bin, CI, tooling; `--all` for every file) with what `loco new` of this version writes for the same choices, and asks `(y)es (n)o (d)iff (m)erge` for each. A file the app has is replaced only after its diff was shown: unlike Rails' `a`, answering `a` takes the later new files and still asks about changed ones. `--pretend` only reports, `--yes` takes every change, reports the replaced text and refuses while such a file has changes git does not have, `--json` prints one object. A file with unresolved conflict markers stops it, and a generated secret stays with the setting it belongs to. `--fix` applies code changes, so far the `src/workers/` to `src/jobs/` directory rename (turning each worker into a `Job` is yours). `--all` asks about every file and does not take `--yes`. `loco-rs` embeds `loco new`'s templates through its build script.
+- `cargo loco generate authentication`, Rails 8's generator: `User` and `Session` models, their migration, `sessions` and `passwords` controllers, `PasswordsMailer`, request tests, and the wiring in `app.rs` and `config/`. An app with a view engine gets HTML forms and a cookie; any other a JSON API whose JWT names a row in `sessions`, so tokens can be revoked.
+- A new app has `licenses/ruby-on-rails.txt`, the MIT notice of Ruby on Rails: the sign-in, the error pages and the agent skill reuse its texts. Keep the file with the app's source.
+- `#[has_secure_password]` on a `#[model]` (bcrypt digest, virtual `password`, `authenticate`, `authenticate_by`, reset tokens) and `#[encrypts]` / `#[encrypts(deterministic, downcase)]` on a `String` or `Option<String>` field, keyed from the `active_record_encryption` credentials or `LOCO_MASTER_KEY`.
+- `routes.layer(RequireAuthentication)`, `routes.allow_unauthenticated(..)`, `Hooks::authentication()` and `auth.strategies: [session, jwt, api_key]`: `CurrentUser<User>` works with every strategy (`SessionUser::find_by_claims`, `find_by_api_key`). In an app with `generate authentication`, the scaffold, controller and oauth generators write routes for it (`--no-auth` and OAuth routes go in `allow_unauthenticated`).
+- Rate limits, on a route in `src/routes.rs`: `routes.post("/session", sessions::create).rate_limit(10, Duration::from_secs(180))`, and `RateLimit` with `by`, `with` and `name`.
+- `server.hosts` (Rails' `config.hosts`), `server.csp` with a per-request nonce (`CspNonce`, `csp_nonce()`, `csp_meta_tag()`), `_method` in HTML forms (`method_override` middleware, on by default), and `logger.filter_parameters`.
+- Encrypted credentials, like Rails': `config/credentials/<env>.yml.enc` (AES-256-GCM, safe to commit) with the key in `LOCO_MASTER_KEY` or the git-ignored `config/credentials/<env>.key`. `cargo loco credentials edit --environment production` opens `$VISUAL`/`$EDITOR` on the decrypted YAML (`--from-file` replaces it without a terminal), `credentials show` prints it. Read a credential by dotted name in config with `<%= credential(name="smtp.password") %>` (next to `get_env`, no default: a missing one fails the load), or in code with `ctx.credential("smtp.password")` / `Config::credential`. `cargo loco config show [--json]` prints the merged config with secrets as `"[secret]"` (values from credentials, secret-named keys, `headers`, passwords in URIs); `doctor --config` and `{:?}` of a `Config` mask the same way. `loco new` git-ignores the key files and `generate deployment` keeps them out of the Docker context.
+- `Hooks::middleware(&mut MiddlewareStack)`, like `config.middleware`: `stack.insert_after::<RequestId>(layer)`, `insert_before`, `swap`, `remove::<PoweredBy>()`, `push`, `unshift`, by type. The stack arrives holding the built-in layers (settings stay in YAML); an anchor that is not in it fails boot with every missing name in one error, before the database is touched. `cargo loco middleware` prints the layers the app serves, outermost first and numbered (it used to print them innermost first), then the disabled ones.
+- Every `cargo loco` command takes `--json` and `--yes` (the `cli::output` contract). Under `--json` stdout is one object: `{"ok":true, ..}` or `{"ok":false,"error":{"code","message","hint"}}`; progress a command prints goes to stderr. Exit status: 0 ok, 1 error, 2 usage (JSON too), 3 needs confirmation (a command that would ask or open an editor without a terminal, such as `app update` and `credentials edit`, or a production write without `--write`), 4 not found. `cargo loco help --json` lists every command, argument, output schema and exit code; `cargo loco help <command>` is the text help. `doctor` exits 1 with `doctor_failed` when a check fails. `tests/cli_contract.rs` runs the real binary of `examples/orm_blog` against these rules, and `cli::tests` fails when a command has no output spec in `src/cli/schema.rs`. Long-running commands (`start`, `watch`, `scheduler`) print no object on success. On Unix what a task, a `runner` script or a program the command starts prints on stdout goes to stderr under `--json`; the lines of a `runner` script are `output` in its object. `<command> --help --json` answers in JSON.
+- `cargo loco <command> | head` no longer panics, for any command. A `println!` in a task or a `runner` script whose reader has gone away ends the command with status 141.
+- `routes`, `describe`, `version`, `skills`, `watch`, `generate`, `doctor --config` and `doctor --wiring` no longer connect to the database, and `middleware` and `doctor` answer without it. A connection that fails is `database_unreachable`, with what to do as the hint. A queue that takes no connection is `queue_unreachable` and a Redis cache `cache_unreachable`: the queue's error names its address, without the password, and `doctor` reports it as a failure, not as a queue that is not configured.
+- Commands that found nothing to act on no longer end with status 0: a missing folder given to `db seed --from` or `db fixtures load --from`, `jobs cancel` and `jobs retry --id` that match no job, a `scheduler --name` or `--tag` that matches no job, a missing `scheduler --config` file, and an unknown template in `generate override` exit 4.
+- `cargo loco routes` ends with status 1 and `route_errors` when the routes have errors that would stop the boot. `doctor` says to run `cargo loco db prepare` when the database or its tables are missing. It finds the `Cargo.lock` of a cargo workspace, and a missing one is a failed check instead of the end of the command.
+- A failed `validator` rule without a `message` answers in Rails' words, `is too short (minimum is 3 characters)`, where it answered its code, `length`. The 1.x body of `validation_response: bad_request` is unchanged.
+- In development, a request whose body cannot be parsed is answered with the reason in `debug`. The answer in production is unchanged.
+- These errors now say what to do: a port in use, an unknown fixture column, a mailer or cache that is not configured, a route name used twice, the `console` feature turned off, a wrong credentials key, strict loading, and a blocked host.
+- Processes that create the same PostgreSQL database at the same time no longer fail.
+- `describe` reports `default: false` for `created_at` and `updated_at`, which have no default in the database.
+- Migrations: `remove_columns` and `remove_columns_with`; `say`, `say_subitem`, `say_with_time` and `suppress_messages`, whose lines `cargo loco db` prints; `add_enum_value_with` with `before`, `after` and `if_not_exists`, as in Rails.
+- `create_app` checks the middleware stack once before the database is converged, so `Hooks::middleware` runs once more at boot.
+- `cargo loco console`, like Rails' console: a [Rhai](https://rhai.rs) prompt over the models listed in the new `Hooks::models`. `--sandbox` rolls everything back on exit; `--read-only`, the default in production, makes the database refuse writes. `app.get("/posts/1").status` sends a request in-process, `reload()` rebuilds the app, and history is kept in `tmp/console_history`. `cargo loco eval '<expression>' --json` evaluates once (read-only unless `--write`), and `cargo loco runner file.rs` compiles and runs a Rust file with `ctx` and `db` in scope. All three are behind the new `console` feature.
+- Rails' other migration commands: `db migrate --to <VERSION>` (`db:migrate VERSION=x`), `--up` and `--down` for one migration, `db forward`, `db reset --no-seed` (`db:migrate:reset`), `db version` and `db abort-if-pending-migrations`. `cargo loco credentials fetch smtp.password` prints one credential.
+- `cargo loco db rollback` and `db redo` say when there was nothing, or less than asked for, to roll back. `db status` ends with status 1 and `migration_dirty` when a migration stopped half way. On SQLite, the `db` commands that need a database no longer create an empty one.
+- `credentials edit` writes the encrypted file with the mode of any new file, not one only its owner can read, and errors about the credentials name the file.
+- `sql("CREATE TABLE ..")` in the console, and `raw::execute` with such a statement, count 0 rows on SQLite. They gave the count of the statement before.
+- `eval` and the console print the first 100 rows of a value (10 records of a query) and then `N more rows, use --limit <N> (0 for all)`. With `--json`, `eval` has the number left out in `more`. `loco_orm::console` has `json_rows` and `inspect_rows` for it, and scripts can call `first_rows(n)` on a query.
+- A read-only session on PostgreSQL allows more functions that only read, such as `pg_stat_file` and `pg_ls_waldir`. `pg_read_file` and `pg_ls_dir` stay refused.
+- `cargo loco describe [--json]` prints the app's models (columns, associations, scopes), routes, jobs and tasks. `cargo loco skills [--check]` writes the agent skill files `cli.md` and `app.md` from the command line parser and that description.
+- Compiler diagnostics for the traits an app implements (`Hooks`, `Initializer`, `Job`, `Task`, `SessionUser`, `Validatable`, `Mailer`, `Notifier`, `ViewRenderer`, `TenantModel`, `WebhookSource`, `OAuthHandler`): a missing impl now says what to write, via `#[diagnostic::on_unimplemented]`.
+- Delayed jobs, like Active Job's `set(wait:)`: `Job::set()` with `wait` and `wait_until`, backed by `Queue::enqueue_at` and `QueueProvider::enqueue_at` (Postgres, SQLite and Redis implement it; other providers get a provided default).
+- `cargo loco doctor --wiring` reports jobs, tasks and controller files that exist but are not declared in `mod.rs` or registered in `src/app.rs`. It also reports unlisted models and migrations, and `doctor` compares each listed model with its table.
+- `ctx.clock` (`loco_rs::clock::Clock`), Rails' `travel_to` for Loco: the app's source of the current time. Tests move it with `freeze`, `travel`, `travel_to` and `travel_back` (feature `testing`), and every request runs inside it, including routes an initializer adds in `after_routes`. JWT, sessions, sealed cookies, webhook and notification timestamps, and the InMem and Database caches follow it. `loco_rs::clock::now()` reads it where no ctx is in reach. Redis TTLs, background jobs (including `BackgroundAsync` and `tokio::spawn`), the scheduler and streamed SSE/Turbo bodies stay on wall time.
+- Flash messages for HTML apps, like Rails' `flash`: `Session::flash`, `flash_errors` and `flash_input` carry a notice, field errors and the submitted form across one redirect in a separate encrypted cookie. Read them with the `Flash` extractor or the `flash()`, `old()` and `field_errors()` Tera functions, which are registered on the view engines only, not in mailer templates. `flash_input` leaves out secrets, recursively and by case-insensitive name part (`passw`, `secret`, `token`, `_key`, `crypt`, `salt`, `certificate`, `otp`, `ssn`, `cvv`, `cvc`), as Rails' filter parameters do. A new `flash` middleware (default stack, active when `auth.session` is configured) removes the cookie after the first non-redirect HTML page. HEAD and prefetch requests do not use up the flash, `Session::clear()` and renew drop an unshown one, and the cookie is limited to about 2 KB.
+- Typed services and settings: the `Service<T>` extractor reads a value from `ctx.shared_store` (a `500` naming the type when it is unregistered), `Db` is the loco-orm database handle, and `Settings<T>` is your `settings:` block as `Arc<T>`. `AppContext::settings::<T>()` parses the block once and caches it, so `after_context` can validate it at boot. Starters ship `src/settings.rs` (`AppSettings { support_email }`), validate it at boot and read it in the home controller.
+- `.env`, `.env.<env>` and `.env.<env>.local` feed `get_env`, like Rails' dotenv. The real environment wins, including `LOCO_ENV`, `RAILS_ENV` and `NODE_ENV`; the files are skipped in production unless `LOCO_DOTENV=1`, and are never written into the process environment. Config rendering reports every missing `get_env` variable in one `Error::MissingEnvVars`, and a malformed line is reported by path and entry number only. `cargo loco doctor` lists the files and warns when `.env` is not gitignored. Starters add `.env.example`, gitignore `.env` and `.env.*.local`, and require `SUPPORT_EMAIL` in `production.yaml`.
+- Validation at the edge: `Valid<Json<T>>`, `Valid<Form<T>>` and `Valid<Query<T>>` run the params struct's `validator` rules before the handler. `ValidWith<E>` also runs database rules declared in `impl ValidateWith` through `Rules::{unique, unique_except, exists, add}`; for an optional field, call `unique` only when the value is present. A rejection (`Invalid`) is a response for APIs and `invalid.flash(session)` for HTML forms. `Valid<Query<T>>` works in any argument position; `Valid<Json<T>>` and `Valid<Form<T>>` must be last. `loco_rs::validation::not_blank` ("can't be blank" for empty or whitespace-only strings) is new, and `ModelValidationErrors` gained `messages()` and `is_empty()`.
+  - `errors.validation_response` chooses the answer of every failed validation (`Valid`, `ValidWith`, `Error::Validation`, `ModelError::Validation`): `unprocessable_entity`, the default, is `422 {error, description, errors: {field: [messages]}}`, and `bad_request` is the `400` of 1.x. `loco new` writes the key in all three environments.
+  - `generate scaffold` puts the rules on the model: `presence` on a required `string!` or `text!` column, `uniqueness` on a `^` column. The handlers save the record and a failed rule becomes the answer above. Scaffolded React forms show the errors per field.
+- Cache counters, locks and stale-while-revalidate: `ctx.cache` gains `increment` / `decrement` (and `*_with_expiry`, whose TTL is set only when the counter is created), `lock(key, ttl)` returning a `CacheLock` guard, `with_lock(key, ttl, || async { .. })`, and `get_or_refresh(key, Refresh::fresh(d).stale(d), || async { .. })`. They are atomic on InMem (one process), Redis (Lua scripts, `SET NX PX`) and Database (single upsert statements). Locks live under `loco:lock:{key}`, the refresh lock of `get_or_refresh` under `loco:refresh:{key}`. New `CacheError::Unsupported` and `CacheError::NotAnInteger`; `CacheDriver` gets default-bodied `increment`, `try_lock`, `extend_lock` and `unlock`, so third-party drivers compile unchanged.
+- `HttpError` trait (`impl HttpError for MyError`, then `?`; 5xx text never reaches the client), `Error::Http`, `.or_404()` on `Option` and `Result<Option<_>, _>`, and the `ErrorInfo` response extension. `#[derive(HttpError)]` lives in the new `loco-macros` crate, re-exported by `loco_rs`. Browsers get negotiated HTML error pages from `assets/views/errors/<status>.html` when the file exists (new `error_pages` middleware, `errors.pages`, default on); JSON clients are unchanged, and HTML is chosen only when `text/html` ranks at least as high as `application/json` and `*/*` in `Accept`. A page that fails to render is logged and the JSON answer is sent. Server-side starters ship `errors/404.html` and `500.html`.
+- Routes are drawn in `src/routes.rs`, like Rails' `config/routes.rb`: `Hooks::routes(routes: &mut RouteSet)` with `get`/`post`/.., `resources!` and `resource!`, `namespace`, `scope`, `member`, `collection`, `nest`, constraints, defaults, redirects, mounts and per-scope layers. Every mistake in them (a verb and path drawn twice, a name taken twice, an axum 0.7 `/:id` segment, a constraint on a parameter the path lacks, a `Path` or `Record` argument the path cannot fill) is one boot error with file and line. `cargo loco routes` prints Rails' table (Prefix, Verb, URI Pattern, Controller#Action) with `-c`, `-g`, `--expanded` and `--format json`; `cargo loco doctor` runs the check. New dependency: `matchit` (pinned to the version axum uses).
+  - `/posts/` answers as `/posts`, as in Rails, and shares its rate limit.
+  - `Record<T>` with an integer key reads `/posts/1-first-post` as post 1, as Rails does, so `to_param` links work. A key that is not UTF-8 answers `400` instead of `500`.
+  - `.subdomain("admin")` on a route, a scope or a resource is Rails' `constraints subdomain: "admin"`. `loco_rs::controller::routing::subdomain(parts, tld_length)` is `request.subdomain`.
+  - `\d`, `\w` and `\s` in a route constraint match ASCII only, as in Ruby.
+- URLs are built from the handler, like Rails' route helpers: `path(posts::show, id)` in a handler, `ctx.path(..)` / `ctx.url_for(..)` anywhere, `ctx.routes.path_named("post", id)` by route name, and `{{ path(to='posts::show', id=post.id) }}` in Tera. A renamed handler is a compile error instead of a dead link. `ctx.routes` is filled in every process: server, workers, tasks, seeds, the scheduler and the playground. `path()` refuses `.` and `..` values.
+- A scope error that nobody looks at is logged and sent to `ctx.errors`; `on_unseen_scope_error` changes what happens to it.
+- `assert_response(&res, Expected::Success)` in `loco_rs::testing::prelude`, Rails' `assert_response`: a kind of answer or a status, and a failure shows the body or the redirect's target.
+- `Vars::confirm` asks before a task does what cannot be undone. `--yes` answers it; under `--json` or without a terminal the task fails with exit status 3 instead of waiting.
+- `generate model` and `generate scaffold` write `tests/fixtures/<table>.yml` with two rows, as Rails does. HTML scaffolds have a partial for one record, `_post.html`, which the show page includes.
+- The message of `generate controller` lists the routes it drew and says where to change them.
+- `cargo loco logs --file <PATH>` filters any log of JSON lines, and `--file -` standard input: `docker logs app 2>&1 | cargo loco logs --file -`. Without a log to read in production, the error says so.
+- New Inertia apps with a database have `AppInertia` in `src/inertia.rs`, one place for the props of every page that depend on the request, such as the signed-in user (Rails' `inertia_share`).
+- New apps have a `clippy.toml` and deny `unused_must_use` and `clippy::let_underscore_must_use`.
+
+### Fixed
+
+- Creating through a many-to-many query (`post.related(Post::tags).create(..)`, `first_or_create`, ..) writes the join row, as `post.tags.create` does in Rails. It inserted a tag linked to nothing. A nested `through` and a bulk write there are refused.
+- Creating through a relation of an unsaved owner returns `orm::Error::OwnerNotSaved`, as Rails refuses it. It stored a child without an owner.
+- `Graph`, as Rails saves a record: a new `has_one` takes the old one out; a stored child joins a stored owner without `autosave`; a nested entry assigns to the record that was built; a `Sibling` under a `has_many` is linked; `belongs_to_morph` follows `primary_key`; `through` runs the add callbacks of its join; two `set_ids` over one table both stay on a new owner; `load_target` sees nested entries and assigned keys; the nested entries inside a `belongs_to` entry are saved; the saved owner has its new `counter_cache` values.
+- `mark_for_destruction` on an attached record without `autosave` says nothing, as in Rails: the record is validated and saved.
+- `replace` and `push` on a `has_many` that alone names its `counter_cache` move it.
+- `reload` of a record, a collection or an association empties the query cache before it reads. A write through a cached handle also empties the caches of the enclosing blocks over other pools.
+- `Query::update_ids` finds every row before it writes one, so a missing key changes nothing.
+- `Post::new().unsaved(&db)` starts from the model's default scope, as `create()` and Rails' `Post.new` do. It held the column's default instead.
+- `Post::new().unsaved(&db)` holds the literal default of a column of any type: dates, times, timestamps (read in the pool's `default_timezone`), UUIDs, JSON, bytes, enums, arrays and the PostgreSQL types. Only booleans, numbers and text were read; the others were NULL.
+- Generators find the places they add code to by parsing the file. A `draw(` or `jobs(` signature over several lines, a body on one line, a missing marker comment, or a missing `Hooks` method no longer breaks the app or stops the generator. A generator that fails writes nothing.
+- Generators refuse a name that would not compile or migrate, and say which would: Rust keywords, a leading digit, a field given twice, a type the generated code already uses, an array column on SQLite, a reference to a table the app does not have. `generate model user` in an app that has a `User` is refused too; it wrote a second `create_users` migration.
+- A migration whose name says nothing about its change is written empty, as in Rails. It panicked in `db migrate` until it was edited.
+- Generators keep digits with their word, as Rails does: `item00:references` pointed at `item_0_0s` while the table was `item00s`. Migration names read tables of several words: `CreateUserProfiles`, `AddAgeToUserProfiles`.
+- `cargo loco destroy` also removes the lists and mailer layouts the generator created, once nothing else uses them, and undoes `generate override`.
+- `generate scaffold` works in an app without `ts-rs` or `axum` in its `Cargo.toml`, and `generate mailer` turns on the `mailer` feature when the app has it off.
+- A password reset link sets one password. Two requests that used the same link at the same moment both succeeded. The generated `User::reset_password` now answers `Ok(None)` when the password changed after the link was read; in an app that already has it, copy the new `reset_password` and the `Ok(None)` arm in `src/controllers/passwords.rs` from a new app.
+- `cargo loco task user:delete` honours `--yes`, never asks under `--json`, and fails when it deletes nothing. It answered `"ok": true` with the user still there. An existing app has the old task in `src/tasks/user_delete.rs`: replace its question with `vars.confirm(..).await?`.
+- `cleanup_user_model()` masks a `password_digest` as `"PASSWORD"` whatever its value. A digest that held something shaped like another filter, which about a quarter of bcrypt digests do, came out partly masked, so a snapshot of it changed from run to run. Accept the snapshots that hold a digest again.
+- `generate authentication` in a JSON API without `auth.jwt` in its `config/` adds it. Signing in answered 500, and the generated tests failed.
+- The React pages of a scaffold with a nullable column pass `npm run build`, and the view of a nullable reference compiles. `New` and `Edit` share a new `Form.tsx`.
+- A request body that a generated Inertia action cannot read redirects back to the form with the error. It answered plain JSON, which the Inertia client cannot show.
+- Generated request tests check every key of the JSON, and every generated test reaches the database through `app.scope(..)`.
+- The request test of a scaffold with more than 40 columns compiles. Its body was one `json!`, which reached the compiler's recursion limit.
+- PostgreSQL array columns convert as single values do: `Vec<f32>` reads a `double precision[]` column, `Vec<i32>` and `Vec<i64>` read narrower integer arrays, and `Vec<Timestamp>` reads `timestamp[]`.
+- A client that sends a body over the limit, or to a request that is refused, can read the answer. The connection was reset while it was still sending. The rest of the body is now read and thrown away for up to 30 seconds.
+- A multipart form over the body limit answers `413`, not `400`: `Error::Multipart` takes the error of `next_field()` and `bytes()` with `?`, and `Upload::from_field` returns it.
+- The local storage driver refuses a drive prefix (`C:x.txt`) on every platform, not only on Windows.
+- `credentials edit` writes the encrypted file with ordinary permissions, not `0600`, so the app's own account can read it. A credentials file that cannot be read is named in the error.
+- Generated encryption keys are random in all of their bits. Six bits of every 16 bytes were fixed.
+- `config show` and `doctor --config` mask a password that holds a `/`, one in a connection string or in SQL, and `notifications.webhook.url`. `server.timeouts.headers` is shown.
+- A response body that breaks off, such as a streamed export whose query fails, is logged as an error (`response failed`) in the request's span. Nothing told of it once the status was sent.
+- `server.hosts` checks every `Host` and `X-Forwarded-Host` header when one is sent more than once.
+- `auth.session.store: redis` without the `redis` feature stops the start, not the first sign-in.
+- Raw SQL given to a SQL function is written as it is, without parentheses, as in Rails: `omg(*)`, `LOWER(a || b)`. A raw subquery there must bring its own.
+- Text with an offset written apart and with a colon (`2000-07-01 00:00:00 +04:30`) casts to a time and a datetime, as in Rails. It cast to nothing.
+- `db create`, `db prepare` and the test harness also create the queue's PostgreSQL database when it is not the app's, and `db drop` drops it too, with the jobs in it.
+- Every combination `loco new` offers compiles and passes its tests. An app without a database whose queue is in PostgreSQL or SQLite did not. `Hooks::migrations` has a default for it, an empty list.
+- `embedded-assets` finds the app's `assets/` when the target directory is somewhere else: new apps set `LOCO_APP_DIR` in `.cargo/config.toml`.
+- `/` answers in a new app without pages, with the JSON `/api` had.
+- The image from `generate deployment docker` starts the app: its `Dockerfile` had no command, so the container only printed the help. Both of its stages are Debian 13: the binary was built with a newer glibc than the image it ran in had, and did not start. It links with packed relocations, which saves about 1 MB of memory.
+- A new app ignores every `.env` file, in Git and in its image: `.env.production` was committed, and one in a subdirectory was copied into the image. `generate deployment docker` writes the same patterns.
+- `loco new --kamal` gives the container 30 seconds to stop. Docker's 10 are less than the app's own 25.
+- The CI workflow of a new app builds the frontend after the tests, which write the TypeScript types it imports, with a fixed Node version. It starts PostgreSQL for a queue that needs it.
+- Encrypted columns are filtered from the logs from the first request on. `jobs list` and `jobs show` filter arguments and the last error; database errors and panics hide the values of filtered parameters and columns.
+- `credentials edit` removes its decrypted file when it is stopped by a signal, and the next `credentials` command removes what a killed run left behind (Unix).
+- `logger.pretty_backtrace` no longer sets `RUST_BACKTRACE`, so child processes do not see it.
+- Boot logs an error when stored values cannot be decrypted with the configured keys.
+- `after_commit` callbacks are no longer lost when the caller goes away after `COMMIT` was sent.
+- `after_rollback` callbacks also run after a panic, a client disconnect, a timeout or a dropped transaction. An error with no caller left goes to `ctx.errors`.
+- `find_each`, `find_in_batches`, `in_batches`, `transaction_with`, `cached` and `uncached` compile in handlers, jobs, tasks and `loco_rs::spawn`.
+- Jobs and tasks run on their own app's database in every worker mode.
+- Delayed jobs never start early.
+- A job that runs in the app's own process (`BackgroundAsync`), and any future given to `loco_rs::spawn`, no longer overflows the 2 MB stack of its thread in a debug build.
+- An isolated test (`request`, `boot_test` and the test macros) keeps all its database work on one rolled-back connection. Work it spawns runs there too, `begin()` opens a savepoint and runs `after_commit` and `after_rollback`, and a failed write no longer aborts the test on PostgreSQL. Named databases and read replicas roll back as well, and SQLite files are copied. An isolation level is checked, then ignored. Checking a connection out of the pool is refused, and so is a query after the test ended.
+- Isolated tests with a `postgresql://` URL no longer run in the shared database, and the databases of killed test runs are removed.
+- A fixture that refers to an unknown label fails with the file, row and label. Folder fixtures check foreign keys.
+- Fixture files take a list for a PostgreSQL array column.
+- A response that cannot be serialized is answered like any other error, and the log names its type.
+- An empty webhook URL or OAuth client means "not configured" and no longer breaks the whole configuration.
+- `db schema` stays fast on PostgreSQL databases with thousands of types.
+- PostgreSQL: a statement whose caller is gone is cancelled, and its connection is not used again while it is busy.
+- PostgreSQL: a long result no longer keeps a runtime thread to itself, neither while it is read nor after its caller is gone. Before, other tasks and timeouts on that thread waited until the statement ended.
+- SQLite: a slow statement or stream no longer keeps a runtime thread to itself. It leaves the thread after a few milliseconds, so a timeout ends it and other tasks go on. A plain `count` or an unfiltered delete in a database file over 16 MB does not start on it.
+- Opening connections under load no longer causes rare pool timeouts.
+- Every bulk change of a child row moves its `lock_version` where Rails moves it: `dependent = nullify`, a nullified `through`, a soft `delete_all` and `cascade` of a changed key. An edit made on a stale copy is refused instead of undoing the change.
+- A create names every failed rule at once, in Rails' order: missing parents (`User must exist`) first, then the columns, then your own checks. Unset required columns are listed too, and a message about `user_id` starts with `User`.
+- A `before_create`, `before_save` or `before_validation` callback may set a required column.
+- `count`, `sum`, `exists`, `ids`, `find` and `find_by` through an association run on a strict-loading record, as in Rails, and so does a query built on the association (`filter`, `order`, `limit`, `select`, ..). Only reading the association itself is refused.
+- `parameterize` gives Rails' result for repeated, leading and trailing separators.
+- `#[validate(inclusion([..], message = ".."))]` compiles; `exclusion` and ranges too.
+- `in_list`, `not_in_list` and `find_many` take a list longer than the driver's bind limit for every value type (dates, UUIDs, floats, decimals, bytes), not only integers and text; `query.find_many` names the missing ids, as `Model::find_many` does.
+- More than 2000 composite keys or rows in one list (`filter_keys`, a preload, `(a, b).in_list(..)`) are written `IN (VALUES ..)`: PostgreSQL could take minutes to plan the `OR` of that length.
+- SQLite: a JSON document that is one float keeps every digit, and one near `f64::MAX` can be read again. Any `REAL` read as text from a file database has the same digits as SQLite's own text.
+- A relation with no `inverse_of` has the inverse Rails finds, by the other model's name and the same foreign key, composite keys included; `inverse_of = false` turns it off. `has_inverse`, nested children and `Graph` use it. Filling the loaded parent still takes a written `inverse_of`.
+- `#[model(lock_optimistically = false)]` makes the `#[lock_version]` column a plain one, as in Rails.
+- A debug build warns in the log, with the place, when a write is built and dropped without `.await` (`let _ = post.destroy();`), and the compiler's message says to add `.await`.
+- The place an error names is the app's own call when the ORM ran it through a trait method such as `post.reload()`.
+- Not-found errors of a deleted record name the model and the key (`Couldn't find Post with 'id'=1`): `update`, `update_columns`, `reload`, counters and `set_.._ids`. A job whose record is gone fails with that error too, not with a bare `Error::NotFound`.
+- A destroy that did not delete its row (a child stopped it, or the `DELETE` failed) runs no `after_commit` or `after_rollback` for that row, as in Rails.
+- `money`, `decimal_len` and `decimal{p,s}` fields compile in an app that depends on `loco-rs` alone. `#[derive(Row)]` works there with `#[row(crate = loco_rs::orm)]`.
+- `loco-orm` builds without its `encryption` feature.
+- `touch` on an association leaves a row alone that the association does not read (its default scope or the association's own scope hides it), as in Rails.
+- `owner.assoc(Owner::badge).build_replacing(..)` is Rails' `build_badge` on a stored owner: it takes the stored record out first. `build` still writes nothing.
+- SQLite: the writers of a process take turns in the order they came. Under concurrent writes a single insert could wait for seconds while later ones passed it.
+- PostgreSQL job queue: enqueueing works again as soon as the database is back, and does not wait for logins when the app starts under load.
+- PostgreSQL and SQLite job queues: a worker finds the next job through the queue's index whatever the size of the backlog, and finishes a job and takes the next in one statement. An idle SQLite worker no longer reads through the jobs scheduled for later. A Redis worker sends the result of a job together with the claim of the next.
+- Local storage streams a file in chunks of up to 64 KiB, not 4 KiB.
+- A job queued in the process that runs the workers starts at once instead of at the next poll (`queue.poll_interval_sec`), or right after the commit when it was queued in a transaction. On PostgreSQL, workers in other processes are told of it with `NOTIFY` and start it within a few milliseconds. This takes one more connection for each worker process; `queue.enable_listen_notify: false` turns it off. On SQLite and Redis they still find it by polling.
+- PostgreSQL job queue: queueing a job takes one round trip, and queues it once even when the connection was lost. While every connection of the queue is in use, one that has just queued a job goes straight to the next caller that waits to queue one.
+- SQLite job queue: jobs queued at the same time are written together, one statement after another, in place of each waiting for the lock of the database file.
+- Redis job queue: producers keep their connection, and a worker claims, finishes and queues a job in one round trip each. Workers of a process look through the queue together, at most once a second: a job of a higher priority still goes first at once, jobs of the same priority queued within that second may start in another order.
+- A background job that blocks its thread from the start no longer holds up timers, sockets and tasks of the rest of the process. With another thread free, a Redis call next to such a job could time out. Blocking work still belongs in `tokio::task::spawn_blocking`: the job keeps one thread to itself.
+- The in-memory cache moves an entry to the end of its LRU order in constant time.
+- HTML views escape text in whole pieces, which makes a page of ordinary text render about a quarter faster. The output is the same.
+- `cargo loco start` in development answers its first request before the wiring and schema checks are done; their warnings follow in the log.
+- Building the schema from the migrations, which every test process does, no longer compiles the inflection rules for tables with a plain `id` key.
+- The development log file keeps every line when the disk is slow, and `cargo loco start` no longer fills a 4 MB queue for it.
+- Generated apps read their translations in `assets/i18n` with `walkdir` instead of `ignore`, which started a thread per core and read the git ignore files for each language. A `.ftl` file that git ignores is now read too. For an existing app see [the upgrade guide](https://loco.rs/docs/extras/upgrades/#step-1-cargotoml).
+- Files and streamed bodies are sent at once on a connection that is kept open. Each one waited about 40 ms for the client to acknowledge the headers; the server now sets `TCP_NODELAY`, as Puma does.
+- The Redis cache reads and writes in one round trip. It tested the connection with a `PING` before each call; now a call that finds its connection closed runs again on a new one. Counters and locks, which must not run twice, still test first.
+- PostgreSQL: a passing `.isolated()` test no longer panics when its database cannot be dropped at once, for example during an autovacuum. The next test run removes what is left.
+- Test processes started together, as `cargo nextest` does, wait for the one that prepares the test database.
+- SQLite: opening a new file while another process creates it or switches it to WAL waits for it, up to the `lock_timeout`, instead of failing with "the database is locked".
+- SQLite: `?mode=rw` in the URL is kept: a missing file is `Error::NoDatabase`, not created.
+- A transaction left open when its runtime shuts down gives up its connection, so its locks go too. An app held in a `static` no longer makes later PostgreSQL tests wait for a lock.
+- SQLite: `stream()` reads its rows about as fast as `find_each`.
+- SQLite: when the database itself rolls a transaction back (a full disk, an I/O error, `INSERT OR ROLLBACK`, `RAISE(ROLLBACK)`), every later statement of that transaction and its `commit()` fail with the first error, and `after_commit` does not run. The later statements used to be stored on their own. The same goes for a transaction you ended with a raw `COMMIT` or `ROLLBACK`.
+- SQLite: the short statements of a transaction run on the calling thread, as single statements do, when the file is in WAL mode with `synchronous` at `normal` or `off`. Long ones, and ones that meet a lock, still run on the connection's own thread.
+- A listener of `on_encrypted_attribute_declared` may use another model with encrypted columns. It waited for itself forever.
+- `Retry` pauses are random. Transactions that deadlocked together used to pause for nearly the same time and meet again.
+- `DatabaseTasks::drop_checked` and `purge_checked` accept a PostgreSQL database that does not exist yet.
+- A scheduled job that outlasts `shutdown_timeout` is stopped, with `SIGTERM` and two seconds later `SIGKILL`, and logged. The scheduler, and `start --all`, used to exit and leave it running. `start --all` and `start --scheduler` now also wait for running scheduled jobs before they exit.
+- The scheduler logs every job's next run at its start, and warns when it was late and passed over runs. Runs missed while no scheduler was running are still not made up, as the [guide](https://loco.rs/docs/how-to/schedule-jobs) now says.
+- `cargo loco scheduler --list --json` returns the jobs as `{"jobs":[..]}` rather than a table as text, and `scheduler --tag` leaves out jobs that have no tags.
+- Mails sent with `deliver_later` or `mail_multi` are queued with the priority from the mailer's `opts()`, 100 unless set, as the guide says. They were queued with priority 0.
+- SQLite: a change inside `change_table` or `timestamps` that rebuilds the table no longer deletes the rows of other tables that refer to it with `ON DELETE CASCADE`. A rebuild also keeps rowids, the `AUTOINCREMENT` counter, generated columns, and triggers and views made with `execute`.
+- A schema dump writes the name of a foreign key when its table or a column was renamed since, so a database built from it has the same names as a migrated one. `remove_foreign_key` by table or column finds the key in the database whatever its name.
+- `db rollback` right after a failed migration no longer reverts the good migration before it. `cargo loco db rollback 1` still does.
+- PostgreSQL: `statement_timeout` no longer cuts a migration.
+- `db prepare` works with a role that may not create databases, when the database exists. Processes that create or migrate one database at the same time no longer fail.
+- `db status` no longer creates a missing SQLite file, and fails when a migration stopped half way.
+- The error of a refused JSON body no longer quotes the value of a filtered field when its name comes twice in the body, when the JSON is broken after it, or when it is a boolean. The value was in the log, in error reports and on the development error page.
+- The value of a filtered field is also hidden when it comes after the first 2 MB of a body (an app that raised the limit), when it is only blanks, and when a handler reads JSON or a form from a body whose content type is missing or names something else. It was in the log, in error reports and on the development error page.
+- When a filtered value is too long to look for (more than 2 MB of them in one body, or 64 KB in one multipart field), or its body is too broken to read, the text of an error is left out of the log, of error reports and of the development error page. It could quote the value.
+- Jobs queued in one batch, or in the same millisecond on SQLite, run in the order they were queued. They ran in random order.
+
+### Changed
+
+- A release build reads and parses the templates of a mail once, like the views, instead of for every mail: restart it after you edit one. A debug build still reads them for every mail. `mail_template` parses an embedded directory once in every build.
+- An in-memory cache with a `max_capacity` of 16,384 or more, which the default is, has 16 locks instead of one. Each guards the entries of a sixteenth of the keys and evicts within its share, so what is evicted from a full cache is the least recently used of that share.
+- A request's log line longer than 8 KB no longer stays in memory for each thread that wrote one.
+- A request that queues more than 200 jobs names the first 200 in its log line and counts the rest: `jobs_left_out` in JSON, `.. 800 more jobs` in the Rails format.
+- A job waiting in `BackgroundAsync` mode takes less than half the memory, and a `loco_rs::spawn` task about 1 KB less.
+- SQLite no longer counts the memory it uses, so queries on several threads do not wait for the count's lock. `PRAGMA soft_heap_limit`, `PRAGMA hard_heap_limit` and `sqlite3_memory_used()` have no effect; limit memory with `cache_size`.
+- `Db::on_statement_when(wants, hook)` is `Db::on_statement` for a subscriber that only sometimes needs a statement's values and the line that called it: while `wants` says no, they are not copied. The request log uses it, so at `info` it counts and times statements without copying them.
+- A query that returns many rows builds its records while the rows arrive, so the raw rows are no longer all in memory next to the records. A SQLite file is read to the end first, so that its lock is not kept, and the raw rows are freed as the records are built. The time a statement took, in logs and `on_statement`, now includes building them. Records with callbacks are still built once the statement is over.
+- `start` lets go of the context it sets up the logger with before the server makes its own. It used to keep both, so a server held a second connection pool, with an open connection per database, for as long as it ran.
+- The app refuses to start on a database of Loco 1.x whose migration records were not imported, also with `auto_migrate: false`. Otherwise it logs a warning that names the migrations that are not applied; so do `cargo loco doctor` and `db schema load`.
+- The errors of `db migrate`, `rollback`, `redo` and `reset` name the migration that failed.
+- `cargo loco db migrations repair` clears a migration that stopped half way, and drops the invalid index a failed concurrent index left on PostgreSQL.
+- `RunDbCommand::Down` holds an `Option<u32>`: `None` is `db rollback` without a number.
+- PostgreSQL type names are quoted in migrations and queries, so an enum, composite, domain or range type may be called `order`, `MyType` or `my type`. A name in `t.composite(..)`, `CompositeType::NAME`, `CustomRangeType::NAME` or `#[db_enum(native = "..")]` is therefore case-sensitive: write it as the database holds it (`citext`, not `CITEXT`). Names in migrations may contain a `"`, as names in models could.
+- An array of `e.float()` is `real[]` on PostgreSQL, so a `Vec<f32>` field works. A 2.0 development version made `double precision[]`: write `e.double()` for a `Vec<f64>` field, and change the type of an existing column that a `Vec<f32>` field reads.
+- `loco-rs` is two crates: the framework is `loco-core`, which `loco-rs` re-exports whole, and `loco-rs` adds `loco_rs::testing`. `cargo test` after `cargo build` no longer compiles the framework a second time. Depend on `loco-rs` as before; every path, feature and log target keeps its name. An app that sets `[profile.dev.package.loco-rs]` needs the same lines for `loco-core`, as `loco new` writes them.
+- `loco new` sets `lto = "off"` in `[profile.dev]`: Cargo ran ThinLTO inside every dependency that profile optimises. The first build is shorter and the optimisation levels stay. Add the line to an existing app that optimises dependencies in development.
+- `loco new` writes a new development profile: dependencies build without debug assertions and overflow checks, except Loco's own crates; `loco-orm` is unoptimised, and the HTTP stack, serialization and tracing are lightly optimised. Copy the `[profile.dev]` sections into an existing app together: with debug assertions off for all dependencies, `loco-gen`, `loco-core` and `loco-rs` need them on.
+- `loco new` builds the dependencies of a release as one unit each (`codegen-units = 1`), except the framework. The binary of a 30-model app is 1.9 MB smaller, in the same build time.
+- `loco-gen` compiles to nothing without debug assertions. The generators were already development only, and a release build no longer spends time on their code.
+- `loco new` writes `app::main()` in `src/app.rs`, and `src/bin/main.rs` only calls it: the command line is compiled with the app's library, so a rebuild links the binary instead of compiling it again. An existing app can do the same; `cli::main::<App>().await` in the binary keeps working.
+- `cargo loco config show` and `doctor --config` print `[secret]` for every value under `settings:` that came from an environment variable or a credential. Errors about the config no longer quote a value from either.
+- A value from `get_env` or `credential` fills a string setting whatever it looks like, so a mailer password of only digits works.
+- `cargo loco doctor --environment production` fails, and names the setting, for unsafe secrets and hosts.
+- `loco new` and `generate oauth` write a random session secret for development and test, not the same one in every app.
+- **`loco new` apps sign in with `generate authentication`.** The `/api/auth/*` starter is gone: no registration, email verification, magic links, `api_key` or `pid` columns, and `users.rs` is now `user.rs`. Existing apps keep their own code.
+- `loco new` generates the download job, `src/jobs/` and `tests/jobs` only when a background option is chosen, and the starters write a real `cache:` block (InMem in development and test; Database or InMem in production). The `Null` cache now names the fix in its errors and warns once on a write.
+- A create or update that is one statement is sent without `BEGIN` and `COMMIT` also for a model that has dependents or a lock version. The SQL log shows two statements fewer.
+- On PostgreSQL a read with an order lists the columns as the table has them, not as the struct does, so the database can sort the rows as they are stored. The first such read of a table and set of columns still lists them in the struct's order. The SQL log shows the difference; `to_sql` does not.
+- A failed request says why in its own log line, as in Rails, and in no other event: a `4xx` at `info` with `error`, a `5xx` at `error` with `error`, `error_details`, `error_causes`, `error_source` and `error_sql`, the statement that failed without its bound values. The events `controller_error`, `server_panic` and tower-http's `response failed` are written only where the log has no such line (`compact`, `pretty`, or a level above it). The details, causes and source of a `4xx` are in the line in development, in tests and where statements are logged; elsewhere they are not even built, since they may show what the client sent.
+- While the server runs, one thread writes the log: request lines that arrive within a millisecond are written with one system call. A line on a quiet server is written at once, warnings and errors are written before the call that logs them returns, a full queue (64 KiB) makes the caller wait, and nothing is lost when the server stops or panics. A process killed with `SIGKILL` can lose the lines of its last millisecond.
+- Durations in the request log are rounded to the microsecond.
+- The `static` middleware no longer sends `cache_control` with an error response or with the `fallback` file, so a missing file is not cached.
+- `resources` and the `pluralize` view helper take singulars and plurals from the rules that also name the tables, which are Rails' own. `people` gives the route names `person`, `new_person` and `edit_person`, `moves` gives `move`. Words Rails has no rule for stay as they are: name the resource with `.name(..)`, or pass `plural`. An app no longer keeps 2 MB of compiled patterns for them.
+- A new PostgreSQL app builds `sha2` optimized in development, as it does the other hashes. Every new connection hashes the password thousands of times, and a request test opens several connections. For an existing app, see step 12 of the upgrade guide.
+- The `Debug` output of `auth::jwt::JWT` no longer shows the secret.
+- A JWT whose claims are malformed is refused for that, before its audience is checked. It was refused before too, but with the audience error when both were wrong.
 
 ## 1.4.0 - 2026-11-30
 
@@ -73,6 +505,7 @@
 
 ### Fixed
 
+- Apps with `embedded-assets` no longer recompile `loco-rs` on every build.
 - **SQLite apps could fail to boot with `PoolTimedOut`.** 1.3.0 runs the
   PRAGMAs on every new connection, and some of them read the database file,
   so opening a connection waits on any other connection's lock for up to

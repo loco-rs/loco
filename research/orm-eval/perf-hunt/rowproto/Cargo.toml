@@ -1,0 +1,13 @@
+[package]
+name = "rowproto"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "A12 prototype: decode a sqlx PgRow with and without the per-cell oid checks (outside loco-orm)"
+
+[workspace]
+
+[dependencies]
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "postgres", "chrono"] }
+tokio = { version = "1.54.1", features = ["macros", "rt"] }
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }

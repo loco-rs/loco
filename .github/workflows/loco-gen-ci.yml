@@ -11,6 +11,7 @@ on:
       - "examples/*/frontend/src/routes.tsx"
       - "loco-new/base_template/migration/src/lib.rs.t"
       - "loco-new/base_template/frontend/src/routes.tsx"
+      - "loco-new/base_template/frontend_inertia/src/pages/Home.tsx"
   pull_request:
     paths:
       - "loco-gen/**"
@@ -18,6 +19,7 @@ on:
       - "examples/*/frontend/src/routes.tsx"
       - "loco-new/base_template/migration/src/lib.rs.t"
       - "loco-new/base_template/frontend/src/routes.tsx"
+      - "loco-new/base_template/frontend_inertia/src/pages/Home.tsx"
 
 env:
   RUST_TOOLCHAIN: stable
@@ -79,9 +81,6 @@ jobs:
       - name: Setup Rust cache
         uses: Swatinem/rust-cache@v2
 
-      - name: Install seaorm cli
-        run: cargo install sea-orm-cli
-
       - run: |
           cargo install --path ../loco-new
 
@@ -90,3 +89,52 @@ jobs:
         env:
           LOCO_DEV_MODE_PATH: ${{ github.workspace }}
           DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres_test
+
+  # A scaffold with every field type, nullable and required: its tests, and
+  # `npm run build` for the kinds with a frontend.
+  fields:
+    needs: [style]
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [sqlite, postgres]
+
+    services:
+      postgres:
+        image: postgres
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - "5432:5432"
+        options: --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout the code
+        uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+      - name: Setup Rust cache
+        uses: Swatinem/rust-cache@v2
+      - name: Setup node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 10
+      - name: Build and test the apps
+        run: ./e2e-fields.sh
+        env:
+          DB: ${{ matrix.db }}
+          ORM_PG_URL: postgres://postgres:postgres@localhost:5432

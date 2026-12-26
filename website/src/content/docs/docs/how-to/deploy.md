@@ -15,7 +15,52 @@ cargo build --release
 
 Your binary name matches the `[package] name` in `Cargo.toml` (with a `-cli` suffix, e.g. `myapp-cli`), and lands in `./target/release/`.
 
-## 2. Generate a Dockerfile (optional)
+### A smaller binary (optional)
+
+Cargo can trade build time for a smaller binary, and a server with less code also keeps less of it in memory. `loco new` writes the setting that costs no build time. For an older app, add it to `Cargo.toml`:
+
+```toml
+# Optimise each dependency as one unit, except the framework.
+[profile.release.package."*"]
+codegen-units = 1
+[profile.release.package.loco-core]
+codegen-units = 16
+[profile.release.package.loco-orm]
+codegen-units = 16
+```
+
+Without the last four lines the binary is smaller again, and a clean build takes about a fifth longer.
+
+```toml
+# Optimise the whole program at once. This replaces the settings above.
+[profile.release]
+lto = "fat"
+codegen-units = 1
+```
+
+For a small app with a database, on four cores:
+
+| Setting | Code | Memory when idle | Clean release build |
+| --- | --- | --- | --- |
+| Cargo's defaults | 37 to 39 MB | 25 MB | the baseline |
+| `codegen-units = 1` for every dependency | 6% less | 1 MB less | up to a fifth longer |
+| the same, except the framework | 5% less | not measured | the same |
+| `lto = "fat"` | 27% less | 3 MB less | almost twice as long |
+
+With `lto = "fat"` every later release build is slow too, because the whole program is optimised again. Measure your own app before you choose.
+
+On Linux with glibc 2.36 or later (Debian 12, Ubuntu 24.04), `RUSTFLAGS="-C link-arg=-Wl,-z,pack-relative-relocs"` makes the file about 1.5 MB smaller and saves about 1 MB of memory. The binary doesn't start on an older glibc. The generated `Dockerfile` already sets this flag, for its own build only.
+
+## 2. Build an image (optional)
+
+An app from `loco new` already has a `Dockerfile` and a `.dockerignore`. The image compiles on `rust:1.98-slim-trixie`, builds a `frontend/` on `node:22-alpine` when the app has one, and runs on `debian:trixie-slim` as a user without privileges. An Alpine image is smaller (21 MB to download instead of 47), but a server built for its C library, musl, is slower: with 64 connections on 4 cores, showing one record gave 27% fewer requests per second. Its entrypoint, `bin/docker-entrypoint`, runs `db prepare` before the server starts. With `loco new --kamal` there is also a `config/deploy.yml` for [Kamal](https://kamal-deploy.org).
+
+```sh
+docker build -t myapp .
+docker run -p 5150:5150 --stop-timeout 30 --env-file .env.production myapp
+```
+
+An app without a `Dockerfile` gets one from the generator; it leaves a file that exists alone:
 
 ```sh
 cargo loco generate deployment docker
@@ -25,15 +70,10 @@ cargo loco generate deployment docker
 
 This writes two files to your project root:
 
-- `Dockerfile` — multi-stage build: compiles with `cargo build --release` in a `rust:slim` builder stage, then copies just the compiled binary and `config/` into a slim `debian:bookworm-slim` runtime image. If your app has a `frontend/package.json` (client-side rendering), it also installs Node and runs `npm install && npm run build` in the builder stage. If `server.middlewares.static_assets` is configured, the folders it points to are copied into the final image too.
-- `.dockerignore` — excludes `target/`, `.git`, and other build artifacts from the Docker build context.
+- `Dockerfile` — multi-stage build: compiles with `cargo rustc --release` in a `rust:1.95.0-slim-trixie` builder stage, then copies just the compiled binary and `config/` into a slim `debian:trixie-slim` runtime image. If your app has a `frontend/package.json` (client-side rendering), it also installs Node and runs `npm install && npm run build` in the builder stage. If `server.middlewares.static_assets` is configured, the folders it points to are copied into the final image too.
+- `.dockerignore` — excludes `target/`, `.git`, every `.env` file and other build artifacts from the Docker build context.
 
-Build and run it like any other image:
-
-```sh
-docker build -t myapp .
-docker run -p 5150:5150 --env-file .env myapp
-```
+This image runs `start --all` and does not touch the database, so run `db prepare` as a step of your release: `docker run --env-file .env.production myapp db prepare --write`.
 
 ## 3. Generate an nginx config (optional)
 
@@ -84,7 +124,7 @@ Beyond the function itself, a working deploy involves:
 ### Notes & limits
 
 - **HTTP only.** Background workers and the scheduler aren't started in the Lambda entrypoint — they don't fit Lambda's request/response model. Run those on an always-on target (ECS/EC2), or drive them from SQS/EventBridge.
-- **Keep migrations out of the request path.** Run `cargo loco db migrate` from CI or a one-off task, and point the runtime `LOCO_ENV` at a config that doesn't auto-migrate on boot.
+- **Keep migrations out of the request path.** Run `LOCO_ACTOR=ci cargo loco db migrate --write` from CI or a one-off task (in production, a command that writes [needs `--write` and `LOCO_ACTOR`](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production)), and point the runtime `LOCO_ENV` at a config that doesn't auto-migrate on boot.
 - **Cold starts.** Rust starts fast, but Loco boots the whole app (including DB connect) per cold start; VPC attachment adds ENI setup latency. Provisioned concurrency smooths this if needed.
 - **Prefer zero code changes?** You can instead containerize your normal binary with the [AWS Lambda Web Adapter](https://github.com/awslabs/aws-lambda-web-adapter) on top of the generated `Dockerfile` — no `lambda.rs` needed, and the whole app dir (config, assets) ships in the image.
 
@@ -100,22 +140,35 @@ What it deliberately does **not** contain is any secret or address. Those read f
 | --- | --- | --- |
 | `DATABASE_URL` | Database connection | yes, with a database |
 | `JWT_SECRET` | Signing and verifying tokens | yes, with auth |
-| `HOST` | The public URL that links in outgoing mail point to | yes |
+| `SESSION_SECRET` | Signing cookies and password reset tokens | yes, with auth or Inertia |
+| `LOCO_MASTER_KEY` | Opens the encrypted credentials; keys `#[encrypts]` columns | only if the app has either |
+| `LOCO_ACTOR` | Who runs a command with `--write` | for those commands |
+| `LOCO_AUDIT_LOG` | The [audit file](/docs/how-to/see-what-a-request-did#the-audit-file), instead of `log/audit.jsonl` | no |
+| `HOST` | The public URL, with `https://`, that links in outgoing mail point to, and the host requests are accepted for | yes |
+| `SUPPORT_EMAIL` | The address users write to for help, in `settings:` | yes |
 | `MAILER_HOST`, `MAILER_USER`, `MAILER_PASSWORD` | SMTP server and credentials | yes, with a mailer |
 | `REDIS_URL` / `QUEUE_URL` | Queue backend | yes, with a queue |
 | `PORT`, `BINDING`, `LOG_LEVEL`, `DB_MAX_CONNECTIONS`, `DB_AUTO_MIGRATE` | Overrides | no, sensible defaults |
 
-A missing required variable stops the app at startup with the variable's name, rather than letting it run with a development secret or point at a database that isn't there. That is intentional: a boot failure you can read is better than an app that appears healthy and is signing tokens with a key committed to your repository.
+Both secrets need at least 32 random characters; the app does not start with a shorter one, a placeholder, or one from `development.yaml` or `test.yaml`. A missing required variable stops the app at startup with the variable's name, rather than letting it run with a development secret or point at a database that isn't there. That is intentional: a boot failure you can read is better than an app that appears healthy and is signing tokens with a key committed to your repository.
 
 ```sh
 export DATABASE_URL='postgres://user:password@db-host:5432/myapp_production'
 export JWT_SECRET="$(openssl rand -hex 32)"
+export SESSION_SECRET="$(openssl rand -hex 64)"
 export HOST='https://myapp.example.com'
+export SUPPORT_EMAIL='support@example.com'
 ```
+
+In production a request for a host other than the one in `HOST` gets `403`. Set it to the public URL: with `http://localhost` and no `server.hosts` the app does not start. If the app answers to more names (an apex and `www`, an internal name), list them all in `server.hosts`; see [`host_authorization`](/docs/reference/middleware#host_authorization). The health checks answer whatever the host is.
+
+At a `SIGTERM` the app stops taking connections and gives requests and jobs in progress 25 seconds to finish. Your platform must wait longer than that before it kills the process. Kubernetes waits 30 seconds, which is enough. Docker waits only 10, also under Kamal: the `config/deploy.yml` of `loco new --kamal` sets `stop-timeout: 30`, and elsewhere use `docker run --stop-timeout 30`, `docker stop --time 30` or `stop_grace_period: 30s` in Compose, or lower [`shutdown_timeout`](/docs/reference/configuration#shutdown_timeout) to about 5 seconds. If a load balancer keeps idle connections open for longer than 65 seconds, raise `server.timeouts.idle` above that.
 
 If you run more than one instance, or migrate as a separate release step, set `DB_AUTO_MIGRATE=false` so instances don't race to migrate the same database.
 
 See [Configure logging](/docs/how-to/configure-logging) for logging, and the [Configuration reference](/docs/reference/configuration) for every key in the file.
+
+Stop workers with `SIGTERM` and give them time. The same `shutdown_timeout` holds for them: a worker lets running jobs finish for 25 seconds and returns the rest to the queue. If the platform kills it before that, its jobs wait about 5 minutes for another worker to recover them, and a job is recovered only a few times before it fails. See [stopping a worker](/docs/how-to/choose-queue-backend#stopping-a-worker).
 
 ## 6. Run `loco doctor` before going live
 
@@ -123,15 +176,13 @@ See [Configure logging](/docs/how-to/configure-logging) for logging, and the [Co
 myapp-cli doctor --environment production
 ```
 
-Run this on the server, where the environment variables and the database it will actually use are. `doctor` opens the production config, connects to the DB and queue it names, and additionally reports settings that are safe in development and not in production — a loopback binding, `dangerously_truncate`, backtraces left on.
+Run this on the server, where the environment variables and the database it will actually use are. `doctor` opens the production config, connects to the DB and queue it names, and additionally reports settings that are safe in development and not in production — a loopback binding, a development or short secret, `dangerously_truncate`, backtraces left on. Any of these makes it exit with an error.
 
 Add `-c`/`--config` to print the fully-resolved config, after environment substitution, for inspection:
 
 ```sh
 myapp-cli doctor --config --environment production
 ```
-
-`--production` still works as a deprecated alias for `--environment production`.
 
 ## 7. Ship it
 
@@ -141,6 +192,18 @@ Copy the binary and the `config/` folder to the server (no source, no `Cargo.loc
 scp target/release/myapp-cli config/ user@server:/opt/myapp/
 ssh user@server 'LOCO_ENV=production /opt/myapp/myapp-cli start'
 ```
+
+## 8. Migrate the database
+
+`myapp-cli db prepare --write` creates the database when it is missing, then runs the migrations. Several servers may run it at once: one migrates and the others wait. The database role needs `CREATEDB` only when there is a database to create.
+
+An app that starts with `auto_migrate: false` logs a warning that names the migrations its database lacks, and `doctor` fails on them.
+
+While a new version is rolled out, the old one still runs against the migrated database. Three changes need more than one deploy, or a concurrent index:
+
+- **Remove a column.** First deploy code that does not use it: take the field out of the struct, and add `#[model(ignored_columns = ["subtitle"])]`. A column that is `NOT NULL` without a default also needs a migration that allows `NULL`, or inserts fail. Then remove the column in the next deploy, together with `ignored_columns`.
+- **Rename a column or a table.** Add the new one, write to both, copy the old rows, read from the new one, and remove the old one in a later deploy.
+- **Add an index to a large table** on PostgreSQL with `.concurrently()`, in a migration of its own: `s.add_index("posts", ["author_id"]).concurrently();`. Writes go on while it is built.
 
 ## Verify
 

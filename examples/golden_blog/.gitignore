@@ -1,0 +1,7 @@
+/target
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+Cargo.lock
+/bindings
+/tmp

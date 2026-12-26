@@ -1,0 +1,534 @@
+//! Refuses requests for a host the app does not serve: Rails' `config.hosts`.
+//!
+//! A `Host` header is whatever the client sends. An app that builds a link
+//! from it, or a browser tricked by DNS rebinding, needs it checked. A host
+//! that is not listed gets `403`.
+//!
+//! ```yaml
+//! server:
+//!   hosts:
+//!     - example.com       # exactly this host, any port
+//!     - .example.org      # example.org and every subdomain
+//!     - 10.0.0.0/8        # an address range
+//! ```
+//!
+//! In production it is on without a list too, for the host in `server.host`.
+//! `hosts: ["*"]` accepts any host, and logs a warning in production. An empty
+//! list does not turn the check off: production does not start with one, nor
+//! without a list when `server.host` names no public host. The health checks (`/up`, `/_ping`,
+//! `/_health`, `/_readiness`) answer whatever the host is, since a load
+//! balancer calls them by address.
+
+use std::net::IpAddr;
+
+use axum::{
+    extract::Request,
+    http::{header, HeaderName, StatusCode, Uri},
+    response::{IntoResponse, Response},
+    Router as AXRouter,
+};
+use serde::Serialize;
+
+use crate::{
+    app::AppContext,
+    config::Config,
+    controller::{
+        middleware::{
+            steps::{self, Enter, Step},
+            MiddlewareLayer,
+        },
+        monitoring,
+    },
+    environment::Environment,
+    Result,
+};
+
+const X_FORWARDED_HOST: HeaderName = HeaderName::from_static("x-forwarded-host");
+
+/// The `host_authorization` middleware.
+#[derive(Debug, Clone, Serialize)]
+pub struct HostAuthorization {
+    hosts: Vec<String>,
+    /// Name the refused host in the answer; not in production.
+    #[serde(skip)]
+    verbose: bool,
+}
+
+impl HostAuthorization {
+    /// Allows the hosts in `server.hosts`; in production, without a list, the
+    /// one in `server.host`.
+    #[must_use]
+    pub fn new(ctx: &AppContext) -> Self {
+        let server = &ctx.config.server;
+        let production = ctx.environment == Environment::Production;
+        let hosts = match &server.hosts {
+            Some(hosts) => hosts.clone(),
+            None if production => own_host(&server.host).map_or_else(
+                // Production does not start like this: see `config::problems`.
+                Vec::new,
+                |host| vec![host],
+            ),
+            None => Vec::new(),
+        };
+        Self {
+            hosts,
+            verbose: !production,
+        }
+    }
+
+    /// Allows exactly `hosts`, written as in `server.hosts`.
+    pub fn allowing<S: Into<String>>(hosts: impl IntoIterator<Item = S>) -> Self {
+        Self {
+            hosts: hosts.into_iter().map(Into::into).collect(),
+            verbose: false,
+        }
+    }
+}
+
+/// Logs that `server.hosts` accepts any host.
+pub(crate) fn warn_any_host(config: &Config) {
+    let any = |hosts: &Vec<String>| hosts.iter().any(|host| host.trim() == "*");
+    if config.server.hosts.as_ref().is_some_and(any) {
+        tracing::warn!(
+            "every Host header is accepted: `server.hosts` lists `*`. List the app's hosts \
+             instead, unless a proxy in front of it checks the header"
+        );
+    }
+}
+
+/// The host in `server.host` (`https://example.com`), unless it is this
+/// machine's.
+pub(crate) fn own_host(url: &str) -> Option<String> {
+    let host = url
+        .parse::<Uri>()
+        .ok()
+        .and_then(|uri| uri.host().map(str::to_ascii_lowercase))?;
+    let local = host == "localhost"
+        || unbracketed(&host)
+            .parse::<IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback() || ip.is_unspecified());
+    (!local).then_some(host)
+}
+
+fn unbracketed(host: &str) -> &str {
+    host.strip_prefix('[')
+        .and_then(|h| h.strip_suffix(']'))
+        .unwrap_or(host)
+}
+
+/// One entry of `server.hosts`, in lowercase.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Permission {
+    Any,
+    /// `example.com`, `example.com:8443`.
+    Host(String, Option<u16>),
+    /// `.example.com`.
+    Domain(String, Option<u16>),
+    /// `10.0.0.0/8`: the address and how many leading bits count.
+    Range(IpAddr, u8),
+}
+
+impl Permission {
+    fn parse(entry: &str) -> Result<Self> {
+        let entry = entry.trim().to_ascii_lowercase();
+        let invalid = || {
+            crate::Error::Message(format!(
+                "server.hosts: `{entry}` is not a host. Use `example.com`, `.example.com` for \
+                 its subdomains too, an address or range, or `*`; no scheme and no path"
+            ))
+        };
+        if entry == "*" {
+            return Ok(Self::Any);
+        }
+        if let Ok(ip) = unbracketed(&entry).parse::<IpAddr>() {
+            return Ok(Self::Range(ip, bits(&ip)));
+        }
+        if let Some((ip, prefix)) = entry.split_once('/') {
+            let ip = ip.parse::<IpAddr>().map_err(|_| invalid())?;
+            let prefix = prefix.parse::<u8>().map_err(|_| invalid())?;
+            if prefix > bits(&ip) {
+                return Err(invalid());
+            }
+            return Ok(Self::Range(ip, prefix));
+        }
+        let (domain, rest) = entry
+            .strip_prefix('.')
+            .map_or((false, entry.as_str()), |rest| (true, rest));
+        let (host, port) = split(rest).ok_or_else(invalid)?;
+        if !host.bytes().all(|b| {
+            b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_' | b'[' | b']' | b':')
+        }) {
+            return Err(invalid());
+        }
+        Ok(if domain {
+            Self::Domain(host.to_string(), port)
+        } else {
+            Self::Host(host.to_string(), port)
+        })
+    }
+
+    fn allows(&self, host: &str, port: Option<u16>) -> bool {
+        let on_port = |wanted: &Option<u16>| wanted.is_none() || *wanted == port;
+        match self {
+            Self::Any => true,
+            Self::Host(name, wanted) => host.eq_ignore_ascii_case(name) && on_port(wanted),
+            Self::Domain(name, wanted) => {
+                let host = host.as_bytes();
+                let subdomain = host
+                    .len()
+                    .checked_sub(name.len())
+                    .map(|at| host.split_at(at))
+                    .is_some_and(|(rest, end)| {
+                        end.eq_ignore_ascii_case(name.as_bytes())
+                            && (rest.is_empty() || rest.ends_with(b"."))
+                    });
+                subdomain && on_port(wanted)
+            }
+            Self::Range(range, prefix) => unbracketed(host)
+                .parse::<IpAddr>()
+                .is_ok_and(|ip| in_range(&ip, range, *prefix)),
+        }
+    }
+}
+
+const fn bits(ip: &IpAddr) -> u8 {
+    match ip {
+        IpAddr::V4(_) => 32,
+        IpAddr::V6(_) => 128,
+    }
+}
+
+fn in_range(ip: &IpAddr, range: &IpAddr, prefix: u8) -> bool {
+    let shift = |len: u8| u32::from(len - prefix);
+    match (ip, range) {
+        (IpAddr::V4(ip), IpAddr::V4(range)) => {
+            (ip.to_bits() ^ range.to_bits())
+                .checked_shr(shift(32))
+                .unwrap_or(0)
+                == 0
+        }
+        (IpAddr::V6(ip), IpAddr::V6(range)) => {
+            (ip.to_bits() ^ range.to_bits())
+                .checked_shr(shift(128))
+                .unwrap_or(0)
+                == 0
+        }
+        _ => false,
+    }
+}
+
+/// `example.com:3000` as host and port; `None` when it is neither.
+fn split(authority: &str) -> Option<(&str, Option<u16>)> {
+    let port_at = match authority.rfind(':') {
+        // The colons of `[::1]` are not a port's.
+        Some(at) if !authority[at..].contains(']') => Some(at),
+        _ => None,
+    };
+    let (host, port) = match port_at {
+        Some(at) => (
+            &authority[..at],
+            Some(authority[at + 1..].parse::<u16>().ok()?),
+        ),
+        None => (authority, None),
+    };
+    // `example.com.` is the same host.
+    let host = host.strip_suffix('.').unwrap_or(host);
+    (!host.is_empty()).then_some((host, port))
+}
+
+fn allowed(permissions: &[Permission], authority: &str) -> bool {
+    split(authority).is_some_and(|(host, port)| permissions.iter().any(|p| p.allows(host, port)))
+}
+
+impl MiddlewareLayer for HostAuthorization {
+    fn name(&self) -> &'static str {
+        "host_authorization"
+    }
+
+    fn is_enabled(&self) -> bool {
+        !self.hosts.is_empty()
+    }
+
+    fn config(&self) -> serde_json::Result<serde_json::Value> {
+        serde_json::to_value(self)
+    }
+
+    fn step(&self) -> Result<Option<Box<dyn Step>>> {
+        let permissions = self
+            .hosts
+            .iter()
+            .map(|entry| Permission::parse(entry))
+            .collect::<Result<Vec<_>>>()?;
+        Ok(Some(Box::new(CheckHost {
+            permissions,
+            verbose: self.verbose,
+        })))
+    }
+
+    fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
+        steps::apply(self, app)
+    }
+}
+
+struct CheckHost {
+    permissions: Vec<Permission>,
+    verbose: bool,
+}
+
+impl Step for CheckHost {
+    fn enter(&self, req: &mut Request) -> Enter {
+        match refused_host(&self.permissions, req) {
+            Some(host) => Enter::Answer(Box::new(refuse(&host, self.verbose))),
+            None => Enter::Pass,
+        }
+    }
+}
+
+fn refuse(refused: &str, verbose: bool) -> Response {
+    tracing::error!(
+        host = %refused,
+        "blocked host: to allow it, add it to `server.hosts` in config/<env>.yaml"
+    );
+    let body = if verbose {
+        format!(
+            "Blocked host: {refused}\nTo allow requests to it, add it to `server.hosts` in \
+             config/<environment>.yaml.\n"
+        )
+    } else {
+        "Forbidden".to_string()
+    };
+    (StatusCode::FORBIDDEN, body).into_response()
+}
+
+/// The host this request may not be served for, if it names one.
+fn refused_host(permissions: &[Permission], req: &Request) -> Option<String> {
+    if monitoring::PATHS.contains(&req.uri().path()) {
+        return None;
+    }
+    let refused = |host: &str| (!allowed(permissions, host)).then(|| host.to_string());
+    // A header sent twice is checked twice: what reads it later may take
+    // either one.
+    let mut hosts = req.headers().get_all(header::HOST).iter().peekable();
+    let refused_host = if hosts.peek().is_some() {
+        hosts.find_map(|value| refused(String::from_utf8_lossy(value.as_bytes()).trim()))
+    } else {
+        // HTTP/2 sends the host in the URI (`:authority`).
+        refused(req.uri().authority().map_or("", |a| a.as_str()))
+    };
+    refused_host.or_else(|| {
+        // The nearest proxy's entry, the last one, as Rails reads it.
+        let mut forwarded = req.headers().get_all(X_FORWARDED_HOST).iter();
+        forwarded.find_map(|list| {
+            let list = String::from_utf8_lossy(list.as_bytes());
+            let host = list.rsplit(',').next().unwrap_or_default().trim();
+            (!host.is_empty()).then(|| refused(host))?
+        })
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::{body::Body, routing::get};
+    use tower::ServiceExt;
+
+    use super::*;
+    use crate::tests_cfg;
+
+    async fn status(hosts: &[&str], headers: &[(&str, &str)], path: &str) -> StatusCode {
+        let layer = HostAuthorization::allowing(hosts.iter().copied());
+        let ctx = tests_cfg::app::get_app_context().await;
+        let app = layer
+            .apply(
+                AXRouter::new()
+                    .route("/", get(|| async { "ok" }))
+                    .route("/_ping", get(|| async { "ok" })),
+            )
+            .unwrap()
+            .with_state(ctx);
+        let mut req = Request::builder().uri(path);
+        for (name, value) in headers {
+            req = req.header(*name, *value);
+        }
+        app.oneshot(req.body(Body::empty()).unwrap())
+            .await
+            .unwrap()
+            .status()
+    }
+
+    #[tokio::test]
+    async fn the_log_names_the_setting() {
+        use tracing_subscriber::layer::SubscriberExt;
+        let tree = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
+        let path = tree.root.join("log");
+        let file = std::sync::Mutex::new(std::fs::File::create(&path).unwrap());
+        let layer = tracing_subscriber::fmt::layer().with_writer(file);
+        // With a single subscriber alive, `tracing` lets the thread that first reaches a
+        // log line decide whether it is on, and another test may be that thread.
+        let _second = tracing::Dispatch::new(tracing_subscriber::registry());
+        let guard = tracing::subscriber::set_default(tracing_subscriber::registry().with(layer));
+        let refused = status(&["example.com"], &[("host", "evil.net")], "/").await;
+        drop(guard);
+        assert_eq!(refused, StatusCode::FORBIDDEN);
+        let log = std::fs::read_to_string(path).unwrap();
+        assert!(log.contains("evil.net"), "{log}");
+        assert!(log.contains("server.hosts"), "{log}");
+    }
+
+    #[test]
+    fn entries_match_hosts() {
+        for (entry, yes, no) in [
+            (
+                "example.com",
+                vec!["example.com", "EXAMPLE.com:3000", "example.com."],
+                vec![
+                    "www.example.com",
+                    "example.com.evil.net",
+                    "",
+                    ":80",
+                    "example.com:x",
+                ],
+            ),
+            (
+                ".example.com",
+                vec!["example.com", "a.b.example.com:1"],
+                vec!["badexample.com", "example.com.evil.net"],
+            ),
+            (
+                "example.com:8443",
+                vec!["example.com:8443"],
+                vec!["example.com"],
+            ),
+            ("10.0.0.0/8", vec!["10.1.2.3:80"], vec!["11.0.0.1", "[::1]"]),
+            ("0.0.0.0/0", vec!["8.8.8.8"], vec!["example.com"]),
+            ("::1", vec!["[::1]:3000", "[::1]"], vec!["[::2]"]),
+            ("*", vec!["anything"], vec![""]),
+        ] {
+            let permissions = [Permission::parse(entry).unwrap()];
+            for host in yes {
+                assert!(allowed(&permissions, host), "{entry} allows {host}");
+            }
+            for host in no {
+                assert!(!allowed(&permissions, host), "{entry} refuses {host}");
+            }
+        }
+    }
+
+    #[test]
+    fn an_allowed_host_is_checked_without_a_copy() {
+        let permissions = [".example.org", "example.com"].map(|p| Permission::parse(p).unwrap());
+        let mut req = Request::new(Body::empty());
+        for (name, value) in [
+            ("host", "Example.com:3000"),
+            ("x-forwarded-host", "a.net, www.Example.org"),
+        ] {
+            req.headers_mut().insert(name, value.parse().unwrap());
+        }
+        let counted = allocation_counter::measure(|| {
+            assert_eq!(refused_host(&permissions, &req), None);
+        });
+        assert_eq!(counted.count_total, 0);
+        req.headers_mut()
+            .insert("x-forwarded-host", "Evil.net".parse().unwrap());
+        assert_eq!(
+            refused_host(&permissions, &req).as_deref(),
+            Some("Evil.net")
+        );
+    }
+
+    #[test]
+    fn a_url_is_not_a_host() {
+        for entry in ["https://example.com", "example.com/path", "", "10.0.0.0/40"] {
+            assert!(Permission::parse(entry).is_err(), "{entry}");
+        }
+    }
+
+    #[tokio::test]
+    async fn an_unlisted_host_is_refused() {
+        let hosts = ["example.com"];
+        let ok = |headers| status(&hosts, headers, "/");
+        assert_eq!(ok(&[("host", "example.com")]).await, StatusCode::OK);
+        assert_eq!(ok(&[("host", "evil.net")]).await, StatusCode::FORBIDDEN);
+        assert_eq!(ok(&[]).await, StatusCode::FORBIDDEN);
+        assert_eq!(
+            ok(&[("host", "example.com"), ("x-forwarded-host", "evil.net")]).await,
+            StatusCode::FORBIDDEN
+        );
+        assert_eq!(
+            ok(&[
+                ("host", "example.com"),
+                ("x-forwarded-host", "evil.net, example.com")
+            ])
+            .await,
+            StatusCode::OK
+        );
+        for second in ["host", "x-forwarded-host"] {
+            for (first, then) in [("example.com", "evil.net"), ("evil.net", "example.com")] {
+                let headers = [("host", "example.com"), (second, first), (second, then)];
+                let status = status(&hosts, &headers, "/").await;
+                assert_eq!(status, StatusCode::FORBIDDEN, "{headers:?}");
+            }
+        }
+        assert_eq!(status(&hosts, &[], "/_ping").await, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn production_serves_its_own_host() {
+        let mut ctx = tests_cfg::app::get_app_context().await;
+        assert!(!HostAuthorization::new(&ctx).is_enabled());
+
+        ctx.environment = Environment::Production;
+        let mut config = ctx.config.clone();
+        for (host, hosts, want) in [
+            ("https://app.example.com", None, vec!["app.example.com"]),
+            ("http://localhost", None, vec![]),
+            ("https://a.example.com", Some(vec![]), vec![]),
+            (
+                "https://a.example.com",
+                Some(vec!["b.example.com".to_string()]),
+                vec!["b.example.com"],
+            ),
+        ] {
+            config.server.host = host.to_string();
+            config.server.hosts = hosts;
+            ctx.config = config.clone();
+            assert_eq!(HostAuthorization::new(&ctx).hosts, want, "{host}");
+        }
+    }
+
+    #[test]
+    fn accepting_any_host_is_warned_about() {
+        #[derive(Clone, Default)]
+        struct Log(std::sync::Arc<std::sync::Mutex<Vec<u8>>>);
+        impl std::io::Write for Log {
+            fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+                self.0.lock().unwrap().extend_from_slice(data);
+                Ok(data.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+
+        for (hosts, warns) in [
+            (vec!["*"], true),
+            (vec!["example.com", " * "], true),
+            (vec!["example.com"], false),
+        ] {
+            let log = Log::default();
+            let writer = log.clone();
+            let subscriber = tracing_subscriber::fmt()
+                .with_writer(move || writer.clone())
+                .finish();
+            let mut config = tests_cfg::config::test_config();
+            config.server.hosts = Some(hosts.iter().map(ToString::to_string).collect());
+            tracing::subscriber::with_default(subscriber, || warn_any_host(&config));
+
+            let log = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+            assert_eq!(
+                log.contains("WARN") && log.contains("server.hosts"),
+                warns,
+                "{hosts:?}: {log}"
+            );
+        }
+    }
+}

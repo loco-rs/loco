@@ -1,0 +1,8 @@
+error[E0599]: no method named `send_protected_mutator` found for struct `Topic` in the current scope
+  --> tests/ui/misc_base__test_custom_mutator.rs:13:11
+   |
+ 7 | pub struct Topic {
+   | ---------------- method `send_protected_mutator` not found for this struct
+...
+13 |     topic.send_protected_mutator("approved", true);
+   |           ^^^^^^^^^^^^^^^^^^^^^^ method not found in `Topic`

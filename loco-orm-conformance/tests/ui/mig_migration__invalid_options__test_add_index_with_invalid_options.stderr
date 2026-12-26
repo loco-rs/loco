@@ -1,0 +1,5 @@
+error[E0599]: no method named `nema` found for mutable reference `&mut IndexBuilder` in the current scope
+  --> tests/ui/mig_migration__invalid_options__test_add_index_with_invalid_options.rs:10:46
+   |
+10 |     s.add_index("test_models", "first_name").nema("my_index");
+   |                                              ^^^^ method not found in `&mut IndexBuilder`

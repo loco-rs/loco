@@ -19,9 +19,9 @@ Each source gets an entry under `webhooks:`, keyed by a name you choose. Read th
 # config/development.yaml
 webhooks:
   github:
-    secret: <%= get_env(name="GITHUB_WEBHOOK_SECRET", default="") %>
+    secret: <%= get_env(name="GITHUB_WEBHOOK_SECRET") %>
   stripe:
-    secret: <%= get_env(name="STRIPE_WEBHOOK_SECRET", default="") %>
+    secret: <%= get_env(name="STRIPE_WEBHOOK_SECRET") %>
     scheme: timestamped
     tolerance_secs: 300
 ```
@@ -41,7 +41,7 @@ For `hmac`, `header`, `prefix` and `encoding` cover the variations. Shopify, for
 ```yaml
 webhooks:
   shopify:
-    secret: <%= get_env(name="SHOPIFY_WEBHOOK_SECRET", default="") %>
+    secret: <%= get_env(name="SHOPIFY_WEBHOOK_SECRET") %>
     header: X-Shopify-Hmac-Sha256
     prefix: ""
     encoding: base64
@@ -74,7 +74,7 @@ struct PullRequestEvent {
     action: String,
 }
 
-async fn github(
+pub async fn github(
     State(ctx): State<AppContext>,
     hook: SignedWebhook<GitHub>,
 ) -> Result<Response> {
@@ -85,12 +85,11 @@ async fn github(
     }
     format::empty()
 }
+```
 
-pub fn routes() -> Routes {
-    Routes::new()
-        .prefix("/webhooks")
-        .add("/github", post(github))
-}
+```rust
+// src/routes.rs, in `draw`
+routes.post("/webhooks/github", controllers::webhooks::github);
 ```
 
 `SignedWebhook` consumes the body, so it must be the **last** extractor, and you cannot also take `Json<T>`: call `hook.json::<T>()` instead (400 on invalid JSON), or `hook.body()` for the raw bytes when the provider signs something that is not JSON. `hook.headers()` and `hook.header(name)` give you the event-type and delivery-id headers.

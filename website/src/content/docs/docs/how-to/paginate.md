@@ -1,13 +1,13 @@
 ---
 title: Paginate query results
-description: Page over entities with paginate/fetch_page, accept page/page_size from a request with PaginationQuery, and return a PageResponse from a controller.
+description: Page over a model query with paginate, accept page/page_size from a request with PaginationQuery, and return a Pager from a controller.
 sidebar:
   order: 3
 ---
 
 **Goal:** return a page of rows plus paging metadata (`total_pages`, `total_items`, ...) from a controller endpoint, instead of loading an entire table.
 
-This builds on [Query data with the condition DSL](/docs/how-to/query-data). For exact signatures and the `PagerMeta` shape, see [Query DSL & pagination](/docs/reference/query-pagination#pagination).
+This builds on [Query data with typed conditions](/docs/how-to/query-data). For exact signatures and the `PagerMeta` shape, see [Query DSL & pagination](/docs/reference/query-pagination#pagination).
 
 ## 1. Accept pagination params in your request
 
@@ -21,112 +21,105 @@ use serde::Deserialize;
 pub struct ListQueryParams {
     pub title: Option<String>,
     #[serde(flatten)]
-    pub pagination: query::PaginationQuery,
+    pub pagination: PaginationQuery,
 }
 ```
 
-## 2. Paginate an entity query with an optional condition
+### The largest page
 
-`query::paginate` takes a `Select<E>` (an unresolved entity query), an optional pre-built `Condition`, and a `&PaginationQuery`. It applies the condition for you, so don't call `.filter()` yourself first:
+A request cannot ask for the whole table. `PaginationQuery` lowers a `page_size` above `server.max_page_size` to that value, 100 unless you change it:
+
+```yaml
+server:
+  max_page_size: 200   # 0 allows any size
+```
+
+The response's `page_size` is the size that was used. One endpoint can have its own maximum. `PaginationUpTo` allows more (or less) than the setting:
 
 ```rust
-use axum::extract::{Query, State};
+// `?page_size=5000` gives 1000 rows.
+pub async fn export(Query(p): Query<PaginationUpTo<1000>>) -> Result<Response> {
+    let page = Post::query().order(Post::id).paginate(p.page, p.page_size).await?;
+    format::json(Pager::from(page.map(|post| PostView::new(&post))))
+}
+```
 
-pub async fn list(
-    State(ctx): State<AppContext>,
-    Query(params): Query<ListQueryParams>,
-) -> Result<Response> {
-    let condition = params
-        .title
-        .as_ref()
-        .map(|t| query::condition().contains(posts::Column::Title, t).build());
+Only what comes from a request is capped. `Post::paginate(1, 50_000)` in a job or a task reads 50,000 rows. If you read a page size from a request in another way, cap it yourself with `.min(..)`.
 
-    let res = query::paginate(
-        &ctx.db,
-        posts::Entity::find(),
-        condition,
-        &params.pagination,
-    )
+## 2. Paginate a model query
+
+`.paginate(page, page_size)` is a terminal on every query, like `.all()`. Build the query with your filters and order first, then page it:
+
+```rust
+pub async fn list(Query(params): Query<ListQueryParams>) -> Result<Response> {
+    let page = Post::filter(params.title.as_deref().map(|t| Post::title.contains(t)))
+        .order(Post::id)
+        .paginate(params.pagination.page, params.pagination.page_size)
+        .await?;
+
+    format::json(Pager::from(page.map(|post| PostView::new(&post))))
+}
+```
+
+`filter` takes an `Option<Cond<_>>`, so an absent `?title=` adds no condition. Always give the query an `order` — without one, the database is free to return rows in a different order on each page.
+
+## 3. Paginate a pre-built query
+
+Because `paginate` is just a terminal, there is nothing special about a query you composed elsewhere — a model method that returns the query, joins, eager loads with `.includes(..)`:
+
+```rust
+let page = Post::filter(Post::user_id.eq(user_id))
+    .order(Post::created_at.desc())
+    .paginate(2, 25)
     .await?;
-
-    format::json(res)
-}
 ```
 
-## 3. Or paginate a pre-built selector with `fetch_page`
+### With a cursor
 
-Use `fetch_page` when you've already composed a `Select` (with your own `.filter()`/`.order_by()`/joins) and just need to page over it — it takes no separate condition argument:
+[Keyset pagination](/docs/reference/query-pagination#keyset-pagination) continues after the last row of the page before. Take its size from `PaginationQuery` too, so the same maximum applies:
 
 ```rust
-let selector = posts::Entity::find()
-    .filter(query::condition().eq(posts::Column::UserId, user_id).build())
-    .order_by_desc(posts::Column::CreatedAt);
-
-let res = query::fetch_page(&ctx.db, selector, &query::PaginationQuery::page(2)).await?;
+let newest = Keyset::by((Post::created_at.desc(), Post::id.desc()));
+let page = Post::query()
+    .keyset(&newest)
+    .after(cursor)
+    .limit(params.pagination.page_size)
+    .page(|post| (post.created_at, post.id))
+    .await?;
 ```
 
 ## 4. What you get back
 
-Both functions return `LocoResult<PageResponse<T>>`:
+`paginate` returns `orm::Result<orm::Page<T>>`:
 
 ```rust
-pub struct PageResponse<T> {
-    pub page: Vec<T>,
-    pub meta: PagerMeta,
-}
-
-pub struct PagerMeta {
+pub struct Page<T> {
+    pub items: Vec<T>,
     pub page: u64,
     pub page_size: u64,
-    pub total_pages: u64,
     pub total_items: u64,
+    pub total_pages: u64,
 }
 ```
 
-Returning `res` from a controller (e.g. via `format::json(res)`) serializes to:
+`Pager::from(page)` turns it into the framework's response envelope, `Pager<Vec<T>>` with a `PagerMeta`. Returning it from a controller (e.g. via `format::json(..)`) serializes to:
 
 ```json
 {
-  "page": [ { "id": 1, "title": "..." }, ... ],
-  "meta": { "page": 2, "page_size": 25, "total_pages": 4, "total_items": 87 }
+  "results": [ { "id": 1, "title": "..." }, ... ],
+  "pagination": { "page": 2, "page_size": 25, "total_pages": 4, "total_items": 87 }
 }
 ```
 
-## 5. The scaffold's typed envelope
+Map the items onto a view before you serialize — `page.map(|post| PostView::new(&post))` — rather than putting the model itself on the wire.
 
-A generated `list` handler answers with `Page<T>` (`src/dtos/common.rs`), not `PageResponse` directly, because the typed React frontend needs a `ts-rs`-exported type and a flat body is easier to consume:
-
-```json
-{
-  "items": [ { "id": 1, "title": "..." } ],
-  "page": 2,
-  "page_size": 25,
-  "total_pages": 4,
-  "total_items": 87
-}
-```
-
-The metadata field names are `PagerMeta`'s, so there is one pagination vocabulary in the app whichever envelope a handler returns. Build it from a paginated query rather than by hand — that is what keeps the two in step:
-
-```rust
-let res = query::paginate(
-    &ctx.db,
-    posts::Entity::find().order_by_asc(posts::Column::Id),
-    None,
-    &pagination,
-)
-.await?;
-
-Ok(Json(Page::from_query(res)))
-```
-
-`Page::from_query` maps each model through `T: From<M>` — the `impl From<Model> for PostDto` the scaffold already generates.
+A scaffold's `index` answers with the same `Pager`. In an app with a TypeScript frontend, `frontend/src/pager.ts` is its type there: `Pager<PostView>`.
 
 ## Result
 
-A request like `GET /posts?page=2&page_size=10&title=loco` returns exactly one page of matching rows plus enough metadata for a client to render "page 2 of 4" or build next/prev links — without loading the whole table or hand-writing `OFFSET`/`LIMIT` math. Remember `page` is 1-based on the way in; both functions handle the conversion to Sea-ORM's 0-based paging internally.
+A request like `GET /posts?page=2&page_size=10&title=loco` returns exactly one page of matching rows plus enough metadata for a client to render "page 2 of 4" or build next/prev links — without loading the whole table or hand-writing `OFFSET`/`LIMIT` math. `page` is 1-based on the way in; `paginate` treats `0` as `1` and a `page_size` of `0` as `1`.
 
 ## Next
 
-- [Query DSL & pagination reference](/docs/reference/query-pagination) for `PaginationQuery`'s exact defaults and the `paginate`/`fetch_page` signatures.
-- [Query data](/docs/how-to/query-data) for building the `Condition` you pass in.
+- [Query DSL & pagination reference](/docs/reference/query-pagination) for `PaginationQuery`'s exact defaults and the `paginate` signature.
+- [Query data](/docs/how-to/query-data) for building the conditions you filter on.

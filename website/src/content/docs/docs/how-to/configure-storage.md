@@ -7,14 +7,14 @@ sidebar:
 
 Goal: give your app a place to put uploaded files — on disk, in memory (for tests), or in a cloud bucket — through one consistent `Storage` API, without hand-rolling an OpenDAL client yourself.
 
-Every driver implements the same `StoreDriver` trait, so your controller code doesn't change when you swap local disk for S3. The local-disk and in-memory drivers are plain `tokio`; the cloud drivers sit on [Apache OpenDAL](https://opendal.apache.org/), which compiles only when you enable a `storage_*` feature. To wrap another OpenDAL service yourself, enable `storage_opendal` and pass its `Operator` to `drivers::opendal_adapter::OpendalAdapter::new`.
+Every driver implements the same `StoreDriver` trait, so your controller code doesn't change when you swap local disk for S3. The local-disk and in-memory drivers are plain `tokio`; the cloud drivers sit on [Apache OpenDAL](https://opendal.apache.org/), which compiles only when you enable `storage-s3`, `storage-azure` or `storage-gcs`. To wrap another OpenDAL service yourself, enable `storage_opendal` and pass its `Operator` to `drivers::opendal_adapter::OpendalAdapter::new`.
 
 ## Prerequisites
 
 Local, in-memory, and null storage work with no extra Cargo features. Cloud drivers need one of:
 
 ```toml
-loco-rs = { version = "...", features = ["storage_aws_s3"] } # or storage_azure, storage_gcp, all_storage
+loco-rs = { version = "...", features = ["storage-s3"] } # or storage-azure, storage-gcs
 ```
 
 See the [feature flags reference](/docs/reference/feature-flags) for the full matrix.
@@ -59,7 +59,7 @@ async fn after_context(ctx: AppContext) -> Result<AppContext> {
 }
 ```
 
-`AppContext` is `#[non_exhaustive]`, so `AppContext { storage, ..ctx }` won't compile in your app — that's what keeps a new field in a future Loco release from breaking your build. `into_builder()` is the replacement: it carries every component the boot sequence already attached (mailer, queue, cache, shared store) across, and you override just the one you care about. Building from `AppContext::builder(..)` instead would compile and silently drop the rest.
+`AppContext { storage, ..ctx }` won't compile in your app — that's what keeps a new field in a future Loco release from breaking your build. `into_builder()` is the replacement: it carries every component the boot sequence already attached (mailer, queue, cache, shared store) across, and you override just the one you care about. Building from `AppContext::builder(..)` instead would compile and silently drop the rest.
 
 ## 3. Pick a driver
 
@@ -70,9 +70,9 @@ Every driver is built by a plain constructor function under `loco_rs::storage::d
 | Local filesystem | none | `drivers::local::new()` — rooted at the current working directory<br>`drivers::local::new_with_prefix(prefix) -> StorageResult<Box<dyn StoreDriver>>` | `new_with_prefix` errors if the prefix path doesn't exist |
 | In-memory | none | `drivers::mem::new()` | Good for tests; data doesn't survive process exit |
 | Null | none | `drivers::null::new()` | The framework default; every op errors |
-| AWS S3 | `storage_aws_s3` | `drivers::aws::new(bucket, region) -> StorageResult<...>`<br>`drivers::aws::with_credentials(bucket, region, cred) -> StorageResult<...>`<br>`drivers::aws::with_credentials_and_endpoint(bucket, region, endpoint, cred) -> StorageResult<...>` | `Credential { key_id, secret_key, token: Option<String> }` |
-| Azure Blob | `storage_azure` | `drivers::azure::new(container, account_name, access_key, endpoint) -> StorageResult<...>` | |
-| Google Cloud Storage | `storage_gcp` | `drivers::gcp::new(bucket, credential_path) -> StorageResult<...>` | `credential_path` points to a service-account JSON key file |
+| AWS S3 | `storage-s3` | `drivers::aws::new(bucket, region) -> StorageResult<...>`<br>`drivers::aws::with_credentials(bucket, region, cred) -> StorageResult<...>`<br>`drivers::aws::with_credentials_and_endpoint(bucket, region, endpoint, cred) -> StorageResult<...>` | `Credential { key_id, secret_key, token: Option<String> }` |
+| Azure Blob | `storage-azure` | `drivers::azure::new(container, account_name, access_key, endpoint) -> StorageResult<...>` | |
+| Google Cloud Storage | `storage-gcs` | `drivers::gcp::new(bucket, credential_path) -> StorageResult<...>` | `credential_path` points to a service-account JSON key file |
 
 All the cloud constructors return `StorageResult<Box<dyn StoreDriver>>` (they can fail to build the underlying OpenDAL operator), so propagate the error with `?`:
 
@@ -94,8 +94,8 @@ For credentials that aren't in the environment/instance profile, pass them expli
 use loco_rs::storage::drivers::aws::{self, Credential};
 
 let credential = Credential {
-    key_id: std::env::var("AWS_ACCESS_KEY_ID")?,
-    secret_key: std::env::var("AWS_SECRET_ACCESS_KEY")?,
+    key_id: std::env::var("AWS_ACCESS_KEY_ID").map_err(Error::wrap)?,
+    secret_key: std::env::var("AWS_SECRET_ACCESS_KEY").map_err(Error::wrap)?,
     token: None,
 };
 let store = aws::with_credentials("my-app-uploads", "us-east-1", credential)?;
@@ -139,7 +139,10 @@ let storage = Storage::new(
 **Backup** — the primary must always succeed for writes; secondary failures are governed by a separate failure policy, and downloads *always* come from the primary only. This is `ReplicatedStrategy::backup`.
 
 ```rust
-use loco_rs::storage::strategies::replicated::{ReplicatedStrategy, FailurePolicy};
+use loco_rs::storage::strategies::{
+    replicated::{FailurePolicy, ReplicatedStrategy},
+    StorageStrategy,
+};
 
 let strategy: Box<dyn StorageStrategy> = Box::new(ReplicatedStrategy::backup(
     "primary",
@@ -160,9 +163,7 @@ async fn upload_file(
     State(ctx): State<AppContext>,
     mut multipart: Multipart,
 ) -> Result<Response> {
-    while let Some(field) = multipart.next_field().await.map_err(|_| {
-        Error::BadRequest("could not read multipart".into())
-    })? {
+    while let Some(field) = multipart.next_field().await? {
         // The client picks this name. Keep only its last part so it cannot
         // point into another directory, or better, generate your own name.
         let file_name = field
@@ -171,10 +172,8 @@ async fn upload_file(
             .map(|name| name.to_owned())
             .ok_or_else(|| Error::BadRequest("file name not found".into()))?;
 
-        let content = field
-            .bytes()
-            .await
-            .map_err(|_| Error::BadRequest("could not read bytes".into()))?;
+        // `?` answers 413 for a form over the body limit, 400 for a broken one.
+        let content = field.bytes().await?;
 
         let path = PathBuf::from("uploads").join(file_name);
         ctx.storage.as_ref().upload(&path, &content).await?;
@@ -187,8 +186,8 @@ async fn upload_file(
 
 (Requires the `multipart` feature on the `axum` crate.)
 
-The local driver refuses keys containing `..`, `.`, a drive prefix, a
-backslash or a NUL byte, so a key cannot leave the configured root. Symlinks
+The local driver refuses keys containing `..`, `.`, a drive prefix (`C:`, on
+every platform), a backslash or a NUL byte, so a key cannot leave the configured root. Symlinks
 inside the root are still followed, so don't put one there that points out.
 
 ## 6. Stream large files instead of buffering them
@@ -274,16 +273,11 @@ let ttl = Duration::from_secs(300);
 let download = ctx.storage.presign_get(Path::new("exports/checkpoint.bin"), ttl).await?;
 println!("GET {}", download.url());
 
+let mut options = PresignPutOptions::default();
+options.content_type = Some("application/pdf".to_string());
 let upload = ctx
     .storage
-    .presign_put(
-        Path::new("uploads/report.pdf"),
-        ttl,
-        PresignPutOptions {
-            content_type: Some("application/pdf".to_string()),
-            ..Default::default()
-        },
-    )
+    .presign_put(Path::new("uploads/report.pdf"), ttl, options)
     .await?;
 println!("{} {}", upload.method, upload.url());
 ```
@@ -303,38 +297,39 @@ LOCO_TEST_S3_ENDPOINT=http://127.0.0.1:9000 \
 LOCO_TEST_S3_BUCKET=loco-presign-test \
 LOCO_TEST_S3_ACCESS_KEY_ID=minio \
 LOCO_TEST_S3_SECRET_ACCESS_KEY=minio123 \
-cargo test -p loco-rs presign_s3_roundtrip --features storage_aws_s3 -- --ignored
+cargo test -p loco-rs presign_s3_roundtrip --features storage-s3 -- --ignored
 ```
 
 ## 9. Verify
 
+With `axum-test` in your `[dev-dependencies]`:
+
 ```rust
 use axum_test::multipart::{MultipartForm, Part}; // not re-exported by the testing prelude
 use loco_rs::testing::prelude::*;
+use myapp::app::App;
 
 #[tokio::test]
-#[serial]
-async fn can_upload_and_download() {
-    request::<App, _, _>(|request, ctx| async move {
-        let file_content = "loco file upload";
-        let file_part = Part::bytes(file_content.as_bytes()).file_name("loco.txt");
-        let multipart_form = MultipartForm::new().add_part("file", file_part);
+async fn can_upload_and_download() -> Result<()> {
+    let app = boot_test::<App>().await?;
+    let file_content = "loco file upload";
+    let file_part = Part::bytes(file_content.as_bytes()).file_name("loco.txt");
+    let multipart_form = MultipartForm::new().add_part("file", file_part);
 
-        let response = request.post("/upload/file").multipart(multipart_form).await;
-        response.assert_status_ok();
+    let response = app.request.post("/upload/file").multipart(multipart_form).await;
+    response.assert_status_ok();
 
-        let res: serde_json::Value = serde_json::from_str(&response.text()).unwrap();
-        let path = res["path"].as_str().unwrap();
+    let res: serde_json::Value = response.json();
+    let path = res["path"].as_str().unwrap();
 
-        let stored: String = ctx.storage.as_ref().download(&std::path::Path::new(path)).await.unwrap();
-        assert_eq!(stored, file_content);
-    })
-    .await;
+    let stored: String = app.ctx.storage.as_ref().download(std::path::Path::new(path)).await?;
+    assert_eq!(stored, file_content);
+    Ok(())
 }
 ```
 
 ## Reference
 
-- `storage_aws_s3` / `storage_azure` / `storage_gcp` / `all_storage` feature flags: [Feature flags reference](/docs/reference/feature-flags)
+- `storage-s3` / `storage-azure` / `storage-gcs` feature flags: [Feature flags reference](/docs/reference/feature-flags)
 - The `storage:` key (single default store, driver-tagged like `cache:`): [Configuration reference](/docs/reference/configuration#storage)
 - Multiple named stores with a strategy have no dedicated YAML key — configure them in code as shown in [§4](#4-use-multiple-drivers-with-a-strategy-optional)

@@ -1,0 +1,18 @@
+[package]
+name = "loco-orm-fault"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Maturity fault instrument: a fault proxy and a runner over maturity/faults.toml (PLAN 5A.5)"
+
+[[bin]]
+name = "fault"
+path = "src/main.rs"
+
+[dependencies]
+loco-orm = { path = "../../../loco-orm", features = ["sqlite", "postgres"] }
+tokio = { version = "1.54.1", features = ["macros", "rt", "rt-multi-thread", "sync", "time", "net", "io-util"] }
+toml = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+futures = "0.3"

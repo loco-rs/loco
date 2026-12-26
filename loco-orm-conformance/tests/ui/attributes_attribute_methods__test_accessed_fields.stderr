@@ -1,0 +1,8 @@
+error[E0599]: no method named `accessed_fields` found for struct `Topic` in the current scope
+  --> tests/ui/attributes_attribute_methods__test_accessed_fields.rs:14:19
+   |
+ 7 | pub struct Topic {
+   | ---------------- method `accessed_fields` not found for this struct
+...
+14 |     let _ = topic.accessed_fields();
+   |                   ^^^^^^^^^^^^^^^ method not found in `Topic`

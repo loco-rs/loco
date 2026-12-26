@@ -1,0 +1,22 @@
+test strict_loading::strict_loading__test_does_not_raise_on_eager_loading_a_habtm_relation_if_strict_loading_by_default ... FAILED
+test strict_loading::strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_habtm_relation ... FAILED
+test result: FAILED. 1705 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 170.32s
+error: test failed, to rerun pass `-p loco-orm-conformance --test associations`
+test migration__change_schema::migration__change_schema__test_add_column_with_postgresql_datetime_type ... FAILED
+test result: FAILED. 775 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 95.04s
+error: test failed, to rerun pass `-p loco-orm-conformance --test migrations`
+test relations_r5::relations__test_typecasting_where_with_array ... FAILED
+test relations_xp::relations__test_finding_with_subquery ... FAILED
+test relations_xp::relations__test_finding_with_subquery_with_binds ... FAILED
+test xq_relation_inspect::relations__test_already_loaded_relations_don_t_perform_a_new_query_in_inspect ... FAILED
+test xq_relation_inspect::relations__test_relations_limit_the_records_in_inspect_at_10 ... FAILED
+test xq_relation_inspect::relations__test_relations_show_the_records_in_inspect ... FAILED
+test result: FAILED. 1504 passed; 6 failed; 0 ignored; 0 measured; 0 filtered out; finished in 227.08s
+error: test failed, to rerun pass `-p loco-orm-conformance --test querying`
+test migration__change_schema::migration__change_schema__test_add_column_with_postgresql_datetime_type ... FAILED
+test result: FAILED. 775 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 93.23s
+error: test failed, to rerun pass `-p loco-orm-conformance --test migrations`
+test serializer_detects_random_json_data ... FAILED
+test serializer_detects_a_payload_that_is_not_base64 ... FAILED
+test result: FAILED. 14 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+error: test failed, to rerun pass `-p loco-orm --test crypto_messages`

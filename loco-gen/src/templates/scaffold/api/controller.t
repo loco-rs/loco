@@ -1,123 +1,102 @@
 to: src/controllers/{{ snake_plural }}.rs
 skip_exists: true
-message: "Controller `{{ pascal_singular }}` was added successfully.{% if auth %} Its routes require a JWT — re-run with `--no-auth` to generate public routes.{% endif %}"
+message: "Controller `{{ pascal_singular }}` was added successfully.{% if auth %} Its routes require a signed-in user — re-run with `--no-auth` to generate public routes.{% endif %}"
 injections:
 - into: src/controllers/mod.rs
   append: true
   content: "pub mod {{ snake_plural }};"
-- into: src/app.rs
-  after: "AppRoutes::"
-  content: "            .add_route(controllers::{{ snake_plural }}::routes())"
+- into: src/routes.rs
+  at: routes
+  content: |2-
+{%- if open %}
+        routes.allow_unauthenticated(|routes| {
+            routes.namespace("api", |api| {
+                api.resources(resources!(controllers::{{ snake_plural }}, except: [new, edit]));
+            });
+        });
+{%- else %}
+        routes.namespace("api", |api| {
+            api.resources(resources!(controllers::{{ snake_plural }}, except: [new, edit]));
+        });
+{%- endif %}
 ---
-#![allow(clippy::unused_async)]
-use axum::http::StatusCode;
 use loco_rs::prelude::*;
+use serde::Deserialize;
 
 use crate::{
-    dtos::{
-        common::{ApiError, Page},
-        {{ snake_plural }}::{Create{{ pascal_singular }}, {{ pascal_singular }}Dto, Update{{ pascal_singular }}},
-    },
-    models::_entities::{{ snake_plural }}::{ActiveModel, Column, Entity},
+{%- if has_owner %}
+    models::{
+{%- if model_after_users %}{{ user_module }}::User, {% endif %}{{ model_module }}::{% if enums %}{self, {{ pascal_singular }}}{% else %}{{ pascal_singular }}{% endif %}{% if not model_after_users %}, {{ user_module }}::User{% endif %}},
+{%- else %}
+    models::{{ model_module }}::{% if enums %}{self, {{ pascal_singular }}}{% else %}{{ pascal_singular }}{% endif %},
+{%- endif %}
+    views::{{ snake_plural }}::{% if enums %}{ {%- for e in enums %}{{ e.enum_type }}, {% endfor %}{{ pascal_singular }}View}{% else %}{{ pascal_singular }}View{% endif %},
 };
 
-/// Build a 404 response shaped as the [`ApiError`] envelope.
-fn not_found(message: &str) -> Response {
-    let error = ApiError {
-        code: "not_found".to_string(),
-        message: message.to_string(),
-        details: None,
-    };
-    (StatusCode::NOT_FOUND, Json(error)).into_response()
-}
+/// What a client may send{% if has_owner %}: the owner is never in it{% endif %}.
+#[derive(Deserialize)]
+pub struct {{ pascal_singular }}Params {
+{% for f in fields %}{% if not f.owner %}    pub {{ f.field_name }}: {{ f.rust_type }},
+{% endif %}{% endfor %}}
 
-#[debug_handler]
-async fn list(
-{% if auth %}    _auth: auth::JWT,
-{% endif %}    State(ctx): State<AppContext>,
-    Query(pagination): Query<query::PaginationQuery>,
-) -> Result<Json<Page<{{ pascal_singular }}Dto>>> {
-    let res = query::paginate(
-        &ctx.db,
-        Entity::find().order_by_asc(Column::Id),
-        None,
-        &pagination,
-    )
-    .await?;
-
-    Ok(Json(Page::from_query(res)))
-}
-
-#[debug_handler]
-async fn get_one(
-{% if auth %}    _auth: auth::JWT,
-{% endif %}    State(ctx): State<AppContext>,
-    Path(id): Path<i64>,
+pub async fn index(
+{% if has_owner %}    CurrentUser(user): CurrentUser<User>,
+{% endif %}    Query(pagination): Query<PaginationQuery>,
 ) -> Result<Response> {
-    let Some(model) = Entity::find_by_id(id).one(&ctx.db).await? else {
-        return Ok(not_found("{{ snake_singular }} not found"));
-    };
-    Ok(Json({{ pascal_singular }}Dto::from(model)).into_response())
+    let page = {{ list_query }}
+        .order({{ pascal_singular }}::id)
+        .paginate(pagination.page, pagination.page_size)
+        .await?;
+    format::json(Pager::from(page.map(|{{ item }}| {{ pascal_singular }}View::new(&{{ item }}))))
 }
 
-#[debug_handler]
-async fn create(
-{% if auth %}    _auth: auth::JWT,
-{% endif %}    State(ctx): State<AppContext>,
-    Json(params): Json<Create{{ pascal_singular }}>,
+pub async fn show(
+{% if has_owner %}    CurrentUser(user): CurrentUser<User>,
+{% endif %}    Record({{ item }}): Record<{{ pascal_singular }}>,
 ) -> Result<Response> {
-    let item = ActiveModel {
-        {% for f in fields -%}
-        {{ f.field_name }}: Set({{ f.set_expr }}),
-        {% endfor -%}
-        ..Default::default()
-    };
-    let item = item.insert(&ctx.db).await?;
-
-    Ok((StatusCode::CREATED, Json({{ pascal_singular }}Dto::from(item))).into_response())
+{% if has_owner %}    let {{ item }} = {{ item }}.owned_by(&user)?;
+{% endif %}    format::json({{ pascal_singular }}View::new(&{{ item }}))
 }
 
-#[debug_handler]
-async fn update(
-{% if auth %}    _auth: auth::JWT,
-{% endif %}    State(ctx): State<AppContext>,
-    Path(id): Path<i64>,
-    Json(params): Json<Update{{ pascal_singular }}>,
+pub async fn create(
+{% if has_owner %}    CurrentUser(user): CurrentUser<User>,
+{% endif %}    Json(params): Json<{{ pascal_singular }}Params>,
 ) -> Result<Response> {
-    let Some(model) = Entity::find_by_id(id).one(&ctx.db).await? else {
-        return Ok(not_found("{{ snake_singular }} not found"));
-    };
-
-    let mut item = model.into_active_model();
-    {% for f in fields -%}
-    item.{{ f.field_name }} = Set({{ f.set_expr }});
-    {% endfor -%}
-    let item = item.update(&ctx.db).await?;
-
-    Ok(Json({{ pascal_singular }}Dto::from(item)).into_response())
+    let {{ item }} = {{ pascal_singular }}::new()
+        {%- for f in fields %}
+        .set({{ pascal_singular }}::{{ f.field_name }}, {{ f.set_expr }})
+        {%- endfor %}
+        .create()
+        .await?;
+    let location = path(show, &{{ item }})?;
+    format::render()
+        .status(StatusCode::CREATED)
+        .header(header::LOCATION, location)
+        .json({{ pascal_singular }}View::new(&{{ item }}))
 }
 
-#[debug_handler]
-async fn remove(
-{% if auth %}    _auth: auth::JWT,
-{% endif %}    State(ctx): State<AppContext>,
-    Path(id): Path<i64>,
+pub async fn update(
+{% if has_owner %}    CurrentUser(user): CurrentUser<User>,
+{% endif %}    Record({{ item }}): Record<{{ pascal_singular }}>,
+    Json(params): Json<{{ pascal_singular }}Params>,
 ) -> Result<Response> {
-    let Some(model) = Entity::find_by_id(id).one(&ctx.db).await? else {
-        return Ok(not_found("{{ snake_singular }} not found"));
-    };
-
-    model.into_active_model().delete(&ctx.db).await?;
-
-    Ok(StatusCode::NO_CONTENT.into_response())
+    let {{ item }} = {{ item }}{% if has_owner %}
+        .owned_by(&user)?{% endif %}
+        .change()
+        {%- for f in fields %}
+        {%- if not f.owner %}
+        .set({{ pascal_singular }}::{{ f.field_name }}, {{ f.set_expr }})
+        {%- endif %}
+        {%- endfor %}
+        .update()
+        .await?;
+    format::json({{ pascal_singular }}View::new(&{{ item }}))
 }
 
-pub fn routes() -> Routes {
-    Routes::new()
-        .prefix("/api/{{ snake_plural }}")
-        .add("/", get(list))
-        .add("/", post(create))
-        .add("/{id}", get(get_one))
-        .add("/{id}", put(update))
-        .add("/{id}", delete(remove))
+pub async fn destroy(
+{% if has_owner %}    CurrentUser(user): CurrentUser<User>,
+{% endif %}    Record({{ item }}): Record<{{ pascal_singular }}>,
+) -> Result<Response> {
+    {{ item }}{% if has_owner %}.owned_by(&user)?{% endif %}.destroy().await?;
+    format::render().status(StatusCode::NO_CONTENT).empty()
 }

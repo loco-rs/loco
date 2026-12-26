@@ -1,0 +1,5 @@
+error[E0599]: no method named `text` found for mutable reference `&mut MorphBuilder` in the current scope
+ --> tests/ui/r2_morph_column_type.rs:7:11
+  |
+7 |         m.text();
+  |           ^^^^ method not found in `&mut MorphBuilder`

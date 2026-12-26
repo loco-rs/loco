@@ -1,0 +1,7 @@
+error[E0594]: cannot assign to data in dereference of `loco_orm_conformance::ar::assoc::i1::LoadedFace<(loco_orm::load::Seeded<loco_orm_conformance::ar::assoc::i1::face::human>, ())>`
+  --> tests/ui/associations__inverse_associations__test_child_instance_should_be_shared_with_newly_created_parent.rs:10:5
+   |
+10 |     parent.face().unwrap().description = None;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot assign
+   |
+   = help: trait `DerefMut` is required to modify through a dereference, but it is not implemented for `loco_orm_conformance::ar::assoc::i1::LoadedFace<(loco_orm::load::Seeded<loco_orm_conformance::ar::assoc::i1::face::human>, ())>`

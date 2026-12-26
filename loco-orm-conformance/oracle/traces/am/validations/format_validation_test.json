@@ -1,0 +1,1198 @@
+{
+  "file": "test/cases/validations/format_validation_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/validations/format_validation_test.rb::FormatValidationTest#test_validate_format",
+      "class": "FormatValidationTest",
+      "name": "test_validate_format",
+      "line": 13,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 17,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "is bad data",
+                  "full_message": "Title is bad data"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is bad data"
+          ],
+          "value": [
+            "is bad data"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 19,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 23,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 24,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Either :with or :without must be supplied (but not both)"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/format_validation_test.rb::FormatValidationTest#test_validate_format_numeric",
+      "class": "FormatValidationTest",
+      "name": "test_validate_format_numeric",
+      "line": 38,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "is bad data",
+                  "full_message": "Title is bad data"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is bad data"
+          ],
+          "value": [
+            "is bad data"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 48,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "is bad data",
+                  "full_message": "Title is bad data"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "is bad data",
+                  "full_message": "Title is bad data"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "is bad data",
+                  "full_message": "Title is bad data"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 57,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "is bad data",
+                  "full_message": "Title is bad data"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 61,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 62,
+          "occurrence": 0,
+          "kind": "assert_empty",
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/format_validation_test.rb::FormatValidationTest#test_validate_format_of_with_multiline_regexp_and_option",
+      "class": "FormatValidationTest",
+      "name": "test_validate_format_of_with_multiline_regexp_and_option",
+      "line": 76,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": [
+            {
+              "__class": "ActiveModel::Validations::FormatValidator"
+            }
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/format_validation_test.rb::FormatValidationTest#test_validate_format_of_with_multiline_regexp_should_raise_error",
+      "class": "FormatValidationTest",
+      "name": "test_validate_format_of_with_multiline_regexp_should_raise_error",
+      "line": 72,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 73,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "The provided regular expression is using multiline anchors (^ or $), which may present a security risk. Did you mean to use \\A and \\z, or forgot to add the :multiline => true option?"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/format_validation_test.rb::FormatValidationTest#test_validate_format_of_without_any_regexp_should_raise_error",
+      "class": "FormatValidationTest",
+      "name": "test_validate_format_of_without_any_regexp_should_raise_error",
+      "line": 95,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 96,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Either :with or :without must be supplied (but not both)"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/format_validation_test.rb::FormatValidationTest#test_validate_format_with_allow_blank",
+      "class": "FormatValidationTest",
+      "name": "test_validate_format_with_allow_blank",
+      "line": 29,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 31,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "is invalid",
+                  "full_message": "Title is invalid"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 33,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        },
+        {
+          "line": 34,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/format_validation_test.rb::FormatValidationTest#test_validate_format_with_formatted_message",
+      "class": "FormatValidationTest",
+      "name": "test_validate_format_with_formatted_message",
+      "line": 65,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 68,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "can't be Invalid title",
+                  "full_message": "Title can't be Invalid title"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 69,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "can't be Invalid title"
+          ],
+          "value": [
+            "can't be Invalid title"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/format_validation_test.rb::FormatValidationTest#test_validate_format_with_not_option",
+      "class": "FormatValidationTest",
+      "name": "test_validate_format_with_not_option",
+      "line": 82,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 88,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "should not contain foo"
+          ],
+          "value": [
+            "should not contain foo"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "should not contain foo",
+                  "full_message": "Title should not contain foo"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 92,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/format_validation_test.rb::FormatValidationTest#test_validates_format_of_for_ruby_class",
+      "class": "FormatValidationTest",
+      "name": "test_validates_format_of_for_ruby_class",
+      "line": 157,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 162,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Person",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "karma",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "is invalid",
+                  "full_message": "Karma is invalid"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 164,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "is invalid"
+          ],
+          "value": [
+            "is invalid"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 167,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Person",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/format_validation_test.rb::FormatValidationTest#test_validates_format_of_when_not_isnt_a_regexp_should_raise_error",
+      "class": "FormatValidationTest",
+      "name": "test_validates_format_of_when_not_isnt_a_regexp_should_raise_error",
+      "line": 107,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 108,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "A regular expression or a proc or lambda must be supplied as :without"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/format_validation_test.rb::FormatValidationTest#test_validates_format_of_when_with_isnt_a_regexp_should_raise_error",
+      "class": "FormatValidationTest",
+      "name": "test_validates_format_of_when_with_isnt_a_regexp_should_raise_error",
+      "line": 103,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 104,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "A regular expression or a proc or lambda must be supplied as :with"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/format_validation_test.rb::FormatValidationTest#test_validates_format_of_with_both_regexps_should_raise_error",
+      "class": "FormatValidationTest",
+      "name": "test_validates_format_of_with_both_regexps_should_raise_error",
+      "line": 99,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ArgumentError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ArgumentError",
+            "message": "Either :with or :without must be supplied (but not both)"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/format_validation_test.rb::FormatValidationTest#test_validates_format_of_with_lambda",
+      "class": "FormatValidationTest",
+      "name": "test_validates_format_of_with_lambda",
+      "line": 111,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 117,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "content",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "is invalid",
+                  "full_message": "Content is invalid"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 120,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/format_validation_test.rb::FormatValidationTest#test_validates_format_of_with_lambda_without_arguments",
+      "class": "FormatValidationTest",
+      "name": "test_validates_format_of_with_lambda_without_arguments",
+      "line": 123,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 128,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "is invalid",
+                  "full_message": "Title is invalid"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 131,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/format_validation_test.rb::FormatValidationTest#test_validates_format_of_without_lambda",
+      "class": "FormatValidationTest",
+      "name": "test_validates_format_of_without_lambda",
+      "line": 134,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 140,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "content",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "is invalid",
+                  "full_message": "Content is invalid"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 143,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/format_validation_test.rb::FormatValidationTest#test_validates_format_of_without_lambda_without_arguments",
+      "class": "FormatValidationTest",
+      "name": "test_validates_format_of_without_lambda_without_arguments",
+      "line": 146,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 151,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "invalid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": false,
+              "errors": [
+                {
+                  "attribute": "title",
+                  "type": {
+                    "__sym": "invalid"
+                  },
+                  "message": "is invalid",
+                  "full_message": "Title is invalid"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "line": 154,
+          "occurrence": 0,
+          "kind": "assert_predicate",
+          "expected": "valid?",
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "validations": [
+            {
+              "model": "Topic",
+              "valid": true,
+              "errors": []
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

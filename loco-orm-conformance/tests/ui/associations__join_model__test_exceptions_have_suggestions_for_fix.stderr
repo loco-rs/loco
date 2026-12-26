@@ -1,0 +1,29 @@
+error[E0425]: cannot find type `kateggorizatons` in this scope
+ --> tests/ui/associations__join_model__test_exceptions_have_suggestions_for_fix.rs:8:42
+  |
+6 | #[model(table_name = "authors")]
+  | -------------------------------- similarly named struct `categorizations` defined here
+7 | #[has_many(categorizations: Categorization)]
+8 | #[has_many(nothings: Category, through = kateggorizatons)]
+  |                                          ^^^^^^^^^^^^^^^
+  |
+help: a struct with a similar name exists
+  |
+8 - #[has_many(nothings: Category, through = kateggorizatons)]
+8 + #[has_many(nothings: Category, through = categorizations)]
+  |
+
+error[E0425]: cannot find value `kateggorizatons` in this scope
+ --> tests/ui/associations__join_model__test_exceptions_have_suggestions_for_fix.rs:8:42
+  |
+6 | #[model(table_name = "authors")]
+  | -------------------------------- similarly named unit struct `categorizations` defined here
+7 | #[has_many(categorizations: Categorization)]
+8 | #[has_many(nothings: Category, through = kateggorizatons)]
+  |                                          ^^^^^^^^^^^^^^^
+  |
+help: a unit struct with a similar name exists
+  |
+8 - #[has_many(nothings: Category, through = kateggorizatons)]
+8 + #[has_many(nothings: Category, through = categorizations)]
+  |

@@ -1,0 +1,15 @@
+error[E0061]: this method takes 3 arguments but 2 arguments were supplied
+  --> tests/ui/mig_migration__test_decimal_scale_without_precision_should_raise.rs:11:11
+   |
+11 |         t.decimal("scaleonly", 10);
+   |           ^^^^^^^----------------- argument #3 of type `u32` is missing
+   |
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/migrate/schema.rs
+   |
+   |     pub fn decimal(&mut self, name: &str, precision: u32, scale: u32) -> &mut ColumnBuilder {
+   |            ^^^^^^^
+help: provide the argument
+   |
+11 |         t.decimal("scaleonly", 10, /* u32 */);
+   |                                  +++++++++++

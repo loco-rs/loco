@@ -1,0 +1,5 @@
+error[E0599]: no method named `size` found for mutable reference `&mut ColumnBuilder` in the current scope
+  --> tests/ui/mig_migration__test_invalid_text_size_should_raise.rs:11:27
+   |
+11 |         t.text("bigtext").size(0xf_ffff_ffff_u64);
+   |                           ^^^^ method not found in `&mut ColumnBuilder`

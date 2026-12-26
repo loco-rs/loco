@@ -1,0 +1,19 @@
+  341.52M PROGRAM TOTALS
+   25.34M ???:walIndexAppend
+   23.02M ???:sqlite3VdbeExec
+   22.30M ./string/../sysdeps/x86_64/multiarch/memset-vec-unaligned-erms.S:__memset_avx2_unaligned_erms
+   18.81M ./malloc/./malloc/malloc.c:_int_malloc
+   13.34M ./malloc/./malloc/malloc.c:_int_free
+   11.60M ???:walChecksumBytes
+   11.02M ./malloc/./malloc/malloc.c:malloc
+    9.72M ./nptl/./nptl/pthread_mutex_lock.c:pthread_mutex_lock@@GLIBC_2.2.5
+    8.95M ???:<std::sys::sync::mutex::futex::Mutex>::lock_contended
+    7.02M ./nptl/./nptl/pthread_mutex_unlock.c:pthread_mutex_unlock@@GLIBC_2.2.5
+    6.81M ./string/../sysdeps/x86_64/multiarch/memmove-vec-unaligned-erms.S:__memcpy_avx_unaligned_erms
+    6.09M ./malloc/./malloc/malloc.c:free
+    4.58M ???:sqlite3VdbeMemGrow
+    4.21M ???:<loco_orm::write::Changes<loco_orm_eval_bench::Post, loco_orm::write::OneRow>>::update_in_with::<loco_orm::exec::Db, loco_orm::write::callbacks::N
+    3.90M ???:sqlite3Malloc.part.0
+    3.05M ???:<futures_util::future::try_future::try_flatten::TryFlatten<futures_util::future::try_future::MapOk<<sqlx_sqlite::connection::worker::ConnectionWor
+    3.01M ???:unixShmLock
+total 682.513904

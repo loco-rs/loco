@@ -40,6 +40,8 @@ export function Show() {
         <dd>{data.price}</dd>
         <dt>Published at</dt>
         <dd>{data.published_at ?? "—"}</dd>
+        <dt>User id</dt>
+        <dd>{data.user_id}</dd>
         <dt>Created at</dt>
         <dd>{data.created_at}</dd>
         <dt>Updated at</dt>

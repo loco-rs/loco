@@ -1,0 +1,11 @@
+    Checking chrono-tz v0.10.4
+   Compiling loco-orm-macros v0.1.0 (/home/user/loco/loco-orm-macros)
+    Checking sha1 v0.11.0
+    Checking loco-orm v0.1.0 (/home/user/loco/loco-orm)
+    Checking loco-orm-conformance-core v0.1.0 (/home/user/loco/loco-orm-conformance/crates/core)
+    Checking loco-orm-conformance-ar1 v0.1.0 (/home/user/loco/loco-orm-conformance/crates/ar1)
+    Checking loco-orm-conformance-ar2 v0.1.0 (/home/user/loco/loco-orm-conformance/crates/ar2)
+    Checking loco-orm-conformance-ar3 v0.1.0 (/home/user/loco/loco-orm-conformance/crates/ar3)
+error: could not compile `loco-orm-conformance-ar3` (lib) due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `loco-orm-conformance-ar3` (lib test) due to 1 previous error

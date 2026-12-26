@@ -1,0 +1,29 @@
+warning: unused imports: `Base` and `Scope`
+ --> tests/ui/base__test_cannot_call_connects_to_on_non_abstract_or_non_activerecord_base_classes.rs:4:16
+  |
+4 | use loco_orm::{Base, Registry, Scope, ShardKey};
+  |                ^^^^            ^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+error[E0308]: mismatched types
+  --> tests/ui/base__test_cannot_call_connects_to_on_non_abstract_or_non_activerecord_base_classes.rs:12:37
+   |
+12 |     let _ = Registry::new().connect(bird, ShardKey::DEFAULT, todo!());
+   |                             ------- ^^^^ expected `Base`, found `Bird`
+   |                             |
+   |                             arguments to this method are incorrect
+   |
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/exec/routing.rs
+   |
+   |     pub fn connect(mut self, base: Base, shard: ShardKey, db: Db) -> Self {
+   |            ^^^^^^^
+
+warning: unreachable call
+  --> tests/ui/base__test_cannot_call_connects_to_on_non_abstract_or_non_activerecord_base_classes.rs:12:29
+   |
+12 |     let _ = Registry::new().connect(bird, ShardKey::DEFAULT, todo!());
+   |                             ^^^^^^^ unreachable call         ------- any code following this expression is unreachable
+   |
+   = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default

@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/exec/instrument.rs b/loco-orm/src/exec/instrument.rs
+index bb802952a..77549c013 100644
+--- a/loco-orm/src/exec/instrument.rs
++++ b/loco-orm/src/exec/instrument.rs
+@@ -990,7 +990,7 @@ impl TxEvents {
+     /// A block ended. `frame` is its id (`0` for the real transaction).
+     pub fn close(&self, frame: u64, outcome: TransactionOutcome) {
+         self.with(|f, out| {
+-            let Some(at) = f.stack.iter().position(|x| x.id == frame) else {
++            let Some(at) = f.stack.iter().position(|x| x.id != frame) else {
+                 return;
+             };
+             // Anything still open above it is abandoned.

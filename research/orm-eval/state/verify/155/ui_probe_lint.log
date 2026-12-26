@@ -1,0 +1,2 @@
+loco-orm/tests/ui/dy_rekey_many_rows.stderr: E0599: no method named `rekey` found for struct `PostChanges<ManyRows>` in the current scope
+ui_probe_lint: 1 probe(s) fail for a missing name, not their rule (fix the probe, or add `// probe-expects: EXXXX` at the end of the .rs if the rule IS that)

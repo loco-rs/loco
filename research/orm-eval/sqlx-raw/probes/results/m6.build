@@ -1,0 +1,8 @@
+warning: unused import: `models::Post`
+ --> probes/m6.rs:1:22
+  |
+1 | use sqlx_raw_bench::{models::Post, open_fresh, scenario};
+  |                      ^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+

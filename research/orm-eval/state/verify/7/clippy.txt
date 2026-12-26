@@ -1,0 +1,14 @@
+   Compiling loco-orm-macros v0.1.0 (/home/user/loco/loco-orm-macros)
+    Checking loco-orm v0.1.0 (/home/user/loco/loco-orm)
+error: used `cloned` where `copied` could be used instead
+   --> loco-orm/tests/regress_g1.rs:494:43
+    |
+494 |     let some = Item::find_many(ids.iter().cloned().take(2), db).await?;
+    |                                           ^^^^^^ help: try: `copied`
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.98.0/index.html#cloned_instead_of_copied
+    = note: `-D clippy::cloned-instead-of-copied` implied by `-D warnings`
+    = help: to override `-D warnings` add `#[allow(clippy::cloned_instead_of_copied)]`
+
+error: could not compile `loco-orm` (test "regress_g1") due to 1 previous error
+  SKIP (crate not built: phase 1)

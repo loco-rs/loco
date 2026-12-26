@@ -1,0 +1,9 @@
+sea_pg conc=8 index rep=1 rps=1434 p50=5.37ms p99=10.27ms ok={'200': 11468} success=1.000
+sea_pg conc=8 index rep=2 rps=1676 p50=4.55ms p99=9.02ms ok={'200': 13409} success=1.000
+sea_pg conc=8 index rep=3 rps=1678 p50=4.59ms p99=8.97ms ok={'200': 13419} success=1.000
+sea_pg conc=8 show rep=1 rps=2219 p50=3.46ms p99=6.88ms ok={'200': 17749} success=1.000
+sea_pg conc=8 show rep=2 rps=2135 p50=3.55ms p99=8.05ms ok={'200': 17083} success=1.000
+sea_pg conc=8 show rep=3 rps=2280 p50=3.33ms p99=7.19ms ok={'200': 18236} success=1.000
+sea_pg conc=8 create rep=1 rps=1488 p50=5.40ms p99=11.06ms ok={'201': 10833, '422': 1065} success=1.000
+sea_pg conc=8 create rep=2 rps=1433 p50=5.47ms p99=12.63ms ok={'201': 10402, '422': 1059, '500': 1} success=1.000
+sea_pg conc=8 create rep=3 rps=1466 p50=5.54ms p99=10.53ms ok={'201': 10675, '422': 1049} success=1.000

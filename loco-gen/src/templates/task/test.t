@@ -9,19 +9,13 @@ injections:
   content: "pub mod {{ file_name }};"
 ---
 use {{pkg_name}}::app::App;
-use loco_rs::{task, testing::prelude::*};
 
-use loco_rs::boot::run_task;
-use serial_test::serial;
+use loco_rs::testing::prelude::*;
 
 #[tokio::test]
-#[serial]
-async fn test_can_run_{{name | snake_case}}() {
-    let boot = boot_test::<App>().await.unwrap();
+async fn test_can_run_{{name | snake_case}}() -> Result<()> {
+    let app = boot_test::<App>().await?;
 
-    assert!(
-        run_task::<App>(&boot.app_context, Some(&"{{name}}".to_string()), &task::Vars::default())
-            .await
-            .is_ok()
-    );
+    app.run_task("{{name}}", &[]).await?;
+    Ok(())
 }

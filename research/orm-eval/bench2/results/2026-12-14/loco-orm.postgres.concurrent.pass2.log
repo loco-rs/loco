@@ -1,0 +1,3 @@
+  tasks=1: 93218 ops in 5.00s = 18640 ops/s
+  tasks=8: 356910 ops in 5.00s = 71366 ops/s
+  tasks=32: 645945 ops in 5.00s = 129153 ops/s

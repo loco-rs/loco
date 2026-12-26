@@ -1,0 +1,3 @@
+test associations::a::associations__a__test_p1 ... ok
+test associations::a::associations__a__test_p2 ... FAILED
+test oracle::self_check ... ok

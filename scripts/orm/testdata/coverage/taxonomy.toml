@@ -1,0 +1,13 @@
+version = 3
+[axis.F]
+values = ["find", { id = "upsert" }]
+[axis.D]
+values = ["sqlite", "postgres"]
+[axis.S]
+values = ["one", "empty"]
+[axis.C]
+values = ["c1"]
+[axis.E]
+values = ["none"]
+[axis.A]
+values = ["saas"]

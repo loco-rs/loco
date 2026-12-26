@@ -15,7 +15,7 @@ loco-rs = { version = "*", features = ["testing"] }
 insta = { version = "*", features = ["redactions"] }
 ```
 
-Loco does **not** re-export `insta` — it's a regular dev-dependency of your app. What Loco provides is the *filter tables* (`src/testing/redaction.rs`) you feed into insta's `filters` setting.
+Loco does **not** re-export `insta` — it's a regular dev-dependency of your app. What Loco provides is the *filter tables* (`facade/testing/redaction.rs`) you feed into insta's `filters` setting.
 
 ## 2. Snapshot a value with `assert_debug_snapshot!`
 
@@ -23,23 +23,23 @@ Loco does **not** re-export `insta` — it's a regular dev-dependency of your ap
 use insta::assert_debug_snapshot;
 use loco_rs::testing::prelude::*;
 
-let boot = boot_test::<App>().await.unwrap();
-let user = users::Model::find_by_email(&boot.app_context.db, "user1@example.com").await;
+let app = boot_test::<App>().await?;
+let user = app.fixture::<User>("ann").await?;
 
 assert_debug_snapshot!(user);
 ```
 
-The first run writes a `.snap` file under a `snapshots/` folder next to your test; review and accept it with `cargo insta review` (or by hand), then future runs diff against it.
+The first run fails and writes a `.snap.new` file under a `snapshots/` folder next to your test. Accept it with `cargo insta review` (or rename it to `.snap`); later runs compare with it.
 
 ## 3. Redact dynamic fields before snapshotting
 
-A freshly created user has a random UUID `pid`, an incrementing `id`, a bcrypt `password` hash, and `created_at`/`updated_at` timestamps — all of which change every run and would break the snapshot. Wrap the assertion in `insta::with_settings!` with one of Loco's cleanup filter sets:
+A freshly created user has an incrementing `id`, a `password_digest` with a new salt each time, and `created_at`/`updated_at` timestamps — all of which change every run and would break the snapshot. Wrap the assertion in `insta::with_settings!` with one of Loco's cleanup filter sets:
 
 ```rust
 use insta::{assert_debug_snapshot, with_settings};
 use loco_rs::testing::prelude::*;
 
-let res = Model::create_with_password(&boot.app_context.db, &params).await;
+let res = User::register("new@example.com", "securepassword").await;
 
 with_settings!({
     filters => cleanup_user_model()
@@ -50,18 +50,18 @@ with_settings!({
 
 | Filter fn | What it redacts | Placeholder |
 |---|---|---|
-| `cleanup_user_model()` | UUIDs/PIDs, bcrypt `password: "..."` hashes, JWT-shaped tokens, ISO-8601 timestamps (with and without timezone), `id: <number>` | `PID`, `"PASSWORD"`, `TOKEN`, `DATE`, `id: ID` |
+| `cleanup_user_model()` | UUIDs/PIDs, the value of a `password` or `password_digest` field, whatever it holds, JWT-shaped tokens, ISO-8601 timestamps (with and without timezone), `id: <number>` | `PID`, `"PASSWORD"`, `TOKEN`, `DATE`, `id: ID` |
 | `cleanup_email()` | Mailer message identifiers, RFC-2822 dates, UUID-shaped random ids | `IDENTIFIER`, `DATE`, `RANDOM_ID` |
 
 Both combine a base table with the shared date filter (`get_cleanup_date()`); `cleanup_user_model()` additionally folds in `get_cleanup_model()` (the `id: N` → `id: ID` rule). If you need a custom combination, the individual tables (`get_cleanup_user_model()`, `get_cleanup_date()`, `get_cleanup_model()`, `get_cleanup_mail()`) are public too — build your own `Vec<(&str, &str)>` filter list from them.
 
-Use `cleanup_email()` the same way when snapshotting mailer deliveries (`ctx.mailer.unwrap().deliveries()`):
+Use `cleanup_email()` the same way when snapshotting mailer deliveries (`ctx.mailer.deliveries()`):
 
 ```rust
 with_settings!({
     filters => cleanup_email()
 }, {
-    assert_debug_snapshot!(ctx.mailer.unwrap().deliveries());
+    assert_debug_snapshot!(ctx.mailer.deliveries());
 });
 ```
 
@@ -80,8 +80,7 @@ macro_rules! configure_insta {
 }
 
 #[tokio::test]
-#[serial]
-async fn can_find_by_pid() {
+async fn can_find_by_email() {
     configure_insta!();
     // ...
 }
@@ -91,7 +90,7 @@ async fn can_find_by_pid() {
 
 ## HTML assertions with `select()`
 
-For server-rendered (HTML/HTMX) views, don't snapshot or string-match raw markup — parse it with Loco's `scraper`-backed selector helpers (`src/testing/selector.rs`) instead. All of them panic with a descriptive message on failure, so they read like normal assertions:
+For server-rendered (HTML/HTMX) views, don't snapshot or string-match raw markup — parse it with Loco's `scraper`-backed selector helpers (`facade/testing/selector.rs`) instead. All of them panic with a descriptive message on failure, so they read like normal assertions. They need the `testing-html` feature: in `[dev-dependencies]`, give `loco-rs` `features = ["testing-html"]` in place of `["testing"]`:
 
 ```rust
 use loco_rs::testing::prelude::*;

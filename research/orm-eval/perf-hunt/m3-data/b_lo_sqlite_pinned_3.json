@@ -1,0 +1,15 @@
+{
+  "orm": "loco-orm (this repo, typed API: find / query().order_by().limit().all() / new().create() / change().update() / with(User::posts))",
+  "backend": "sqlite",
+  "unit": "us/op (median of 5 runs)",
+  "b1_find_by_pk": 6.4645039,
+  "b2_list_100": 57.589217,
+  "b3_insert": 30.354888400000004,
+  "b4_update_one_column": 18.655994800000002,
+  "b5_eager_100_users_posts": 791.94348,
+  "b3_insert_hooked": 31.155523600000002,
+  "b4_update_hooked": 20.2014056,
+  "b3_insert_hooked_tx": 39.585383400000005,
+  "b4_update_hooked_tx": 29.214823600000003,
+  "notes": "b4: post loaded once, each op = one UPDATE of `votes` via change().votes(..).update(); b5 = with(User::posts), 2 statements"
+}

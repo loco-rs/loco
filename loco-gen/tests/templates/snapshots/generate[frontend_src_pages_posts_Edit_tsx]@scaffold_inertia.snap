@@ -1,0 +1,20 @@
+---
+source: loco-gen/tests/templates/scaffold.rs
+expression: read(file)
+---
+import { Head, Link } from '@inertiajs/react'
+import type { PostView } from '../../bindings/PostView'
+import Form from './Form'
+
+export default function Edit({ item }: { item: PostView }) {
+  return (
+    <main>
+      <Head title="Edit Post" />
+      <h1>Edit Post</h1>
+      <Form item={item} />
+      <p>
+        <Link href={`/posts/${item.id}`}>Back</Link>
+      </p>
+    </main>
+  )
+}

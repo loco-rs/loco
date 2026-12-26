@@ -433,7 +433,7 @@ async fn email_goes_through_the_app_mailer() {
         ..Notifications::default()
     }))
     .await;
-    ctx.mailer = Some(crate::mailer::EmailSender::stub());
+    ctx.mailer = crate::mailer::EmailSender::stub();
 
     let report = QueuePaused::to(vec![
         Channel::email(),
@@ -443,7 +443,7 @@ async fn email_goes_through_the_app_mailer() {
     .await;
 
     assert_eq!(report.accepted, 2);
-    let deliveries = ctx.mailer.as_ref().unwrap().deliveries();
+    let deliveries = ctx.mailer.deliveries();
     assert_eq!(deliveries.count, 2);
     let configured = &deliveries.messages[0];
     assert!(configured.contains("To: ops@example.com"), "{configured}");
@@ -464,7 +464,7 @@ async fn email_goes_through_the_app_mailer() {
 async fn email_without_a_mailer_fails_that_channel_only() {
     let (base, log) = mock_server(StatusCode::OK).await;
     let ctx = context(None).await;
-    assert!(ctx.mailer.is_none());
+    assert!(!ctx.mailer.is_configured());
 
     let report = QueuePaused::to(vec![
         Channel::email_to("ops@example.com"),
@@ -542,19 +542,20 @@ async fn deliver_now_returns_failures_without_leaking_the_url() {
 async fn non_2xx_slack_answer_is_an_error_so_the_queue_retries() {
     let (base, _log) = mock_server(StatusCode::TOO_MANY_REQUESTS).await;
     let ctx = context(None).await;
-    let worker = NotificationWorker::build(&ctx);
 
-    let err = worker
-        .perform(Delivery {
+    let err = NotificationWorker::perform(
+        &ctx,
+        Json(Delivery {
             id: "d1".to_string(),
             event: "queue_paused".to_string(),
             target: Target::Slack {
                 webhook_url: Some(format!("{base}/s")),
                 payload: json!({"text": "hi"}),
             },
-        })
-        .await
-        .expect_err("429 must fail the job");
+        }),
+    )
+    .await
+    .expect_err("429 must fail the job");
     assert!(err.to_string().contains("429"), "{err}");
 }
 
@@ -562,19 +563,20 @@ async fn non_2xx_slack_answer_is_an_error_so_the_queue_retries() {
 async fn permanent_4xx_answer_is_dropped_not_retried() {
     let (base, log) = mock_server(StatusCode::NOT_FOUND).await;
     let ctx = context(None).await;
-    let worker = NotificationWorker::build(&ctx);
 
-    worker
-        .perform(Delivery {
+    NotificationWorker::perform(
+        &ctx,
+        Json(Delivery {
             id: "d1".to_string(),
             event: "queue_paused".to_string(),
             target: Target::Slack {
                 webhook_url: Some(format!("{base}/gone")),
                 payload: json!({"text": "hi"}),
             },
-        })
-        .await
-        .expect("404 will never succeed, so the job completes");
+        }),
+    )
+    .await
+    .expect("404 will never succeed, so the job completes");
     assert_eq!(requests(&log).len(), 1);
 }
 
@@ -635,12 +637,12 @@ fn debug_output_hides_secrets() {
 async fn http_client_is_shared_per_context() {
     let ctx = context(None).await;
     assert!(ctx.shared_store.get::<HttpClient>().is_none());
-    let _ = NotificationWorker::build(&ctx);
-    let _ = NotificationWorker::build(&ctx);
+    let _ = http_client(&ctx);
+    let _ = http_client(&ctx);
     assert!(ctx.shared_store.get::<HttpClient>().is_some());
 }
 
-#[cfg(all(feature = "worker", feature = "db-sqlite"))]
+#[cfg(feature = "sqlite")]
 #[tokio::test]
 async fn deliveries_go_through_a_real_queue_as_one_job_per_channel() {
     use crate::bgworker::{sqlt, JobStatus};
@@ -649,23 +651,27 @@ async fn deliveries_go_through_a_real_queue_as_one_job_per_channel() {
         .drop(true)
         .create()
         .expect("temp dir");
-    let queue = sqlt::create_provider(&crate::config::SqliteQueueConfig {
-        uri: format!(
-            "sqlite://{}?mode=rwc",
-            tree.root.join("queue.sqlite").display()
-        ),
-        dangerously_flush: false,
-        enable_logging: false,
-        max_connections: 1,
-        min_connections: 1,
-        connect_timeout: 500,
-        idle_timeout: 500,
-        poll_interval_sec: 1,
-        num_workers: 1,
-        reaper: None,
-        retention: None,
-        pragmas: BTreeMap::new(),
-    })
+    let queue = sqlt::create_provider(
+        &crate::config::SqliteQueueConfig {
+            uri: format!(
+                "sqlite://{}?mode=rwc",
+                tree.root.join("queue.sqlite").display()
+            ),
+            dangerously_flush: false,
+            enable_logging: false,
+            max_connections: 1,
+            min_connections: 1,
+            connect_timeout: 500,
+            idle_timeout: 500,
+            poll_interval_sec: 1,
+            num_workers: 1,
+            reaper: None,
+            process: crate::config::WorkerProcessConfig::default(),
+            retention: None,
+            pragmas: BTreeMap::new(),
+        },
+        std::time::Duration::from_secs(5),
+    )
     .await
     .expect("sqlite queue");
     queue.setup().await.expect("queue setup");
@@ -705,7 +711,7 @@ async fn deliveries_go_through_a_real_queue_as_one_job_per_channel() {
         let stored = job.data.to_string();
         assert!(!stored.contains("KEYED-SECRET"), "{stored}");
         assert!(!stored.contains("KEYED-SIGNING"), "{stored}");
-        let delivery: Delivery = serde_json::from_value(job.data).expect("job is a Delivery");
+        let delivery: Delivery = serde_json::from_value(job.args()).expect("job is a Delivery");
         assert_eq!(delivery.event, "queue_paused");
     }
 }
@@ -808,7 +814,7 @@ async fn recorded_email_has_resolved_recipients_and_needs_no_mailer() {
         ..Notifications::default()
     }))
     .await;
-    ctx.mailer = None;
+    ctx.mailer = crate::mailer::EmailSender::unconfigured();
 
     let report = QueuePaused::to(vec![Channel::email()])
         .deliver_now(&ctx)
@@ -936,8 +942,7 @@ async fn keyed_channels_queue_only_the_key_and_resolve_when_the_job_runs() {
     // Rotated after enqueue, before the job runs: the job uses the new URL.
     book.set("acme", Destination::new(format!("{base}/rotated")));
     let delivery: Delivery = serde_json::from_str(&stored).unwrap();
-    NotificationWorker::build(&ctx)
-        .perform(delivery)
+    NotificationWorker::perform(&ctx, Json(delivery))
         .await
         .expect("sent");
 
@@ -970,17 +975,14 @@ async fn keyed_destinations_looked_up_at_run_time_are_still_guarded() {
         Channel::webhook_for("ip"),
         Channel::webhook_for("name"),
     ] {
-        let worker = NotificationWorker::build(&ctx);
         // Recorded as a refusal, not as a delivery.
         assert_eq!(
-            worker
-                .send(keyed_delivery(&ctx, channel.clone()))
+            NotificationWorker::send(&ctx, keyed_delivery(&ctx, channel.clone()))
                 .await
                 .unwrap(),
             Outcome::Refused
         );
-        worker
-            .perform(keyed_delivery(&ctx, channel))
+        NotificationWorker::perform(&ctx, Json(keyed_delivery(&ctx, channel)))
             .await
             .expect("a refusal is dropped, not retried");
     }
@@ -1011,8 +1013,7 @@ async fn keyed_webhook_is_signed_with_the_resolved_secret_and_channel_headers_wi
         assert!(!stored.contains(secret), "{secret} queued: {stored}");
     }
 
-    NotificationWorker::build(&ctx)
-        .perform(delivery)
+    NotificationWorker::perform(&ctx, Json(delivery))
         .await
         .expect("sent");
     let req = &requests(&log)[0];
@@ -1058,25 +1059,25 @@ async fn a_destination_gone_by_run_time_is_dropped_and_a_lookup_failure_retries(
     book.set("acme", Destination::new(format!("{base}/s")));
     book.set("blank", Destination::new("  "));
     set_destinations(&ctx, book.clone());
-    let worker = NotificationWorker::build(&ctx);
 
     let delivery = keyed_delivery(&ctx, Channel::slack_for("acme"));
     book.remove("acme");
-    worker
-        .perform(delivery)
+    NotificationWorker::perform(&ctx, Json(delivery))
         .await
         .expect("a deleted destination completes the job");
 
-    worker
-        .perform(keyed_delivery(&ctx, Channel::webhook_for("blank")))
-        .await
-        .expect("an empty URL counts as gone");
+    NotificationWorker::perform(
+        &ctx,
+        Json(keyed_delivery(&ctx, Channel::webhook_for("blank"))),
+    )
+    .await
+    .expect("an empty URL counts as gone");
     assert!(requests(&log).is_empty());
 
-    let err = worker
-        .perform(keyed_delivery(&ctx, Channel::slack_for("down")))
-        .await
-        .expect_err("a failing lookup fails the job so the queue retries");
+    let err =
+        NotificationWorker::perform(&ctx, Json(keyed_delivery(&ctx, Channel::slack_for("down"))))
+            .await
+            .expect_err("a failing lookup fails the job so the queue retries");
     assert!(err.to_string().contains("database unavailable"), "{err}");
 }
 

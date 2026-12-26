@@ -32,6 +32,55 @@ pub struct Mailer {
 
     #[serde(default)]
     pub stub: bool,
+
+    /// Values every mail starts from, under what a mailer's `defaults()` and
+    /// the call set.
+    #[serde(default)]
+    pub defaults: MailerDefaults,
+}
+
+/// `mailer.defaults`: what every mail starts from (Rails'
+/// `config.action_mailer.default_options`). A mailer's own `defaults()` and
+/// the call building the mail are applied on top.
+///
+/// ```yaml
+/// mailer:
+///   defaults:
+///     from: Blog <notify@blog.example>
+///     reply_to: support@blog.example
+///     layout: mailer      # or `false` for none
+/// ```
+#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq, Eq)]
+pub struct MailerDefaults {
+    /// The sender.
+    #[serde(default)]
+    pub from: Option<String>,
+    /// The `Reply-To` address.
+    #[serde(default)]
+    pub reply_to: Option<String>,
+    /// `Cc` recipients.
+    #[serde(default)]
+    pub cc: Vec<String>,
+    /// `Bcc` recipients.
+    #[serde(default)]
+    pub bcc: Vec<String>,
+    /// Headers added to every mail.
+    #[serde(default)]
+    pub headers: std::collections::BTreeMap<String, String>,
+    /// The layout (`layouts/<name>.html.tera` and `.text.tera`), or `false`
+    /// for none. Without it, `mailer`.
+    #[serde(default)]
+    pub layout: Option<MailerLayout>,
+}
+
+/// The `layout` of [`MailerDefaults`]: a name, or `false` for no layout.
+#[derive(Debug, Clone, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(untagged)]
+pub enum MailerLayout {
+    /// `false` turns the layout off; `true` is the default layout.
+    Enabled(bool),
+    /// A layout by name.
+    Named(String),
 }
 
 /// TLS mode for the SMTP connection.

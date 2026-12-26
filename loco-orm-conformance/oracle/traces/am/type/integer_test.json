@@ -1,0 +1,1143 @@
+{
+  "file": "test/cases/type/integer_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/type/integer_test.rb::ActiveModel::Type::IntegerTest#test_Marshal_round-trip_preserves_behaviour",
+      "class": "ActiveModel::Type::IntegerTest",
+      "name": "test_Marshal_round-trip_preserves_behaviour",
+      "line": 182,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 186,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 42,
+          "value": 42,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 187,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": -1,
+          "value": -1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 188,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 190,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveModel::RangeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveModel::RangeError",
+            "message": "2147483648 is out of range for ActiveModel::Type::Integer with limit 4 bytes"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/integer_test.rb::ActiveModel::Type::IntegerTest#test_casting_booleans_for_database",
+      "class": "ActiveModel::Type::IntegerTest",
+      "name": "test_casting_booleans_for_database",
+      "line": 41,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 43,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/integer_test.rb::ActiveModel::Type::IntegerTest#test_casting_duration",
+      "class": "ActiveModel::Type::IntegerTest",
+      "name": "test_casting_duration",
+      "line": 47,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1800,
+          "value": 1800,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 7200,
+          "value": 7200,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/integer_test.rb::ActiveModel::Type::IntegerTest#test_casting_empty_string",
+      "class": "ActiveModel::Type::IntegerTest",
+      "name": "test_casting_empty_string",
+      "line": 61,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 63,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 65,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/integer_test.rb::ActiveModel::Type::IntegerTest#test_casting_nan_and_infinity",
+      "class": "ActiveModel::Type::IntegerTest",
+      "name": "test_casting_nan_and_infinity",
+      "line": 35,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 38,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/integer_test.rb::ActiveModel::Type::IntegerTest#test_casting_objects_without_to_i",
+      "class": "ActiveModel::Type::IntegerTest",
+      "name": "test_casting_objects_without_to_i",
+      "line": 30,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/integer_test.rb::ActiveModel::Type::IntegerTest#test_casting_string_for_database",
+      "class": "ActiveModel::Type::IntegerTest",
+      "name": "test_casting_string_for_database",
+      "line": 53,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 56,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 57,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 58,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": -5,
+          "value": -5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/integer_test.rb::ActiveModel::Type::IntegerTest#test_changed?",
+      "class": "ActiveModel::Type::IntegerTest",
+      "name": "test_changed?",
+      "line": 68,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 71,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 72,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true
+        },
+        {
+          "line": 73,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 75,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 76,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 77,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 78,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 80,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/integer_test.rb::ActiveModel::Type::IntegerTest#test_columns_with_a_larger_limit_have_larger_ranges",
+      "class": "ActiveModel::Type::IntegerTest",
+      "name": "test_columns_with_a_larger_limit_have_larger_ranges",
+      "line": 122,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 125,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 9223372036854775807,
+          "value": 9223372036854775807,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 126,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": -9223372036854775808,
+          "value": -9223372036854775808,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 127,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveModel::RangeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveModel::RangeError",
+            "message": "-9999999999999999999999999999999 is out of range for ActiveModel::Type::Integer with limit 8 bytes"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 130,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveModel::RangeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveModel::RangeError",
+            "message": "9999999999999999999999999999999 is out of range for ActiveModel::Type::Integer with limit 8 bytes"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/integer_test.rb::ActiveModel::Type::IntegerTest#test_deserialising_type_without_@max/@min",
+      "class": "ActiveModel::Type::IntegerTest",
+      "name": "test_deserialising_type_without_@max/@min",
+      "line": 147,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 159,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 42,
+          "value": 42,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 160,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": -1,
+          "value": -1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 161,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 163,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveModel::RangeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveModel::RangeError",
+            "message": "2147483648 is out of range for ActiveModel::Type::Integer with limit 4 bytes"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/integer_test.rb::ActiveModel::Type::IntegerTest#test_int_max_value_is_in_range",
+      "class": "ActiveModel::Type::IntegerTest",
+      "name": "test_int_max_value_is_in_range",
+      "line": 114,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 115,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 2147483647,
+          "value": 2147483647,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/integer_test.rb::ActiveModel::Type::IntegerTest#test_int_min_value_is_in_range",
+      "class": "ActiveModel::Type::IntegerTest",
+      "name": "test_int_min_value_is_in_range",
+      "line": 118,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 119,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": -2147483648,
+          "value": -2147483648,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/integer_test.rb::ActiveModel::Type::IntegerTest#test_long_strings_are_truncated_before_being_cast",
+      "class": "ActiveModel::Type::IntegerTest",
+      "name": "test_long_strings_are_truncated_before_being_cast",
+      "line": 168,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 171,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1111111111111111,
+          "value": 1111111111111111,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/integer_test.rb::ActiveModel::Type::IntegerTest#test_normal_numbers_are_in_range",
+      "class": "ActiveModel::Type::IntegerTest",
+      "name": "test_normal_numbers_are_in_range",
+      "line": 107,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 109,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 110,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": -1,
+          "value": -1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 111,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/integer_test.rb::ActiveModel::Type::IntegerTest#test_random_objects_cast_to_nil",
+      "class": "ActiveModel::Type::IntegerTest",
+      "name": "test_random_objects_cast_to_nil",
+      "line": 23,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 25,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 26,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/integer_test.rb::ActiveModel::Type::IntegerTest#test_serialize_cast_value_enforces_range",
+      "class": "ActiveModel::Type::IntegerTest",
+      "name": "test_serialize_cast_value_enforces_range",
+      "line": 135,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 138,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveModel::RangeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveModel::RangeError",
+            "message": "-2147483649 is out of range for ActiveModel::Type::Integer with limit 4 bytes"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 142,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveModel::RangeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveModel::RangeError",
+            "message": "2147483648 is out of range for ActiveModel::Type::Integer with limit 4 bytes"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/integer_test.rb::ActiveModel::Type::IntegerTest#test_simple_values",
+      "class": "ActiveModel::Type::IntegerTest",
+      "name": "test_simple_values",
+      "line": 9,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 11,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 12,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 13,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 15,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 16,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 17,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 19,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 20,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/integer_test.rb::ActiveModel::Type::IntegerTest#test_strings_within_the_byte_cap_are_cast_normally",
+      "class": "ActiveModel::Type::IntegerTest",
+      "name": "test_strings_within_the_byte_cap_are_cast_normally",
+      "line": 174,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 177,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1234567890123456,
+          "value": 1234567890123456,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 179,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 42,
+          "value": 42,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/integer_test.rb::ActiveModel::Type::IntegerTest#test_values_above_int_max_value_are_out_of_range",
+      "class": "ActiveModel::Type::IntegerTest",
+      "name": "test_values_above_int_max_value_are_out_of_range",
+      "line": 89,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 90,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveModel::RangeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveModel::RangeError",
+            "message": "2147483648 is out of range for ActiveModel::Type::Integer with limit 4 bytes"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/integer_test.rb::ActiveModel::Type::IntegerTest#test_values_below_int_min_value_are_out_of_range",
+      "class": "ActiveModel::Type::IntegerTest",
+      "name": "test_values_below_int_min_value_are_out_of_range",
+      "line": 83,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 84,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveModel::RangeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveModel::RangeError",
+            "message": "-2147483649 is out of range for ActiveModel::Type::Integer with limit 4 bytes"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/integer_test.rb::ActiveModel::Type::IntegerTest#test_very_large_numbers_are_out_of_range",
+      "class": "ActiveModel::Type::IntegerTest",
+      "name": "test_very_large_numbers_are_out_of_range",
+      "line": 101,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 102,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveModel::RangeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveModel::RangeError",
+            "message": "9999999999999999999999999999999 is out of range for ActiveModel::Type::Integer with limit 4 bytes"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/integer_test.rb::ActiveModel::Type::IntegerTest#test_very_small_numbers_are_out_of_range",
+      "class": "ActiveModel::Type::IntegerTest",
+      "name": "test_very_small_numbers_are_out_of_range",
+      "line": 95,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 96,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveModel::RangeError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveModel::RangeError",
+            "message": "-9999999999999999999999999999999 is out of range for ActiveModel::Type::Integer with limit 4 bytes"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

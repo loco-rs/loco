@@ -1,0 +1,1 @@
+{"b1_find_by_pk":62.30520969999999,"b2_list_100":171.93547700000002,"b3_insert":133.0472484,"b4_update_one_column":128.4861564,"b5_eager_100_users_posts":1204.36758,"mode":"single connection, no pool per op"}

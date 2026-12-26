@@ -1,0 +1,173 @@
+{
+  "file": "test/cases/type/binary_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/type/binary_test.rb::ActiveModel::Type::BinaryTest#test_serialize_binary_strings",
+      "class": "ActiveModel::Type::BinaryTest",
+      "name": "test_serialize_binary_strings",
+      "line": 21,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 23,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__binary": "xpLDqWU="
+          },
+          "value": {
+            "__object": "ActiveModel::Type::Binary::Data",
+            "ivars": {
+              "@value": {
+                "__binary": "xpLDqWU="
+              }
+            }
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 24,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "ƒée",
+          "value": {
+            "__object": "ActiveModel::Type::Binary::Data",
+            "ivars": {
+              "@value": {
+                "__binary": "xpLDqWU="
+              }
+            }
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/type/binary_test.rb::ActiveModel::Type::BinaryTest#test_type_cast_binary",
+      "class": "ActiveModel::Type::BinaryTest",
+      "name": "test_type_cast_binary",
+      "line": 8,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 11,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 12,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 14,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "1",
+          "value": "1",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 15,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__opaque": "Encoding"
+          },
+          "value": {
+            "__opaque": "Encoding"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "opaque": true
+        },
+        {
+          "line": 17,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__binary": "xpLDqWU="
+          },
+          "value": {
+            "__binary": "xpLDqWU="
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        },
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "ƒée",
+          "value": {
+            "__binary": "xpLDqWU="
+          },
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

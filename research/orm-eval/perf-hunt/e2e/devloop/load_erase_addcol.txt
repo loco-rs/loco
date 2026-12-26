@@ -1,0 +1,4 @@
+# per-run walls (s), c2 addcol runs 4-6 with load executor erasure (reverted)
+4 L rc=0 wall=26.75 B rc=0 wall=4.61 
+5 L rc=0 wall=30.88 B rc=0 wall=4.72 
+6 L rc=0 wall=31.44 B rc=0 wall=4.58 

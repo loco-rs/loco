@@ -1,0 +1,18 @@
+rails_cluster conc=8 index rep=1 rps=563 p50=13.81ms p99=38.79ms ok={'200': 4500} success=1.000
+rails_cluster conc=8 index rep=2 rps=522 p50=14.17ms p99=37.94ms ok={'200': 4176} success=1.000
+rails_cluster conc=8 index rep=3 rps=549 p50=13.24ms p99=30.35ms ok={'200': 4388} success=1.000
+rails_cluster conc=8 show rep=1 rps=896 p50=8.25ms p99=23.52ms ok={'200': 7165} success=1.000
+rails_cluster conc=8 show rep=2 rps=750 p50=10.17ms p99=27.82ms ok={'200': 5999} success=1.000
+rails_cluster conc=8 show rep=3 rps=782 p50=10.62ms p99=25.36ms ok={'200': 6252} success=1.000
+rails_cluster conc=8 create rep=1 rps=280 p50=21.44ms p99=117.20ms ok={'201': 2195, '422': 37} success=1.000
+rails_cluster conc=8 create rep=2 rps=283 p50=22.44ms p99=101.58ms ok={'201': 2209, '422': 49} success=1.000
+rails_cluster conc=8 create rep=3 rps=359 p50=17.58ms p99=87.13ms ok={'201': 2808, '422': 57} success=1.000
+c2 conc=8 index rep=1 rps=1526 p50=5.08ms p99=9.10ms ok={'200': 12206} success=1.000
+c2 conc=8 index rep=2 rps=1650 p50=4.70ms p99=8.48ms ok={'200': 13200} success=1.000
+c2 conc=8 index rep=3 rps=1684 p50=4.63ms p99=8.04ms ok={'200': 13468} success=1.000
+c2 conc=8 show rep=1 rps=2716 p50=2.85ms p99=5.07ms ok={'200': 21728} success=1.000
+c2 conc=8 show rep=2 rps=2534 p50=3.05ms p99=5.60ms ok={'200': 20272} success=1.000
+c2 conc=8 show rep=3 rps=2422 p50=3.24ms p99=5.39ms ok={'200': 19375} success=1.000
+c2 conc=8 create rep=1 rps=765 p50=3.09ms p99=131.48ms ok={'201': 5804, '422': 312} success=1.000
+c2 conc=8 create rep=2 rps=859 p50=2.71ms p99=107.10ms ok={'201': 6518, '422': 349} success=1.000
+c2 conc=8 create rep=3 rps=722 p50=3.22ms p99=131.61ms ok={'201': 5526, '422': 245} success=1.000

@@ -5,13 +5,13 @@
 
 use std::{
     collections::{BTreeMap, HashMap},
-    sync::OnceLock,
+    sync::{Arc, OnceLock},
     task::{Context, Poll},
 };
 
 use axum::{
     body::Body,
-    http::{HeaderName, HeaderValue, Request},
+    http::{header::Entry, HeaderName, HeaderValue, Request},
     response::Response,
     Router as AXRouter,
 };
@@ -20,7 +20,42 @@ use serde::{Deserialize, Serialize};
 use serde_json;
 use tower::{Layer, Service};
 
-use crate::{app::AppContext, controller::middleware::MiddlewareLayer, Error, Result};
+use crate::{
+    app::AppContext,
+    controller::middleware::{
+        steps::{self, Enter, Step},
+        MiddlewareLayer,
+    },
+    Error, Result,
+};
+
+/// Security headers a browser knows, to tell a misspelled override from the
+/// app's own header.
+pub(crate) const KNOWN: &[&str] = &[
+    "Cache-Control",
+    "Clear-Site-Data",
+    "Content-Security-Policy",
+    "Content-Security-Policy-Report-Only",
+    "Cross-Origin-Embedder-Policy",
+    "Cross-Origin-Embedder-Policy-Report-Only",
+    "Cross-Origin-Opener-Policy",
+    "Cross-Origin-Opener-Policy-Report-Only",
+    "Cross-Origin-Resource-Policy",
+    "Expect-CT",
+    "Feature-Policy",
+    "Origin-Agent-Cluster",
+    "Permissions-Policy",
+    "Referrer-Policy",
+    "Report-To",
+    "Reporting-Endpoints",
+    "Strict-Transport-Security",
+    "X-Content-Type-Options",
+    "X-DNS-Prefetch-Control",
+    "X-Download-Options",
+    "X-Frame-Options",
+    "X-Permitted-Cross-Domain-Policies",
+    "X-XSS-Protection",
+];
 
 static PRESETS: OnceLock<HashMap<String, BTreeMap<String, String>>> = OnceLock::new();
 fn get_presets() -> &'static HashMap<String, BTreeMap<String, String>> {
@@ -31,8 +66,14 @@ fn get_presets() -> &'static HashMap<String, BTreeMap<String, String>> {
 }
 /// Sets a predefined or custom set of secure headers.
 ///
-/// We recommend our `github` preset. Presets values are derived
-/// from the [secure_headers](https://github.com/github/secure_headers) Ruby
+/// Without a `secure_headers` block the `rails` preset is on, in every
+/// environment: the default headers of a Rails app (`X-Frame-Options`,
+/// `X-Content-Type-Options`, `X-Permitted-Cross-Domain-Policies`,
+/// `Referrer-Policy` and `X-XSS-Protection: 0`). `enable: false` turns it off.
+///
+/// A block that names no preset uses `github`, which adds a
+/// Content-Security-Policy and HSTS. Its values are derived from the
+/// [secure_headers](https://github.com/github/secure_headers) Ruby
 /// library which Github (and originally Twitter) use.
 ///
 /// To use a preset, in your `config/development.yaml`:
@@ -77,7 +118,8 @@ fn get_presets() -> &'static HashMap<String, BTreeMap<String, String>> {
 /// For the list of presets and their content look at [secure_headers.json](https://github.com/loco-rs/loco/blob/master/src/controller/middleware/secure_headers.rs)
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct SecureHeader {
-    #[serde(default)]
+    /// On unless set to `false`.
+    #[serde(default = "default_enable")]
     pub enable: bool,
     #[serde(default = "default_preset")]
     pub preset: String,
@@ -89,6 +131,10 @@ impl Default for SecureHeader {
     fn default() -> Self {
         super::defaults()
     }
+}
+
+const fn default_enable() -> bool {
+    true
 }
 
 fn default_preset() -> String {
@@ -111,15 +157,21 @@ impl MiddlewareLayer for SecureHeader {
     }
 
     /// Applies the secure headers layer to the application router
+    fn step(&self) -> Result<Option<Box<dyn Step>>> {
+        Ok(Some(Box::new(SecureHeaders::new(self)?)))
+    }
+
     fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>> {
-        Ok(app.layer(SecureHeaders::new(self)?))
+        steps::apply(self, app)
     }
 }
 
 impl SecureHeader {
     /// Converts the configuration into a list of headers.
     ///
-    /// Applies the preset headers and any custom overrides.
+    /// Applies the preset headers and any custom overrides. Their text stays
+    /// for the life of the process: a copy of static text counts nothing,
+    /// where the copies of shared text all count in one place.
     fn as_headers(&self) -> Result<Vec<(HeaderName, HeaderValue)>> {
         let mut pairs = BTreeMap::new();
         if let Some(overrides) = &self.overrides {
@@ -136,16 +188,19 @@ impl SecureHeader {
         })?;
 
         for (key, value) in p {
-            if pairs.contains_key(key) {
+            // `x-frame-options` overrides `X-Frame-Options`.
+            if pairs.keys().any(|set| set.eq_ignore_ascii_case(key)) {
                 continue;
             }
             pairs.insert(key, value);
         }
         let mut headers = Vec::with_capacity(pairs.len());
         for (key, value) in pairs {
+            let name = HeaderName::from_bytes(key.as_bytes()).map_err(Box::from)?;
+            HeaderValue::from_str(value).map_err(Box::from)?;
             headers.push((
-                HeaderName::from_bytes(key.as_bytes()).map_err(Box::from)?,
-                HeaderValue::from_str(value).map_err(Box::from)?,
+                HeaderName::from_static(name.as_str().to_owned().leak()),
+                HeaderValue::from_static(value.clone().leak()),
             ));
         }
         Ok(headers)
@@ -154,9 +209,13 @@ impl SecureHeader {
 
 /// The [`SecureHeaders`] layer which wraps around the service and injects
 /// security headers
+/// Headers that the steps around this one, and the server, add to a response:
+/// `x-powered-by`, `x-request-id`, `vary`, `date`.
+const ADDED_AFTER: usize = 4;
+
 #[derive(Clone, Debug)]
 pub struct SecureHeaders {
-    headers: Vec<(HeaderName, HeaderValue)>,
+    headers: Arc<[(HeaderName, HeaderValue)]>,
 }
 
 impl SecureHeaders {
@@ -167,8 +226,30 @@ impl SecureHeaders {
     /// Returns an error if any header values are invalid.
     pub fn new(config: &SecureHeader) -> Result<Self> {
         Ok(Self {
-            headers: config.as_headers()?,
+            headers: config.as_headers()?.into(),
         })
+    }
+
+    /// Adds each header `response` does not have.
+    fn add_to(&self, response: &mut Response) {
+        let headers = response.headers_mut();
+        // A map that grows moves every header it has.
+        headers.reserve(self.headers.len() + ADDED_AFTER);
+        for (k, v) in &*self.headers {
+            if let Entry::Vacant(place) = headers.entry(k) {
+                place.insert(v.clone());
+            }
+        }
+    }
+}
+
+impl Step for SecureHeaders {
+    fn enter(&self, _: &mut Request<Body>) -> Enter {
+        Enter::Leave(None)
+    }
+
+    fn leave(&self, _: Option<HeaderValue>, response: &mut Response) {
+        self.add_to(response);
     }
 }
 
@@ -210,13 +291,7 @@ where
         let future = self.inner.call(request);
         Box::pin(async move {
             let mut response: Response = future.await?;
-            let headers = response.headers_mut();
-            for (k, v) in &layer.headers {
-                if headers.contains_key(k) {
-                    continue;
-                }
-                headers.insert(k, v.clone());
-            }
+            layer.add_to(&mut response);
             Ok(response)
         })
     }
@@ -263,6 +338,15 @@ mod tests {
             .unwrap();
         let response = app.oneshot(req).await.unwrap();
         assert_debug_snapshot!(normalize_headers(response.headers()));
+    }
+
+    #[test]
+    fn the_header_map_grows_once() {
+        let layer = SecureHeaders::new(&SecureHeader::default()).unwrap();
+        let mut response = axum::response::IntoResponse::into_response("text");
+        layer.add_to(&mut response);
+        let headers = response.headers();
+        assert!(headers.capacity() >= headers.len() + ADDED_AFTER);
     }
 
     #[tokio::test]

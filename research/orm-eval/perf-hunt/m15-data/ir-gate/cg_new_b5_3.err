@@ -1,0 +1,16 @@
+==1129== Callgrind, a call-graph generating cache profiler
+==1129== Copyright (C) 2002-2017, and GNU GPL'd, by Josef Weidendorfer et al.
+==1129== Using Valgrind-3.22.0 and LibVEX; rerun with -h for copyright info
+==1129== Command: ./bench_new
+==1129== 
+==1129== For interactive control, run 'callgrind_control -h'.
+  b1 samples []
+  b2 samples []
+  b3 samples []
+  b4 samples []
+  b5 samples [41783.0, 41024.6, 40441.0]
+==1129== 
+==1129== Events    : Ir
+==1129== Collected : 5594788236
+==1129== 
+==1129== I   refs:      5,594,788,236

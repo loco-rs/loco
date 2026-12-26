@@ -50,11 +50,23 @@ Each returns `Result<U>` (always the `Err` arm), so `return unauthorized(msg)` t
 
 ## 2. Everything else falls through to 500
 
-`Error` is `#[non_exhaustive]` with ~28 more variants (`DB`, `Model`, `IO`, `Tera`, `Message`, `InternalServerError`, ...). Only seven variants get a specific status; the framework's `IntoResponse` match ends in a wildcard arm — **every other variant becomes `500 Internal Server Error`** with body `{"error":"internal_server_error","description":"Internal Server Error"}`.
+`Error` is `#[non_exhaustive]` with ~28 more variants (`Orm`, `Model`, `IO`, `Tera`, `Message`, `InternalServerError`, ...). Only seven variants get a specific status; the framework's `IntoResponse` match ends in a wildcard arm — **every other variant becomes `500 Internal Server Error`** with body `{"error":"internal_server_error","description":"Internal Server Error"}`.
 
-In practice this means: if you `?`-propagate a `sea_orm::DbErr`, an `std::io::Error`, or anything else that converts into `Error` via `#[from]`, and you haven't matched it explicitly, the client gets a generic 500 — which is usually what you want (don't leak internals), and every response is logged at `tracing::error!` first regardless of variant, so you still see the real cause server-side.
+In practice this means: if you `?`-propagate an `std::io::Error`, a failed query, or anything else that converts into `Error` via `#[from]`, and you haven't matched it explicitly, the client gets a generic 500 — which is usually what you want (don't leak internals), and every response is logged at `tracing::error!` first regardless of variant, so you still see the real cause server-side.
 
-The full variant → status table, including `Validation` (→ 400, from the `validator` crate) and `JsonRejection` (→ axum's own rejection status), is in the [Error model reference](/docs/reference/errors).
+The one exception is an ORM error (`Orm`, or `Model` wrapping one): a missing row (`NotFound`, e.g. from `Post::find` or `.required()`) becomes 404, a unique violation or stale update 409, an aborted change 422, and a model validation failure gets the same response as `Validation`. Every other ORM error is still a 500.
+
+The full variant → status table, including `Validation` (→ 422 by default, from the `validator` crate) and `JsonRejection` (→ axum's own rejection status), is in the [Error model reference](/docs/reference/errors).
+
+A response body that does not serialize is one of these. The log names the type and the reason, and the client gets the plain 500. As in Rails when a view raises, it happens after the handler's work: a row the handler saved stays saved. Where the two belong together, build the response inside the `transaction(..)` block, so that its error rolls the write back:
+
+```rust
+let response = transaction(async |_tx| {
+    let post = Post::new().set(Post::title, "Hello").create().await?;
+    format::json(PostView::new(&post))
+})
+.await?;
+```
 
 ## 3. Return an arbitrary status: `Error::CustomError`
 

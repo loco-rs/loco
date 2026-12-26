@@ -1,0 +1,12 @@
+diff --git a/loco-orm/src/exec.rs b/loco-orm/src/exec.rs
+--- a/loco-orm/src/exec.rs
++++ b/loco-orm/src/exec.rs
+@@ -1939,7 +1939,7 @@
+         let savepoint = self.open_block(format!("loco_sp_{n}"), false, depth).await?;
+         match f(&savepoint).await {
+             Ok(value) => {
+-                if savepoint.rollback_only.load(Ordering::Relaxed) {
++                if false && savepoint.rollback_only.load(Ordering::Relaxed) {
+                     savepoint.rollback().await?;
+                 } else {
+                     savepoint.commit().await?;

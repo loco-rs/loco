@@ -1,0 +1,745 @@
+{
+  "file": "test/cases/validations/i18n_generate_message_validation_test.rb",
+  "ruby": "3.3.6",
+  "activemodel": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_accepted_with_custom_message",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_accepted_with_custom_message",
+      "line": 54,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 55,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "custom message",
+          "value": "custom message",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_accepted_with_default_message",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_accepted_with_default_message",
+      "line": 50,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 51,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "must be accepted",
+          "value": "must be accepted",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_blank_with_custom_message",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_blank_with_custom_message",
+      "line": 72,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 73,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "custom message",
+          "value": "custom message",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_blank_with_default_message",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_blank_with_default_message",
+      "line": 68,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 69,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "can't be blank",
+          "value": "can't be blank",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_confirmation_with_custom_message",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_confirmation_with_custom_message",
+      "line": 45,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 46,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "custom message",
+          "value": "custom message",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_confirmation_with_default_message",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_confirmation_with_default_message",
+      "line": 41,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 42,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "doesn't match Title",
+          "value": "doesn't match Title",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_empty_with_custom_message",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_empty_with_custom_message",
+      "line": 63,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "custom message",
+          "value": "custom message",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_empty_with_default_message",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_empty_with_default_message",
+      "line": 59,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 60,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "can't be empty",
+          "value": "can't be empty",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_equal_to_with_default_message",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_equal_to_with_default_message",
+      "line": 133,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 134,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "must be equal to 10",
+          "value": "must be equal to 10",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_even_with_default_message",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_even_with_default_message",
+      "line": 149,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 150,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "must be even",
+          "value": "must be even",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_exclusion_with_custom_message",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_exclusion_with_custom_message",
+      "line": 27,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "custom message title",
+          "value": "custom message title",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_exclusion_with_default_message",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_exclusion_with_default_message",
+      "line": 23,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 24,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "is reserved",
+          "value": "is reserved",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_greater_than_or_equal_to_with_default_message",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_greater_than_or_equal_to_with_default_message",
+      "line": 129,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 130,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "must be greater than or equal to 10",
+          "value": "must be greater than or equal to 10",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_greater_than_with_default_message",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_greater_than_with_default_message",
+      "line": 125,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 126,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "must be greater than 10",
+          "value": "must be greater than 10",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_inclusion_with_custom_message",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_inclusion_with_custom_message",
+      "line": 18,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 19,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "custom message title",
+          "value": "custom message title",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_inclusion_with_default_message",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_inclusion_with_default_message",
+      "line": 14,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 15,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "is not included in the list",
+          "value": "is not included in the list",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_invalid_with_custom_message",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_invalid_with_custom_message",
+      "line": 36,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 37,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "custom message title",
+          "value": "custom message title",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_invalid_with_default_message",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_invalid_with_default_message",
+      "line": 32,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 33,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "is invalid",
+          "value": "is invalid",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_less_than_or_equal_to_with_default_message",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_less_than_or_equal_to_with_default_message",
+      "line": 141,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 142,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "must be less than or equal to 10",
+          "value": "must be less than or equal to 10",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_less_than_with_default_message",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_less_than_with_default_message",
+      "line": 137,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 138,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "must be less than 10",
+          "value": "must be less than 10",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_not_a_number_with_custom_message",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_not_a_number_with_custom_message",
+      "line": 120,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 121,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "custom message title",
+          "value": "custom message title",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_not_a_number_with_default_message",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_not_a_number_with_default_message",
+      "line": 116,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 117,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "is not a number",
+          "value": "is not a number",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_odd_with_default_message",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_odd_with_default_message",
+      "line": 145,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 146,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "must be odd",
+          "value": "must be odd",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_too_long_with_custom_message",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_too_long_with_custom_message",
+      "line": 85,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 86,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "custom message 10",
+          "value": "custom message 10",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_too_long_with_default_message_plural",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_too_long_with_default_message_plural",
+      "line": 77,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 78,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "is too long (maximum is 10 characters)",
+          "value": "is too long (maximum is 10 characters)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_too_long_with_default_message_singular",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_too_long_with_default_message_singular",
+      "line": 81,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 82,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "is too long (maximum is 1 character)",
+          "value": "is too long (maximum is 1 character)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_too_short_with_custom_message",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_too_short_with_custom_message",
+      "line": 98,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 99,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "custom message 10",
+          "value": "custom message 10",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_too_short_with_default_message_plural",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_too_short_with_default_message_plural",
+      "line": 90,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 91,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "is too short (minimum is 10 characters)",
+          "value": "is too short (minimum is 10 characters)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_too_short_with_default_message_singular",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_too_short_with_default_message_singular",
+      "line": 94,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 95,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "is too short (minimum is 1 character)",
+          "value": "is too short (minimum is 1 character)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_wrong_length_with_custom_message",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_wrong_length_with_custom_message",
+      "line": 111,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 112,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "custom message 10",
+          "value": "custom message 10",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_wrong_length_with_default_message_plural",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_wrong_length_with_default_message_plural",
+      "line": 103,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 104,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "is the wrong length (should be 10 characters)",
+          "value": "is the wrong length (should be 10 characters)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/validations/i18n_generate_message_validation_test.rb::I18nGenerateMessageValidationTest#test_generate_message_wrong_length_with_default_message_singular",
+      "class": "I18nGenerateMessageValidationTest",
+      "name": "test_generate_message_wrong_length_with_default_message_singular",
+      "line": 107,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 108,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "is the wrong length (should be 1 character)",
+          "value": "is the wrong length (should be 1 character)",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true
+        }
+      ]
+    }
+  ],
+  "kind": "activemodel",
+  "runs": 2
+}

@@ -1,0 +1,29 @@
+{
+ "total": 33,
+ "complete": 17,
+ "errors": [
+  "validations: guide anchor 'basics.md#18-validations-section-by-section' does not resolve",
+  "callbacks: guide anchor 'basics.md#19-callbacks-section-by-section' does not resolve",
+  "timestamps: guide anchor 'basics.md#timestamps-under-other-names' does not resolve",
+  "soft_delete: names no tests",
+  "soft_delete: guide anchor 'basics.md#54-delete' does not resolve",
+  "optimistic_locking: guide anchor 'basics.md#optimistic-locking' does not resolve",
+  "upsert: guide anchor 'basics.md#upsert' does not resolve",
+  "pagination: test paginate_returns_page_total_and_page_count not run",
+  "pagination: guide anchor 'basics.md#17-pagination' does not resolve",
+  "typed_joins: test joined_columns_select_as_typed_tuples not run",
+  "raw_sql: test raw_queries_bind_and_decode_typed not run",
+  "savepoints: guide anchor 'basics.md#10-transactions' does not resolve",
+  "json_columns: test json_documents_round_trip_typed not run",
+  "json_columns: guide anchor 'basics.md#15-json-columns' does not resolve",
+  "uuid_keys: test uuid_keys_generate_find_and_relate not run",
+  "uuid_keys: guide anchor 'basics.md#16-uuid-keys' does not resolve",
+  "counter_cache: guide anchor 'associations.md#82-counter-caches-touch-dependent--and-transactions' does not resolve",
+  "multiple_databases: test two_databases_stay_apart not run",
+  "multiple_databases: guide anchor 'basics.md#14-several-databases-and-replicas' does not resolve",
+  "read_replicas: test replica_reads_its_own_pool_and_primary_writes not run",
+  "read_replicas: guide anchor 'basics.md#14-several-databases-and-replicas' does not resolve",
+  "pool_config: test max_connections_and_acquire_timeout_bound_the_pool not run",
+  "pool_config: guide anchor 'basics.md#11-connecting' does not resolve"
+ ]
+}

@@ -6,34 +6,43 @@
 //! handling. The middleware can be easily configured and applied to the
 //! application's router.
 
-#[cfg(feature = "auth_session")]
+#[cfg(feature = "auth")]
 pub mod auth_session;
 pub mod catch_panic;
 pub mod compression;
+pub mod content_security_policy;
 pub mod cors;
+pub mod error_pages;
 pub mod etag;
 pub mod fallback;
+#[cfg(feature = "auth")]
+pub mod flash;
 pub mod forgery_protection;
 pub mod format;
+pub mod host_authorization;
 pub mod limit_payload;
 pub mod logger;
+pub mod method_override;
 pub mod powered_by;
 pub mod remote_ip;
 pub mod request_id;
 pub mod respond_to;
 pub mod secure_headers;
 pub mod spa;
-#[cfg(feature = "embedded_assets")]
+mod stack;
+#[cfg(feature = "embedded-assets")]
 pub mod static_assets_embedded;
-#[cfg(feature = "embedded_assets")]
+pub(crate) mod steps;
+#[cfg(feature = "embedded-assets")]
 pub use static_assets_embedded as static_assets;
 
-#[cfg(not(feature = "embedded_assets"))]
+#[cfg(not(feature = "embedded-assets"))]
 pub mod static_assets;
 pub mod timeout;
 
 use axum::Router as AXRouter;
 use serde::{Deserialize, Serialize};
+pub use stack::MiddlewareStack;
 
 use crate::{app::AppContext, environment::Environment, Result};
 
@@ -67,6 +76,32 @@ pub trait MiddlewareLayer {
     /// when could not convert middleware to [`serde_json::Value`]
     fn config(&self) -> serde_json::Result<serde_json::Value>;
 
+    /// The middleware as a step the framework's own list runs, or `None` to
+    /// be applied as a layer.
+    ///
+    /// # Errors
+    ///
+    /// As [`MiddlewareLayer::apply`].
+    #[doc(hidden)]
+    fn step(&self) -> Result<Option<Box<dyn steps::Step>>> {
+        Ok(None)
+    }
+
+    /// [`MiddlewareLayer::step`] of a middleware that has one only around routes
+    /// drawn in a [`RouteSet`](crate::controller::RouteSet).
+    #[doc(hidden)]
+    fn step_around_drawn(&self) -> Option<Box<dyn steps::Step>> {
+        None
+    }
+
+    /// Whether [`MiddlewareLayer::apply`] only wraps the routes there are, and
+    /// adds none that answers a `PATCH`, `PUT` or `DELETE`. `method_override`
+    /// routes a request twice around one that might.
+    #[doc(hidden)]
+    fn adds_no_action(&self) -> bool {
+        false
+    }
+
     /// Applies the middleware to the given Axum router and returns the modified
     /// router.
     ///
@@ -86,200 +121,177 @@ pub(crate) fn defaults<T: serde::de::DeserializeOwned>() -> T {
         .expect("every middleware config field has a serde default")
 }
 
+/// The built-in middleware as a [`MiddlewareStack`], outermost first, each
+/// layer configured from `config/<env>.yaml`. The app edits it in
+/// [`Hooks::middleware`](crate::app::Hooks::middleware).
 #[allow(clippy::unnecessary_lazy_evaluations)]
+// One flat list, a layer per entry: splitting it would hide the order.
+#[allow(clippy::too_many_lines)]
 #[must_use]
-pub fn default_middleware_stack(ctx: &AppContext) -> Vec<Box<dyn MiddlewareLayer>> {
+pub fn default_stack(ctx: &AppContext) -> MiddlewareStack {
     // Shortened reference to middlewares
     let middlewares = &ctx.config.server.middlewares;
 
-    #[allow(unused_mut)]
-    let mut stack: Vec<Box<dyn MiddlewareLayer>> =
-        vec![
-            // Limit Payload middleware with a default if none
-            Box::new(middlewares.limit_payload.clone().unwrap_or_default()),
-            // CORS middleware with a default if none
-            Box::new(middlewares.cors.clone().unwrap_or_else(|| cors::Cors {
-                enable: false,
-                ..Default::default()
-            })),
-            // Catch Panic middleware with a default if none
-            Box::new(
-                middlewares
-                    .catch_panic
-                    .clone()
-                    .unwrap_or_else(|| catch_panic::CatchPanic { enable: true }),
-            ),
-            // Etag middleware with a default if none
-            Box::new(
-                middlewares
-                    .etag
-                    .clone()
-                    .unwrap_or_else(|| etag::Etag { enable: true }),
-            ),
-            // Remote IP middleware with a default if none
-            Box::new(middlewares.remote_ip.clone().unwrap_or_else(|| {
-                remote_ip::RemoteIpMiddleware {
-                    enable: false,
-                    ..Default::default()
-                }
-            })),
-            // Compression middleware with a default if none
-            Box::new(
-                middlewares
-                    .compression
-                    .clone()
-                    .unwrap_or_else(|| compression::Compression { enable: false }),
-            ),
-            // Timeout Request middleware with a default if none
-            Box::new(
-                middlewares
-                    .timeout_request
-                    .clone()
-                    .unwrap_or_else(|| timeout::TimeOut {
-                        enable: false,
-                        ..Default::default()
-                    }),
-            ),
-            // Static Assets middleware with a default if none
-            Box::new(middlewares.static_assets.clone().unwrap_or_else(|| {
-                static_assets::StaticAssets {
-                    enable: false,
-                    ..Default::default()
-                }
-            })),
-            // SPA middleware with a default if none
-            Box::new(middlewares.spa.clone().unwrap_or_else(|| spa::Spa {
-                enable: false,
-                ..Default::default()
-            })),
-            // Secure Headers middleware with a default if none
-            Box::new(middlewares.secure_headers.clone().unwrap_or_else(|| {
-                secure_headers::SecureHeader {
-                    enable: false,
-                    ..Default::default()
-                }
-            })),
-            // Forgery protection (CSRF), off unless configured
-            Box::new(forgery_protection::Middleware::new(
-                middlewares.forgery_protection.clone().unwrap_or_default(),
-                ctx,
-            )),
-            // Logger middleware with default logger configuration
-            Box::new(logger::new(
-                &middlewares
-                    .logger
-                    .clone()
-                    .unwrap_or_else(|| logger::Config { enable: true }),
-                &ctx.environment,
-            )),
-            // Request ID middleware with a default if none
-            Box::new(
-                middlewares
-                    .request_id
-                    .clone()
-                    .unwrap_or_else(|| request_id::RequestId { enable: true }),
-            ),
-            // Fallback middleware with a default if none
-            Box::new(
-                middlewares
-                    .fallback
-                    .clone()
-                    .unwrap_or_else(|| fallback::Fallback {
-                        enable: ctx.environment != Environment::Production,
-                        ..Default::default()
-                    }),
-            ),
-            // Respond-to middleware: `.json` paths and a JSON prefix. It wraps
-            // the finished app, so it must stay after `fallback` and `static`.
-            Box::new(respond_to::new(
-                &middlewares.respond_to.clone().unwrap_or_default(),
-                ctx,
-            )),
-            // Powered by middleware with a default identifier
-            Box::new(powered_by::new(ctx.config.server.ident.as_deref())),
-        ];
+    // Built innermost first with `unshift`: each layer goes outside the ones
+    // before it, which is the order of the `Vec` this replaced.
+    let mut stack = MiddlewareStack::new();
+    // Limit Payload middleware with a default if none
+    stack.unshift(middlewares.limit_payload.clone().unwrap_or_default());
     // Writes server-side session changes before the response is sent; only
     // active with `auth.session.store: database | redis`.
-    #[cfg(feature = "auth_session")]
-    stack.insert(1, Box::new(auth_session::AuthSession::new(ctx)));
+    #[cfg(feature = "auth")]
+    stack.unshift(auth_session::AuthSession::new(ctx));
+    // Hands the flash cookie to extractors and Tera functions, and removes it
+    // once a page could have shown it; active when `auth.session` is set.
+    #[cfg(feature = "auth")]
+    stack.unshift(flash::FlashMessages::new(ctx));
+    // CORS middleware with a default if none
+    stack.unshift(middlewares.cors.clone().unwrap_or_else(|| cors::Cors {
+        enable: false,
+        ..Default::default()
+    }));
+    // Catch Panic middleware with a default if none
+    stack.unshift(
+        middlewares
+            .catch_panic
+            .clone()
+            .unwrap_or_else(|| catch_panic::CatchPanic { enable: true }),
+    );
+    // Etag middleware with a default if none
+    stack.unshift(
+        middlewares
+            .etag
+            .clone()
+            .unwrap_or_else(|| etag::Etag { enable: true }),
+    );
+    // Remote IP middleware with a default if none
+    stack.unshift(
+        middlewares
+            .remote_ip
+            .clone()
+            .unwrap_or_else(|| remote_ip::RemoteIpMiddleware {
+                enable: false,
+                ..Default::default()
+            }),
+    );
+    // Compression middleware with a default if none
+    stack.unshift(
+        middlewares
+            .compression
+            .clone()
+            .unwrap_or_else(|| compression::Compression { enable: false }),
+    );
+    // Timeout Request middleware with a default if none
+    stack.unshift(
+        middlewares
+            .timeout_request
+            .clone()
+            .unwrap_or_else(|| timeout::TimeOut {
+                enable: false,
+                ..Default::default()
+            }),
+    );
+    // Static Assets middleware with a default if none
+    stack.unshift(middlewares.static_assets.clone().unwrap_or_else(|| {
+        static_assets::StaticAssets {
+            enable: false,
+            ..Default::default()
+        }
+    }));
+    // SPA middleware with a default if none
+    stack.unshift(middlewares.spa.clone().unwrap_or_else(|| spa::Spa {
+        enable: false,
+        ..Default::default()
+    }));
+    // The CSP header with its nonce, `server.csp`. Inside `secure_headers`,
+    // whose preset policy yields to it.
+    stack.unshift(content_security_policy::Middleware::new(
+        ctx.config.server.csp.clone(),
+    ));
+    // Secure Headers middleware, with the headers Rails sends if none
+    stack.unshift(middlewares.secure_headers.clone().unwrap_or_else(|| {
+        secure_headers::SecureHeader {
+            preset: "rails".to_string(),
+            ..Default::default()
+        }
+    }));
+    // Forgery protection (CSRF). Without a block, on for an app that signs in
+    // with a cookie: only a cookie is sent along by another site.
+    let forgery = middlewares.forgery_protection.clone().unwrap_or_else(|| {
+        let auth = ctx.config.auth.as_ref();
+        forgery_protection::ForgeryProtection {
+            enable: auth.is_some_and(|auth| auth.session.is_some()),
+            ..Default::default()
+        }
+    });
+    stack.unshift(forgery_protection::Middleware::new(forgery, ctx));
+    // Logger middleware with default logger configuration
+    stack.unshift(logger::new(
+        &middlewares
+            .logger
+            .clone()
+            .unwrap_or_else(|| logger::Config { enable: true }),
+        &ctx.environment,
+    ));
+    // Request ID middleware with a default if none
+    stack.unshift(
+        middlewares
+            .request_id
+            .clone()
+            .unwrap_or_else(|| request_id::RequestId { enable: true }),
+    );
+    // HTML error pages for browsers (`views/errors/<status>.html`), unless
+    // `errors.pages: false`. Just inside `fallback`, so an unmatched route
+    // still gets the fallback page.
+    stack.unshift(error_pages::ErrorPages::new(ctx));
+    // Fallback middleware with a default if none
+    stack.unshift(
+        middlewares
+            .fallback
+            .clone()
+            .unwrap_or_else(|| fallback::Fallback {
+                enable: ctx.environment != Environment::Production,
+                ..Default::default()
+            }),
+    );
+    // Respond-to middleware: `.json` paths and a JSON prefix. It wraps the
+    // finished app, so it must stay after `fallback` and `static`.
+    stack.unshift(respond_to::new(
+        &middlewares.respond_to.clone().unwrap_or_default(),
+        ctx,
+    ));
+    // `PATCH` and `DELETE` from an HTML form (`_method`). It changes what is
+    // routed, so it wraps the finished app too.
+    stack.unshift(method_override::MethodOverride::new(
+        middlewares.method_override.clone().unwrap_or_default(),
+        ctx,
+    ));
+    // Refuses a `Host` the app does not serve, before anything else reads the
+    // request; `server.hosts`, on in production.
+    stack.unshift(host_authorization::HostAuthorization::new(ctx));
+    // Powered by middleware with a default identifier
+    stack.unshift(powered_by::new(ctx.config.server.ident.as_deref()));
     stack
 }
 
-/// Ergonomic, Rails-style edits to a middleware stack.
+/// The stack `H` serves: [`default_stack`] edited by
+/// [`Hooks::middleware`](crate::app::Hooks::middleware).
 ///
-/// Operates on a `Vec<Box<dyn MiddlewareLayer>>`, for use inside
-/// [`crate::app::Hooks::middlewares`] when you want to tweak the default stack
-/// (from [`default_middleware_stack`]) rather than rebuild it.
-///
-/// Middlewares are matched by [`MiddlewareLayer::name`]. Positions are relative
-/// to the stack `Vec`. Note the application order: the stack is applied in `Vec`
-/// order and each middleware wraps the router, so a middleware **later** in the
-/// `Vec` runs **earlier** in request processing (tower is LIFO).
-///
-/// If no middleware matches `name`, the operation logs a warning; `insert_before`
-/// / `insert_after` still append the new middleware (so it is not silently
-/// dropped), while `replace` / `delete` leave the stack unchanged.
-pub trait MiddlewareStackExt {
-    /// Insert `middleware` immediately before the first middleware named `name`.
-    fn insert_before(&mut self, name: &str, middleware: Box<dyn MiddlewareLayer>) -> &mut Self;
-    /// Insert `middleware` immediately after the first middleware named `name`.
-    fn insert_after(&mut self, name: &str, middleware: Box<dyn MiddlewareLayer>) -> &mut Self;
-    /// Replace the first middleware named `name` with `middleware`.
-    fn replace(&mut self, name: &str, middleware: Box<dyn MiddlewareLayer>) -> &mut Self;
-    /// Remove the first middleware named `name`.
-    fn delete(&mut self, name: &str) -> &mut Self;
+/// # Errors
+/// Every anchor `H::middleware` named that is not in the stack, in one
+/// error.
+pub fn build_stack<H: crate::app::Hooks>(ctx: &AppContext) -> Result<MiddlewareStack> {
+    build_stack_of(crate::app::object::hooks_of::<H>(), ctx)
 }
 
-impl MiddlewareStackExt for Vec<Box<dyn MiddlewareLayer>> {
-    fn insert_before(&mut self, name: &str, middleware: Box<dyn MiddlewareLayer>) -> &mut Self {
-        if let Some(idx) = self.iter().position(|m| m.name() == name) {
-            self.insert(idx, middleware);
-        } else {
-            tracing::warn!(
-                middleware = name,
-                "insert_before: no middleware named `{name}` in the stack; appending instead"
-            );
-            self.push(middleware);
-        }
-        self
-    }
-
-    fn insert_after(&mut self, name: &str, middleware: Box<dyn MiddlewareLayer>) -> &mut Self {
-        if let Some(idx) = self.iter().position(|m| m.name() == name) {
-            self.insert(idx + 1, middleware);
-        } else {
-            tracing::warn!(
-                middleware = name,
-                "insert_after: no middleware named `{name}` in the stack; appending instead"
-            );
-            self.push(middleware);
-        }
-        self
-    }
-
-    fn replace(&mut self, name: &str, middleware: Box<dyn MiddlewareLayer>) -> &mut Self {
-        if let Some(idx) = self.iter().position(|m| m.name() == name) {
-            self[idx] = middleware;
-        } else {
-            tracing::warn!(
-                middleware = name,
-                "replace: no middleware named `{name}` in the stack; leaving stack unchanged"
-            );
-        }
-        self
-    }
-
-    fn delete(&mut self, name: &str) -> &mut Self {
-        if let Some(idx) = self.iter().position(|m| m.name() == name) {
-            self.remove(idx);
-        } else {
-            tracing::warn!(
-                middleware = name,
-                "delete: no middleware named `{name}` in the stack; leaving stack unchanged"
-            );
-        }
-        self
-    }
+pub(crate) fn build_stack_of(
+    hooks: crate::app::object::AnyApp,
+    ctx: &AppContext,
+) -> Result<MiddlewareStack> {
+    let mut stack = default_stack(ctx);
+    hooks.middleware(&mut stack);
+    stack.check()?;
+    Ok(stack)
 }
 
 /// Server middleware configuration structure.
@@ -328,111 +340,162 @@ pub struct Config {
     /// Request ID
     pub request_id: Option<request_id::RequestId>,
 
+    /// `PATCH`, `PUT` and `DELETE` from an HTML form's `_method` field
+    pub method_override: Option<method_override::Config>,
+
     /// Answer `.json` paths and a JSON prefix from the same actions.
     pub respond_to: Option<respond_to::Config>,
 
     /// Refuses cross-site state-changing requests (CSRF), by `Sec-Fetch-Site`
     /// / `Origin` or by authenticity token.
+    #[serde(default, deserialize_with = "forgery_protection::written")]
     pub forgery_protection: Option<forgery_protection::ForgeryProtection>,
 }
 
 #[cfg(test)]
-mod stack_ext_tests {
-    use super::{MiddlewareLayer, MiddlewareStackExt};
+mod default_stack_tests {
+    use super::*;
+    use crate::tests_cfg::app::get_app_context;
 
-    struct DummyMw(&'static str);
-    impl MiddlewareLayer for DummyMw {
-        fn name(&self) -> &'static str {
-            self.0
-        }
-        fn config(&self) -> serde_json::Result<serde_json::Value> {
-            Ok(serde_json::Value::Null)
-        }
-        fn apply(
-            &self,
-            app: axum::Router<crate::app::AppContext>,
-        ) -> crate::Result<axum::Router<crate::app::AppContext>> {
-            Ok(app)
-        }
-    }
+    /// The order of the default stack, innermost first.
+    const ORDER: &[&str] = &[
+        "limit_payload",
+        "auth_session",
+        "flash",
+        "cors",
+        "catch_panic",
+        "etag",
+        "remote_ip",
+        "compression",
+        "timeout_request",
+        "static",
+        "spa",
+        "content_security_policy",
+        "secure_headers",
+        "forgery_protection",
+        "logger",
+        "request_id",
+        "error_pages",
+        "fallback",
+        "respond_to",
+        "method_override",
+        "host_authorization",
+        "powered_by",
+    ];
 
-    fn stack(names: &[&'static str]) -> Vec<Box<dyn MiddlewareLayer>> {
-        names
+    #[tokio::test]
+    async fn the_default_stack_keeps_its_order() {
+        let ctx = get_app_context().await;
+        let innermost_first: Vec<&str> = default_stack(&ctx)
+            .into_layers()
             .iter()
-            .map(|n| Box::new(DummyMw(n)) as Box<dyn MiddlewareLayer>)
-            .collect()
+            .map(|m| m.name())
+            .collect();
+        let want: Vec<&str> = ORDER
+            .iter()
+            .copied()
+            .filter(|n| cfg!(feature = "auth") || !matches!(*n, "auth_session" | "flash"))
+            .collect();
+        assert_eq!(innermost_first, want);
+        // and the listing is the reverse: powered_by is outermost.
+        assert_eq!(default_stack(&ctx).names().first(), Some(&"powered_by"));
     }
 
-    fn names(stack: &[Box<dyn MiddlewareLayer>]) -> Vec<&'static str> {
-        stack.iter().map(|m| m.name()).collect()
+    #[tokio::test]
+    async fn default_headers_are_on_in_every_environment() {
+        use axum::{body::Body, http::Request, routing::get};
+        use tower::ServiceExt;
+
+        async fn headers(ctx: &AppContext) -> axum::http::HeaderMap {
+            let layers = default_stack(ctx).into_layers();
+            let layer = layers
+                .iter()
+                .find(|layer| layer.name() == "secure_headers")
+                .unwrap();
+            let mut app = AXRouter::new().route("/", get(|| async { "ok" }));
+            if layer.is_enabled() {
+                app = layer.apply(app).unwrap();
+            }
+            let request = Request::builder().uri("/").body(Body::empty()).unwrap();
+            let response = app.with_state(ctx.clone()).oneshot(request).await.unwrap();
+            response.headers().clone()
+        }
+
+        let mut ctx = get_app_context().await;
+        for environment in [
+            Environment::Development,
+            Environment::Test,
+            Environment::Production,
+            Environment::Any("staging".to_string()),
+        ] {
+            ctx.environment = environment;
+            let headers = headers(&ctx).await;
+            for (name, value) in [
+                ("x-frame-options", "SAMEORIGIN"),
+                ("x-xss-protection", "0"),
+                ("x-content-type-options", "nosniff"),
+                ("x-permitted-cross-domain-policies", "none"),
+                ("referrer-policy", "strict-origin-when-cross-origin"),
+            ] {
+                assert_eq!(headers.get(name).unwrap(), value, "{name}");
+            }
+            // As in Rails, these two are the app's to choose.
+            assert!(!headers.contains_key("content-security-policy"));
+            assert!(!headers.contains_key("strict-transport-security"));
+        }
+
+        // A block that does not say `enable` does not turn them off.
+        ctx.config.server.middlewares =
+            serde_yaml::from_str("secure_headers: { overrides: { x-frame-options: DENY } }")
+                .unwrap();
+        let changed = headers(&ctx).await;
+        assert_eq!(changed["x-frame-options"], "DENY");
+        assert_eq!(changed["x-content-type-options"], "nosniff");
+
+        ctx.config.server.middlewares =
+            serde_yaml::from_str("secure_headers: { enable: false }").unwrap();
+        assert!(!headers(&ctx).await.contains_key("x-frame-options"));
     }
 
-    #[test]
-    fn insert_before_hit() {
-        let mut s = stack(&["a", "b", "c"]);
-        s.insert_before("b", Box::new(DummyMw("x")));
-        assert_eq!(names(&s), vec!["a", "x", "b", "c"]);
+    #[tokio::test]
+    async fn forgery_protection_is_off_only_when_it_is_turned_off() {
+        let is_on = |ctx: &AppContext| {
+            let layers = default_stack(ctx).into_layers();
+            let mut found = layers.iter().filter(|l| l.name() == "forgery_protection");
+            found.next().unwrap().is_enabled()
+        };
+        let mut ctx = get_app_context().await;
+        for (block, on) in [
+            ("forgery_protection: { exempt: [/api/] }", true),
+            ("forgery_protection: {}", true),
+            ("forgery_protection:", true),
+            ("forgery_protection: { enable: true }", true),
+            ("forgery_protection: { enable: false }", false),
+        ] {
+            ctx.config.server.middlewares = serde_yaml::from_str(block).unwrap();
+            assert_eq!(is_on(&ctx), on, "{block}");
+        }
+
+        // Without a block, on for an app that signs in with a cookie.
+        ctx.config.server.middlewares = Config::default();
+        ctx.config.auth = None;
+        assert!(!is_on(&ctx));
+        ctx.config.auth =
+            serde_yaml::from_str("{ session: { secret: 0123456789abcdef } }").unwrap();
+        assert!(is_on(&ctx));
     }
 
-    #[test]
-    fn insert_after_hit() {
-        let mut s = stack(&["a", "b", "c"]);
-        s.insert_after("b", Box::new(DummyMw("x")));
-        assert_eq!(names(&s), vec!["a", "b", "x", "c"]);
-    }
-
-    #[test]
-    fn insert_before_miss_appends() {
-        let mut s = stack(&["a", "b", "c"]);
-        s.insert_before("nope", Box::new(DummyMw("x")));
-        assert_eq!(names(&s), vec!["a", "b", "c", "x"]);
-    }
-
-    #[test]
-    fn insert_after_miss_appends() {
-        let mut s = stack(&["a", "b", "c"]);
-        s.insert_after("nope", Box::new(DummyMw("x")));
-        assert_eq!(names(&s), vec!["a", "b", "c", "x"]);
-    }
-
-    #[test]
-    fn replace_hit() {
-        let mut s = stack(&["a", "b", "c"]);
-        s.replace("b", Box::new(DummyMw("x")));
-        assert_eq!(names(&s), vec!["a", "x", "c"]);
-        assert_eq!(s.len(), 3);
-    }
-
-    #[test]
-    fn replace_miss_no_op() {
-        let mut s = stack(&["a", "b", "c"]);
-        s.replace("nope", Box::new(DummyMw("x")));
-        assert_eq!(names(&s), vec!["a", "b", "c"]);
-    }
-
-    #[test]
-    fn delete_hit() {
-        let mut s = stack(&["a", "b", "c"]);
-        s.delete("b");
-        assert_eq!(names(&s), vec!["a", "c"]);
-        assert_eq!(s.len(), 2);
-    }
-
-    #[test]
-    fn delete_miss_no_op() {
-        let mut s = stack(&["a", "b", "c"]);
-        s.delete("nope");
-        assert_eq!(names(&s), vec!["a", "b", "c"]);
-        assert_eq!(s.len(), 3);
-    }
-
-    #[test]
-    fn chaining_returns_mut_self() {
-        let mut s = stack(&["a", "b", "c"]);
-        s.insert_before("a", Box::new(DummyMw("x")))
-            .insert_after("c", Box::new(DummyMw("y")))
-            .replace("b", Box::new(DummyMw("z")))
-            .delete("a");
-        assert_eq!(names(&s), vec!["x", "z", "c", "y"]);
+    #[tokio::test]
+    async fn edits_by_type_apply_and_bad_anchors_are_reported() {
+        struct Missing;
+        let ctx = get_app_context().await;
+        let mut stack = default_stack(&ctx);
+        stack.remove::<powered_by::PoweredBy>();
+        stack.insert_after::<request_id::RequestId>(request_id::RequestId { enable: true });
+        assert!(!stack.names().contains(&"powered_by"));
+        stack.check().unwrap();
+        stack.insert_before::<Missing>(request_id::RequestId { enable: true });
+        let err = stack.check().unwrap_err().to_string();
+        assert!(err.contains("insert_before"), "{err}");
     }
 }

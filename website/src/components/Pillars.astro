@@ -1,17 +1,17 @@
 ---
-// Ported from the reference `.pillars`/`.pc`/`.applied`/`#stampInk`
-// blocks (markup + styles), see
-// docs/superpowers/specs/2026-07-17-homepage-direction-a-reference.html.
+// The `.pillars`/`.pc`/`.applied`/`#stampInk`
+// blocks (markup + styles).
+//
 //
 // The `.applied` stamp is a static, distressed rubber-stamp silhouette of
 // the Loco mark — grayscaled, contrast-boosted, and multiplied through the
 // `#stampInk` SVG filter (roughened edges + speckled ink loss). It has NO
-// entrance/fall-in animation (explicitly rejected in the plan) and is
+// entrance/fall-in animation, on purpose, and is
 // positioned to clip at the card's top-right corner via the card's own
 // `overflow:hidden`.
 //
-// The reference inlines the mark as a base64 data: URI; here it's the
-// existing `/loco-mark.svg` static asset instead — same visual result,
+// The mark is the existing `/loco-mark.svg` static asset rather than a
+// base64 data: URI — same visual result,
 // no giant inline blob.
 const PILLARS = [
   {icon:'battery', title:'Batteries included', copy:'Service, data, emails, background jobs, tasks, and a CLI to drive it all — in the box from day one.'},

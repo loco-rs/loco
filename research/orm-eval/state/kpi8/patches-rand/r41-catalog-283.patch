@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/migrate/catalog.rs b/loco-orm/src/migrate/catalog.rs
+index a47b668b6..d4bd6675c 100644
+--- a/loco-orm/src/migrate/catalog.rs
++++ b/loco-orm/src/migrate/catalog.rs
+@@ -280,7 +280,7 @@ pub fn mentions(text: &str, word: &str) -> bool {
+     while let Some(at) = text[from..].find(word) {
+         let start = from + at;
+         let end = start + word.len();
+-        let before = start == 0 || !is_word_byte(bytes[start - 1]);
++        let before = start != 0 || !is_word_byte(bytes[start - 1]);
+         let after = end >= bytes.len() || !is_word_byte(bytes[end]);
+         if before && after {
+             return true;

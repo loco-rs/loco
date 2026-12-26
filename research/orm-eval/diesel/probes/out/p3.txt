@@ -1,0 +1,27 @@
+error[E0271]: type mismatch resolving `<table as AppearsInFromClause<table>>::Count == Once`
+    --> probes/p3.rs:12:15
+     |
+  12 |         .load(&mut conn)?;
+     |          ---- ^^^^^^^^^ expected `Once`, found `Never`
+     |          |
+     |          required by a bound introduced by this call
+     |
+     = note: required for `email` to implement `AppearsOnTable<diesel_scenario::schema::posts::table>`
+     = note: 2 redundant requirements hidden
+     = note: required for `Grouped<Eq<email, Bound<Text, &str>>>` to implement `AppearsOnTable<diesel_scenario::schema::posts::table>`
+     = note: required for `WhereClause<Grouped<Eq<email, Bound<Text, &str>>>>` to implement `ValidWhereClause<FromClause<table>>`
+     = note: required for `SelectStatement<FromClause<table>, SelectClause<...>, ..., ...>` to implement `Query`
+     = note: required for `SelectStatement<FromClause<table>, SelectClause<...>, ..., ...>` to implement `LoadQuery<'_, _, diesel_scenario::models::Post>`
+note: required by a bound in `load`
+    --> /root/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/diesel-2.4.0/src/query_dsl/mod.rs:1814:15
+     |
+1812 |     fn load<'query, U>(self, conn: &mut Conn) -> QueryResult<Vec<U>>
+     |        ---- required by a bound in this associated function
+1813 |     where
+1814 |         Self: LoadQuery<'query, Conn, U>,
+     |               ^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `RunQueryDsl::load`
+     = note: the full name for the type has been written to '/tmp/claude-0/-home-user-loco/69229850-1641-5808-a6b1-0555f9c79887/scratchpad/orm-bench/target/debug/examples/p3-7be02dd0c6b0157a.long-type-5654553656993825438.txt'
+     = note: consider using `--verbose` to print the full type name to the console
+
+For more information about this error, try `rustc --explain E0271`.
+error: could not compile `diesel-scenario` (example "p3") due to 1 previous error

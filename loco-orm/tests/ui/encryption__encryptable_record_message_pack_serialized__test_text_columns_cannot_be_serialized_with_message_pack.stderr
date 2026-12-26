@@ -1,0 +1,50 @@
+error[E0277]: the trait bound `S: Scheme` is not satisfied
+ --> tests/ui/encryption__encryptable_record_message_pack_serialized__test_text_columns_cannot_be_serialized_with_message_pack.rs:6:32
+  |
+6 | fn takes<S: BinaryScheme>() -> Encrypted<S> {
+  |                                ^^^^^^^^^^^^ the trait `Scheme` is not implemented for `S`
+  |
+note: required by a bound in `Encrypted`
+ --> src/encryption.rs
+  |
+  | pub struct Encrypted<S: Scheme>(pub String, PhantomData<S>, Option<String>);
+  |                         ^^^^^^ required by this bound in `Encrypted`
+help: consider further restricting type parameter `S` with trait `Scheme`
+  |
+6 | fn takes<S: BinaryScheme + loco_orm::Scheme>() -> Encrypted<S> {
+  |                          ++++++++++++++++++
+
+error[E0277]: the trait bound `S: Scheme` is not satisfied
+ --> tests/ui/encryption__encryptable_record_message_pack_serialized__test_text_columns_cannot_be_serialized_with_message_pack.rs:7:5
+  |
+7 |     Encrypted::new("x")
+  |     ^^^^^^^^^ the trait `Scheme` is not implemented for `S`
+  |
+note: required by a bound in `Encrypted`
+ --> src/encryption.rs
+  |
+  | pub struct Encrypted<S: Scheme>(pub String, PhantomData<S>, Option<String>);
+  |                         ^^^^^^ required by this bound in `Encrypted`
+help: consider further restricting type parameter `S` with trait `Scheme`
+  |
+6 | fn takes<S: BinaryScheme + loco_orm::Scheme>() -> Encrypted<S> {
+  |                          ++++++++++++++++++
+
+error[E0277]: the trait bound `S: Scheme` is not satisfied
+ --> tests/ui/encryption__encryptable_record_message_pack_serialized__test_text_columns_cannot_be_serialized_with_message_pack.rs:7:5
+  |
+7 |     Encrypted::new("x")
+  |     ^^^^^^^^^^^^^^^^^^^ the trait `Scheme` is not implemented for `S`
+  |
+note: required by a bound in `Encrypted::<S>::new`
+ --> src/encryption.rs
+  |
+  | impl<S: Scheme> Encrypted<S> {
+  |         ^^^^^^ required by this bound in `Encrypted::<S>::new`
+  |     /// Wrap plaintext for a write or an equality filter.
+  |     pub fn new(plaintext: impl Into<String>) -> Self {
+  |            --- required by a bound in this associated function
+help: consider further restricting type parameter `S` with trait `Scheme`
+  |
+6 | fn takes<S: BinaryScheme + loco_orm::Scheme>() -> Encrypted<S> {
+  |                          ++++++++++++++++++

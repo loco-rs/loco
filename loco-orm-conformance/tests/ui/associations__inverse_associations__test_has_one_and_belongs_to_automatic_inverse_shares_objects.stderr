@@ -1,0 +1,7 @@
+error[E0594]: cannot assign to data in dereference of `loco_orm_conformance::ar::assoc::i1::LoadedBulb<(loco_orm::load::Seeded<loco_orm_conformance::ar::assoc::i1::bulb::car>, ())>`
+  --> tests/ui/associations__inverse_associations__test_has_one_and_belongs_to_automatic_inverse_shares_objects.rs:10:5
+   |
+10 |     parent.bulb().unwrap().name = None;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot assign
+   |
+   = help: trait `DerefMut` is required to modify through a dereference, but it is not implemented for `loco_orm_conformance::ar::assoc::i1::LoadedBulb<(loco_orm::load::Seeded<loco_orm_conformance::ar::assoc::i1::bulb::car>, ())>`

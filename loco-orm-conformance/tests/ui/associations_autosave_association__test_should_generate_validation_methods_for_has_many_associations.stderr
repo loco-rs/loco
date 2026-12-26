@@ -1,0 +1,13 @@
+warning: unused import: `loco_orm_conformance::prelude::*`
+ --> tests/ui/associations_autosave_association__test_should_generate_validation_methods_for_has_many_associations.rs:4:5
+  |
+4 | use loco_orm_conformance::prelude::*;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+error[E0599]: no method named `validate_associated_records_for_birds` found for reference `&loco_orm_conformance::ar::assoc::n2::Pirate` in the current scope
+ --> tests/ui/associations_autosave_association__test_should_generate_validation_methods_for_has_many_associations.rs:8:16
+  |
+8 |         record.validate_associated_records_for_birds();
+  |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method not found in `&loco_orm_conformance::ar::assoc::n2::Pirate`

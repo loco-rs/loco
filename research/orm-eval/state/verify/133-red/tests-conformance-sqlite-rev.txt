@@ -1,0 +1,44 @@
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 474 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.22s
+test result: ok. 252 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.30s
+test strict_loading::strict_loading__test_does_not_raise_on_eager_loading_a_habtm_relation_if_strict_loading_by_default ... FAILED
+test strict_loading::strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_habtm_relation ... FAILED
+thread 'strict_loading::strict_loading__test_does_not_raise_on_eager_loading_a_habtm_relation_if_strict_loading_by_default' (15344) panicked at loco-orm-conformance/crates/core/src/../../../src/oracle.rs:1243:13:
+oracle: value mismatch in `strict_loading__test_does_not_raise_on_eager_loading_a_habtm_relation_if_strict_loading_by_default` at L655 (assert_nothing_raised, sqlite), first difference at .attributes.id
+thread 'strict_loading::strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_habtm_relation' (15380) panicked at loco-orm-conformance/crates/core/src/../../../src/oracle.rs:1243:13:
+oracle: value mismatch in `strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_habtm_relation` at L647 (assert_nothing_raised, sqlite), first difference at .attributes.id
+test result: FAILED. 1705 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 191.79s
+test result: ok. 57 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.70s
+test result: ok. 56 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.21s
+test result: ok. 69 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.96s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.56s
+test result: ok. 50 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.86s
+test result: ok. 38 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.07s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.31s
+test result: ok. 81 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.99s
+test result: ok. 186 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 72.10s
+test migration__change_schema::migration__change_schema__test_add_column_with_postgresql_datetime_type ... FAILED
+thread 'migration__change_schema::migration__change_schema__test_add_column_with_postgresql_datetime_type' (23701) panicked at loco-orm-conformance/crates/core/src/../../../src/oracle.rs:741:9:
+oracle: `migration__change_schema__test_add_column_with_postgresql_datetime_type`: nothing recorded for key L299 (occurrence 0) in /home/user/loco/loco-orm-conformance/crates/core/../../oracle/traces/sqlite/migration/change_schema_test.json; recorded lines: []
+test result: FAILED. 749 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 102.76s
+test result: ok. 696 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 103.51s
+test result: ok. 529 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 84.29s
+test xq_relation_inspect::relations__test_already_loaded_relations_don_t_perform_a_new_query_in_inspect ... FAILED
+test xq_relation_inspect::relations__test_relations_limit_the_records_in_inspect_at_10 ... FAILED
+test xq_relation_inspect::relations__test_relations_show_the_records_in_inspect ... FAILED
+thread 'xq_relation_inspect::relations__test_already_loaded_relations_don_t_perform_a_new_query_in_inspect' (23871) panicked at loco-orm-conformance/crates/core/src/../../../src/oracle.rs:1243:13:
+oracle: value mismatch in `relations__test_already_loaded_relations_don_t_perform_a_new_query_in_inspect` at L2195/0:assert_equal (assert_equal, sqlite), first difference at (root)
+thread 'xq_relation_inspect::relations__test_relations_limit_the_records_in_inspect_at_10' (23922) panicked at loco-orm-conformance/crates/core/src/../../../src/oracle.rs:1243:13:
+oracle: value mismatch in `relations__test_relations_limit_the_records_in_inspect_at_10` at L2174 (assert_equal, sqlite), first difference at (root)
+thread 'xq_relation_inspect::relations__test_relations_show_the_records_in_inspect' (23940) panicked at loco-orm-conformance/crates/core/src/../../../src/oracle.rs:1243:13:
+oracle: value mismatch in `relations__test_relations_show_the_records_in_inspect` at L2169 (assert_equal, sqlite), first difference at (root)
+test result: FAILED. 1464 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 196.52s
+test result: ok. 55 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.50s
+test result: ok. 113 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 15.35s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 111 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.17s
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.70s
+test result: ok. 21 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.30s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 40 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

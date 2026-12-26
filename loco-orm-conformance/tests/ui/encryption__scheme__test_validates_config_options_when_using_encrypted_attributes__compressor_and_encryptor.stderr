@@ -1,0 +1,7 @@
+error[E0407]: method `compressor` is not a member of trait `Scheme`
+  --> tests/ui/encryption__scheme__test_validates_config_options_when_using_encrypted_attributes__compressor_and_encryptor.rs:12:5
+   |
+12 | /     fn compressor() -> bool {
+13 | |         true
+14 | |     }
+   | |_____^ not a member of trait `Scheme`

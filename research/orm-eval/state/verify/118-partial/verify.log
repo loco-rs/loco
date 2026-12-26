@@ -1,0 +1,15 @@
+== V0
+  - fmt
+  - layers
+  - oracle_lint
+  - manifest_lint
+  - ui_probe_lint
+  - banned
+  - guide_cov: reported, gated in V5 -- guide coverage: 307/346 mapped
+  - traces
+== V1
+side  errs  codes  file
+total: 0 impl errors, 0 test errors in 0 files
+== V2
+  clippy: skipped (--strict runs it)
+== V3

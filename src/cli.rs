@@ -7,69 +7,122 @@
 //! ```rust,ignore
 //! use myapp::app::App;
 //! use loco_rs::cli;
-//! use migration::Migrator;
 //!
 //! #[tokio::main]
 //! async fn main() {
-//!     cli::main::<App, Migrator>().await
+//!     cli::main::<App>().await
 //! }
 //! ```
-#[cfg(feature = "with-db")]
-use {crate::boot::run_db, crate::db, sea_orm_migration::MigratorTrait};
+#[cfg(loco_db)]
+use {
+    crate::boot::{run_db_of, RunDbCommand},
+    crate::db,
+};
 
+#[cfg(debug_assertions)]
+mod app_update;
+mod credentials;
+mod logs;
+pub mod output;
+pub mod schema;
+mod skills;
+mod spelling;
 mod tree;
+mod write_gate;
 
+use futures_util::future::BoxFuture;
+#[cfg(loco_db)]
+pub(crate) use write_gate::record_start;
+use write_gate::Effect;
+pub use write_gate::{require_write, Audit};
+
+#[cfg(all(feature = "console", loco_db))]
+pub use crate::console::run_script;
 pub use tree::format_templates_as_tree;
 use tree::show_list_endpoints;
+pub use tree::RoutesFormat;
 
-use clap::{ArgAction, ArgGroup, Parser, Subcommand, ValueHint};
+use clap::{ArgAction, ArgGroup, CommandFactory, Parser, Subcommand, ValueHint};
+#[cfg(any(debug_assertions, feature = "console"))]
 use colored::Colorize;
 use duct::cmd;
+use output::{emit_error, CliError, OutputArgs, OutputFormat};
 use std::fmt::Write;
 use std::path::PathBuf;
 use std::process::exit;
 
-#[cfg(feature = "worker")]
-use crate::bgworker::JobStatus;
+use crate::bgworker::{inspect::JobView, JobFilter, JobStatus, Queue};
+use crate::config::Config;
+#[cfg(debug_assertions)]
+use crate::controller;
+use crate::say::say;
 use crate::{
-    app::{AppContext, Hooks},
+    app::{
+        object::{hooks_of, AnyApp},
+        AppContext, Hooks,
+    },
     boot::{
-        create_app, create_context, list_middlewares, run_scheduler, run_task, start, RunDbCommand,
-        ServeParams, StartMode,
+        self, create_app_of, create_context_of, list_middlewares_of, run_scheduler_of, run_task_of,
+        start_of, ServeParams, StartMode,
     },
     doctor,
     environment::{resolve_from_env, Environment, DEFAULT_ENVIRONMENT},
     logger, task, Error,
 };
-#[cfg(all(debug_assertions, feature = "generators"))]
-use crate::{config::Config, controller};
+
+fn environment_help() -> String {
+    #[cfg(all(test, debug_assertions))]
+    tests::BUILT.set(tests::BUILT.get() + 1);
+    format!("Specify the environment [default: {DEFAULT_ENVIRONMENT}]")
+}
 
 #[derive(Parser)]
 #[command(author, version, about, long_about = None)]
 #[command(propagate_version = true)]
 struct Playground {
     /// Specify the environment
-    #[arg(short, long, global = true, help = &format!("Specify the environment [default: {}]", DEFAULT_ENVIRONMENT))]
+    #[arg(short, long, global = true, help = environment_help())]
     environment: Option<String>,
 }
 
 #[derive(Parser)]
 #[command(author, version, about, long_about = None)]
 #[command(propagate_version = true)]
+#[command(disable_help_subcommand = true)]
 struct Cli {
     #[command(subcommand)]
     command: Commands,
 
+    #[command(flatten)]
+    output: OutputArgs,
+
     /// Specify the environment
-    #[arg(short, long, global = true, help = &format!("Specify the environment [default: {}]", DEFAULT_ENVIRONMENT))]
+    #[arg(short, long, global = true, help = environment_help())]
     environment: Option<String>,
+
+    /// Allow a command that writes to run in production.
+    #[arg(long, global = true)]
+    write: bool,
 }
 
 #[derive(Subcommand)]
 enum Commands {
+    /// Show the development log, or another log of JSON lines
+    Logs {
+        /// Read this file instead, or standard input for `-`: the log of an app
+        /// in production, `docker logs app 2>&1 | cargo loco logs --file -`
+        #[arg(long, value_name = "PATH")]
+        file: Option<PathBuf>,
+        /// Only entries from the last 90s, 5m, 2h or 1d
+        #[arg(long, value_parser = logs::parse_since)]
+        since: Option<chrono::Duration>,
+        /// Only entries at least this severe
+        #[arg(long, value_enum)]
+        level: Option<logs::Level>,
+    },
     /// Start an app
     #[command(group(ArgGroup::new("start_mode").args(&["worker", "server_and_worker", "all"])))]
-    #[clap(alias("s"))]
+    #[clap(visible_alias = "s", alias = "server")]
     Start {
         /// Start worker. Optionally provide tags to run specific jobs (e.g. --worker=tag1,tag2)
         #[arg(short, long, action, value_delimiter = ',', num_args = 0.., conflicts_with_all = &["server_and_worker", "all"])]
@@ -93,14 +146,37 @@ enum Commands {
         #[arg(short, long, action = ArgAction::SetTrue)]
         no_banner: bool,
     },
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     /// Perform DB operations
     Db {
+        /// Also log every SQL statement (by default only one line per migration
+        /// is printed, unless the log level is `trace`)
+        #[arg(short, long, global = true)]
+        verbose: bool,
         #[command(subcommand)]
         command: DbCommands,
     },
+    /// Manage the app's own files
+    #[cfg(debug_assertions)]
+    App {
+        #[command(subcommand)]
+        command: app_update::AppCommands,
+    },
     /// Describe all application endpoints
-    Routes {},
+    Routes {
+        /// Only the routes of this controller (`-c posts`)
+        #[arg(short = 'c', long = "controller")]
+        controller: Option<String>,
+        /// Only the routes with this in their prefix, verb, path or action
+        #[arg(short = 'g', long = "grep")]
+        grep: Option<String>,
+        /// A block per route: where it is drawn, its middleware, constraints
+        #[arg(long)]
+        expanded: bool,
+        /// How to print them
+        #[arg(long, value_enum, default_value_t = RoutesFormat::Table)]
+        format: RoutesFormat,
+    },
     /// Describe all application middlewares
     Middleware {
         // print out the middleware configurations.
@@ -108,7 +184,7 @@ enum Commands {
         show_config: bool,
     },
     /// Run a custom task
-    #[clap(alias("t"))]
+    #[clap(visible_alias = "t")]
     Task {
         /// Task name (identifier)
         name: Option<String>,
@@ -118,7 +194,6 @@ enum Commands {
         #[clap(trailing_var_arg = true, allow_hyphen_values = true)]
         params: Vec<String>,
     },
-    #[cfg(feature = "worker")]
     /// Managing jobs queue.
     Jobs {
         #[command(subcommand)]
@@ -143,30 +218,136 @@ enum Commands {
     },
     /// code generation creates a set of files and code templates based on a
     /// predefined set of rules.
-    #[cfg(all(debug_assertions, feature = "generators"))]
-    #[clap(alias("g"))]
+    #[cfg(debug_assertions)]
+    #[clap(visible_alias = "g")]
     Generate {
         /// What to generate
         #[command(subcommand)]
         component: ComponentArg,
+    },
+    /// Undo what `generate` wrote: delete its files and take its lines out of
+    /// the files it wired them into.
+    #[cfg(debug_assertions)]
+    #[clap(visible_alias = "d")]
+    #[command(after_help = format!("{}
+  - Undo `cargo loco generate scaffold post title:string`:
+      $ cargo loco destroy scaffold post
+
+Every `generate` leaves a record in `.loco/generated/`; keep those in git. A file edited since
+stops the command, and nothing is deleted, unless `--force` is given. Roll back a migration
+(`cargo loco db rollback`) before destroying it.
+", "Examples:".bold().underline()))]
+    Destroy {
+        /// The generator to undo, such as `model` or `scaffold`
+        generator: String,
+        /// The name it was given
+        name: Option<String>,
+        /// The fields it was given; they are not needed
+        #[arg(hide = true)]
+        fields: Vec<String>,
+        /// Also delete files that were edited since
+        #[arg(short, long)]
+        force: bool,
     },
     /// Validate and diagnose configurations.
     Doctor {
         /// print out the current configurations.
         #[arg(short, long, action)]
         config: bool,
-        /// Deprecated alias for `--environment production`.
+        /// Check that every file under `src/{controllers,jobs,tasks,mailers,
+        /// initializers,models,migrations}` is declared with `mod`, and that
+        /// every job, task, model and migration is registered.
         ///
-        /// Checks the production environment, skipping the ones that only make
-        /// sense on a development machine.
-        #[arg(short, long, action)]
-        production: bool,
+        /// Run from the project root.
+        #[arg(long, action, conflicts_with = "config")]
+        wiring: bool,
     },
     /// Display the app version
     Version {},
 
+    /// Encrypted credentials (`config/credentials/<env>.yml.enc`)
+    Credentials {
+        #[command(subcommand)]
+        command: CredentialsCommands,
+    },
+
+    /// Describe every command, its arguments and what it prints (`--json`
+    /// for the machine-readable form); `help <command>` shows one command's
+    /// usage.
+    Help {
+        /// The command to show, e.g. `db migrate`.
+        command: Vec<String>,
+    },
+
+    /// Inspect the configuration
+    Config {
+        #[command(subcommand)]
+        command: ConfigCommands,
+    },
+
+    /// Describe the app: models, columns, associations, scopes, routes, jobs
+    /// and tasks
+    Describe {},
+
+    /// Write the generated files of the `loco` agent skill: `cli.md` from this
+    /// command line, `app.md` from what `describe` prints
+    Skills {
+        /// Write nothing; fail when a file is missing or out of date
+        #[arg(long)]
+        check: bool,
+    },
+
+    /// Open a prompt over the app's models (Rhai: Rust-like, no compile step)
+    #[cfg(all(feature = "console", loco_db))]
+    #[clap(visible_alias = "c")]
+    Console {
+        /// Run in one transaction and roll it back on exit
+        #[arg(short, long, conflicts_with_all = &["read_only", "write"])]
+        sandbox: bool,
+        /// Run in one read-only transaction. The default in production
+        #[arg(long, conflicts_with = "write")]
+        read_only: bool,
+        /// Allow writes in production
+        #[arg(long)]
+        write: bool,
+        /// Rows to print of an array or a query: 100 when not given (10 of a
+        /// query printed as text), 0 for all
+        #[arg(long, value_name = "N")]
+        limit: Option<usize>,
+    },
+    /// Evaluate one console expression and print its value
+    #[cfg(all(feature = "console", loco_db))]
+    #[command(after_help = format!("{}
+  $ cargo loco eval 'Post::published().count()' --json
+  {{\"ok\":true,\"value\":3,\"more\":0,\"sql\":[\"SELECT COUNT(*) ...\"],\"ms\":1.2}}", "Examples:".bold().underline()))]
+    Eval {
+        /// The expression
+        expression: String,
+        /// Allow writes. Without it the database refuses them
+        #[arg(long)]
+        write: bool,
+        /// Rows to print of an array or a query: 100 when not given (10 of a
+        /// query printed as text), 0 for all
+        #[arg(long, value_name = "N")]
+        limit: Option<usize>,
+    },
+    /// Compile a Rust file against the app and run it, with `ctx` and `db` in
+    /// scope
+    #[cfg(all(feature = "console", loco_db))]
+    #[command(after_help = format!("{}
+  $ cargo loco runner scripts/backfill.rs --since 2024-01-01
+  $ cargo loco runner 'println!(\"{{}}\", ctx.environment)'
+  $ cargo loco runner - < scripts/backfill.rs", "Examples:".bold().underline()))]
+    Runner {
+        /// A Rust file, `-` for standard input, or the code itself
+        source: String,
+        /// Passed to the script as `args`
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
+
     /// Watch and restart the app
-    #[clap(alias("w"))]
+    #[clap(visible_alias = "w")]
     Watch {
         /// start worker
         #[arg(short, long, action, value_delimiter = ',', num_args = 0..)]
@@ -180,27 +361,54 @@ enum Commands {
     },
 }
 
-#[cfg(all(debug_assertions, feature = "generators"))]
+#[derive(Subcommand)]
+enum CredentialsCommands {
+    /// Edit the environment's credentials in `$VISUAL` / `$EDITOR`, creating
+    /// the file and its key the first time. Needs a terminal unless
+    /// `--from-file` is given.
+    Edit {
+        /// Replace the credentials with this YAML file (`-` for stdin)
+        /// instead of opening an editor.
+        #[arg(long, value_hint = ValueHint::FilePath)]
+        from_file: Option<PathBuf>,
+    },
+    /// Print the decrypted credentials.
+    Show,
+    /// Print one decrypted credential.
+    Fetch {
+        /// Its name, with a dot between the levels (`smtp.password`)
+        name: String,
+    },
+}
+
+#[derive(Subcommand)]
+enum ConfigCommands {
+    /// Print the merged configuration for the environment, secrets shown as
+    /// `[secret]`.
+    Show,
+}
+
+#[cfg(debug_assertions)]
 #[derive(Subcommand)]
 enum ComponentArg {
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     /// Generates a new model file for defining the data structure of your
     /// application, and test file logic.
     #[command(after_help = format!(
     "{}  
   - Generate empty model:
-      $ cargo loco g model posts
+      $ cargo loco generate model post
 
   - Generate model with fields:
-      $ cargo loco g model posts title:string! content:text
+      $ cargo loco generate model post title:string! content:text
 
   - Generate model with references:
-      $ cargo loco g model movies long_title:string director:references award:references:prize_id
+      $ cargo loco generate model movie long_title:string director:references award:references:prize_id
       # 'director:references' references the 'directors' table with 'director_id' on 'movies'
       # 'award:references:prize_id' references the 'awards' table with 'prize_id' on 'movies'
 
   - Generate model without timestamps:
-      $ cargo loco g model posts title:string content:text --without-tz
+      $ cargo loco generate model post title:string content:text --without-tz
 ",
     "Examples:".bold().underline()
 ))]
@@ -213,49 +421,47 @@ enum ComponentArg {
         without_tz: bool,
 
         /// Model fields, eg. title:string hits:int
-        #[clap(value_parser = parse_key_val::<String,String>)]
+        #[clap(value_parser = parse_field)]
         fields: Vec<(String, String)>,
     },
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     /// Generates a new migration file
     #[command(after_help = format!("{}
   - Create a new table:
-      $ cargo loco g migration CreatePosts title:string
+      $ cargo loco generate migration CreatePosts title:string
       # Creates a migration to add a 'posts' table with a 'title' column of type string.
 
   - Add columns to an existing table:
-      $ cargo loco g migration AddNameAndAgeToUsers name:string age:int
+      $ cargo loco generate migration AddNameAndAgeToUsers name:string age:int
       # Adds 'name' (string) and 'age' (integer) columns to the 'users' table.
 
   - Remove columns from a table:
-      $ cargo loco g migration RemoveNameAndAgeFromUsers name:string age:int
+      $ cargo loco generate migration RemoveNameAndAgeFromUsers name:string age:int
       # Removes 'name' and 'age' columns from the 'users' table.
 
   - Add a foreign key reference:
-      $ cargo loco g migration AddUserRefToPosts user:references
+      $ cargo loco generate migration AddUserRefToPosts user:references
       # Adds a reference to the 'users' table in the 'posts' table.
 
   - Create a join table:
-      $ cargo loco g migration CreateJoinTableUsersAndGroups count:int
-      # Creates a join table 'users_groups' with an additional 'count' column.
+      $ cargo loco generate migration CreateJoinTablePostTag post tag position:int
+      # Creates a join table 'posts_tags' with an additional 'position' column.
 
   - Create an empty migration:
-      $ cargo loco g migration FixUsersTable
+      $ cargo loco generate migration FixUsersTable
       # Creates a blank migration file for custom edits to the 'users' table.
 
   - Create migration without timestamps:
-      $ cargo loco g migration CreatePosts title:string --without-tz
+      $ cargo loco generate migration CreatePosts title:string --without-tz
       # Creates a migration without timestamp columns
 
   - Create join table without timestamps:
-      $ cargo loco g migration CreateJoinTableUsersAndGroups count:int --without-tz
+      $ cargo loco generate migration CreateJoinTablePostTag post tag --without-tz
       # Creates a join table without timestamp columns
 
 After running the migration, follow these steps to complete the process:
   - Apply the migration:
     $ cargo loco db migrate
-  - Generate the model entities:
-    $ cargo loco db entities
 ", "Examples:".bold().underline()))]
     Migration {
         /// Name of the migration to generate
@@ -266,17 +472,17 @@ After running the migration, follow these steps to complete the process:
         without_tz: bool,
 
         /// Table fields, eg. title:string hits:int
-        #[clap(value_parser = parse_key_val::<String,String>, )]
+        #[clap(value_parser = parse_field)]
         fields: Vec<(String, String)>,
     },
-    #[cfg(feature = "with-db")]
+    #[cfg(loco_db)]
     /// Generates a CRUD scaffold, model and controller
     #[command(after_help = format!("{}
- $ cargo loco g model posts title:string! user:references
+ $ cargo loco generate model post title:string! user:references
 
- $ cargo loco g scaffold posts title:string! user:references --without-tz
+ $ cargo loco generate scaffold post title:string! user:references --without-tz
 
- $ cargo loco g scaffold posts title:string! --no-auth", "Examples:".bold().underline()))]
+ $ cargo loco generate scaffold post title:string! --no-auth", "Examples:".bold().underline()))]
     Scaffold {
         /// Name of the thing to generate
         name: String,
@@ -285,23 +491,13 @@ After running the migration, follow these steps to complete the process:
         #[arg(long, action)]
         without_tz: bool,
 
-        /// Generate public routes. Scaffolded handlers take an `auth::JWT`
-        /// extractor by default, so they answer 401 without a bearer token.
+        /// Let anyone reach the routes. By default they need a signed-in user,
+        /// which takes an app with authentication.
         #[arg(long, action)]
         no_auth: bool,
 
-        /// Deprecated in 1.0: generators are adaptive now. Accepted so existing
-        /// commands keep working — `--api` is a no-op, `--html`/`--htmx` explain
-        /// the React SPA move. Hidden to keep the new CLI surface clean.
-        #[arg(long, action, hide = true)]
-        api: bool,
-        #[arg(long, action, hide = true)]
-        html: bool,
-        #[arg(long, action, hide = true)]
-        htmx: bool,
-
         /// Model fields, eg. title:string hits:int
-        #[clap(value_parser = parse_key_val::<String,String>)]
+        #[clap(value_parser = parse_field)]
         fields: Vec<(String, String)>,
     },
     /// Generate a new controller with the given controller name, and test file.
@@ -313,8 +509,8 @@ After running the migration, follow these steps to complete the process:
   - Generate a controller with actions:
       $ cargo loco generate controller posts list remove update
 
-  - Generate a controller whose routes require a JWT:
-      $ cargo loco generate controller posts --auth
+  - Generate a controller anyone can reach, in an app with authentication:
+      $ cargo loco generate controller posts --no-auth
 ",
     "Examples:".bold().underline()
 ))]
@@ -322,21 +518,11 @@ After running the migration, follow these steps to complete the process:
         /// Name of the thing to generate
         name: String,
 
-        /// Add an `auth::JWT` extractor to every generated handler. A generated
-        /// controller is public by default — the mirror of scaffold's
-        /// `--no-auth`.
+        /// Let anyone reach the routes. In an app with authentication every
+        /// route needs a signed-in user by default; an app without it has only
+        /// public routes.
         #[arg(long, action)]
-        auth: bool,
-
-        /// Deprecated in 1.0: generators are adaptive now. Accepted so existing
-        /// commands keep working — `--api` is a no-op, `--html`/`--htmx` explain
-        /// the React SPA move. Hidden to keep the new CLI surface clean.
-        #[arg(long, action, hide = true)]
-        api: bool,
-        #[arg(long, action, hide = true)]
-        html: bool,
-        #[arg(long, action, hide = true)]
-        htmx: bool,
+        no_auth: bool,
 
         /// Actions
         actions: Vec<String>,
@@ -348,15 +534,26 @@ After running the migration, follow these steps to complete the process:
     },
     /// Generate a scheduler jobs configuration template
     Scheduler {},
-    /// Generate worker
-    Worker {
+    #[cfg(loco_db)]
+    /// Set up file attachments: the migration for their two tables and the
+    /// route that serves them
+    Attachments {},
+    /// Generate a background job, queued with `perform_later`
+    Job {
         /// Name of the thing to generate
         name: String,
     },
-    /// Generate mailer
+    /// Generate a mailer, with a method and two templates for each mail
+    #[command(after_help = format!("{}
+  - Generate `src/mailers/user_mailer.rs` with the mail `welcome`:
+      $ cargo loco generate mailer user welcome
+", "Examples:".bold().underline()))]
     Mailer {
         /// Name of the thing to generate
         name: String,
+
+        /// The mails it sends, eg. welcome
+        actions: Vec<String>,
     },
     /// Generate a notifier: one notification delivered in the background to
     /// Slack, webhooks and email
@@ -369,8 +566,12 @@ After running the migration, follow these steps to complete the process:
         /// Name of the thing to generate
         name: String,
     },
+    /// Generate sign-in with an email address and a password: the `User` and
+    /// `Session` models, their migration, controllers and mailer
+    #[cfg(loco_db)]
+    Authentication {},
     /// Generate OAuth sign-in for a provider (github, google, or a generic
-    /// OAuth2/OIDC provider): a controller, its config and the `auth_oauth`
+    /// OAuth2/OIDC provider): a controller, its config and the `oauth`
     /// feature.
     Oauth {
         /// Provider name, e.g. `github`, `google` or `okta`
@@ -408,41 +609,11 @@ After running the migration, follow these steps to complete the process:
     },
 }
 
-/// Handle the scaffold/controller "kind" flags that 1.0's adaptive generators
-/// removed (`--api` / `--html` / `--htmx`).
-///
-/// Scaffold now auto-detects headless vs. clientside from the app's `frontend/`,
-/// and controllers are always API controllers — so no kind flag is needed. We
-/// still *accept* the old flags (rather than letting clap reject them with a
-/// cryptic `unexpected argument` error) so existing tutorials, blog posts, and
-/// muscle memory keep working: `--api` is a no-op, `--html`/`--htmx` point at
-/// the React SPA that replaced server-rendered views.
-#[cfg(all(debug_assertions, feature = "generators"))]
-// `html` and `htmx` are the flag names users typed; they cannot be renamed apart.
-#[allow(clippy::similar_names)]
-fn warn_legacy_scaffold_kind(api: bool, html: bool, htmx: bool) -> crate::Result<()> {
-    if html || htmx {
-        return Err(crate::Error::string(
-            "`--html`/`--htmx` view scaffolds were replaced by the React SPA frontend in 1.0. \
-             Generators are adaptive now: scaffold emits the React frontend automatically when \
-             the app has a `frontend/`, and only the typed backend otherwise — no kind flag \
-             needed. See https://loco.rs/docs/how-to/use-generators/",
-        ));
-    }
-    if api {
-        eprintln!(
-            "note: `--api` is no longer needed — generators are adaptive in 1.0 (headless by \
-             default, React frontend when the app has one)."
-        );
-    }
-    Ok(())
-}
-
-#[cfg(all(debug_assertions, feature = "generators"))]
+#[cfg(debug_assertions)]
 impl ComponentArg {
     fn into_gen_component(self, config: &Config) -> crate::Result<loco_gen::Component> {
         match self {
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_db)]
             Self::Model {
                 name,
                 without_tz,
@@ -452,7 +623,7 @@ impl ComponentArg {
                 with_tz: !without_tz,
                 fields,
             }),
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_db)]
             Self::Migration {
                 name,
                 without_tz,
@@ -462,17 +633,13 @@ impl ComponentArg {
                 with_tz: !without_tz,
                 fields,
             }),
-            #[cfg(feature = "with-db")]
+            #[cfg(loco_db)]
             Self::Scaffold {
                 name,
                 without_tz,
                 no_auth,
-                api,
-                html,
-                htmx,
                 fields,
             } => {
-                warn_legacy_scaffold_kind(api, html, htmx)?;
                 Ok(loco_gen::Component::Scaffold {
                     name,
                     with_tz: !without_tz,
@@ -486,25 +653,23 @@ impl ComponentArg {
             }
             Self::Controller {
                 name,
-                auth,
-                api,
-                html,
-                htmx,
+                no_auth,
                 actions,
-            } => {
-                warn_legacy_scaffold_kind(api, html, htmx)?;
-                Ok(loco_gen::Component::Controller {
-                    name,
-                    actions,
-                    auth,
-                })
-            }
+            } => Ok(loco_gen::Component::Controller {
+                name,
+                actions,
+                auth: !no_auth,
+            }),
             Self::Task { name } => Ok(loco_gen::Component::Task { name }),
             Self::Scheduler {} => Ok(loco_gen::Component::Scheduler {}),
-            Self::Worker { name } => Ok(loco_gen::Component::Worker { name }),
-            Self::Mailer { name } => Ok(loco_gen::Component::Mailer { name }),
+            #[cfg(loco_db)]
+            Self::Attachments {} => Ok(loco_gen::Component::Attachments {}),
+            Self::Job { name } => Ok(loco_gen::Component::Job { name }),
+            Self::Mailer { name, actions } => Ok(loco_gen::Component::Mailer { name, actions }),
             Self::Notifier { name } => Ok(loco_gen::Component::Notifier { name }),
             Self::Data { name } => Ok(loco_gen::Component::Data { name }),
+            #[cfg(loco_db)]
+            Self::Authentication {} => Ok(loco_gen::Component::Authentication {}),
             Self::Oauth { provider } => Ok(loco_gen::Component::OAuth { provider }),
             Self::Deployment { kind } => Ok(kind.to_generator_component(config)),
             Self::Override {
@@ -517,74 +682,367 @@ impl ComponentArg {
     }
 }
 
+#[cfg(loco_db)]
 #[derive(Subcommand)]
 enum DbCommands {
-    /// Create schema
+    /// Create the database
     Create,
-    /// Migrate schema (up)
-    Migrate,
-    /// Run one down migration, or add a number to run multiple down migrations
-    /// (i.e. `down 2`)
-    Down {
-        /// The number of migrations to rollback
+    /// Create the database if it is missing, then load the schema (or migrate) and
+    /// seed an empty database, or migrate one that has recorded migrations. Drops nothing
+    Prepare,
+    /// Drop the database, and the queue's when it has one of its own
+    Drop,
+    /// Apply the pending migrations, or go to the version you give
+    Migrate {
+        /// Migrate up or down to this version; `0` rolls everything back
+        #[arg(long, value_name = "VERSION", value_parser = migration_version, conflicts_with_all = ["up", "down"])]
+        to: Option<i64>,
+        /// Apply this one migration
+        #[arg(long, value_name = "VERSION", value_parser = migration_version, conflicts_with = "down")]
+        up: Option<i64>,
+        /// Roll back this one migration
+        #[arg(long, value_name = "VERSION", value_parser = migration_version)]
+        down: Option<i64>,
+    },
+    /// Apply the next pending migration, or add a number to apply several
+    Forward {
+        /// The number of migrations to apply
         #[arg(default_value_t = 1)]
         steps: u32,
     },
-    /// Drop all tables, then reapply all migrations
-    Reset,
+    /// Roll back the last migration, or add a number to roll back several
+    /// (i.e. `rollback 2`)
+    Rollback {
+        /// The number of migrations to rollback [default: 1]
+        steps: Option<u32>,
+    },
+    /// Roll back the last migrations and apply them again
+    Redo {
+        /// The number of migrations to redo
+        #[arg(default_value_t = 1)]
+        steps: u32,
+    },
+    /// Drop everything in the database, reapply all migrations and seed the database
+    Reset {
+        /// Leave the database without seeds
+        #[arg(long)]
+        no_seed: bool,
+    },
     /// Migration status
     Status,
-    /// Generate entity .rs files from database schema
-    #[cfg(debug_assertions)]
-    Entities,
+    /// Print the version of the last applied migration
+    Version,
+    /// End with status 1 when a migration is not applied, and name it
+    AbortIfPendingMigrations,
     /// Truncate data in tables (without dropping)
     Truncate,
-    /// Seed your database with initial data or dump tables to files.
+    /// Seed your database with initial data, or dump it with `Hooks::dump`.
     Seed {
         /// Clears all data in the database before seeding.
         #[arg(short, long)]
         reset: bool,
-        /// Dumps all database tables to files.
+        /// Dumps the database through `Hooks::dump`.
         #[arg(short, long)]
         dump: bool,
-        /// Specifies specific tables to dump.
-        #[arg(long, value_delimiter = ',')]
-        dump_tables: Option<Vec<String>>,
-        /// Specifies the folder containing seed files (defaults to
-        /// 'src/fixtures').
-        #[arg(long, default_value = "src/fixtures")]
+        /// The folder of seed files
+        #[arg(long, default_value = "db/seeds")]
         from: PathBuf,
     },
-    /// Dump database schema
-    Schema,
+    /// Dump the database schema to `db/schema.rs` (the default), or load it
+    Schema {
+        #[command(subcommand)]
+        command: Option<SchemaCommands>,
+    },
+    /// Load the test fixtures into the database
+    Fixtures {
+        #[command(subcommand)]
+        command: FixturesCommands,
+    },
+    /// Carry over the migration records of a database Loco 1.x migrated
+    Migrations {
+        #[command(subcommand)]
+        command: MigrationsCommands,
+    },
 }
 
+#[cfg(loco_db)]
+#[derive(Subcommand, Debug, Clone)]
+enum SchemaCommands {
+    /// Write the database schema to `db/schema.rs`
+    Dump,
+    /// Empty the database and build it from `Hooks::schema`, recording the
+    /// migrations the schema holds as applied
+    Load,
+}
+
+#[cfg(loco_db)]
+#[derive(Subcommand, Debug, Clone)]
+enum FixturesCommands {
+    /// Replace the rows of every table that has a fixture file
+    Load {
+        /// The fixture folder
+        #[arg(long, default_value = "tests/fixtures")]
+        from: PathBuf,
+    },
+}
+
+#[cfg(loco_db)]
+#[derive(Subcommand, Debug, Clone)]
+enum MigrationsCommands {
+    /// Record in `schema_migrations` the migrations `seaql_migrations` lists as
+    /// applied, once every one of them is in the app
+    Import {
+        /// Print what would be recorded and change nothing
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Clear a migration that stopped half way, dropping an invalid index it left. Without
+    /// a flag, only when nothing it did is in the database
+    Repair {
+        /// Record it as applied: you did the rest of it by hand
+        #[arg(long, conflicts_with = "reverted")]
+        applied: bool,
+        /// Record it as not applied: you undid what it did
+        #[arg(long)]
+        reverted: bool,
+    },
+}
+
+/// A migration's version, as Rails takes it: `2024_01_02_030405` too.
+#[cfg(loco_db)]
+fn migration_version(typed: &str) -> Result<i64, String> {
+    typed
+        .replace('_', "")
+        .parse()
+        .ok()
+        .filter(|version| *version >= 0)
+        .ok_or_else(|| "a version is the number a migration's name starts with".to_string())
+}
+
+#[cfg(loco_db)]
 impl From<DbCommands> for RunDbCommand {
     fn from(value: DbCommands) -> Self {
         match value {
-            DbCommands::Migrate => Self::Migrate,
-            DbCommands::Down { steps } => Self::Down(steps),
-            DbCommands::Reset => Self::Reset,
-            DbCommands::Status => Self::Status,
-            #[cfg(debug_assertions)]
-            DbCommands::Entities => Self::Entities,
-            DbCommands::Truncate => Self::Truncate,
-            DbCommands::Seed {
-                reset,
-                from,
-                dump,
-                dump_tables,
-            } => Self::Seed {
-                reset,
-                from,
-                dump,
-                dump_tables,
+            DbCommands::Migrate { to, up, down } => match (to, up, down) {
+                (Some(version), ..) => Self::MigrateTo(version),
+                (_, Some(version), _) => Self::MigrateUp(version),
+                (.., Some(version)) => Self::MigrateDown(version),
+                _ => Self::Migrate,
             },
+            DbCommands::Forward { steps } => Self::Forward(steps),
+            DbCommands::Version => Self::Version,
+            DbCommands::AbortIfPendingMigrations => Self::AbortIfPendingMigrations,
+            DbCommands::Rollback { steps } => Self::Down(steps),
+            DbCommands::Redo { steps } => Self::Redo(steps),
+            DbCommands::Reset { no_seed: true } => Self::MigrateReset,
+            DbCommands::Reset { no_seed: false } => Self::Reset,
+            DbCommands::Status => Self::Status,
+            DbCommands::Truncate => Self::Truncate,
+            DbCommands::Seed { reset, from, dump } => Self::Seed { reset, from, dump },
+            DbCommands::Prepare => Self::Prepare,
             DbCommands::Create => {
                 unreachable!("Create db should't handled in the global db commands")
             }
-            DbCommands::Schema => Self::Schema,
+            DbCommands::Drop => unreachable!("drop runs before the app connects"),
+            DbCommands::Schema { command } => match command {
+                None | Some(SchemaCommands::Dump) => Self::Schema,
+                Some(SchemaCommands::Load) => Self::SchemaLoad,
+            },
+            DbCommands::Fixtures {
+                command: FixturesCommands::Load { from },
+            } => Self::FixturesLoad(from),
+            DbCommands::Migrations {
+                command: MigrationsCommands::Import { dry_run },
+            } => Self::MigrationsImport { dry_run },
+            #[cfg(loco_db)]
+            DbCommands::Migrations {
+                command: MigrationsCommands::Repair { applied, reverted },
+            } => Self::MigrationsRepair(match (applied, reverted) {
+                (true, _) => Some(loco_orm::migrate::Mark::Applied),
+                (_, true) => Some(loco_orm::migrate::Mark::Reverted),
+                _ => None,
+            }),
         }
+    }
+}
+
+impl Commands {
+    /// What the command does. No arm stands for "any other command", so a new
+    /// one does not compile until it is listed here.
+    #[allow(clippy::match_same_arms)]
+    fn effect(&self) -> Effect {
+        let changes = |name: &str| Effect::Changes(name.to_string());
+        match self {
+            Self::Logs { .. }
+            | Self::Routes { .. }
+            | Self::Middleware { .. }
+            | Self::Doctor { .. }
+            | Self::Version {}
+            | Self::Help { .. }
+            | Self::Describe {} => Effect::Reads,
+            Self::Config { command } => match command {
+                ConfigCommands::Show => Effect::Reads,
+            },
+            Self::Start { .. } | Self::Watch { .. } => Effect::RunsApp,
+            Self::Scheduler { list: true, .. } => Effect::Reads,
+            // Runs the commands of any file, not only the deployed schedule.
+            Self::Scheduler {
+                config_path: Some(_),
+                ..
+            } => changes("scheduler --config"),
+            Self::Scheduler { .. } => Effect::RunsApp,
+            Self::Task { name: None, .. } => Effect::Reads,
+            Self::Task {
+                name: Some(name), ..
+            } => Effect::Changes(format!("task {name}")),
+            Self::Skills { check: true } => Effect::Reads,
+            Self::Skills { check: false } => Effect::WritesFiles,
+            #[cfg(debug_assertions)]
+            Self::App {
+                command: app_update::AppCommands::Update { .. },
+            } => Effect::WritesFiles,
+            #[cfg(debug_assertions)]
+            Self::Generate { .. } | Self::Destroy { .. } => Effect::WritesFiles,
+            Self::Credentials { command } => match command {
+                CredentialsCommands::Edit { .. } => changes("credentials edit"),
+                CredentialsCommands::Show | CredentialsCommands::Fetch { .. } => Effect::Reads,
+            },
+            // Read-only, or rolled back, unless `--write` is given.
+            #[cfg(all(feature = "console", loco_db))]
+            Self::Console { write: true, .. } => changes("console"),
+            #[cfg(all(feature = "console", loco_db))]
+            Self::Eval { write: true, .. } => changes("eval"),
+            #[cfg(all(feature = "console", loco_db))]
+            Self::Console { .. } | Self::Eval { .. } => Effect::Reads,
+            // Runs any code against the app.
+            #[cfg(all(feature = "console", loco_db))]
+            Self::Runner { .. } => changes("runner"),
+            #[cfg(loco_db)]
+            Self::Db { command, .. } => match command {
+                DbCommands::Create => changes("db create"),
+                DbCommands::Prepare => changes("db prepare"),
+                DbCommands::Drop => changes("db drop"),
+                DbCommands::Migrate { .. } => changes("db migrate"),
+                DbCommands::Forward { .. } => changes("db forward"),
+                DbCommands::Rollback { .. } => changes("db rollback"),
+                DbCommands::Redo { .. } => changes("db redo"),
+                DbCommands::Reset { .. } => changes("db reset"),
+                DbCommands::Truncate => changes("db truncate"),
+                DbCommands::Seed {
+                    reset: false,
+                    dump: true,
+                    ..
+                } => Effect::WritesFiles,
+                DbCommands::Seed { .. } => changes("db seed"),
+                DbCommands::Status | DbCommands::Version | DbCommands::AbortIfPendingMigrations => {
+                    Effect::Reads
+                }
+                DbCommands::Schema { command } => match command {
+                    None | Some(SchemaCommands::Dump) => Effect::WritesFiles,
+                    Some(SchemaCommands::Load) => changes("db schema load"),
+                },
+                DbCommands::Fixtures {
+                    command: FixturesCommands::Load { .. },
+                } => changes("db fixtures load"),
+                DbCommands::Migrations {
+                    command: MigrationsCommands::Import { dry_run },
+                } => {
+                    if *dry_run {
+                        Effect::Reads
+                    } else {
+                        changes("db migrations import")
+                    }
+                }
+                DbCommands::Migrations {
+                    command: MigrationsCommands::Repair { .. },
+                } => changes("db migrations repair"),
+            },
+            Self::Jobs { command } => match command {
+                JobsCommands::List { .. } | JobsCommands::Show { .. } => Effect::Reads,
+                JobsCommands::Dump { .. } => Effect::WritesFiles,
+                JobsCommands::Cancel { .. } => changes("jobs cancel"),
+                JobsCommands::Tidy {} => changes("jobs tidy"),
+                JobsCommands::Purge { .. } => changes("jobs purge"),
+                JobsCommands::Import { .. } => changes("jobs import"),
+                JobsCommands::Retry { .. } => changes("jobs retry"),
+                JobsCommands::Requeue { .. } => changes("jobs requeue"),
+            },
+        }
+    }
+}
+
+/// Stop a production write that lacks `--write` or an actor, before anything
+/// else happens. `typed` is what followed the program's name.
+fn gate(
+    cli: &mut Cli,
+    environment: &Environment,
+    typed: Vec<String>,
+) -> Result<Option<Audit>, CliError> {
+    let mut write = cli.write;
+    // A task's or a script's arguments are passed through, so `--write` after
+    // its name arrives among them.
+    if *environment == Environment::Production {
+        let passed = match &mut cli.command {
+            Commands::Task { params, .. } => Some(params),
+            #[cfg(all(feature = "console", loco_db))]
+            Commands::Runner { args, .. } => Some(args),
+            _ => None,
+        };
+        if let Some(passed) = passed {
+            let count = passed.len();
+            passed.retain(|param| param != "--write");
+            write |= passed.len() != count;
+        }
+    }
+    // `console` and `eval` declare a `--write` of their own.
+    #[cfg(all(feature = "console", loco_db))]
+    if matches!(
+        cli.command,
+        Commands::Console { write: true, .. } | Commands::Eval { write: true, .. }
+    ) {
+        write = true;
+    }
+    match cli.command.effect() {
+        Effect::Changes(name) => write_gate::check(
+            &name,
+            typed,
+            write,
+            environment,
+            crate::env_vars::var(crate::env_vars::ACTOR),
+        ),
+        Effect::Reads | Effect::WritesFiles | Effect::RunsApp => Ok(None),
+    }
+}
+
+/// The words after the program's name.
+fn typed() -> Vec<String> {
+    std::env::args_os()
+        .skip(1)
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect()
+}
+
+/// Record an allowed production write, with the code it runs, once the config
+/// says which parameters to filter. Nothing of the command has run yet.
+fn record(audit: Option<&Audit>, config: &Config, code: Option<&str>) -> Result<(), CliError> {
+    let Some(audit) = audit else { return Ok(()) };
+    logger::filter::install(config.logger.filter_parameters.as_deref());
+    audit.record(code)?;
+    audit.announce();
+    Ok(())
+}
+
+/// `cargo loco logs`, which reads a file and needs no app.
+fn show_logs(command: &Commands, environment: &Environment, output: output::OutputArgs) {
+    if let Commands::Logs { file, since, level } = command {
+        let code = logs::run(
+            environment,
+            file.as_deref(),
+            *since,
+            *level,
+            output.format(),
+        );
+        exit(i32::from(code.code()));
     }
 }
 
@@ -596,7 +1054,7 @@ pub enum DeploymentKind {
 }
 
 impl DeploymentKind {
-    #[cfg(all(debug_assertions, feature = "generators"))]
+    #[cfg(debug_assertions)]
     fn to_generator_component(&self, config: &Config) -> loco_gen::Component {
         let kind = match self {
             Self::Docker => {
@@ -613,7 +1071,7 @@ impl DeploymentKind {
                 port: config.server.port,
             },
             Self::Lambda => loco_gen::DeploymentKind::Lambda {
-                db: cfg!(feature = "with-db"),
+                db: cfg!(loco_db),
                 include_paths: Self::runtime_asset_paths(config),
             },
         };
@@ -626,7 +1084,7 @@ impl DeploymentKind {
     /// Lambda generator (bundles them into the zip via cargo-lambda `include`).
     /// `config/` is not listed here — every deployment needs it, so the
     /// templates add it unconditionally.
-    #[cfg(all(debug_assertions, feature = "generators"))]
+    #[cfg(debug_assertions)]
     fn runtime_asset_paths(config: &Config) -> Vec<PathBuf> {
         let mut paths = vec![];
         if let Some(static_assets) = &config.server.middlewares.static_assets {
@@ -634,8 +1092,15 @@ impl DeploymentKind {
             if asset_folder.exists() {
                 paths.push(asset_folder.clone());
             }
-            if !static_assets.folder.path.starts_with(&asset_folder) {
-                paths.push(PathBuf::from(&static_assets.folder.path));
+            if loco_gen::is_inertia(std::path::Path::new(".")) {
+                // `index.html`, beside the assets, is the HTML around every page.
+                paths.push(PathBuf::from("frontend/dist"));
+            }
+            if !paths
+                .iter()
+                .any(|p| static_assets.folder.path.starts_with(p))
+            {
+                paths.push(static_assets.folder.path.clone());
             }
             if !static_assets.fallback.starts_with(asset_folder) {
                 paths.push(PathBuf::from(&static_assets.fallback));
@@ -650,7 +1115,6 @@ impl DeploymentKind {
     }
 }
 
-#[cfg(feature = "worker")]
 /// What `jobs purge` deletes without `--status`: finished jobs only. Queued
 /// and processing jobs are deleted only when named explicitly.
 fn default_purge_statuses() -> Vec<JobStatus> {
@@ -661,9 +1125,25 @@ fn default_purge_statuses() -> Vec<JobStatus> {
     ]
 }
 
-#[cfg(feature = "worker")]
 #[derive(Subcommand)]
 enum JobsCommands {
+    /// Lists jobs, newest first.
+    List {
+        /// Only jobs on this queue
+        #[arg(long)]
+        queue: Option<String>,
+        /// Only jobs in these statuses, comma separated
+        #[arg(long, use_value_delimiter = true)]
+        status: Option<Vec<JobStatus>>,
+        /// At most this many jobs
+        #[arg(long, default_value_t = 100)]
+        limit: usize,
+    },
+    /// Shows one job: its arguments, attempts and last error.
+    Show {
+        /// The job's id
+        id: String,
+    },
     /// Cancels jobs with the specified names, setting their status to
     /// `cancelled`.
     Cancel {
@@ -721,50 +1201,72 @@ enum JobsCommands {
     },
 }
 
-/// Parse a single key-value pair
-#[cfg(all(debug_assertions, feature = "generators", feature = "with-db"))]
-fn parse_key_val<T, U>(
-    s: &str,
-) -> std::result::Result<(T, U), Box<dyn std::error::Error + Send + Sync>>
-where
-    T: std::str::FromStr,
-    T::Err: std::error::Error + Send + Sync + 'static,
-    U: std::str::FromStr,
-    U::Err: std::error::Error + Send + Sync + 'static,
-{
-    let pos = s
-        .find(':')
-        .ok_or_else(|| format!("expected `key:value`, found no `:` in `{s}`"))?;
-    Ok((s[..pos].parse()?, s[pos + 1..].parse()?))
+/// A model field: `name:type`, or `name` alone for a string, as in Rails.
+#[cfg(all(debug_assertions, loco_db))]
+fn parse_field(s: &str) -> std::result::Result<(String, String), String> {
+    let (name, spec) = s.split_once(':').unwrap_or((s, ""));
+    if name.is_empty() {
+        return Err(format!("expected `name:type`, found no name in `{s}`"));
+    }
+    Ok((name.to_string(), spec.to_string()))
 }
 
-#[cfg(feature = "with-db")]
+#[cfg(loco_db)]
 /// run playgroup code
 ///
 /// # Errors
 ///
 /// When could not create app context
 pub async fn playground<H: Hooks>() -> crate::Result<AppContext> {
+    playground_of(hooks_of::<H>()).await
+}
+
+#[cfg(loco_db)]
+pub(crate) fn playground_of(hooks: AnyApp) -> BoxFuture<'static, crate::Result<AppContext>> {
+    Box::pin(playground_in(hooks))
+}
+
+#[cfg(loco_db)]
+async fn playground_in(hooks: AnyApp) -> crate::Result<AppContext> {
     let cli = Playground::parse();
     let environment: Environment = cli.environment.unwrap_or_else(resolve_from_env).into();
 
-    let config = H::load_config(&environment).await?;
-    let app_context = create_context::<H>(&environment, config).await?;
+    let config = hooks.load_config(&environment).await?;
+    let app_context = create_context_of(hooks, &environment, config).await?;
 
-    if !H::init_logger(&app_context)? {
-        logger::init::<H>(&app_context.config.logger)?;
+    if !hooks.init_logger(&app_context)? {
+        logger::init_of(hooks, &app_context.config.logger)?;
     }
 
     Ok(app_context)
 }
+
+/// The future of [`main`], boxed: what an app's own `app::main` returns.
+///
+/// [`main`] is generic over the app, so it is compiled where it is named. Named in the app's
+/// library, a change to the app compiles no more than the library; the binary is only linked.
+///
+/// ```rust,ignore
+/// // src/app.rs
+/// pub fn main() -> cli::Main {
+///     Box::pin(cli::main::<App>())
+/// }
+///
+/// // src/bin/main.rs
+/// #[tokio::main]
+/// async fn main() -> loco_rs::Result<()> {
+///     myapp::app::main().await
+/// }
+/// ```
+pub type Main = std::pin::Pin<Box<dyn std::future::Future<Output = crate::Result<()>>>>;
 
 /// # Main CLI Function
 ///
 /// The `main` function is the entry point for the command-line interface (CLI)
 /// of the application. It parses command-line arguments, interprets the
 /// specified commands, and performs corresponding actions. This function is
-/// generic over `H` and `M`, where `H` represents the application hooks and `M`
-/// represents the migrator trait for handling database migrations.
+/// generic over `H`, the application hooks; the migrations come from
+/// [`Hooks::migrations`].
 ///
 /// # Errors
 ///
@@ -775,43 +1277,546 @@ pub async fn playground<H: Hooks>() -> crate::Result<AppContext> {
 /// ```rust,ignore
 /// use myapp::app::App;
 /// use loco_rs::cli;
-/// use migration::Migrator;
 ///
 /// #[tokio::main]
 /// async fn main()  {
-///     cli::main::<App, Migrator>().await
+///     cli::main::<App>().await
 /// }
 /// ```
-#[cfg(feature = "with-db")]
-pub async fn main<H: Hooks, M: MigratorTrait>() -> crate::Result<()> {
-    let cli: Cli = Cli::parse();
-    let environment: Environment = cli.environment.unwrap_or_else(resolve_from_env).into();
+#[cfg(loco_db)]
+pub async fn main<H: Hooks>() -> crate::Result<()> {
+    main_of(hooks_of::<H>()).await
+}
 
-    // `doctor --production` used to be a filter over which checks ran, while the
-    // config it checked stayed whatever the ambient environment resolved to —
-    // `development` unless LOCO_ENV said otherwise. On a server that had not set
-    // LOCO_ENV, it reported a clean bill of health for the development database
-    // and never opened the production config at all. Resolve it here, before
-    // anything is loaded, so the flag selects the environment it names.
-    let environment = match cli.command {
-        Commands::Doctor {
-            production: true, ..
-        } if environment != Environment::Production => {
-            eprintln!(
-                "`doctor --production` is deprecated; use `--environment production` (or set \
-                 LOCO_ENV). Checking the production environment."
-            );
-            Environment::Production
+#[cfg(loco_db)]
+pub(crate) fn main_of(hooks: AnyApp) -> BoxFuture<'static, crate::Result<()>> {
+    Box::pin(main_in(hooks))
+}
+
+#[cfg(loco_db)]
+async fn main_in(hooks: AnyApp) -> crate::Result<()> {
+    run_cli(&hooks.app_version(), |cli| Box::pin(main_with(hooks, cli))).await
+}
+
+/// What a command reports on success: the JSON fields printed under
+/// `--json` (next to `"ok": true`) and the text printed otherwise. A command
+/// that streams its own output returns [`Reply::silent`].
+pub struct Reply {
+    /// Fields of the `--json` object.
+    pub json: serde_json::Value,
+    /// What a person reads; empty when the command already printed.
+    pub text: String,
+}
+
+impl Reply {
+    /// A command that printed with `say!`: under `--json` the lines it said
+    /// are the `output` field.
+    #[must_use]
+    pub fn said() -> Self {
+        Self {
+            json: serde_json::json!({ "output": output::said() }),
+            text: String::new(),
         }
-        _ => environment,
-    };
-
-    let config = H::load_config(&environment).await?;
-    let app_context = create_context::<H>(&environment, config).await?;
-
-    if !H::init_logger(&app_context)? {
-        logger::init::<H>(&app_context.config.logger)?;
     }
+
+    /// A command whose output is its own (a server, a watcher).
+    #[must_use]
+    pub fn silent() -> Self {
+        Self {
+            json: serde_json::Value::Null,
+            text: String::new(),
+        }
+    }
+}
+
+/// The command line, in our spelling or Rails'. What [`Parser::try_parse_from`]
+/// does, but the tree of commands is built once for both.
+fn parse(args: impl IntoIterator<Item = std::ffi::OsString>) -> Result<Cli, clap::Error> {
+    let mut command = <Cli as clap::CommandFactory>::command();
+    let args = spelling::split_command(&command, args);
+    let mut matches = command.try_get_matches_from_mut(args)?;
+    <Cli as clap::FromArgMatches>::from_arg_matches_mut(&mut matches)
+        .map_err(|err| err.format(&mut command))
+}
+
+/// Parses the arguments, runs `run`, and reports the result by the output
+/// contract: JSON or text, and the exit status of [`ExitCode`]. Exits the
+/// process on a failure, so the app's `main` needs nothing but this call.
+async fn run_cli<F, Fut>(version: &str, run: F) -> crate::Result<()>
+where
+    F: FnOnce(Cli) -> Fut,
+    Fut: std::future::Future<Output = Result<Reply, CliError>>,
+{
+    let mut cli = match parse(std::env::args_os()) {
+        Ok(cli) => cli,
+        Err(err) => usage_error(&err, version),
+    };
+    // `task name key:value --json`: the task's trailing arguments swallow
+    // the output flags, so take them back.
+    if let Commands::Task { params, .. } = &mut cli.command {
+        params.retain(|p| match p.as_str() {
+            "--json" => {
+                cli.output.json = true;
+                false
+            }
+            "--yes" | "-y" => {
+                cli.output.yes = true;
+                false
+            }
+            _ => true,
+        });
+    }
+    let format = cli.output.format();
+    output::set_json_mode(matches!(format, OutputFormat::Json));
+    if matches!(format, OutputFormat::Json) {
+        output::claim_stdout();
+    }
+    if !matches!(
+        cli.command,
+        Commands::Start { .. } | Commands::Scheduler { .. }
+    ) {
+        output::end_on_closed_pipe();
+    }
+    let result = run(cli).await;
+    crate::bgworker::in_process::finish().await;
+    match result {
+        Ok(reply) => {
+            print_reply(format, &reply);
+            Ok(())
+        }
+        Err(err) => exit(i32::from(emit_error(format, &err).code())),
+    }
+}
+
+/// Ends a process that is still there a little after its shutdown limit.
+/// Stopping is over by then, but tokio waits without a limit for a thread that
+/// is busy with blocking work (a command of the scheduler is one), so `main`
+/// may never return.
+fn exit_after_shutdown(ctx: &AppContext) {
+    let limit = std::time::Duration::from_millis(ctx.config.shutdown_timeout);
+    tokio::spawn(async move {
+        boot::shutdown_signal().await;
+        crate::bgworker::in_process::stopping();
+        std::thread::spawn(move || {
+            std::thread::sleep(limit + std::time::Duration::from_secs(4));
+            tracing::warn!("blocking work is still running after the shutdown limit; exiting");
+            exit(0);
+        });
+    });
+}
+
+fn print_reply(format: OutputFormat, reply: &Reply) {
+    match format {
+        OutputFormat::Json => output::print_line(&output::success_json(&reply.json).to_string()),
+        OutputFormat::Text => {
+            if !reply.text.is_empty() {
+                output::print_line(&reply.text);
+            }
+        }
+    }
+}
+
+/// A bad command line: `--help` and `--version` print and exit 0; anything
+/// else is a usage error, JSON when `--json` was among the arguments.
+fn usage_error(err: &clap::Error, version: &str) -> ! {
+    use clap::error::ErrorKind;
+    if std::env::args().any(|a| a == "--json") {
+        match err.kind() {
+            ErrorKind::DisplayHelp => {
+                let reply = help_document(&asked_command(), version);
+                print_reply(OutputFormat::Json, &reply);
+                exit(0);
+            }
+            ErrorKind::DisplayVersion => {
+                print_reply(OutputFormat::Json, &version_reply(version));
+                exit(0);
+            }
+            _ => {}
+        }
+        #[cfg(loco_db)]
+        if let Some(err) = feature_off(err) {
+            exit(i32::from(emit_error(OutputFormat::Json, &err).code()));
+        }
+        let message = err.to_string();
+        let message = message
+            .lines()
+            .next()
+            .unwrap_or("usage error")
+            .trim_start_matches("error: ");
+        let code = emit_error(
+            OutputFormat::Json,
+            &CliError::usage("usage", message).hint("run `cargo loco --help`"),
+        );
+        exit(i32::from(code.code()));
+    }
+    #[cfg(loco_db)]
+    if let Some(err) = feature_off(err) {
+        exit(i32::from(emit_error(OutputFormat::Text, &err).code()));
+    }
+    err.exit()
+}
+
+/// [`missing_feature`] for a command line that clap refused.
+#[cfg(loco_db)]
+fn feature_off(err: &clap::Error) -> Option<CliError> {
+    use clap::error::{ContextKind, ContextValue};
+    match err.get(ContextKind::InvalidSubcommand) {
+        Some(ContextValue::String(command)) if asked_command().is_empty() => {
+            missing_feature(command, cfg!(feature = "console"))
+        }
+        _ => None,
+    }
+}
+
+/// The command `--help` was asked of: `["db", "migrate"]`.
+fn asked_command() -> Vec<String> {
+    let mut command = Cli::command();
+    let args = spelling::split_command(&command, std::env::args_os());
+    let mut path = Vec::new();
+    for arg in args.iter().skip(1).filter_map(|arg| arg.to_str()) {
+        if let Some(sub) = command.find_subcommand(arg).cloned() {
+            path.push(sub.get_name().to_string());
+            command = sub;
+        }
+    }
+    path
+}
+
+/// What `help --json` prints: of every command, or of the one at `path` and
+/// those under it.
+fn help_document(path: &[String], version: &str) -> Reply {
+    Reply {
+        json: schema::document(&Cli::command(), version, &path.join(" ")),
+        text: String::new(),
+    }
+}
+
+/// The commands that run before the app boots: they must work when the
+/// config cannot load (a credential it needs is what `credentials edit`
+/// adds) and need no database.
+async fn before_boot(
+    hooks: AnyApp,
+    command: &Commands,
+    environment: &Environment,
+    output: &OutputArgs,
+    audit: Option<&Audit>,
+) -> Result<Option<Reply>, CliError> {
+    match command {
+        #[cfg(debug_assertions)]
+        Commands::App { command } => Ok(Some(app_update::run(command, *output)?)),
+        Commands::Credentials { command } => Ok(Some(match command {
+            CredentialsCommands::Edit { from_file } => {
+                if let Some(audit) = audit {
+                    audit.record(None)?;
+                    audit.announce();
+                }
+                credentials::edit(environment, from_file.as_deref(), output.yes)?
+            }
+            CredentialsCommands::Show => credentials::show(environment)?,
+            CredentialsCommands::Fetch { name } => credentials::fetch(environment, name)?,
+        })),
+        Commands::Config {
+            command: ConfigCommands::Show,
+        } => {
+            let config = hooks.load_config(environment).await?;
+            Ok(Some(credentials::config_show(&config, environment)?))
+        }
+        Commands::Help { command } => Ok(Some(help_reply(hooks, command)?)),
+        _ => Ok(None),
+    }
+}
+
+/// `cargo loco help [command..]`.
+fn help_reply(hooks: AnyApp, path: &[String]) -> Result<Reply, CliError> {
+    let mut cmd = Cli::command();
+    // An alias (`help g`) is the command's own name in the document.
+    let mut named = Vec::new();
+    for name in path {
+        let Some(sub) = cmd.find_subcommand(name).cloned() else {
+            return Err(
+                CliError::not_found("unknown_command", format!("no command `{name}`"))
+                    .hint("run `cargo loco help --json` to list the commands"),
+            );
+        };
+        named.push(sub.get_name().to_string());
+        cmd = sub;
+    }
+    Ok(Reply {
+        text: cmd.render_long_help().to_string(),
+        ..help_document(&named, &hooks.app_version())
+    })
+}
+
+/// The `db` commands that act before the app context exists, because the context
+/// connects to the database. `Some` when the command is then done.
+#[cfg(loco_db)]
+async fn database_before_boot(
+    hooks: AnyApp,
+    command: &Commands,
+    environment: &Environment,
+    config: &Config,
+    audit: Option<&Audit>,
+) -> Result<Option<Reply>, CliError> {
+    let Commands::Db { command, .. } = command else {
+        return Ok(None);
+    };
+    match command {
+        // PostgreSQL: the database is missing, so `db::create` connects to the
+        // maintenance database.
+        DbCommands::Create => {
+            logger::init_of(hooks, &config.logger)?;
+            audit.into_iter().for_each(Audit::log);
+            // First: `create` refuses a database that is there.
+            db::create_queue_database(config).await?;
+            db::create(&config.database.uri).await?;
+            Ok(Some(Reply {
+                json: serde_json::json!({ "created": true }),
+                text: String::new(),
+            }))
+        }
+        // `db drop` never connects to the database it drops.
+        DbCommands::Drop => {
+            logger::init_of(hooks, &config.logger)?;
+            audit.into_iter().for_each(Audit::log);
+            let dropped = db::drop_all(config, environment).await?;
+            Ok(Some(Reply {
+                json: serde_json::json!({ "dropped": true }),
+                text: format!("{}\n", dropped.join("\n")),
+            }))
+        }
+        // `db prepare` creates the database first.
+        DbCommands::Prepare => {
+            if let Some(created) = db::create_if_missing(&config.database.uri).await? {
+                say!("{created}");
+            }
+            if let Some(created) = db::create_queue_database(config).await? {
+                say!("{created}");
+            }
+            Ok(None)
+        }
+        // These build a schema; SQLite makes the file they need.
+        DbCommands::Migrate { .. }
+        | DbCommands::Reset { .. }
+        | DbCommands::Seed { .. }
+        | DbCommands::Schema {
+            command: Some(SchemaCommands::Load),
+        } => Ok(None),
+        // To the others an empty database is no answer, and connecting would leave
+        // one behind. PostgreSQL refuses the connection by itself.
+        _ => {
+            db::refuse_missing_file(&config.database.uri)
+                .await
+                .map_err(|missing| {
+                    use loco_orm::error::ConnectReason::UnknownDatabase;
+                    CliError::new("database_unreachable", missing.to_string())
+                        .hint(connect_hint(Some(UnknownDatabase)))
+                })?;
+            Ok(None)
+        }
+    }
+}
+
+/// The logger the command runs with.
+#[cfg(loco_db)]
+fn init_command_logger(hooks: AnyApp, cli: &Cli, app_context: &AppContext) -> Result<(), CliError> {
+    // Under `--json` the app's own logger is skipped, and ours writes its
+    // console lines to stderr: stdout holds the one object.
+    let quiet = prints_only_its_result(&cli.command);
+    if quiet || (!cli.output.json && hooks.init_logger(app_context)?) {
+        return Ok(());
+    }
+    match &cli.command {
+        #[cfg(feature = "console")]
+        Commands::Console { .. } => logger::init_for_console(hooks, &app_context.config.logger)?,
+        // `db` prints one line per migration; the SQL only with `--verbose` (or `trace`).
+        Commands::Db { verbose, .. } => {
+            logger::init_for_db_command(hooks, &app_context.config.logger, *verbose)?;
+        }
+        command => {
+            logger::init_for_command(
+                hooks,
+                app_context,
+                matches!(command, Commands::Start { .. }),
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// The config of the context a command starts with. The server builds a context
+/// of its own, so the rest of this one (a pool, its connections, the route
+/// table) is let go, and not kept for as long as the server runs.
+#[allow(clippy::needless_pass_by_value, reason = "the context ends here")]
+fn config_alone(app_context: AppContext) -> Config {
+    app_context.config.clone()
+}
+
+/// A job the worker stopped waiting for can still hold a thread, and the process
+/// would wait for it: end the process after a moment.
+fn exit_despite_stopped_jobs() {
+    #[cfg(any(feature = "postgres", feature = "sqlite", feature = "redis"))]
+    if crate::bgworker::process::jobs_were_stopped() {
+        std::thread::spawn(|| {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+            std::process::exit(0);
+        });
+    }
+}
+
+/// The code `eval` and `runner` are about to run, for the audit record.
+#[cfg(all(loco_db, feature = "console"))]
+fn code_to_run(command: &Commands) -> Result<Option<String>, CliError> {
+    Ok(match command {
+        Commands::Eval { expression, .. } => Some(expression.clone()),
+        Commands::Runner { source, .. } => Some(crate::console::runner_source(source)?),
+        _ => None,
+    })
+}
+
+#[cfg(all(loco_db, not(feature = "console")))]
+#[allow(clippy::unnecessary_wraps)]
+const fn code_to_run(_command: &Commands) -> Result<Option<String>, CliError> {
+    Ok(None)
+}
+
+/// What `command` may change through the console's models and SQL.
+#[cfg(all(loco_db, feature = "console"))]
+fn console_mode(command: &Commands, environment: &Environment) -> crate::console::Mode {
+    match command {
+        Commands::Console {
+            sandbox,
+            read_only,
+            write,
+            ..
+        } => crate::console::console_mode(environment, *sandbox, *read_only, *write),
+        Commands::Eval { write, .. } => {
+            crate::console::console_mode(environment, false, !write, *write)
+        }
+        _ => crate::console::Mode::ReadWrite,
+    }
+}
+
+/// Refuses to `start` an unsafe production config before anything connects.
+/// For `doctor` it returns the failed check, to show if the app cannot boot:
+/// a database that is down must not hide it.
+fn check_production_config(
+    command: &Commands,
+    environment: &Environment,
+    config: &Config,
+) -> crate::Result<Option<doctor::Check>> {
+    match command {
+        Commands::Start { .. } => {
+            crate::config::refuse_unsafe(config, environment)?;
+            Ok(None)
+        }
+        Commands::Doctor { .. } if *environment == Environment::Production => {
+            Ok(Some(doctor::check_production_safety(config)).filter(|check| !check.valid()))
+        }
+        _ => Ok(None),
+    }
+}
+
+/// The app's context. `middleware` and `doctor` have something to say without
+/// the database, so they get one when it cannot be reached.
+#[cfg(loco_db)]
+async fn context_for(
+    hooks: AnyApp,
+    command: &Commands,
+    environment: &Environment,
+    config: Config,
+    pinned: boot::Pinned,
+) -> crate::Result<AppContext> {
+    let offline = matches!(
+        command,
+        Commands::Middleware { .. } | Commands::Doctor { .. }
+    )
+    .then(|| config.clone());
+    let context = Box::pin(boot::create_context_on(hooks, environment, config, pinned)).await;
+    let (Err(error), Some(config)) = (&context, offline) else {
+        return context;
+    };
+    tracing::debug!(%error, "going on without the database");
+    let offline = boot::Pinned::Offline;
+    Box::pin(boot::create_context_on(hooks, environment, config, offline))
+        .await
+        .or(context)
+}
+
+#[cfg(loco_db)]
+#[allow(clippy::too_many_lines)]
+async fn main_with(hooks: AnyApp, mut cli: Cli) -> Result<Reply, CliError> {
+    let environment: Environment = cli
+        .environment
+        .clone()
+        .unwrap_or_else(resolve_from_env)
+        .into();
+
+    show_logs(&cli.command, &environment, cli.output);
+
+    let audit = gate(&mut cli, &environment, typed())?;
+    if let Some(reply) = before_boot(
+        hooks,
+        &cli.command,
+        &environment,
+        &cli.output,
+        audit.as_ref(),
+    )
+    .await?
+    {
+        return Ok(reply);
+    }
+
+    let config = hooks.load_config(&environment).await?;
+    let code = code_to_run(&cli.command)?;
+    record(audit.as_ref(), &config, code.as_deref())?;
+
+    if let Some(reply) =
+        database_before_boot(hooks, &cli.command, &environment, &config, audit.as_ref()).await?
+    {
+        return Ok(reply);
+    }
+
+    // `runner` compiles a program that boots the app itself.
+    #[cfg(feature = "console")]
+    if let Commands::Runner { source, args } = &cli.command {
+        let code = code.unwrap_or_default();
+        return run_program(
+            hooks,
+            &environment,
+            source,
+            &code,
+            args,
+            cli.output.format(),
+        );
+    }
+    if reads_only_the_app(&cli.command) {
+        logger::init_of(hooks, &config.logger)?;
+        audit.iter().for_each(Audit::log);
+        return Box::pin(without_connecting(hooks, cli.command, &environment, config)).await;
+    }
+
+    // A sandboxed or read-only console is one transaction from the start, so
+    // what the app builds at boot is inside it too.
+    #[cfg(feature = "console")]
+    let console_mode = console_mode(&cli.command, &environment);
+    #[cfg(feature = "console")]
+    let pinned = console_mode
+        .protection()
+        .map_or(boot::Pinned::No, boot::Pinned::Protected);
+    #[cfg(not(feature = "console"))]
+    let pinned = boot::Pinned::No;
+    let unsafe_config = check_production_config(&cli.command, &environment, &config)?;
+    let app_context = context_for(hooks, &cli.command, &environment, config, pinned).await;
+    let app_context = app_context.inspect_err(|_| {
+        if let Some(check) = &unsafe_config {
+            crate::say::say_err!("{check}");
+        }
+    })?;
+
+    #[cfg(feature = "console")]
+    let format = cli.output.format();
+    init_command_logger(hooks, &cli, &app_context)?;
+    audit.iter().for_each(Audit::log);
 
     let task_span = create_root_span(&environment);
     let _guard = task_span.enter();
@@ -828,70 +1833,359 @@ pub async fn main<H: Hooks, M: MigratorTrait>() -> crate::Result<()> {
         } => {
             let start_mode = start_mode_from_flags(all, server_and_worker, worker, scheduler);
 
-            let boot_result = Box::pin(create_app::<H, M>(
-                start_mode,
-                &environment,
-                app_context.config,
-            ))
-            .await?;
+            let boot = create_app_of(hooks, start_mode, &environment, config_alone(app_context));
+            let boot_result = Box::pin(boot).await?;
             let serve_params = ServeParams {
                 port: port.unwrap_or(boot_result.app_context.config.server.port),
                 binding: binding
                     .unwrap_or_else(|| boot_result.app_context.config.server.binding.clone()),
             };
-            start::<H>(boot_result, serve_params, no_banner).await?;
+            exit_after_shutdown(&boot_result.app_context);
+            start_of(hooks, boot_result, serve_params, no_banner).await?;
+            exit_despite_stopped_jobs();
+            Ok(Reply::silent())
         }
-        #[cfg(feature = "with-db")]
-        Commands::Db { command } => {
-            if matches!(command, DbCommands::Create) {
-                db::create(&app_context.config.database.uri).await?;
-            } else {
-                run_db::<H, M>(&app_context, command.into()).await?;
+        Commands::Db { command, .. } => {
+            let command = command.into();
+            #[cfg(debug_assertions)]
+            let dumped = matches!(command, RunDbCommand::Schema);
+            run_db_of(hooks, &app_context, command).await?;
+            #[cfg(debug_assertions)]
+            if dumped && loco_gen::schema::wire(std::path::Path::new("."))? {
+                say!("`Hooks::schema` in src/app.rs returns it, for `cargo loco db schema load`");
             }
+            Ok(Reply::said())
         }
-        command => dispatch_common::<H>(command, &environment, app_context).await?,
+        #[cfg(feature = "console")]
+        Commands::Console { limit, .. } => {
+            crate::console::console(hooks, app_context, console_mode, limit, audit).await?;
+            Ok(Reply::silent())
+        }
+        #[cfg(feature = "console")]
+        Commands::Eval {
+            expression, limit, ..
+        } => {
+            crate::console::eval(hooks, app_context, expression, console_mode, limit, format).await
+        }
+        command => dispatch_common(hooks, command, &environment, app_context, cli.output.yes).await,
     }
+}
+
+/// `cargo loco runner`. The program's exit status is the command's own; under
+/// `--json` what it prints is `output`, and a failure is 1 like any other.
+#[cfg(all(feature = "console", loco_db))]
+fn run_program(
+    hooks: AnyApp,
+    environment: &Environment,
+    source: &str,
+    code: &str,
+    args: &[String],
+    format: OutputFormat,
+) -> Result<Reply, CliError> {
+    let json = matches!(format, OutputFormat::Json);
+    let (status, printed) = crate::console::runner(hooks, environment, source, code, args, json)?;
+    if !json {
+        exit(status);
+    }
+    if status != 0 {
+        let _ = std::io::Write::write_all(&mut std::io::stderr(), printed.as_bytes());
+        return Err(CliError::new(
+            "runner_failed",
+            format!("the program ended with status {status}"),
+        )
+        .hint("what it printed is on stderr"));
+    }
+    Ok(Reply {
+        json: serde_json::json!({ "output": printed.lines().collect::<Vec<_>>() }),
+        text: String::new(),
+    })
+}
+
+/// The commands that read the app and its files. They connect to nothing, so
+/// they work while the database is down or does not exist yet.
+const fn reads_only_the_app(command: &Commands) -> bool {
+    #[cfg(debug_assertions)]
+    if matches!(
+        command,
+        Commands::Generate { .. } | Commands::Destroy { .. }
+    ) {
+        return true;
+    }
+    matches!(
+        command,
+        Commands::Routes { .. }
+            | Commands::Version {}
+            | Commands::Describe {}
+            | Commands::Skills { .. }
+            | Commands::Watch { .. }
+            | Commands::Doctor { config: true, .. }
+            | Commands::Doctor { wiring: true, .. }
+    )
+}
+
+#[cfg(debug_assertions)]
+impl ComponentArg {
+    /// The generator and the name `cargo loco destroy` finds its work by.
+    fn target(&self) -> (&'static str, Option<String>) {
+        let (generator, name) = match self {
+            #[cfg(loco_db)]
+            Self::Model { name, .. } => ("model", name),
+            #[cfg(loco_db)]
+            Self::Migration { name, .. } => ("migration", name),
+            #[cfg(loco_db)]
+            Self::Scaffold { name, .. } => ("scaffold", name),
+            Self::Controller { name, .. } => ("controller", name),
+            Self::Task { name } => ("task", name),
+            Self::Job { name } => ("job", name),
+            Self::Mailer { name, .. } => ("mailer", name),
+            Self::Notifier { name } => ("notifier", name),
+            Self::Data { name } => ("data", name),
+            Self::Oauth { provider } => ("oauth", provider),
+            Self::Deployment { kind } => {
+                let kind = match kind {
+                    DeploymentKind::Docker => "docker",
+                    DeploymentKind::Nginx => "nginx",
+                    DeploymentKind::Lambda => "lambda",
+                };
+                return ("deployment", Some(kind.to_string()));
+            }
+            Self::Scheduler {} => return ("scheduler", None),
+            #[cfg(loco_db)]
+            Self::Attachments {} => return ("attachments", None),
+            #[cfg(loco_db)]
+            Self::Authentication {} => return ("authentication", None),
+            Self::Override { template_path, .. } => return ("override", template_path.clone()),
+        };
+        (generator, Some(name.clone()))
+    }
+}
+
+/// Runs a command of [`reads_only_the_app`].
+#[cfg_attr(not(debug_assertions), allow(clippy::unused_async))]
+async fn without_connecting(
+    hooks: AnyApp,
+    command: Commands,
+    environment: &Environment,
+    config: Config,
+) -> Result<Reply, CliError> {
+    match command {
+        Commands::Routes {
+            controller,
+            grep,
+            expanded,
+            format,
+        } => {
+            let (routes, check) = show_list_endpoints(
+                hooks,
+                &crate::controller::routing::RouteFilter { controller, grep },
+                expanded,
+                format,
+            );
+            route_errors(&check)?;
+            return Ok(Reply {
+                json: routes,
+                text: String::new(),
+            });
+        }
+        #[cfg(debug_assertions)]
+        Commands::Generate { component } => {
+            handle_generate_command(hooks, component, &config)?;
+        }
+        #[cfg(debug_assertions)]
+        Commands::Destroy {
+            generator,
+            name,
+            force,
+            ..
+        } => {
+            return destroy_generated(
+                hooks,
+                &generator,
+                name.as_deref(),
+                force,
+                environment,
+                config,
+            )
+            .await;
+        }
+        Commands::Doctor { config: true, .. } => {
+            let shown = config
+                .masked_json()
+                .map_err(|e| CliError::new("config_error", e.to_string()))?;
+            say!("{config}");
+            say!("Environment: {environment}");
+            return Ok(Reply {
+                json: serde_json::json!({
+                    "environment": environment.to_string(),
+                    "config": shown,
+                }),
+                text: String::new(),
+            });
+        }
+        Commands::Doctor { .. } => {
+            let root = std::env::current_dir().map_err(Error::from)?;
+            return doctor_reply(&doctor::wiring_checks(hooks, &root));
+        }
+        Commands::Version {} => {
+            return Ok(version_reply(&hooks.app_version()));
+        }
+        Commands::Describe {} => {
+            let app = crate::describe::describe_of(hooks);
+            #[cfg(loco_db)]
+            for note in doctor::unlisted_model_notes(hooks) {
+                crate::say::say_err!("note: {note}");
+            }
+            return Ok(Reply {
+                json: serde_json::to_value(&app).map_err(Error::from)?,
+                text: app.to_text(),
+            });
+        }
+        Commands::Skills { check } => {
+            let app = crate::describe::describe_of(hooks);
+            let root = std::env::current_dir().map_err(Error::from)?;
+            return skills::run(&root, Cli::command(), &app, check);
+        }
+        Commands::Watch {
+            worker,
+            server_and_worker,
+            scheduler,
+        } => {
+            watch(worker, server_and_worker, scheduler)?;
+        }
+        // Every other command takes the app context.
+        _ => {
+            return Err(Error::string("internal error: this command needs the app context").into());
+        }
+    }
+    Ok(Reply::said())
+}
+
+fn watch(
+    worker: Option<Vec<String>>,
+    server_and_worker: bool,
+    scheduler: bool,
+) -> crate::Result<()> {
+    // cargo-watch  -s 'cargo loco start'
+    let mut cmd_str = String::from("cargo loco start");
+
+    if let Some(worker_tags) = worker {
+        if worker_tags.is_empty() {
+            cmd_str.push_str(" --worker");
+        } else {
+            write!(cmd_str, " --worker={}", worker_tags.join(","))
+                .expect("Failed to write to string");
+        }
+    } else if server_and_worker {
+        cmd_str.push_str(" --server-and-worker");
+    }
+    if scheduler {
+        cmd_str.push_str(" --scheduler");
+    }
+
+    cmd("cargo-watch", ["-s", &cmd_str]).run().map_err(|err| {
+        Error::Message(format!(
+            "failed to start with `cargo-watch`. Did you `cargo install \
+                 cargo-watch`?. error details: `{err}`",
+        ))
+    })?;
     Ok(())
 }
 
-/// Handles every CLI command whose behavior does not depend on the `with-db`
-/// feature (i.e. does not need the `M: MigratorTrait` generic), given an
-/// already-initialized [`AppContext`]. Shared by both the `with-db` and
-/// non-`with-db` flavors of [`main`].
+/// The checks of `cargo loco doctor`: printed, and a failure when one failed.
+fn doctor_reply(checks: &[doctor::Check]) -> Result<Reply, CliError> {
+    for check in checks {
+        say!("{check}");
+    }
+    let prepare = checks
+        .iter()
+        .filter_map(|check| check.description.as_deref())
+        .any(|text| text.contains(doctor::PREPARE));
+    let failed: Vec<&str> = checks
+        .iter()
+        .filter(|c| !c.valid())
+        .map(|c| c.message.as_str())
+        .collect();
+    if !failed.is_empty() {
+        return Err(CliError::new(
+            "doctor_failed",
+            format!("{} check(s) failed: {}", failed.len(), failed.join("; ")),
+        )
+        .hint(if prepare {
+            "run `cargo loco db prepare` to create the database and its tables, then rerun \
+             `cargo loco doctor`"
+        } else {
+            "fix the checks marked above, then rerun `cargo loco doctor`"
+        }));
+    }
+    Ok(Reply {
+        json: serde_json::json!({
+            "checks": checks.iter().map(|c| serde_json::json!({
+                "status": match c.status {
+                    doctor::CheckStatus::Ok => "ok",
+                    doctor::CheckStatus::NotOk => "not_ok",
+                    doctor::CheckStatus::NotConfigure => "not_configured",
+                },
+                "message": c.message,
+                "description": c.description,
+            })).collect::<Vec<_>>(),
+        }),
+        text: String::new(),
+    })
+}
+
+/// The conflicts a boot would refuse, after the table was printed.
+fn route_errors(check: &crate::controller::routing::RouteCheck) -> Result<(), CliError> {
+    if check.is_ok() {
+        return Ok(());
+    }
+    Err(CliError::new("route_errors", check.error_message())
+        .hint("the app does not start until they are fixed in src/routes.rs"))
+}
+
+/// The error for a command that this build leaves out, when `command` is one.
+#[cfg(loco_db)]
+fn missing_feature(command: &str, built: bool) -> Option<CliError> {
+    if built || !["console", "eval", "runner"].contains(&command) {
+        return None;
+    }
+    let message = format!("`{command}` needs the `console` cargo feature, which is off");
+    Some(CliError::usage("feature_off", message).hint(
+        "add `console = [\"loco-rs/console\"]` under `[features]` in Cargo.toml, and build with \
+         `--features console` or name it in `default`",
+    ))
+}
+
+/// Handles every CLI command whose behavior does not depend on the database
+/// feature, given an
+/// already-initialized [`AppContext`]. Shared by both the database and
+/// no-database flavors of [`main`].
 #[allow(clippy::too_many_lines)]
 #[allow(clippy::cognitive_complexity)]
-async fn dispatch_common<H: Hooks>(
+async fn dispatch_common(
+    hooks: AnyApp,
     command: Commands,
     environment: &Environment,
     app_context: AppContext,
-) -> crate::Result<()> {
+    yes: bool,
+) -> Result<Reply, CliError> {
     match command {
-        Commands::Routes {} => show_list_endpoints::<H>(&app_context),
         Commands::Middleware { show_config } => {
-            let middlewares = list_middlewares::<H>(&app_context);
-            for middleware in middlewares.iter().filter(|m| m.enabled) {
-                println!(
-                    "{:<22} {}",
-                    middleware.id.bold(),
-                    if show_config {
-                        middleware.detail.as_str()
-                    } else {
-                        ""
-                    }
-                );
-            }
-            println!("\n");
-            for middleware in middlewares.iter().filter(|m| !m.enabled) {
-                println!("{:<22} (disabled)", middleware.id.bold().dimmed());
-            }
+            return Ok(middleware_reply(
+                &list_middlewares_of(hooks, &app_context)?,
+                show_config,
+            ));
         }
         Commands::Task { name, params } => {
-            let vars = task::Vars::from_args(params);
-            run_task::<H>(&app_context, name.as_ref(), &vars).await?;
+            let mut vars = task::Vars::from_args(params);
+            vars.consent = if yes {
+                task::Consent::Given
+            } else {
+                task::Consent::Ask
+            };
+            run_task_of(hooks, &app_context, name.as_ref(), &vars).await?;
         }
-        #[cfg(feature = "worker")]
         Commands::Jobs { command } => {
-            handle_job_command(command, &app_context).await?;
+            return handle_job_command(command, &app_context).await;
         }
         Commands::Scheduler {
             name,
@@ -899,100 +2193,188 @@ async fn dispatch_common<H: Hooks>(
             tag,
             list,
         } => {
-            run_scheduler::<H>(&app_context, config_path.as_ref(), name, tag, list).await?;
-        }
-        #[cfg(all(debug_assertions, feature = "generators"))]
-        Commands::Generate { component } => {
-            handle_generate_command::<H>(component, &app_context.config)?;
-        }
-        Commands::Doctor {
-            config: config_arg,
-            production: _,
-        } => {
-            if config_arg {
-                println!("{}", app_context.config);
-                println!("Environment: {environment}");
-            } else {
-                // Which checks apply follows from the environment, not from a
-                // separate flag that could disagree with it.
-                let production = environment == &Environment::Production;
-
-                let mut should_exit = false;
-                for (_, check) in doctor::run_all::<H>(&app_context, production).await? {
-                    if !should_exit && !check.valid() {
-                        should_exit = true;
-                    }
-                    println!("{check}");
-                }
-                if should_exit {
-                    exit(1);
-                }
+            if list {
+                let scheduler =
+                    boot::scheduler(hooks, &app_context, config_path.as_ref(), name, tag)?;
+                return Ok(Reply {
+                    json: scheduler.to_json(),
+                    text: scheduler.to_string(),
+                });
             }
+            exit_after_shutdown(&app_context);
+            run_scheduler_of(hooks, &app_context, config_path.as_ref(), name, tag, false).await?;
         }
-        Commands::Version {} => {
-            println!("{}", H::app_version());
+        Commands::Doctor { .. } => {
+            // Which checks apply follows from the environment, not from a
+            // separate flag that could disagree with it.
+            let production = environment == &Environment::Production;
+            let checks: Vec<doctor::Check> = doctor::run_all_of(hooks, &app_context, production)
+                .await?
+                .into_values()
+                .collect();
+            return doctor_reply(&checks);
         }
-        Commands::Watch {
-            worker,
-            server_and_worker,
-            scheduler,
-        } => {
-            // cargo-watch  -s 'cargo loco start'
-            let mut cmd_str = String::from("cargo loco start");
-
-            if let Some(worker_tags) = worker {
-                if worker_tags.is_empty() {
-                    cmd_str.push_str(" --worker");
-                } else {
-                    write!(cmd_str, " --worker={}", worker_tags.join(","))
-                        .expect("Failed to write to string");
-                }
-            } else if server_and_worker {
-                cmd_str.push_str(" --server-and-worker");
-            }
-            if scheduler {
-                cmd_str.push_str(" --scheduler");
-            }
-
-            cmd("cargo-watch", &["-s", &cmd_str]).run().map_err(|err| {
-                Error::Message(format!(
-                    "failed to start with `cargo-watch`. Did you `cargo install \
-                         cargo-watch`?. error details: `{err}`",
-                ))
-            })?;
-        }
-        // `Start` and (with `with-db`) `Db` are handled by the caller before
+        // `Start` and (with a database) `Db` are handled by the caller before
         // delegating here. Map them to an explicit error instead of a
         // wildcard arm so the match stays exhaustive against future
         // `Commands` variants.
-        Commands::Start { .. } => {
+        Commands::Logs { .. } | Commands::Start { .. } => {
             return Err(Error::string(
                 "internal error: `Start` command must be handled by the caller, not \
                  `dispatch_common`",
-            ));
+            )
+            .into());
         }
-        #[cfg(feature = "with-db")]
+        #[cfg(all(feature = "console", loco_db))]
+        Commands::Console { .. } | Commands::Eval { .. } | Commands::Runner { .. } => {
+            return Err(Error::string(
+                "internal error: the console commands must be handled by the caller, not \
+                 `dispatch_common`",
+            )
+            .into());
+        }
+        #[cfg(loco_db)]
         Commands::Db { .. } => {
             return Err(Error::string(
                 "internal error: `Db` command must be handled by the caller, not \
                  `dispatch_common`",
-            ));
+            )
+            .into());
+        }
+        // `before_boot` and `without_connecting` have answered the others.
+        _ => {
+            return Err(Error::string(
+                "internal error: this command does not take the app context",
+            )
+            .into());
         }
     }
-    Ok(())
+    Ok(Reply::said())
 }
 
-#[cfg(not(feature = "with-db"))]
-pub async fn main<H: Hooks>() -> crate::Result<()> {
-    let cli = Cli::parse();
-    let environment: Environment = cli.environment.unwrap_or_else(resolve_from_env).into();
-
-    let config = H::load_config(&environment).await?;
-    let app_context = create_context::<H>(&environment, config).await?;
-
-    if !H::init_logger(&app_context)? {
-        logger::init::<H>(&app_context.config.logger)?;
+/// `cargo loco version`.
+fn version_reply(version: &str) -> Reply {
+    Reply {
+        json: serde_json::json!({ "version": version }),
+        text: version.to_string(),
     }
+}
+
+/// A layer's config: only with `--config`, and masked.
+fn layer_config(layer: &boot::MiddlewareInfo, show_config: bool) -> serde_json::Value {
+    if !show_config {
+        return serde_json::Value::Null;
+    }
+    let mut config = serde_json::from_str::<serde_json::Value>(&layer.detail).unwrap_or_default();
+    crate::credentials::mask(
+        &mut config,
+        &crate::credentials::Credentials::default(),
+        &crate::config::Sources::default(),
+    );
+    config
+}
+
+/// `cargo loco middleware`: the layers the app serves, outermost first,
+/// numbered; the disabled ones after.
+fn middleware_reply(layers: &[boot::MiddlewareInfo], show_config: bool) -> Reply {
+    use std::fmt::Write as _;
+    let mut text = String::new();
+    let mut position = 0;
+    let mut items = Vec::new();
+    for layer in layers.iter().filter(|m| m.enabled) {
+        position += 1;
+        let detail = match layer_config(layer, show_config) {
+            serde_json::Value::Null => String::new(),
+            config => config.to_string(),
+        };
+        let _ = writeln!(text, "{position:>2}. {:<22} {detail}", layer.id);
+        items.push(serde_json::json!({
+            "position": position,
+            "name": layer.id,
+            "enabled": true,
+            "config": layer_config(layer, show_config),
+        }));
+    }
+    for layer in layers.iter().filter(|m| !m.enabled) {
+        let _ = writeln!(text, "    {:<22} (disabled)", layer.id);
+        items.push(serde_json::json!({
+            "position": null,
+            "name": layer.id,
+            "enabled": false,
+            "config": layer_config(layer, show_config),
+        }));
+    }
+    Reply {
+        json: serde_json::json!({ "middleware": items }),
+        text: text.trim_end().to_string(),
+    }
+}
+
+#[cfg(not(loco_db))]
+pub async fn main<H: Hooks>() -> crate::Result<()> {
+    main_of(hooks_of::<H>()).await
+}
+
+#[cfg(not(loco_db))]
+pub(crate) fn main_of(hooks: AnyApp) -> BoxFuture<'static, crate::Result<()>> {
+    Box::pin(main_in(hooks))
+}
+
+#[cfg(not(loco_db))]
+async fn main_in(hooks: AnyApp) -> crate::Result<()> {
+    run_cli(&hooks.app_version(), |cli| Box::pin(main_with(hooks, cli))).await
+}
+
+#[cfg(not(loco_db))]
+async fn main_with(hooks: AnyApp, mut cli: Cli) -> Result<Reply, CliError> {
+    let environment: Environment = cli
+        .environment
+        .clone()
+        .unwrap_or_else(resolve_from_env)
+        .into();
+
+    show_logs(&cli.command, &environment, cli.output);
+
+    let audit = gate(&mut cli, &environment, typed())?;
+    if let Some(reply) = before_boot(
+        hooks,
+        &cli.command,
+        &environment,
+        &cli.output,
+        audit.as_ref(),
+    )
+    .await?
+    {
+        return Ok(reply);
+    }
+
+    let config = hooks.load_config(&environment).await?;
+    record(audit.as_ref(), &config, None)?;
+    if reads_only_the_app(&cli.command) {
+        logger::init_of(hooks, &config.logger)?;
+        audit.iter().for_each(Audit::log);
+        return Box::pin(without_connecting(hooks, cli.command, &environment, config)).await;
+    }
+    let unsafe_config = check_production_config(&cli.command, &environment, &config)?;
+    let app_context = create_context_of(hooks, &environment, config)
+        .await
+        .inspect_err(|_| {
+            unsafe_config
+                .iter()
+                .for_each(|check| crate::say::say_err!("{check}"))
+        })?;
+
+    // Under `--json` the app's own logger is skipped, and ours writes its
+    // console lines to stderr: stdout holds the one object.
+    let quiet = prints_only_its_result(&cli.command);
+    if !quiet && (cli.output.json || !hooks.init_logger(&app_context)?) {
+        logger::init_for_command(
+            hooks,
+            &app_context,
+            matches!(cli.command, Commands::Start { .. }),
+        )?;
+    }
+    audit.iter().for_each(Audit::log);
 
     let task_span = create_root_span(&environment);
     let _guard = task_span.enter();
@@ -1009,17 +2391,166 @@ pub async fn main<H: Hooks>() -> crate::Result<()> {
         } => {
             let start_mode = start_mode_from_flags(all, server_and_worker, worker, scheduler);
 
-            let boot_result = create_app::<H>(start_mode, &environment, app_context.config).await?;
+            let boot_result =
+                create_app_of(hooks, start_mode, &environment, config_alone(app_context)).await?;
             let serve_params = ServeParams {
                 port: port.unwrap_or(boot_result.app_context.config.server.port),
                 binding: binding
                     .unwrap_or_else(|| boot_result.app_context.config.server.binding.clone()),
             };
-            start::<H>(boot_result, serve_params, no_banner).await?;
+            exit_after_shutdown(&boot_result.app_context);
+            start_of(hooks, boot_result, serve_params, no_banner).await?;
+            exit_despite_stopped_jobs();
+            Ok(Reply::silent())
         }
-        command => dispatch_common::<H>(command, &environment, app_context).await?,
+        command => dispatch_common(hooks, command, &environment, app_context, cli.output.yes).await,
     }
-    Ok(())
+}
+
+#[cfg(debug_assertions)]
+impl From<loco_gen::Error> for CliError {
+    fn from(err: loco_gen::Error) -> Self {
+        Error::from(err).into()
+    }
+}
+
+impl From<Error> for CliError {
+    fn from(err: Error) -> Self {
+        #[cfg(any(feature = "postgres", feature = "sqlite", feature = "redis"))]
+        if let Some(failure) = crate::bgworker::unreachable::QueueUnreachable::of(&err) {
+            return Self::new("queue_unreachable", failure.to_string()).hint(failure.hint());
+        }
+        match err {
+            #[cfg(feature = "redis")]
+            Error::Cache(err) if cache_unreachable(&err) => {
+                Self::new("cache_unreachable", format!("the Redis cache: {err}"))
+                    .hint("start the Redis server, or correct `cache.uri` in config/<env>.yaml")
+            }
+            Error::TaskNotFound(name) => {
+                Self::not_found("task_not_found", format!("no task named `{name}`"))
+                    .hint("run `cargo loco task` to list the tasks")
+            }
+            Error::NeedsConfirmation(question) => Self::needs_confirmation(question),
+            Error::IO(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                Self::not_found("not_found", e.to_string())
+                    .hint("check the path, or the name you gave")
+            }
+            Error::Scheduler(crate::scheduler::Error::ConfigNotFound { path, error }) => {
+                Self::not_found(
+                    "not_found",
+                    format!("cannot read `{}`: {error}", path.display()),
+                )
+                .hint("check the path given to `--config`")
+            }
+            #[cfg(loco_db)]
+            Error::Orm(err) if connect_failure(&err).is_some() => {
+                let reason = connect_failure(&err).map(|failure| failure.reason);
+                Self::new("database_unreachable", err.to_string()).hint(connect_hint(reason))
+            }
+            #[cfg(loco_db)]
+            Error::Orm(err) if matches!(*err, loco_orm::Error::NoDatabase { .. }) => {
+                use loco_orm::error::ConnectReason::UnknownDatabase;
+                Self::new("database_unreachable", err.to_string())
+                    .hint(connect_hint(Some(UnknownDatabase)))
+            }
+            #[cfg(loco_db)]
+            Error::Orm(err) if matches!(*err, loco_orm::Error::PendingMigrations { .. }) => {
+                Self::new("pending_migrations", err.to_string()).hint("run `cargo loco db migrate`")
+            }
+            #[cfg(loco_db)]
+            Error::Orm(err) if matches!(*err, loco_orm::Error::UnknownMigrationVersion { .. }) => {
+                Self::not_found("unknown_migration", err.to_string())
+                    .hint("`cargo loco db status` lists the versions")
+            }
+            #[cfg(loco_db)]
+            Error::Orm(err) if matches!(*err, loco_orm::Error::MigrationDirty { .. }) => {
+                Self::new("migration_dirty", err.to_string()).hint(REPAIR_HINT)
+            }
+            #[cfg(loco_db)]
+            Error::Any(err) if err.is::<db::MigrationFailed>() => {
+                let stopped = err
+                    .downcast_ref::<db::MigrationFailed>()
+                    .is_some_and(|failed| failed.stopped);
+                if stopped {
+                    Self::new("migration_dirty", err.to_string()).hint(REPAIR_HINT)
+                } else {
+                    Self::new("migration_failed", err.to_string())
+                        .hint("correct the migration and run the command again")
+                }
+            }
+            Error::IO(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
+                Self::new("address_in_use", e.to_string()).hint(
+                    "stop the other process, or pass `--port <PORT>` (`server.port` in \
+                     config/<env>.yaml)",
+                )
+            }
+            Error::Scheduler(crate::scheduler::Error::Empty) => {
+                Self::new("not_configured", "schedulers not configured")
+                    .hint("add a `scheduler:` block to config/<env>.yaml")
+            }
+            Error::Message(m) if m == "queue not configured" => {
+                Self::new("not_configured", m).hint("add a `queue:` block to config/<env>.yaml")
+            }
+            other => Self::new("error", other.to_string()),
+        }
+    }
+}
+
+/// Whether the cache's Redis did not take the connection, or dropped it.
+#[cfg(feature = "redis")]
+fn cache_unreachable(err: &crate::cache::CacheError) -> bool {
+    use crate::cache::CacheError;
+    match err {
+        CacheError::RedisConnectionError(_) => true,
+        CacheError::Redis(err) => {
+            err.is_io_error()
+                || err.is_connection_dropped()
+                || err.kind() == redis::ErrorKind::InvalidClientConfig
+        }
+        _ => false,
+    }
+}
+
+/// What to do about a migration that stopped half way.
+#[cfg(loco_db)]
+const REPAIR_HINT: &str = "run `cargo loco db migrations repair`: it says what the migration did \
+                           and what is left";
+
+#[cfg(loco_db)]
+fn connect_failure(err: &loco_orm::Error) -> Option<&loco_orm::error::ConnectFailure> {
+    match err {
+        loco_orm::Error::ConnectionNotEstablished(failure) => Some(failure),
+        _ => None,
+    }
+}
+
+/// What to do about a database that did not take the connection.
+#[cfg(loco_db)]
+pub(crate) const fn connect_hint(reason: Option<loco_orm::error::ConnectReason>) -> &'static str {
+    use loco_orm::error::ConnectReason;
+    match reason {
+        Some(ConnectReason::UnknownDatabase) => {
+            "run `cargo loco db prepare` to create it and its tables"
+        }
+        Some(ConnectReason::Authentication) => {
+            "check the user and password in `database.uri` (config/<env>.yaml)"
+        }
+        Some(ConnectReason::TooManyClients) => {
+            "stop other clients, or lower `database.max_connections` (config/<env>.yaml)"
+        }
+        _ => "start the database server, or correct `database.uri` in config/<env>.yaml",
+    }
+}
+
+/// Whether the command's text output is one value for a program to read, so
+/// log lines on standard output would corrupt it.
+const fn prints_only_its_result(command: &Commands) -> bool {
+    #[cfg(all(feature = "console", loco_db))]
+    if matches!(command, Commands::Eval { .. }) {
+        return true;
+    }
+    let _ = command;
+    false
 }
 
 fn create_root_span(environment: &Environment) -> tracing::Span {
@@ -1027,7 +2558,7 @@ fn create_root_span(environment: &Environment) -> tracing::Span {
 }
 
 /// Resolves the [`StartMode`] from the `Commands::Start` CLI flags. Shared by
-/// the `with-db` and non-`with-db` flavors of `main`.
+/// the database and no-database flavors of `main`.
 fn start_mode_from_flags(
     all: bool,
     server_and_worker: bool,
@@ -1051,19 +2582,127 @@ fn start_mode_from_flags(
     }
 }
 
-#[cfg(feature = "worker")]
-async fn handle_job_command(command: JobsCommands, app_context: &AppContext) -> crate::Result<()> {
-    let queue = app_context.queue_provider.clone().unwrap_or_else(|| {
-        println!("queue not configured");
-        exit(1);
-    });
+fn job_table(jobs: &[JobView]) -> String {
+    let mut out = format!(
+        "{:<26}  {:<24}  {:<12}  {:<10}  {:>8}  ERROR",
+        "ID", "NAME", "QUEUE", "STATUS", "ATTEMPTS"
+    );
+    for job in jobs {
+        let _ = write!(
+            out,
+            "\n{:<26}  {:<24}  {:<12}  {:<10}  {:>8}  {}",
+            job.id,
+            job.name,
+            job.queue,
+            job.status.to_string(),
+            job.attempts,
+            job.error_line(60)
+        );
+    }
+    out
+}
+
+fn job_details(job: &JobView) -> String {
+    let time = |t: Option<chrono::DateTime<chrono::Utc>>| {
+        t.map_or_else(|| "-".to_string(), |t| t.to_rfc3339())
+    };
+    let mut out = format!(
+        "id:       {}\nname:     {}\nqueue:    {}\nstatus:   {}\nattempts: {}\npriority: {}\ntags:     \
+         {}\nrun at:   {}\ncreated:  {}\nupdated:  {}\nrequest:  {}\nargs:     {}",
+        job.id,
+        job.name,
+        job.queue,
+        job.status,
+        job.attempts,
+        job.priority,
+        job.tags.join(", "),
+        job.run_at.to_rfc3339(),
+        time(job.created_at),
+        time(job.updated_at),
+        job.request_id.as_deref().unwrap_or("-"),
+        job.args
+    );
+    if let Some(error) = &job.last_error {
+        let _ = write!(out, "\nlast error:\n{error}");
+    }
+    if let Some(backtrace) = &job.backtrace {
+        let _ = write!(out, "\nbacktrace:\n{backtrace}");
+    }
+    out
+}
+
+async fn handle_job_command(
+    command: JobsCommands,
+    app_context: &AppContext,
+) -> Result<Reply, CliError> {
+    let Some(queue) = app_context.queue_provider.clone() else {
+        return Err(CliError::new("not_configured", "queue not configured")
+            .hint("set `queue:` in the environment's config file"));
+    };
+    let failed = |err: Error| match CliError::from(err) {
+        err if err.code == "error" => CliError::new("queue_error", err.message),
+        err => err,
+    };
 
     match &command {
-        JobsCommands::Cancel { name } => queue.cancel_jobs(name).await,
+        JobsCommands::List {
+            queue: name,
+            status,
+            limit,
+        } => {
+            let filter = JobFilter {
+                queue: name.clone(),
+                status: status.clone(),
+                limit: Some(*limit),
+                ..JobFilter::default()
+            };
+            let jobs = queue.list_jobs(&filter).await.map_err(failed)?;
+            let jobs: Vec<JobView> = jobs.iter().map(JobView::from).collect();
+            Ok(Reply {
+                text: job_table(&jobs),
+                json: serde_json::json!({ "jobs": jobs }),
+            })
+        }
+        JobsCommands::Show { id } => {
+            let job = queue.get_job(id).await.map_err(failed)?.ok_or_else(|| {
+                CliError::not_found("job_not_found", format!("no job with id `{id}`"))
+                    .hint("run `cargo loco jobs list` to list jobs")
+            })?;
+            let job = JobView::from(&job);
+            Ok(Reply {
+                text: job_details(&job),
+                json: serde_json::json!({ "job": job }),
+            })
+        }
+        other => run_job_operation(other, &queue).await,
+    }
+}
+
+/// The operations on the queue.
+async fn run_job_operation(command: &JobsCommands, queue: &Queue) -> Result<Reply, CliError> {
+    match command {
+        // Answered by the caller.
+        JobsCommands::List { .. } | JobsCommands::Show { .. } => {}
+        JobsCommands::Cancel { name } => {
+            let waiting = JobFilter {
+                status: Some(vec![JobStatus::Queued]),
+                name: Some(name.clone()),
+                limit: Some(1),
+                ..JobFilter::default()
+            };
+            if queue.list_jobs(&waiting).await?.is_empty() {
+                return Err(CliError::not_found(
+                    "job_not_found",
+                    format!("no job named `{name}` is waiting"),
+                )
+                .hint("run `cargo loco jobs list --status queued` to list them"));
+            }
+            queue.cancel_jobs(name).await?;
+        }
         JobsCommands::Tidy {} => {
             queue
                 .clear_by_status(vec![JobStatus::Completed, JobStatus::Cancelled])
-                .await
+                .await?;
         }
         JobsCommands::Purge {
             max_age,
@@ -1071,45 +2710,56 @@ async fn handle_job_command(command: JobsCommands, app_context: &AppContext) -> 
             dump,
         } => {
             let status = status.clone().unwrap_or_else(default_purge_statuses);
-
-            if let Some(path) = dump {
-                let dump_path = queue
-                    .dump(path.as_path(), Some(&status), Some(*max_age))
-                    .await?;
-
-                println!("Jobs successfully dumped to: {}", dump_path.display());
+            let dumped = match dump {
+                Some(path) => Some(
+                    queue
+                        .dump(path.as_path(), Some(&status), Some(*max_age))
+                        .await?,
+                ),
+                None => None,
+            };
+            queue.clear_jobs_older_than(*max_age, &status).await?;
+            if let Some(path) = dumped {
+                return Ok(dump_reply(&path));
             }
-
-            queue.clear_jobs_older_than(*max_age, &status).await
         }
         JobsCommands::Dump { status, folder } => {
-            let dump_path = queue.dump(folder.as_path(), status.as_ref(), None).await?;
-            println!("Jobs successfully dumped to: {}", dump_path.display());
-            Ok(())
+            let path = queue.dump(folder.as_path(), status.as_ref(), None).await?;
+            return Ok(dump_reply(&path));
         }
-        JobsCommands::Import { file } => queue.import(file.as_path()).await,
+        JobsCommands::Import { file } => queue.import(file.as_path()).await?,
         JobsCommands::Retry { id } => {
             let retried = queue.retry_failed(id.as_deref()).await?;
-            // The count is the whole point: `--id` on an already-retried or
-            // non-existent job is not an error, it just matches nothing.
-            println!("{retried} job(s) moved back to the queue");
-            if retried > 0 {
-                println!(
-                    "note: on the Redis provider these are queued to `default` — the queue a job \
-                     was submitted to is not recorded once it fails"
-                );
+            if let Some(id) = id.as_ref().filter(|_| retried == 0) {
+                return Err(CliError::not_found(
+                    "job_not_found",
+                    format!("no failed job with id `{id}`"),
+                )
+                .hint("run `cargo loco jobs list --status failed` to list them"));
             }
-            Ok(())
+            return Ok(Reply {
+                json: serde_json::json!({ "retried": retried }),
+                text: format!("{retried} job(s) moved back to the queue"),
+            });
         }
-        JobsCommands::Requeue { from_age } => queue.requeue(from_age).await,
+        JobsCommands::Requeue { from_age } => queue.requeue(from_age).await?,
+    }
+    Ok(Reply::silent())
+}
+
+fn dump_reply(path: &std::path::Path) -> Reply {
+    Reply {
+        json: serde_json::json!({ "path": path }),
+        text: format!("Jobs successfully dumped to: {}", path.display()),
     }
 }
 
-#[cfg(all(debug_assertions, feature = "generators"))]
-fn handle_generate_command<H: Hooks>(
+#[cfg(debug_assertions)]
+fn handle_generate_command(
+    hooks: AnyApp,
     component: ComponentArg,
     config: &Config,
-) -> crate::Result<()> {
+) -> Result<(), CliError> {
     use std::path::Path;
     if let ComponentArg::Override {
         template_path,
@@ -1121,40 +2771,54 @@ fn handle_generate_command<H: Hooks>(
             // ignoring the `--info` flag.
             (None, true | false) => {
                 let templates = loco_gen::template::collect();
-                println!("{}", format_templates_as_tree(templates));
+                say!("{}", format_templates_as_tree(templates));
             }
             // If a template path is provided and `--info` is enabled,
             // display the templates from the specified path.
             (Some(path), true) => {
-                let templates = loco_gen::template::collect_files_path(Path::new(&path)).unwrap();
-                println!("{}", format_templates_as_tree(templates));
+                let templates =
+                    loco_gen::template::collect_files_path(Path::new(&path)).map_err(|e| {
+                        CliError::not_found("template_not_found", format!("{path}: {e}"))
+                    })?;
+                say!("{}", format_templates_as_tree(templates));
             }
             // If a template path is provided and `--info` is disabled,
             // copy the template to the default local template path.
             (Some(path), false) => {
+                let before = loco_gen::destroy::Snapshot::take(Path::new("."))?;
                 let copied_files = loco_gen::copy_template(
                     Path::new(&path),
                     Path::new(loco_gen::template::DEFAULT_LOCAL_TEMPLATE),
-                )?;
+                )
+                .map_err(|e| match e {
+                    loco_gen::Error::TemplateNotFound { .. } => {
+                        CliError::not_found("template_not_found", e.to_string())
+                            .hint("run `cargo loco generate override` to list them")
+                    }
+                    e => e.into(),
+                })?;
+                before.record("override", Some(&path), || {})?;
                 if copied_files.is_empty() {
-                    println!("{}", "No templates were found to copy.".red());
+                    say!("{}", "No templates were found to copy.".red());
                 } else {
-                    println!(
+                    say!(
                         "{}",
                         "The following templates were successfully copied:".green()
                     );
                     for f in copied_files {
-                        println!(" * {}", f.display());
+                        say!(" * {}", f.display());
                     }
                 }
             }
         }
     } else {
+        let (generator, name) = component.target();
+        let before = loco_gen::destroy::Snapshot::take(Path::new("."))?;
         let get_result = loco_gen::generate(
             &loco_gen::new_generator(),
             component.into_gen_component(config)?,
             &loco_gen::AppInfo {
-                app_name: H::app_name().to_string(),
+                app_name: hooks.app_name().to_string(),
                 // `new_generator()` builds an `RRgen` without a working
                 // directory, so it writes relative to the cwd — the app root,
                 // since that is where `cargo loco` runs.
@@ -1162,17 +2826,101 @@ fn handle_generate_command<H: Hooks>(
             },
         )?;
         let messages = loco_gen::collect_messages(&get_result);
-        println!("{messages}");
-        format_generated_code();
+        say!("{messages}");
+        before.record(generator, name.as_deref(), format_generated_code)?;
     }
     Ok(())
+}
+
+/// `cargo loco destroy`: takes back a recorded `generate`.
+#[cfg(debug_assertions)]
+#[cfg_attr(
+    not(loco_db),
+    allow(
+        clippy::unused_async,
+        clippy::extra_unused_type_parameters,
+        unused_variables
+    )
+)]
+async fn destroy_generated(
+    hooks: AnyApp,
+    generator: &str,
+    name: Option<&str>,
+    force: bool,
+    environment: &Environment,
+    config: Config,
+) -> Result<Reply, CliError> {
+    use loco_gen::destroy::{self, DestroyError};
+
+    let root = std::path::Path::new(".");
+    let failed = |err: DestroyError| match err {
+        DestroyError::NotGenerated { .. } => CliError::not_found("not_generated", err.to_string())
+            .hint(format!(
+                "see `{}/` for what can be undone",
+                destroy::RECORDS
+            )),
+        DestroyError::Edited(_) => CliError::new("generated_files_edited", err.to_string())
+            .hint("nothing was deleted; add `--force` to delete them all the same")
+            .exit(output::ExitCode::NeedsConfirmation),
+        DestroyError::Other(err) => CliError::from(err),
+    };
+
+    let created = destroy::created_by(root, generator, name).map_err(failed)?;
+    #[cfg(loco_db)]
+    if created
+        .iter()
+        .any(|file| file.starts_with("src/migrations/"))
+    {
+        // Without its file, an applied migration can no longer be rolled back.
+        let ctx = Box::pin(boot::create_context_of(hooks, environment, config)).await?;
+        let applied: Vec<String> = db::status_of(hooks, &ctx.db)
+            .await?
+            .into_iter()
+            .filter(|migration| migration.applied_at.is_some())
+            .filter(|migration| {
+                created.iter().any(|file| {
+                    // `src/migrations/m20250131_120000_create_posts.rs`
+                    let digits = file.chars().filter(char::is_ascii_digit).take(14);
+                    digits.collect::<String>() == migration.version.to_string()
+                })
+            })
+            .map(|migration| migration.name)
+            .collect();
+        if !applied.is_empty() {
+            return Err(CliError::new(
+                "migration_applied",
+                format!("the database has applied {}", applied.join(", ")),
+            )
+            .hint("roll it back first: `cargo loco db rollback`"));
+        }
+    }
+
+    let done = destroy::destroy(root, generator, name, force).map_err(failed)?;
+    let mut text = String::new();
+    for (did, files) in [
+        ("removed", &done.deleted),
+        ("restored", &done.restored),
+        ("edited by hand, check it", &done.left),
+    ] {
+        for file in files {
+            text += &["* ", file, " (", did, ")\n"].concat();
+        }
+    }
+    Ok(Reply {
+        json: serde_json::json!({
+            "deleted": done.deleted,
+            "restored": done.restored,
+            "left": done.left,
+        }),
+        text: text.trim_end().to_string(),
+    })
 }
 
 /// Best-effort `cargo fmt` over the app after a generator run.
 ///
 /// Generated Rust comes out of Tera templates, and a template cannot know where
 /// rustfmt would choose to break a line. `--no-auth` is the case that forced
-/// this: dropping the `_auth: auth::JWT` argument shortens three of the five
+/// this: dropping the `CurrentUser` argument shortens three of the five
 /// scaffolded handler signatures enough that rustfmt wants them on one line —
 /// and whether the fourth one fits depends on how long the resource name is, so
 /// no fixed template can be canonical for every resource.
@@ -1184,7 +2932,7 @@ fn handle_generate_command<H: Hooks>(
 ///
 /// Failure is ignored — rustfmt may not be installed, and a formatting miss is
 /// no reason to fail a generation whose files are already on disk.
-#[cfg(all(debug_assertions, feature = "generators"))]
+#[cfg(debug_assertions)]
 fn format_generated_code() {
     let _ = std::process::Command::new("cargo")
         .arg("fmt")
@@ -1196,8 +2944,247 @@ fn format_generated_code() {
 #[cfg(all(test, debug_assertions))]
 mod tests {
     use super::*;
-    use clap::{CommandFactory, Parser};
+    use clap::Parser;
     use rstest::rstest;
+
+    thread_local! {
+        /// How often this thread built the tree of commands.
+        pub(super) static BUILT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    #[test]
+    fn the_tree_of_commands_is_built_once_per_run() {
+        for line in ["app routes", "app db:migrate", "app no-such-command"] {
+            let before = BUILT.get();
+            let _ = super::parse(line.split(' ').map(Into::into));
+            assert_eq!(BUILT.get() - before, 1, "{line}");
+        }
+    }
+
+    /// Redis is reached at the first use, so its errors come from there.
+    #[cfg(feature = "redis")]
+    #[tokio::test]
+    async fn a_redis_that_is_down_has_a_hint() {
+        let queue = |uri: &str| crate::config::RedisQueueConfig {
+            uri: uri.to_string(),
+            dangerously_flush: false,
+            queues: None,
+            num_workers: 1,
+            reaper: None,
+            process: crate::config::WorkerProcessConfig::default(),
+        };
+        let wait = std::time::Duration::from_secs(1);
+        let down = queue("redis://me:s3cret@127.0.0.1:9");
+        let down = crate::bgworker::redis::create_provider(&down, wait)
+            .await
+            .unwrap();
+        let err = CliError::from(down.ping().await.unwrap_err());
+        assert_eq!(err.code, "queue_unreachable");
+        assert!(err.message.contains("redis://127.0.0.1:9"), "{err}");
+        assert!(!err.message.contains("s3cret"), "{err}");
+        assert!(err.hint.unwrap().starts_with("start the queue's server"));
+
+        let Err(err) = crate::bgworker::redis::create_provider(&queue("s3cret"), wait).await else {
+            panic!("`s3cret` is no URI");
+        };
+        let err = CliError::from(err);
+        assert_eq!(err.code, "queue_unreachable");
+        assert!(!err.message.contains("s3cret"), "{err}");
+        assert!(err.hint.unwrap().starts_with("correct `queue.uri`"));
+
+        let cache = crate::cache::CacheError::RedisConnectionError(bb8::RunError::TimedOut);
+        let err = CliError::from(Error::from(cache));
+        assert_eq!(err.code, "cache_unreachable");
+        assert!(err.hint.unwrap().contains("`cache.uri`"));
+    }
+
+    /// The command reference in the agent skill is this parser's. Set
+    /// `LOCO_UPDATE_SKILLS=1` (as `cargo xtask agent-skill` does) to rewrite it.
+    #[cfg(all(feature = "console", loco_db))]
+    #[test]
+    fn the_skill_describes_this_command_line() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../skills/loco/cli.md");
+        let now = skills::cli_reference(Cli::command());
+        if std::env::var_os("LOCO_UPDATE_SKILLS").is_some() {
+            std::fs::write(&path, &now).expect("writes the reference");
+        }
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap_or_default(),
+            now,
+            "skills/loco/cli.md is stale: run `cargo xtask agent-skill`"
+        );
+    }
+
+    /// A generated app without a database has fewer commands; `loco new` gives it
+    /// its own copy of the reference. With its queue in a database it has the
+    /// `db` commands, so the template has a branch for either.
+    #[cfg(all(feature = "cli", not(feature = "console")))]
+    #[test]
+    fn the_skill_of_an_app_without_a_database_describes_this_command_line() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../loco-new/base_template/skills/cli.md.t");
+        let template = std::fs::read_to_string(&path).expect("reads the template");
+        let (from, to) = if cfg!(loco_db) {
+            (" -%}\n", "{% else -%}\n")
+        } else {
+            ("{% else -%}\n", "{% endif -%}\n")
+        };
+        let start = template.find(from).expect("the branch starts") + from.len();
+        let end = start + template[start..].find(to).expect("the branch ends");
+        let now = skills::cli_reference(Cli::command());
+        if std::env::var_os("LOCO_UPDATE_SKILLS").is_some() {
+            let written = format!("{}{now}{}", &template[..start], &template[end..]);
+            std::fs::write(&path, written).expect("writes the reference");
+            return;
+        }
+        assert_eq!(
+            &template[start..end],
+            now,
+            "{} is stale: run `cargo xtask agent-skill`",
+            path.display()
+        );
+    }
+
+    /// The hand-written pages of the skill.
+    #[cfg(all(feature = "console", loco_db))]
+    fn skill_pages() -> Vec<(String, String)> {
+        let root = &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+        let generated = ["cli.md", "api-index.md", "orm-index.md"];
+        let mut pages: Vec<_> = ["skills/loco", "skills/loco/recipes"]
+            .iter()
+            .flat_map(|dir| std::fs::read_dir(root.join(dir)).expect("lists the skill"))
+            .map(|entry| entry.expect("reads the entry").path())
+            .filter(|path| path.extension().is_some_and(|ext| ext == "md"))
+            .filter(|path| !generated.iter().any(|name| path.ends_with(name)))
+            .collect();
+        pages.push(root.join("loco-new/base_template/README.md"));
+        pages.sort();
+        pages
+            .into_iter()
+            .map(|path| {
+                let text = std::fs::read_to_string(&path).expect("reads the page");
+                (path.display().to_string(), text)
+            })
+            .collect()
+    }
+
+    /// Every `cargo loco ..` of a page: the ones in inline code, and the lines of
+    /// a code block up to a comment.
+    #[cfg(all(feature = "console", loco_db))]
+    fn commands_in(text: &str) -> Vec<(usize, String)> {
+        let inline = regex::Regex::new(r"`(cargo loco(?: [^`]*)?)`").expect("a pattern");
+        let mut found = Vec::new();
+        let mut in_block = false;
+        for (at, line) in text.lines().enumerate() {
+            if line.trim_start().starts_with("```") {
+                in_block = !in_block;
+            } else if in_block {
+                let command = line.trim();
+                if command.starts_with("cargo loco") {
+                    let end = command.find(" #").unwrap_or(command.len());
+                    found.push((at + 1, command[..end].trim().to_string()));
+                }
+            } else {
+                found.extend(
+                    inline
+                        .captures_iter(line)
+                        .map(|command| (at + 1, command[1].to_string())),
+                );
+            }
+        }
+        found
+    }
+
+    /// The command lines a documented one stands for: `a|b` is one of each,
+    /// `<name>` is a value, `[..]` can be left out. `<thing>` is what
+    /// `generate` takes, and `<field:type>` a column.
+    #[cfg(all(feature = "console", loco_db))]
+    fn spelled_out(command: &str) -> Vec<Vec<String>> {
+        let optional = regex::Regex::new(r"\[([^\]]*)\]").expect("a pattern");
+        let placeholder = regex::Regex::new(r"<[^>]*>").expect("a pattern");
+        let command = optional.replace_all(command, "$1").replace("...", "");
+        let command = command
+            .replace("<thing>", "model")
+            .replace("<field:type>", "title:string");
+        let command = placeholder.replace_all(&command, "value");
+        let words = shlex::split(&command).expect("closed quotes");
+        let mut lines = vec![Vec::new()];
+        for word in words.into_iter().skip(1) {
+            let choices: Vec<_> = word.split('|').map(str::to_string).collect();
+            lines = lines
+                .into_iter()
+                .flat_map(|line: Vec<String>| {
+                    choices.iter().map(move |choice| {
+                        let mut line = line.clone();
+                        line.push(choice.clone());
+                        line
+                    })
+                })
+                .collect();
+        }
+        lines
+    }
+
+    /// A command an agent reads in the skill has to be one this parser takes. A
+    /// command named without its arguments (`cargo loco generate model`) is fine.
+    #[cfg(all(feature = "console", loco_db))]
+    #[test]
+    fn the_skill_names_commands_that_exist() {
+        use clap::error::ErrorKind;
+
+        let mut wrong = Vec::new();
+        let mut checked = 0;
+        for (page, text) in skill_pages() {
+            for (line, command) in commands_in(&text) {
+                for words in spelled_out(&command) {
+                    checked += 1;
+                    match Cli::try_parse_from(&words).map_err(|error| error.kind()) {
+                        Ok(_)
+                        | Err(
+                            ErrorKind::MissingRequiredArgument
+                            | ErrorKind::DisplayHelp
+                            | ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand
+                            | ErrorKind::MissingSubcommand,
+                        ) => {}
+                        Err(kind) => wrong.push(format!("{page}:{line}: `{command}`: {kind}")),
+                    }
+                }
+            }
+        }
+        assert!(checked > 100, "only {checked} commands found");
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
+
+    /// A flag named on its own (`--wiring`) has to be one some command takes.
+    #[cfg(all(feature = "console", loco_db))]
+    #[test]
+    fn the_skill_names_flags_that_exist() {
+        /// Flags of `loco new`, which `loco-new` checks.
+        const NEW: [&str; 5] = ["db", "bg", "assets", "embedded-assets", "name"];
+
+        fn flags(command: &clap::Command, into: &mut std::collections::BTreeSet<String>) {
+            for arg in command.get_arguments() {
+                into.extend(arg.get_long().map(str::to_string));
+            }
+            for sub in command.get_subcommands() {
+                flags(sub, into);
+            }
+        }
+        let mut known = std::collections::BTreeSet::new();
+        flags(&Cli::command(), &mut known);
+        known.extend(NEW.map(str::to_string));
+
+        let named = regex::Regex::new(r"`--([a-z][a-z-]*)[^`]*`").expect("a pattern");
+        let mut wrong = Vec::new();
+        for (page, text) in skill_pages() {
+            for flag in named.captures_iter(&text) {
+                if !known.contains(&flag[1]) {
+                    wrong.push(format!("{page}: `--{}`", &flag[1]));
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+    }
 
     /// Clap only validates the command tree when it is built, and nothing else
     /// in the suite builds the whole thing. Without this, a duplicated long
@@ -1207,6 +3194,177 @@ mod tests {
     fn command_tree_is_well_formed() {
         Cli::command().debug_assert();
         Playground::command().debug_assert();
+    }
+
+    #[cfg(loco_db)]
+    fn db_command(args: &[&str]) -> RunDbCommand {
+        match Cli::try_parse_from(args).expect("parses").command {
+            Commands::Db { command, .. } => command.into(),
+            _ => panic!("expected db"),
+        }
+    }
+
+    #[cfg(loco_db)]
+    #[test]
+    fn commands_take_their_rails_spelling() {
+        let split = |args: &str| {
+            spelling::split_command(&Cli::command(), args.split(' ').map(Into::into))
+                .into_iter()
+                .map(|arg| arg.into_string().unwrap())
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        for (typed, ours) in [
+            ("loco db:migrate", "loco db migrate"),
+            ("loco db:schema:load", "loco db schema load"),
+            (
+                "loco -e test db:fixtures:load",
+                "loco -e test db fixtures load",
+            ),
+            (
+                "loco --environment test jobs:list",
+                "loco --environment test jobs list",
+            ),
+            (
+                "loco --json db:rollback STEP=2",
+                "loco --json db rollback 2",
+            ),
+            ("loco db:migrate:status", "loco db status"),
+            ("loco db:migrate:redo STEP=3", "loco db redo 3"),
+            ("loco db:seed:replant", "loco db seed --reset"),
+            ("loco db:setup", "loco db prepare"),
+            ("loco db:migrate VERSION=1", "loco db migrate --to=1"),
+            (
+                "loco db:migrate:up VERSION=2024_01_01_000001",
+                "loco db migrate --up 2024_01_01_000001",
+            ),
+            ("loco db:migrate:down VERSION=1", "loco db migrate --down 1"),
+            ("loco db:migrate:reset", "loco db reset --no-seed"),
+            ("loco db:forward STEP=2", "loco db forward 2"),
+            ("loco db:truncate_all", "loco db truncate"),
+            ("loco db:version", "loco db version"),
+            (
+                "loco db:abort_if_pending_migrations",
+                "loco db abort-if-pending-migrations",
+            ),
+            (
+                "loco credentials:fetch smtp.password",
+                "loco credentials fetch smtp.password",
+            ),
+            ("loco generate:model post", "loco generate model post"),
+        ] {
+            assert_eq!(split(typed), ours);
+            assert!(
+                Cli::try_parse_from(split(typed).split(' ')).is_ok(),
+                "{typed} does not parse"
+            );
+        }
+        // Only the command is split: names and fields keep their colons.
+        for same in [
+            "loco task posts:publish id:1",
+            "loco posts:publish",
+            "loco generate model post title:string",
+            "loco -edb:migrate version",
+        ] {
+            assert_eq!(split(same), same);
+        }
+        let parse = |args: &str| Cli::try_parse_from(args.split(' ')).unwrap().command;
+        for start in ["loco server", "loco s"] {
+            assert!(matches!(parse(start), Commands::Start { .. }));
+        }
+        assert!(matches!(parse("loco g task x"), Commands::Generate { .. }));
+        assert!(matches!(
+            parse("loco d model post title:string"),
+            Commands::Destroy { force: false, .. }
+        ));
+    }
+
+    #[cfg(loco_db)]
+    #[test]
+    fn db_commands_take_their_rails_names() {
+        assert!(matches!(
+            db_command(&["loco", "db", "rollback"]),
+            RunDbCommand::Down(None)
+        ));
+        assert!(matches!(
+            db_command(&["loco", "db", "rollback", "3"]),
+            RunDbCommand::Down(Some(3))
+        ));
+        assert!(matches!(
+            db_command(&["loco", "db", "prepare"]),
+            RunDbCommand::Prepare
+        ));
+        assert!(matches!(
+            db_command(&["loco", "db", "schema"]),
+            RunDbCommand::Schema
+        ));
+        assert!(matches!(
+            db_command(&["loco", "db", "schema", "dump"]),
+            RunDbCommand::Schema
+        ));
+        assert!(matches!(
+            db_command(&["loco", "db", "schema", "load"]),
+            RunDbCommand::SchemaLoad
+        ));
+        match db_command(&["loco", "db", "fixtures", "load"]) {
+            RunDbCommand::FixturesLoad(from) => assert_eq!(from, PathBuf::from("tests/fixtures")),
+            other => panic!("{other:?}"),
+        }
+        assert!(matches!(
+            db_command(&["loco", "db", "migrations", "import"]),
+            RunDbCommand::MigrationsImport { dry_run: false }
+        ));
+        let drop = Cli::try_parse_from(["loco", "db", "drop"]).expect("parses");
+        assert!(matches!(
+            drop.command,
+            Commands::Db {
+                command: DbCommands::Drop,
+                ..
+            }
+        ));
+    }
+
+    #[cfg(all(feature = "console", loco_db))]
+    #[rstest]
+    #[case::eval(&["loco", "eval", "1"], false)]
+    #[case::eval_write(&["loco", "eval", "1", "--write"], true)]
+    #[case::console(&["loco", "console"], false)]
+    #[case::console_write(&["loco", "console", "--write"], true)]
+    #[case::runner(&["loco", "runner", "script.rs"], true)]
+    fn console_writes_need_the_flag(#[case] args: &[&str], #[case] writes: bool) {
+        let cli = Cli::try_parse_from(args).expect("parses");
+        assert_eq!(matches!(cli.command.effect(), Effect::Changes(_)), writes);
+    }
+
+    #[cfg(loco_db)]
+    #[rstest]
+    #[case::create("create", true)]
+    #[case::prepare("prepare", true)]
+    #[case::drop("drop", true)]
+    #[case::rollback("rollback", true)]
+    #[case::schema_load("schema load", true)]
+    #[case::fixtures("fixtures load", true)]
+    #[case::schema_dump("schema dump", false)]
+    #[case::status("status", false)]
+    #[case::migrations_import("migrations import", true)]
+    #[case::migrations_import_dry_run("migrations import --dry-run", false)]
+    fn database_writes_need_the_flag(#[case] command: &str, #[case] writes: bool) {
+        let args = ["loco", "db"].into_iter().chain(command.split(' '));
+        let cli = Cli::try_parse_from(args).expect("parses");
+        assert_eq!(matches!(cli.command.effect(), Effect::Changes(_)), writes);
+    }
+
+    #[cfg(loco_db)]
+    #[rstest]
+    #[case::after(&["loco", "db", "migrate", "--verbose"], true)]
+    #[case::before(&["loco", "db", "-v", "migrate"], true)]
+    #[case::absent(&["loco", "db", "migrate"], false)]
+    fn db_verbose_flag_parses_in_either_position(#[case] args: &[&str], #[case] want: bool) {
+        let cli = Cli::try_parse_from(args).expect("parses");
+        match cli.command {
+            Commands::Db { verbose, .. } => assert_eq!(verbose, want),
+            _ => panic!("expected db"),
+        }
     }
 
     #[test]
@@ -1243,75 +3401,71 @@ mod tests {
         );
     }
 
-    #[cfg(all(feature = "generators", feature = "with-db"))]
-    #[test]
-    fn key_value_pairs_split_on_the_first_colon() {
-        assert_eq!(
-            parse_key_val::<String, String>("url:http://example.com").unwrap(),
-            ("url".to_string(), "http://example.com".to_string())
+    #[cfg(loco_db)]
+    /// `start` makes a context to set up the logger with, and the server makes
+    /// its own: the first one's pool must not stay open next to the second's.
+    #[cfg(feature = "sqlite")]
+    #[tokio::test]
+    async fn a_server_keeps_one_context() {
+        use std::sync::{Mutex, Weak};
+
+        use crate::{app::SharedStore, boot::ServeParams, controller::RouteSet};
+
+        static MADE: Mutex<Vec<Weak<SharedStore>>> = Mutex::new(Vec::new());
+        static KEPT: Mutex<Option<usize>> = Mutex::new(None);
+
+        struct App;
+        impl Hooks for App {
+            fn app_name() -> &'static str {
+                "one_context"
+            }
+            async fn load_config(_environment: &Environment) -> crate::Result<Config> {
+                let mut config = crate::tests_cfg::config::test_config();
+                config.database.uri = "sqlite::memory:".to_string();
+                Ok(config)
+            }
+            fn init_logger(_ctx: &AppContext) -> crate::Result<bool> {
+                Ok(true)
+            }
+            async fn after_context(ctx: AppContext) -> crate::Result<AppContext> {
+                MADE.lock()
+                    .unwrap()
+                    .push(std::sync::Arc::downgrade(&ctx.shared_store));
+                Ok(ctx)
+            }
+            fn routes(_routes: &mut RouteSet) {}
+            async fn serve(
+                _app: axum::Router,
+                _ctx: &AppContext,
+                _params: &ServeParams,
+            ) -> crate::Result<()> {
+                let kept = MADE.lock().unwrap();
+                *KEPT.lock().unwrap() = Some(kept.iter().filter_map(Weak::upgrade).count());
+                // A `start` that ends well may end the process, and the other tests with it.
+                Err(crate::Error::string("served"))
+            }
+        }
+
+        let cli = Cli::try_parse_from(["loco", "start", "--no-banner", "-e", "test"]).unwrap();
+        assert!(
+            Box::pin(main_with(crate::app::object::hooks_of::<App>(), cli))
+                .await
+                .is_err()
         );
-        assert!(parse_key_val::<String, String>("no-separator")
-            .unwrap_err()
-            .to_string()
-            .contains("key:value"));
+        assert_eq!(*KEPT.lock().unwrap(), Some(1));
     }
 
-    #[cfg(feature = "generators")]
+    #[cfg(all(debug_assertions, loco_db))]
     #[test]
-    fn legacy_api_flag_is_a_noop() {
-        // `--api` is the headless default now — accepted, generation proceeds.
-        assert!(warn_legacy_scaffold_kind(true, false, false).is_ok());
-        assert!(warn_legacy_scaffold_kind(false, false, false).is_ok());
-    }
-
-    #[cfg(feature = "generators")]
-    #[test]
-    fn legacy_html_htmx_flags_error_with_guidance() {
-        let html = warn_legacy_scaffold_kind(false, true, false)
-            .unwrap_err()
-            .to_string();
-        assert!(html.contains("React SPA"), "got: {html}");
-        let htmx = warn_legacy_scaffold_kind(false, false, true)
-            .unwrap_err()
-            .to_string();
-        assert!(htmx.contains("React SPA"), "got: {htmx}");
-    }
-
-    // Regression for #1790: the 1.0 adaptive rebuild removed the scaffold/
-    // controller kind flags, so `--api` (straight from the tutorials) failed
-    // clap with `error: unexpected argument '--api' found`. They must still
-    // PARSE so existing commands keep working.
-    #[test]
-    fn generate_controller_still_accepts_legacy_kind_flags() {
-        for flag in ["--api", "--html", "--htmx"] {
-            let parsed =
-                Cli::try_parse_from(["loco", "generate", "controller", "notes", "list", flag]);
-            assert!(
-                parsed.is_ok(),
-                "controller {flag} should parse, got: {:?}",
-                parsed.err()
-            );
-        }
-    }
-
-    #[cfg(feature = "with-db")]
-    #[test]
-    fn generate_scaffold_still_accepts_legacy_kind_flags() {
-        for flag in ["--api", "--html", "--htmx"] {
-            let parsed = Cli::try_parse_from([
-                "loco",
-                "generate",
-                "scaffold",
-                "posts",
-                "title:string",
-                flag,
-            ]);
-            assert!(
-                parsed.is_ok(),
-                "scaffold {flag} should parse, got: {:?}",
-                parsed.err()
-            );
-        }
+    fn a_field_is_a_name_and_a_type() {
+        let field = |s: &str| parse_field(s).unwrap();
+        assert_eq!(
+            field("award:references:prize_id"),
+            ("award".to_string(), "references:prize_id".to_string())
+        );
+        // As in Rails, the type may be left out.
+        assert_eq!(field("name"), ("name".to_string(), String::new()));
+        assert!(parse_field(":string").unwrap_err().contains("name:type"));
     }
 
     #[test]
@@ -1341,5 +3495,320 @@ mod tests {
             panic!("expected task command")
         };
         assert!(params.is_empty());
+    }
+
+    #[test]
+    fn routes_with_errors_fail() {
+        async fn show() -> crate::Result<axum::response::Response> {
+            crate::controller::format::empty()
+        }
+        let mut routes = crate::controller::routing::RouteSet::new();
+        routes.get("/a", show).name("a");
+        assert!(route_errors(&routes.check()).is_ok());
+        routes.get("/b", show).name("a");
+        let err = route_errors(&routes.check()).unwrap_err();
+        assert_eq!(
+            (err.code.as_str(), err.exit),
+            ("route_errors", output::ExitCode::Error)
+        );
+        assert!(err.message.contains("the name `a` is taken twice"));
+        assert!(err.message.contains(".name("), "{}", err.message);
+    }
+
+    #[cfg(loco_db)]
+    #[test]
+    fn a_command_behind_a_feature_that_is_off_names_it() {
+        for command in ["console", "eval", "runner"] {
+            let err = missing_feature(command, false).expect("the feature is off");
+            assert!(err.message.contains(command), "{}", err.message);
+            assert!(err.hint.unwrap().contains("--features console"));
+            assert!(missing_feature(command, true).is_none());
+        }
+        assert!(missing_feature("consoel", false).is_none());
+    }
+
+    #[test]
+    fn removed_flags_are_usage_errors() {
+        for args in [
+            &["loco", "doctor", "--production"][..],
+            &["loco", "generate", "controller", "posts", "--api"],
+            &["loco", "generate", "controller", "posts", "--auth"],
+            &["loco", "generate", "scaffold", "post", "--html"],
+        ] {
+            let err = Cli::try_parse_from(args).err().expect("the flag is gone");
+            assert_eq!(err.exit_code(), 2, "{args:?}");
+        }
+    }
+
+    // ---- the CLI output contract (see `cli::output`) -------------------
+
+    fn cli_leaves() -> Vec<String> {
+        schema::leaves(&Cli::command())
+            .into_iter()
+            .map(|(path, _)| path)
+            .collect()
+    }
+
+    /// Every command says what it prints: a new command without a `Spec` in
+    /// `cli/schema.rs` fails here, and so does a `Spec` for a command that
+    /// no longer exists.
+    #[test]
+    fn every_command_has_a_spec_and_every_spec_a_command() {
+        let leaves = cli_leaves();
+        assert!(leaves.len() > 20, "{leaves:?}");
+        for path in &leaves {
+            assert!(
+                schema::find(path).is_some(),
+                "`cargo loco {path}` has no output spec: add one to src/cli/schema.rs"
+            );
+        }
+        for spec in schema::SPECS {
+            let family = spec.path.strip_suffix(" *");
+            let used = leaves.iter().any(|leaf| match family {
+                Some(f) => leaf.split(' ').next() == Some(f),
+                None => leaf == spec.path,
+            });
+            assert!(used, "spec `{}` matches no command", spec.path);
+        }
+    }
+
+    /// What every command does, from a sample of how it is typed. A new
+    /// command fails here until it is listed: `writes` for one that changes
+    /// data, the queue or credentials, which production asks `--write` for.
+    #[cfg(all(loco_db, feature = "console", debug_assertions))]
+    #[test]
+    fn every_command_says_what_it_changes() {
+        let samples = "
+            reads   version
+            reads   help
+            reads   routes
+            reads   middleware
+            reads   doctor
+            reads   describe
+            reads   logs
+            reads   config show
+            reads   credentials show
+            reads   credentials fetch smtp.password
+            writes  credentials edit
+            app     start
+            app     watch
+            app     scheduler
+            reads   scheduler --list
+            writes  scheduler --config a.yaml
+            reads   scheduler --config a.yaml --list
+            reads   task
+            writes  task prune
+            files   skills
+            reads   skills --check
+            files   app update
+            files   generate *
+            files   destroy scaffold post
+            reads   console
+            reads   console --sandbox
+            reads   console --read-only
+            writes  console --write
+            reads   eval 1
+            writes  eval 1 --write
+            writes  runner script.rs
+            reads   db status
+            writes  db create
+            writes  db prepare
+            writes  db drop
+            reads   db version
+            reads   db abort-if-pending-migrations
+            writes  db migrate
+            writes  db migrate --to 0
+            writes  db migrate --up 1
+            writes  db migrate --down 1
+            writes  db forward
+            writes  db rollback
+            writes  db redo
+            writes  db reset
+            writes  db reset --no-seed
+            writes  db truncate
+            writes  db seed
+            writes  db seed --reset
+            files   db seed --dump
+            writes  db seed --dump --reset
+            files   db schema
+            files   db schema dump
+            writes  db schema load
+            writes  db fixtures load
+            writes  db migrations import
+            reads   db migrations import --dry-run
+            writes  db migrations repair
+            reads   jobs list
+            reads   jobs show 1
+            files   jobs dump
+            writes  jobs cancel --name a
+            writes  jobs tidy
+            writes  jobs purge
+            writes  jobs purge --dump out
+            writes  jobs import --file a.yaml
+            writes  jobs retry --id 1
+            writes  jobs requeue
+        ";
+        let samples: Vec<(&str, &str)> = samples
+            .lines()
+            .filter_map(|line| line.trim().split_once(' '))
+            .map(|(effect, command)| (effect, command.trim()))
+            .collect();
+        for leaf in cli_leaves() {
+            assert!(
+                samples.iter().any(|(_, command)| {
+                    command.strip_suffix('*').map_or_else(
+                        || *command == leaf || command.starts_with(&format!("{leaf} ")),
+                        |family| leaf.starts_with(family),
+                    )
+                }),
+                "add `cargo loco {leaf}` here with what it does"
+            );
+        }
+        for (expected, command) in samples {
+            let command = command.replace('*', "task a");
+            let args = ["loco"].into_iter().chain(command.split(' '));
+            let cli = Cli::try_parse_from(args).unwrap_or_else(|e| panic!("{command}: {e}"));
+            let effect = match cli.command.effect() {
+                Effect::Reads => "reads",
+                Effect::WritesFiles => "files",
+                Effect::RunsApp => "app",
+                Effect::Changes(name) => {
+                    assert!(command.starts_with(&name), "{command}: {name}");
+                    "writes"
+                }
+            };
+            assert_eq!(effect, expected, "{command}");
+        }
+    }
+
+    #[test]
+    fn a_task_takes_write_after_its_name() {
+        let parse =
+            || Cli::try_parse_from(["loco", "task", "prune", "a:b", "--write"]).expect("parses");
+        let typed = || vec!["task".to_string(), "prune".to_string()];
+        let mut cli = parse();
+        let error = gate(&mut cli, &Environment::Production, typed());
+        // Nothing names the actor here, so the flag was seen and that is next.
+        if crate::env_vars::var(crate::env_vars::ACTOR).is_none() {
+            assert_eq!(error.unwrap_err().code, "actor_required");
+        }
+        let Commands::Task { params, .. } = cli.command else {
+            panic!("a task");
+        };
+        assert_eq!(params, ["a:b"]);
+    }
+
+    /// `--json` and `--yes` work on every command, and `--environment` is
+    /// global: they are declared once, globally, and clap carries them down.
+    #[test]
+    fn every_command_takes_json_yes_and_environment() {
+        let root = Cli::command();
+        for flag in ["json", "yes", "environment"] {
+            let arg = root
+                .get_arguments()
+                .find(|a| a.get_long() == Some(flag))
+                .unwrap_or_else(|| panic!("no --{flag}"));
+            assert!(arg.is_global_set(), "--{flag} must be global");
+        }
+        for (path, _) in schema::leaves(&root) {
+            let args: Vec<&str> = path.split(' ').collect();
+            let mut argv = vec!["loco"];
+            argv.extend(&args);
+            argv.extend(["--json", "--yes"]);
+            // Required arguments are missing, so a parse error is expected;
+            // an *unknown flag* error is not.
+            if let Err(err) = Cli::try_parse_from(&argv) {
+                let message = err.to_string();
+                assert!(
+                    !message.contains("unexpected argument '--json'")
+                        && !message.contains("unexpected argument '--yes'"),
+                    "`{path}` rejects --json/--yes: {message}"
+                );
+            }
+        }
+    }
+
+    /// Only a command that declares itself interactive may prompt, and it
+    /// must name how to run without a terminal; a streaming command prints
+    /// no object, so it has no fields.
+    #[test]
+    fn specs_are_consistent() {
+        for spec in schema::SPECS {
+            if spec.interactive {
+                assert!(
+                    spec.non_interactive.is_some(),
+                    "{} has no escape",
+                    spec.path
+                );
+            } else {
+                assert!(spec.non_interactive.is_none(), "{}", spec.path);
+            }
+            if spec.streaming {
+                assert!(spec.fields.is_empty(), "{}", spec.path);
+            }
+            for (name, ty) in spec.fields {
+                assert!(*name != "ok", "{}: `ok` is implied", spec.path);
+                assert!(
+                    ["string", "boolean", "array", "object", "number", "any"].contains(ty),
+                    "{}.{name}: {ty}",
+                    spec.path
+                );
+            }
+        }
+        let codes: Vec<u8> = schema::exit_codes().iter().map(|c| c.code()).collect();
+        assert_eq!(codes, [0, 1, 2, 3, 4]);
+    }
+
+    /// `help --json` lists every command with its arguments and schema.
+    #[test]
+    fn help_json_lists_every_command() {
+        let doc = schema::document(&Cli::command(), "test", "");
+        let listed: Vec<String> = doc["commands"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|c| c["name"].as_str().unwrap().to_string())
+            .collect();
+        assert_eq!(listed, cli_leaves());
+        for cmd in doc["commands"].as_array().unwrap() {
+            assert!(cmd["output"].is_object(), "{cmd}");
+            assert!(cmd["args"].is_array());
+        }
+        #[cfg(loco_db)]
+        {
+            let migrate = doc["commands"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|c| c["name"] == "db seed")
+                .unwrap();
+            let args: Vec<&str> = migrate["args"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|a| a["long"].as_str())
+                .collect();
+            assert!(
+                args.contains(&"reset") && args.contains(&"from"),
+                "{args:?}"
+            );
+            assert!(doc["global_args"].as_array().unwrap().len() >= 3);
+        }
+    }
+
+    #[test]
+    fn error_codes_are_snake_case() {
+        for err in [
+            CliError::from(Error::TaskNotFound("x".into())),
+            CliError::from(Error::string("boom")),
+            CliError::from(Error::NeedsConfirmation("q".into())),
+            CliError::needs_confirmation("q"),
+        ] {
+            let pattern_ok = err
+                .code
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_');
+            assert!(pattern_ok && !err.message.is_empty(), "{err:?}");
+        }
     }
 }

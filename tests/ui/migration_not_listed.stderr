@@ -1,0 +1,5 @@
+error: the migration `m20260102_101500_create_comments` is not listed, so it would never run: add `m20260102_101500_create_comments,` to this list, or name it in a comment here to leave it out
+ --> tests/ui/support/migrations/mod.rs
+  |
+  |     m20260101_101500_create_posts,
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

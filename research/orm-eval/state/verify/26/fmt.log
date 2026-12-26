@@ -1,0 +1,13 @@
+Diff in /home/user/loco/loco-orm-conformance/tests/persistence/persistence.rs:572:
+ /// `Topic.update(content: "updated")`: every row is loaded and updated one by one.
+ async fn update_without_ids(tx: &Transaction<'_>, keys: [&str; 4]) {
+     // Rails reads in key order; an unordered read fails the reversed-select run.
+[31m-    let topics = Topic::query().order_by(Topic::id.asc()).all(tx).await.unwrap();
+[m[32m+    let topics = Topic::query()
+[m[32m+        .order_by(Topic::id.asc())
+[m[32m+        .all(tx)
+[m[32m+        .await
+[m[32m+        .unwrap();
+[m     check(keys[0], &topics.len());
+     for topic in &topics {
+         check(keys[1], &topic.content.as_deref().map(plain));

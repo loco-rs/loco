@@ -1,0 +1,6 @@
+Migrating `2026_01_01_000000_create_users_table`...
+Migrating `2026_01_01_000001_create_posts_table`...
+2 migrations ran.
+  tasks=1: 80674 ops in 5.00s = 16132 ops/s
+  tasks=8: 305154 ops in 5.00s = 61009 ops/s
+  tasks=32: 349386 ops in 5.00s = 69846 ops/s

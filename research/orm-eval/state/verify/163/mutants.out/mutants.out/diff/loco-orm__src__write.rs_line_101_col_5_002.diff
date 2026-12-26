@@ -1,0 +1,28 @@
+--- loco-orm/src/write.rs
++++ replace column_names -> Vec<&'static str> with vec![""]
+@@ -93,24 +93,17 @@
+     key_filter, Column, Draft, Keyed, Model, Morph, Op, Prepared, StaticKind, Writable,
+ };
+ use crate::query::Projection;
+ use crate::scope::Within;
+ use crate::types::{Bind, LogicalType, NotNull, SqlType, Timestamp};
+ use dirty::{AttributeChange, ColumnRef, Key, Saved};
+ 
+ pub(crate) fn column_names<M: Model>() -> Vec<&'static str> {
+-    if M::SELECT_STAR {
+-        // Every column the table has now (a removed column reads as NULL).
+-        return vec!["*"];
+-    }
+-    M::COLUMNS
+-        .iter()
+-        .map(|c| crate::pg_value::returning_name(c.name, c.logical))
+-        .collect()
++    vec![""] /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ /// The clock reading as the bind a managed timestamp column stores: a `Timestamp`
+ /// column gets the instant, a `NaiveDateTime` column its UTC wall clock, a `Date` column
+ /// (Rails' `updated_on` on a date column) its UTC date.
+ pub(crate) fn stamp_bind<M: Model>(column: &str, now: Timestamp) -> Bind {
+     M::COLUMNS
+         .iter()

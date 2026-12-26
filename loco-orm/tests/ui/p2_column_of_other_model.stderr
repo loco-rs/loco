@@ -1,0 +1,10 @@
+error[E0599]: no associated function or constant named `email` found for struct `Post` in the current scope
+ --> tests/ui/p2_column_of_other_model.rs:5:19
+  |
+5 |     let _ = Post::email.eq("x");
+  |                   ^^^^^ associated function or constant not found in `Post`
+  |
+ ::: tests/ui/support/models.rs
+  |
+  | pub struct Post {
+  | --------------- associated function or constant `email` not found for this struct

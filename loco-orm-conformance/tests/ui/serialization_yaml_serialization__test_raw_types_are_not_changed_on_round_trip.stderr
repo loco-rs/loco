@@ -1,0 +1,8 @@
+error[E0599]: no method named `parent_id_before_type_cast` found for struct `Topic` in the current scope
+  --> tests/ui/serialization_yaml_serialization__test_raw_types_are_not_changed_on_round_trip.rs:13:19
+   |
+ 7 | pub struct Topic {
+   | ---------------- method `parent_id_before_type_cast` not found for this struct
+...
+13 |     let _ = topic.parent_id_before_type_cast();
+   |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^ method not found in `Topic`

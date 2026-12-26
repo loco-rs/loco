@@ -1,44 +1,50 @@
-{%- if settings.db -%}
+{%- if settings.auth -%}
 use std::path::Path;
 {% endif -%}
-use async_trait::async_trait;
 use loco_rs::{
-    app::{AppContext, Hooks, Initializer},
-    bgworker::{
-        {%- if settings.background %}
-        BackgroundWorker,
+    app::{
+        AppContext, Hooks,
+        {%- if settings.initializers.view_engine %}
+        Initializer,
         {%- endif %}
-        Queue},
+    },
     boot::{create_app, BootResult, StartMode},
+    cli,
     config::Config,
-    controller::AppRoutes,
+    {%- if settings.asset and settings.asset.kind == "inertia" %}
+    controller::{inertia::InertiaConfig, RouteSet},
+    {%- else %}
+    controller::RouteSet,
+    {%- endif %}
     {%- if settings.auth %}
-    db::{self, truncate_table},
+    db,
+    {%- endif %}
+    {%- if settings.db %}
+    describe::Models,
     {%- endif %}
     environment::Environment,
+    {%- if settings.background %}
+    jobs::Jobs,
+    {%- endif %}
     task::Tasks,
     Result,
 };
-{%- if settings.db %}
-use migration::Migrator;
-{%- endif %}
-
 #[allow(unused_imports)]
 use crate::{
-    controllers ,tasks
+    routes, tasks
     {%- if settings.initializers -%}
     , initializers
     {%- endif %} 
     {%- if settings.auth %}
-    , models::_entities::users
+    , models::user::User
     {%- endif %}
     {%- if settings.background %}
-    , workers::downloader::DownloadWorker
+    , jobs::download_job::DownloadJob
     {%- endif %}
 };
+use crate::settings::AppSettings;
 
 pub struct App;
-#[async_trait]
 impl Hooks for App {
     fn app_name() -> &'static str {
         env!("CARGO_CRATE_NAME")
@@ -55,46 +61,58 @@ impl Hooks for App {
     }
 
     async fn boot(mode: StartMode, environment: &Environment, config: Config) -> Result<BootResult> {
-        {%- if settings.db %}
-        create_app::<Self, Migrator>(mode, environment, config).await
-        {% else %}
         create_app::<Self>(mode, environment, config).await
-        {%- endif %}
     }
 
-    async fn initializers(_ctx: &AppContext) -> Result<Vec<Box<dyn Initializer>>> {
-        Ok(vec![
-        {%- if settings.initializers.view_engine -%}
-        Box::new(initializers::view_engine::ViewEngineInitializer)
-        {%- endif -%}
-        ])
+    {%- if settings.initializers.view_engine %}
+
+    fn initializers(
+        _ctx: &AppContext,
+    ) -> impl std::future::Future<Output = Result<Vec<Box<dyn Initializer>>>> + Send {
+        let initializer: Box<dyn Initializer> =
+            Box::new(initializers::view_engine::ViewEngineInitializer);
+        std::future::ready(Ok(vec![initializer]))
+    }
+    {%- endif %}
+
+    fn after_context(
+        ctx: AppContext,
+    ) -> impl std::future::Future<Output = Result<AppContext>> + Send {
+        {%- if settings.asset and settings.asset.kind == "inertia" %}
+        // The page every browser visit gets, from the frontend build. Chain
+        // `.share(key, value)` for a prop every page carries.
+        ctx.shared_store
+            .insert(InertiaConfig::from_file("frontend/dist/index.html"));
+        {%- endif %}
+        // Parse the `settings:` block once, so a typo in it fails boot rather
+        // than the first request that reads it.
+        std::future::ready(ctx.settings::<AppSettings>().map(|_| ctx))
     }
 
-    fn routes(_ctx: &AppContext) -> AppRoutes {
-        AppRoutes::with_default_routes() // controller routes below
-        {%- if settings.auth %}
-            .add_route(controllers::auth::routes())
-        {%- else %}
-            .add_route(controllers::home::routes())
-        {%- endif %}
-        {%- if settings.asset and settings.asset.kind == "server" %}
-            .add_route(controllers::page::routes())
-        {%- endif %}
+    fn routes(routes: &mut RouteSet) {
+        routes::draw(routes);
     }
 
     {%- if settings.background %}
-    async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
-    {%- else %}
-    async fn connect_workers(_ctx: &AppContext, _queue: &Queue) -> Result<()> {
-    {%- endif %} 
-        {%- if settings.background %}
-        queue.register(DownloadWorker::build(ctx)).await?;
-        {%- endif %}
-        Ok(())
+
+    fn jobs(jobs: &mut Jobs) {
+        jobs.register::<DownloadJob>();
     }
+    {%- endif %}
+
+    {%- if settings.db %}
 
     #[allow(unused_variables)]
-    fn register_tasks(tasks: &mut Tasks) {
+    fn models(models: &mut Models) {
+        // models-inject (do not remove)
+        {%- if settings.auth %}
+        models.register::<User>();
+        {%- endif %}
+    }
+    {%- endif %}
+
+    #[allow(unused_variables)]
+    fn tasks(tasks: &mut Tasks) {
         // tasks-inject (do not remove)
         {%- if settings.auth %}
         tasks.register(tasks::user_create::UserCreate);
@@ -104,26 +122,22 @@ impl Hooks for App {
 
     {%- if settings.db %}
 
-    {%- if settings.auth %}
-    async fn truncate(ctx: &AppContext) -> Result<()> {
-    {%- else %}
-    async fn truncate(_ctx: &AppContext) -> Result<()> {
-    {%- endif %} 
-        {%- if settings.auth %}
-        truncate_table(&ctx.db, users::Entity).await?;
-        {%- endif %}
-        Ok(())
+    fn migrations() -> loco_rs::orm::migrate::Migrations {
+        crate::migrations::all()
     }
 
     {%- if settings.auth %}
     async fn seed(ctx: &AppContext, base: &Path) -> Result<()> {
-    {%- else %} 
-    async fn seed(_ctx: &AppContext, _base: &Path) -> Result<()> {
-    {%- endif %} 
-        {%- if settings.auth %}
-        db::seed::<users::ActiveModel>(&ctx.db, &base.join("users.yaml").display().to_string()).await?;
-        {%- endif %}
+        db::seed::<User>(&ctx.db, &base.join("users.yaml")).await?;
         Ok(())
     }
     {%- endif %}
+    {%- endif %}
+}
+
+/// The program, which `src/bin/main.rs` runs. It is compiled here, with the app, so a change
+/// to the app leaves only the binary to link.
+#[must_use]
+pub fn main() -> cli::Main {
+    Box::pin(cli::main::<App>())
 }

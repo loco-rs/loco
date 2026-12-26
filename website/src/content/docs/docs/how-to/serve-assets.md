@@ -1,6 +1,6 @@
 ---
 title: Serve static & SPA assets
-description: Serve a static folder with the built-in static middleware, a single-page app build with the spa middleware, then optionally embed everything into the binary with the embedded_assets feature.
+description: Serve a static folder with the built-in static middleware, a single-page app build with the spa middleware, then optionally embed everything into the binary with the embedded-assets feature.
 sidebar:
   order: 16
 ---
@@ -41,7 +41,7 @@ server:
 | `must_exist` | `true` | if `true`, a missing configured folder is a boot-time error |
 | `folder.uri` | `/static` | the URL prefix clients request under |
 | `folder.path` | `assets/static` | the on-disk folder served |
-| `fallback` | `assets/static/404.html` | file served when a requested path doesn't exist |
+| `fallback` | `assets/static/404.html` | page served, with `404`, when a requested file doesn't exist |
 | `precompressed` | `false` | serve a `.gz` sibling file instead of compressing on the fly, if one exists |
 | `cache_control` | `None` | e.g. `"max-age=31536000, public"`; set `null` to disable caching headers entirely |
 
@@ -104,7 +104,7 @@ The cache split follows how bundlers name their output: Vite writes its built fi
 
 The app boots with an error, not a silent default, when `uri` does not start with `/` or a `cache_control` value is not a valid header.
 
-Routes you add in `routes()` under the mount, such as `/app/api/posts`, always win: `spa` only answers what no route matched under its `uri`. The one exception is a route at exactly the mount path (`/app` or `/app/`): it conflicts with the mount and the app panics at boot, so give that route another path. Mounted at `/`, `spa` also replaces the welcome-screen `fallback` — disable that one (section 3), or it shadows the app in development.
+Routes you draw under the mount, such as `/app/api/posts`, always win: `spa` only answers what no route matched under its `uri`. The one exception is a route at exactly the mount path (`/app` or `/app/`): it conflicts with the mount and the app panics at boot, so give that route another path. Mounted at `/`, `spa` also replaces the welcome-screen `fallback` — disable that one (section 3), or it shadows the app in development.
 
 Mounted anywhere but `/`, the bundle must know its base path, or `index.html` asks for `/assets/…` instead of `/app/assets/…`. In Vite, set it in `vite.config.ts`:
 
@@ -116,11 +116,11 @@ export default defineConfig({
 
 Your client-side router needs the same base (React Router's `basename: "/app"`).
 
-If the SPA is Loco's own clientside mode — a Vite/React frontend in `frontend/`, with TypeScript types generated from your Rust DTOs — this config is already generated for you (mounted at `/`, pointing at `frontend/dist`). See [Build a typed React SPA](/docs/how-to/build-a-spa).
+If the SPA is Loco's own clientside mode — a Vite/React frontend in `frontend/`, with TypeScript types generated from your Rust views — this config is already generated for you (mounted at `/`, pointing at `frontend/dist`). See [Build a typed React SPA](/docs/how-to/build-a-spa).
 
-Older apps serve the SPA with `static` and `fallback: "…/index.html"`. That still works, but it sends one `cache_control` for every response, serves `index.html` for a missing `.js` file, and takes the only `static` slot.
+Older apps serve the SPA with `static` and `fallback: "…/index.html"`. That still works, but it sends one `cache_control` for every response, sends the HTML of `index.html` (with `404`) for a missing `.js` file, and takes the only `static` slot.
 
-The `spa` middleware always reads from disk, including with `embedded_assets` (section 6), so ship the build folder with the binary.
+The `spa` middleware always reads from disk, including with `embedded-assets` (section 6), so ship the build folder with the binary.
 
 ## 5. Serve precompressed assets
 
@@ -134,19 +134,29 @@ server:
       precompressed: true
 ```
 
-## 6. Embed assets into the binary with `embedded_assets`
+## 6. Embed assets into the binary with `embedded-assets`
 
-For single-binary deployment (no separate asset directory to ship or mount), enable the `embedded_assets` Cargo feature:
+For single-binary deployment (no separate asset directory to ship or mount), enable the `embedded-assets` Cargo feature:
 
 ```toml
 [dependencies]
-loco-rs = { version = "...", features = ["embedded_assets"] }
+loco-rs = { version = "...", features = ["embedded-assets"] }
 ```
 
 This is a **compile-time swap**, not a separate API — the same `server.middlewares.static` config key and knobs still apply, and your controllers/views don't change at all:
 
 - the `static` middleware's implementation swaps from reading `assets/static/` off disk to serving files baked into the binary at build time
 - the Tera view engine (`TeraView`) likewise swaps to an embedded variant that serves compiled-in templates instead of reading `assets/views/` off disk
+
+The build looks for `assets/` in the directory `LOCO_APP_DIR` names. `loco new` sets it for apps with server-rendered pages:
+
+```toml
+# .cargo/config.toml
+[env]
+LOCO_APP_DIR = { value = ".", relative = true }
+```
+
+Without it the build looks in the directory that holds `target/`, so an older app that sets `CARGO_TARGET_DIR`, or that is a member of a workspace, needs these lines.
 
 At build time you'll see log output confirming what got embedded:
 
@@ -165,7 +175,7 @@ Trade-offs: the binary grows by roughly the size of `assets/`, and any asset cha
 
 ```sh
 curl -I localhost:5150/static/image.png    # 200, correct Content-Type
-curl -I localhost:5150/static/does-not-exist.png   # falls back per `fallback` config
+curl -I localhost:5150/static/does-not-exist.png   # 404, with the `fallback` page
 curl -I localhost:5150/app/posts/42        # spa: 200, text/html, Cache-Control: no-cache
 ```
 

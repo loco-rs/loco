@@ -1,0 +1,15 @@
+error[E0061]: this method takes 2 arguments but 0 arguments were supplied
+ --> tests/ui/connection_adapters__connection_handlers_sharding_db__test_connected_to_raises_without_a_shard_or_role.rs:9:43
+  |
+9 |     let _scope = Scope::new().on(&[base]).connected_to();
+  |                                           ^^^^^^^^^^^^-- two arguments of type `Role` and `ShardKey` are missing
+  |
+note: method defined here
+ --> $WORKSPACE/loco-orm/src/exec/routing.rs
+  |
+  |     pub fn connected_to(&self, role: Role, shard: ShardKey) -> Scope {
+  |            ^^^^^^^^^^^^
+help: provide the arguments
+  |
+9 |     let _scope = Scope::new().on(&[base]).connected_to(/* Role */, /* ShardKey */);
+  |                                                        ++++++++++++++++++++++++++

@@ -1,0 +1,83 @@
+{
+  "ratio": {
+    "postgres": {
+      "b1_find_by_pk": 0.96,
+      "b2_list_100": 1.018,
+      "b3_insert": 1.251,
+      "b4_update_one_column": 1.023,
+      "b5_eager_100x10": 1.032
+    },
+    "sqlite": {
+      "b1_find_by_pk": 1.165,
+      "b2_list_100": 0.88,
+      "b3_insert": 1.079,
+      "b4_update_one_column": 1.02,
+      "b5_eager_100x10": 1.045
+    }
+  },
+  "postgres": {
+    "b1_find_by_pk": {
+      "loco-orm": 61.0,
+      "sea-orm": 125.96,
+      "sqlx": 63.57
+    },
+    "b2_list_100": {
+      "loco-orm": 218.4,
+      "sea-orm": 244.14,
+      "sqlx": 214.62
+    },
+    "b3_insert": {
+      "loco-orm": 409.27,
+      "sea-orm": 410.08,
+      "sqlx": 327.05
+    },
+    "b4_update_one_column": {
+      "loco-orm": 329.61,
+      "sea-orm": 381.74,
+      "sqlx": 322.32
+    },
+    "b5_eager_100x10": {
+      "loco-orm": 8273.73,
+      "sea-orm": 7900.76,
+      "sqlx": 8018.12
+    }
+  },
+  "sqlite": {
+    "b1_find_by_pk": {
+      "diesel": 2.2,
+      "loco-orm": 35.04,
+      "sea-orm": 115.81,
+      "sqlx": 30.09
+    },
+    "b2_list_100": {
+      "diesel": 39.79,
+      "loco-orm": 542.49,
+      "sea-orm": 470.27,
+      "sqlx": 616.6
+    },
+    "b3_insert": {
+      "diesel": 334.36,
+      "loco-orm": 135.75,
+      "sea-orm": 476.89,
+      "sqlx": 125.76
+    },
+    "b4_update_one_column": {
+      "diesel": 317.4,
+      "loco-orm": 71.13,
+      "sea-orm": 483.6,
+      "sqlx": 69.73
+    },
+    "b5_eager_100x10": {
+      "diesel": 1526.82,
+      "loco-orm": 5742.55,
+      "sea-orm": 5581.43,
+      "sqlx": 5495.98
+    }
+  },
+  "compile_time_s": 12.85,
+  "machine": {
+    "cores": 4,
+    "mem": "15.7 GiB"
+  },
+  "unit": "microseconds per op, median of 5 runs"
+}

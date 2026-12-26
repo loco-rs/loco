@@ -1,58 +1,73 @@
-use demo::{app::App, models::users};
-use loco_rs::{task, testing::prelude::*};
+use demo::{app::App, models::user::User};
+use loco_rs::boot::{create_context, run_task};
+use loco_rs::testing::prelude::*;
+use loco_rs::{config::WorkerMode, environment::Environment, orm::Required, task};
 
-use loco_rs::boot::run_task;
-use serial_test::serial;
+const VARS: [(&str, &str); 3] = [
+    ("email", "test@example.com"),
+    ("name", "Test User"),
+    ("password", "securepassword"),
+];
 
 #[tokio::test]
-#[serial]
 async fn test_can_run_user_create() {
-    let boot = boot_test::<App>().await.unwrap();
+    let app = boot_test::<App>().await.unwrap();
+    app.scope(async {
+        let email = "test@example.com";
+        assert!(User::find_by_email(email).await.required().is_err());
 
-    let email = "test@example.com";
-    let user = users::Model::find_by_email(&boot.app_context.db, email).await;
-    assert!(user.is_err());
+        app.run_task("user:create", &VARS).await.unwrap();
 
-    let vars = task::Vars::from_cli_args(vec![
-        ("email".to_string(), email.to_string()),
-        ("name".to_string(), "Test User".to_string()),
-        ("password".to_string(), "securepassword".to_string()),
-    ]);
-    assert!(
-        run_task::<App>(&boot.app_context, Some(&"user:create".to_string()), &vars)
-            .await
-            .is_ok()
-    );
-
-    let deliveries = boot.app_context.mailer.unwrap().deliveries();
-    assert_eq!(deliveries.count, 1, "Exactly one email should be sent");
-
-    let user = users::Model::find_by_email(&boot.app_context.db, email).await;
-    assert!(user.is_ok());
+        app.assert_emails(1);
+        assert!(User::find_by_email(email).await.required().is_ok());
+    })
+    .await;
 }
 
 #[tokio::test]
-#[serial]
 async fn test_user_email_already_exists() {
-    let boot = boot_test::<App>().await.unwrap();
-    seed::<App>(&boot.app_context).await.unwrap();
+    let app = boot_test::<App>().await.unwrap();
 
-    let email = "user1@example.com";
-
-    let vars = task::Vars::from_cli_args(vec![
-        ("email".to_string(), email.to_string()),
-        ("name".to_string(), "Test User".to_string()),
-        ("password".to_string(), "securepassword".to_string()),
-    ]);
-    let err = run_task::<App>(&boot.app_context, Some(&"user:create".to_string()), &vars)
+    let err = app
+        .run_task(
+            "user:create",
+            &[
+                ("email", "user1@example.com"),
+                ("name", "Test User"),
+                ("password", "securepassword"),
+            ],
+        )
         .await
-        .expect_err("err");
+        .expect_err("the email is taken");
 
     assert_eq!(
         err.to_string(),
         "Failed to create user. err: Entity already exists"
     );
+    app.assert_no_emails();
+}
 
-    let deliveries = boot.app_context.mailer.unwrap().deliveries();
-    assert_eq!(deliveries.count, 0, "No email should be sent");
+/// `cargo loco task` boots with `create_context` and builds no router. The
+/// welcome mail links to `auth::verify` with `ctx.url_for`, so the route
+/// table has to be filled there too.
+#[tokio::test]
+async fn test_user_create_from_a_task_context() {
+    // Committed, on a database of its own, which the second context opens too.
+    let app = boot_test::<App>().isolated().await.unwrap();
+    // A test app queues on an in-memory queue; this context runs jobs inline instead.
+    let mut config = app.ctx.config.clone();
+    config.workers.mode = WorkerMode::ForegroundBlocking;
+    let ctx = create_context::<App>(&Environment::Test, config)
+        .await
+        .unwrap();
+
+    let vars = task::Vars::from_cli_args(
+        VARS.map(|(key, value)| (key.to_string(), value.to_string()))
+            .to_vec(),
+    );
+    run_task::<App>(&ctx, Some(&"user:create".to_string()), &vars)
+        .await
+        .unwrap();
+
+    assert_eq!(ctx.mailer.deliveries().count, 1);
 }

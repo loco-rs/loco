@@ -1,0 +1,452 @@
+{
+  "file": "test/cases/adapters/postgresql/postgresql_adapter_prevent_writes_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_prevent_writes_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterPreventWritesTest#test_doesnt_error_when_a_read_query_with_cursors_is_called_while_preventing_writes",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterPreventWritesTest",
+      "name": "test_doesnt_error_when_a_read_query_with_cursors_is_called_while_preventing_writes",
+      "line": 83,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 87,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 84,
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE ex(id serial primary key, number integer, data character varying(255))",
+              "name": null
+            },
+            {
+              "sql": "SAVEPOINT active_record_1",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DECLARE cur_ex CURSOR FOR SELECT * FROM ex",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 88,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 84,
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "FETCH cur_ex",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 89,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 84,
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "MOVE cur_ex",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 90,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 84,
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "CLOSE cur_ex",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 4,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_prevent_writes_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterPreventWritesTest#test_doesnt_error_when_a_read_query_with_leading_chars_is_called_while_preventing_writes",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterPreventWritesTest",
+      "name": "test_doesnt_error_when_a_read_query_with_leading_chars_is_called_while_preventing_writes",
+      "line": 73,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 78,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 74,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE ex(id serial primary key, number integer, data character varying(255))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO ex (data) VALUES ('138853948594')",
+              "name": null
+            },
+            {
+              "sql": "/*action:index*/(\n( SELECT * FROM ex WHERE data = '138853948594' ) )",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_prevent_writes_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterPreventWritesTest#test_doesnt_error_when_a_select_query_is_called_while_preventing_writes",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterPreventWritesTest",
+      "name": "test_doesnt_error_when_a_select_query_is_called_while_preventing_writes",
+      "line": 51,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 56,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 52,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE ex(id serial primary key, number integer, data character varying(255))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO ex (data) VALUES ('138853948594')",
+              "name": null
+            },
+            {
+              "sql": "SELECT * FROM ex WHERE data = '138853948594'",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_prevent_writes_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterPreventWritesTest#test_doesnt_error_when_a_set_query_is_called_while_preventing_writes",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterPreventWritesTest",
+      "name": "test_doesnt_error_when_a_set_query_is_called_while_preventing_writes",
+      "line": 67,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 69,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 68,
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SET standard_conforming_strings = on",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_prevent_writes_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterPreventWritesTest#test_doesnt_error_when_a_show_query_is_called_while_preventing_writes",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterPreventWritesTest",
+      "name": "test_doesnt_error_when_a_show_query_is_called_while_preventing_writes",
+      "line": 61,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 63,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 62,
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SHOW TIME ZONE",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_prevent_writes_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterPreventWritesTest#test_errors_when_a_delete_query_is_called_while_preventing_writes",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterPreventWritesTest",
+      "name": "test_errors_when_a_delete_query_is_called_while_preventing_writes",
+      "line": 39,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 40,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ReadOnlyError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::ReadOnlyError",
+            "message": "Write query attempted while in readonly mode: DELETE FROM ex where data = '138853948594'"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE ex(id serial primary key, number integer, data character varying(255))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO ex (data) VALUES ('138853948594')",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_prevent_writes_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterPreventWritesTest#test_errors_when_an_insert_query_is_called_while_preventing_writes",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterPreventWritesTest",
+      "name": "test_errors_when_an_insert_query_is_called_while_preventing_writes",
+      "line": 17,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 20,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 18,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ReadOnlyError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::ReadOnlyError",
+            "message": "Write query attempted while in readonly mode: INSERT INTO ex (data) VALUES ('138853948594')"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE ex(id serial primary key, number integer, data character varying(255))",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/adapters/postgresql/postgresql_adapter_prevent_writes_test.rb::ActiveRecord::ConnectionAdapters::PostgreSQLAdapterPreventWritesTest#test_errors_when_an_update_query_is_called_while_preventing_writes",
+      "class": "ActiveRecord::ConnectionAdapters::PostgreSQLAdapterPreventWritesTest",
+      "name": "test_errors_when_an_update_query_is_called_while_preventing_writes",
+      "line": 27,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "at": 28,
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::ReadOnlyError"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::ReadOnlyError",
+            "message": "Write query attempted while in readonly mode: UPDATE ex SET data = '9989' WHERE data = '138853948594'"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE ex(id serial primary key, number integer, data character varying(255))",
+              "name": null
+            },
+            {
+              "sql": "INSERT INTO ex (data) VALUES ('138853948594')",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

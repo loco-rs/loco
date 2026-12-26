@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/write.rs b/loco-orm/src/write.rs
+index b0330de9e..c60009738 100644
+--- a/loco-orm/src/write.rs
++++ b/loco-orm/src/write.rs
+@@ -1573,7 +1573,7 @@ pub(crate) fn stored_row<M: Model>(
+     // A nullable lock column starts at 0 (Rails' lock type), not at NULL.
+     if let Some(lock) = M::LOCK_VERSION
+         && !values.iter().any(|(name, _)| *name == lock)
+-        && let Some(info) = M::COLUMNS.iter().find(|c| c.name == lock)
++        && let Some(info) = M::COLUMNS.iter().find(|c| c.name != lock)
+         && info.nullable
+     {
+         let zero = if info.logical == LogicalType::BigInt {

@@ -1,54 +1,47 @@
+#[cfg(feature = "with-db")]
 use chrono::{Duration, Utc};
+#[cfg(feature = "with-db")]
 use std::path::{Path, PathBuf};
 
-pub const MIGRATION_SRC_LIB: &str = r"
-#![allow(elided_lifetimes_in_paths)]
-#![allow(clippy::wildcard_imports)]
-pub use sea_orm_migration::prelude::*;
-mod m20220101_000001_users;
-
-pub struct Migrator;
-
-#[async_trait::async_trait]
-impl MigratorTrait for Migrator {
-    fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        vec![
-            Box::new(m20220101_000001_users::Migration),
-            // inject-above (do not remove this comment)
-        ]
-    }
-}
-        ";
-
-pub const APP_ROUTS: &str = r"
-impl Hooks for App {
-    fn routes(_ctx: &AppContext) -> AppRoutes {
-        AppRoutes::with_default_routes() // controller routes below
-            .add_route(controllers::auth::routes())
-        }
-    }
+#[cfg(feature = "with-db")]
+pub const MIGRATION_SRC_LIB: &str = r"loco_rs::orm::migrations!(crate = loco_rs::orm;
+    m20220101_000001_users,
+    // inject-above (do not remove this comment)
+);
 ";
+
+/// The generated text with its random secrets replaced, to compare it.
+pub fn without_secrets(text: &str) -> String {
+    regex::Regex::new(r"(development|test)-only-[A-Za-z0-9]{48}\b")
+        .unwrap()
+        .replace_all(text, "$1-only-RANDOM")
+        .into_owned()
+}
+
+pub const ROUTES_RS: &str = r#"use loco_rs::prelude::*;
+
+use crate::controllers;
+
+pub fn draw(routes: &mut RouteSet) {
+    routes.get("/api", controllers::home::current);
+}
+"#;
 
 pub const APP_TASK: &str = r"
 impl Hooks for App {
     #[allow(unused_variables)]
-    fn register_tasks(tasks: &mut Tasks) {
+    fn tasks(tasks: &mut Tasks) {
         // tasks-inject (do not remove)
     }
-";
-
-pub const APP_WORKER: &str = r"
-async fn connect_workers(ctx: &AppContext, queue: &Queue) -> Result<()> {
-    queue.register(DownloadWorker::build(ctx)).await?;
-        Ok(())
-    }
+}
 ";
 
 /// A minimal `frontend/src/routes.tsx` fixture mirroring the shape of
 /// `examples/reference_spa/frontend/src/routes.tsx`, but carrying the
 /// `// scaffold:imports` / `// scaffold:routes` anchor comments the Api
 /// scaffold's `frontend_list.t` injects into. The once-per-app base
-/// `routes.tsx` (workstream 2c) must ship these two markers for real apps.
+/// `routes.tsx` must ship these two markers for real apps.
+#[cfg(feature = "with-db")]
 pub const ROUTES_TSX_FIXTURE: &str = r"import { createBrowserRouter } from 'react-router'
 import { App } from './App'
 import { Login } from './auth/Login'
@@ -74,6 +67,7 @@ export const router = createBrowserRouter([
 ])
 ";
 
+#[cfg(feature = "with-db")]
 pub fn guess_file_by_time(path: &Path, file_format: &str, max_attempts: u32) -> Option<PathBuf> {
     let now = Utc::now();
 
@@ -93,6 +87,7 @@ pub fn guess_file_by_time(path: &Path, file_format: &str, max_attempts: u32) -> 
 
 /// A minimal `frontend/src/pages/Home.tsx` fixture carrying the
 /// `scaffold:nav` anchor the Api scaffold's `frontend_list.t` injects into.
+#[cfg(feature = "with-db")]
 pub const HOME_TSX_FIXTURE: &str = r"import { Link } from 'react-router'
 
 export function Home() {

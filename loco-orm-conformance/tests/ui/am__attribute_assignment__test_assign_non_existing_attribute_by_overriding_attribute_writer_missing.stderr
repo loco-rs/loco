@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `unknown` found for struct `Model` in the current scope
+  --> tests/ui/am__attribute_assignment__test_assign_non_existing_attribute_by_overriding_attribute_writer_missing.rs:13:37
+   |
+ 7 | pub struct Model {
+   | ---------------- associated function or constant `unknown` not found for this struct
+...
+13 |     let _ = Model::new().set(Model::unknown, "attribute");
+   |                                     ^^^^^^^ associated function or constant not found in `Model`

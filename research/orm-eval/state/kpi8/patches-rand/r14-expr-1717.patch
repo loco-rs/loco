@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/expr.rs b/loco-orm/src/expr.rs
+index 2c7e35468..2197f2cee 100644
+--- a/loco-orm/src/expr.rs
++++ b/loco-orm/src/expr.rs
+@@ -1714,7 +1714,7 @@ impl<S> Window<S> {
+     pub fn named(name: &'static str) -> Self {
+         Self {
+             ast: WindowAst {
+-                named: Some((name, true)),
++                named: Some((name, false)),
+                 ..WindowAst::default()
+             },
+             _marker: PhantomData,

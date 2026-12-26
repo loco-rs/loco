@@ -1,0 +1,591 @@
+{
+  "file": "test/cases/encryption/encrypted_fixtures_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/encryption/encrypted_fixtures_test.rb::ActiveRecord::Encryption::EncryptableFixtureTest#test_fixtures_for_json_columns_get_encrypted_automatically",
+      "class": "ActiveRecord::Encryption::EncryptableFixtureTest",
+      "name": "test_fixtures_for_json_columns_get_encrypted_automatically",
+      "line": 23,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 27,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"encrypted_books\";\nINSERT INTO \"encrypted_books\" (\"id\", \"author_id\", \"format\", \"name\", \"original_name\", \"logo\", \"metadata\", \"created_at\", \"updated_at\") VALUES (217747229, 1, 'paperback', '{\"p\":\"07VKXQShpi7k79RtI4NVCXW1leNGXCpS4yU6Y0Wsbaw=\",\"h\":{\"iv\":\"Dqg3WJpWbH4SBrI5\",\"at\":\"rXCzFYnCJwmTUkWe+SImEg==\"}}', NULL, NULL, NULL, '2026-12-23 09:51:33.673282', '2026-12-23 09:51:33.673282'), (1063381865, 1, NULL, 'Programming Ruby', NULL, NULL, '{\"p\":\"RZq/AjeE9PhiKW92PUIPVtkM8ESxIlGNVg==\",\"h\":{\"iv\":\"lPaEfF9NnS9RgiHc\",\"at\":\"S7fEmLvwPEfkc80xgBtIaw==\"}}', '2026-12-23 09:51:33.673117', '2026-12-23 09:51:33.673117'), (630765853, 1, 'ebook', '{\"p\":\"hNs4HX0DfjKVK3sHiZI=\",\"h\":{\"iv\":\"1fBvdH1LeuCNPCOi\",\"at\":\"K7PNUCiwMGlJzAxw0LWi9g==\"}}', '{\"p\":\"GlcIXQe/fv+/dgLoFRw=\",\"h\":{\"iv\":\"fqrJZDEsziwO0cYV\",\"at\":\"8/8h07x9T9nJr0PBxew6MQ==\"}}', NULL, NULL, '2026-12-23 09:51:33.663864', '2026-12-23 09:51:33.663864')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE \"encrypted_books\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedBookWithJson Load",
+              "binds": [
+                1063381865,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": {
+            "pages": 448,
+            "edition": 4
+          },
+          "value": "{\"p\":\"RZq/AjeE9PhiKW92PUIPVtkM8ESxIlGNVg==\",\"h\":{\"iv\":\"lPaEfF9NnS9RgiHc\",\"at\":\"S7fEmLvwPEfkc80xgBtIaw==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 28,
+          "occurrence": 1,
+          "kind": "refute_equal",
+          "expected": {
+            "pages": 448,
+            "edition": 4
+          },
+          "value": "{\"p\":\"RZq/AjeE9PhiKW92PUIPVtkM8ESxIlGNVg==\",\"h\":{\"iv\":\"lPaEfF9NnS9RgiHc\",\"at\":\"S7fEmLvwPEfkc80xgBtIaw==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 28,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": {
+            "pages": 448,
+            "edition": 4
+          },
+          "value": {
+            "pages": 448,
+            "edition": 4
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 28,
+          "occurrence": 3,
+          "kind": "assert_equal",
+          "expected": {
+            "pages": 448,
+            "edition": 4
+          },
+          "value": {
+            "pages": 448,
+            "edition": 4
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 28,
+          "occurrence": 4,
+          "kind": "refute_equal",
+          "expected": {
+            "pages": 448,
+            "edition": 4
+          },
+          "value": "{\"p\":\"RZq/AjeE9PhiKW92PUIPVtkM8ESxIlGNVg==\",\"h\":{\"iv\":\"lPaEfF9NnS9RgiHc\",\"at\":\"S7fEmLvwPEfkc80xgBtIaw==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE \"encrypted_books\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedBookWithJson Load",
+              "binds": [
+                1063381865,
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 28,
+          "occurrence": 5,
+          "kind": "refute_equal",
+          "expected": {
+            "pages": 448,
+            "edition": 4
+          },
+          "value": "{\"p\":\"RZq/AjeE9PhiKW92PUIPVtkM8ESxIlGNVg==\",\"h\":{\"iv\":\"lPaEfF9NnS9RgiHc\",\"at\":\"S7fEmLvwPEfkc80xgBtIaw==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [],
+          "volatile": true,
+          "volatile_paths": [
+            "value"
+          ]
+        },
+        {
+          "line": 28,
+          "occurrence": 6,
+          "kind": "assert_equal",
+          "expected": {
+            "pages": 448,
+            "edition": 4
+          },
+          "value": {
+            "pages": 448,
+            "edition": 4
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 28,
+          "occurrence": 7,
+          "kind": "assert_equal",
+          "expected": {
+            "pages": 448,
+            "edition": 4
+          },
+          "value": {
+            "pages": 448,
+            "edition": 4
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 3,
+      "schema_queries_volatile": true
+    },
+    {
+      "id": "test/cases/encryption/encrypted_fixtures_test.rb::ActiveRecord::Encryption::EncryptableFixtureTest#test_fixtures_get_encrypted_automatically",
+      "class": "ActiveRecord::Encryption::EncryptableFixtureTest",
+      "name": "test_fixtures_get_encrypted_automatically",
+      "line": 11,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 12,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"encrypted_books\";\nINSERT INTO \"encrypted_books\" (\"id\", \"author_id\", \"format\", \"name\", \"original_name\", \"logo\", \"metadata\", \"created_at\", \"updated_at\") VALUES (217747229, 1, 'paperback', '{\"p\":\"07VKXQShpi7k79RtI4NVCXW1leNGXCpS4yU6Y0Wsbaw=\",\"h\":{\"iv\":\"Dqg3WJpWbH4SBrI5\",\"at\":\"rXCzFYnCJwmTUkWe+SImEg==\"}}', NULL, NULL, NULL, '2026-12-23 09:51:33.758039', '2026-12-23 09:51:33.758039'), (1063381865, 1, NULL, 'Programming Ruby', NULL, NULL, '{\"p\":\"SSAM+sDneVW42I5fOrCFF0THDtZWnVPWBw==\",\"h\":{\"iv\":\"iKy0ygkqVLhdGenE\",\"at\":\"NLrV4e6R9oPVM1TGJa2opw==\"}}', '2026-12-23 09:51:33.758010', '2026-12-23 09:51:33.758010'), (630765853, 1, 'ebook', '{\"p\":\"hNs4HX0DfjKVK3sHiZI=\",\"h\":{\"iv\":\"1fBvdH1LeuCNPCOi\",\"at\":\"K7PNUCiwMGlJzAxw0LWi9g==\"}}', '{\"p\":\"fjmH/oHtY7LGATCO+/o=\",\"h\":{\"iv\":\"5g41oJx3D3qMW4rp\",\"at\":\"TfG8US/gkCZczeAC+vpYvw==\"}}', NULL, NULL, '2026-12-23 09:51:33.757923', '2026-12-23 09:51:33.757923')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE \"encrypted_books\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedBook Load",
+              "binds": [
+                217747229,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/encryption/encrypted_fixtures_test.rb::ActiveRecord::Encryption::EncryptableFixtureTest#test_preserved_columns_due_to_ignore_case:_true_gets_encrypted_automatically",
+      "class": "ActiveRecord::Encryption::EncryptableFixtureTest",
+      "name": "test_preserved_columns_due_to_ignore_case:_true_gets_encrypted_automatically",
+      "line": 15,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 17,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "Ruby for Rails",
+          "value": "Ruby for Rails",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN immediate TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "PRAGMA foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = ON",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = OFF",
+              "name": null
+            },
+            {
+              "sql": "DELETE FROM \"encrypted_books\";\nINSERT INTO \"encrypted_books\" (\"id\", \"author_id\", \"format\", \"name\", \"original_name\", \"logo\", \"metadata\", \"created_at\", \"updated_at\") VALUES (217747229, 1, 'paperback', '{\"p\":\"07VKXQShpi7k79RtI4NVCXW1leNGXCpS4yU6Y0Wsbaw=\",\"h\":{\"iv\":\"Dqg3WJpWbH4SBrI5\",\"at\":\"rXCzFYnCJwmTUkWe+SImEg==\"}}', NULL, NULL, NULL, '2026-12-23 09:51:33.719519', '2026-12-23 09:51:33.719519'), (1063381865, 1, NULL, 'Programming Ruby', NULL, NULL, '{\"p\":\"FEtZv6XxVvYa8F2qjWArvxDjvLvUQ2B9OQ==\",\"h\":{\"iv\":\"z+vQD52UF70ajdfG\",\"at\":\"ThIoayOlenkQivRy5ECZWQ==\"}}', '2026-12-23 09:51:33.719489', '2026-12-23 09:51:33.719489'), (630765853, 1, 'ebook', '{\"p\":\"hNs4HX0DfjKVK3sHiZI=\",\"h\":{\"iv\":\"1fBvdH1LeuCNPCOi\",\"at\":\"K7PNUCiwMGlJzAxw0LWi9g==\"}}', '{\"p\":\"euQT/6QPZxXfuGxIXQw=\",\"h\":{\"iv\":\"ferj2ZDlnyJg91Ey\",\"at\":\"M2Mu3KdoAeR/BK496aZlDQ==\"}}', NULL, NULL, '2026-12-23 09:51:33.719387', '2026-12-23 09:51:33.719387')",
+              "name": "Fixtures Load"
+            },
+            {
+              "sql": "PRAGMA defer_foreign_keys = 0",
+              "name": null
+            },
+            {
+              "sql": "PRAGMA foreign_keys = 1",
+              "name": null
+            },
+            {
+              "sql": "COMMIT TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE \"encrypted_books\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedBookThatIgnoresCase Load",
+              "binds": [
+                630765853,
+                1
+              ]
+            }
+          ],
+          "statements_volatile": true
+        },
+        {
+          "line": 18,
+          "occurrence": 0,
+          "kind": "refute_equal",
+          "expected": "Ruby for Rails",
+          "value": "{\"p\":\"hNs4HX0DfjKVK3sHiZI=\",\"h\":{\"iv\":\"1fBvdH1LeuCNPCOi\",\"at\":\"K7PNUCiwMGlJzAxw0LWi9g==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 18,
+          "occurrence": 1,
+          "kind": "refute_equal",
+          "expected": "ruby for rails",
+          "value": "{\"p\":\"hNs4HX0DfjKVK3sHiZI=\",\"h\":{\"iv\":\"1fBvdH1LeuCNPCOi\",\"at\":\"K7PNUCiwMGlJzAxw0LWi9g==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 18,
+          "occurrence": 2,
+          "kind": "assert_equal",
+          "expected": "ruby for rails",
+          "value": "ruby for rails",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 18,
+          "occurrence": 3,
+          "kind": "assert_equal",
+          "expected": "Ruby for Rails",
+          "value": "Ruby for Rails",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 18,
+          "occurrence": 4,
+          "kind": "refute_equal",
+          "expected": "Ruby for Rails",
+          "value": "{\"p\":\"hNs4HX0DfjKVK3sHiZI=\",\"h\":{\"iv\":\"1fBvdH1LeuCNPCOi\",\"at\":\"K7PNUCiwMGlJzAxw0LWi9g==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE \"encrypted_books\".\"id\" = ? LIMIT ?",
+              "name": "EncryptedBookThatIgnoresCase Load",
+              "binds": [
+                630765853,
+                1
+              ]
+            }
+          ]
+        },
+        {
+          "line": 18,
+          "occurrence": 5,
+          "kind": "refute_equal",
+          "expected": "ruby for rails",
+          "value": "{\"p\":\"hNs4HX0DfjKVK3sHiZI=\",\"h\":{\"iv\":\"1fBvdH1LeuCNPCOi\",\"at\":\"K7PNUCiwMGlJzAxw0LWi9g==\"}}",
+          "inner": [
+            {
+              "kind": "refute",
+              "value": false
+            },
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 18,
+          "occurrence": 6,
+          "kind": "assert_equal",
+          "expected": "ruby for rails",
+          "value": "ruby for rails",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 18,
+          "occurrence": 7,
+          "kind": "assert_equal",
+          "expected": "Ruby for Rails",
+          "value": "Ruby for Rails",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 20,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": {
+            "__record": "EncryptedBookThatIgnoresCase",
+            "attributes": {
+              "id": 630765853,
+              "author_id": 1,
+              "format": "ebook",
+              "name": "ruby for rails",
+              "original_name": "Ruby for Rails",
+              "logo": null,
+              "metadata": null,
+              "created_at": "2026-12-23T09:51:33.719387Z",
+              "updated_at": "2026-12-23T09:51:33.719387Z"
+            }
+          },
+          "passed": true,
+          "statements": [
+            {
+              "sql": "SELECT \"encrypted_books\".* FROM \"encrypted_books\" WHERE \"encrypted_books\".\"name\" = ? LIMIT ?",
+              "name": "EncryptedBookThatIgnoresCase Load",
+              "binds": [
+                "{\"p\":\"hNs4HX0DfjKVK3sHiZI=\",\"h\":{\"iv\":\"1fBvdH1LeuCNPCOi\",\"at\":\"K7PNUCiwMGlJzAxw0LWi9g==\"}}",
+                1
+              ]
+            }
+          ],
+          "volatile": true,
+          "volatile_paths": [
+            "value.attributes.created_at",
+            "value.attributes.updated_at"
+          ]
+        }
+      ],
+      "trailing_statements": 0,
+      "schema_queries": 0,
+      "schema_queries_volatile": true
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

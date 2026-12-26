@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/driver/sqlite.rs b/loco-orm/src/driver/sqlite.rs
+index 9e52f347f..ae0b3ca33 100644
+--- a/loco-orm/src/driver/sqlite.rs
++++ b/loco-orm/src/driver/sqlite.rs
+@@ -92,7 +92,7 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<sqlx::SqlitePool> {
+             Box::pin(async move {
+                 if strict {
+                     let mut handle = conn.lock_handle().await?;
+-                    loco_orm_sqlite_ffi::set_strict_strings(&mut handle, true).map_err(|code| {
++                    loco_orm_sqlite_ffi::set_strict_strings(&mut handle, false).map_err(|code| {
+                         sqlx::Error::Protocol(format!("sqlite3_db_config failed: {code}"))
+                     })?;
+                 }

@@ -1,0 +1,5 @@
+error[E0425]: cannot find function `unnamed_model_filter_parameter` in module `loco_orm::encryption`
+ --> tests/ui/encryption_encryption__configurable__test_installing_autofiltered_parameters_will_work_with_unnamed_classes.rs:5:27
+  |
+5 |     loco_orm::encryption::unnamed_model_filter_parameter("catchphrase");
+  |                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not found in `loco_orm::encryption`

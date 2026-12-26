@@ -1,0 +1,8 @@
+== rails A conc=1
+index    conc=1      153 req/s  p50=  6.20ms p99= 10.51ms errors=0
+show     conc=1      313 req/s  p50=  2.81ms p99=  6.05ms errors=0
+create   conc=1      232 req/s  p50=  4.11ms p99=  8.72ms errors=0
+== rails A conc=8
+index    conc=8      127 req/s  p50= 55.01ms p99=135.31ms errors=0
+show     conc=8      169 req/s  p50= 45.66ms p99= 80.38ms errors=0
+create   conc=8      120 req/s  p50= 64.07ms p99=127.41ms errors=0

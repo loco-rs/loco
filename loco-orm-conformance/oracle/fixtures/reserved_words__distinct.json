@@ -1,0 +1,4 @@
+{
+  "set": "reserved_words/distinct",
+  "error": "ActiveRecord::StatementInvalid: Could not find table 'reserved_words_distinct'"
+}

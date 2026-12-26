@@ -1,0 +1,28 @@
+[workspace]
+
+[package]
+name = "blog"
+version = "0.1.0"
+edition = "2024"
+publish = false
+default-run = "blog-cli"
+
+[dependencies]
+loco-rs = { path = "../../../..", default-features = false, features = ["orm", "cli", "db-sqlite"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1" }
+tokio = { version = "1.45", default-features = false, features = ["rt-multi-thread"] }
+async-trait = { version = "0.1" }
+axum = { version = "0.8" }
+chrono = { version = "0.4" }
+
+[[bin]]
+name = "blog-cli"
+path = "src/bin/main.rs"
+
+[dev-dependencies]
+loco-rs = { path = "../../../..", default-features = false, features = ["orm", "testing-core", "db-sqlite"] }
+serial_test = { version = "3.1.1" }
+
+[profile.dev.package."*"]
+debug = false

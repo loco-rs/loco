@@ -1,0 +1,5 @@
+error: expected a string literal
+ --> tests/ui/be_table_prefix_value.rs:4:24
+  |
+4 | #[model(table_prefix = 3)]
+  |                        ^

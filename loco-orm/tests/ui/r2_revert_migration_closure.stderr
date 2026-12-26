@@ -1,0 +1,15 @@
+error[E0277]: `{closure@$DIR/tests/ui/r2_revert_migration_closure.rs:6:25: 6:41}` is not a migration
+ --> tests/ui/r2_revert_migration_closure.rs:6:24
+  |
+6 |     s.revert_migration(&|s: &mut Schema| s.drop_table("horses"));
+  |       ---------------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected a type that implements `Change`
+  |       |
+  |       required by a bound introduced by this call
+  |
+  = help: the trait `Change` is not implemented for closure `{closure@$DIR/tests/ui/r2_revert_migration_closure.rs:6:25: 6:41}`
+  = note: a migration is a type with `impl Change`; a closure cannot be reverted, declare the migration and pass `&MyMigration`
+note: required by a bound in `migrate::blocks::<impl loco_orm::migrate::Schema>::revert_migration`
+ --> src/migrate/blocks.rs
+  |
+  |     pub fn revert_migration<M: Change + ?Sized>(&mut self, migration: &M) {
+  |                                ^^^^^^ required by this bound in `migrate::blocks::<impl Schema>::revert_migration`

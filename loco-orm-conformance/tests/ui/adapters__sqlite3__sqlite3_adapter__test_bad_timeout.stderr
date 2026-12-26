@@ -1,0 +1,17 @@
+error[E0308]: mismatched types
+ --> tests/ui/adapters__sqlite3__sqlite3_adapter__test_bad_timeout.rs:8:70
+  |
+8 |     let _ = ConnectOptions::new("sqlite::memory:").lock_timeout(Some("usa"));
+  |                                                                 ---- ^^^^^ expected `Duration`, found `&str`
+  |                                                                 |
+  |                                                                 arguments to this enum variant are incorrect
+  |
+help: the type constructed contains `&'static str` due to the type of the argument passed
+ --> tests/ui/adapters__sqlite3__sqlite3_adapter__test_bad_timeout.rs:8:65
+  |
+8 |     let _ = ConnectOptions::new("sqlite::memory:").lock_timeout(Some("usa"));
+  |                                                                 ^^^^^-----^
+  |                                                                      |
+  |                                                                      this argument influences the type of `Some`
+note: tuple variant defined here
+ --> $RUST/core/src/option.rs

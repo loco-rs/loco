@@ -1,0 +1,553 @@
+{
+  "file": "test/cases/arel/visitors/sqlite_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": null,
+  "tests": [
+    {
+      "id": "test/cases/arel/visitors/sqlite_test.rb::Arel::Visitors::SqliteTest#test_0001_defaults limit to -1",
+      "class": "Arel::Visitors::SqliteTest",
+      "name": "test_0001_defaults limit to -1",
+      "line": 16,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 19,
+          "at": 19,
+          "node": "Arel::Nodes::SelectStatement",
+          "own": {
+            "visitor": "Arel::Visitors::SQLite",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "SELECT LIMIT -1 OFFSET 1"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "SELECT LIMIT -1 OFFSET 1"
+            },
+            "mysql": {
+              "sql": "SELECT FROM DUAL LIMIT -1 OFFSET 1"
+            },
+            "sqlite": {
+              "sql": "SELECT LIMIT -1 OFFSET 1"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 20,
+          "at": 20,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "SELECT LIMIT -1 OFFSET 1",
+          "value": "SELECT LIMIT -1 OFFSET 1",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/sqlite_test.rb::Arel::Visitors::SqliteTest#test_0002_does not support locking",
+      "class": "Arel::Visitors::SqliteTest",
+      "name": "test_0002_does not support locking",
+      "line": 23,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 25,
+          "at": 25,
+          "node": "Arel::Nodes::Lock",
+          "own": {
+            "visitor": "Arel::Visitors::SQLite",
+            "collector": "Arel::Collectors::SQLString",
+            "value": ""
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "FOR UPDATE"
+            },
+            "mysql": {
+              "sql": "FOR UPDATE"
+            },
+            "sqlite": {
+              "sql": ""
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 25,
+          "at": 25,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "",
+          "value": "",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/sqlite_test.rb::Arel::Visitors::SqliteTest::Nodes::IsDistinctFrom#test_0001_should handle column names on both sides",
+      "class": "Arel::Visitors::SqliteTest::Nodes::IsDistinctFrom",
+      "name": "test_0001_should handle column names on both sides",
+      "line": 52,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 13,
+          "at": 54,
+          "node": "Arel::Nodes::IsDistinctFrom",
+          "own": {
+            "visitor": "Arel::Visitors::SQLite",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"first_name\" IS NOT \"users\".\"last_name\""
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"first_name\" IS DISTINCT FROM \"users\".\"last_name\""
+            },
+            "mysql": {
+              "sql": "NOT \"users\".\"first_name\" <=> \"users\".\"last_name\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"first_name\" IS NOT \"users\".\"last_name\""
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 54,
+          "at": 54,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"first_name\" IS NOT \"users\".\"last_name\"",
+          "value": "\"users\".\"first_name\" IS NOT \"users\".\"last_name\"",
+          "passed": true
+        }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"first_name\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"first_name\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"first_name\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"last_name\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"last_name\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"last_name\""
+            }
+          },
+          "observed": "node_sql"
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/sqlite_test.rb::Arel::Visitors::SqliteTest::Nodes::IsDistinctFrom#test_0002_should handle nil",
+      "class": "Arel::Visitors::SqliteTest::Nodes::IsDistinctFrom",
+      "name": "test_0002_should handle nil",
+      "line": 59,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 13,
+          "at": 62,
+          "node": "Arel::Nodes::IsDistinctFrom",
+          "own": {
+            "visitor": "Arel::Visitors::SQLite",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"name\" IS NOT NULL"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"name\" IS DISTINCT FROM NULL"
+            },
+            "mysql": {
+              "sql": "NOT \"users\".\"name\" <=> NULL"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\" IS NOT NULL"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 63,
+          "at": 63,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"name\" IS NOT NULL",
+          "value": "\"users\".\"name\" IS NOT NULL",
+          "passed": true
+        }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"active\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"active\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"active\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"name\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\""
+            }
+          },
+          "observed": "node_sql"
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/sqlite_test.rb::Arel::Visitors::SqliteTest::Nodes::IsNotDistinctFrom#test_0001_should construct a valid generic SQL statement",
+      "class": "Arel::Visitors::SqliteTest::Nodes::IsNotDistinctFrom",
+      "name": "test_0001_should construct a valid generic SQL statement",
+      "line": 29,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 13,
+          "at": 31,
+          "node": "Arel::Nodes::IsNotDistinctFrom",
+          "own": {
+            "visitor": "Arel::Visitors::SQLite",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"name\" IS 'Aaron Patterson'"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"name\" IS NOT DISTINCT FROM 'Aaron Patterson'"
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\" <=> 'Aaron Patterson'"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\" IS 'Aaron Patterson'"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 31,
+          "at": 31,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"name\" IS 'Aaron Patterson'",
+          "value": "\"users\".\"name\" IS 'Aaron Patterson'",
+          "passed": true
+        }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"name\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\""
+            }
+          },
+          "observed": "node_sql"
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/sqlite_test.rb::Arel::Visitors::SqliteTest::Nodes::IsNotDistinctFrom#test_0002_should handle column names on both sides",
+      "class": "Arel::Visitors::SqliteTest::Nodes::IsNotDistinctFrom",
+      "name": "test_0002_should handle column names on both sides",
+      "line": 36,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 13,
+          "at": 38,
+          "node": "Arel::Nodes::IsNotDistinctFrom",
+          "own": {
+            "visitor": "Arel::Visitors::SQLite",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"first_name\" IS \"users\".\"last_name\""
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"first_name\" IS NOT DISTINCT FROM \"users\".\"last_name\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"first_name\" <=> \"users\".\"last_name\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"first_name\" IS \"users\".\"last_name\""
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 38,
+          "at": 38,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"first_name\" IS \"users\".\"last_name\"",
+          "value": "\"users\".\"first_name\" IS \"users\".\"last_name\"",
+          "passed": true
+        }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"first_name\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"first_name\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"first_name\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"last_name\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"last_name\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"last_name\""
+            }
+          },
+          "observed": "node_sql"
+        }
+      ]
+    },
+    {
+      "id": "test/cases/arel/visitors/sqlite_test.rb::Arel::Visitors::SqliteTest::Nodes::IsNotDistinctFrom#test_0003_should handle nil",
+      "class": "Arel::Visitors::SqliteTest::Nodes::IsNotDistinctFrom",
+      "name": "test_0003_should handle nil",
+      "line": 43,
+      "outcome": "pass",
+      "compiles": [
+        {
+          "occurrence": 0,
+          "line": 13,
+          "at": 46,
+          "node": "Arel::Nodes::IsNotDistinctFrom",
+          "own": {
+            "visitor": "Arel::Visitors::SQLite",
+            "collector": "Arel::Collectors::SQLString",
+            "value": "\"users\".\"name\" IS NULL"
+          },
+          "dialects": {
+            "postgresql": {
+              "sql": "\"users\".\"name\" IS NOT DISTINCT FROM NULL"
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\" <=> NULL"
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\" IS NULL"
+            }
+          }
+        }
+      ],
+      "assertions": [
+        {
+          "line": 47,
+          "at": 47,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "\"users\".\"name\" IS NULL",
+          "value": "\"users\".\"name\" IS NULL",
+          "passed": true
+        }
+      ],
+      "subjects": [
+        {
+          "__node": "Arel::Table",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\""
+            },
+            "mysql": {
+              "sql": "\"users\""
+            },
+            "sqlite": {
+              "sql": "\"users\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"active\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"active\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"active\""
+            }
+          },
+          "observed": "node_sql"
+        },
+        {
+          "__node": "Arel::Attributes::Attribute",
+          "sql": {
+            "postgresql": {
+              "sql": "\"users\".\"name\""
+            },
+            "mysql": {
+              "sql": "\"users\".\"name\""
+            },
+            "sqlite": {
+              "sql": "\"users\".\"name\""
+            }
+          },
+          "observed": "node_sql"
+        }
+      ]
+    }
+  ],
+  "kind": "arel",
+  "runs": 2
+}

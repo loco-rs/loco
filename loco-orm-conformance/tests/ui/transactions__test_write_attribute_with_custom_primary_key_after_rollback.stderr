@@ -1,0 +1,10 @@
+error[E0308]: mismatched types
+ --> tests/ui/transactions__test_write_attribute_with_custom_primary_key_after_rollback.rs:7:21
+  |
+7 |     movie.movieid = None;
+  |     -------------   ^^^^ expected `i64`, found `Option<_>`
+  |     |
+  |     expected due to the type of this binding
+  |
+  = note: expected type `i64`
+             found enum `Option<_>`

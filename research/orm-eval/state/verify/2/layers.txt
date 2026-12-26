@@ -1,0 +1,55 @@
+ast.rs:4: module `ast` is unclassified (add it to RANK in layers.py)
+driver/mod.rs:6: `driver` must not depend on `ast`
+driver/postgres.rs:9: `driver` must not depend on `ast`
+driver/sqlite.rs:9: `driver` must not depend on `ast`
+exec.rs:14: module `exec` is unclassified (add it to RANK in layers.py)
+exec.rs:15: module `exec` is unclassified (add it to RANK in layers.py)
+exec.rs:16: module `exec` is unclassified (add it to RANK in layers.py)
+exec.rs:17: module `exec` is unclassified (add it to RANK in layers.py)
+exec.rs:18: module `exec` is unclassified (add it to RANK in layers.py)
+expr.rs:6: module `expr` is unclassified (add it to RANK in layers.py)
+expr.rs:7: module `expr` is unclassified (add it to RANK in layers.py)
+expr.rs:8: module `expr` is unclassified (add it to RANK in layers.py)
+expr.rs:9: module `expr` is unclassified (add it to RANK in layers.py)
+load.rs:14: module `load` is unclassified (add it to RANK in layers.py)
+load.rs:15: module `load` is unclassified (add it to RANK in layers.py)
+load.rs:16: module `load` is unclassified (add it to RANK in layers.py)
+load.rs:17: module `load` is unclassified (add it to RANK in layers.py)
+load.rs:18: module `load` is unclassified (add it to RANK in layers.py)
+load.rs:19: module `load` is unclassified (add it to RANK in layers.py)
+load.rs:20: module `load` is unclassified (add it to RANK in layers.py)
+model.rs:11: `model` must not depend on `exec`
+model.rs:12: `model` must not depend on `expr`
+model.rs:13: `model` must not depend on `load`
+model.rs:16: `model` must not depend on `write`
+model.rs:185: `model` must not depend on `ast`
+model.rs:219: `model` must not depend on `write`
+model.rs:238: `model` must not depend on `ast`
+model.rs:8: `model` must not depend on `ast`
+query.rs:10: `query` must not depend on `expr`
+query.rs:11: `query` must not depend on `load`
+query.rs:12: `query` must not depend on `model`
+query.rs:13: `query` must not depend on `scope`
+query.rs:15: `query` must not depend on `write`
+query.rs:30: `query` must not depend on `ast`
+query.rs:414: `query` must not depend on `write`
+query.rs:425: `query` must not depend on `model`
+query.rs:6: `query` must not depend on `ast`
+query.rs:9: `query` must not depend on `exec`
+raw.rs:7: `raw` must not depend on `ast`
+raw.rs:9: `raw` must not depend on `exec`
+render/mod.rs:9: `render` must not depend on `ast`
+scope.rs:7: module `scope` is unclassified (add it to RANK in layers.py)
+scope.rs:8: module `scope` is unclassified (add it to RANK in layers.py)
+types.rs:11: `types` must not depend on `driver`
+write.rs:10: module `write` is unclassified (add it to RANK in layers.py)
+write.rs:132: module `write` is unclassified (add it to RANK in layers.py)
+write.rs:181: module `write` is unclassified (add it to RANK in layers.py)
+write.rs:214: module `write` is unclassified (add it to RANK in layers.py)
+write.rs:233: module `write` is unclassified (add it to RANK in layers.py)
+write.rs:23: module `write` is unclassified (add it to RANK in layers.py)
+write.rs:55: module `write` is unclassified (add it to RANK in layers.py)
+write.rs:6: module `write` is unclassified (add it to RANK in layers.py)
+write.rs:7: module `write` is unclassified (add it to RANK in layers.py)
+write.rs:8: module `write` is unclassified (add it to RANK in layers.py)
+write.rs:9: module `write` is unclassified (add it to RANK in layers.py)

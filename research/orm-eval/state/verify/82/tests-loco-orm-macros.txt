@@ -1,0 +1,32 @@
+warning: unused variable: `record_check_in`
+    --> loco-orm-macros/src/lib.rs:6976:14
+     |
+6976 |         let (record_check_in, shape_check_in) = if self.has_rules() {
+     |              ^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_record_check_in`
+     |
+     = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused variable: `shape_check_in`
+    --> loco-orm-macros/src/lib.rs:6976:31
+     |
+6976 |         let (record_check_in, shape_check_in) = if self.has_rules() {
+     |                               ^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_shape_check_in`
+
+warning: unused variable: `morph`
+    --> loco-orm-macros/src/lib.rs:7972:37
+     |
+7972 |             if let FieldKind::Morph(morph) = &field.kind {
+     |                                     ^^^^^ help: if this is intentional, prefix it with an underscore: `_morph`
+
+warning: `loco-orm-macros` (lib test) generated 3 warnings (run `cargo fix --lib -p loco-orm-macros --tests` to apply 3 suggestions)
+    Finished `test` profile [unoptimized] target(s) in 0.16s
+     Running unittests src/lib.rs (target/debug/deps/loco_orm_macros-53e0fd8b3bad0f21)
+
+running 4 tests
+test tests::hooks_keyword_names_callbacks ... ok
+test tests::migrations_takes_a_crate_path ... ok
+test tests::db_enum_takes_a_crate_path ... ok
+test tests::crate_path_replaces_every_loco_orm ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

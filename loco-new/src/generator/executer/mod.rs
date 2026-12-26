@@ -51,6 +51,14 @@ pub trait Executer: Send + Sync {
     /// invalid or if a file system error occurs.
     fn create_file(&self, path: &Path, content: String) -> Result<PathBuf>;
 
+    /// Runs `generate authentication` on the target app, whose crate is
+    /// `app_name`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the generator fails.
+    fn authentication(&self, app_name: &str) -> Result<()>;
+
     /// Copies an entire directory from the specified path.
     ///
     /// # Errors
@@ -75,6 +83,14 @@ pub trait Executer: Send + Sync {
     /// Returns an error if the template cannot be copied or if any
     /// settings-related error occurs.
     fn copy_template(&self, path: &Path, data: &Settings) -> Result<()>;
+
+    /// Renders the template file `from` and writes the result to `to`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the template cannot be read or rendered, or the
+    /// result cannot be written.
+    fn copy_template_to(&self, from: &Path, to: &Path, data: &Settings) -> Result<()>;
 
     /// Copies an entire template directory from the specified path, applying
     /// settings.

@@ -1,0 +1,24 @@
+error[E0599]: the associated function or constant `find_signed` exists for struct `Matey`, but its trait bounds were not satisfied
+  --> tests/ui/signed_id__test_find_signed_record_raises_unknownprimarykey_when_a_model_has_no_primary_key.rs:12:12
+   |
+ 7 | pub struct Matey {
+   | ---------------- associated function or constant `find_signed` not found for this struct because it doesn't satisfy `Matey: Keyed` or `Matey: SignedId`
+...
+12 |     Matey::find_signed("token", db).await
+   |            ^^^^^^^^^^^ associated function or constant cannot be called on `Matey` due to unsatisfied trait bounds
+   |
+   = note: the following trait bounds were not satisfied:
+           `Matey: Keyed`
+           which is required by `Matey: SignedId`
+           `&Matey: Keyed`
+           which is required by `&Matey: SignedId`
+           `&mut Matey: Keyed`
+           which is required by `&mut Matey: SignedId`
+note: the trait `Keyed` must be implemented
+  --> $WORKSPACE/loco-orm/src/model.rs
+   |
+   | pub trait Keyed: Ordered {
+   | ^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: items from traits can only be used if the trait is implemented and in scope
+   = note: the following trait defines an item `find_signed`, perhaps you need to implement it:
+           candidate #1: `SignedId`

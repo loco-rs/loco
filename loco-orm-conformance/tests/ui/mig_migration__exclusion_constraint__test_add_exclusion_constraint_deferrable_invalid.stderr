@@ -1,0 +1,16 @@
+error[E0061]: this method takes 0 arguments but 1 argument was supplied
+  --> tests/ui/mig_migration__exclusion_constraint__test_add_exclusion_constraint_deferrable_invalid.rs:13:10
+   |
+13 |         .deferrable(true);
+   |          ^^^^^^^^^^ ---- unexpected argument of type `bool`
+   |
+note: method defined here
+  --> $WORKSPACE/loco-orm/src/migrate/schema.rs
+   |
+   |     pub const fn deferrable(&mut self) -> &mut Self {
+   |                  ^^^^^^^^^^
+help: remove the extra argument
+   |
+13 -         .deferrable(true);
+13 +         .deferrable();
+   |

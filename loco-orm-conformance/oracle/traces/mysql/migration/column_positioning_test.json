@@ -1,0 +1,421 @@
+{
+  "file": "test/cases/migration/column_positioning_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/migration/column_positioning_test.rb::ActiveRecord::Migration::ColumnPositioningTest#test_add_column_with_positioning",
+      "class": "ActiveRecord::Migration::ColumnPositioningTest",
+      "name": "test_add_column_with_positioning",
+      "line": 33,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 35,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "first",
+            "second",
+            "third",
+            "new_col"
+          ],
+          "value": [
+            "first",
+            "second",
+            "third",
+            "new_col"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`first` int, `second` int, `third` int)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `testings` ADD `new_col` int",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/column_positioning_test.rb::ActiveRecord::Migration::ColumnPositioningTest#test_add_column_with_positioning_after",
+      "class": "ActiveRecord::Migration::ColumnPositioningTest",
+      "name": "test_add_column_with_positioning_after",
+      "line": 43,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 45,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "first",
+            "new_col",
+            "second",
+            "third"
+          ],
+          "value": [
+            "first",
+            "new_col",
+            "second",
+            "third"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`first` int, `second` int, `third` int)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `testings` ADD `new_col` int AFTER `first`",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/column_positioning_test.rb::ActiveRecord::Migration::ColumnPositioningTest#test_add_column_with_positioning_first",
+      "class": "ActiveRecord::Migration::ColumnPositioningTest",
+      "name": "test_add_column_with_positioning_first",
+      "line": 38,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 40,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "new_col",
+            "first",
+            "second",
+            "third"
+          ],
+          "value": [
+            "new_col",
+            "first",
+            "second",
+            "third"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`first` int, `second` int, `third` int)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `testings` ADD `new_col` int FIRST",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/column_positioning_test.rb::ActiveRecord::Migration::ColumnPositioningTest#test_add_reference_with_positioning_after",
+      "class": "ActiveRecord::Migration::ColumnPositioningTest",
+      "name": "test_add_reference_with_positioning_after",
+      "line": 61,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 63,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "first",
+            "new_id",
+            "new_type",
+            "second",
+            "third"
+          ],
+          "value": [
+            "first",
+            "new_id",
+            "new_type",
+            "second",
+            "third"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`first` int, `second` int, `third` int)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `testings` ADD `new_type` varchar(255) AFTER `first`",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `testings` ADD `new_id` bigint AFTER `first`",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `index_testings_on_new` ON `testings` (`new_type`, `new_id`)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/column_positioning_test.rb::ActiveRecord::Migration::ColumnPositioningTest#test_add_reference_with_positioning_first",
+      "class": "ActiveRecord::Migration::ColumnPositioningTest",
+      "name": "test_add_reference_with_positioning_first",
+      "line": 56,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 58,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "new_id",
+            "new_type",
+            "first",
+            "second",
+            "third"
+          ],
+          "value": [
+            "new_id",
+            "new_type",
+            "first",
+            "second",
+            "third"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`first` int, `second` int, `third` int)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `testings` ADD `new_type` varchar(255) FIRST",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `testings` ADD `new_id` bigint FIRST",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX `index_testings_on_new` ON `testings` (`new_type`, `new_id`)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    },
+    {
+      "id": "test/cases/migration/column_positioning_test.rb::ActiveRecord::Migration::ColumnPositioningTest#test_change_column_with_positioning",
+      "class": "ActiveRecord::Migration::ColumnPositioningTest",
+      "name": "test_change_column_with_positioning",
+      "line": 48,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 50,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "second",
+            "first",
+            "third"
+          ],
+          "value": [
+            "second",
+            "first",
+            "third"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`first` int, `second` int, `third` int)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE `testings` CHANGE `second` `second` int DEFAULT NULL FIRST",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 53,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "first",
+            "third",
+            "second"
+          ],
+          "value": [
+            "first",
+            "third",
+            "second"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE `testings` CHANGE `second` `second` int DEFAULT NULL AFTER `third`",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 4
+    },
+    {
+      "id": "test/cases/migration/column_positioning_test.rb::ActiveRecord::Migration::ColumnPositioningTest#test_column_positioning",
+      "class": "ActiveRecord::Migration::ColumnPositioningTest",
+      "name": "test_column_positioning",
+      "line": 29,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 30,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            "first",
+            "second",
+            "third"
+          ],
+          "value": [
+            "first",
+            "second",
+            "third"
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE TABLE `testings` (`first` int, `second` int, `third` int)",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 3,
+      "schema_queries": 1
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "trilogy",
+  "runs": 2
+}

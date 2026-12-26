@@ -1,0 +1,25 @@
+--- loco-orm/src/render/mod.rs
++++ replace select -> Result<Statement> with Ok(Default::default())
+@@ -17,21 +17,17 @@
+ mod snap;
+ pub(crate) mod sql;
+ 
+ use crate::ast::{DeleteAst, InsertAst, SelectAst, Statement, UpdateAst, UpdateFromAst};
+ use crate::error::{Dialect, Result};
+ 
+ /// Render a `SELECT`.
+ pub fn select(ast: &SelectAst, dialect: Dialect) -> Result<Statement> {
+-    let mut statement = select::select(ast, dialect)?;
+-    statement.label = ast
+-        .model
+-        .map(|m| read_label(m, ast.kind, retry::select(ast)));
+-    Ok(statement)
++    Ok(Default::default()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ /// [`crate::ast::Label::with_retry`] without its global lock on the hot read path: each thread keeps the labels it has
+ /// seen (a handful per app: one per model and kind), found by the model name's address, so a read takes no mutex and
+ /// hashes nothing. A miss falls back to the interned, shared label.
+ fn read_label(
+     model: &'static str,
+     kind: crate::ast::StatementKind,

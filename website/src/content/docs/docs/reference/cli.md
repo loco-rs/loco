@@ -12,7 +12,7 @@ Loco ships **two** command-line surfaces:
 | `loco` | `loco-new` (binary crate, not `loco-rs`) | `cargo install loco` | Scaffolds a new app on disk. One subcommand: `new`. |
 | `cargo loco` | generated into every app by `loco new`, backed by `loco_rs::cli` | built with your app | Runtime operations against *your* app: start the server, run migrations, generate code, run tasks, etc. |
 
-`cargo loco` has **two `main()` implementations**, selected by the `with-db` Cargo feature (`src/cli.rs:712` when `with-db` is on, `src/cli.rs:872` when it is off). The non-`with-db` build has no `Db` subcommand and no DB-backed generators (`model`/`migration`/`scaffold`). Both variants share the same top-level `-e, --environment <ENV>` global flag (default `development`).
+`cargo loco` has **two `main()` implementations**, selected by whether a database feature (`sqlite` or `postgres`) is on. The build without a database has no `Db` subcommand and no DB-backed generators (`model`/`migration`/`scaffold`). Both variants share the same top-level `-e, --environment <ENV>` global flag (default `development`).
 
 ---
 
@@ -34,8 +34,8 @@ Source: `loco-new/src/bin/main.rs:30-62`.
 | `-n, --name <NAME>` | `Option<String>` | none — prompts | App name (`main.rs:38-40`) |
 | `--db <DB>` | `wizard::DBOption` | none — prompts | DB provider: `sqlite` \| `postgres` \| `none` (`main.rs:42-44`) |
 | `--bg <BG>` | `wizard::BackgroundOption` | none — prompts | Background-worker mode: `async` \| `queue-redis` \| `queue-postgres` \| `queue-sqlite` \| `blocking` (`main.rs:46-48`) |
-| `--assets <ASSETS>` | `wizard::AssetsOption` | none — prompts | Asset serving: `serverside` \| `clientside` \| `none` (`main.rs:50-52`) |
-| `--embedded-assets` | `bool` | `false` — prompts (interactive, serverside only) | Embed static assets into the binary (`embedded_assets` feature). Serverside only: with `--assets clientside` or `--assets none` the flag is **silently ignored**, because `select_embedded_assets` returns `false` for any non-serverside choice before the guard that would reject the combination is ever reached (`wizard.rs:401-403`, `main.rs:121`, `settings.rs:118-123`). Supplying it (or running fully flag-driven) skips the interactive prompt |
+| `--assets <ASSETS>` | `wizard::AssetsOption` | none — prompts | Asset serving: `serverside` \| `clientside` \| `inertia` \| `none` (`main.rs:50-52`) |
+| `--embedded-assets` | `bool` | `false` — prompts (interactive, serverside only) | Embed static assets into the binary (`embedded-assets` feature). Serverside only: with any other `--assets` value the flag is **silently ignored**, because `select_embedded_assets` returns `false` for any non-serverside choice before the guard that would reject the combination is ever reached (`wizard.rs:401-403`, `main.rs:121`, `settings.rs:118-123`). Supplying it (or running fully flag-driven) skips the interactive prompt |
 | `-a, --allow-in-git-repo` | `bool` | `false` | Skip the "you're inside a git repo, continue?" abort prompt (`main.rs:54-56`) |
 | `--os <OS>` | `wizard::OS` | `linux` on Unix, `windows` otherwise | Generate a Unix- or Windows-optimized starter: `windows` \| `linux` \| `macos` (`main.rs:58-60`, `DEFAULT_OS` `main.rs:64-67`) |
 
@@ -60,6 +60,7 @@ Source: `wizard.rs:12-27`, branch logic `wizard.rs:304-333`.
 |---|---|---|---|---|
 | `SaasServerSideRendering` (default) | "Saas App with server side rendering" | yes | yes | forced `Serverside` |
 | `SaasClientSideRendering` | "Saas App with client side rendering" | yes | yes | forced `Clientside` |
+| `SaasInertia` | "Saas App with Inertia (React pages, server side routing)" | yes | yes | forced `Inertia` |
 | `RestApi` | "Rest API (with DB and user auth)" | yes | yes | forced `None` |
 | `Lightweight` | "lightweight-service (minimal, only controllers and views)" | no — forced `None` | no — forced `Async` | forced `None` |
 | `Advanced` | "Advanced" | yes | yes | **asks** (only template that prompts for asset config) |
@@ -77,16 +78,17 @@ Source: `wizard.rs:12-27`, branch logic `wizard.rs:304-333`.
 | Value | Menu label | Notes |
 |---|---|---|
 | `async` | "Async (in-process tokio async tasks)" | default |
-| `queue-redis` | "Queue: Redis (standalone workers)" | warns the selected queue backend must be reachable; generates with the `worker_redis` feature |
-| `queue-postgres` | "Queue: Postgres (standalone workers)" | warns the selected queue backend must be reachable; generates with the `worker` feature |
-| `queue-sqlite` | "Queue: SQLite (standalone workers)" | warns the selected queue backend must be reachable; generates with the `worker` feature |
+| `queue-redis` | "Queue: Redis (standalone workers)" | warns the selected queue backend must be reachable; generates with the `redis` feature |
+| `queue-postgres` | "Queue: Postgres (standalone workers)" | warns the selected queue backend must be reachable; generates with the `postgres` feature |
+| `queue-sqlite` | "Queue: SQLite (standalone workers)" | warns the selected queue backend must be reachable; generates with the `sqlite` feature |
 | `blocking` | "Blocking (run tasks in foreground)" | warns it **blocks requests** until the task completes |
 
-**`AssetsOption`** — `wizard.rs:127-162` — clap `--assets` values: `serverside` (default), `clientside`, `none`.
+**`AssetsOption`** — `wizard.rs:127-162` — clap `--assets` values: `serverside` (default), `clientside`, `inertia`, `none`.
 | Value | Menu label | Notes |
 |---|---|---|
 | `serverside` | "Server (configures server-rendered views)" | default |
 | `clientside` | "Client (configures assets for frontend serving)" | prints follow-up: `cd frontend/ && npm install && npm run build` |
+| `inertia` | "Inertia (React pages rendered by controllers)" | see [Build an Inertia app](/docs/how-to/build-an-inertia-app) |
 | `none` | "None" | — |
 
 **`OS`** — `loco-new/src/lib.rs:41-51` — clap `--os` values: `windows`, `linux`, `macos`. `windows` adds a second `tool` bin target to the generated `Cargo.toml` (`Cargo.toml.t:65-70`).
@@ -95,12 +97,14 @@ Source: `wizard.rs:12-27`, branch logic `wizard.rs:304-333`.
 
 Source: `loco-new/src/settings.rs:58-89`.
 
-- DB enabled → `default-features = false` with loco-rs's default features spelled out, minus the driver the app does not use: a SQLite app leaves out `db-postgres`, a Postgres app `db-sqlite`. The template lists only the matching sea-orm driver.
-- DB **disabled** (Lightweight template, or `--db none`) → `default-features = false`, feature names = `["cli", "generators", "compression"]`; if background is `queue-redis`, `"worker_redis"` is appended; if background is `queue-postgres`, `"worker"` and `"db-postgres"` are appended; if background is `queue-sqlite`, `"worker"` and `"db-sqlite"` are appended.
+- DB enabled → `default-features = false` with the features spelled out: `["sqlite", "auth", "mailer", "cli"]` for SQLite, `["auth", "mailer", "cli", "postgres"]` for Postgres. The generated `Cargo.toml` has no ORM dependency of its own: loco-orm comes through `loco-rs`.
+- DB **disabled** (Lightweight template, or `--db none`) → `default-features = false`, features = `["cli"]`.
+- A standalone queue adds the feature of its backend when it is not there yet: `redis`, `postgres` or `sqlite`.
 - `auth` and `mailer` scaffolding are enabled iff DB is enabled.
-- The DB choice is **expensive to reverse**: `--db none` removes the `migration` crate, the `models` module, `AppContext::db`, and the two `with-db`-only `Hooks` methods, and no generator puts them back. Adding a database later is a manual procedure — see [Add a database to an existing app](/docs/how-to/add-a-database).
+- DB disabled with a SQL queue → `DATABASE_URL` is not read; the `database:` block of `config/*.yaml` names the queue's database (`QUEUE_URL`), and `db prepare` creates it. The app has no models or migrations of its own.
+- The DB choice is **expensive to reverse**: `--db none` removes `src/migrations/`, the `models` module, `AppContext::db`, and the database-only `Hooks` methods (`migrations`, `truncate`, `seed`, `dump`), and no generator puts them back. Adding a database later is a manual procedure — see [Add a database to an existing app](/docs/how-to/add-a-database).
 - Serverside assets → generated `Initializers { view_engine: true }`.
-- `loco_version_text`: normally `version = "<LOCO_VERSION>"` (`loco-new/src/lib.rs:27`, currently `1.1`); when env var `LOCO_DEV_MODE_PATH` is set, becomes `version = "*", path = "<that path>"` — this is how the local framework checkout is dogfooded.
+- `loco_version_text`: normally `version = "<LOCO_VERSION>"` (`loco-new/src/lib.rs:27`, currently `2.0`); when env var `LOCO_DEV_MODE_PATH` is set, becomes `version = "*", path = "<that path>"` — this is how the local framework checkout is dogfooded.
 - Generated app's own edition is pinned in `loco-new/base_template/Cargo.toml.t` independent of the `loco-rs` framework edition.
 
 ---
@@ -113,42 +117,72 @@ Source: `src/cli.rs:64-171` (`enum Commands`).
 
 | Subcommand | Alias | Gated on | Flags | Purpose |
 |---|---|---|---|---|
-| `start` | `s` | — | `-w/--worker[=tags]`, `-s/--server-and-worker`, `-a/--all`, `--scheduler`, `-b/--binding <ADDR>`, `-p/--port <PORT>`, `-n/--no-banner` (`worker`/`server_and_worker`/`all` are mutually exclusive) | Boot the app in a start mode (`cli.rs:66-91`) |
-| `db` | — | `#[cfg(feature = "with-db")]` | see §2.2 | Database operations (`cli.rs:92-97`) |
+| `start` | `s`, `server` | — | `-w/--worker[=tags]`, `-s/--server-and-worker`, `-a/--all`, `--scheduler`, `-b/--binding <ADDR>`, `-p/--port <PORT>`, `-n/--no-banner` (`worker`/`server_and_worker`/`all` are mutually exclusive) | Boot the app in a start mode (`cli.rs:66-91`) |
+| `db` | — | `sqlite` or `postgres` | see §2.2 | Database operations (`cli.rs:92-97`) |
 | `routes` | — | — | none | Print all application endpoints as a tree (`cli.rs:98-99`) |
 | `middleware` | — | — | `-c/--config` | List middlewares (enabled first, then disabled); `--config` also prints each one's resolved config (`cli.rs:101-105`) |
 | `task` | `t` | — | `[name]`, `key:val...` params | Run a custom task by name, with `key:value` params (`cli.rs:107-114`) |
-| `jobs` | — | `#[cfg(feature = "worker")]` | see §2.3 | Manage the background jobs queue (`cli.rs:115-120`) |
+| `jobs` | — | — | see §2.3 | Manage the background jobs queue (`cli.rs:115-120`) |
 | `scheduler` | — | — | `-n/--name <NAME>`, `-t/--tag <TAG>`, `-c/--config <PATH>`, `-l/--list` | Run or inspect the scheduler (`cli.rs:121-137`) |
-| `generate` | `g` | `#[cfg(all(debug_assertions, feature = "generators"))]` | see §2.4 | Code generation (`cli.rs:138-146`) |
-| `doctor` | — | — | `-c/--config`, `-p/--production` | Validate/diagnose the app; `--config` instead dumps the resolved config + environment and skips checks. `--production` is **deprecated** and is not a check filter — it switches the resolved *environment* to `production` (printing a warning pointing at `--environment production`), so the checks run against the production config. Which checks apply then follows from the environment (`cli.rs:152-157,756-767,874`) |
+| `generate` | `g` | `#[cfg(debug_assertions)]` | see §2.4 | Code generation |
+| `destroy` | `d` | `#[cfg(debug_assertions)]` | `<GENERATOR> [NAME]`, `--force` | Undo what `generate` wrote. Stops at a file you edited unless `--force`. See [Undo a generator](/docs/reference/generators#undo-a-generator) |
+| `doctor` | — | — | `-c/--config` | Validate/diagnose the app; `--config` instead dumps the resolved config + environment and skips checks. Which checks apply follows from the environment: `--environment production` checks the production config |
+| `app update` | — | debug build | `--all`, `--fix`, `--pretend` | Compare the app's files with what `loco new` of this version writes, and apply what you accept |
+| `logs` | — | — | `--since <AGE>`, `--level <LEVEL>` | Show the development log |
+| `config show` | — | — | none | Print the merged configuration. Secrets, and values under `settings` that came from an environment variable or a credential, print as `[secret]` |
+| `credentials edit`, `credentials show`, `credentials fetch <NAME>` | — | — | see `--help` | Encrypted credentials |
+| `console` (`c`), `eval`, `runner` | — | `console` and a database feature | see `--help` | A prompt over the models, one expression, or a Rust script |
+| `describe` | — | — | none | Print the app's models, routes, jobs and tasks |
+| `skills` | — | — | `--check` | Write the generated files of the agent skill |
 | `version` | — | — | none | Print the app version (`cli.rs:155-156`) |
 | `watch` | `w` | — | `-w/--worker[=tags]`, `-s/--server-and-worker`, `--scheduler` | Wraps `cargo-watch -s 'cargo loco start ...'` (`cli.rs:158-170`, `838-867`); requires `cargo-watch` installed |
 
 **Start-mode resolution** (`cli.rs:736-750`): `--all` or (`--server-and-worker` **and** `--scheduler`) → `All`; `--server-and-worker` alone → `ServerAndWorker`; `--worker[=tags]` (+ `--scheduler`) → `WorkerAndScheduler` / `WorkerOnly`; `--scheduler` alone → `ServerAndScheduler`; none of the above → `ServerOnly`.
 
+The Rails spellings are accepted as well: `db:migrate` for `db migrate`, and so on for every command with a subcommand. `VERSION=` and `STEP=` work where Rails takes them: `db:migrate VERSION=20240101000001`, `db:migrate:up VERSION=..`, `db:rollback STEP=2`. `db:test:prepare`, `credentials:diff` and `routes --unused` do not exist: a test makes its own database, and a route to a missing handler does not compile.
+
+Every command also takes `--json` (one JSON object on stdout), `-y/--yes` (answer yes to every confirmation), `-e/--environment <ENV>` and `--write` (allow a command that writes to run in production).
+
+Under `--json` stdout has the object and nothing else: progress, and what a task or a `runner` script prints, goes to stderr (on Unix). The exit status is 0 for success, 1 for a failure, 2 for wrong usage, 3 when the command needs a confirmation or refused a write, and 4 when what you named does not exist. A server that takes no connection is the error `database_unreachable`, `queue_unreachable` or `cache_unreachable`, with what to do in `hint`. `cargo loco help <command> --json` describes the command's arguments and its object.
+
+A command whose reader goes away (`cargo loco jobs list | head -1`) does its work to the end and keeps its exit status. A `println!` of your own task or `runner` script is where the command ends then, with status 141, as other Unix programs do.
+
 ### 2.2 `db` subcommands
 
-`enum DbCommands`, `src/cli.rs:483-523` — only present when `with-db` is enabled.
+`enum DbCommands`, `src/cli.rs:524-566`. Each command runs the migrations the app lists in `src/migrations/mod.rs` (handed over by `Hooks::migrations`) through loco-orm's migrator.
+
+`db` takes a global `-v/--verbose` (before or after the subcommand: `db migrate --verbose`, `db -v migrate`). By default `migrate`, `rollback`, `redo` and `reset` print one line per migration (`== 20240101000001 create_posts: migrated (0.0012s)`) and no SQL; `--verbose` also logs every SQL statement at the configured log level. `RUST_LOG` and a `trace` log level always show the SQL.
 
 | Command | Flags | Purpose |
 |---|---|---|
-| `create` | — | Create the schema/database |
-| `migrate` | — | Apply all pending up-migrations |
-| `down` | `[steps]` (default `1`) | Roll back the given number of migrations |
-| `reset` | — | Drop all tables, then reapply every migration |
-| `status` | — | Show migration status |
-| `entities` | — (`#[cfg(debug_assertions)]`) | Generate entity `.rs` files from the current DB schema |
+| `create` | — | Create the database, and the one of the queue when a SQL queue has its own |
+| `prepare` | — | Create the database if it is missing, and the one of the queue when a SQL queue has its own. Load the schema into an empty database, run the migrations the schema does not hold, and seed it; run the pending migrations otherwise. It never drops anything: a database with tables and no recorded migration is an error |
+| `drop` | — | Drop the database, and the one of the queue when a SQL queue has its own. Refused in production |
+| `migrate` | `--to <VERSION>`, `--up <VERSION>`, `--down <VERSION>` | Apply all pending migrations. `--to` migrates up or down to a version (`0` rolls everything back), `--up` and `--down` run one migration. A migration the database has and the code does not is printed as a warning, here and in `prepare` |
+| `forward` | `[steps]` (default `1`) | Apply the given number of migrations after the current version |
+| `rollback` | `[steps]` (default `1`) | Roll back the given number of migrations. Without a number it is refused right after a migration failed and was undone, because the last one applied is then another |
+| `redo` | `[steps]` (default `1`) | Roll back the last migrations and apply them again |
+| `reset` | `--no-seed` | Drop everything in the database (tables, views, types, functions, sequences), reapply every migration, then seed, as Rails' `db:reset` does. `--no-seed` is Rails' `db:migrate:reset` |
+| `status` | — | Show migration status. Fails when a migration stopped half way or the database does not exist |
+| `version` | — | Print the version of the last applied migration |
+| `abort-if-pending-migrations` | — | End with status 1 when a migration is not applied, for a deploy script |
 | `truncate` | — | Truncate table data without dropping tables |
-| `seed` | `-r/--reset`, `-d/--dump`, `--dump-tables <csv>`, `--from <DIR>` (default `src/fixtures`) | Seed the DB from files, or dump tables to files (`cli.rs:505-520`) |
-| `schema` | — | Dump the database schema |
+| `seed` | `-r/--reset`, `-d/--dump`, `--from <DIR>` (default `db/seeds`) | Seed the DB through `Hooks::seed`, or dump it through `Hooks::dump` |
+| `schema dump`, `schema load` | — | Write the schema to `db/schema.rs`, and `Hooks::schema` the first time, printing by name each object the file cannot hold; or empty the database and build it from `Hooks::schema`, recording the migrations the file names as applied |
+| `fixtures load` | — | Replace the rows of every table that has a fixture file |
+| `migrations import` | `--dry-run` | Carry over the migration records of a database Loco 1.x migrated ([upgrade guide](/docs/extras/upgrades)) |
+| `migrations repair` | `--applied` or `--reverted` | Clear a migration that stopped half way, after dropping an invalid index it left on PostgreSQL. Without a flag, only when nothing it did is in the database; the flags record it as applied or as not applied once you finished or undid it by hand |
+
+In production, a command that writes needs `--write` and `LOCO_ACTOR`. [Run a write command in production](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production) lists what each command changes.
 
 ### 2.3 `jobs` subcommands
 
-`enum JobsCommands`, `src/cli.rs:598-647` — only present when the `worker` feature is enabled (`worker_redis` implies `worker`).
+`enum JobsCommands`, `src/cli.rs:598-647`.
 
 | Command | Flags | Purpose |
 |---|---|---|
+| `list` | `--queue <QUEUE>`, `--status <csv>`, `--limit <N>` (default `100`) | List jobs, newest first |
+| `show` | `<ID>` | Show one job: its arguments, attempts and last error |
 | `cancel` | `--name <NAME>` (required) | Set jobs matching `<NAME>` to `cancelled` |
 | `tidy` | — | Delete jobs that are `completed` or `cancelled` |
 | `purge` | `--max-age <DAYS>` (default `90`), `--status <csv>`, `--dump <PATH>` | Delete old completed/failed/cancelled jobs, optionally dumping them first. Queued and processing jobs are deleted only if named in `--status` |
@@ -159,8 +193,11 @@ Source: `src/cli.rs:64-171` (`enum Commands`).
 
 `retry` and `requeue` are not the same tool. `requeue` rescues jobs a crashed
 worker left stranded in `processing` and cannot touch a `failed` job; `retry`
-is the reverse. There is no automatic retry or backoff in any queue driver, so
-without `retry` a failed job is terminal.
+is the reverse. Workers do the first by themselves once a dead worker has been
+silent for 5 minutes ([when a worker dies](/docs/how-to/choose-queue-backend#when-a-worker-dies)),
+so `requeue` is for not wanting to wait. It goes by the age of the job alone, so
+stop the workers first or give an age longer than your longest job. A `failed`
+job runs again only through `retry`, unless it sets `max_retries`.
 
 On the Redis provider, retried jobs go back to the `default` queue: a job does
 not record which queue it was submitted to, and the only trace of it — the id's
@@ -169,29 +206,28 @@ when it moves anything.
 
 ### 2.4 `generate` subcommands
 
-`enum ComponentArg`, `src/cli.rs:173-382` — only present in debug builds with the `generators` feature (`#[cfg(all(debug_assertions, feature = "generators"))]` on `Commands::Generate`). `model`/`migration`/`scaffold` are additionally gated on `#[cfg(feature = "with-db")]`. Full field-type syntax is covered in the [Generators & field types](/docs/reference/generators) reference; this table lists CLI shape only.
+`enum ComponentArg`, `src/cli.rs:173-382` — only present in debug builds with the `cli` feature (`#[cfg(debug_assertions)]` on `Commands::Generate`). `model`/`migration`/`scaffold` also need a database feature (`sqlite` or `postgres`). Full field-type syntax is covered in the [Generators & field types](/docs/reference/generators) reference; this table lists CLI shape only.
 
 | Command | Gated | Args / flags | Notes |
 |---|---|---|---|
-| `model` | `with-db` | `name`, `--without-tz`, `field:type ...` | Fields support `references` (e.g. `director:references`) |
-| `migration` | `with-db` | `name`, `--without-tz`, `field:type ...` | Add/remove columns, join tables, empty migrations, references |
-| `scaffold` | `with-db` | `name`, `--without-tz`, `--no-auth`, `field:type ...` | Adaptive — no kind flag: JSON API by default, plus typed React hooks/pages when the app has a `frontend/`. Handlers require a JWT unless `--no-auth`. `--api`/`--html`/`--htmx` are accepted for compat (see below) |
-| `controller` | — | `name`, `--auth`, `actions...` | JSON API controller — no kind flag. Public unless `--auth`. `--api`/`--html`/`--htmx` accepted for compat (see below) |
+| `model` | `sqlite` or `postgres` | `name`, `--without-tz`, `field:type ...` | Fields support `references` (e.g. `director:references`) |
+| `migration` | `sqlite` or `postgres` | `name`, `--without-tz`, `field:type ...` | Add/remove columns, join tables, empty migrations, references. Inferred from the name |
+| `scaffold` | `sqlite` or `postgres` | `name`, `--without-tz`, `--no-auth`, `field:type ...` | No kind flag: HTML pages, Inertia pages or a JSON API, whichever the app uses, plus typed React hooks/pages when it has a `frontend/`. In an app with authentication the routes need a signed-in user unless `--no-auth` |
+| `authentication` | `sqlite` or `postgres` | none | Sign-in by email and password with a password reset; see [Generators](/docs/reference/generators#authentication) |
+| `controller` | — | `name`, `--no-auth`, `actions...` | A controller with empty actions. In an app with authentication the routes need a signed-in user unless `--no-auth` |
 | `task` | — | `name` | |
 | `scheduler` | — | none | Scaffolds a scheduler config template |
-| `worker` | — | `name` | |
-| `mailer` | — | `name` | |
+| `job` | — | `name` | |
+| `mailer` | — | `name`, `mails...` | |
 | `data` | — | `name` | Data loader |
 | `deployment` | — | `kind` = `docker` \| `nginx` \| `lambda` (`DeploymentKind`) | `docker` inspects static-assets config + `frontend/package.json`; `nginx` uses configured host/port; `lambda` writes an AWS Lambda entrypoint (`src/bin/lambda.rs`) + adds `lambda_http` |
 | `override` | — | `[template_path]`, `--info` | Copies a built-in generator template locally for customization; no path lists all available templates |
-
-**Compat with the removed kind flags.** The 1.0 adaptive rebuild removed the `--api`/`--html`/`--htmx`/`-k/--kind` flags (and the `ScaffoldKind` enum). `scaffold`/`controller` still *accept* `--api` (a no-op — it's the headless default) and `--html`/`--htmx` (which error with a pointer to the React SPA frontend that replaced server-rendered views), so pre-1.0 commands don't fail with a clap `unexpected argument` error.
 
 ---
 
 ## 3. `cargo loco --help` (verified output)
 
-The top-level help, matching `enum Commands` exactly. The binary is named `<module_name>-cli` (`examples/demo` builds `demo-cli`), and clap takes that name from `argv[0]`; the summary line above the usage is `loco-rs`'s own package description, baked in where `#[command(about)]` is derived (`src/cli.rs:44`), not your app's:
+The top-level help, of an app built without the `console` feature. The binary is named `<module_name>-cli` (`examples/demo` builds `demo-cli`), and clap takes that name from `argv[0]`; the summary line above the usage is `loco-rs`'s own package description, baked in where `#[command(about)]` is derived (`src/cli.rs:44`), not your app's:
 
 ```sh
 The one-person framework for Rust
@@ -199,21 +235,31 @@ The one-person framework for Rust
 Usage: demo-cli [OPTIONS] <COMMAND>
 
 Commands:
-  start       Start an app
-  db          Perform DB operations
-  routes      Describe all application endpoints
-  middleware  Describe all application middlewares
-  task        Run a custom task
-  jobs        Managing jobs queue
-  scheduler   Run the scheduler
-  generate    code generation creates a set of files and code templates based on a predefined set of rules
-  doctor      Validate and diagnose configurations
-  version     Display the app version
-  watch       Watch and restart the app
-  help        Print this message or the help of the given subcommand(s)
+  logs         Show the development log
+  start        Start an app [alias: s]
+  db           Perform DB operations
+  app          Manage the app's own files
+  routes       Describe all application endpoints
+  middleware   Describe all application middlewares
+  task         Run a custom task [alias: t]
+  jobs         Managing jobs queue
+  scheduler    Run the scheduler
+  generate     code generation creates a set of files and code templates based on a predefined set of rules [alias: g]
+  destroy      Undo what `generate` wrote: delete its files and take its lines out of the files it wired them into [alias: d]
+  doctor       Validate and diagnose configurations
+  version      Display the app version
+  credentials  Encrypted credentials (`config/credentials/<env>.yml.enc`)
+  help         Describe every command, its arguments and what it prints (`--json` for the machine-readable form); `help <command>` shows one command's usage
+  config       Inspect the configuration
+  describe     Describe the app: models, columns, associations, scopes, routes, jobs and tasks
+  skills       Write the generated files of the `loco` agent skill: `cli.md` from this command line, `app.md` from what `describe` prints
+  watch        Watch and restart the app [alias: w]
 
 Options:
+      --json                       Print one JSON object on stdout instead of text
+  -y, --yes                        Answer yes to every confirmation instead of prompting
   -e, --environment <ENVIRONMENT>  Specify the environment [default: development]
+      --write                      Allow a command that writes to run in production
   -h, --help                       Print help
   -V, --version                    Print version
 ```

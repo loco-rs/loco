@@ -1,0 +1,46 @@
+== c2 handler: build wall per run [5.23, 4.47, 4.59] median 4.59
+  L   wall= 2.79 rustc_total= 2.37 macro=0.30 resolve=0.07 typeck=0.20 borrowck=0.04 mono=0.28 meta_other=0.30 ir=0.45 llvm=0.56 link=0.12 incr=0.22
+  B   wall= 1.80 rustc_total= 1.34 macro=0.03 resolve=0.00 typeck=0.02 borrowck=0.00 mono=0.08 meta_other=0.00 ir=0.00 llvm=0.04 link=0.90 incr=0.07
+== c2 comment: build wall per run [13.52, 3.84, 3.89] median 3.89
+  L   wall= 2.19 rustc_total= 1.79 macro=0.33 resolve=0.06 typeck=0.08 borrowck=0.06 mono=0.29 meta_other=0.28 ir=0.00 llvm=0.06 link=0.10 incr=0.27
+  B   wall= 1.72 rustc_total= 1.25 macro=0.03 resolve=0.00 typeck=0.02 borrowck=0.00 mono=0.09 meta_other=0.00 ir=0.00 llvm=0.05 link=0.88 incr=0.06
+== c2 view: build wall per run [4.15, 4.25, 3.99] median 4.15
+  L   wall= 2.32 rustc_total= 1.83 macro=0.33 resolve=0.07 typeck=0.09 borrowck=0.07 mono=0.23 meta_other=0.27 ir=0.07 llvm=0.12 link=0.12 incr=0.22
+  B   wall= 1.69 rustc_total= 1.24 macro=0.03 resolve=0.00 typeck=0.02 borrowck=0.00 mono=0.09 meta_other=0.00 ir=0.00 llvm=0.04 link=0.86 incr=0.08
+== c2 template: build wall per run [4.16, 3.73, 3.64] median 3.73
+  L   wall= 2.22 rustc_total= 1.78 macro=0.31 resolve=0.06 typeck=0.12 borrowck=0.03 mono=0.26 meta_other=0.27 ir=0.06 llvm=0.11 link=0.10 incr=0.22
+  B   wall= 1.58 rustc_total= 1.17 macro=0.02 resolve=0.00 typeck=0.02 borrowck=0.00 mono=0.07 meta_other=0.00 ir=0.00 llvm=0.04 link=0.84 incr=0.06
+== c2 addcol: build wall per run [32.31, 36.05] median 34.18
+  L   wall=29.16 rustc_total=28.62 macro=0.34 resolve=0.07 typeck=2.58 borrowck=4.75 mono=12.79 meta_other=0.36 ir=6.53 llvm=6.10 link=0.12 incr=0.31
+  B   wall= 5.02 rustc_total= 4.46 macro=0.03 resolve=0.00 typeck=0.03 borrowck=0.03 mono=0.61 meta_other=0.00 ir=2.41 llvm=2.55 link=0.99 incr=0.06
+== c2 test: build wall per run [30.76, 30.53, 31.86] median 30.76
+  L   wall= 3.17 rustc_total= 2.74 macro=0.46 resolve=0.09 typeck=0.23 borrowck=0.04 mono=0.32 meta_other=0.33 ir=0.45 llvm=0.58 link=0.13 incr=0.25
+  B   wall= 1.82 rustc_total= 1.38 macro=0.03 resolve=0.00 typeck=0.02 borrowck=0.00 mono=0.07 meta_other=0.00 ir=0.00 llvm=0.05 link=0.94 incr=0.07
+  TL  wall= 2.45 rustc_total= 2.02 macro=0.37 resolve=0.07 typeck=0.19 borrowck=0.05 mono=0.17 meta_other=0.00 ir=0.00 llvm=0.04 link=0.50 incr=0.29
+  TB  wall= 3.52 rustc_total= 0.41 macro=0.03 resolve=0.00 typeck=0.01 borrowck=0.00 mono=0.01 meta_other=0.00 ir=0.00 llvm=0.00 link=0.20 incr=0.01
+  TM  wall= 2.20 rustc_total= 1.74 macro=0.12 resolve=0.01 typeck=0.10 borrowck=0.02 mono=0.05 meta_other=0.00 ir=0.00 llvm=0.04 link=1.05 incr=0.17
+  TS  wall= 1.36 rustc_total= 0.89 macro=0.03 resolve=0.01 typeck=0.05 borrowck=0.00 mono=0.02 meta_other=0.00 ir=0.00 llvm=0.01 link=0.58 incr=0.05
+  R   wall=15.94 rustc_total= 1.09 macro=0.04 resolve=0.00 typeck=0.02 borrowck=0.02 mono=0.03 meta_other=0.00 ir=0.00 llvm=0.01 link=0.83 incr=0.03
+== sea handler: build wall per run [3.76, 3.89, 3.61] median 3.76
+  L   wall= 2.14 rustc_total= 1.68 macro=0.21 resolve=0.06 typeck=0.15 borrowck=0.02 mono=0.20 meta_other=0.20 ir=0.18 llvm=0.28 link=0.11 incr=0.21
+  B   wall= 1.62 rustc_total= 1.17 macro=0.03 resolve=0.00 typeck=0.03 borrowck=0.02 mono=0.07 meta_other=0.00 ir=0.00 llvm=0.05 link=0.79 incr=0.07
+== sea comment: build wall per run [5.69, 3.43, 3.47] median 3.47
+  L   wall= 1.96 rustc_total= 1.52 macro=0.21 resolve=0.06 typeck=0.10 borrowck=0.03 mono=0.20 meta_other=0.18 ir=0.00 llvm=0.06 link=0.10 incr=0.23
+  B   wall= 1.56 rustc_total= 1.13 macro=0.03 resolve=0.00 typeck=0.02 borrowck=0.02 mono=0.07 meta_other=0.00 ir=0.00 llvm=0.04 link=0.77 incr=0.06
+== sea view: build wall per run [3.39, 3.37, 3.27] median 3.37
+  L   wall= 1.80 rustc_total= 1.41 macro=0.21 resolve=0.07 typeck=0.09 borrowck=0.05 mono=0.19 meta_other=0.18 ir=0.01 llvm=0.06 link=0.06 incr=0.20
+  B   wall= 1.59 rustc_total= 1.16 macro=0.03 resolve=0.00 typeck=0.02 borrowck=0.01 mono=0.07 meta_other=0.00 ir=0.00 llvm=0.04 link=0.76 incr=0.07
+== sea template: build wall per run [3.48, 3.81, 3.15] median 3.48
+  L   wall= 1.81 rustc_total= 1.35 macro=0.19 resolve=0.06 typeck=0.10 borrowck=0.02 mono=0.19 meta_other=0.18 ir=0.06 llvm=0.12 link=0.09 incr=0.23
+  B   wall= 1.67 rustc_total= 1.24 macro=0.03 resolve=0.00 typeck=0.03 borrowck=0.02 mono=0.08 meta_other=0.00 ir=0.00 llvm=0.05 link=0.82 incr=0.08
+== sea addcol: build wall per run [9.23, 8.39] median 8.81
+  L   wall= 5.37 rustc_total= 4.47 macro=0.19 resolve=0.05 typeck=0.49 borrowck=0.26 mono=0.85 meta_other=0.20 ir=1.69 llvm=1.57 link=0.08 incr=0.19
+  B   wall= 3.44 rustc_total= 3.07 macro=0.03 resolve=0.00 typeck=0.02 borrowck=0.01 mono=0.35 meta_other=0.00 ir=1.34 llvm=1.44 link=0.76 incr=0.05
+== sea test: build wall per run [23.63, 22.45] median 23.04
+  L   wall= 2.02 rustc_total= 1.65 macro=0.21 resolve=0.05 typeck=0.13 borrowck=0.02 mono=0.25 meta_other=0.21 ir=0.16 llvm=0.25 link=0.09 incr=0.20
+  B   wall= 1.67 rustc_total= 1.24 macro=0.04 resolve=0.00 typeck=0.03 borrowck=0.02 mono=0.08 meta_other=0.00 ir=0.00 llvm=0.06 link=0.79 incr=0.08
+  TL  wall= 1.45 rustc_total= 0.99 macro=0.21 resolve=0.04 typeck=0.10 borrowck=0.02 mono=0.09 meta_other=0.00 ir=0.00 llvm=0.00 link=0.16 incr=0.20
+  TB  wall= 2.29 rustc_total= 0.37 macro=0.03 resolve=0.00 typeck=0.01 borrowck=0.01 mono=0.01 meta_other=0.00 ir=0.00 llvm=0.00 link=0.18 incr=0.01
+  TM  wall= 2.00 rustc_total= 1.60 macro=0.14 resolve=0.01 typeck=0.08 borrowck=0.01 mono=0.05 meta_other=0.00 ir=0.00 llvm=0.04 link=0.92 incr=0.16
+  TS  wall= 0.32 (no rustc work: link/fresh only)
+  R   wall=13.29 rustc_total= 0.93 macro=0.03 resolve=0.00 typeck=0.02 borrowck=0.01 mono=0.02 meta_other=0.00 ir=0.00 llvm=0.01 link=0.66 incr=0.04

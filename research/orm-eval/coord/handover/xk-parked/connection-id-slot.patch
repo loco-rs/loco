@@ -1,0 +1,91 @@
+diff --git a/loco-orm-conformance/tests/querying/query_logs.rs b/loco-orm-conformance/tests/querying/query_logs.rs
+index cd747b21..a01c1e03 100644
+--- a/loco-orm-conformance/tests/querying/query_logs.rs
++++ b/loco-orm-conformance/tests/querying/query_logs.rs
+@@ -425,7 +425,9 @@ async fn query_logs__test_connection_is_passed_to_tagging_proc() {
+ #[tokio::test]
+ async fn query_logs__test_connection_does_not_override_already_existing_connection_in_context() {
+     let cx = Cx::isolated(FIXTURES).await;
+-    let fake = cx.db().acquire().await.unwrap().id();
++    // `Object.new`: another connection, held while the first runs, so its id is not the executing one's.
++    let other = cx.db().acquire().await.unwrap();
++    let fake = other.id();
+     let connection = cx
+         .db()
+         .with_query_context(QueryContext::new().with_connection(fake))
+diff --git a/loco-orm/src/driver/mod.rs b/loco-orm/src/driver/mod.rs
+index 2baff2b6..8dedcdc6 100644
+--- a/loco-orm/src/driver/mod.rs
++++ b/loco-orm/src/driver/mod.rs
+@@ -703,6 +703,17 @@ impl Pool {
+ }
+ 
+ impl Conn {
++    /// The pool slot this connection is checked out of (Rails: the leased adapter object): stable while the slot
++    /// is leased, and the same for any later lease of the same slot.
++    pub(crate) fn slot_id(&self) -> u64 {
++        match self {
++            #[cfg(feature = "sqlite")]
++            Self::Sqlite(conn) => conn.id(),
++            #[cfg(feature = "postgres")]
++            Self::Postgres(conn, _) => conn.as_ref().map_or(0, |c| c.id()),
++        }
++    }
++
+     /// Give a dead connection up now: it leaves the pool's count at once (sqlx `detach`) instead of
+     /// when it is dropped and closed, so its replacement can use the slot. SQLite has no
+     /// connection that dies under the pool; it is only retired.
+diff --git a/loco-orm/src/exec.rs b/loco-orm/src/exec.rs
+index 20b658d6..bdb4d31a 100644
+--- a/loco-orm/src/exec.rs
++++ b/loco-orm/src/exec.rs
+@@ -2144,7 +2144,11 @@ impl Db {
+             let _wait = Waiting::enter(&self.inner.waiting);
+             self.pool_of(replica).acquire().await?
+         };
+-        let id = crate::query_logs::ConnectionId::next();
++        let id = crate::query_logs::ConnectionId::of(
++            Arc::as_ptr(&self.inner) as usize,
++            replica,
++            conn.slot_id(),
++        );
+         Ok(Connection {
+             replica,
+             id,
+diff --git a/loco-orm/src/query_logs.rs b/loco-orm/src/query_logs.rs
+index 75e619b6..71e87f9e 100644
+--- a/loco-orm/src/query_logs.rs
++++ b/loco-orm/src/query_logs.rs
+@@ -388,16 +388,25 @@ fn url_encode(text: &str) -> String {
+     out
+ }
+ 
+-/// The identity of one dedicated [`Connection`](crate::exec::Connection) (Rails compares connection objects):
+-/// [`Connection::id`](crate::exec::Connection::id) names it, and a tag reads it from
+-/// [`QueryContext::connection`].
++/// The identity of the pooled connection a dedicated [`Connection`](crate::exec::Connection) holds (Rails compares
++/// the leased adapter object): [`Connection::id`](crate::exec::Connection::id) names it, and a tag reads it from
++/// [`QueryContext::connection`]. Two handles that lease the same pooled slot (one after the other) have the same id;
++/// a connection replaced by `reconnect` is a new slot and a new id (Rails keeps its adapter object across
++/// `reconnect!`: a known divergence, D3037).
+ #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+-pub struct ConnectionId(u64);
++pub struct ConnectionId {
++    pool: usize,
++    replica: bool,
++    slot: u64,
++}
+ 
+ impl ConnectionId {
+-    pub(crate) fn next() -> Self {
+-        static NEXT: AtomicU64 = AtomicU64::new(1);
+-        Self(NEXT.fetch_add(1, Ordering::Relaxed))
++    pub(crate) const fn of(pool: usize, replica: bool, slot: u64) -> Self {
++        Self {
++            pool,
++            replica,
++            slot,
++        }
+     }
+ }
+ 

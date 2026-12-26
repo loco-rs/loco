@@ -1,0 +1,8 @@
+error[E0599]: no associated function or constant named `connected_to_many` found for struct `Topic` in the current scope
+  --> tests/ui/misc_base__test_connected_to_many_cannot_be_called_on_anything_but_activerecord_base.rs:13:12
+   |
+ 7 | pub struct Topic {
+   | ---------------- associated function or constant `connected_to_many` not found for this struct
+...
+13 |     Topic::connected_to_many();
+   |            ^^^^^^^^^^^^^^^^^ associated function or constant not found in `Topic`

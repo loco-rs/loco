@@ -1,0 +1,77 @@
+diff --git a/loco-orm-conformance/manifest/ar/aggregations_test.toml b/loco-orm-conformance/manifest/ar/aggregations_test.toml
+index ac4f5ad..3e0f565 100644
+--- a/loco-orm-conformance/manifest/ar/aggregations_test.toml
++++ b/loco-orm-conformance/manifest/ar/aggregations_test.toml
+@@ -71,8 +71,8 @@ area = "attributes"
+ ruby = "test_gps_equality"
+ class = "AggregationsTest"
+ kind = "def"
+-status = "port"
+-decision = "D254"
++status = "na(R09)"
++decision = "D397"
+ 
+ [[test]]
+ id = "aggregations__test_gps_inequality"
+@@ -81,8 +81,8 @@ area = "attributes"
+ ruby = "test_gps_inequality"
+ class = "AggregationsTest"
+ kind = "def"
+-status = "port"
+-decision = "D254"
++status = "na(R09)"
++decision = "D397"
+ 
+ [[test]]
+ id = "aggregations__test_allow_nil_gps_is_nil"
+diff --git a/loco-orm-conformance/manifest/ar/log_subscriber_test.toml b/loco-orm-conformance/manifest/ar/log_subscriber_test.toml
+index 62eb9dd..8fe3a8c 100644
+--- a/loco-orm-conformance/manifest/ar/log_subscriber_test.toml
++++ b/loco-orm-conformance/manifest/ar/log_subscriber_test.toml
+@@ -11,8 +11,8 @@ area = "misc"
+ ruby = "test_schema_statements_are_ignored"
+ class = "LogSubscriberTest"
+ kind = "def"
+-status = "deferred(log-subscriber)"
+-decision = "D255"
++status = "na(R13)"
++decision = "D397"
+ 
+ [[test]]
+ id = "log_subscriber__test_sql_statements_are_not_squeezed"
+@@ -21,8 +21,8 @@ area = "misc"
+ ruby = "test_sql_statements_are_not_squeezed"
+ class = "LogSubscriberTest"
+ kind = "def"
+-status = "deferred(log-subscriber)"
+-decision = "D255"
++status = "na(R13)"
++decision = "D397"
+ 
+ [[test]]
+ id = "log_subscriber__test_basic_query_logging"
+@@ -81,8 +81,8 @@ area = "misc"
+ ruby = "test_async_query"
+ class = "LogSubscriberTest"
+ kind = "def"
+-status = "deferred(log-subscriber)"
+-decision = "D255"
++status = "na(R13)"
++decision = "D397"
+ 
+ [[test]]
+ id = "log_subscriber__test_query_logging_coloration_with_nested_select"
+diff --git a/loco-orm-conformance/manifest/ar/migration_test.toml b/loco-orm-conformance/manifest/ar/migration_test.toml
+index e9f081e..c6e6ff0 100644
+--- a/loco-orm-conformance/manifest/ar/migration_test.toml
++++ b/loco-orm-conformance/manifest/ar/migration_test.toml
+@@ -123,7 +123,8 @@ area = "migrations"
+ ruby = "test_create_table_with_force_true_does_not_drop_nonexisting_table"
+ class = "MigrationTest"
+ kind = "def"
+-status = "port"
++status = "na(R07)"
++decision = "D397"
+ tags = ["t1e:was:port"]
+ 
+ [[test]]

@@ -1,0 +1,13 @@
+diff --git a/loco-orm/src/present.rs b/loco-orm/src/present.rs
+index 0d90a3b6d..a474f45d3 100644
+--- a/loco-orm/src/present.rs
++++ b/loco-orm/src/present.rs
+@@ -53,7 +53,7 @@ fn bind_predicate(bind: &Bind) -> bool {
+             other => !json_empty(other),
+         },
+         Bind::Array(_, items) | Bind::Row(items) => !items.is_empty(),
+-        _ => true,
++        _ => false,
+     }
+ }
+ 

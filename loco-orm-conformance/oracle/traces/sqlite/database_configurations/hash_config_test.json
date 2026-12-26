@@ -1,0 +1,2140 @@
+{
+  "file": "test/cases/database_configurations/hash_config_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_allows_pool_and_max_connections_when_same_value",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_allows_pool_and_max_connections_when_same_value",
+      "line": 26,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 28,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 6,
+          "value": 6,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_checkout_timeout_default_when_nil",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_checkout_timeout_default_when_nil",
+      "line": 160,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 162,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5.0,
+          "value": 5.0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_checkout_timeout_overrides_with_value",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_checkout_timeout_overrides_with_value",
+      "line": 165,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 167,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0.0,
+          "value": 0.0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_database_tasks_defaults_to_true",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_database_tasks_defaults_to_true",
+      "line": 235,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 237,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_database_tasks_overrides_with_value",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_database_tasks_overrides_with_value",
+      "line": 240,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 242,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 245,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_default_schema_dump_value",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_default_schema_dump_value",
+      "line": 215,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 217,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "schema.rb",
+          "value": "schema.rb",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_idle_timeout_default_when_nil",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_idle_timeout_default_when_nil",
+      "line": 195,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 197,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_idle_timeout_nil_when_less_than_or_equal_to_zero",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_idle_timeout_nil_when_less_than_or_equal_to_zero",
+      "line": 210,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 212,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_idle_timeout_overrides_with_value",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_idle_timeout_overrides_with_value",
+      "line": 200,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 202,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1.0,
+          "value": 1.0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_inspect_does_not_show_secrets",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_inspect_does_not_show_secrets",
+      "line": 287,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 289,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "#<ActiveRecord::DatabaseConfigurations::HashConfig env_name=default_env name=primary adapter_class=ActiveRecord::ConnectionAdapters::AbstractAdapter>",
+          "value": "#<ActiveRecord::DatabaseConfigurations::HashConfig env_name=default_env name=primary adapter_class=ActiveRecord::ConnectionAdapters::AbstractAdapter>",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_keepalive_default_when_nil",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_keepalive_default_when_nil",
+      "line": 52,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 54,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 600,
+          "value": 600.0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_keepalive_false_disables_it",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_keepalive_false_disables_it",
+      "line": 67,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 69,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_keepalive_overrides_with_value",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_keepalive_overrides_with_value",
+      "line": 57,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 59,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 500,
+          "value": 500.0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_keepalive_zero_disables_it",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_keepalive_zero_disables_it",
+      "line": 72,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_lazy_schema_cache_path",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_lazy_schema_cache_path",
+      "line": 268,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 270,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "db/config_schema_cache.yml",
+          "value": "db/config_schema_cache.yml",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_lazy_schema_cache_path_uses_default_if_config_is_not_present",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_lazy_schema_cache_path_uses_default_if_config_is_not_present",
+      "line": 273,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 275,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "db/alternate_schema_cache.yml",
+          "value": "db/alternate_schema_cache.yml",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_max_age_default_when_nil",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_max_age_default_when_nil",
+      "line": 37,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 39,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__float": "Infinity"
+          },
+          "value": {
+            "__float": "Infinity"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_max_age_overrides_with_value",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_max_age_overrides_with_value",
+      "line": 42,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 44,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 500,
+          "value": 500,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_max_connections_overrides_with_value",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_max_connections_overrides_with_value",
+      "line": 92,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 94,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 10,
+          "value": 10,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_max_connections_unlimited_when_negative_one",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_max_connections_unlimited_when_negative_one",
+      "line": 82,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 84,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_max_connections_unlimited_when_nil",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_max_connections_unlimited_when_nil",
+      "line": 77,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_max_connections_zero_means_zero",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_max_connections_zero_means_zero",
+      "line": 87,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 89,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_max_queue_is_max_threads_multiplied_by_4",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_max_queue_is_max_threads_multiplied_by_4",
+      "line": 154,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 156,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 157,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 20,
+          "value": 20,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_max_threads_default_uses_max_connections_default",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_max_threads_default_uses_max_connections_default",
+      "line": 142,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 144,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 145,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_max_threads_fallback_when_negative_connections",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_max_threads_fallback_when_negative_connections",
+      "line": 107,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 109,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_max_threads_fallback_when_unlimited_connections",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_max_threads_fallback_when_unlimited_connections",
+      "line": 102,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 104,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_max_threads_uses_max_connections_when_set",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_max_threads_uses_max_connections_when_set",
+      "line": 148,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 150,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 151,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_max_threads_with_value",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_max_threads_with_value",
+      "line": 137,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 139,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 10,
+          "value": 10,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_min_connections_default_when_nil",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_min_connections_default_when_nil",
+      "line": 112,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 114,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_min_connections_overrides_with_value",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_min_connections_overrides_with_value",
+      "line": 117,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 119,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_min_threads_default",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_min_threads_default",
+      "line": 132,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 134,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_min_threads_with_value",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_min_threads_with_value",
+      "line": 127,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 129,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 1,
+          "value": 1,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_pool_config_works_without_deprecation",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_pool_config_works_without_deprecation",
+      "line": 8,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 10,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 6,
+          "value": 6,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_pool_is_deprecated",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_pool_is_deprecated",
+      "line": 13,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 16,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 15,
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 15,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_raises_when_pool_and_max_connections_have_different_values",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_raises_when_pool_and_max_connections_have_different_values",
+      "line": 20,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 21,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "RuntimeError"
+              }
+            ],
+            "match": {
+              "__regexp": "Ambiguous configuration.*pool.*6.*max_connections.*10",
+              "options": 0
+            }
+          },
+          "value": {
+            "__exception": "RuntimeError",
+            "message": "Ambiguous configuration: 'pool' (6) and 'max_connections' (10) are set to different values. Prefer just 'max_connections'."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_raises_when_pool_and_min_connections_are_set",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_raises_when_pool_and_min_connections_are_set",
+      "line": 31,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 32,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "RuntimeError"
+              }
+            ],
+            "match": {
+              "__regexp": "Ambiguous configuration.*min_connections.*max_connections.*instead",
+              "options": 0
+            }
+          },
+          "value": {
+            "__exception": "RuntimeError",
+            "message": "Ambiguous configuration: when setting 'min_connections', use 'max_connections' instead of 'pool'."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": true
+            },
+            {
+              "kind": "assert",
+              "value": 0
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_reaping_frequency_default_when_nil",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_reaping_frequency_default_when_nil",
+      "line": 175,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 177,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_reaping_frequency_is_reduced_for_low_keepalive",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_reaping_frequency_is_reduced_for_low_keepalive",
+      "line": 190,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 192,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 15.0,
+          "value": 15.0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_reaping_frequency_overrides_with_value",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_reaping_frequency_overrides_with_value",
+      "line": 180,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 182,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0.0,
+          "value": 0.0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_schema_cache_path_configuration_hash",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_schema_cache_path_configuration_hash",
+      "line": 263,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 265,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "db/config_schema_cache.yml",
+          "value": "db/config_schema_cache.yml",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_schema_cache_path_default_for_custom_name",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_schema_cache_path_default_for_custom_name",
+      "line": 253,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 255,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "db/alternate_schema_cache.yml",
+          "value": "db/alternate_schema_cache.yml",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_schema_cache_path_default_for_different_db_dir",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_schema_cache_path_default_for_different_db_dir",
+      "line": 258,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 260,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "my_db/alternate_schema_cache.yml",
+          "value": "my_db/alternate_schema_cache.yml",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_schema_cache_path_default_for_primary",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_schema_cache_path_default_for_primary",
+      "line": 248,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 250,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "db/schema_cache.yml",
+          "value": "db/schema_cache.yml",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_schema_dump_value_set_to_false",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_schema_dump_value_set_to_false",
+      "line": 230,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 232,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_schema_dump_value_set_to_filename",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_schema_dump_value_set_to_filename",
+      "line": 220,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 222,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": "my_schema.rb",
+          "value": "my_schema.rb",
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_schema_dump_value_set_to_nil",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_schema_dump_value_set_to_nil",
+      "line": 225,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 227,
+          "occurrence": 0,
+          "kind": "assert_nil",
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_seeds_defaults_to_primary",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_seeds_defaults_to_primary",
+      "line": 292,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 294,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 297,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 300,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 304,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 303,
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 309,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 308,
+          "expected": false,
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 314,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "at": 313,
+          "expected": true,
+          "value": true,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_validate_checks_the_adapter_exists",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_validate_checks_the_adapter_exists",
+      "line": 278,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 280,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 282,
+          "occurrence": 0,
+          "kind": "assert_raises",
+          "expected": {
+            "args": [
+              {
+                "__class": "ActiveRecord::AdapterNotFound"
+              }
+            ]
+          },
+          "value": {
+            "__exception": "ActiveRecord::AdapterNotFound",
+            "message": "Database configuration specifies nonexistent 'potato' adapter. Available adapters are: abstract, fake, mysql2, postgresql, sqlite3, trilogy. Ensure that the adapter is spelled correctly in config/database.yml and that you've added the necessary adapter gem to your Gemfile if it's not in the list of available adapters."
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_when_no_checkout_timeout_uses_default",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_when_no_checkout_timeout_uses_default",
+      "line": 170,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 172,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5.0,
+          "value": 5.0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_when_no_idle_timeout_uses_default",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_when_no_idle_timeout_uses_default",
+      "line": 205,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 207,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 300.0,
+          "value": 300.0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_when_no_keepalive_uses_default",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_when_no_keepalive_uses_default",
+      "line": 62,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 64,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 600,
+          "value": 600.0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_when_no_max_age_uses_default",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_when_no_max_age_uses_default",
+      "line": 47,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 49,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": {
+            "__float": "Infinity"
+          },
+          "value": {
+            "__float": "Infinity"
+          },
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_when_no_max_connections_uses_default",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_when_no_max_connections_uses_default",
+      "line": 97,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 99,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 5,
+          "value": 5,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_when_no_min_connections_uses_default",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_when_no_min_connections_uses_default",
+      "line": 122,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 124,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 0,
+          "value": 0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    },
+    {
+      "id": "test/cases/database_configurations/hash_config_test.rb::ActiveRecord::DatabaseConfigurations::HashConfigTest#test_when_no_reaping_frequency_uses_default",
+      "class": "ActiveRecord::DatabaseConfigurations::HashConfigTest",
+      "name": "test_when_no_reaping_frequency_uses_default",
+      "line": 185,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 187,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": 20.0,
+          "value": 20.0,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN deferred TRANSACTION",
+              "name": "TRANSACTION"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 2,
+      "schema_queries": 0
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "sqlite3",
+  "runs": 2
+}

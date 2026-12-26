@@ -1,0 +1,7 @@
+loco-orm/src/render/mod.rs:119:5: replace update -> Result<Statement> with Ok(Default::default())
+loco-orm/src/render/mod.rs:40:5: replace read_label -> &'static crate::ast::Label with Box::leak(Box::new(Default::default()))
+loco-orm/src/render/mod.rs:150:5: replace insert_select_ignore -> Result<Statement> with Ok(Default::default())
+loco-orm/src/render/mod.rs:129:5: replace delete -> Result<Statement> with Ok(Default::default())
+loco-orm/src/render/mod.rs:25:5: replace select -> Result<Statement> with Ok(Default::default())
+loco-orm/src/render/mod.rs:114:5: replace insert_owned -> Result<Statement> with Ok(Default::default())
+loco-orm/src/render/mod.rs:124:5: replace update_from -> Result<Statement> with Ok(Default::default())

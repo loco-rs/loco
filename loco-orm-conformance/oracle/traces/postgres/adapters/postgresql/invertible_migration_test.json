@@ -1,0 +1,565 @@
+{
+  "file": "test/cases/adapters/postgresql/invertible_migration_test.rb",
+  "ruby": "3.3.6",
+  "activerecord": "8.1.4.1",
+  "tests": [
+    {
+      "id": "test/cases/adapters/postgresql/invertible_migration_test.rb::PostgresqlInvertibleMigrationTest#test_migrate_revert_add_and_validate_check_constraint",
+      "class": "PostgresqlInvertibleMigrationTest",
+      "name": "test_migrate_revert_add_and_validate_check_constraint",
+      "line": 117,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 123,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"settings\" (\"id\" bigserial primary key, \"value\" integer)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"settings\" ADD CONSTRAINT positive_value CHECK (value >= 0) NOT VALID",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"settings\" VALIDATE CONSTRAINT \"positive_value\"",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 125,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE \"settings\" VALIDATE CONSTRAINT \"positive_value\"",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"settings\" DROP CONSTRAINT \"positive_value\"",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 7,
+      "schema_queries": 8
+    },
+    {
+      "id": "test/cases/adapters/postgresql/invertible_migration_test.rb::PostgresqlInvertibleMigrationTest#test_migrate_revert_add_and_validate_foreign_key",
+      "class": "PostgresqlInvertibleMigrationTest",
+      "name": "test_migrate_revert_add_and_validate_foreign_key",
+      "line": 128,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 135,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"foos\" (\"id\" bigserial primary key)",
+              "name": null
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"bars\" (\"id\" bigserial primary key, \"foo_id\" integer)",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"bars\" ADD CONSTRAINT \"fk_rails_9e5a99443d\"\nFOREIGN KEY (\"foo_id\")\n  REFERENCES \"foos\" (\"id\")\n NOT VALID",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"bars\" VALIDATE CONSTRAINT \"fk_rails_9e5a99443d\"",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 137,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TABLE \"bars\" VALIDATE CONSTRAINT \"fk_rails_9e5a99443d\"",
+              "name": null
+            },
+            {
+              "sql": "ALTER TABLE \"bars\" DROP CONSTRAINT \"fk_rails_9e5a99443d\"",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 7,
+      "schema_queries": 8
+    },
+    {
+      "id": "test/cases/adapters/postgresql/invertible_migration_test.rb::PostgresqlInvertibleMigrationTest#test_migrate_revert_add_index_with_expression",
+      "class": "PostgresqlInvertibleMigrationTest",
+      "name": "test_migrate_revert_add_index_with_expression",
+      "line": 70,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 73,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"settings\" (\"id\" bigserial primary key, \"data\" jsonb)",
+              "name": null
+            },
+            {
+              "sql": "CREATE INDEX \"index_settings_data_foo\" ON \"settings\" USING gin ((data->'foo'))",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 74,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 79,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP INDEX  \"index_settings_data_foo\"",
+              "name": null
+            },
+            {
+              "sql": "DROP TABLE \"settings\"",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 80,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 7,
+      "schema_queries": 8
+    },
+    {
+      "id": "test/cases/adapters/postgresql/invertible_migration_test.rb::PostgresqlInvertibleMigrationTest#test_migrate_revert_create_enum",
+      "class": "PostgresqlInvertibleMigrationTest",
+      "name": "test_migrate_revert_create_enum",
+      "line": 84,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 87,
+          "occurrence": 0,
+          "kind": "assert",
+          "value": true,
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'color'\n        AND n.nspname = ANY (current_schemas(false))\n    ) THEN\n        CREATE TYPE \"color\" AS ENUM ('blue', 'green');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"enums\" (\"id\" bigserial primary key, \"best_color\" color DEFAULT 'blue' NOT NULL)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 88,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              "color",
+              [
+                "blue",
+                "green"
+              ]
+            ]
+          ],
+          "value": [
+            [
+              "color",
+              [
+                "blue",
+                "green"
+              ]
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 92,
+          "occurrence": 0,
+          "kind": "refute",
+          "value": false,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TABLE \"enums\"",
+              "name": null
+            },
+            {
+              "sql": "DROP TYPE \"color\";\n",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 93,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        }
+      ],
+      "trailing_statements": 7,
+      "schema_queries": 15
+    },
+    {
+      "id": "test/cases/adapters/postgresql/invertible_migration_test.rb::PostgresqlInvertibleMigrationTest#test_migrate_revert_drop_enum",
+      "class": "PostgresqlInvertibleMigrationTest",
+      "name": "test_migrate_revert_drop_enum",
+      "line": 96,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 97,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            }
+          ]
+        },
+        {
+          "line": 99,
+          "occurrence": 0,
+          "kind": "assert_nothing_raised",
+          "expected": {
+            "args": []
+          },
+          "value": null,
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DROP TYPE IF EXISTS \"color\";\n",
+              "name": "SQL"
+            }
+          ]
+        },
+        {
+          "line": 100,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [],
+          "value": [],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": []
+        },
+        {
+          "line": 103,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              "color",
+              [
+                "blue",
+                "green"
+              ]
+            ]
+          ],
+          "value": [
+            [
+              "color",
+              [
+                "blue",
+                "green"
+              ]
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'color'\n        AND n.nspname = ANY (current_schemas(false))\n    ) THEN\n        CREATE TYPE \"color\" AS ENUM ('blue', 'green');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 7,
+      "schema_queries": 13
+    },
+    {
+      "id": "test/cases/adapters/postgresql/invertible_migration_test.rb::PostgresqlInvertibleMigrationTest#test_migrate_revert_rename_enum_value",
+      "class": "PostgresqlInvertibleMigrationTest",
+      "name": "test_migrate_revert_rename_enum_value",
+      "line": 106,
+      "outcome": "pass",
+      "assertions": [
+        {
+          "line": 108,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              "color",
+              [
+                "blue",
+                "green"
+              ]
+            ]
+          ],
+          "value": [
+            [
+              "color",
+              [
+                "blue",
+                "green"
+              ]
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "BEGIN",
+              "name": "TRANSACTION"
+            },
+            {
+              "sql": "DO $$\nBEGIN\n    IF NOT EXISTS (\n      SELECT 1\n      FROM pg_type t\n      JOIN pg_namespace n ON t.typnamespace = n.oid\n      WHERE t.typname = 'color'\n        AND n.nspname = ANY (current_schemas(false))\n    ) THEN\n        CREATE TYPE \"color\" AS ENUM ('blue', 'green');\n    END IF;\nEND\n$$;\n",
+              "name": "SQL"
+            },
+            {
+              "sql": "CREATE UNLOGGED TABLE \"enums\" (\"id\" bigserial primary key, \"best_color\" color DEFAULT 'blue' NOT NULL)",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 111,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              "color",
+              [
+                "red",
+                "green"
+              ]
+            ]
+          ],
+          "value": [
+            [
+              "color",
+              [
+                "red",
+                "green"
+              ]
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TYPE \"color\" RENAME VALUE 'blue' TO 'red'",
+              "name": null
+            }
+          ]
+        },
+        {
+          "line": 114,
+          "occurrence": 0,
+          "kind": "assert_equal",
+          "expected": [
+            [
+              "color",
+              [
+                "blue",
+                "green"
+              ]
+            ]
+          ],
+          "value": [
+            [
+              "color",
+              [
+                "blue",
+                "green"
+              ]
+            ]
+          ],
+          "inner": [
+            {
+              "kind": "assert",
+              "value": true
+            }
+          ],
+          "passed": true,
+          "statements": [
+            {
+              "sql": "ALTER TYPE \"color\" RENAME VALUE 'red' TO 'blue'",
+              "name": null
+            }
+          ]
+        }
+      ],
+      "trailing_statements": 7,
+      "schema_queries": 19
+    }
+  ],
+  "kind": "activerecord",
+  "adapter": "postgresql",
+  "runs": 2
+}

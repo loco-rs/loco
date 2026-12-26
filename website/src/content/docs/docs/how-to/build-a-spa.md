@@ -1,6 +1,6 @@
 ---
 title: Build a typed React SPA
-description: "Use Loco's clientside mode: a Vite + React + TanStack Query frontend whose TypeScript types are generated from your Rust DTOs by ts-rs, so a schema change breaks the frontend build instead of production."
+description: "Use Loco's clientside mode: a Vite + React + TanStack Query frontend whose TypeScript types are generated from your Rust views by ts-rs, so a schema change breaks the frontend build instead of production."
 sidebar:
   order: 18
 ---
@@ -17,7 +17,7 @@ A clientside app is one Cargo project with a `frontend/` directory inside it:
 myapp/
 ├── src/
 │   ├── controllers/         # your JSON API
-│   └── dtos/                # the wire types — the source of truth
+│   └── views/               # the wire types — the source of truth
 ├── frontend/
 │   ├── package.json         # react 19, react-router, @tanstack/react-query
 │   ├── vite.config.ts
@@ -25,24 +25,25 @@ myapp/
 │       ├── main.tsx         # QueryClientProvider + RouterProvider
 │       ├── routes.tsx       # the route table
 │       ├── api/client.ts    # fetch wrapper: bearer token, error mapping
+│       ├── pager.ts         # `Pager<T>`, what a list endpoint answers
 │       ├── bindings/        # GENERATED TypeScript — never edit by hand
-│       ├── auth/            # token storage, Login, RequireAuth
+│       ├── auth/            # token storage, Login, password reset, RequireAuth
 │       └── pages/
 └── config/
 ```
 
-Two directories carry the whole idea: **`src/dtos/`** holds Rust types, and **`frontend/src/bindings/`** holds their TypeScript equivalents, generated.
+Two directories carry the whole idea: **`src/views/`** holds Rust types, and **`frontend/src/bindings/`** holds their TypeScript equivalents, generated.
 
 ## 2. The type pipeline
 
-A DTO is a plain Rust struct that derives [`ts_rs::TS`](https://docs.rs/ts-rs):
+A view is a plain Rust struct that derives [`ts_rs::TS`](https://docs.rs/ts-rs):
 
 ```rust
 use ts_rs::TS;
 
 #[derive(serde::Serialize, serde::Deserialize, TS)]
 #[ts(export, export_to = "../frontend/src/bindings/")]
-pub struct PostDto {
+pub struct PostView {
     #[ts(type = "number")]
     pub id: i64,
     pub title: String,
@@ -50,23 +51,29 @@ pub struct PostDto {
     #[ts(type = "string")]
     pub price: Decimal,
     #[ts(type = "string | null")]
-    pub published_at: Option<DateTimeWithTimeZone>,
+    pub published_at: Option<Timestamp>,
 }
 ```
 
 `#[ts(type = "...")]` is how you pin the wire shape of a type `ts-rs` can't infer on its own — `i64` is a JavaScript `number`, and a `Decimal` crosses the wire as a `string` so it doesn't lose precision.
 
-Keep DTOs separate from your Sea-ORM entities and convert at the edge:
+Keep views separate from your models and convert at the edge:
 
 ```rust
-impl From<crate::models::_entities::posts::Model> for PostDto {
-    fn from(m: crate::models::_entities::posts::Model) -> Self {
-        Self { id: m.id, title: m.title, status: PostStatus::from(m.status), .. }
+impl PostView {
+    pub fn new(post: &Post) -> Self {
+        Self {
+            id: post.id.into_inner(),
+            title: post.title.clone(),
+            status: PostStatus::from(post.status.clone()),
+            price: post.price,
+            published_at: post.published_at,
+        }
     }
 }
 ```
 
-That `From` is the seam. Your database schema can change without changing your API, and when you *do* want the API to change, the compiler walks you through it.
+`PostView::new` is the seam. Your database schema can change without changing your API, and when you *do* want the API to change, the compiler walks you through it.
 
 ### Regenerating the bindings
 
@@ -78,7 +85,7 @@ cargo test
 
 That is the whole command — there is no separate export step and no build script. Bindings are refreshed as a side effect of the test suite, which means CI regenerates them on every run and a stale binding shows up as a diff.
 
-After changing a DTO, run `cargo test`, then rebuild the frontend. A field you removed in Rust is now a TypeScript compile error in every page that read it.
+After changing a view, run `cargo test`, then rebuild the frontend. A field you removed in Rust is now a TypeScript compile error in every page that read it.
 
 ## 3. Scaffold a resource
 
@@ -92,7 +99,7 @@ You get the usual model, migration, and controller, plus:
 
 | File | What it is |
 | --- | --- |
-| `src/dtos/posts.rs` | `PostDto`, `CreatePost`, `UpdatePost`, enums — all `#[ts(export)]` |
+| `src/views/posts.rs` | `PostView` and its enums, all `#[ts(export)]` |
 | `frontend/src/api/posts.ts` | typed TanStack Query hooks: `useListPosts`, `usePost`, `useCreatePost`, `useUpdatePost`, `useRemovePost` |
 | `frontend/src/pages/posts/` | `List`, `Show`, `New`, `Edit` |
 | `frontend/src/routes.tsx` | imports and routes, injected at the `// scaffold:imports` and `// scaffold:routes` anchors |
@@ -153,10 +160,10 @@ A request for `/posts/42` matches no route and no file, so `index.html` is serve
 Vite puts a content hash in the name of every file it builds into `assets/`, so `spa` sends `Cache-Control: public, max-age=31536000, immutable` for those and `no-cache` for `index.html` and the files copied from `public/`: browsers keep the bundle until a new build changes its name, and always pick up the new `index.html` that points at it. See [Serve a single-page app](/docs/how-to/serve-assets#4-serve-a-single-page-app-spa) for every key, including mounting the app under a path such as `/app`.
 
 :::caution
-`must_exist: true` means the app **refuses to start until `frontend/dist/index.html` exists**. On a freshly generated clientside app, `cargo loco start` fails before your code runs — that is not a broken app, it is the missing frontend build. Run `pnpm build` once first. The same applies in CI and in your Dockerfile: build the frontend before starting the binary, or set `must_exist: false` and accept 404s until you do.
+`must_exist: true` means the app **refuses to start until `frontend/dist/index.html` exists**. On a freshly generated clientside app, `cargo loco start` fails before your code runs — that is not a broken app, it is the missing frontend build. Run `pnpm build` once first. The same applies in your Dockerfile: build the frontend before starting the binary. `config/test.yaml` sets `must_exist: false`, because `cargo test` comes before the build: it writes the types the frontend imports. Anywhere else, you can set `must_exist: false` and accept 404s until you do.
 :::
 
-`spa` reads `frontend/dist` from disk at runtime, also with the [`embedded_assets`](/docs/how-to/serve-assets#6-embed-assets-into-the-binary-with-embedded_assets) feature, so ship the folder next to the binary; the generated Dockerfile (`cargo loco generate deployment`) copies it.
+`spa` reads `frontend/dist` from disk at runtime, also with the [`embedded-assets`](/docs/how-to/serve-assets#6-embed-assets-into-the-binary-with-embedded-assets) feature, so ship the folder next to the binary; the generated Dockerfile (`cargo loco generate deployment`) copies it.
 
 ## 6. Authentication
 
@@ -185,16 +192,17 @@ export function RequireAuth() {
 }
 ```
 
-Scaffolded routes are injected **inside** the `RequireAuth` branch of the route table, matching the backend: generated controllers require a JWT. See [JWT authentication](/docs/how-to/jwt-auth) for the server side.
+Scaffolded routes are injected **inside** the `RequireAuth` branch of the route table, matching the backend: generated controllers require a signed-in user. See [JWT authentication](/docs/how-to/jwt-auth) for the server side.
 
 The generated token store uses `localStorage`. That is the simplest thing that works for a getting-started app; if XSS-resistant storage matters for your threat model, move the token to an httpOnly cookie and switch the server to the cookie JWT location — see [JWT locations](/docs/how-to/jwt-locations).
 
 ## 7. A complete example
 
-[`examples/reference_spa`](https://github.com/loco-rs/loco/tree/master/examples/reference_spa) in the Loco repository is a full working app built exactly this way — DTOs with enums and decimals, generated bindings, typed hooks, and the four scaffolded pages. It is the app `loco new` + `generate scaffold` reproduces, and it is exercised by the test suite, so it stays honest.
+[`examples/reference_spa`](https://github.com/loco-rs/loco/tree/master/examples/reference_spa) in the Loco repository is a full working app built exactly this way — views with enums and decimals, generated bindings, typed hooks, and the four scaffolded pages. It is the app `loco new` + `generate scaffold` reproduces, and it is exercised by the test suite, so it stays honest.
 
 ## Related
 
+- [Build an Inertia app](/docs/how-to/build-an-inertia-app) — React pages without a JSON API
 - [Serve static & SPA assets](/docs/how-to/serve-assets) — the static middleware in full
 - [Add a controller](/docs/how-to/add-controller) — the API the SPA calls
 - [Use the generators](/docs/how-to/use-generators) — every generator and flag

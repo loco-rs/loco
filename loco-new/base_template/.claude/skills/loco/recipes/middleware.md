@@ -5,25 +5,30 @@ Rails puts cross-cutting behaviour in `ApplicationController` via
 
 - **Per-request infrastructure** (CORS, compression, timeouts, limits, logging)
   is **middleware**, configured in `config/<env>.yaml` — not code.
-- **Per-handler requirements** ("must be logged in") are **extractors** in the
-  handler signature. See `auth.md`.
+- **Route requirements** ("must be logged in") are `RequireAuthentication`
+  and **extractors** in the handler signature. See `auth.md`.
 
-Loco ships 14 built-in middlewares, each implementing `MiddlewareLayer` and
-configured under `server.middlewares.<key>`.
+Loco ships its built-in middlewares as `MiddlewareLayer`s, most configured
+under `server.middlewares.<key>`.
 
 ## Two traps that account for most middleware bugs
 
-### 1. Ordering is LIFO
+### 1. The stack is ordered outermost first
 
-Middlewares are applied in config order, but Axum's `Router::layer` wraps the
-*existing* router as the **outer** layer. So:
+`cargo loco middleware` prints the stack as a request meets it: the first layer
+(`powered_by`) sees the request first and the response last, and the last one
+(`limit_payload`) sits next to the routes. Edit it by type in `src/app.rs`:
 
-> the LAST middleware is the FIRST to meet the outside world
+```rust
+fn middleware(stack: &mut MiddlewareStack) {
+    stack.insert_after::<RequestId>(Tenant::layer()); // sees requests after RequestId
+    stack.remove::<PoweredBy>();
+}
+```
 
-An inbound request traverses the stack in **reverse** of the listed order —
-`powered_by` first, `limit_payload` last (immediately before your handler) — and
-the response flows back out the other way. If you are reasoning about "which
-middleware sees the request first," invert the list.
+`push` adds next to the routes, `unshift` at the outside, `swap` replaces. A
+type that is not in the stack fails boot. For some routes only, call
+`layer(..)` on the route or in a `scope`.
 
 ### 2. Writing the key at all flips the default
 
@@ -50,8 +55,7 @@ etag:
 ```yaml
 server:
   middlewares:
-    limit_payload:
-      enable: true
+    limit_payload:             # always on
       body_limit: 5mb          # or "disable"
     cors:
       enable: true
@@ -67,7 +71,7 @@ server:
       enable: true
     secure_headers:
       enable: true
-      preset: github           # github | owasp | empty
+      preset: github           # rails (without this block) | github | owasp | empty
     static:
       enable: true
       must_exist: true
@@ -86,8 +90,8 @@ server:
 
 ## Forms and CSRF: `forgery_protection`
 
-Rails' `protect_from_forgery`. Off by default; the server-rendered starter turns
-it on. It refuses a cross-site `POST`/`PUT`/`PATCH`/`DELETE` with `403`. Do not
+Rails' `protect_from_forgery`. On by default when `auth.session` is configured;
+`enable: false` turns it off. It refuses a cross-site `POST`/`PUT`/`PATCH`/`DELETE` with `403`. Do not
 hand-write a CSRF layer or add a crate for it.
 
 ```yaml
@@ -100,7 +104,7 @@ forgery_protection:
 
 - `header` mode checks `Sec-Fetch-Site`, then `Origin` against `Host`. Forms
   need no changes. A request with neither header (curl, server-to-server) passes.
-- `token` mode is Rails' authenticity token. It needs the `auth_session` feature.
+- `token` mode is Rails' authenticity token. It needs the `auth` feature.
   Templates call `{{ csrf_field() }}` inside each `<form>`, or put
   `{{ csrf_meta_tags() }}` in the layout and send `X-CSRF-Token` from JS.
   `{{ csrf_token() }}` is the bare value. Handlers take the `CsrfToken`
@@ -112,32 +116,64 @@ forgery_protection:
   `exempt`, not behind `enable: false`.
 
 The full catalog — every key, its type, and its real default — is in the docs
-under **Reference → Middleware catalog**. Check there before inventing a key;
-an unknown key is silently ignored, so a typo produces no error and no effect.
+under **Reference → Middleware catalog**. An unknown key stops the app
+with an error that names it and the closest valid one. `cors` needs
+`allow_origins`; `["*"]` allows any site.
+
+## Set on `server`, not under `middlewares`
+
+```yaml
+server:
+  hosts: [example.com, .example.org]   # other hosts get 403
+  csp:
+    default_src: [self, https]
+    script_src: [self, https]
+    object_src: [none]
+```
+
+- `server.hosts` is Rails' `config.hosts`. In production it is on without the
+  key, for the host in `server.host`; `hosts: ["*"]` turns it off, and an empty
+  list does not start. The health checks (`/up`, `/_ping`,
+  `/_health`, `/_readiness`) always answer.
+- `server.csp` sends `Content-Security-Policy` with a nonce per request.
+  Templates use `<script nonce="{{ csp_nonce() }}">` (or `csp_meta_tag()`);
+  handlers take `CspNonce` from
+  `loco_rs::controller::middleware::content_security_policy`.
+- HTML forms reach `PATCH`, `PUT` and `DELETE` routes with a hidden
+  `_method` field. On by default (`method_override`).
+
+- `server.timeouts` limits how long the server waits for a client;
+  `timeout_request` limits how long the app may take (`config.md`).
+
+For request limits see "Rate limit" in `auth.md`: it is a route method, not
+config.
 
 ## Scoping a layer to one route group
 
-`Routes` takes a tower layer directly, which applies to that group only:
+A scope or namespace in `src/routes.rs` takes a tower layer, which applies to
+its routes only, including those drawn above the `layer` line:
 
 ```rust
-pub fn routes() -> Routes {
-    Routes::new()
-        .prefix("/api/admin")
-        .layer(SomeLayer::new())
-        .add("/", get(index))
+pub fn draw(routes: &mut RouteSet) {
+    routes.scope("/api/admin", |admin| {
+        admin.layer(SomeLayer::new());
+        admin.get("/", controllers::admin::index);
+    });
 }
 ```
 
 ## Writing your own
 
-Implement `MiddlewareLayer`:
+Implement `loco_rs::controller::middleware::MiddlewareLayer`:
 
 ```rust
+use axum::Router;
+
 pub trait MiddlewareLayer {
     fn name(&self) -> &'static str;
     fn is_enabled(&self) -> bool { true }
     fn config(&self) -> serde_json::Result<serde_json::Value>;
-    fn apply(&self, app: AXRouter<AppContext>) -> Result<AXRouter<AppContext>>;
+    fn apply(&self, app: Router<AppContext>) -> Result<Router<AppContext>>;
 }
 ```
 

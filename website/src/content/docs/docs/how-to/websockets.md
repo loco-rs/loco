@@ -16,3 +16,13 @@ Loco doesn't ship a built-in websocket abstraction. Because a Loco app compiles 
 For a worked example using [socketioxide](https://github.com/Totodore/socketioxide), see the [`loco-rs/chat-rooms`](https://github.com/loco-rs/chat-rooms) reference app. It shows a full chat-room implementation wired into a Loco router.
 
 If you need something other than socketioxide, look for any crate that integrates with `axum::Router` (raw `axum::extract::ws`, `socketioxide`, etc.) and mount it the same way you'd [add a controller](/docs/how-to/add-controller) — as routes on the app's `Router`.
+
+## Limits
+
+Loco's limits on slow clients (`server.timeouts`) end where the websocket begins, so a quiet socket stays open. Three things are up to you:
+
+- **Dead connections.** Send a ping now and then and close a socket that does not answer. Without it, a client that vanished keeps its connection.
+- **Message size.** `axum::extract::ws` accepts messages of 64 MB. Lower it: `ws.max_message_size(64 * 1024).on_upgrade(..)`.
+- **Shutdown.** The server does not wait for open websockets when it stops. Close them in [`Hooks::on_shutdown`](/docs/reference/hooks) if clients should hear about it.
+
+A websocket counts towards `server.max_connections`.

@@ -1,0 +1,4 @@
+Found 50 mutants to test
+ok       Unmutated baseline in 252s build + 46s test
+ERROR interrupted
+ERROR scenario execution internal error err=interrupted phase=Build
