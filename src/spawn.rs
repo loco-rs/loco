@@ -8,7 +8,10 @@ use crate::{
     app::AppContext,
     bgworker::execution,
     clock::Clock,
-    controller::{routing::RouteTable, scope},
+    controller::{
+        routing::RouteTable,
+        scope::{self, Scope},
+    },
 };
 
 /// Spawns a task that runs on the caller's database and clock.
@@ -144,21 +147,17 @@ impl Scopes {
             Some(db) => Either::Left(db.scope(fut)),
             None => Either::Right(fut),
         };
-        #[cfg(loco_db)]
-        let run = match attachments {
-            Some(service) => Either::Left(service.scope(run)),
-            None => Either::Right(run),
-        };
         #[cfg(not(loco_db))]
         let run = fut;
-        let run = match app {
-            Some(app) => Either::Left(scope::with_context(app, run)),
-            None => Either::Right(run),
+        let around = Scope::here();
+        let scope = Scope {
+            #[cfg(loco_db)]
+            attachments: attachments.or(around.attachments),
+            context: app.or(around.context),
+            routes: routes.or(around.routes),
+            errors: around.errors,
         };
-        let run = match routes {
-            Some(routes) => Either::Left(scope::with_routes(routes, run)),
-            None => Either::Right(run),
-        };
+        let run = Arc::new(scope).run(run);
         match clock {
             Some(clock) => Either::Left(clock.scope(run)),
             None => Either::Right(run),
@@ -180,10 +179,7 @@ pub fn context() -> Carrier {
     use crate::{controller::scope, instrumentation};
 
     let clock = crate::clock::current();
-    let attachments = crate::attachments::scoped();
-    let routes = scope::routes();
-    let app = scope::context();
-    let errors = scope::errors();
+    let scope = scope::current();
     let request = instrumentation::current();
     let tag = instrumentation::sql::current_tag();
     let request_id = execution::request_id();
@@ -195,17 +191,8 @@ pub fn context() -> Carrier {
         if let Some(request) = request {
             work = Box::pin(request.scope(work));
         }
-        if let Some(errors) = errors {
-            work = Box::pin(scope::with_errors(errors, work));
-        }
-        if let Some(app) = app {
-            work = Box::pin(scope::with_context(app, work));
-        }
-        if let Some(routes) = routes {
-            work = Box::pin(scope::with_routes(routes, work));
-        }
-        if let Some(service) = attachments {
-            work = Box::pin(service.scope(work));
+        if let Some(scope) = scope {
+            work = Box::pin(scope.run(work));
         }
         if let Some(clock) = clock {
             work = Box::pin(async move { clock.scope(work).await });
