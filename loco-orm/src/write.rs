@@ -1982,7 +1982,7 @@ where
     };
     // A counter moving in the same statement leads the `SET` list.
     let mut sets: Vec<(&'static str, Node)> = counter.into_iter().collect();
-    let counted = sets.len();
+    let leading = sets.len();
     for c in P::UPDATED_AT.iter().chain(extra).chain(prior.iter()) {
         if !sets.iter().any(|(name, _)| name == c) {
             sets.push((
@@ -1992,7 +1992,7 @@ where
         }
     }
     if crate::facts::facts::<P>().readonly {
-        let stamped = sets.iter().map(|(name, _)| *name).skip(counted).collect();
+        let stamped = sets.iter().map(|(name, _)| *name).skip(leading).collect();
         refuse_touch(
             crate::facts::facts::<P>(),
             stamped,

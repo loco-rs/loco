@@ -403,7 +403,7 @@ where
 }
 
 /// How a row is created through the relation `R` of `owner`.
-pub(crate) fn create_via<R: Relation>(owner: &R::Source, key: &R::Key) -> CreateVia {
+pub fn create_via<R: Relation>(owner: &R::Source, key: &R::Key) -> CreateVia {
     match R::LINKS {
         Some(link) => CreateVia::Join(JoinVia {
             key: key.to_bind(),
@@ -416,7 +416,7 @@ pub(crate) fn create_via<R: Relation>(owner: &R::Source, key: &R::Key) -> Create
 }
 
 impl CreateVia {
-    fn refusal(&self, db: crate::error::Dialect) -> Option<Error> {
+    const fn refusal(&self, db: crate::error::Dialect) -> Option<Error> {
         match self {
             Self::Unsaved { model, association } => {
                 Some(Error::OwnerNotSaved { model, association })
@@ -3758,7 +3758,7 @@ where
     R::Target: Keyed,
 {
     fn new(owner: &R::Source, key: R::Key, moves: Moves, rows: Option<Vec<R::Target>>) -> Self {
-        let owned = related_query::<R>(&key)
+        let query = related_query::<R>(&key)
             .is_owner_only()
             .then(|| owned_query::<R>(owner, &key));
         Self {
@@ -3767,7 +3767,7 @@ where
             counter: cached_count::<R>(owner).filter(|_| moves.seen() == 0),
             moves,
             followed: 0,
-            owned,
+            owned: query,
             built: Vec::new(),
         }
     }
@@ -3809,12 +3809,11 @@ where
     /// count of a `counter_cache`.
     pub fn remove(&mut self, child: &R::Target) {
         let key = child.key();
-        let mut held = true;
-        if let Some(rows) = &mut self.rows {
+        let held = self.rows.as_mut().is_none_or(|rows| {
             let before = rows.len();
             rows.retain(|c| c.key() != key);
-            held = rows.len() < before;
-        }
+            rows.len() < before
+        });
         if held {
             self.follow(-1);
         }
@@ -3835,7 +3834,7 @@ where
             }
         }
         out.extend(rest);
-        self.counter = self.counter.and(i64::try_from(out.len()).ok());
+        self.counter = self.counter.and_then(|_| i64::try_from(out.len()).ok());
         self.rows = Some(out);
     }
 
