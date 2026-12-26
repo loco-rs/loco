@@ -58,11 +58,12 @@ fn the_inflector_of_the_model_macro_has_no_dependencies() {
 }
 
 /// Every package of a generated app with the features it is built with.
-fn features(app: &str, edges: &str) -> BTreeMap<String, BTreeSet<String>> {
+fn features(app: &str, edges: &str, also: &[&str]) -> BTreeMap<String, BTreeSet<String>> {
     let out = Command::new(env!("CARGO"))
         .current_dir(format!("{}/tests/golden/{app}", env!("CARGO_MANIFEST_DIR")))
         .args(["tree", "--locked", "-e", edges, "--prefix", "none"])
         .args(["-f", "{p}|{f}"])
+        .args(also)
         .output()
         .expect("run cargo tree");
     assert!(
@@ -93,8 +94,8 @@ fn features(app: &str, edges: &str) -> BTreeMap<String, BTreeSet<String>> {
 #[test]
 fn cargo_test_builds_the_crates_cargo_build_built() {
     for app in ["rest_api", "saas", "lightweight"] {
-        let build = features(app, "normal,build");
-        let test = features(app, "normal,build,dev");
+        let build = features(app, "normal,build", &[]);
+        let test = features(app, "normal,build,dev", &[]);
         assert!(
             build
                 .keys()
@@ -106,6 +107,26 @@ fn cargo_test_builds_the_crates_cargo_build_built() {
             .filter(|(package, _)| !package.starts_with("loco-rs "))
             .filter(|(package, on)| test.get(*package) != Some(on))
             .map(|(package, on)| format!("{package}: {on:?}, in tests {:?}", test.get(package)))
+            .collect();
+        assert!(changed.is_empty(), "{app}: {changed:#?}");
+    }
+}
+
+/// The same for the build that the first `cargo loco console` starts: it compiles what the
+/// console adds, the crates that hold its code, and nothing else.
+#[test]
+fn the_console_build_shares_the_dependencies() {
+    let console = ["loco-rs ", "loco-core ", "loco-orm ", "loco-orm-macros "];
+    for app in ["rest_api", "saas"] {
+        let build = features(app, "normal,build", &[]);
+        let with = features(app, "normal,build", &["--features", "console"]);
+        assert!(with.keys().any(|package| package.starts_with("rhai ")));
+        let changed: Vec<_> = build
+            .iter()
+            .filter(|(package, _)| !package.starts_with(app))
+            .filter(|(package, _)| !console.iter().any(|name| package.starts_with(name)))
+            .filter(|(package, on)| !with.get(*package).is_some_and(|with| with.is_superset(on)))
+            .map(|(package, on)| format!("{package}: {on:?}, with it {:?}", with.get(package)))
             .collect();
         assert!(changed.is_empty(), "{app}: {changed:#?}");
     }

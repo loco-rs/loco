@@ -1897,10 +1897,12 @@ dependencies = [
  "flate2",
  "futures-core",
  "hmac 0.13.0",
+ "libc",
  "loco-inflector",
  "loco-orm-macros",
  "loco-orm-sqlite-ffi",
  "md-5",
+ "once_cell",
  "pin-project-lite",
  "regex",
  "rust_decimal",
@@ -1909,6 +1911,7 @@ dependencies = [
  "serde_yaml_ng",
  "sha1",
  "sha2 0.11.3",
+ "smallvec",
  "sqlx",
  "tokio",
  "tracing",
@@ -2172,6 +2175,9 @@ name = "once_cell"
 version = "1.21.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
+dependencies = [
+ "portable-atomic",
+]
 
 [[package]]
 name = "once_cell_polyfill"
@@ -2282,6 +2288,12 @@ dependencies = [
  "opaque-debug",
  "universal-hash",
 ]
+
+[[package]]
+name = "portable-atomic"
+version = "1.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "05c8b63e8d9609db387f0324918f81d68fe27748f084ef092fb35954d0539a85"
 
 [[package]]
 name = "potential_utf"

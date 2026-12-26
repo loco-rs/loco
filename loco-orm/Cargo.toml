@@ -54,9 +54,15 @@ futures-core = "0.3"
 chrono-tz = "0.10.4"
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std", "serde"] }
 bigdecimal = { version = "0.4", default-features = false, optional = true }
-rust_decimal = { version = "1.43.0", default-features = false, features = ["std", "serde"] }
+# `maths`, the `alloc` of serde and the three crates below are what `rhai` and the console's prompt
+# turn on. Named here, a build with `console` shares sqlx, its TLS and everything below them with
+# the build without; else the first `cargo loco console` compiles about ten crates again.
+rust_decimal = { version = "1.43.0", default-features = false, features = ["std", "serde", "maths"] }
 uuid = { version = "1.29.3", features = ["serde", "v4", "v5"] }
-serde = { version = "1", features = ["derive"] }
+serde = { version = "1", features = ["derive", "alloc"] }
+libc = { version = "0.2", features = ["extra_traits"] }
+once_cell = { version = "1", features = ["portable-atomic"] }
+smallvec = { version = "1", features = ["serde", "union"] }
 # float_roundtrip: a float in a JSON column reads back as the same float.
 serde_json = { version = "1.0.154", features = ["preserve_order", "float_roundtrip"] }
 # Fixtures are YAML, one file per table (the maintained serde_yaml; in the lock through loco-rs).
