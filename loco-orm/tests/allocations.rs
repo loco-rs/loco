@@ -1,12 +1,14 @@
 //! How many allocations a call makes, on both databases: per statement, and per row. A copy that
 //! comes back shows here as a number, whatever the machine.
 //!
-//! A limit is the count of today, with room on SQLite, whose rows come from a thread of their own,
-//! so a count differs a little from run to run. When a change lowers a count, lower its limit.
+//! A limit is the count of today, with room on SQLite, whose rows come from a thread of their own:
+//! a call allocates twice more each time it waits for that thread, so its count differs a little
+//! from run to run. When a change lowers a count, lower its limit.
 
 #[path = "w4_support/common.rs"]
 mod common;
 
+use std::collections::BTreeMap;
 use std::future::Future;
 use std::sync::OnceLock;
 
@@ -155,6 +157,34 @@ impl Target {
             .unwrap()
     }
 
+    /// The fewest allocations of the calls that waited equally often, by how often they waited:
+    /// on PostgreSQL, where a wait allocates nothing, of all of them.
+    fn count_by_waits<T, F: Future<Output = Result<T>>>(
+        &self,
+        call: impl Fn(Db) -> F,
+    ) -> BTreeMap<u32, u64> {
+        self.count(&call);
+        let mut least = BTreeMap::new();
+        for _ in 0..200 {
+            let mut waits = 0;
+            let count = allocation_counter::measure(|| {
+                self.runtime.block_on(async {
+                    let mut call = std::pin::pin!(call(self.db.clone()));
+                    let done = std::future::poll_fn(|cx| {
+                        let polled = call.as_mut().poll(cx);
+                        waits += u32::from(self.name == "sqlite" && polled.is_pending());
+                        polled
+                    });
+                    drop(done.await.unwrap());
+                });
+            })
+            .count_total;
+            let fewest = least.entry(waits).or_insert(count);
+            *fewest = count.min(*fewest);
+        }
+        least
+    }
+
     /// Allocations for each row more, in hundredths.
     fn per_row<T, F: Future<Output = Result<T>>>(&self, call: impl Fn(Db, i64) -> F) -> u64 {
         let few = self.count(|db| call(db, 100));
@@ -296,7 +326,14 @@ fn a_subscriber_that_needs_no_details_copies_nothing() {
                 .on(&db)
                 .await
         };
-        let before = [t.count(find), t.count(some), t.count(insert)];
+        let counts = || {
+            [
+                t.count_by_waits(find),
+                t.count_by_waits(some),
+                t.count_by_waits(insert),
+            ]
+        };
+        let before = counts();
         let seen = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
         let count = seen.clone();
         t.db.on_statement_when(
@@ -305,14 +342,14 @@ fn a_subscriber_that_needs_no_details_copies_nothing() {
                 count.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             },
         );
-        let after = [t.count(find), t.count(some), t.count(insert)];
+        let after = counts();
         assert!(seen.load(std::sync::atomic::Ordering::Relaxed) >= 30);
-        for (what, before, after) in [
-            ("find", before[0], after[0]),
-            ("list of 50 ids", before[1], after[1]),
-            ("insert", before[2], after[2]),
-        ] {
-            let more = after.saturating_sub(before);
+        for (i, what) in ["find", "list of 50 ids", "insert"].iter().enumerate() {
+            let more = before[i]
+                .iter()
+                .filter_map(|(waits, before)| Some(after[i].get(waits)?.saturating_sub(*before)))
+                .max()
+                .expect("calls that waited equally often");
             t.at_most(&format!("{what}, counted"), more, 1, 1);
         }
     }
