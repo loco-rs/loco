@@ -337,9 +337,6 @@ async fn calculations__test_should_calculate_grouped_by_function_with_table_alia
 #[tokio::test]
 async fn calculations__test_distinct_count_with_group_by_and_order_and_limit() {
     // A grouped `count` does not read `distinct`: PostgreSQL refuses the order by a distinct count.
-    if known_gap(OracleDialect::Postgres, "grouped-distinct-count") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `order("1 DESC")` is the first selected column, the distinct count of the keys.

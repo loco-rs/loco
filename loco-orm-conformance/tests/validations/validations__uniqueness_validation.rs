@@ -537,11 +537,6 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_on_empty_r
 #[tokio::test]
 async fn validations__uniqueness_validation__test_validate_uniqueness_with_after_create_performing_save(
 ) {
-    if known_gap(OracleDialect::Sqlite, "after-create-record-in-hand")
-        || known_gap(OracleDialect::Postgres, "after-create-record-in-hand")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // The `after_create` saves again, naming the author after the title.

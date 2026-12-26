@@ -1096,9 +1096,6 @@ async fn adapters__postgresql__range__test_infinity_values() {
     if rails_skipped() {
         return;
     }
-    if known_gap(OracleDialect::Postgres, "float-range-infinity-bound") {
-        return;
-    }
     let m = setup().await;
     // `1..Float::INFINITY` on an integer range is the endless range (an integer has no infinity);
     // `-Float::INFINITY..0` is beginless.

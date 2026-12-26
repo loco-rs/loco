@@ -29,4 +29,3 @@ mod associations__has_and_belongs_to_many_associations;
 #[path = "../associations/common.rs"]
 mod common;
 mod habtm_xn;
-mod xf_habtm;

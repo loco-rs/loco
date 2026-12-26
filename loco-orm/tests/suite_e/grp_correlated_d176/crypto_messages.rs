@@ -245,3 +245,30 @@ fn serializer_refuses_more_than_one_nested_message() {
     let deep = r#"{"p":"YQ==","h":{"a":{"p":"YQ==","h":{"b":{"p":"YQ=="}}}}}"#;
     assert_eq!(kind(JsonSerializer::load(deep)), ErrorKind::Decryption);
 }
+
+/// `example_of_valid_values` of Rails' `properties_test.rb`; another type does not compile (`tests/ui/encryption__properties__*`).
+#[test]
+fn a_header_holds_every_kind_of_value_rails_allows() {
+    let mut nested = Message::new(None);
+    nested.add_header("inner", "x").unwrap();
+    let values = [
+        Header::from("a string"),
+        Header::from(123),
+        Header::from(123.5),
+        Header::from(true),
+        Header::from(false),
+        Header::Null,
+        Header::Message(Box::new(nested)),
+    ];
+    let mut message = Message::new(Some(b"p".to_vec()));
+    for (at, value) in values.iter().enumerate() {
+        message
+            .add_header(&format!("some_value_{at}"), value.clone())
+            .unwrap();
+    }
+    let text = JsonSerializer::dump(&message);
+    assert_eq!(
+        JsonSerializer::load(&text).unwrap().headers,
+        message.headers
+    );
+}
