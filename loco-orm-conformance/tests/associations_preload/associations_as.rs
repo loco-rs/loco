@@ -4,7 +4,7 @@
 use crate::common::gap;
 use loco_orm_conformance::ar::as_::{Author, PublishedAuthor, PublishedBook};
 use loco_orm_conformance::ar::assoc::a6::MComment;
-use loco_orm_conformance::oracle::check_unordered;
+use loco_orm_conformance::oracle::{check_held, check_unordered, unchecked};
 use loco_orm_conformance::prelude::*;
 
 /// `PreloaderTest`'s fixtures (`associations_test.rb:827`) that the ported rows read.
@@ -30,9 +30,8 @@ async fn associations__test_preload_through() {
         .await
         .unwrap();
     // `Preloader.new(records: comments, associations: [:author, :post]).call`: the `author`
-    // through and the `post` read are two statements; the `assert_no_queries` accessors that
-    // follow are loaded reads, sync by type (D178).
-    let (_, sql) = capture(async {
+    // through and the `post` read are two statements.
+    let (comments, sql) = capture(async {
         MComment::query()
             .includes(MComment::author)
             .includes(MComment::ordinary_post)
@@ -43,6 +42,13 @@ async fn associations__test_preload_through() {
     })
     .await;
     check("L1092", &sql.statements.len());
+    let ((), sql) = capture(async {
+        for comment in &comments {
+            comment.author();
+        }
+    })
+    .await;
+    check("L1097", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -103,7 +109,7 @@ async fn associations__test_preload_group_with_klass() {
 #[tokio::test]
 async fn associations__test_preload_can_group_multi_level_ping_pong_through() {
     use loco_orm_conformance::ar::assoc::xd::{
-        XdAuthor, XdAuthorFavorite, XdAuthorI, XdPost, XdPostI,
+        XdAuthor, XdAuthorFavorite, XdAuthorI, XdPost, XdPostI, XdTag,
     };
     let cx = Cx::new(&[
         "posts",
@@ -135,7 +141,7 @@ async fn associations__test_preload_can_group_multi_level_ping_pong_through() {
         .await
         .unwrap();
     // `{ similar_posts: :comments, favorite_authors: { similar_posts: :comments } }`
-    let (_, sql) = Box::pin(capture(async {
+    let (loaded, sql) = Box::pin(capture(async {
         Preloader::on(vec![mary.clone()])
             .includes(XdAuthor::similar_posts.includes(XdPost::comments))
             .includes(
@@ -149,7 +155,28 @@ async fn associations__test_preload_can_group_multi_level_ping_pong_through() {
     }))
     .await;
     check("L1187", &sql.statements.len());
-    // `assert_no_queries { mary.similar_posts ... }` reads loaded accessors: no value of ours (D178).
+    let (read, sql) = capture(async {
+        let mary = &loaded[0];
+        let own = mary.similar_posts().iter().map(|p| p.comments().len());
+        let theirs = mary
+            .favorite_authors()
+            .iter()
+            .flat_map(|a| a.similar_posts().iter().map(|p| p.comments().len()));
+        (own.count(), theirs.count())
+    })
+    .await;
+    check("L1192/0:assert", &(read.0 > 0 && read.1 > 0));
+    check("L1192", &sql.statements.len());
+    unchecked(
+        "L1201",
+        &["assert"],
+        "`RelationInfo::scoped` tells of a scope that filters or orders; this one only includes, and its statement is in the count",
+    );
+    check_held(
+        "L1202",
+        &["refute"],
+        !loco_orm::RelationInfo::describe(XdTag::taggings).scoped,
+    );
     // `with_automatic_scope_inversing(tag_reflection, taggings_reflection)`: the models that
     // declare `Tagging.tag`'s inverse, so the scope's `includes(:tagging)` is already held.
     let mary = XdAuthorI::query()
@@ -196,7 +223,7 @@ async fn associations__test_preload_does_not_group_same_class_different_scope() 
         .await
         .unwrap();
     // The scopes differ in the generated SQL (`name LIKE '%a%'` on one side): two statements.
-    let (_, sql) = capture(async {
+    let ((posts, postesques), sql) = capture(async {
         Preloader::on(vec![post.clone()])
             .includes(XdPost::author_with_the_letter_a)
             .also(
@@ -210,10 +237,16 @@ async fn associations__test_preload_does_not_group_same_class_different_scope() 
     })
     .await;
     check("L1222", &sql.statements.len());
-    // `assert_no_queries { post.author_with_the_letter_a; postesque.author_with_the_letter_a }`
-    // reads loaded accessors: no value of ours (D178).
-    // The generated SQL is identical, but one scope has preload values: three statements.
     let (_, sql) = capture(async {
+        (
+            posts[0].author_with_the_letter_a().map(|a| a.id),
+            postesques[0].author_with_the_letter_a().map(|a| a.id),
+        )
+    })
+    .await;
+    check("L1227", &sql.statements.len());
+    // The generated SQL is identical, but one scope has preload values: three statements.
+    let ((posts, postesques), sql) = capture(async {
         Preloader::on(vec![post])
             .includes(XdPost::author_with_address)
             .also(Preloader::on(vec![postesque]).includes(XdPostesque::author_with_address))
@@ -224,6 +257,14 @@ async fn associations__test_preload_does_not_group_same_class_different_scope() 
     })
     .await;
     check("L1236", &sql.statements.len());
+    let (_, sql) = capture(async {
+        (
+            posts[0].author_with_address().map(|a| a.id),
+            postesques[0].author_with_address().map(|a| a.id),
+        )
+    })
+    .await;
+    check("L1241", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -234,13 +275,23 @@ async fn associations__test_preload_has_many_association_with_composite_foreign_
     // `Preloader.new(records: [great_post_blog_one, great_post_blog_two], associations: [:comments])`
     let posts = CkBlogPost::query()
         .filter_keys([(969_142_904, 357_271_355), (308_674_288, 1_055_755_181)])
-        .includes(CkBlogPost::comments)
         .order(CkBlogPost::id)
         .all()
         .on(&tx)
         .await
         .unwrap();
+    let posts = Preloader::on(posts)
+        .includes(CkBlogPost::comments)
+        .run()
+        .on(&tx)
+        .await
+        .unwrap();
     let first = posts.iter().find(|p| p.id == 357_271_355).unwrap();
+    unchecked(
+        "L1489",
+        &["assert_predicate"],
+        "the accessor exists only on a row loaded with the relation",
+    );
     check_unordered("L1490", &first.comments().to_vec());
 }
 
@@ -252,9 +303,14 @@ async fn associations__test_preload_belongs_to_association_with_composite_foreig
     // `Preloader.new(records: [great_comment_blog_post_one, great_comment_blog_post_two], associations: :blog_post)`
     let comments = CkComment::query()
         .filter(CkComment::id.in_list([Id::new(798_232_039), Id::new(70_386_037)]))
-        .includes(CkComment::blog_post)
         .order(CkComment::id)
         .all()
+        .on(&tx)
+        .await
+        .unwrap();
+    let comments = Preloader::on(comments)
+        .includes(CkComment::blog_post)
+        .run()
         .on(&tx)
         .await
         .unwrap();
@@ -262,6 +318,11 @@ async fn associations__test_preload_belongs_to_association_with_composite_foreig
         .iter()
         .find(|c| c.id == Id::new(798_232_039))
         .unwrap();
+    unchecked(
+        "L1499",
+        &["assert_predicate"],
+        "the accessor exists only on a row loaded with the relation",
+    );
     check("L1500", &comment.blog_post());
 }
 
@@ -280,12 +341,22 @@ async fn associations__test_preload_has_many_through_association_with_composite_
     // `short_read_blog_one` and `breaking_news_blog_2`
     let tags = CkTag::query()
         .filter_keys([(969_142_904, 903_601_338), (308_674_288, 684_946_826)])
-        .includes(CkTag::blog_posts)
         .order(CkTag::id)
         .all()
         .on(&tx)
         .await
         .unwrap();
+    let tags = Preloader::on(tags)
+        .includes(CkTag::blog_posts)
+        .run()
+        .on(&tx)
+        .await
+        .unwrap();
+    unchecked(
+        "L1519",
+        &["assert"],
+        "the accessor exists only on a row loaded with the relation",
+    );
     let tag = tags.iter().find(|t| t.id == 903_601_338).unwrap();
     let expected = CkBlogPostTag::query()
         .filter(CkBlogPostTag::blog_id.eq(tag.blog_id))
@@ -342,7 +413,7 @@ async fn associations__test_preloads_has_many_on_model_with_a_composite_primary_
     check_match(
         "L1549",
         sql.statements.last().unwrap(),
-        r#"SELECT.*WHERE.* "cpk_order_agreements"\."order_id" (= |IN \()(\?|\d+|\$\d)\)?$"#,
+        r#"SELECT.*WHERE.* "cpk_order_agreements"\."order_id" = (\?|(\d+)|\$\d)$"#,
     );
     let loaded = loaded.unwrap();
     let mut sorted = loaded[0].order_agreements().to_vec();
@@ -380,7 +451,7 @@ async fn associations__test_preloads_belongs_to_a_composite_primary_key_model_th
     check_match(
         "L1569",
         sql.statements.last().unwrap(),
-        r#"SELECT.*WHERE.* "cpk_orders"\."id" (= |IN \()(\?|\d+|\$\d)\)?$"#,
+        r#"SELECT.*WHERE.* "cpk_orders"\."id" = (\?|(\d+)|\$\d)$"#,
     );
     let loaded = loaded.unwrap();
     check("L1570", &loaded[0].order());

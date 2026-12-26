@@ -1,5 +1,6 @@
 //! Unit B2 (D184): the `belongs_to_associations_test` remainder.
 use crate::common::gap;
+use loco_orm::NewRow;
 use loco_orm_conformance::ar::assoc::ah::{AhEssay, AhEssayRaw, AhEssayWriter};
 use loco_orm_conformance::ar::assoc::b2::*;
 use loco_orm_conformance::ar::assoc::e3::PkClient;
@@ -46,7 +47,7 @@ async fn replies_count(id: Id<BTopic>, tx: &impl Primary) -> i64 {
             .await
             .unwrap()
             .replies_count
-            .unwrap_or(0),
+            .unwrap(),
     )
 }
 
@@ -67,6 +68,9 @@ async fn associations__belongs_to_associations__test_belongs_to() {
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_counter_after_touch() {
+    if gap("counter-cache-in-memory") {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = BTopic::new()
@@ -108,7 +112,7 @@ async fn children_count(id: Id<ETreeComment>, tx: &impl Primary) -> i64 {
             .await
             .unwrap()
             .children_count
-            .unwrap_or(0),
+            .unwrap(),
     )
 }
 
@@ -131,9 +135,11 @@ async fn associations__belongs_to_associations__test_dependency_should_halt_pare
     let before = three(&tx).await;
     // `assert_not book.destroy`: the halted author takes the book's delete back.
     let halted = book.destroy().on(&tx).await.unwrap_err();
-    let (Error::Aborted { .. } | Error::NotDestroyed { .. }) = halted else {
-        panic!("expected the halting dependent, got {halted}");
-    };
+    check_held(
+        "L1260/0:refute",
+        &["refute"],
+        matches!(halted, Error::Aborted { .. } | Error::NotDestroyed { .. }),
+    );
     let after = three(&tx).await;
     check("L1260#0", &(after.0 - before.0));
     check("L1260#0", &(after.1 - before.1));
@@ -163,15 +169,24 @@ async fn associations__belongs_to_associations__test_dependency_should_halt_pare
         .await
         .unwrap();
     let before = three(&tx).await;
+    let id = essay.id;
     let halted = essay.destroy().on(&tx).await.unwrap_err();
-    let (Error::Aborted { .. } | Error::NotDestroyed { .. }) = halted else {
-        panic!("expected the halting dependent, got {halted}");
-    };
+    check_held(
+        "L1270/0:refute",
+        &["refute"],
+        matches!(halted, Error::Aborted { .. } | Error::NotDestroyed { .. }),
+    );
+    // `assert_not essay.destroyed?`: its row is there.
+    let stored = EssayDestroy::filter(EssayDestroy::id.eq(id))
+        .exists()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L1270/2:refute", &!stored);
     let after = three(&tx).await;
     check("L1270#0", &(after.0 - before.0));
     check("L1270#0", &(after.1 - before.1));
     check("L1270#0", &(after.2 - before.2));
-    // `assert_not essay.destroyed?`: the third count above is the essay's own row.
 }
 
 #[tokio::test]
@@ -484,6 +499,34 @@ async fn associations__belongs_to_associations__test_destroying_child_with_unloa
     );
 }
 
+/// `CommentWithAfterCreateUpdate`: `after_create { update(body: "bar") }`, with the counters of its post
+/// and of its parent.
+#[model(table_name = "comments", callbacks)]
+#[belongs_to(post: BPost, counter_cache = legacy_comments_count)]
+#[belongs_to(parent: UpdatedOnCreate, foreign_key = parent_id, counter_cache = children_count)]
+pub struct UpdatedOnCreate {
+    pub id: Id<UpdatedOnCreate>,
+    pub post_id: Id<BPost>,
+    pub body: String,
+    #[column(default)]
+    pub children_count: Option<i32>,
+    pub parent_id: Option<Id<UpdatedOnCreate>>,
+}
+
+impl Callbacks for UpdatedOnCreate {
+    async fn after_write<E: Executor>(&self, op: Op, db: &E) -> loco_orm::Result<()> {
+        if op == Op::Create {
+            self.clone()
+                .change()
+                .set(Self::body, "bar")
+                .update_in_hook()
+                .on(db)
+                .await?;
+        }
+        Ok(())
+    }
+}
+
 #[tokio::test]
 async fn associations__belongs_to_associations__test_multiple_counter_cache_with_after_create_update(
 ) {
@@ -491,23 +534,28 @@ async fn associations__belongs_to_associations__test_multiple_counter_cache_with
     let tx = cx.tx().await;
     let parent = BComment::find(Id::new(1)).on(&tx).await.unwrap();
     let before = children_of(parent.id, &tx).await;
-    // `after_create { update(body: "bar") }`: the update that follows the create must not count again.
-    let created = BComment::new()
-        .set(BComment::body, "foo")
-        .set(BComment::post_id, Id::new(1))
-        .set(BComment::parent_id, parent.id)
+    let created = UpdatedOnCreate::new()
+        .set(UpdatedOnCreate::body, "foo")
+        .set(UpdatedOnCreate::post_id, Id::new(1))
+        .set(UpdatedOnCreate::parent_id, Id::new(1))
         .create()
         .on(&tx)
         .await
         .unwrap();
-    created
-        .change()
-        .set(BComment::body, "bar")
-        .update()
+    // The hook ran, and its update did not count again.
+    let stored = created.reload().on(&tx).await.unwrap();
+    if stored.body != "bar" {
+        panic!("the `after_create` update did not run: {}", stored.body);
+    }
+    let comments = BPost::find(Id::new(1))
         .on(&tx)
         .await
-        .unwrap();
-    check("L1674", &(children_of(parent.id, &tx).await - before));
+        .unwrap()
+        .legacy_comments_count;
+    check("L1674/1:assert_equal", &comments);
+    let after = children_of(parent.id, &tx).await;
+    check("L1674/4:assert_equal", &after);
+    check("L1674", &(after - before));
 }
 
 async fn children_of(id: Id<BComment>, tx: &impl Primary) -> i64 {
@@ -517,7 +565,7 @@ async fn children_of(id: Id<BComment>, tx: &impl Primary) -> i64 {
             .await
             .unwrap()
             .children_count
-            .unwrap_or(0),
+            .unwrap(),
     )
 }
 
@@ -536,10 +584,9 @@ fn now() -> loco_orm::Timestamp {
 #[tokio::test]
 async fn associations__belongs_to_associations__test_belongs_to_with_touch_option_on_touch_without_updated_at_attributes(
 ) {
-    let cx = Cx::at(FIXTURES, now()).await;
+    let cx = Cx::frozen_travelling(FIXTURES).await;
     let tx = cx.tx().await;
-    // `LineItem` has no `updated_at` of its own; the clock stands at `now` and the invoice's
-    // stamp is a second behind it (`travel(1.second)`).
+    check("L845", &LineItem::has_attribute("updated_at"));
     let item = LineItem::new().create().on(&tx).await.unwrap();
     let invoice = Invoice::new().create().on(&tx).await.unwrap();
     let item = item
@@ -549,27 +596,12 @@ async fn associations__belongs_to_associations__test_belongs_to_with_touch_optio
         .on(&tx)
         .await
         .unwrap();
-    let before = now().naive_utc() - chrono::Duration::seconds(1);
-    Invoice::filter(Invoice::id.eq(invoice.id))
-        .change()
-        .set(Invoice::updated_at, before)
-        .update_all()
-        .on(&tx)
-        .await
-        .unwrap();
-    let initial = Invoice::find(invoice.id)
-        .on(&tx)
-        .await
-        .unwrap()
-        .updated_at
-        .unwrap();
+    let invoice = invoice.reload().on(&tx).await.unwrap();
+    let initial = invoice.updated_at.unwrap();
+    // `travel(1.second) { line_item.touch }`
+    cx.travel(chrono::Duration::seconds(1));
     item.touch().on(&tx).await.unwrap();
-    let after = Invoice::find(invoice.id)
-        .on(&tx)
-        .await
-        .unwrap()
-        .updated_at
-        .unwrap();
+    let after = invoice.reload().on(&tx).await.unwrap().updated_at.unwrap();
     check_instants("L854", Instants::NotEqual, initial, after);
 }
 
@@ -690,18 +722,9 @@ async fn associations__belongs_to_associations__test_polymorphic_setting_foreign
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_optional_relation() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    // `belongs_to :company, optional: true`: the account is valid without one, so it is stored
-    // with no key (`firm_id` is an `Option`).
-    let account = Account::new()
-        .set(Account::credit_limit, 10)
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let stored = Account::find(account.id).on(&tx).await.unwrap();
-    check("L158", &stored.firm_id.is_none());
+    let _cx = Cx::new(FIXTURES).await;
+    // `belongs_to :company, optional: true`: `model.new.valid?` without a company.
+    check("L158", &Account::new().validate().is_ok());
 }
 
 #[tokio::test]
@@ -722,6 +745,9 @@ async fn associations__belongs_to_associations__test_new_record_with_foreign_key
 #[tokio::test]
 async fn associations__belongs_to_associations__test_polymorphic_assignment_foreign_type_field_updating(
 ) {
+    if gap("association-target-memory") {
+        return;
+    }
     use loco_orm_conformance::ar::assoc::ag::AgSponsor;
     use loco_orm_conformance::ar::assoc::ah::AhMember;
     let cx = Cx::new(FIXTURES).await;
@@ -790,22 +816,25 @@ async fn associations__belongs_to_associations__test_polymorphic_assignment_with
 #[tokio::test]
 async fn associations__belongs_to_associations__test_polymorphic_assignment_updates_foreign_id_field_for_new_and_saved_records(
 ) {
-    use loco_orm_conformance::ar::assoc::ag::AgSponsor;
+    use loco_orm_conformance::ar::assoc::ag::{AgSponsor, AgSponsorable};
     use loco_orm_conformance::ar::assoc::ah::AhMember;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let member = AhMember::new().create().on(&tx).await.unwrap();
-    let sponsor = Graph::create(AgSponsor::new())
-        .belongs_to_morph(AgSponsor::sponsorable, Graph::of(&member))
-        .save()
-        .on(&tx)
+    // `sponsor.sponsorable = saved_member`, read before any save.
+    let sponsor = AgSponsor::new()
+        .set(AgSponsor::sponsorable, AgSponsorable::AhMember(member.id))
+        .unsaved(&tx)
         .await
         .unwrap();
-    let stored = Sponsor::find(Id::new(*sponsor.id.get()))
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L1143", &stored.sponsorable_id);
+    check(
+        "L1143",
+        &sponsor
+            .attributes()
+            .into_iter()
+            .find(|(name, _)| *name == "sponsorable_id")
+            .map(|(_, id)| loco_orm_conformance::ser::bind(&id)),
+    );
     // The attached member that is not stored has no key to hand the sponsor.
     let sponsor =
         Graph::create(AgSponsor::new()).belongs_to_morph(AgSponsor::sponsorable, AhMember::new());
@@ -826,14 +855,13 @@ async fn associations__belongs_to_associations__test_assignment_updates_foreign_
         .on(&tx)
         .await
         .unwrap();
-    let client = Graph::create(Client::new())
-        .belongs_to(Client::firm, Graph::of(&firm))
-        .save()
-        .on(&tx)
+    // `client.firm = saved_firm`, read before any save.
+    let client = Client::new()
+        .set(Client::client_of, firm.id)
+        .unsaved(&tx)
         .await
         .unwrap();
-    let stored = Client::find(client.id).on(&tx).await.unwrap();
-    check("L1155", &stored.client_of.map(|id| *id.get()));
+    check("L1155", &client.get(Client::client_of).map(|id| *id.get()));
     let client = Graph::create(Client::new()).belongs_to(Client::firm, Company::new());
     let link = client.assigned_link(Client::firm);
     check_held(

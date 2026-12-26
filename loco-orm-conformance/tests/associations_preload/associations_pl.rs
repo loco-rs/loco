@@ -269,7 +269,7 @@ async fn associations__join_model__test_delete_polymorphic_has_many_with_nullify
     stored
         .change()
         .set(Tagging::taggable_type, "PostWithHasManyNullify".to_string())
-        .update()
+        .update_columns()
         .on(&tx)
         .await
         .unwrap();
@@ -307,7 +307,7 @@ async fn associations__join_model__test_delete_polymorphic_has_one_with_nullify(
     stored
         .change()
         .set(Tagging::taggable_type, "PostWithHasOneNullify".to_string())
-        .update()
+        .update_columns()
         .on(&tx)
         .await
         .unwrap();
@@ -363,10 +363,10 @@ async fn associations__eager__test_finding_with_includes_on_null_belongs_to_poly
     .await;
     check("L358", &sql.statements.len());
     check("L358/1:assert_equal", &sql.statements.len());
-    check(
-        "L359/0:assert_nil",
-        &found.sponsorable().map(|record| format!("{record:?}")),
-    );
+    let (sponsorable, sql) =
+        capture(async { found.sponsorable().map(|record| format!("{record:?}")) }).await;
+    check("L359/0:assert_nil", &sponsorable);
+    check("L359/3:assert_equal", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -397,10 +397,10 @@ async fn associations__eager__test_finding_with_includes_on_empty_polymorphic_ty
     .await;
     check("L367", &sql.statements.len());
     check("L367/2:assert_equal", &sql.statements.len());
-    check(
-        "L370/0:assert_nil",
-        &found.sponsorable().map(|record| format!("{record:?}")),
-    );
+    let (sponsorable, sql) =
+        capture(async { found.sponsorable().map(|record| format!("{record:?}")) }).await;
+    check("L370/0:assert_nil", &sponsorable);
+    check("L370/3:assert_equal", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -513,17 +513,14 @@ async fn associations__has_many_associations__test_depends_and_nullify_on_polymo
         .on(&tx)
         .await
         .unwrap();
-    let plain = PlCommentPlain::find(comment.id.into_inner())
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L1974", &plain.author_id);
-    check("L1975", &plain.author_type);
+    let attribute = |comment: &PlComment, name: &str| {
+        loco_orm_conformance::ser::record(comment)["attributes"][name].clone()
+    };
+    check("L1974#0", &attribute(&comment, "author_id"));
+    check("L1974#0", &author.id);
+    check("L1975", &attribute(&comment, "author_type"));
     author.destroy().on(&tx).await.unwrap();
-    let plain = PlCommentPlain::find(comment.id.into_inner())
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L1980", &plain.author_id);
-    check("L1981", &plain.author_type);
+    let comment = comment.reload().on(&tx).await.unwrap();
+    check("L1980", &attribute(&comment, "author_id"));
+    check("L1981", &attribute(&comment, "author_type"));
 }

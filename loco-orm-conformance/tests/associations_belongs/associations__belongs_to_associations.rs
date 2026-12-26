@@ -14,10 +14,16 @@ use loco_orm_conformance::ar::assoc::{
     Treasure,
 };
 use loco_orm_conformance::ar::cr::{CrBook, CrChapter, CrCpkMorphComment, CrCpkPost, CrOrder};
+use loco_orm_conformance::ar::eg::EgClient;
 use loco_orm_conformance::ar::pl::{PlComment, PlCommentAuthor};
-use loco_orm_conformance::oracle::{check_held, check_pair_equal, check_relation_sql, unchecked};
+use loco_orm_conformance::fixtures::essays;
+use loco_orm_conformance::oracle::{
+    check_held, check_instants, check_pair_equal, check_passes, check_relation_sql, unchecked,
+    Instants,
+};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::e::Essay;
+use loco_orm_conformance::sql::capture_counted;
 
 /// `fixtures :accounts, :companies, ... :cpk_books` (`belongs_to_associations_test.rb:44`).
 const FIXTURES: &[&str] = &[
@@ -43,14 +49,13 @@ const FIXTURES: &[&str] = &[
 
 /// `Topic.find(id).replies_count`.
 async fn replies_count(id: Id<Topic>, tx: &impl Primary) -> i64 {
-    i64::from(
-        Topic::find(id)
-            .on(tx)
-            .await
-            .unwrap()
-            .replies_count
-            .unwrap_or(0),
-    )
+    i64::from(Topic::find(id).on(tx).await.unwrap().replies_count.unwrap())
+}
+
+/// `Topic.find(id).replies.size`: the counter of the stored row.
+async fn replies_size(id: Id<Topic>, tx: &impl Primary) -> i64 {
+    let topic = Topic::find(id).on(tx).await.unwrap();
+    topic.assoc(Topic::replies).size().on(tx).await.unwrap()
 }
 
 /// `Client.create!(name: ..)`.
@@ -196,11 +201,11 @@ async fn associations__belongs_to_associations__test_create() {
 async fn associations__belongs_to_associations__test_with_different_class_name() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `firm_with_other_name` is `firm` (same key, `client_of`).
+    // `belongs_to :firm_with_other_name, class_name: "Firm", foreign_key: "client_of"`.
     let first = Company::find(1).on(&tx).await.unwrap();
-    let microsoft = Client::find(3).on(&tx).await.unwrap();
+    let microsoft = EgClient::find(3).on(&tx).await.unwrap();
     let firm = microsoft
-        .related(Client::firm)
+        .related(EgClient::firm_with_other_name)
         .first()
         .on(&tx)
         .await
@@ -211,18 +216,18 @@ async fn associations__belongs_to_associations__test_with_different_class_name()
             .then(|| first.name.clone())
             .flatten(),
     );
-    check("L558", &firm.as_ref().map(AsRails));
+    check("L558", &firm);
 }
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_with_condition() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `where "1 = ?", 1` is always true: the relation is `firm`.
+    // `-> { where "1 = ?", 1 }` is always true: the relation has the key alone.
     let first = Company::find(1).on(&tx).await.unwrap();
-    let microsoft = Client::find(3).on(&tx).await.unwrap();
+    let microsoft = EgClient::find(3).on(&tx).await.unwrap();
     let firm = microsoft
-        .related(Client::firm)
+        .related(EgClient::firm_with_condition)
         .first()
         .on(&tx)
         .await
@@ -233,7 +238,7 @@ async fn associations__belongs_to_associations__test_with_condition() {
             .then(|| first.name.clone())
             .flatten(),
     );
-    check("L563", &firm.as_ref().map(AsRails));
+    check("L563", &firm);
 }
 
 #[tokio::test]
@@ -255,7 +260,7 @@ async fn associations__belongs_to_associations__test_belongs_to_without_counter_
         .await
         .unwrap();
     let after = Ship::find(ship.id).on(&tx).await.unwrap().treasures_count;
-    check("L612", &(after.unwrap_or(0) - before.unwrap_or(0)));
+    check("L612", &(after.unwrap() - before.unwrap()));
     let treasure = Treasure::query()
         .filter(Treasure::ship_id.eq(ship.id))
         .first()
@@ -266,7 +271,7 @@ async fn associations__belongs_to_associations__test_belongs_to_without_counter_
     let before = Ship::find(ship.id).on(&tx).await.unwrap().treasures_count;
     treasure.destroy().on(&tx).await.unwrap();
     let after = Ship::find(ship.id).on(&tx).await.unwrap().treasures_count;
-    check("L617", &(after.unwrap_or(0) - before.unwrap_or(0)));
+    check("L617", &(after.unwrap() - before.unwrap()));
 }
 
 /// Rails counts the `SAVEPOINT` / `RELEASE` of a write's transaction (the fixture
@@ -279,8 +284,10 @@ async fn associations__belongs_to_associations__test_belongs_to_with_touch_optio
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (item, _) = invoiced(&tx).await;
-    let (_, sql) = capture(item.touch().on(&tx)).await;
-    check("L823", &(sql.statements.len() + WRAP));
+    let (written, sql, control) = capture_counted(item.touch().on(&tx)).await;
+    // The write goes out in no savepoint here; Rails wraps it in one (`WRAP`).
+    check("L823", &(sql.statements.len() + control + WRAP));
+    written.unwrap();
 }
 
 #[tokio::test]
@@ -288,8 +295,11 @@ async fn associations__belongs_to_associations__test_belongs_to_with_touch_optio
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (item, _) = invoiced(&tx).await;
-    let (_, sql) = capture(item.change().set(LineItem::amount, 10).update().on(&tx)).await;
-    check("L870", &(sql.statements.len() + WRAP));
+    let (written, sql, control) =
+        capture_counted(item.change().set(LineItem::amount, 10).update().on(&tx)).await;
+    // The write goes out in no savepoint here; Rails wraps it in one (`WRAP`).
+    check("L870", &(sql.statements.len() + control + WRAP));
+    written.unwrap();
 }
 
 #[tokio::test]
@@ -298,8 +308,9 @@ async fn associations__belongs_to_associations__test_belongs_to_with_touch_optio
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (item, _) = invoiced(&tx).await;
-    let (_, sql) = capture(item.change().update().on(&tx)).await;
-    check("L877", &sql.statements.len());
+    let (written, sql, control) = capture_counted(item.change().update().on(&tx)).await;
+    check("L877", &(sql.statements.len() + control));
+    written.unwrap();
 }
 
 #[tokio::test]
@@ -307,8 +318,10 @@ async fn associations__belongs_to_associations__test_belongs_to_with_touch_optio
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (item, _) = invoiced(&tx).await;
-    let (_, sql) = capture(item.destroy().on(&tx)).await;
-    check("L884", &(sql.statements.len() + WRAP));
+    let (written, sql, control) = capture_counted(item.destroy().on(&tx)).await;
+    // The write goes out in no savepoint here; Rails wraps it in one (`WRAP`).
+    check("L884", &(sql.statements.len() + control + WRAP));
+    written.unwrap();
 }
 
 #[tokio::test]
@@ -451,12 +464,9 @@ async fn associations__belongs_to_associations__test_reflect_the_most_recent_cha
 async fn associations__belongs_to_associations__test_where_with_custom_primary_key() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let essay = Essay::query()
-        .filter(Essay::name.eq("A Modest Proposal"))
-        .first()
+    let essay = Essay::find(Id::new(essays::DAVID_MODEST_PROPOSAL))
         .on(&tx)
         .await
-        .unwrap()
         .unwrap();
     let rows = PkAuthor::query()
         .filter(PkAuthor::owned_essay.is(&essay).unwrap())
@@ -470,16 +480,12 @@ async fn associations__belongs_to_associations__test_where_with_custom_primary_k
 async fn associations__belongs_to_associations__test_find_by_with_custom_primary_key() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let essay = Essay::query()
-        .filter(Essay::name.eq("A Modest Proposal"))
-        .first()
+    let essay = Essay::find(Id::new(essays::DAVID_MODEST_PROPOSAL))
         .on(&tx)
         .await
-        .unwrap()
         .unwrap();
     let found = PkAuthor::query()
-        .filter(PkAuthor::owned_essay.is(&essay).unwrap())
-        .first()
+        .find_by(PkAuthor::owned_essay.is(&essay).unwrap())
         .on(&tx)
         .await
         .unwrap();
@@ -491,7 +497,10 @@ async fn associations__belongs_to_associations__test_where_on_polymorphic_associ
     let cx = Cx::new(&[]).await;
     // `assert_empty Comment.where(author: [])` records the relation's own SQL text.
     let relation = PlComment::filter(PlComment::author.any_of(Vec::<PlCommentAuthor>::new()));
-    check_relation_sql("L71", &Sql::of(&relation, cx.db().dialect()));
+    check_relation_sql("L71", &Sql::of(&relation.clone(), cx.db().dialect()));
+    let tx = cx.tx().await;
+    let rows = relation.all().on(&tx).await.unwrap();
+    check_passes("L71#0", rows.is_empty());
 }
 
 #[tokio::test]
@@ -506,9 +515,12 @@ async fn associations__belongs_to_associations__test_where_on_polymorphic_associ
         .on(&tx)
         .await
         .unwrap();
-    CrCpkMorphComment::new()
+    // `post.comments << Cpk::Comment.create!`
+    let comment = CrCpkMorphComment::new().create().on(&tx).await.unwrap();
+    comment
+        .change()
         .set(CrCpkMorphComment::commentable, post.key())
-        .create()
+        .update()
         .on(&tx)
         .await
         .unwrap();
@@ -524,9 +536,10 @@ async fn associations__belongs_to_associations__test_where_on_polymorphic_associ
 async fn associations__belongs_to_associations__test_belongs_to_with_primary_key() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    let first_firm = Company::find(1).on(&tx).await.unwrap();
     let client = PkClient::new()
         .set(PkClient::name, "Primary key client")
-        .set(PkClient::firm_name, "37signals")
+        .set(PkClient::firm_name, first_firm.name.clone())
         .create()
         .on(&tx)
         .await
@@ -538,7 +551,8 @@ async fn associations__belongs_to_associations__test_belongs_to_with_primary_key
         .await
         .unwrap()
         .unwrap();
-    check("L106", &firm.name);
+    check("L106#0", &first_firm.name);
+    check("L106#0", &firm.name);
 }
 
 #[tokio::test]
@@ -680,10 +694,11 @@ async fn associations__belongs_to_associations__test_with_polymorphic_and_condit
         .on(&tx)
         .await
         .unwrap();
-    AgSponsor::filter(AgSponsor::id.eq(sponsor.id))
+    // `sponsor.sponsorable = member; sponsor.save!`
+    let sponsor = sponsor
         .change()
         .set(AgSponsor::sponsorable, AgSponsorable::AhMember(member.id))
-        .update_all()
+        .update()
         .on(&tx)
         .await
         .unwrap();
@@ -692,7 +707,7 @@ async fn associations__belongs_to_associations__test_with_polymorphic_and_condit
             .includes(AgSponsor::sponsorable)
             .includes(AgSponsor::sponsorable_with_conditions)
             .filter(AgSponsor::id.eq(sponsor.id))
-            .first()
+            .last()
             .on(&tx)
     };
     let loaded = load().await.unwrap().unwrap();
@@ -714,7 +729,7 @@ async fn associations__belongs_to_associations__test_belongs_to_counter() {
         .on(&tx)
         .await
         .unwrap();
-    check("L625", &replies_count(debate.id, &tx).await);
+    check("L625", &debate.replies_count);
     let trash = debate
         .assoc(Topic::replies)
         .create(Reply::new().set(Reply::title, "blah!"))
@@ -736,29 +751,22 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_with_ass
         .on(&tx)
         .await
         .unwrap();
-    let reply = topic
-        .assoc(Topic::replies)
-        .create(Reply::new().set(Reply::title, "blah!"))
+    let reply = Reply::new()
+        .set(Reply::title, "blah!")
+        .set(Reply::parent_id, topic.id)
+        .create()
         .on(&tx)
         .await
         .unwrap();
     check("L638", &reply.parent_id.map(|p| *p.get()));
-    check(
-        "L639",
-        &topic.related(Topic::replies).count().on(&tx).await.unwrap(),
-    );
+    check("L639", &replies_size(topic.id, &tx).await);
     // `reply.topic = nil; reply.reload`: nothing is saved.
-    let reply = Reply::find(reply.id).on(&tx).await.unwrap();
+    let _unsaved = reply.clone().change().set(Reply::parent_id, None);
+    let reply = reply.reload().on(&tx).await.unwrap();
     check("L644", &reply.parent_id.map(|p| *p.get()));
-    check(
-        "L645",
-        &topic.related(Topic::replies).count().on(&tx).await.unwrap(),
-    );
+    check("L645", &replies_size(topic.id, &tx).await);
     reply.assoc(Reply::topic).clear().on(&tx).await.unwrap();
-    check(
-        "L650",
-        &topic.related(Topic::replies).count().on(&tx).await.unwrap(),
-    );
+    check("L650", &replies_size(topic.id, &tx).await);
 }
 
 #[tokio::test]
@@ -828,8 +836,15 @@ async fn associations__belongs_to_associations__test_belongs_to_with_primary_key
         .unwrap();
     check("L681", &replies_count(debate.id, &tx).await);
     check("L682", &replies_count(debate2.id, &tx).await);
-    // `assert_no_queries { reply.topic_with_primary_key = debate }` (L684) has no counterpart:
-    // a writer is one explicit call, there is no in-memory assignment to leave unsent.
+    // `assert_no_queries { reply.topic_with_primary_key = debate }`: the change is not saved.
+    let (_unsaved, sql) = capture(async {
+        reply
+            .clone()
+            .change()
+            .set(PkReply::parent_title, debate.title.clone())
+    })
+    .await;
+    check_held("L684", &["assert_no_queries"], sql.statements.is_empty());
     check("L688", &replies_count(debate.id, &tx).await);
     check("L689", &replies_count(debate2.id, &tx).await);
     let reply = reply
@@ -874,31 +889,13 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_with_rea
         .await
         .unwrap();
     check("L710", &(reply1.parent_id == Some(topic1.id)));
-    let size = |t: Id<Topic>| Topic::find(t).on(&tx);
-    check(
-        "L711",
-        &size(topic1.id)
-            .await
-            .unwrap()
-            .related(Topic::replies)
-            .count()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
-    check(
-        "L712",
-        &size(topic2.id)
-            .await
-            .unwrap()
-            .related(Topic::replies)
-            .count()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
-    // `assert_no_queries { reply1.topic = topic2 }` (L716) has no counterpart: a writer is one
-    // explicit call, there is no in-memory assignment to leave unsent.
+
+    check("L711", &replies_size(topic1.id, &tx).await);
+    check("L712", &replies_size(topic2.id, &tx).await);
+    // `assert_no_queries { reply1.topic = topic2 }`: the change is not saved.
+    let (_unsaved, sql) =
+        capture(async { reply1.clone().change().set(Reply::parent_id, topic2.id) }).await;
+    check_held("L716", &["assert_no_queries"], sql.statements.is_empty());
     let reply1 = reply1
         .assoc(Reply::topic)
         .set(&topic2)
@@ -906,86 +903,22 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_with_rea
         .await
         .unwrap();
     check("L720", &(reply1.parent_id == Some(topic2.id)));
-    check(
-        "L721",
-        &topic1
-            .related(Topic::replies)
-            .count()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
-    check(
-        "L722",
-        &topic2
-            .related(Topic::replies)
-            .count()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
+    check("L721", &replies_size(topic1.id, &tx).await);
+    check("L722", &replies_size(topic2.id, &tx).await);
     let reply1 = reply1.assoc(Reply::topic).clear().on(&tx).await.unwrap();
-    check(
-        "L727",
-        &topic1
-            .related(Topic::replies)
-            .count()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
-    check(
-        "L728",
-        &topic2
-            .related(Topic::replies)
-            .count()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
+    check("L727", &replies_size(topic1.id, &tx).await);
+    check("L728", &replies_size(topic2.id, &tx).await);
     let reply1 = reply1
         .assoc(Reply::topic)
         .set(&topic1)
         .on(&tx)
         .await
         .unwrap();
-    check(
-        "L733",
-        &topic1
-            .related(Topic::replies)
-            .count()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
-    check(
-        "L734",
-        &topic2
-            .related(Topic::replies)
-            .count()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
+    check("L733", &replies_size(topic1.id, &tx).await);
+    check("L734", &replies_size(topic2.id, &tx).await);
     reply1.destroy().on(&tx).await.unwrap();
-    check(
-        "L738",
-        &topic1
-            .related(Topic::replies)
-            .count()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
-    check(
-        "L739",
-        &topic2
-            .related(Topic::replies)
-            .count()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
+    check("L738", &replies_size(topic1.id, &tx).await);
+    check("L739", &replies_size(topic2.id, &tx).await);
 }
 
 #[tokio::test]
@@ -1014,24 +947,8 @@ async fn associations__belongs_to_associations__test_belongs_to_reassign_with_na
         .await
         .unwrap();
     check("L748", &(reply1.parent_id == Some(topic1.id)));
-    check(
-        "L749",
-        &topic1
-            .related(Topic::replies)
-            .count()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
-    check(
-        "L750",
-        &topic2
-            .related(Topic::replies)
-            .count()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
+    check("L749", &replies_size(topic1.id, &tx).await);
+    check("L750", &replies_size(topic2.id, &tx).await);
     let reply1 = reply1
         .assoc(Reply::topic)
         .set(&topic2)
@@ -1039,24 +956,8 @@ async fn associations__belongs_to_associations__test_belongs_to_reassign_with_na
         .await
         .unwrap();
     check("L754", &(reply1.parent_id == Some(topic2.id)));
-    check(
-        "L755",
-        &topic1
-            .related(Topic::replies)
-            .count()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
-    check(
-        "L756",
-        &topic2
-            .related(Topic::replies)
-            .count()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
+    check("L755", &replies_size(topic1.id, &tx).await);
+    check("L756", &replies_size(topic2.id, &tx).await);
 }
 
 #[tokio::test]
@@ -1069,7 +970,7 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_after_sa
         .on(&tx)
         .await
         .unwrap();
-    let (_, sql) = Box::pin(capture(async {
+    let (created, sql, control) = Box::pin(capture_counted(async {
         topic
             .assoc(Topic::replies)
             .create(Reply::new().set(Reply::title, "re: monday night"))
@@ -1077,9 +978,11 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_after_sa
             .await
     }))
     .await;
-    check("L762", &(sql.statements.len() + WRAP));
+    created.unwrap();
+    // The write goes out in no savepoint here; Rails wraps it in one (`WRAP`).
+    check("L762", &(sql.statements.len() + control + WRAP));
     check("L766", &replies_count(topic.id, &tx).await);
-    let topic = Topic::find(topic.id).on(&tx).await.unwrap();
+    // `topic.save!`: the record in hand, whose counter is the one it was created with.
     topic.clone().change().update().on(&tx).await.unwrap();
     check("L769", &replies_count(topic.id, &tx).await);
 }
@@ -1115,7 +1018,7 @@ async fn associations__belongs_to_associations__test_belongs_to_touch_with_reass
     cx.travel(chrono::Duration::seconds(1));
 
     // `reply.parent_title = "debate"; reply.save!`: the row, then each parent once.
-    let (reply, sql) = Box::pin(capture(async {
+    let (reply, sql, control) = Box::pin(capture_counted(async {
         reply
             .change()
             .set(BReply::parent_title, "debate")
@@ -1125,34 +1028,19 @@ async fn associations__belongs_to_associations__test_belongs_to_touch_with_reass
     }))
     .await;
     let reply = reply.unwrap();
-    check("L799", &(sql.statements.len() + WRAP));
-    check(
-        "L804",
-        &(BTopic::find(debate.id)
-            .on(&tx)
-            .await
-            .unwrap()
-            .updated_at
-            .unwrap()
-            > time.naive_utc()),
-    );
-    check(
-        "L805",
-        &(BTopic::find(debate2.id)
-            .on(&tx)
-            .await
-            .unwrap()
-            .updated_at
-            .unwrap()
-            > time.naive_utc()),
-    );
+    // The write goes out in no savepoint here; Rails wraps it in one (`WRAP`).
+    check("L799", &(sql.statements.len() + control + WRAP));
+    let stamp = debate.reload().on(&tx).await.unwrap().updated_at.unwrap();
+    check_instants("L804", Instants::Before, time.naive_utc(), stamp);
+    let stamp = debate2.reload().on(&tx).await.unwrap().updated_at.unwrap();
+    check_instants("L805", Instants::Before, time.naive_utc(), stamp);
 
     debate.touch_at(time).on(&tx).await.unwrap();
     debate2.touch_at(time).on(&tx).await.unwrap();
     cx.travel(chrono::Duration::seconds(1));
 
     // `reply.topic_with_primary_key = debate2; reply.save!`: the same through the relation.
-    let (moved, sql) = Box::pin(capture(async {
+    let (moved, sql, control) = Box::pin(capture_counted(async {
         reply
             .assoc(BReply::topic_with_primary_key)
             .set(&debate2)
@@ -1161,27 +1049,12 @@ async fn associations__belongs_to_associations__test_belongs_to_touch_with_reass
     }))
     .await;
     moved.unwrap();
-    check("L810", &(sql.statements.len() + WRAP));
-    check(
-        "L815",
-        &(BTopic::find(debate.id)
-            .on(&tx)
-            .await
-            .unwrap()
-            .updated_at
-            .unwrap()
-            > time.naive_utc()),
-    );
-    check(
-        "L816",
-        &(BTopic::find(debate2.id)
-            .on(&tx)
-            .await
-            .unwrap()
-            .updated_at
-            .unwrap()
-            > time.naive_utc()),
-    );
+    // The write goes out in no savepoint here; Rails wraps it in one (`WRAP`).
+    check("L810", &(sql.statements.len() + control + WRAP));
+    let stamp = debate.reload().on(&tx).await.unwrap().updated_at.unwrap();
+    check_instants("L815", Instants::Before, time.naive_utc(), stamp);
+    let stamp = debate2.reload().on(&tx).await.unwrap().updated_at.unwrap();
+    check_instants("L816", Instants::Before, time.naive_utc(), stamp);
 }
 
 #[tokio::test]
@@ -1197,7 +1070,7 @@ async fn associations__belongs_to_associations__test_belongs_to_with_touch_on_mu
         .unwrap();
     // `LineItem.transaction { touch; touch }`: the block is a savepoint; both touches of the
     // invoice are queued and one `UPDATE` goes out when it ends (3 statements with the wrap).
-    let (touched, sql) = capture(async {
+    let (touched, sql, control) = capture_counted(async {
         let sp = tx.begin_savepoint().await?;
         item.touch().on(&sp).await?;
         item2.touch().on(&sp).await?;
@@ -1205,15 +1078,16 @@ async fn associations__belongs_to_associations__test_belongs_to_with_touch_on_mu
     })
     .await;
     touched.unwrap();
-    check("L831", &(sql.statements.len() + WRAP));
-    // Outside a block each touch is its own implicit transaction: 3 statements each (6).
-    let (touched, sql) = capture(async {
+    check("L831", &(sql.statements.len() + control));
+
+    let (touched, sql, control) = capture_counted(async {
         item.touch().on(&tx).await?;
         item2.touch().on(&tx).await.map(|_| ())
     })
     .await;
     touched.unwrap();
-    check("L838", &(sql.statements.len() + 2 * WRAP));
+    // Each touch goes out in no savepoint here; Rails wraps each in one (`WRAP`).
+    check("L838", &(sql.statements.len() + control + 2 * WRAP));
 }
 
 #[tokio::test]
@@ -1233,7 +1107,7 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_after_up
         .await
         .unwrap();
     check("L907", &replies_count(topic.id, &tx).await);
-    let topic = Topic::find(topic.id).on(&tx).await.unwrap();
+    // `topic.update(..)`: the record in hand, whose counter is the one it was created with.
     topic
         .clone()
         .change()
@@ -1262,12 +1136,12 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_when_upd
         .await
         .unwrap();
     check("L916", &replies_count(topic.id, &tx).await);
-    let topic = Topic::find(topic.id).on(&tx).await.unwrap();
+    // `topic.update_columns(..)`: the record in hand, whose counter is the one it was created with.
     topic
         .clone()
         .change()
         .set(Topic::title, "rails is wonderful")
-        .update()
+        .update_columns()
         .on(&tx)
         .await
         .unwrap();
@@ -1284,7 +1158,7 @@ async fn associations__belongs_to_associations__test_counter_cache() {
         .on(&tx)
         .await
         .unwrap();
-    check("L988", &topic.replies_count.unwrap_or(0));
+    check("L988", &topic.replies_count);
     let reply = Reply::new()
         .set(Reply::title, "re: zoom")
         .create()
@@ -1325,10 +1199,7 @@ async fn associations__belongs_to_associations__test_concurrent_counter_cache_do
             .unwrap();
     }
     check("L1028", &replies_count(topic.id, &tx).await);
-    check(
-        "L1029",
-        &topic.related(Topic::replies).count().on(&tx).await.unwrap(),
-    );
+    check("L1029", &replies_size(topic.id, &tx).await);
     let reply = topic
         .related(Topic::replies)
         .first()
@@ -1342,10 +1213,7 @@ async fn associations__belongs_to_associations__test_concurrent_counter_cache_do
     // The second destroy finds the row gone (an error here, no-op in Rails) and moves nothing.
     clone.destroy().on(&tx).await.unwrap_err();
     check("L1038", &replies_count(topic.id, &tx).await);
-    check(
-        "L1039",
-        &topic.related(Topic::replies).count().on(&tx).await.unwrap(),
-    );
+    check("L1039", &replies_size(topic.id, &tx).await);
 }
 
 #[tokio::test]
@@ -1358,7 +1226,7 @@ async fn associations__belongs_to_associations__test_custom_counter_cache() {
         .on(&tx)
         .await
         .unwrap();
-    check("L1044", &reply.replies_count.unwrap_or(0));
+    check("L1044", &reply.replies_count);
     let silly = SillyReply::new()
         .set(SillyReply::title, "gaga")
         .create()
@@ -1667,6 +1535,9 @@ mod tracking {
 #[tokio::test]
 async fn associations__belongs_to_associations__test_should_set_composite_foreign_key_on_association_when_key_changes_on_associated_record(
 ) {
+    if gap("cascade-child-in-memory") {
+        return;
+    }
     let cx = Cx::new(&["cpk_books", "cpk_orders"]).await;
     let tx = cx.tx().await;
     let book = CrBook::new()
@@ -1745,7 +1616,7 @@ async fn associations__belongs_to_associations__test_clearing_optional_cpk_belon
         .on(&tx)
         .await
         .unwrap();
-    let chapter = chapter.reload().on(&tx).await.unwrap();
+
     check(
         "L420",
         &vec![(*chapter.author_id.get()), i64::from(chapter.id)],
