@@ -8,7 +8,7 @@ WORKDIR /usr/src/
 
 COPY . .
 
-# The linker flag saves 1 MB of memory. It needs glibc 2.36, which this Debian has.
+# The linker flag makes the binary smaller. It needs glibc 2.36, which this Debian has.
 RUN cargo rustc --release --bin tester-cli -- -C link-arg=-Wl,-z,pack-relative-relocs
 
 FROM debian:trixie-slim

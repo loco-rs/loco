@@ -15,7 +15,7 @@ RUN npm run build
 FROM rust:1.98-slim-trixie AS build
 WORKDIR /app
 COPY . .
-# The linker flag saves 1 MB of memory. It needs glibc 2.36, which this Debian has.
+# The linker flag makes the binary smaller. It needs glibc 2.36, which this Debian has.
 {%- if settings.asset and settings.asset.kind == "server" %}
 # Templates and static files are compiled into the binary.
 RUN cargo rustc --release --bin {{settings.module_name}}-cli --features loco-rs/embedded-assets -- -C link-arg=-Wl,-z,pack-relative-relocs
