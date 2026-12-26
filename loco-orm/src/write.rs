@@ -1138,12 +1138,12 @@ fn validation_result(errors: crate::error::ValidationErrors) -> Result<()> {
 }
 
 /// The end of a check whose rules are the model's own: the relations, then the verdict.
-fn validation_checked<'a>(
+fn validation_checked(
     draft: &crate::model::DraftCore<'_>,
     mut errors: crate::error::ValidationErrors,
-) -> steps::DynFuture<'a, ()> {
+) -> Result<()> {
     missing_relations(draft, &mut errors);
-    Box::pin(std::future::ready(validation_result(errors)))
+    validation_result(errors)
 }
 
 /// The errors of a failed [`check_rules`], or none when it passed (or failed otherwise).

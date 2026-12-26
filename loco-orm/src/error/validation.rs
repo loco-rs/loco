@@ -35,7 +35,7 @@ pub(super) struct Extras {
 /// The model of a refused new record, and its values.
 #[derive(Clone, Default)]
 struct Refused(Option<(std::any::TypeId, RefusedValues)>);
-type RefusedValues = std::sync::Arc<Vec<(&'static str, crate::types::Bind)>>;
+type RefusedValues = Vec<(&'static str, crate::types::Bind)>;
 
 /// Two sets of the same failures are equal whatever record they are about.
 impl PartialEq for Refused {
@@ -122,7 +122,7 @@ impl ValidationErrors {
     pub fn record<M: crate::model::Model>(&self) -> Option<crate::write::Build<M>> {
         let (model, values) = self.extras.as_deref()?.refused.0.as_ref()?;
         (*model == std::any::TypeId::of::<M>())
-            .then(|| crate::write::Build::__start(values.to_vec()))
+            .then(|| crate::write::Build::__start(values.clone()))
     }
 
     /// Hold the refused record for [`record`](Self::record).
@@ -131,7 +131,7 @@ impl ValidationErrors {
         model: std::any::TypeId,
         values: Vec<(&'static str, crate::types::Bind)>,
     ) {
-        self.extras_mut().refused = Refused(Some((model, std::sync::Arc::new(values))));
+        self.extras_mut().refused = Refused(Some((model, values)));
     }
 
     /// Rails `errors.attribute_names`: the attributes that have an error, each once, in the order they were first
