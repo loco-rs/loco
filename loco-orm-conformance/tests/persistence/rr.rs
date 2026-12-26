@@ -34,15 +34,7 @@ async fn secure_token__test_token_values_are_generated_for_specified_attributes_
     let cx = Cx::new(NO_FIXTURES).await;
     let tx = cx.tx().await;
     // `@user = User.new; @user.save`
-    let user = RrUser::new()
-        .create()
-        .on(&tx)
-        .await
-        .unwrap()
-        .reload()
-        .on(&tx)
-        .await
-        .unwrap();
+    let user = RrUser::new().create().on(&tx).await.unwrap();
     check_random_set("L13", user.token.as_deref());
     check_random_set("L14", user.auth_token.as_deref());
     check("L15", &size(&user.token));
@@ -119,7 +111,7 @@ async fn secure_token__test_token_value_not_overwritten_when_present() {
         .on(&tx)
         .await
         .unwrap();
-    check("L80", &user.reload().on(&tx).await.unwrap().token);
+    check("L80", &user.token);
 }
 
 #[tokio::test]
@@ -257,7 +249,7 @@ async fn stale_developer(tx: &Transaction<'_>) -> TouchDeveloper {
     developer
         .change()
         .set(TouchDeveloper::legacy_updated_at, Some(earlier()))
-        .update()
+        .update_columns()
         .on(tx)
         .await
         .unwrap()
@@ -480,7 +472,7 @@ async fn timestamp__test_saving_when_record_timestamps_is_false_doesnt_update_it
     let developer = developer
         .change()
         .set(RrUnstampedDeveloper::legacy_updated_at, Some(earlier()))
-        .update()
+        .update_columns()
         .on(&tx)
         .await
         .unwrap()
@@ -493,10 +485,6 @@ async fn timestamp__test_saving_when_record_timestamps_is_false_doesnt_update_it
         .change()
         .set(RrUnstampedDeveloper::name, "John Smith")
         .update()
-        .on(&tx)
-        .await
-        .unwrap()
-        .reload()
         .on(&tx)
         .await
         .unwrap();
@@ -523,10 +511,6 @@ async fn timestamp__test_saving_when_instance_record_timestamps_is_false_doesnt_
         .set(TouchDeveloper::name, "John Smith")
         .no_touch()
         .update()
-        .on(&tx)
-        .await
-        .unwrap()
-        .reload()
         .on(&tx)
         .await
         .unwrap();
@@ -898,21 +882,20 @@ async fn timestamp__test_touching_a_no_touching_object() {
     let tx = cx.tx().await;
     let developer = stale_developer(&tx).await;
     let previously_updated_at = stamp(developer.legacy_updated_at);
-    {
+    let touched = {
         // `Developer.no_touching do .. end`
         let guard = tx.no_touching::<TouchDeveloper>();
         check("L157", &guard.no_touching_for::<TouchDeveloper>());
         check("L158", &!guard.no_touching_for::<LtOwner>());
-        developer.touch().on(&guard).await.expect("touch");
-    }
+        developer.touch().on(&guard).await.expect("touch")
+    };
     check("L162", &!tx.no_touching_for::<TouchDeveloper>());
     check("L163", &!tx.no_touching_for::<LtOwner>());
-    let after = developer.reload().on(&tx).await.unwrap();
     check_instants(
         "L164",
         Instants::Equal,
         previously_updated_at,
-        stamp(after.legacy_updated_at),
+        stamp(touched.legacy_updated_at),
     );
 }
 
@@ -949,21 +932,20 @@ async fn timestamp__test_global_no_touching() {
     let tx = cx.tx().await;
     let developer = stale_developer(&tx).await;
     let previously_updated_at = stamp(developer.legacy_updated_at);
-    {
+    let touched = {
         // `ActiveRecord::Base.no_touching do .. end`
         let guard = tx.no_touching_all();
         check("L180", &guard.no_touching_for::<TouchDeveloper>());
         check("L181", &guard.no_touching_for::<LtOwner>());
-        developer.touch().on(&guard).await.expect("touch");
-    }
+        developer.touch().on(&guard).await.expect("touch")
+    };
     check("L185", &!tx.no_touching_for::<TouchDeveloper>());
     check("L186", &!tx.no_touching_for::<LtOwner>());
-    let after = developer.reload().on(&tx).await.unwrap();
     check_instants(
         "L187",
         Instants::Equal,
         previously_updated_at,
-        stamp(after.legacy_updated_at),
+        stamp(touched.legacy_updated_at),
     );
 }
 

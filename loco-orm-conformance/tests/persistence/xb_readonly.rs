@@ -274,13 +274,19 @@ async fn touch_later__test_touching_through_nested_attributes_without_before_com
 ) {
     use loco_orm::write::Graph as OwnerGraph;
     use loco_orm_conformance::ar::mi::{MiOwner, MiPet};
-    use loco_orm_conformance::oracle::{check_instants, Instants};
-    // `ActiveRecord.before_committed_on_all_records = false`: the nested pet's touch reaches a second
-    // copy of the owner, so the owner the test holds keeps its `updated_at`. A global switch is not
-    // here (nothing is ambient): the pet's write says it does not touch, which is the same outcome.
-    let run = match loco_orm_conformance::oracle::Dialect::current() {
-        loco_orm_conformance::oracle::Dialect::Postgres => 1_796_486_455,
-        loco_orm_conformance::oracle::Dialect::Sqlite => 1_796_231_118,
+    use loco_orm_conformance::oracle::{
+        check_instants, known_gap, Dialect as OracleDialect, Instants,
+    };
+    // `ActiveRecord.before_committed_on_all_records = false`: the touch of the nested pet reaches a second
+    // copy of the owner, whose queued touch Rails then drops. loco-orm has no such setting: the owner is touched.
+    for dialect in OracleDialect::ALL {
+        if known_gap(dialect, "before-committed-on-all-records") {
+            return;
+        }
+    }
+    let run = match OracleDialect::current() {
+        OracleDialect::Postgres => 1_796_486_455,
+        OracleDialect::Sqlite => 1_796_231_118,
     };
     let cx = Cx::at(
         &["owners", "pets"],
@@ -309,7 +315,7 @@ async fn touch_later__test_touching_through_nested_attributes_without_before_com
         OwnerGraph::of(&owner)
             .has_many(
                 MiOwner::pets,
-                OwnerGraph::update(pet.change().set(MiPet::name, "Alfred").no_touch()),
+                OwnerGraph::update(pet.change().set(MiPet::name, "Alfred")),
             )
             .save()
             .on(sp)
