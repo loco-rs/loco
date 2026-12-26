@@ -654,6 +654,8 @@ pub struct IndexBuilder {
     /// `Migration[7.0]` and older: the default name is not shortened (`legacy_index_name`).
     legacy_name: bool,
     default_name: Option<String>,
+    /// Removing: only an index of the default name is meant.
+    default_only: bool,
 }
 
 impl IndexBuilder {
@@ -668,6 +670,7 @@ impl IndexBuilder {
             named: false,
             legacy_name: false,
             default_name: None,
+            default_only: false,
         }
     }
 
@@ -796,7 +799,7 @@ impl IndexBuilder {
                 ));
             }
         }
-        def.named = self.named;
+        def.named = self.named || self.default_only;
         if !self.named {
             def.name = if let Some(name) = &self.default_name {
                 name.clone()
@@ -2836,11 +2839,7 @@ fn fk_op(def: ForeignKeyDef, add: bool) -> Op {
     let spec = ForeignKeySpec::of(&def);
     let undone = ForeignKeyDef {
         undo: def.if_exists,
-        ..if add {
-            added_key(&def)
-        } else {
-            def.clone()
-        }
+        ..if add { added_key(&def) } else { def.clone() }
     };
     let (to_add, to_remove) = if add { (def, undone) } else { (undone, def) };
     let added = (
@@ -4232,6 +4231,8 @@ impl Schema {
         let at = self.indexes.len();
         let mut index = IndexBuilder::new(table, columns.__columns());
         index.legacy_name = add && self.compat <= Compat::V7_0;
+        // `Migration[4.2]` removes the index that has the name its columns make, and no other.
+        index.default_only = !add && self.compat <= Compat::V4_2;
         self.indexes.push(index);
         self.items.push(Item::Index(at, add));
         &mut self.indexes[at]

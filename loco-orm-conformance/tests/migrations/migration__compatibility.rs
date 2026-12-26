@@ -1051,10 +1051,11 @@ async fn migration__compatibility__test_create_table_with_polymorphic_reference_
         let name = table.clone();
         m.apply(move |s| {
             s.compat(level);
+            // `index: true`, which 4.2 needs.
             s.create_table(&name, |t| {
                 t.id();
-                t.morph("widget");
-                t.morph("gizmo");
+                t.morph("widget").index(true);
+                t.morph("gizmo").index(true);
             });
         })
         .await

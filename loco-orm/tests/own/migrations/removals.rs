@@ -2,7 +2,7 @@
 use std::cell::Cell;
 
 use loco_orm::migrate::prelude::*;
-use loco_orm::migrate::reflect::DbAction;
+use loco_orm::migrate::reflect::{DbAction, DbDefault};
 use loco_orm::raw;
 use loco_orm::{Db, Error, Reflect};
 
@@ -605,5 +605,28 @@ async fn keys_on_one_column_are_told_apart() {
             "{:?}",
             db.dialect()
         );
+    }
+}
+
+/// A default is a literal when it is one quoted text; `'a' || 'b'` is an expression.
+#[tokio::test]
+async fn a_default_made_of_texts_is_an_expression() {
+    for db in dbs("own_mg_defaults").await {
+        run(
+            &db,
+            "CREATE TABLE made (a text DEFAULT ('Ruby ' || 'on ' || 'Rails'), \
+             b text DEFAULT 'it''s | ''so''', c text DEFAULT '', d text DEFAULT '''')",
+        )
+        .await;
+        let columns = db.schema().columns("made").await.unwrap();
+        let literal = |text: &str| Some(DbDefault::Literal(text.to_owned()));
+        assert!(
+            matches!(&columns[0].default, Some(DbDefault::Expression(sql)) if sql.contains("||")),
+            "{:?}",
+            columns[0].default
+        );
+        assert_eq!(columns[1].default, literal("it's | 'so'"));
+        assert_eq!(columns[2].default, literal(""));
+        assert_eq!(columns[3].default, literal("'"));
     }
 }

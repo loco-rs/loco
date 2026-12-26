@@ -2985,8 +2985,17 @@ fn parse_default(raw: &str, binary: bool) -> Option<DbDefault> {
             return Some(DbDefault::Literal(text));
         }
     }
-    if let Some(q) = s.strip_prefix('\'').and_then(|x| x.strip_suffix('\'')) {
-        return Some(DbDefault::Literal(q.replace("''", "'")));
+    // One quoted text from end to end; `'a' || 'b'` only starts and ends as one.
+    for (quote, doubled) in [('\'', "''"), ('"', "\"\"")] {
+        let inner = s
+            .strip_prefix(quote)
+            .and_then(|rest| rest.strip_suffix(quote))
+            .filter(|inner| !inner.replace(doubled, "").contains(quote));
+        if let Some(inner) = inner {
+            return Some(DbDefault::Literal(
+                inner.replace(doubled, &quote.to_string()),
+            ));
+        }
     }
     let literal = s.parse::<f64>().is_ok()
         || s.eq_ignore_ascii_case("true")

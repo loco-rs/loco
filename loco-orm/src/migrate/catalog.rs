@@ -6,8 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use crate::ast::ddl::{
-    ColType, ColumnDef, DdlOp, ExclusionDef, FkAction, ForeignKeyDef, IndexDef, TableDef,
-    UniqueDef,
+    ColType, ColumnDef, DdlOp, ExclusionDef, FkAction, ForeignKeyDef, IndexDef, TableDef, UniqueDef,
 };
 use crate::error::{DatabaseError, Dialect, Error, Result};
 
@@ -240,9 +239,8 @@ pub(super) fn find_foreign_key(keys: &[ForeignKeyDef], wanted: &ForeignKeyDef) -
     let any_column = wanted.columns.is_empty()
         || (wanted.any_column
             && (wanted.given.name || !keys.iter().any(|k| k.columns == wanted.columns)));
-    let meant = |k: &ForeignKeyDef| {
-        (any_column || k.columns == wanted.columns) && has_given(k, wanted)
-    };
+    let meant =
+        |k: &ForeignKeyDef| (any_column || k.columns == wanted.columns) && has_given(k, wanted);
     keys.iter()
         .position(|k| k.name == wanted.name && meant(k))
         .or_else(|| keys.iter().position(meant))
