@@ -1687,6 +1687,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
             kids: &mut kids,
             fresh,
             skip,
+            owner: std::marker::PhantomData::<fn() -> M>,
         };
         let saved = match root {
             Root::New(mut values) => {
@@ -2356,21 +2357,27 @@ where
 }
 
 /// A graph's kids, handed to the write so a marked relation is saved where the chain says.
-struct Hook<'a, K> {
+struct Hook<'a, K, M> {
     kids: &'a mut K,
     fresh: bool,
     skip: bool,
+    owner: std::marker::PhantomData<fn() -> M>,
 }
 
-impl<M: Keyed + Writable, K: Kids<M>> Interleaved<M> for Hook<'_, K> {
+impl<M: Keyed + Writable, K: Kids<M>> Interleaved for Hook<'_, K, M> {
     fn __at<E: Executor>(
         &mut self,
         relation: &'static str,
-        record: &M,
+        record: &dyn crate::model::Bound,
         db: &E,
     ) -> impl Future<Output = Result<()>> + Send {
-        self.kids
-            .__after_at(relation, record, self.fresh, self.skip, db)
+        self.kids.__after_at(
+            relation,
+            super::callbacks::own::<M>(record),
+            self.fresh,
+            self.skip,
+            db,
+        )
     }
 }
 

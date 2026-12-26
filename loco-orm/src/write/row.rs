@@ -2,19 +2,21 @@
 //!
 //! A write runs one body for every model, compiled with this crate, on these traits. What only
 //! some models do is a function pointer in their [`Kind`], chosen by the model's constants, so
-//! the others do not compile it. A model without callbacks is written as a [`Plain`] row, which is
-//! compiled with this crate too.
+//! the others do not compile it. The callbacks a model declares are called the same way, through its
+//! [`Hooks`]: a model that gains its first callback adds the functions of that table to the
+//! application, not another copy of the write.
 
 use std::any::Any;
 
 use super::{callbacks, steps, AttributeChange, Op};
 use crate::ast::Node;
 use crate::error::{Error, Result};
-use crate::exec::Erased;
+use crate::exec::{AsPrimary, Db, Erased, Transaction};
 use crate::facts::{facts, Facts};
-use crate::model::{Bound, ColumnInfo, Keyed, Model, Writable};
+use crate::model::{Bound, ColumnInfo, DraftCore, DraftSlot, Keyed, Model, Writable};
 use crate::prelude::Draft;
 use crate::types::{Bind, SqlType};
+use callbacks::ChainCore;
 use steps::{DynFuture, Steps};
 
 /// What the shared bodies ask of a model before they take a step.
@@ -25,6 +27,10 @@ pub(super) struct Kind {
     pub multi: bool,
     pub hooked: bool,
     pub validates: bool,
+    /// Whether the model declares rules.
+    pub validated: bool,
+    /// Whether a `belongs_to .. default = f` runs before validation.
+    pub defaults: bool,
     /// Whether a database-generated column has to be put back after a write.
     pub generates: bool,
     pub all_queries: bool,
@@ -34,31 +40,29 @@ pub(super) struct Kind {
     pub dependents: bool,
     pub dependents_after: bool,
     pub normalize: Option<fn(&str, Bind) -> Bind>,
-    /// Whether the chain holds only callbacks that come before the statement ([`probe::bare`]).
-    pub only_before: fn(Op) -> bool,
-    /// [`super::may_fill`], asked only when a rule failed.
-    pub may_fill: fn() -> bool,
     /// The digests of the passwords among the values of a create, and of an update.
     pub hash: Option<fn(Values) -> DynFuture<'static, Values>>,
     pub hash_change: Option<for<'a> fn(&'a dyn Row, Sets) -> DynFuture<'a, Sets>>,
     /// [`super::scope_defaults`].
     pub scope: Option<fn(&mut Values)>,
-    /// The checks of the model, [`super::plain_validation`] without any.
+    /// The rules of a model whose checks are nothing else.
     pub check: Option<steps::Check>,
+    /// The checks of the others, and the callbacks that see a draft.
+    pub drafted: Option<steps::Drafts>,
     pub check_generated: Option<fn(&mut Values) -> Result<()>>,
     pub count_parents: Option<steps::CountParents>,
     pub touch_parents: Option<steps::TouchParents>,
     pub cascade: Option<for<'a> fn(&'a dyn Row, Erased<'a>, bool) -> DynFuture<'a, ()>>,
     pub cascade_after: Option<for<'a> fn(&'a dyn Row, Erased<'a>) -> DynFuture<'a, ()>>,
-    /// `before_delete` of a hooked model's `Callbacks`.
-    pub before_delete: Option<for<'a> fn(&'a dyn Row, Erased<'a>) -> DynFuture<'a, ()>>,
-    /// The destroy callbacks of a hooked model.
-    pub destroying: Option<for<'a> fn(&'a dyn Row, bool) -> Result<Box<dyn DestroyCallbacks + 'a>>>,
-    /// [`super::defer_write`] of a hooked model.
-    pub defer: Option<Defer>,
+    /// The callbacks of a hooked model.
+    pub hooks: Option<Hooks>,
 }
 
-type Defer = fn(&dyn Row, Op, Option<crate::exec::Written>, &Erased<'_>) -> Result<()>;
+/// How the callbacks of a model are reached.
+pub(super) struct Hooks {
+    chain: fn() -> Option<&'static ChainCore>,
+    typed: for<'a> fn(&'a dyn Row) -> Result<&'a dyn Hooked>,
+}
 
 /// `$then` when the model's constants say `$when`, and else no trace of it in the application.
 macro_rules! when {
@@ -71,20 +75,8 @@ macro_rules! when {
     };
 }
 
-const fn any_op(_: Op) -> bool {
-    true
-}
-
-const fn never() -> bool {
-    false
-}
-
 /// The steps a [`Kind`] and a decoder name, methods for the reason [`Steps`] are.
 trait RowSteps: Model {
-    fn only_before(op: Op) -> bool {
-        Self::__chain().is_none_or(|chain| chain.only_before(op))
-    }
-
     fn hashed(values: Values) -> DynFuture<'static, Values> {
         Box::pin(crate::password::settled::<Self, _>(values))
     }
@@ -99,36 +91,11 @@ trait RowSteps: Model {
         Self::__check_generated(&Draft::creating(values))
     }
 
-    fn defer(
-        record: &dyn Row,
-        op: Op,
-        written: Option<crate::exec::Written>,
-        db: &Erased<'_>,
-    ) -> Result<()> {
-        super::defer_write::<Self, _>(own(record)?, op, written, db)
-    }
-
-    fn before_delete<'a>(record: &'a dyn Row, db: Erased<'a>) -> DynFuture<'a, ()> {
-        Box::pin(async move {
-            let record: &Self = own(record)?;
-            record.__before_delete()?;
-            record
-                .__before_delete_in(&crate::exec::AsPrimary::over(&db))
-                .await
-        })
-    }
-
-    fn destroying(
-        record: &dyn Row,
-        by_association: bool,
-    ) -> Result<Box<dyn DestroyCallbacks + '_>> {
-        Ok(Box::new(Destroying::<Self> {
-            record: own(record)?,
-            by_association,
-            pending: callbacks::Staged::none(),
-            marker: None,
-            begun: false,
-        }))
+    fn typed(record: &dyn Row) -> Result<&dyn Hooked> {
+        match own::<Self>(record) {
+            Ok(record) => Ok(record),
+            Err(other) => Err(other),
+        }
     }
 
     fn decode(rows: &[crate::driver::Row]) -> Result<Box<dyn Row>> {
@@ -159,6 +126,8 @@ impl Kind {
                 multi: <M::Write as crate::exec::WriteKind>::MULTI || M::QUERY_RULES,
                 hooked: M::HOOKED,
                 validates: steps::validates::<M>() || encrypts(M::COLUMNS),
+                validated: M::VALIDATED,
+                defaults: M::DEFAULTS,
                 generates: super::generates(M::COLUMNS),
                 all_queries: M::ALL_QUERIES,
                 query_rules: M::QUERY_RULES,
@@ -167,25 +136,47 @@ impl Kind {
                 dependents: M::DEPENDENTS,
                 dependents_after: M::DEPENDENTS_AFTER,
                 normalize: when!(M::NORMALIZES, M::__normalize),
-                only_before: if M::HOOKED { M::only_before } else { any_op },
-                may_fill: if M::HOOKED {
-                    super::may_fill::<M>
-                } else {
-                    never
-                },
                 hash: when!(!M::PASSWORDS.is_empty(), M::hashed),
                 hash_change: when!(!M::PASSWORDS.is_empty(), M::hashed_change),
                 scope: when!(M::SCOPED || M::STI_DEFAULTS, super::scope_defaults::<M>),
-                check: steps::check_of::<M>(),
+                check: when!(!steps::drafts::<M>() && M::VALIDATED, M::own_rules),
+                drafted: when!(steps::drafts::<M>(), M::drafted),
                 check_generated: when!(M::GENERATED, M::check_generated),
                 count_parents: when!(M::COUNTS, M::count_parents),
                 touch_parents: when!(M::TOUCHES, M::touch_parents),
                 cascade: when!(M::DEPENDENTS, M::dependents),
                 cascade_after: when!(M::DEPENDENTS_AFTER, M::dependents_after),
-                before_delete: when!(M::HOOKED, M::before_delete),
-                destroying: when!(M::HOOKED, M::destroying),
-                defer: when!(M::HOOKED, M::defer),
+                hooks: when!(
+                    M::HOOKED,
+                    Hooks {
+                        chain: M::__chain,
+                        typed: M::typed,
+                    }
+                ),
             }
+        }
+    }
+
+    /// The callbacks the model registered.
+    pub(super) fn chain(&self) -> Option<&'static ChainCore> {
+        (self.hooks.as_ref()?.chain)()
+    }
+
+    /// Whether the chain holds only callbacks that come before the statement ([`super::probe::bare`]).
+    pub(super) fn only_before(&self, op: Op) -> bool {
+        self.chain().is_none_or(|chain| chain.only_before(op))
+    }
+
+    /// Whether a callback that runs after the rules may set a column.
+    pub(super) fn may_fill(&self) -> bool {
+        self.chain().is_some_and(ChainCore::fills_after_validation)
+    }
+
+    /// The record with its callbacks, `None` for a model without.
+    pub(super) fn hooked_row<'a>(&self, record: &'a dyn Row) -> Result<Option<&'a dyn Hooked>> {
+        match &self.hooks {
+            Some(hooks) => (hooks.typed)(record).map(Some),
+            None => Ok(None),
         }
     }
 }
@@ -242,25 +233,52 @@ impl<M: Model> Row for M {
     }
 }
 
-/// Queue what the commit and rollback of a written record call ([`super::defer_write`]).
-pub(super) fn deferred(
-    record: &dyn Row,
-    op: Op,
-    written: Option<crate::exec::Written>,
-    db: &Erased<'_>,
-) -> Result<()> {
-    let kind = record.kind();
-    match kind.defer {
-        Some(defer) => defer(record, op, written, db),
-        None => super::defer_written(
-            std::sync::Arc::new(super::Unhooked(record.copy())),
-            kind.facts.type_id,
-            record.id(),
-            false,
-            op,
-            written,
-            db,
-        ),
+/// The `Callbacks` of a stored record, each as [`Model`] forwards it. A default hook is a future that
+/// is ready, the same one for every model.
+pub(super) trait Hooked: Row {
+    fn before_delete(&self) -> Result<()>;
+    fn before_delete_in<'a>(&'a self, db: &'a AsPrimary<'a, Erased<'a>>) -> DynFuture<'a, ()>;
+    fn after_write<'a>(&'a self, op: Op, db: &'a Erased<'a>) -> DynFuture<'a, ()>;
+    fn after_write_in<'a>(&'a self, op: Op, db: &'a AsPrimary<'a, Erased<'a>>)
+        -> DynFuture<'a, ()>;
+    fn before_commit(&self, op: Op) -> Result<()>;
+    fn before_commit_in<'a>(&'a self, op: Op, tx: &'a Transaction<'_>) -> DynFuture<'a, ()>;
+    fn after_commit(&self, op: Op, in_order: bool) -> Result<()>;
+    fn after_commit_in<'a>(&'a self, op: Op, pool: &'a Db) -> DynFuture<'a, ()>;
+    fn after_rollback(&self, op: Op, in_order: bool) -> Result<()>;
+}
+
+impl<M: Model> Hooked for M {
+    fn before_delete(&self) -> Result<()> {
+        self.__before_delete()
+    }
+    fn before_delete_in<'a>(&'a self, db: &'a AsPrimary<'a, Erased<'a>>) -> DynFuture<'a, ()> {
+        Box::pin(self.__before_delete_in(db))
+    }
+    fn after_write<'a>(&'a self, op: Op, db: &'a Erased<'a>) -> DynFuture<'a, ()> {
+        Box::pin(self.__after_write(op, db))
+    }
+    fn after_write_in<'a>(
+        &'a self,
+        op: Op,
+        db: &'a AsPrimary<'a, Erased<'a>>,
+    ) -> DynFuture<'a, ()> {
+        Box::pin(self.__after_write_in(op, db))
+    }
+    fn before_commit(&self, op: Op) -> Result<()> {
+        self.__before_commit(op)
+    }
+    fn before_commit_in<'a>(&'a self, op: Op, tx: &'a Transaction<'_>) -> DynFuture<'a, ()> {
+        Box::pin(self.__before_commit_in(op, tx))
+    }
+    fn after_commit(&self, op: Op, in_order: bool) -> Result<()> {
+        self.__after_commit(op, in_order)
+    }
+    fn after_commit_in<'a>(&'a self, op: Op, pool: &'a Db) -> DynFuture<'a, ()> {
+        Box::pin(self.__after_commit_in(op, pool))
+    }
+    fn after_rollback(&self, op: Op, in_order: bool) -> Result<()> {
+        self.__after_rollback(op, in_order)
     }
 }
 
@@ -312,24 +330,6 @@ impl<M: Keyed> Destroys for M {
     }
 }
 
-/// The destroy callbacks of one record, in the order [`super::delete_body`] asks for them.
-pub(super) trait DestroyCallbacks: Send {
-    /// Those that come before the cascade.
-    fn before_cascade(&mut self) -> Result<Begun>;
-    /// The row is gone under a cascade that never ran.
-    fn unwind_marked(&mut self);
-    /// The cascade failed.
-    fn unwind(&mut self);
-    /// Those the cascade comes before.
-    fn after_cascade(&mut self) -> Result<Begun>;
-    /// The after halves of a destroy its `around_destroy` did not yield to.
-    fn skipped(self: Box<Self>) -> Result<()>;
-    /// The after halves.
-    fn settle<'a>(self: Box<Self>, db: Erased<'a>, deferred: bool) -> DynFuture<'a, ()>
-    where
-        Self: 'a;
-}
-
 /// Whether the callbacks let the destroy go on.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Begun {
@@ -337,16 +337,29 @@ pub(super) enum Begun {
     Skipped,
 }
 
-struct Destroying<'r, M: Model> {
-    record: &'r M,
+/// The destroy callbacks of one record, in the order [`super::delete_body`] asks for them.
+pub(super) struct Destroying<'r> {
+    record: &'r dyn Row,
+    chain: Option<&'static ChainCore>,
     by_association: bool,
-    pending: callbacks::Staged<M>,
+    pending: callbacks::Staged,
     /// `dependents()`: what the callbacks before the marker began, and where the marker stands.
-    marker: Option<(usize, callbacks::Staged<M>)>,
+    marker: Option<(usize, callbacks::Staged)>,
     begun: bool,
 }
 
-impl<M: Model> Destroying<'_, M> {
+impl<'r> Destroying<'r> {
+    pub(super) fn of(record: &'r dyn Row, by_association: bool) -> Self {
+        Self {
+            record,
+            chain: record.kind().chain(),
+            by_association,
+            pending: callbacks::Staged::none(),
+            marker: None,
+            begun: false,
+        }
+    }
+
     const fn went(&self) -> Begun {
         if self.pending.skipped().is_some() {
             Begun::Skipped
@@ -354,15 +367,14 @@ impl<M: Model> Destroying<'_, M> {
             Begun::Yes
         }
     }
-}
 
-impl<M: Model> DestroyCallbacks for Destroying<'_, M> {
-    fn before_cascade(&mut self) -> Result<Begun> {
-        let Some(chain) = M::__chain() else {
+    /// Those that come before the cascade.
+    pub(super) fn before_cascade(&mut self) -> Result<Begun> {
+        let Some(chain) = self.chain else {
             return Ok(Begun::Yes);
         };
         match chain.dependents_mark() {
-            Some(at) if M::DEPENDENTS => {
+            Some(at) if self.record.kind().dependents => {
                 let staged = chain.before_destroy_until(self.record, self.by_association, at)?;
                 if staged.skipped().is_some() {
                     self.pending = staged;
@@ -379,21 +391,24 @@ impl<M: Model> DestroyCallbacks for Destroying<'_, M> {
         Ok(self.went())
     }
 
-    fn unwind_marked(&mut self) {
-        if let (Some(chain), Some((_, staged))) = (M::__chain(), self.marker.as_mut()) {
+    /// The row is gone under a cascade that never ran.
+    pub(super) fn unwind_marked(&mut self) {
+        if let (Some(chain), Some((_, staged))) = (self.chain, self.marker.as_mut()) {
             chain.unwind_destroy(staged);
         }
     }
 
-    fn unwind(&mut self) {
-        if let Some(chain) = M::__chain() {
+    /// The cascade failed.
+    pub(super) fn unwind(&mut self) {
+        if let Some(chain) = self.chain {
             chain.unwind_destroy(&mut self.pending);
         }
         self.unwind_marked();
     }
 
-    fn after_cascade(&mut self) -> Result<Begun> {
-        let Some(chain) = M::__chain().filter(|_| !self.begun) else {
+    /// Those the cascade comes before.
+    pub(super) fn after_cascade(&mut self) -> Result<Begun> {
+        let Some(chain) = self.chain.filter(|_| !self.begun) else {
             return Ok(Begun::Yes);
         };
         let (record, by_association) = (self.record, self.by_association);
@@ -404,18 +419,24 @@ impl<M: Model> DestroyCallbacks for Destroying<'_, M> {
         Ok(self.went())
     }
 
-    fn skipped(self: Box<Self>) -> Result<()> {
-        if let Some(chain) = M::__chain() {
+    /// The after halves of a destroy its `around_destroy` did not yield to.
+    pub(super) fn skipped(self) -> Result<()> {
+        if let Some(chain) = self.chain {
             chain.finish_destroy(self.record, self.pending)?;
         }
-        Err(Error::aborted::<M>(Op::Delete))
+        Err(aborted(self.record.kind(), Op::Delete))
     }
 
-    fn settle<'a>(self: Box<Self>, db: Erased<'a>, deferred: bool) -> DynFuture<'a, ()>
-    where
-        Self: 'a,
-    {
+    /// The after halves.
+    pub(super) fn settle(self, db: Erased<'r>, deferred: bool) -> DynFuture<'r, ()> {
         steps::settle_deleted(self.record, db, self.pending, deferred)
+    }
+}
+
+const fn aborted(kind: &Kind, operation: Op) -> Error {
+    Error::Aborted {
+        model: kind.facts.name,
+        operation,
     }
 }
 
@@ -427,58 +448,57 @@ pub(super) type Sets = Vec<(&'static str, Node)>;
 pub(super) trait Create: Send {
     fn kind(&self) -> &'static Kind;
     /// `before_save` and `before_create` of the model's `Callbacks`.
-    fn before<'a>(&'a self, _values: &'a mut Values, _db: Erased<'a>) -> DynFuture<'a, ()> {
-        steps::nothing()
-    }
+    fn before<'a>(&'a self, values: &'a mut Values, db: Erased<'a>) -> DynFuture<'a, ()>;
     /// The chain up to the statement.
-    fn begin(&mut self, _values: &mut Values) -> Result<()> {
-        Ok(())
-    }
+    fn begin(&mut self, values: &mut Values) -> Result<()>;
     fn decode(&mut self, rows: &[crate::driver::Row]) -> Result<()>;
     fn put_back(&mut self, values: &[(&'static str, Bind)]);
     /// The stored record. Only after [`Create::decode`].
     fn stored(&self) -> Result<&dyn Row>;
-    fn settle<'a>(&'a mut self, _db: Erased<'a>) -> DynFuture<'a, ()> {
-        steps::nothing()
-    }
+    fn settle<'a>(&'a mut self, db: Erased<'a>) -> DynFuture<'a, ()>;
 }
 
-/// A row to insert that owns all it needs, in a box only when it has callbacks.
-pub(super) enum New {
-    Plain(PlainCreate),
-    Hooked(Box<dyn CreateHooked>),
-}
-
-/// A [`Create`] that gives its record back untyped.
-pub(super) trait CreateHooked: Create {
-    fn into_stored(self: Box<Self>) -> Option<Box<dyn Any>>;
-}
+/// A row to insert that is not part of a graph.
+pub(super) type New = Creating<callbacks::NoKids>;
 
 impl New {
     #[inline(always)]
     pub(super) fn of<M: Model>() -> Self {
-        let of = const {
-            if M::HOOKED {
-                hooked_create::<M>
-            } else {
-                plain_create::<M> as fn() -> Self
-            }
-        };
-        of()
+        Self::with::<M>(callbacks::NoKids)
+    }
+}
+
+/// A row to insert. It names its model by [`Kind`] only, so every model shares its steps.
+pub(super) struct Creating<K> {
+    kind: &'static Kind,
+    decode: fn(&[crate::driver::Row]) -> Result<Box<dyn Row>>,
+    stored: Option<Box<dyn Row>>,
+    /// What the chain began. In a box: most models have no chain.
+    pending: Option<Box<callbacks::Staged>>,
+    kids: K,
+}
+
+impl<K> Creating<K> {
+    #[inline(always)]
+    pub(super) fn with<M: Model>(kids: K) -> Self {
+        Self {
+            kind: Kind::of::<M>(),
+            decode: M::decode,
+            stored: None,
+            pending: None,
+            kids,
+        }
     }
 
     /// The stored record, of the model this was made for.
     #[inline(always)]
     pub(super) fn taken<M: Model>(self) -> Result<M> {
-        unboxed(self.untyped())
+        unboxed(any_of(self.stored))
     }
+}
 
-    fn untyped(self) -> Option<Box<dyn Any>> {
-        match self {
-            Self::Plain(new) => new.stored.map(|row| row.into_any()),
-            Self::Hooked(new) => new.into_stored(),
-        }
-    }
+fn any_of(stored: Option<Box<dyn Row>>) -> Option<Box<dyn Any>> {
+    stored.map(|row| row.into_any())
 }
 
 #[inline(always)]
@@ -491,44 +511,11 @@ fn unboxed<M: Model>(stored: Option<Box<dyn Any>>) -> Result<M> {
     Err(super::no_row())
 }
 
-#[inline(always)]
-fn hooked_create<M: Model>() -> New {
-    New::Hooked(Box::new(Creating::<M, _>::new(callbacks::NoKids)))
-}
-
-#[inline(always)]
-fn plain_create<M: Model>() -> New {
-    New::Plain(PlainCreate {
-        kind: Kind::of::<M>(),
-        decode: M::decode,
-        stored: None,
-    })
-}
-
-impl std::ops::Deref for New {
-    type Target = dyn Create;
-    fn deref(&self) -> &Self::Target {
-        match self {
-            Self::Plain(new) => new,
-            Self::Hooked(new) => &**new,
-        }
-    }
-}
-
-impl std::ops::DerefMut for New {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        match self {
-            Self::Plain(new) => new,
-            Self::Hooked(new) => &mut **new,
-        }
-    }
-}
-
-/// The row of a model without callbacks.
-pub(super) struct PlainCreate {
-    kind: &'static Kind,
-    decode: fn(&[crate::driver::Row]) -> Result<Box<dyn Row>>,
-    stored: Option<Box<dyn Row>>,
+/// The after halves a chain began, to be run once.
+fn begun(pending: &mut Option<Box<callbacks::Staged>>) -> callbacks::Staged {
+    pending
+        .take()
+        .map_or_else(callbacks::Staged::none, |pending| *pending)
 }
 
 /// Set `values` on a record in memory.
@@ -538,9 +525,28 @@ pub(super) fn put_all(record: &mut dyn Row, values: &[(&'static str, Bind)]) {
     }
 }
 
-impl Create for PlainCreate {
+impl<K: callbacks::Interleaved> Create for Creating<K> {
     fn kind(&self) -> &'static Kind {
         self.kind
+    }
+    fn before<'a>(&'a self, values: &'a mut Values, db: Erased<'a>) -> DynFuture<'a, ()> {
+        let slot = DraftSlot::Create(values);
+        steps::before(self.kind, slot, None, Op::Create, db)
+    }
+    fn begin(&mut self, values: &mut Values) -> Result<()> {
+        if let Some(chain) = self.kind.chain() {
+            let mut draft = DraftCore::new(DraftSlot::Create(values), None, self.kind.facts);
+            let pending = chain.begin(&mut draft, Op::Create)?;
+            if pending.skipped().is_some() {
+                // An `around_*` that did not yield: Rails' record is unsaved, in memory, and still gets its after halves and
+                // `after_*` callbacks. A create has no stored row to hand them (the key is not assigned), so it ends as a
+                // halt, after halves only.
+                chain.unwind_skipped(pending);
+                return Err(aborted(self.kind, Op::Create));
+            }
+            self.pending = Some(Box::new(pending));
+        }
+        Ok(())
     }
     fn decode(&mut self, rows: &[crate::driver::Row]) -> Result<()> {
         self.stored = Some((self.decode)(rows)?);
@@ -554,83 +560,11 @@ impl Create for PlainCreate {
     fn stored(&self) -> Result<&dyn Row> {
         self.stored.as_deref().ok_or_else(super::no_row)
     }
-}
-
-pub(super) struct Creating<M: Model, K> {
-    kids: K,
-    pending: callbacks::Staged<M>,
-    stored: Option<M>,
-}
-
-impl<M: Model, K> Creating<M, K> {
-    pub(super) const fn new(kids: K) -> Self {
-        Self {
-            kids,
-            pending: callbacks::Staged::none(),
-            stored: None,
-        }
-    }
-
-    pub(super) fn finish(self) -> Result<M> {
-        super::committed(self.stored)
-    }
-}
-
-impl<M: Model> CreateHooked for Creating<M, callbacks::NoKids> {
-    fn into_stored(self: Box<Self>) -> Option<Box<dyn Any>> {
-        Some(Box::new(self.stored?))
-    }
-}
-
-impl<M: Model, K: callbacks::Interleaved<M>> Create for Creating<M, K> {
-    fn kind(&self) -> &'static Kind {
-        Kind::of::<M>()
-    }
-    fn before<'a>(&'a self, values: &'a mut Values, db: Erased<'a>) -> DynFuture<'a, ()> {
-        if !M::HOOKED {
-            return steps::nothing();
-        }
-        Box::pin(async move {
-            M::__before_create(&mut Draft::creating(values))?;
-            steps::before_write_in::<M>(&mut Draft::creating(values), Op::Create, db).await
-        })
-    }
-    fn begin(&mut self, values: &mut Values) -> Result<()> {
-        if M::HOOKED
-            && let Some(chain) = M::__chain()
-        {
-            let pending = chain.begin(&mut Draft::creating(values), Op::Create)?;
-            if pending.skipped().is_some() {
-                // An `around_*` that did not yield: Rails' record is unsaved, in memory, and still gets its after halves and
-                // `after_*` callbacks. A create has no stored row to hand them (the key is not assigned), so it ends as a
-                // halt, after halves only.
-                chain.unwind_skipped(pending);
-                return Err(Error::aborted::<M>(Op::Create));
-            }
-            self.pending = pending;
-        }
-        Ok(())
-    }
-    fn decode(&mut self, rows: &[crate::driver::Row]) -> Result<()> {
-        self.stored = Some(super::decode_returned::<M>(rows)?);
-        Ok(())
-    }
-    fn put_back(&mut self, values: &[(&'static str, Bind)]) {
-        if let Some(stored) = &mut self.stored {
-            put_all(stored, values);
-        }
-    }
-    fn stored(&self) -> Result<&dyn Row> {
-        match &self.stored {
-            Some(stored) => Ok(stored),
-            None => Err(super::no_row()),
-        }
-    }
     fn settle<'a>(&'a mut self, db: Erased<'a>) -> DynFuture<'a, ()> {
-        let Some(stored) = self.stored.as_ref() else {
+        let Some(stored) = self.stored.as_deref() else {
             return steps::nothing();
         };
-        let pending = std::mem::replace(&mut self.pending, callbacks::Staged::none());
+        let pending = begun(&mut self.pending);
         steps::settle(stored, Op::Create, db, pending, &mut self.kids)
     }
 }
@@ -639,13 +573,9 @@ impl<M: Model, K: callbacks::Interleaved<M>> Create for Creating<M, K> {
 pub(super) trait Update: Send {
     fn record(&self) -> &dyn KeyedRow;
     /// `before_save` and `before_update` of the model's `Callbacks`.
-    fn before<'a>(&'a self, _sets: &'a mut Sets, _db: Erased<'a>) -> DynFuture<'a, ()> {
-        steps::nothing()
-    }
+    fn before<'a>(&'a self, sets: &'a mut Sets, db: Erased<'a>) -> DynFuture<'a, ()>;
     /// The chain up to the statement: `true` when an `around_update` did not yield.
-    fn begin(&mut self, _sets: &mut Sets) -> Result<bool> {
-        Ok(false)
-    }
+    fn begin(&mut self, sets: &mut Sets) -> Result<bool>;
     /// The stored row worked out from `sets`, `false` when it has to be read back.
     fn apply(&mut self, sets: &[(&'static str, Node)], bump: Option<(&'static str, Bind)>) -> bool;
     /// [`apply`](Self::apply) on the record itself: what it was is gone afterwards, its key is not.
@@ -654,95 +584,95 @@ pub(super) trait Update: Send {
     fn put_back(&mut self, values: &[(&'static str, Bind)]);
     /// The row as stored, the record itself before that.
     fn stored(&self) -> &dyn Row;
-    fn settle<'a>(&'a mut self, _db: Erased<'a>) -> DynFuture<'a, ()> {
-        steps::nothing()
-    }
+    fn settle<'a>(&'a mut self, db: Erased<'a>) -> DynFuture<'a, ()>;
 }
 
-/// An update that owns its record, as [`New`] is for a create.
-pub(super) enum Edit {
-    Plain(PlainUpdate),
-    Hooked(Box<dyn UpdateHooked>),
-}
-
-/// An [`Update`] that gives its record back untyped.
-pub(super) trait UpdateHooked: Update {
-    fn into_stored(self: Box<Self>) -> Box<dyn Any>;
-}
+/// An update that is not part of a graph.
+pub(super) type Edit = Updating<callbacks::NoKids>;
 
 impl Edit {
     #[inline(always)]
     pub(super) fn of<M: Keyed + Writable>(record: M) -> Self {
-        let of = const {
-            if M::HOOKED {
-                hooked_update::<M>
-            } else {
-                plain_update::<M> as fn(M) -> Self
-            }
-        };
-        of(record)
+        Self::with(record, callbacks::NoKids)
+    }
+}
+
+/// An update and its record, without their model as [`Creating`] is.
+pub(super) struct Updating<K> {
+    record: Box<dyn KeyedRow>,
+    decode: fn(&[crate::driver::Row]) -> Result<Box<dyn Row>>,
+    stored: Option<Box<dyn Row>>,
+    pending: Option<Box<callbacks::Staged>>,
+    kids: K,
+}
+
+impl<K> Updating<K> {
+    #[inline(always)]
+    pub(super) fn with<M: Keyed + Writable>(record: M, kids: K) -> Self {
+        Self {
+            record: Box::new(record),
+            decode: M::decode,
+            stored: None,
+            pending: None,
+            kids,
+        }
     }
 
     /// The row as stored, of the model this was made for: the record itself when nothing differed.
     #[inline(always)]
     pub(super) fn taken<M: Model>(self) -> Result<M> {
-        unboxed(Some(self.untyped()))
-    }
-
-    fn untyped(self) -> Box<dyn Any> {
-        match self {
-            Self::Plain(done) => match done.stored {
-                Some(stored) => stored.into_any(),
-                None => done.record.into_any(),
-            },
-            Self::Hooked(done) => done.into_stored(),
-        }
+        unboxed(Some(either(self.stored, self.record)))
     }
 }
 
-#[inline(always)]
-fn hooked_update<M: Keyed + Writable>(record: M) -> Edit {
-    Edit::Hooked(Box::new(Updating::new(record, callbacks::NoKids)))
-}
-
-#[inline(always)]
-fn plain_update<M: Keyed + Writable>(record: M) -> Edit {
-    Edit::Plain(PlainUpdate {
-        record: Box::new(record),
-        decode: M::decode,
-        stored: None,
-    })
-}
-
-impl std::ops::Deref for Edit {
-    type Target = dyn Update;
-    fn deref(&self) -> &Self::Target {
-        match self {
-            Self::Plain(row) => row,
-            Self::Hooked(row) => &**row,
-        }
+fn either(stored: Option<Box<dyn Row>>, record: Box<dyn KeyedRow>) -> Box<dyn Any> {
+    match stored {
+        Some(stored) => stored.into_any(),
+        None => record.into_any(),
     }
 }
 
-impl std::ops::DerefMut for Edit {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        match self {
-            Self::Plain(row) => row,
-            Self::Hooked(row) => &mut **row,
-        }
-    }
+/// The saved changes of an update, typed.
+pub(super) fn typed<M: Model>(changes: Vec<super::Changed>) -> Vec<AttributeChange<M>> {
+    changes
+        .into_iter()
+        .map(|(name, was, now)| AttributeChange::new(name, was, now))
+        .collect()
 }
 
-/// The record of a model without callbacks.
-pub(super) struct PlainUpdate {
-    record: Box<dyn KeyedRow>,
-    decode: fn(&[crate::driver::Row]) -> Result<Box<dyn Row>>,
-    stored: Option<Box<dyn Row>>,
-}
-
-impl Update for PlainUpdate {
+impl<K: callbacks::Interleaved> Update for Updating<K> {
     fn record(&self) -> &dyn KeyedRow {
         &*self.record
+    }
+    fn before<'a>(&'a self, sets: &'a mut Sets, db: Erased<'a>) -> DynFuture<'a, ()> {
+        let slot = DraftSlot::Update(sets);
+        steps::before(
+            self.record.kind(),
+            slot,
+            Some(&*self.record),
+            Op::Update,
+            db,
+        )
+    }
+    fn begin(&mut self, sets: &mut Sets) -> Result<bool> {
+        let kind = self.record.kind();
+        if let Some(chain) = kind.chain() {
+            let slot = DraftSlot::Update(sets);
+            let mut draft = DraftCore::new(slot, Some(&*self.record), kind.facts);
+            let pending = chain.begin(&mut draft, Op::Update)?;
+            if let Some(skipped) = pending.skipped() {
+                // An `around_*` that did not yield: nothing is written, the record is as it was, and the after halves
+                // and `after_*` callbacks still run. An `around_save` makes the update `false`, an `around_update` leaves it
+                // a success (`create_or_update` returns `result != false`).
+                chain.finish_skipped(&*self.record, Op::Update, pending)?;
+                return match skipped {
+                    callbacks::Skipped::Save => Err(aborted(kind, Op::Update)),
+                    callbacks::Skipped::Write => Ok(true),
+                };
+            }
+            self.pending = Some(Box::new(pending));
+        }
+        Ok(false)
     }
     fn apply(&mut self, sets: &[(&'static str, Node)], bump: Option<(&'static str, Bind)>) -> bool {
         let Some(binds) = super::memory_binds(sets, bump) else {
@@ -771,103 +701,12 @@ impl Update for PlainUpdate {
             None => &*self.record,
         }
     }
-}
-
-pub(super) struct Updating<M: Model, K> {
-    record: M,
-    kids: K,
-    pending: callbacks::Staged<M>,
-    stored: Option<M>,
-}
-
-impl<M: Model, K> Updating<M, K> {
-    pub(super) const fn new(record: M, kids: K) -> Self {
-        Self {
-            record,
-            kids,
-            pending: callbacks::Staged::none(),
-            stored: None,
-        }
-    }
-
-    /// The row as stored: the record itself when nothing differed.
-    pub(super) fn finish(self) -> M {
-        self.stored.unwrap_or(self.record)
-    }
-}
-
-impl<M: Keyed + Writable> UpdateHooked for Updating<M, callbacks::NoKids> {
-    fn into_stored(self: Box<Self>) -> Box<dyn Any> {
-        Box::new(self.finish())
-    }
-}
-
-/// The saved changes of an update, typed.
-pub(super) fn typed<M: Model>(changes: Vec<super::Changed>) -> Vec<AttributeChange<M>> {
-    changes
-        .into_iter()
-        .map(|(name, was, now)| AttributeChange::new(name, was, now))
-        .collect()
-}
-
-impl<M: Keyed + Writable, K: callbacks::Interleaved<M>> Update for Updating<M, K> {
-    fn record(&self) -> &dyn KeyedRow {
-        &self.record
-    }
-    fn before<'a>(&'a self, sets: &'a mut Sets, db: Erased<'a>) -> DynFuture<'a, ()> {
-        if !M::HOOKED {
-            return steps::nothing();
-        }
-        let record = &self.record;
-        Box::pin(async move {
-            M::__before_update(&mut Draft::updating(record, sets))?;
-            steps::before_write_in(&mut Draft::updating(record, sets), Op::Update, db).await
-        })
-    }
-    fn begin(&mut self, sets: &mut Sets) -> Result<bool> {
-        if M::HOOKED
-            && let Some(chain) = M::__chain()
-        {
-            let pending = chain.begin(&mut Draft::updating(&self.record, sets), Op::Update)?;
-            if let Some(skipped) = pending.skipped() {
-                // An `around_*` that did not yield: nothing is written, the record is as it was, and the after halves
-                // and `after_*` callbacks still run. An `around_save` makes the update `false`, an `around_update` leaves it
-                // a success (`create_or_update` returns `result != false`).
-                chain.finish_skipped(&self.record, Op::Update, pending)?;
-                return match skipped {
-                    callbacks::Skipped::Save => Err(Error::aborted::<M>(Op::Update)),
-                    callbacks::Skipped::Write => Ok(true),
-                };
-            }
-            self.pending = pending;
-        }
-        Ok(false)
-    }
-    fn apply(&mut self, sets: &[(&'static str, Node)], bump: Option<(&'static str, Bind)>) -> bool {
-        self.stored = super::updated_in_memory::<M>(&self.record, sets, bump);
-        self.stored.is_some()
-    }
-    fn apply_in_place(&mut self, sets: &[(&'static str, Node)]) -> bool {
-        super::updated_in_place(&mut self.record, sets)
-    }
-    fn decode(&mut self, rows: &[crate::driver::Row]) -> Result<()> {
-        self.stored = Some(super::decode_returned::<M>(rows)?);
-        Ok(())
-    }
-    fn put_back(&mut self, values: &[(&'static str, Bind)]) {
-        if let Some(stored) = &mut self.stored {
-            put_all(stored, values);
-        }
-    }
-    fn stored(&self) -> &dyn Row {
-        self.stored.as_ref().unwrap_or(&self.record)
-    }
     fn settle<'a>(&'a mut self, db: Erased<'a>) -> DynFuture<'a, ()> {
-        if !M::HOOKED {
-            return steps::nothing();
-        }
-        let pending = std::mem::replace(&mut self.pending, callbacks::Staged::none());
-        let stored = self.stored.as_ref().unwrap_or(&self.record);
+        let pending = begun(&mut self.pending);
+        let stored: &dyn Row = match &self.stored {
+            Some(stored) => &**stored,
+            None => &*self.record,
+        };
         steps::settle(stored, Op::Update, db, pending, &mut self.kids)
     }
 }
