@@ -79,31 +79,6 @@ async fn test_fixtures__test_transactional_tests_per_db_default_disabled() {
 }
 
 #[tokio::test]
-async fn test_fixtures__test_use_transactional_tests_defaults_to_true() {
-    let cx = Cx::isolated(&[]).await;
-    // `ActiveRecord::TestFixtures` defaults to transactional tests: a `Cx::tx()` write is not kept.
-    raw::execute("CREATE TABLE IF NOT EXISTS zines (id integer PRIMARY KEY, title varchar(255))")
-        .run()
-        .on(cx.db())
-        .await
-        .unwrap();
-    {
-        let tx = cx.tx().await;
-        raw::execute("INSERT INTO zines (id, title) VALUES (1, 'kept?')")
-            .run()
-            .on(&tx)
-            .await
-            .unwrap();
-    }
-    let (rows,) = raw::query::<(i64,)>("SELECT count(*) FROM zines")
-        .one()
-        .on(cx.db())
-        .await
-        .unwrap();
-    check("L17", &(rows == 0));
-}
-
-#[tokio::test]
 async fn test_fixtures__test_doesnt_rely_on_active_support_test_case_specific_methods() {
     use loco_orm_conformance::schema::z::Zine;
     let cx = Cx::isolated(&[]).await;

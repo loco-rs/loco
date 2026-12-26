@@ -1548,8 +1548,9 @@ area = "misc"
 ruby = "test_column_types_typecast"
 class = "BasicsTest"
 kind = "def"
-status = "compile-fail"
-decision = "D255"
+status = "port"
+decision = "D4900"
+tags = ["was:compile-fail"]
 
 [[test]]
 id = "base__test_column_types_on_queries_on_postgresql"

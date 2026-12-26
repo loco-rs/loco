@@ -2,6 +2,14 @@
 use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 
+/// `AbstractCompany < Company`: `self.abstract_class = true`.
+struct AbstractCompany;
+
+impl loco_orm::model::AbstractModel for AbstractCompany {
+    const NAME: &'static str = "AbstractCompany";
+}
+
+/// An abstract model has no struct fields to list, so its names are asked of the base it is.
 #[tokio::test]
 async fn base__test_attribute_names_on_abstract_class() {
     if rails_skipped() {
@@ -10,7 +18,7 @@ async fn base__test_attribute_names_on_abstract_class() {
     let cx = Cx::new(&[]).await;
     check(
         "L1647",
-        &loco_orm::exec::Base("AbstractCompany")
+        &loco_orm::exec::Base(<AbstractCompany as loco_orm::model::AbstractModel>::NAME)
             .attribute_names(cx.db())
             .await,
     );

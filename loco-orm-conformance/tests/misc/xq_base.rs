@@ -139,6 +139,8 @@ async fn base__test_find_on_abstract_base_class_doesnt_use_type_condition() {
 }
 
 /// `klass.all.merge!(select: "foo").select_values == ["foo"]`: a select given as a fragment is kept as its text.
+/// `merge!` with a hash calls `select!`, which is `select` here: a query with a projection is another type and
+/// is not merged.
 #[tokio::test]
 async fn base__test_scoped_can_take_a_values_hash() {
     let _cx = Cx::new(&[]).await;

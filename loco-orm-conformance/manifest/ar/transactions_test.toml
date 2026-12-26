@@ -137,9 +137,9 @@ area = "transactions"
 ruby = "test_connection_removed_from_pool_when_thread_killed_in_begin_after_successfully_beginning_a_transaction"
 class = "TransactionTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3608"
-tags = ["t1e:was:na(R07)"]
+status = "port"
+decision = "D4901"
+tags = ["t1e:was:na(R07)", "was:na(R09)"]
 
 [[test]]
 id = "transactions__test_rollback_dirty_changes_multiple_saves"

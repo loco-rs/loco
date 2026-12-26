@@ -4,8 +4,9 @@ use loco_orm::exec::TxStep;
 use loco_orm::Db;
 use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::models::Topic;
-use loco_orm_conformance::oracle::{check_held, check_passes};
+use loco_orm_conformance::oracle::{check_held, check_passes, known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
+use std::future::Future as _;
 
 const FIXTURES: &[&str] = &["topics"];
 
@@ -236,5 +237,40 @@ async fn transactions__test_connection_removed_from_pool_when_begin_raises_after
     check("L307", &message(&outcome));
     check_held("L308", &["refute"], !in_pool(cx.db(), slot));
     check_held("L309", &["refute"], !in_pool(cx.db(), slot));
+    cx.db().enable_lazy_transactions();
+}
+
+/// The thread that is in `BEGIN` is killed: here the task's future is dropped while the `BEGIN` waits for its answer.
+#[tokio::test]
+async fn transactions__test_connection_removed_from_pool_when_thread_killed_in_begin_after_successfully_beginning_a_transaction(
+) {
+    if known_gap(Dialect::Sqlite, "cancelled-begin-keeps-connection") {
+        return;
+    }
+    let cx = Cx::isolated_file(FIXTURES).await;
+    // The connection is open before the transaction, so the first thing the block waits for is its `BEGIN`.
+    fifth_title(cx.db()).await;
+    // `connection.disable_lazy_transactions!`
+    let _ = cx.db().raw_connection();
+    let mut block = Box::pin(cx.db().transaction::<_, _, Error>(async |_| Ok(())));
+    let ended = std::future::poll_fn(|context| {
+        std::task::Poll::Ready(block.as_mut().poll(context).is_ready())
+    })
+    .await;
+    let pool = cx.db().connection_pool();
+    let held = pool.connections().iter().find(|c| c.in_use).map(|c| c.id);
+    let slot = held
+        .filter(|_| !ended)
+        .expect("the block holds a connection and waits for its BEGIN");
+    drop(block);
+    for _ in 0..200 {
+        if !in_pool(cx.db(), slot) {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    // `assert_not connection.active?` and `assert_not pool.connections.include?(connection)`.
+    check_held("L331", &["refute"], !in_pool(cx.db(), slot));
+    check_held("L332", &["refute"], !in_pool(cx.db(), slot));
     cx.db().enable_lazy_transactions();
 }

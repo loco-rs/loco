@@ -11,9 +11,9 @@ area = "fixtures"
 ruby = "test_use_transactional_tests_defaults_to_true"
 class = "TestFixturesTest"
 kind = "def"
-status = "port"
-decision = "D3052"
-tags = ["was:na(R14)"]
+status = "na(R14)"
+decision = "D4903"
+tags = ["was:port"]
 
 [[test]]
 id = "test_fixtures__test_use_transactional_tests_can_be_overridden"

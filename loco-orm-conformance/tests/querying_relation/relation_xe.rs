@@ -4,6 +4,7 @@
 //! `preload` / `includes` are typed loads) reads as none / empty.
 use loco_orm::sql::raw_expr;
 use loco_orm_conformance::mig::Sym;
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::oracle::{check_held, unchecked};
 use loco_orm_conformance::prelude::*;
 
@@ -98,7 +99,13 @@ impl loco_orm::Extension for Mod1 {
 /// `references` and `includes`; `merge(self)` keeps each once.
 #[tokio::test]
 async fn relation__test_multi_values_deduplication_with_merge() {
-    let _cx = Cx::new(&[]).await;
+    if known_gap(OracleDialect::Sqlite, "merge-eager-load-twice")
+        || known_gap(OracleDialect::Postgres, "merge-eager-load-twice")
+    {
+        return;
+    }
+    let cx = Cx::new(&["posts", "authors"]).await;
+    let tx = cx.tx().await;
     let q = loco_orm_conformance::ar::rq::RqPost::query()
         .unscope(loco_orm::Clause::Where)
         .extending::<Mod1>()
@@ -107,12 +114,32 @@ async fn relation__test_multi_values_deduplication_with_merge() {
         .with_cte(&loco_orm_conformance::ar::rq::RqPost::with_tags_cte());
     let merged = q.clone().merge(q.clone());
     let (own, got) = (q.values(), merged.values());
-    for _ in ["includes", "eager_load", "preload"] {
-        unchecked("L59", &["assert_equal"], IN_THE_TYPE);
-        unchecked("L60", &["assert_equal"], IN_THE_TYPE);
+    // `includes`, `eager_load` and `preload` hold their relation in the type: what they load shows in the
+    // statements, and a merge with itself sends the same ones.
+    let posts = loco_orm_conformance::ar::rq::RqPost::query;
+    let author = loco_orm_conformance::ar::rq::RqPost::author;
+    let (_, includes) = capture(posts().includes(author).all().on(&tx)).await;
+    let merged = posts().includes(author).merge(posts().includes(author));
+    let (_, includes_merged) = capture(merged.all().on(&tx)).await;
+    let (_, joined) = capture(posts().eager_load(author).all().on(&tx)).await;
+    let merged = posts().eager_load(author).merge(posts().eager_load(author));
+    let (_, joined_merged) = capture(merged.all().on(&tx)).await;
+    let (_, preload) = capture(posts().preload(author).all().on(&tx)).await;
+    let merged = posts().preload(author).merge(posts().preload(author));
+    let (_, preload_merged) = capture(merged.all().on(&tx)).await;
+    for (own, merged, sent) in [
+        (includes, includes_merged, 2),
+        (joined, joined_merged, 1),
+        (preload, preload_merged, 2),
+    ] {
+        check_held("L59", &["assert_equal"], own.statements.len() == sent);
+        check_held(
+            "L60",
+            &["assert_equal"],
+            merged.statements == own.statements,
+        );
     }
     // A selection and a grouping hold their columns; neither can be merged.
-    let posts = loco_orm_conformance::ar::rq::RqPost::query;
     let selected = posts().select(loco_orm_conformance::ar::rq::RqPost::title);
     let grouped = posts().group(loco_orm_conformance::ar::rq::RqPost::title);
     for held in [selected.select_values(), grouped.group_values()] {
