@@ -72,7 +72,7 @@ pub(super) async fn copy_table(
             dialect: exec.dialect(),
         });
     }
-    let Some(live) = read(exec, from).await? else {
+    let Some(live) = read(exec, from, true).await? else {
         return Err(Error::Configuration(format!(
             "copy_table: no table `{from}`"
         )));

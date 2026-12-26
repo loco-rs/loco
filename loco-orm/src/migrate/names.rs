@@ -4,7 +4,7 @@
 
 use crate::ast::ddl::{DdlOp, ForeignKeyDef, IndexDef, TableDef};
 
-use super::schema::{default_index_name, fk_name, Op};
+use super::schema::{default_index_name, fk_name, morph_index_name, Op};
 
 /// A prefix and a suffix for every table name.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -37,9 +37,20 @@ impl TableNames {
 
     fn index(&self, mut index: IndexDef) -> IndexDef {
         let derived = index.name == default_index_name(&index.table, &index);
+        // The index of a polymorphic reference is named after the reference.
+        let morph = match &index.columns[..] {
+            [kind, id] => kind
+                .strip_suffix("_type")
+                .filter(|name| id.strip_suffix("_id") == Some(name))
+                .filter(|name| index.name == morph_index_name(&index.table, name))
+                .map(str::to_owned),
+            _ => None,
+        };
         index.table = self.table(&index.table);
         if derived {
             index.name = default_index_name(&index.table, &index);
+        } else if let Some(name) = morph {
+            index.name = morph_index_name(&index.table, &name);
         }
         index
     }
@@ -90,6 +101,7 @@ impl TableNames {
             | DdlOp::RemoveForeignKey(_)
             | DdlOp::ValidateForeignKey(_) => self.step_index(op),
             DdlOp::ValidateConstraint { .. }
+            | DdlOp::RemoveConstraint { .. }
             | DdlOp::AddCheck { .. }
             | DdlOp::RemoveCheck { .. }
             | DdlOp::RenameConstraint { .. }
@@ -235,6 +247,10 @@ impl TableNames {
     fn step_constraint(&self, op: DdlOp) -> DdlOp {
         let t = |name: String| self.table(&name);
         match op {
+            DdlOp::RemoveConstraint { table, name } => DdlOp::RemoveConstraint {
+                table: t(table),
+                name,
+            },
             DdlOp::ValidateConstraint { table, name } => DdlOp::ValidateConstraint {
                 table: t(table),
                 name,

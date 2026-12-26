@@ -574,12 +574,6 @@ async fn migration__command_recorder__test_invert_remove_foreign_key_with_column
 
 #[tokio::test]
 async fn migration__command_recorder__test_invert_remove_foreign_key_with_primary_key() {
-    if known_gap(OracleDialect::Sqlite, "foreign-key-primary-key-column") {
-        return;
-    }
-    if known_gap(OracleDialect::Postgres, "foreign-key-primary-key-column") {
-        return;
-    }
     let _cx = Cx::new(&[]).await;
     let enable = inverse(SYM, |s| {
         s.remove_foreign_key("dogs", "people")
@@ -591,12 +585,6 @@ async fn migration__command_recorder__test_invert_remove_foreign_key_with_primar
 #[tokio::test]
 async fn migration__command_recorder__test_invert_remove_foreign_key_with_primary_key_and_to_table_in_options(
 ) {
-    if known_gap(OracleDialect::Sqlite, "foreign-key-primary-key-column") {
-        return;
-    }
-    if known_gap(OracleDialect::Postgres, "foreign-key-primary-key-column") {
-        return;
-    }
     let _cx = Cx::new(&[]).await;
     let enable = inverse(SYM, |s| {
         s.remove_foreign_key("dogs", "people").primary_key("uuid");

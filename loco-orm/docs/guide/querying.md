@@ -333,6 +333,9 @@ with the operators of [section 3.3](#33-and-or-not) and nothing else. A list is 
 `Cond::any_of(list)` (OR; an empty list is `Cond::never()`, so the query matches
 nothing and sends no statement).
 
+A chain of `&` or `|` may be of any length. Conditions nested more than 1000 levels deep (`((a | b) & c) | d ..`), and arithmetic more than 250 levels deep, are
+`Error::Configuration` when the query runs.
+
 Conditions on the same model keep its type through `&` and `|`, so a named
 condition is an ordinary function returning `Cond<Book>`:
 
@@ -1921,7 +1924,8 @@ equality conditions of a scope are the default values of a new row, as in Rails.
 `Model::unscoped()` is a query without the scope. `.unscope(..)` removes part of what the
 query holds, the scope's included: a `Clause` (`Where`, `Order`, `Limit`, `Offset`,
 `Distinct`, `Lock`, `Having`), a column (every condition on it), or a tuple of up to four
-of these. `unscope_joins()` and `unscope_loads()` drop the joins and the preloads.
+of these. `unscope_joins()` drops the joins, one written as text included, and leaves an `eager_load` its own;
+`unscope_loads()` drops the preloads, and the joins that `eager_load` added.
 `Query::raw()` is the query the scope never touches.
 
 ```rust
@@ -3819,7 +3823,7 @@ Public names the topics of this page use that no earlier section names. Each is 
 | `group_values` | Rails `group_values`: the columns the query groups by, by name. |
 | `ids_async` | Start reading the keys in the background (Rails `async_ids`). |
 | `insert_dot` | The Graphviz text of an `INSERT` into this query's table (no values yet). |
-| `is_empty_scope` | Rails `empty_scope?`: the query has nothing the model's own scope does not. |
+| `is_empty_scope` | Rails `empty_scope?`: the query says nothing, as `unscoped()`; `false` for a model with a default scope. |
 | `last_or_fail` | The last row by key order, or `Error::NotFound` (Rails `last!`). |
 | `limit_value` | The row limit (Rails `limit_value`, Arel `taken`): `None` without one. |
 | `maximum_async` | Start `MAX(expr)` in the background (Rails `async_maximum`). |

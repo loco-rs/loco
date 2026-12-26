@@ -7,6 +7,8 @@
 //! `Exists`, `Scalar` and `InQuery` write their subquery through `select::select_into`
 //! (compound, `WITH` and lock included).
 
+mod logic;
+
 use super::dialect::SqlDialect;
 use super::quote::text as sql_literal;
 use super::select::select_into;
@@ -14,7 +16,7 @@ use super::sql::{Sink, SinkExt, SqlBuf};
 use crate::ast::ddl::CollationDef;
 use crate::ast::{
     BinOp, DatePart, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, RoundMode, TruncUnit,
-    WindowAst,
+    WindowAst, DEEPEST, TALLEST,
 };
 use crate::error::{Dialect, Error, Result};
 use crate::types::{Bind, Element, LogicalType};
@@ -322,6 +324,8 @@ pub fn prec<D: SqlDialect>(node: &Node) -> Prec {
         | Node::Star
         | Node::TableStar(_)
         | Node::Regexp { .. } => Prec::Custom,
+        Node::Logic(long) => logic::logic_prec::<D>(long),
+        Node::TooDeep => Prec::Atom,
         Node::Binary(..)
         | Node::Not(_)
         | Node::IsNull(_)
@@ -806,7 +810,7 @@ fn affix_bind<D: SqlDialect, S: Sink>(out: &mut S, literal: &str) -> R {
 /// A `WHERE` / `HAVING` condition: a whole condition that is one `OR` is parenthesised, as Arel groups it
 /// (`WHERE (a OR b)`); an `OR` inside an `AND` is by precedence.
 pub fn condition<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
-    if matches!(node, Node::Binary(_, BinOp::Or, _)) {
+    if node.is_logic(BinOp::Or) {
         out.push_char('(');
         expr::<D, S>(node, out)?;
         out.push_char(')');
@@ -886,6 +890,13 @@ pub fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
         Node::Collate(inner, collation) => return collate_node::<D, S>(inner, collation, out),
         Node::Cast(inner, to) => return cast_node::<D, S>(inner, to, out),
         Node::Binary(left, op, right) => return binary_node::<D, S>(left, *op, right, out),
+        Node::Logic(long) => return logic::long::<D, S>(long, out),
+        Node::TooDeep => {
+            return Err(Error::Configuration(format!(
+                "an expression is nested too deep: more than {DEEPEST} levels of conditions, or \
+                 {TALLEST} of arithmetic"
+            )))
+        }
         Node::BitNot(_)
         | Node::Not(_)
         | Node::IsNull(_)

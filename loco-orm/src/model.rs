@@ -594,6 +594,12 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         Vec::new()
     }
 
+    /// The `#[transient]` attributes with `#[column(initial = f)]`, by name.
+    #[doc(hidden)]
+    fn __transient_initial() -> Vec<(&'static str, Bind)> {
+        Vec::new()
+    }
+
     /// `#[column(normalize = f)]`: the value `f` makes of what is written to `column`.
     #[doc(hidden)]
     #[must_use]
@@ -3914,8 +3920,24 @@ impl crate::exec::Transaction<'_> {
         F: AsyncFnOnce(&crate::exec::Savepoint<'_>, M) -> std::result::Result<T, Er>,
         Er: From<Error>,
     {
+        self.lock_guarded(record, options, false, f).await
+    }
+
+    /// `with_lock`; under a write guard (`prevent`) the locking read is refused, as a write is.
+    async fn lock_guarded<M, F, T, Er>(
+        &self,
+        record: &M,
+        options: crate::exec::TxOptions,
+        prevent: bool,
+        f: F,
+    ) -> std::result::Result<T, Er>
+    where
+        M: Keyed + Send + Sync,
+        F: AsyncFnOnce(&crate::exec::Savepoint<'_>, M) -> std::result::Result<T, Er>,
+        Er: From<Error>,
+    {
         self.core.check_nested(&options)?;
-        lock_in(&self.core, record, 1, options.is_joinable(), f).await
+        lock_in(&self.core, record, 1, options.is_joinable(), prevent, f).await
     }
 }
 
@@ -3946,13 +3968,18 @@ impl crate::exec::Current {
             .await
         };
         if let Some(at) = self.__tx_ref() {
-            return at.view().with_lock(record, options, block).await;
+            return at
+                .view()
+                .lock_guarded(record, options, prevent, block)
+                .await;
         }
         self.transaction(async |c| {
             let at = c.__tx_ref().ok_or_else(|| {
                 Error::Configuration("with_lock found no transaction to lock in".into())
             })?;
-            at.view().with_lock(record, options, block).await
+            at.view()
+                .lock_guarded(record, options, prevent, block)
+                .await
         })
         .await
     }
@@ -3972,7 +3999,15 @@ impl crate::exec::Savepoint<'_> {
         Er: From<Error>,
     {
         self.core.check_nested(&options)?;
-        lock_in(&self.core, record, self.depth + 1, options.is_joinable(), f).await
+        lock_in(
+            &self.core,
+            record,
+            self.depth + 1,
+            options.is_joinable(),
+            false,
+            f,
+        )
+        .await
     }
 }
 
@@ -3981,6 +4016,7 @@ async fn lock_in<M, F, T, Er>(
     record: &M,
     depth: u32,
     joinable: bool,
+    prevent: bool,
     f: F,
 ) -> std::result::Result<T, Er>
 where
@@ -3990,7 +4026,9 @@ where
 {
     core.savepoint(
         async |sp: &crate::exec::Savepoint<'_>| {
-            let locked = Query::<M>::new().lock().__in_find(record.key(), sp).await?;
+            let guarded = crate::exec::PreventWrites::over_if(sp, prevent);
+            let row = Query::<M>::new().lock();
+            let locked = row.__in_find(record.key(), &guarded).await?;
             f(sp, locked).await
         },
         depth,

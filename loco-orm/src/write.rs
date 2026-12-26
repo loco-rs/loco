@@ -294,6 +294,12 @@ const fn generates(columns: &[crate::model::ColumnInfo]) -> bool {
     false
 }
 
+/// The value an assignment leaves in the column: normalized (Rails `normalizes` runs when the
+/// attribute is assigned).
+fn assigned<M: Model, C: Column<Model = M>>(bind: &Bind) -> Option<C::Type> {
+    <C::Type as SqlType>::from_bind(&M::__normalize(C::NAME, bind.clone()))
+}
+
 /// A value the database may store as another one, by what the column declares and the field does not
 /// say: `numeric(10, 2)` rounds a decimal with more places, `varchar(5)` drops trailing spaces
 /// past its limit, `char(4)` pads. The update reads its row back, so the record holds what is
@@ -766,6 +772,9 @@ pub(crate) fn equalities<M: Model>(filter: Node) -> Vec<(&'static str, Bind)> {
                 terms.push(*right);
                 terms.push(*left);
             }
+            Node::Logic(long) if long.op == BinOp::And => {
+                terms.extend(long.items.into_iter().rev())
+            }
             other => flat.push(other),
         }
     }
@@ -807,6 +816,9 @@ pub(crate) fn in_lists<M: Model>(filter: Node) -> Vec<(&'static str, Vec<Bind>)>
             Node::Binary(left, BinOp::And, right) => {
                 terms.push(*right);
                 terms.push(*left);
+            }
+            Node::Logic(long) if long.op == BinOp::And => {
+                terms.extend(long.items.into_iter().rev())
             }
             Node::In {
                 expr,
@@ -3197,7 +3209,7 @@ pub(crate) fn pinned<M: Model>(given: &[(&'static str, Bind)]) -> Option<Node> {
                 bind => Node::Binary(Box::new(col), BinOp::Eq, Box::new(Node::Bind(bind))),
             }
         })
-        .reduce(|a, b| Node::Binary(Box::new(a), BinOp::And, Box::new(b)))
+        .reduce(|a, b| a.joined(BinOp::And, b))
 }
 
 pub trait NewRow<M: Model> {
@@ -4150,7 +4162,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                     .iter()
                     .find(|(set, _)| set == name)
                     .and_then(|(_, node)| match node {
-                        Node::Bind(bind) => Some(bind.clone()),
+                        Node::Bind(bind) => Some(M::__normalize(name, bind.clone())),
                         _ => None,
                     })
                     .unwrap_or_else(|| was.clone());
@@ -4207,8 +4219,8 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     }
 
     /// The value the column holds once the changeset is written (Rails reading the
-    /// attribute after assigning it): the one set, else the stored one. `None` for NULL
-    /// or an expression.
+    /// attribute after assigning it): the one set, normalized as the write does, else the stored
+    /// one. `None` for NULL or an expression.
     #[must_use]
     pub fn attribute<C: Column<Model = M>>(&self, column: C) -> Option<C::Type> {
         let sets = if crate::password::is_digest::<M>(C::NAME) {
@@ -4217,10 +4229,10 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             &self.sets
         };
         match sets.iter().find(|(name, _)| *name == C::NAME) {
-            Some((_, Node::Bind(bind))) => <C::Type as SqlType>::from_bind(bind),
+            Some((_, Node::Bind(bind))) => assigned::<M, C>(bind),
             Some(_) => None,
             None => match self.accepted.iter().find(|(name, _)| *name == C::NAME) {
-                Some((_, bind)) => <C::Type as SqlType>::from_bind(bind),
+                Some((_, bind)) => assigned::<M, C>(bind),
                 None => self.attribute_was(column),
             },
         }

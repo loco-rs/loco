@@ -177,16 +177,13 @@ async fn migration__references_statements__test_create_reference_id_index_even_i
 #[tokio::test]
 async fn migration__references_statements__test_does_not_share_options_with_reference_type_column()
 {
-    if known_gap(Dialect::Sqlite, "add-morph-key-type")
-        || known_gap(Dialect::Postgres, "add-morph-key-type")
-    {
-        return;
-    }
     let mut m = setup().await;
     m.apply(|s| {
-        // `type: :integer, limit: 2`: the key of `add_morph` is a bigint, uuid or string.
+        // `type: :integer, limit: 2`
         s.add_morph(TABLE, "taggable", |r| {
-            r.null();
+            r.null().key(|c| {
+                c.small_integer().null();
+            });
         });
     })
     .await

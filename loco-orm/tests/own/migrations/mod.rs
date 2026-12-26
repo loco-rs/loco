@@ -27,6 +27,8 @@ mod order;
 mod postgres;
 mod prepared;
 mod rebuilt;
+mod references;
+mod removals;
 mod runs;
 mod spelling;
 mod stopped;

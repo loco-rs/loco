@@ -209,12 +209,6 @@ async fn migration__compatibility__test_datetime_sets_precision_6_on_change_colu
 #[tokio::test]
 async fn migration__compatibility__test_change_table_with_polymorphic_reference_uses_all_column_names_in_index(
 ) {
-    if known_gap(OracleDialect::Sqlite, "legacy-morph-index-name") {
-        return;
-    }
-    if known_gap(OracleDialect::Postgres, "legacy-morph-index-name") {
-        return;
-    }
     let mut m = Mig::new().await;
     for (level, class) in POLYMORPHIC {
         use_class(class);
@@ -222,8 +216,8 @@ async fn migration__compatibility__test_change_table_with_polymorphic_reference_
         m.apply(move |s| {
             s.compat(level);
             s.change_table("testings", |t| {
-                t.morph("widget").null();
-                t.morph("gizmo").null();
+                t.morph("widget").null().index(true);
+                t.morph("gizmo").null().index(true);
             });
         })
         .await
@@ -237,20 +231,14 @@ async fn migration__compatibility__test_change_table_with_polymorphic_reference_
 #[tokio::test]
 async fn migration__compatibility__test_create_join_table_with_polymorphic_reference_uses_all_column_names_in_index(
 ) {
-    if known_gap(OracleDialect::Sqlite, "legacy-morph-index-name") {
-        return;
-    }
-    if known_gap(OracleDialect::Postgres, "legacy-morph-index-name") {
-        return;
-    }
     let mut m = Mig::new().await;
     for (level, class) in POLYMORPHIC {
         use_class(class);
         m.apply(move |s| {
             s.compat(level);
             s.create_join_table("more", "testings", |t| {
-                t.morph("widget").null();
-                t.morph("gizmo").null();
+                t.morph("widget").null().index(true);
+                t.morph("gizmo").null().index(true);
             });
         })
         .await
@@ -284,14 +272,14 @@ async fn migration__compatibility__test_polymorphic_add_reference_uses_all_colum
     for (level, class) in POLYMORPHIC {
         use_class(class);
         testings_with_id(&mut m).await;
-        // `add_reference :testings, :widget, polymorphic: true, index: true` is `add_morph`.
+        // `add_reference :testings, :widget, polymorphic: true, index: true` is `add_morph`; 4.2 adds no index unless asked.
         m.apply(move |s| {
             s.compat(level);
             s.add_morph("testings", "widget", |r| {
-                r.null();
+                r.null().index(true);
             });
             s.add_morph("testings", "gizmo", |r| {
-                r.null();
+                r.null().index(true);
             });
         })
         .await
@@ -1107,12 +1095,6 @@ async fn drop_again(m: &mut Mig, table: &'static str) {
 #[tokio::test]
 async fn migration__compatibility__test_create_table_with_polymorphic_reference_uses_all_column_names_in_index(
 ) {
-    if known_gap(OracleDialect::Sqlite, "legacy-morph-index-name") {
-        return;
-    }
-    if known_gap(OracleDialect::Postgres, "legacy-morph-index-name") {
-        return;
-    }
     let mut m = Mig::new().await;
     for (level, class) in POLYMORPHIC {
         use_class(class);
@@ -1120,8 +1102,8 @@ async fn migration__compatibility__test_create_table_with_polymorphic_reference_
             s.compat(level);
             s.create_table("more_testings", |t| {
                 t.id();
-                t.morph("widget").null();
-                t.morph("gizmo").null();
+                t.morph("widget").null().index(true);
+                t.morph("gizmo").null().index(true);
             });
         })
         .await

@@ -945,11 +945,6 @@ async fn with_lock_prevented(cx: &Cx, person: &People) -> Result<()> {
 
 #[tokio::test]
 async fn locking__test_with_lock_when_preventing_writes() {
-    if known_gap(OracleDialect::Sqlite, "with-lock-write-guard")
-        || known_gap(OracleDialect::Postgres, "with-lock-write-guard")
-    {
-        return;
-    }
     let cx = Cx::isolated(FIXTURES).await;
     let person = People::last().on(cx.db()).await.unwrap().unwrap();
     check_err("L916", &with_lock_prevented(&cx, &person).await);
@@ -958,9 +953,7 @@ async fn locking__test_with_lock_when_preventing_writes() {
 #[tokio::test]
 async fn locking__test_custom_with_lock_when_preventing_writes() {
     // `CUSTOM_LOCK` is `FOR UPDATE` on SQLite, which `with_lock` takes, and `FOR SHARE` on PostgreSQL.
-    if known_gap(OracleDialect::Sqlite, "with-lock-write-guard")
-        || known_gap(OracleDialect::Postgres, "with-lock-custom-mode")
-    {
+    if known_gap(OracleDialect::Postgres, "with-lock-custom-mode") {
         return;
     }
     let cx = Cx::isolated(FIXTURES).await;
