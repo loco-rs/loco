@@ -780,7 +780,7 @@ async fn a_shared_join_record_has_its_required_parents() {
     }
 }
 
-/// A stored child attached twice joins once.
+/// A stored child attached twice joins once, and keys count for `size(..)`.
 #[tokio::test]
 async fn the_count_of_an_owner_follows_the_rows() {
     for db in &parcels("go_counts").await {
@@ -812,5 +812,138 @@ async fn the_count_of_an_owner_follows_the_rows() {
                 (rows, rows)
             );
         }
+
+        let item = Item::new().create().on(db).await.unwrap();
+        let saved = Graph::create(Parcel::new())
+            .set_ids(Parcel::sized, [item.id])
+            .save()
+            .on(db)
+            .await
+            .unwrap();
+        assert_eq!(
+            saved.related(Parcel::sized).count().on(db).await.unwrap(),
+            1
+        );
+    }
+}
+
+#[model(table_name = "go_details")]
+#[has_many(links: Link, foreign_key = detail_id)]
+#[has_many(linked: Tag, through = links, source = tag, size(min = 1, max = 2))]
+pub struct Reached {
+    pub id: Id<Reached>,
+}
+
+#[model(table_name = "go_details")]
+#[has_and_belongs_to_many(kinds: Kind, join_table = "go_details_kinds", foreign_key = "detail_id", size(min = 1, max = 2))]
+pub struct Paired {
+    pub id: Id<Paired>,
+}
+
+#[model(table_name = "go_details")]
+#[has_many(notes: Note, foreign_key = detail_id, autosave, size(min = 1, max = 2))]
+pub struct Noted {
+    pub id: Id<Noted>,
+}
+
+/// `validates :linked, length: { in: 1..2 }` counts what the owner will hold, whichever call
+/// attached it.
+#[tokio::test]
+async fn a_size_counts_every_kind_of_attachment() {
+    /// "" when the save passes, else the failure.
+    macro_rules! told {
+        ($db:ident, $graph:expr) => {
+            match $graph.save().on($db).await {
+                Ok(_) => "",
+                Err(Error::Validation(errors)) => {
+                    match errors.iter().next().map(|(_, message)| message.to_owned()) {
+                        Some(m) if m.contains("too short") => "short",
+                        Some(m) if m.contains("too long") => "long",
+                        other => panic!("{other:?}"),
+                    }
+                }
+                Err(other) => panic!("{other:?}"),
+            }
+        };
+    }
+    for db in &dbs("go_sizes").await {
+        let x = stored_tag(db, "x").await;
+        let made = || Graph::create(Reached::new());
+        assert_eq!(told!(db, made()), "short");
+        assert_eq!(told!(db, made().through(Reached::linked, tag("a"))), "");
+        assert_eq!(told!(db, made().set_ids(Reached::linked, [x.id])), "");
+        let none = Vec::<Id<Tag>>::new;
+        assert_eq!(told!(db, made().set_ids(Reached::linked, none())), "short");
+        let owner = made()
+            .through(Reached::linked, Graph::of(&x))
+            .save()
+            .on(db)
+            .await
+            .unwrap();
+        let of = || Graph::of(&owner);
+        // the one it has, again
+        assert_eq!(
+            told!(
+                db,
+                of().through(Reached::linked, Graph::of(&x))
+                    .through(Reached::linked, tag("b"))
+            ),
+            ""
+        );
+        assert_eq!(told!(db, of().through(Reached::linked, tag("c"))), "long");
+        assert_eq!(told!(db, of().set_ids(Reached::linked, none())), "short");
+        assert_eq!(told!(db, of().set_ids(Reached::linked, [x.id])), "");
+        assert_eq!(
+            told!(db, of().through(Reached::linked, Destroy(x.clone()))),
+            "short"
+        );
+
+        let k = stored_kind(db, "k").await;
+        let made = || Graph::create(Paired::new());
+        assert_eq!(told!(db, made()), "short");
+        assert_eq!(told!(db, made().set_ids(Paired::kinds, [k.id])), "");
+        let owner = made()
+            .habtm(Paired::kinds, Graph::of(&k))
+            .save()
+            .on(db)
+            .await
+            .unwrap();
+        let of = || Graph::of(&owner);
+        assert_eq!(
+            told!(
+                db,
+                of().habtm(Paired::kinds, Graph::of(&k))
+                    .habtm(Paired::kinds, kind("b"))
+            ),
+            ""
+        );
+        assert_eq!(told!(db, of().habtm(Paired::kinds, kind("c"))), "long");
+
+        // a stored record that joins is one more, and the same one twice is one
+        let owner = Graph::create(Noted::new())
+            .has_many(Noted::notes, note("a"))
+            .save()
+            .on(db)
+            .await
+            .unwrap();
+        let of = || Graph::of(&owner);
+        let free = [stored_note(db, "b").await, stored_note(db, "c").await];
+        assert_eq!(
+            told!(
+                db,
+                of().has_many(Noted::notes, Graph::of(&free[0]))
+                    .has_many(Noted::notes, Graph::of(&free[1]))
+            ),
+            "long"
+        );
+        assert_eq!(
+            told!(
+                db,
+                of().has_many(Noted::notes, Graph::of(&free[0]))
+                    .has_many(Noted::notes, Graph::of(&free[0]))
+            ),
+            ""
+        );
+        assert_eq!(owner.related(Noted::notes).count().on(db).await.unwrap(), 2);
     }
 }

@@ -1358,7 +1358,7 @@ through a `has_and_belongs_to_many`.
 
 `Graph::belongs_to_both(R1, R2, x)` attaches one new parent to two `belongs_to` of the same model (saved once, its key in both foreign keys); `Graph::belongs_to_morph(field, x)` attaches the parent of a `#[polymorphic]` field (saved first, kind and key written).
 
-A relation that reaches one record holds the last one attached to a graph. `through_parent` and `through_one` write one join record per join relation: the owner's stored one, one attached before, or a new one (D4810).
+A relation that reaches one record holds the last one attached to a graph. `through_parent` and `through_one` write one join record per join relation: the owner's stored one, one attached before, or a new one (D4810). A `size(..)` rule counts the records of every kind of attachment.
 
 - `Model::__counted_parents()` (the `belongs_to` and `morph_to` counters the child maintains) lets a `has_many` `counter_cache` move the owner's counter on `create`, `delete`, `destroy`, `clear` and `delete_all` (`push` not wired), unless the child already moves that column. `Deferred` carries `(model type, key)` and the op; at commit one entry per record survives (the last write's callbacks, a create stays a create, a delete wins), as Rails keys class and id (§12.16).
 

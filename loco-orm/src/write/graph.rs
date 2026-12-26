@@ -2786,6 +2786,56 @@ fn leaves_invalid_unsaved<R: Relation>(error: &Error) -> bool {
         && (R::KIND == "has_one" || !validates::<R>())
 }
 
+/// Whether the relation has a rule on how many records it holds.
+const fn is_sized<R: Relation>() -> bool {
+    R::SIZE_MIN.is_some() || R::SIZE_MAX.is_some()
+}
+
+/// The entry of one attached record for the `size(..)` rule of its relation. One that is not
+/// `counted` (marked for destruction, Rails' `LengthValidator`) still tells that the relation is attached.
+fn push_size<R: Relation>(counted: bool, out: &mut Vec<Sized>) {
+    if is_sized::<R>() {
+        out.push((R::NAME, R::SIZE_MIN, R::SIZE_MAX, counted, R::PRESENCE));
+    }
+}
+
+/// For a stored owner: the rows it has under a `through` or a `habtm` with a `size(..)` rule, and
+/// whether the attached record is one of them.
+async fn push_rest<R, E>(
+    owner: &R::Source,
+    child: Option<Bind>,
+    db: &E,
+    out: &mut Vec<(&'static str, usize, usize)>,
+) -> Result<()>
+where
+    R: Relation,
+    R::Target: Keyed,
+    E: Executor,
+{
+    if !is_sized::<R>() {
+        return Ok(());
+    }
+    let (Some(total), Some(key)) = (
+        super::stored_children::<R, E>(owner, db).await?,
+        R::source_key(owner),
+    ) else {
+        return Ok(());
+    };
+    let named = match child {
+        Some(child) => {
+            let mut one = crate::query::related_query::<R>(&key).into_ast();
+            one.and_filter(crate::model::key_filter_bind::<R::Target>(child));
+            one.limit = Some(1);
+            crate::query::fetch_models::<R::Target, E>(one, db)
+                .await?
+                .len()
+        }
+        None => 0,
+    };
+    out.push((R::NAME, total, named));
+    Ok(())
+}
+
 /// A `has_one` / `has_many` attachment: saved after the parent, with the parent's key.
 #[doc(hidden)]
 #[derive(Clone)]
@@ -2826,10 +2876,8 @@ where
     }
 
     fn __sizes(&self, out: &mut Vec<Sized>) {
-        if R::SIZE_MIN.is_some() || R::SIZE_MAX.is_some() {
-            // A record marked for destruction does not count (Rails' LengthValidator).
-            let counted = self.child.as_ref().is_some_and(|c| !c.__marked());
-            out.push((R::NAME, R::SIZE_MIN, R::SIZE_MAX, counted, R::PRESENCE));
+        if !self.again {
+            push_size::<R>(self.child.as_ref().is_some_and(|c| !c.__marked()), out);
         }
     }
     async fn __rest<E: Executor>(
@@ -2838,14 +2886,19 @@ where
         db: &E,
         out: &mut Vec<(&'static str, usize, usize)>,
     ) -> Result<()> {
-        if R::SIZE_MIN.is_none() && R::SIZE_MAX.is_none() {
+        if !is_sized::<R>() || self.again {
             return Ok(());
         }
-        let Some(total) = super::stored_children::<R, E>(owner, db).await? else {
+        let (Some(total), Some(key)) = (
+            super::stored_children::<R, E>(owner, db).await?,
+            R::source_key(owner),
+        ) else {
             return Ok(());
         };
-        let named = usize::from(self.child.as_ref().is_some_and(|c| c.__stored().is_some()));
-        out.push((R::NAME, total, named));
+        let link = link_values::<R>(&one_hop::<R>(), &key);
+        let stored = self.child.as_ref().and_then(Pending::__stored);
+        let named = stored.is_some_and(|row| is_linked::<R::Target>(row, &link));
+        out.push((R::NAME, total, usize::from(named)));
         Ok(())
     }
     fn __reads(&self) -> bool {
@@ -3775,6 +3828,24 @@ where
         Ok(())
     }
 
+    fn __sizes(&self, out: &mut Vec<Sized>) {
+        if let Some(child) = &self.child {
+            push_size::<R>(!child.__marked(), out);
+        }
+    }
+
+    async fn __rest<E: Executor>(
+        &mut self,
+        owner: &M,
+        db: &E,
+        out: &mut Vec<(&'static str, usize, usize)>,
+    ) -> Result<()> {
+        match &self.child {
+            Some(child) => push_rest::<R, E>(owner, child.__key(), db, out).await,
+            None => Ok(()),
+        }
+    }
+
     fn __detach(&mut self, name: &str, shape: &[(&'static str, Bind)]) -> bool {
         take_matching::<R::Target, G>(&mut self.child, shape, name == R::NAME)
     }
@@ -3913,6 +3984,24 @@ where
         let join = std::mem::take(&mut self.join);
         self.join = crate::password::settled::<R::Join, _>(join).await?;
         Ok(())
+    }
+
+    fn __sizes(&self, out: &mut Vec<Sized>) {
+        if let Some(child) = &self.child {
+            push_size::<R>(!child.__marked(), out);
+        }
+    }
+
+    async fn __rest<E: Executor>(
+        &mut self,
+        owner: &M,
+        db: &E,
+        out: &mut Vec<(&'static str, usize, usize)>,
+    ) -> Result<()> {
+        match &self.child {
+            Some(child) => push_rest::<R, E>(owner, child.__key(), db, out).await,
+            None => Ok(()),
+        }
     }
 
     fn __detach(&mut self, name: &str, shape: &[(&'static str, Bind)]) -> bool {
@@ -4073,6 +4162,34 @@ where
     R::Target: Keyed,
     for<'a> R::Proxy<'a>: CollectionIds<R>,
 {
+    /// The keys are all the owner will have, so what is stored does not count.
+    fn __sizes(&self, out: &mut Vec<Sized>) {
+        if let Some(ids) = &self.ids {
+            let once: std::collections::HashSet<_> = ids.iter().collect();
+            for _ in &once {
+                push_size::<R>(true, out);
+            }
+            if once.is_empty() {
+                push_size::<R>(false, out);
+            }
+        }
+    }
+
+    async fn __rest<E: Executor>(
+        &mut self,
+        owner: &M,
+        db: &E,
+        out: &mut Vec<(&'static str, usize, usize)>,
+    ) -> Result<()> {
+        if self.ids.is_some()
+            && is_sized::<R>()
+            && let Some(total) = super::stored_children::<R, E>(owner, db).await?
+        {
+            out.push((R::NAME, total, total));
+        }
+        Ok(())
+    }
+
     fn __count(&self, name: &str) -> usize {
         if name == R::NAME {
             self.ids.as_ref().map_or(0, Vec::len)

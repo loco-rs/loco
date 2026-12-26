@@ -293,6 +293,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `Graph::through_parent` and `through_one` write one join record per owner, however many relations go through it, and update the one the owner has. Each call inserted its own.
 - `Graph::belongs_to_both` with a stored record links it. It wrote neither key.
 - `Graph::has_many` with the same stored record twice counts it once in a `counter_cache`.
+- `size(..)` on a relation counts what `Graph` attaches with `set_ids`, `through` and `habtm`; a new owner was refused as too short. A stored record that joins the owner counts as one more.
 - `mark_for_destruction` on an attached record without `autosave` says nothing, as in Rails: the record is validated and saved.
 - `replace` and `push` on a `has_many` that alone names its `counter_cache` move it.
 - `reload` of a record, a collection or an association empties the query cache before it reads. A write through a cached handle also empties the caches of the enclosing blocks over other pools.
