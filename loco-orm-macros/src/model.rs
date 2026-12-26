@@ -348,19 +348,6 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
 
     let plain = Struct::new(&item.ident, &item.fields);
     let (clone, partial_eq) = (plain.clone(), plain.partial_eq());
-    // The `Debug` of a `#[model(inspect)]` one is its own `inspect` text.
-    let private = {
-        let krate = crate_tokens(args.krate.as_ref());
-        quote!(#krate::__private)
-    };
-    let own = args.inspect.then(|| {
-        quote! {
-            if let ::core::option::Option::Some(__done) = #private::own_debug(self, __f) {
-                return __done;
-            }
-        }
-    });
-    let debug = plain.debug(&private, &item.ident, &quote!(#own));
     let generator = Generator::new(
         &item,
         &args,
@@ -377,6 +364,16 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             sti: args.sti.as_ref().map(|s| (&s.column, s.kinds.as_slice())),
         },
     );
+    // The `Debug` of a `#[model(inspect)]` one is its own `inspect` text.
+    let private = &generator.private;
+    let own = args.inspect.then(|| {
+        quote! {
+            if let ::core::option::Option::Some(__done) = #private::own_debug(self, __f) {
+                return __done;
+            }
+        }
+    });
+    let debug = plain.debug(private, &item.ident, &quote!(#own));
     // Every generated function is written with `#[inline]`: compiled where it is called, not as a
     // root of the model's crate. `every_generated_function_is_inline` holds it to that.
     let generated = generator.generate()?;
