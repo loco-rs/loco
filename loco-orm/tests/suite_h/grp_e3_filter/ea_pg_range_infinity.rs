@@ -1,7 +1,7 @@
 //! Rails `range_test` infinity and endless rows: `test_infinity_values`,
 //! `test_endless_range_values`, and the string parse of custom-subtype ranges. Rails spells an
-//! endless range with `Float::INFINITY`; here it is an `Unbounded` bound, and a float subtype keeps
-//! a real infinite bound. PostgreSQL only; the live run needs `ORM_PG_URL`.
+//! endless range with `Float::INFINITY`; here it is an `Unbounded` bound, and an infinite bound of a float
+//! subtype is written as none. PostgreSQL only; the live run needs `ORM_PG_URL`.
 #![allow(clippy::panic, clippy::unwrap_used, clippy::expect_used)]
 
 use std::ops::Bound::{Excluded, Included, Unbounded};
@@ -84,12 +84,12 @@ async fn infinity_and_endless_values() {
     }
 
     // test_infinity_values: infinite bounds. An int range's infinite bound is no bound at all
-    // (an endless range); a float range keeps real infinities.
+    // (an endless range), and that of a float range is written as none.
     let both = PgRange::new(Included(f(f64::NEG_INFINITY)), Excluded(f(f64::INFINITY)));
     let row = Rng::new()
         .set(Rng::int4_range, PgRange::new(Included(1), Unbounded))
         .set(Rng::int8_range, PgRange::new(Unbounded, Excluded(1)))
-        .set(Rng::float_range, both.clone())
+        .set(Rng::float_range, both)
         .create()
         .on(&db)
         .await
@@ -97,7 +97,7 @@ async fn infinity_and_endless_values() {
     let got = Rng::find(row.id).on(&db).await.unwrap();
     assert_eq!(got.int4_range, Some(PgRange::new(Included(1), Unbounded)));
     assert_eq!(got.int8_range, Some(PgRange::new(Unbounded, Excluded(1))));
-    assert_eq!(got.float_range, Some(both));
+    assert_eq!(got.float_range, Some(PgRange::new(Unbounded, Unbounded)));
 
     // test_endless_range_values: 1.., 10.., 0.5..
     let row = Rng::new()

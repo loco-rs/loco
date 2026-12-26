@@ -53,7 +53,7 @@ trait Counted {
     async fn count_by_status<E: Executor>(self, db: &E) -> Value;
 }
 
-impl<L> Counted for Query<Post, Post, L> {
+impl<L: loco_orm::load::LoadSet<Post>> Counted for Query<Post, Post, L> {
     async fn count_by_status<E: Executor>(self, _db: &E) -> Value {
         let rows: Vec<(String, i64)> = self
             .group(Post::status)

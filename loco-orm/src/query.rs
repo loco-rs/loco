@@ -4346,13 +4346,18 @@ impl<S, M, K> Grouped<S, M, K> {
         E: Executor,
     {
         let mut ast = self.ast;
-        let mut columns = self.key;
+        // The aggregate comes first, as in Rails' statement.
+        let mut columns = Vec::new();
         aggregate.nodes(&mut columns);
+        columns.extend(self.key);
         ast.columns = columns;
         let (key, one) = (self.decode_key, decoder::<S, I, A>());
         let rows = Select::<S, (K, V)> {
             ast,
-            decode: std::sync::Arc::new(move |row, at| Ok((key(row, at)?, value(one(row, at)?)))),
+            decode: std::sync::Arc::new(move |row, at| {
+                let value = value(one(row, at)?);
+                Ok((key(row, at)?, value))
+            }),
             _marker: PhantomData,
         };
         Ok(rows.__in_all(db).await?.into_iter().collect())

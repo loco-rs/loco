@@ -6,6 +6,8 @@
 
 Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco.rs/docs/extras/upgrades) has the steps.
 
+- An extension trait for `Query<M, S, L>` with a generic `L` needs `L: loco_orm::load::LoadSet<M>` to call `exists`, `size`, `group`, `sum`, `change`, `delete_all` and the like; they join the includes now.
+- A float range that starts at `-inf` or ends at `inf` is stored without that bound, as Rails stores `Float::INFINITY`.
 - **SeaORM is replaced by loco-orm**, Loco's own ORM, modelled on Rails' Active Record and reached as `loco_rs::orm`. No `sea-*` crate is left in the dependency tree; the unpublished benchmark, `loco-orm-bench`, compares against SeaORM and Diesel in a workspace of its own. An app has to port its models, queries and migrations; there is no compatibility layer. Supported databases are SQLite and PostgreSQL; MySQL is not supported.
 
   | Before | After |

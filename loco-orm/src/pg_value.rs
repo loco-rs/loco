@@ -2450,6 +2450,10 @@ pub trait RangeBound: Clone + Send + Sync + 'static {
     const MULTI: PgKind;
     /// The bound as PostgreSQL text.
     fn text(&self) -> String;
+    /// [`RangeSubtype::infinity`].
+    fn infinity(&self) -> Option<bool> {
+        None
+    }
     /// A bound from its binary form.
     fn read(bytes: &[u8], index: usize) -> Result<Self>;
     /// A bound from its text form, as [`PgRange`]'s `FromStr` reads it.
@@ -2616,6 +2620,11 @@ impl RangeBound for Infinitable<Decimal> {
 pub trait RangeSubtype: crate::types::SqlType {
     /// The bound as PostgreSQL text.
     fn bound_text(&self) -> String;
+    /// `Some(true)` for positive infinity, `Some(false)` for negative infinity. A range that ends at the one or starts
+    /// at the other is written without that bound, as Rails writes `Float::INFINITY`.
+    fn infinity(&self) -> Option<bool> {
+        None
+    }
     /// A bound from its binary form.
     fn read_bound(bytes: &[u8], index: usize) -> Result<Self>;
     /// A bound from its text (range `FromStr`); `None` when the text is not a value.
@@ -2631,6 +2640,9 @@ impl RangeSubtype for f64 {
     }
     fn bound_text(&self) -> String {
         self.to_string()
+    }
+    fn infinity(&self) -> Option<bool> {
+        self.is_infinite().then_some(*self > 0.0)
     }
     fn read_bound(bytes: &[u8], index: usize) -> Result<Self> {
         Ok(Self::from_be_bytes(fixed(bytes, index, "float8 range")?))
@@ -2695,6 +2707,9 @@ impl<R: CustomRangeType> RangeBound for CustomRange<R> {
     const MULTI: PgKind = PgKind::CustomMultirange(R::MULTI_NAME);
     fn text(&self) -> String {
         self.0.bound_text()
+    }
+    fn infinity(&self) -> Option<bool> {
+        self.0.infinity()
     }
     fn read(bytes: &[u8], index: usize) -> Result<Self> {
         R::Subtype::read_bound(bytes, index).map(Self)
@@ -2799,7 +2814,18 @@ fn range_text_with<T>(range: &PgRange<T>, mut bound: impl FnMut(&mut String, &T)
 }
 
 fn range_text<T: RangeBound>(range: &PgRange<T>) -> String {
-    range_text_with(range, |out, v| quoted(out, &v.text()))
+    let open = |bound: &Bound<T>, up: bool| match bound {
+        Bound::Included(v) | Bound::Excluded(v) if v.infinity() == Some(up) => Bound::Unbounded,
+        kept => kept.clone(),
+    };
+    let write = |range: &PgRange<T>| range_text_with(range, |out, v| quoted(out, &v.text()));
+    match range {
+        PgRange::Bounded { lower, upper } => write(&PgRange::Bounded {
+            lower: open(lower, false),
+            upper: open(upper, true),
+        }),
+        PgRange::Empty => write(range),
+    }
 }
 
 fn parse_naive(text: &str) -> Option<NaiveDateTime> {
