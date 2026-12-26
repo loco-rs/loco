@@ -245,15 +245,30 @@ async fn transactions__test_connection_removed_from_pool_when_begin_raises_after
 async fn transactions__test_connection_removed_from_pool_when_thread_killed_in_begin_after_successfully_beginning_a_transaction(
 ) {
     let cx = Cx::isolated_file(FIXTURES).await;
-    // The connection is open before the transaction, so the first thing the block waits for is its `BEGIN`.
-    fifth_title(cx.db()).await;
     // `connection.disable_lazy_transactions!`
     let _ = cx.db().raw_connection();
-    let held = || {
-        let pool = cx.db().connection_pool();
-        let connections = pool.connections();
-        connections.iter().find(|c| c.in_use).map(|c| c.id)
+    let used = || {
+        let connections = cx.db().connection_pool().connections();
+        let used = connections.iter().filter(|c| c.in_use).map(|c| c.id);
+        used.collect::<Vec<_>>()
     };
+    // Another transaction has the write lock of SQLite, so the `BEGIN` below waits for its answer. Without it SQLite
+    // can answer each `BEGIN` before the block is dropped, and the loop has no end. It reads before it writes: a
+    // writer that has read is not in the pool's queue of writers, where the block would wait before its `BEGIN`.
+    // The connection for the block is open before, so the first thing the block waits for is its `BEGIN`.
+    let open = cx.db().acquire().await.expect("a connection");
+    let writer = cx
+        .db()
+        .begin_with(loco_orm::exec::TxOptions::new().deferred())
+        .await
+        .expect("begin");
+    approve_title(&writer, "locked").await.expect("update");
+    drop(open);
+    while used().len() > 1 {
+        tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+    }
+    let lock = used();
+    let held = || used().into_iter().find(|id| !lock.contains(id));
     // Its body runs once the `BEGIN` is answered, and never ends. The poll that takes the connection also sends
     // the `BEGIN`; when the answer is there at once, the block is past it and another one is started.
     let slot = loop {
@@ -280,6 +295,7 @@ async fn transactions__test_connection_removed_from_pool_when_thread_killed_in_b
             break slot;
         }
     };
+    writer.rollback().await.expect("rollback");
     for _ in 0..200 {
         if !in_pool(cx.db(), slot) {
             break;
