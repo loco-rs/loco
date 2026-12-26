@@ -36,6 +36,7 @@ mod runner;
 mod schema;
 mod schema_cache;
 pub use schema_cache::{CachedIndex, SchemaCache};
+pub(crate) use schema_cache::{load_schema_file, schema_file_read};
 mod schema_migration;
 mod tasks;
 

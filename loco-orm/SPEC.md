@@ -3605,7 +3605,7 @@ What Rails refuses, loco-orm refuses (guide §120): `first`, `last`, `first_n`, 
 
 ### 10.14 The schema cache file
 
-`DatabaseTasks::cache_dump_filename(config, arg)` picks the path: the argument, else `DbConfig::schema_cache_path` (an empty string is a path, as in Ruby's `||`), else `<db_dir>/schema_cache.yml` (`<db_dir>/<name>_schema_cache.yml` off the primary). `dump_schema_cache(db, path)` writes loco-orm's own YAML (not Rails' Marshal-shaped file): `version: 1`, then `tables:` keyed by quoted table name, each with `primary_key`, `columns` (`name`, `type`, `null`) and `indexes`. `clear_schema_cache(path)` removes the file; a missing file is fine. File errors are `Error::Io { path, kind, message }` (code `io`).
+`DatabaseTasks::cache_dump_filename(config, arg)` picks the path: the argument, else `DbConfig::schema_cache_path` (an empty string is a path, as in Ruby's `||`), else `<db_dir>/schema_cache.yml` (`<db_dir>/<name>_schema_cache.yml` off the primary). `dump_schema_cache(db, path)` writes loco-orm's own YAML (not Rails' Marshal-shaped file): `version:` (the schema version of the database), then `tables:` keyed by quoted table name, each with `primary_key`, `columns` (`name`, `type`, `null`) and `indexes`. `clear_schema_cache(path)` removes the file; a missing file is fine. File errors are `Error::Io { path, kind, message }` (code `io`).
 
 ### 10.15 `remove_column` and indexes
 

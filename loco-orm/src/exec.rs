@@ -35,6 +35,7 @@ pub use explain::{
     ExplainOptions, ExplainPayload, ExplainRegistry, IGNORED_NAMES,
 };
 mod instrument;
+pub(crate) use instrument::SchemaDump as SchemaCacheDump;
 mod log;
 #[doc(hidden)]
 pub use crate::error::{bind_mask_changed, set_bind_mask};
@@ -196,6 +197,7 @@ pub struct ConnectOptions {
     advisory_locks: bool,
     foreign_keys: bool,
     schema_cache_path: Option<std::path::PathBuf>,
+    check_schema_cache_dump_version: bool,
     lazily_load_schema_cache: bool,
     max_age_jitter: f64,
     journal_mode: Option<JournalMode>,
@@ -281,6 +283,7 @@ impl ConnectOptions {
             advisory_locks: true,
             foreign_keys: true,
             schema_cache_path: None,
+            check_schema_cache_dump_version: true,
             lazily_load_schema_cache: false,
             max_age_jitter: 0.2,
             journal_mode: None,
@@ -454,10 +457,21 @@ impl ConnectOptions {
         self
     }
 
-    /// Rails `schema_cache_path` in the connection configuration: the dump the pool's schema cache loads from.
+    /// Rails `schema_cache_path` in the connection configuration: the dump ([`Db::dump_schema_cache`], kept in a
+    /// file) the pool's schema cache is loaded from, when a table's schema is first needed. A dump of another
+    /// schema version than the database's is ignored with a warning, and so is a file that is not a dump.
     #[must_use]
     pub fn schema_cache_path(mut self, path: impl Into<std::path::PathBuf>) -> Self {
         self.schema_cache_path = Some(path.into());
+        self
+    }
+
+    /// Rails `check_schema_cache_dump_version`: compare the version a schema cache dump was made at with the
+    /// database's before using it (one or two small statements, once per pool). Default on. Turn it off only when
+    /// the dump is known to be of the schema the app runs on: columns and defaults come from it unseen.
+    #[must_use]
+    pub const fn check_schema_cache_dump_version(mut self, on: bool) -> Self {
+        self.check_schema_cache_dump_version = on;
         self
     }
 
@@ -1471,10 +1485,8 @@ struct DbInner {
     advisory_locks: bool,
     /// `ConnectOptions::foreign_keys`.
     foreign_keys: bool,
-    /// `ConnectOptions::schema_cache_path` / `lazily_load_schema_cache`, and whether the cache has been loaded.
-    schema_cache_path: Option<std::path::PathBuf>,
+    /// `ConnectOptions::lazily_load_schema_cache`.
     schema_cache_lazy: bool,
-    schema_cache_loaded: std::sync::atomic::AtomicBool,
     /// The `SET name TO value` every new connection runs (`schema_search_path`, `session_variable`):
     /// [`Connection::reset`] runs them again after `DISCARD ALL`.
     session_variables: Vec<(String, String)>,
@@ -2528,6 +2540,10 @@ impl Db {
         hooks.set_verifiers(options.verifiers);
         hooks.set_commit_in_order(options.commit_in_order);
         hooks.set_commit_first(options.commit_first);
+        hooks.schema_file.set(
+            options.schema_cache_path,
+            options.check_schema_cache_dump_version,
+        );
         let mut db = Self {
             default_isolation: options.default_isolation,
             query_context: None,
@@ -2551,9 +2567,7 @@ impl Db {
                 eager_transactions: std::sync::atomic::AtomicBool::new(false),
                 advisory_locks: options.advisory_locks,
                 foreign_keys: options.foreign_keys,
-                schema_cache_path: options.schema_cache_path,
                 schema_cache_lazy: options.lazily_load_schema_cache,
-                schema_cache_loaded: std::sync::atomic::AtomicBool::new(false),
                 session_variables: config.session_variables.clone(),
                 query_cache: options.query_cache,
                 config,
@@ -3404,29 +3418,7 @@ impl Db {
     /// Whether the pool has loaded its schema cache (Rails: the schema reflection's `@cache` is not nil).
     #[must_use]
     pub fn schema_cache_loaded(&self) -> bool {
-        self.inner
-            .schema_cache_loaded
-            .load(std::sync::atomic::Ordering::SeqCst)
-    }
-
-    /// Load the schema cache from `schema_cache_path` once: a missing or empty file leaves the cache to fill from the database.
-    pub(crate) fn load_schema_cache_file(&self) {
-        if self
-            .inner
-            .schema_cache_loaded
-            .swap(true, std::sync::atomic::Ordering::SeqCst)
-        {
-            return;
-        }
-        if let Some(text) = self
-            .inner
-            .schema_cache_path
-            .as_ref()
-            .and_then(|p| std::fs::read_to_string(p).ok())
-            .filter(|t| !t.trim().is_empty())
-        {
-            let _ = self.inner.hooks.load_schema_cache(&text);
-        }
+        self.inner.hooks.schema_file.loaded()
     }
 
     /// Rails `schema_cache.size`: the entries the pool's schema cache holds (0 after
@@ -3442,24 +3434,6 @@ impl Db {
     pub fn clear_schema_cache(&self) {
         self.inner.hooks.clear_schema_cache();
         self.inner.pool.clear_copy_types();
-    }
-
-    /// Rails `schema_cache.dump_to`: the schema this pool has read for itself (the unique indexes
-    /// a validation checks and the column defaults `unsaved` reads) as JSON text, to keep in a
-    /// file and hand to [`Db::load_schema_cache`] at boot.
-    #[must_use]
-    pub fn dump_schema_cache(&self) -> String {
-        self.inner.hooks.dump_schema_cache()
-    }
-
-    /// Rails `schema_cache` loaded from a dump (`config.active_record.schema_cache_path`): the
-    /// tables in `text` are answered from it, so the first write to each sends no reflection
-    /// statement.
-    ///
-    /// # Errors
-    /// `Error::Configuration` when `text` is not a dump.
-    pub fn load_schema_cache(&self, text: &str) -> Result<()> {
-        self.inner.hooks.load_schema_cache(text)
     }
 
     /// A fresh query cache over this pool, sized by its [`QueryCacheSetting`] (what Rails'
@@ -4046,11 +4020,14 @@ impl Connection {
     /// The new connection could not be taken (`PoolTimeout`, `ConnectionLost`).
     #[boxed]
     pub async fn verify(&self) -> Result<()> {
-        if self.home.inner.schema_cache_lazy {
-            self.home.load_schema_cache_file();
-        }
         let mut conn = self.conn.lock().await;
-        self.verify_locked(&mut conn).await
+        self.verify_locked(&mut conn).await?;
+        drop(conn);
+        if self.home.inner.schema_cache_lazy && !self.hooks.schema_file.loaded() {
+            // On this connection: the pool may have no other.
+            Box::pin(crate::migrate::load_schema_file(&Erased::new(self))).await;
+        }
+        Ok(())
     }
 
     async fn verify_locked(&self, conn: &mut driver::Conn) -> Result<()> {

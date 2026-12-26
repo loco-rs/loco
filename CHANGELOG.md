@@ -384,6 +384,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - loco-orm: strict loading in the `n_plus_one_only` mode goes on through a `belongs_to` or `has_one`, as in Rails: a `has_many` read further down gives strict rows. A single row read from a collection (`first`, `find`) is strict too.
 - loco-orm: `#[model(strict_loading_by_default = false)]` wins over `set_strict_loading_by_default(true)`.
 - loco-orm: a record from a fixture of a model declared `strict_loading_by_default` is not strict, as in Rails. `Model::fixture`, `Fixtures::get` and the generated accessors answer the model's loaded form for such a model.
+- loco-orm: a schema cache dump of another schema version is ignored with a warning, as in Rails. Its old columns and defaults were used. `ConnectOptions::check_schema_cache_dump_version(false)` skips the comparison. `Db::dump_schema_cache` and `Db::load_schema_cache` are now async.
 
 ### Changed
 

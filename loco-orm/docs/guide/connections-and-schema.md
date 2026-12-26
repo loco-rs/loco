@@ -1801,7 +1801,11 @@ assert!(!ledger.table_exists(&db).await?);
 
 `db.columns_hash("items")` (Rails `schema_cache.columns_hash`) reads a table's columns once and keeps them: name, SQL type, nullability, default text, primary-key flag. `db.column_names("items")` is the names. A column added behind the cache's back (`ALTER TABLE .. ADD COLUMN` through `raw::execute`) does not show until `db.reset_column_information("items")` (Rails `Model.reset_column_information`) or `db.clear_schema_cache()`. A migration run through `Migrator::up` clears the whole cache, as `db:migrate` does.
 
-`db.add_all_to_schema_cache().await?` reads every table (what Rails' `dump_to` does first); `db.dump_schema_cache()` then holds the columns beside the indexes and defaults, and `load_schema_cache` on a fresh pool answers `column_names` for those tables without a statement. `#[model(ignored_columns = ["secret"])]` leaves `secret` out of `Model::COLUMNS`, of the read SQL (columns are listed, not `*`) and of an INSERT, as in Rails; `Model::IGNORED_COLUMN_NAMES` lists them.
+`db.add_all_to_schema_cache().await?` reads every table (what Rails' `dump_to` does first); `db.dump_schema_cache().await?` then holds the columns beside the indexes and defaults, and `load_schema_cache(&text).await?` on a fresh pool answers `column_names` for those tables without a statement. Keep the text in a file and `ConnectOptions::schema_cache_path` loads it, when a table's schema is first needed.
+
+A dump holds the schema version the database was at. When the database is at another one, the dump is ignored and the log has a warning, as in Rails: `load_schema_cache` answers `false`, and the pool reads the database. That costs one or two small statements per pool. `ConnectOptions::check_schema_cache_dump_version(false)` uses the dump without comparing. A dump without a version, written by an earlier release, counts as current: write it again.
+
+`#[model(ignored_columns = ["secret"])]` leaves `secret` out of `Model::COLUMNS`, of the read SQL (columns are listed, not `*`) and of an INSERT, as in Rails; `Model::IGNORED_COLUMN_NAMES` lists them.
 
 `loco-orm-corpus/apps/schemacache` runs all of it against ActiveRecord on SQLite and Postgres (0 differences); `loco-orm/tests/suite_f/grp_d1838_dy/d1906_columns_hash.rs` pins the API.
 
@@ -1902,6 +1906,7 @@ Public names the topics of this page use that no earlier section names. Each is 
 | `is_base` | See its rustdoc. |
 | `is_invalidated` | Whether the transaction was invalidated (Rails `Transaction#invalidated?`). |
 | `last_write` | See its rustdoc. |
+| `check_schema_cache_dump_version` | Rails `check_schema_cache_dump_version`: compare the version of a schema cache dump with the database's before using it (default on). |
 | `lazily_load_schema_cache` | Rails `ActiveRecord.lazily_load_schema_cache`: load the schema cache file when a connection is made (verified), not when the cache is first read. |
 | `lazy_pool` | Build the pool as Rails does: no connection is kept open after the first check and the pool is not active, so `min_connections` slots are made only by `connecti |
 | `lease_slot` | Rails `adapter.lease`: take the slot `id` for the caller. |

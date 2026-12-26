@@ -1349,6 +1349,12 @@ pub(crate) async fn unique_index_columns<M: Model, E: Executor>(
             .and_then(|hooks| hooks.cached_indexes(M::TABLE))
         {
             indexes
+        } else if crate::migrate::schema_file_read(db).await
+            && let Some(indexes) = db
+                .__hooks()
+                .and_then(|hooks| hooks.cached_indexes(M::TABLE))
+        {
+            indexes
         } else {
             // Only the shapes that can make a check unnecessary are kept: unique, with no
             // predicate and no expression key.

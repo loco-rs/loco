@@ -735,11 +735,11 @@ impl DatabaseTasks {
     }
 
     /// Rails `dump_schema_cache`: write what `db` knows of its tables (columns, types, primary
-    /// keys, indexes) to `path` as YAML, creating the directory.
+    /// keys, indexes) to `path` as YAML, with the schema version it is at, creating the directory.
     #[boxed]
     pub async fn dump_schema_cache(&self, db: &Db, path: &Path) -> Result<()> {
         use super::reflect::Reflect as _;
-        let mut text = String::from("---\nversion: 1\ntables:\n");
+        let mut text = format!("---\nversion: {}\ntables:\n", db.schema_cache_version().await?);
         for table in db.schema().all_tables().await? {
             let key: Vec<String> = table.key_order.iter().map(|c| format!("{c:?}")).collect();
             let _ = write!(

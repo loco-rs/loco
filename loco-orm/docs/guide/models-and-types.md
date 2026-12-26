@@ -528,7 +528,7 @@ every statement is listed. `tests/suite_c/grp_m2_q5/mi_features.rs` runs it (`st
 ### Schema cache files and the result object
 
 `DatabaseTasks::dump_schema_cache(&db, path)` writes the tables, columns and indexes the database reports as YAML
-(`version: 1`, names quoted); `DatabaseTasks::cache_dump_filename(&config, None)` gives the default path and
+(`version:` is the schema version the database is at, names quoted); `DatabaseTasks::cache_dump_filename(&config, None)` gives the default path and
 `clear_schema_cache(path)` removes the file. `raw::select_all(sql).run().on(&db)` returns a `ResultSet`; build one with
 `ResultSet::new(columns, rows, types)` and call `cast_values()`. `CopyOptions::default().on(&db)` numbers copied
 migrations from the pool's clock. Errors reading or writing files are `Error::Io { path, kind, message }`.

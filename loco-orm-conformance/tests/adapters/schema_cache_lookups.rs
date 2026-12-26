@@ -352,7 +352,8 @@ async fn connection_adapters__schema_cache__test_cached() {
     let (_guard, path) = Temp::new("cached", "schema_cache.yml");
     cache.dump_to(cx.db(), &path).await.unwrap();
     // Rails refuses a dump whose version it cannot check without a connection (L79) and loads it once the check is off
-    // (L83); `SchemaCache::load` reads the file as it is.
+    // (L83); `SchemaCache::load` reads the file as it is,
+    // `load_current` compares.
     let loaded = SchemaCache::load(&path).unwrap();
     check("L83", &loaded.cached("courses"));
     check("L86", &SchemaCache::load(&path).unwrap().cached("courses"));
