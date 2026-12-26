@@ -3,7 +3,6 @@
 use std::{
     borrow::Cow,
     fmt::Write as _,
-    io::Write as _,
     net::IpAddr,
     panic::Location,
     sync::Arc,
@@ -32,7 +31,8 @@ impl Millis {
     /// The text of [`Self::as_f64`] in JSON, `1.25` or `2.0`.
     fn write(self, out: &mut Vec<u8>) {
         let (whole, part) = (self.0 / 1000, self.0 % 1000);
-        let _ = write!(out, "{whole}.");
+        let _ = serde_json::to_writer(&mut *out, &whole);
+        out.push(b'.');
         let digits = [part / 100, part / 10 % 10, part % 10].map(|digit| b'0' + digit as u8);
         let shown = digits.iter().rposition(|digit| *digit != b'0').unwrap_or(0);
         out.extend_from_slice(&digits[..=shown]);
@@ -77,19 +77,26 @@ impl Stamp {
 
     /// `"2026-01-01T00:00:00.000000Z"`
     fn write(self, out: &mut Vec<u8>) {
-        let at = self.0;
+        let (date, time) = (self.0.date_naive(), self.0.time());
+        let year = u32::try_from(date.year()).unwrap_or_default();
         // A leap second is a nanosecond above 10^9.
-        let micros = at.nanosecond() % 1_000_000_000 / 1000;
-        let _ = write!(
-            out,
-            "\"{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{micros:06}Z\"",
-            at.year(),
-            at.month(),
-            at.day(),
-            at.hour(),
-            at.minute(),
-            at.second()
-        );
+        let micros = time.nanosecond() % 1_000_000_000 / 1000;
+        let mut text = *b"\"0000-00-00T00:00:00.000000Z\"";
+        for (from, digits, mut value) in [
+            (1, 4, year),
+            (6, 2, date.month()),
+            (9, 2, date.day()),
+            (12, 2, time.hour()),
+            (15, 2, time.minute()),
+            (18, 2, time.second()),
+            (21, 6, micros),
+        ] {
+            for place in text[from..from + digits].iter_mut().rev() {
+                *place = b'0' + (value % 10) as u8;
+                value /= 10;
+            }
+        }
+        out.extend_from_slice(&text);
     }
 }
 
@@ -223,13 +230,12 @@ impl RequestRecord {
     pub(crate) fn write(&self, out: &mut Vec<u8>) -> serde_json::Result<bool> {
         let from = out.len();
         let mut line = Line { out, hidden: false };
-        line.out.push(b'{');
-        line.name("timestamp");
+        line.out.extend_from_slice(b"{\"timestamp\":");
         self.timestamp.write(line.out);
-        line.plain("level", &self.level)?;
-        line.plain("event", &self.event)?;
+        line.word("level", &self.level)?;
+        line.word("event", &self.event)?;
         match &self.method {
-            method @ Cow::Borrowed(_) => line.plain("method", method)?,
+            method @ Cow::Borrowed(_) => line.word("method", method)?,
             method @ Cow::Owned(_) => line.text("method", method)?,
         }
         line.text("path", &self.path)?;
@@ -240,12 +246,12 @@ impl RequestRecord {
             line.text("request_id", id)?;
         }
         if let Some(controller) = &self.controller {
-            line.plain("controller", controller)?;
+            line.word("controller", controller)?;
         }
         if let Some(action) = &self.action {
-            line.plain("action", action)?;
+            line.word("action", action)?;
         }
-        line.plain("format", &self.format)?;
+        line.word("format", &self.format)?;
         if let Some(params) = &self.params {
             line.text("params", params)?;
         }
@@ -420,13 +426,24 @@ struct Line<'a> {
 }
 
 impl Line<'_> {
+    #[inline]
     fn name(&mut self, name: &str) {
-        if self.out.last() != Some(&b'{') {
-            self.out.push(b',');
-        }
-        self.out.push(b'"');
+        self.out.extend_from_slice(b",\"");
         self.out.extend_from_slice(name.as_bytes());
         self.out.extend_from_slice(b"\":");
+    }
+
+    /// A [`plain`](Self::plain) text that seldom has a character to escape.
+    fn word(&mut self, name: &str, value: &str) -> serde_json::Result<()> {
+        let escaped = |byte: u8| byte < b' ' || byte == b'"' || byte == b'\\';
+        if value.bytes().any(escaped) {
+            return self.plain(name, value);
+        }
+        self.name(name);
+        self.out.push(b'"');
+        self.out.extend_from_slice(value.as_bytes());
+        self.out.push(b'"');
+        Ok(())
     }
 
     /// A value that cannot hold a secret.
@@ -453,7 +470,8 @@ impl Line<'_> {
 /// Takes the secrets out of the JSON that `out` has from `from` on. Says
 /// whether there were any.
 fn clean(out: &mut Vec<u8>, from: usize) -> bool {
-    let written = String::from_utf8_lossy(&out[from..]);
+    let written = std::str::from_utf8(&out[from..])
+        .map_or_else(|_| String::from_utf8_lossy(&out[from..]), Cow::Borrowed);
     let Cow::Owned(clean) = scrub::written(&written) else {
         return false;
     };

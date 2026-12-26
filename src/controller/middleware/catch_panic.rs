@@ -5,10 +5,11 @@
 //! internal server error response. This middleware helps ensure that the
 //! application can gracefully handle unexpected errors without crashing the
 //! server.
+use std::panic::AssertUnwindSafe;
+
 use axum::{extract::Request, response::Response, Router as AXRouter};
-use futures_util::future::BoxFuture;
+use futures_util::{future::BoxFuture, FutureExt as _};
 use serde::{Deserialize, Serialize};
-use tower_http::catch_panic::CatchPanicLayer;
 
 use crate::{
     app::AppContext,
@@ -63,7 +64,7 @@ impl MiddlewareLayer for CatchPanic {
     }
 
     fn step(&self) -> Result<Option<Box<dyn Step>>> {
-        Ok(Some(Box::new(Catch(CatchPanicLayer::custom(handle_panic)))))
+        Ok(Some(Box::new(Catch)))
     }
 
     /// Applies the Catch Panic middleware layer to the Axum router.
@@ -72,11 +73,15 @@ impl MiddlewareLayer for CatchPanic {
     }
 }
 
-struct Catch(CatchPanicLayer<fn(Box<dyn std::any::Any + Send>) -> Response>);
+struct Catch;
 
 impl Step for Catch {
     fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
-        Box::pin(steps::through(&self.0, req, next))
+        // Inside the block, so that a step that panics in its call is caught.
+        let run = AssertUnwindSafe(async move { next.run(req).await });
+        run.catch_unwind()
+            .map(|response| response.unwrap_or_else(handle_panic))
+            .boxed()
     }
 }
 

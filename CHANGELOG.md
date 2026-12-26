@@ -284,6 +284,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `credentials edit` writes the encrypted file with ordinary permissions, not `0600`, so the app's own account can read it. A credentials file that cannot be read is named in the error.
 - Generated encryption keys are random in all of their bits. Six bits of every 16 bytes were fixed.
 - `config show` and `doctor --config` mask a password that holds a `/`, one in a connection string or in SQL, and `notifications.webhook.url`. `server.timeouts.headers` is shown.
+- A response body that breaks off, such as a streamed export whose query fails, is logged as an error (`response failed`) in the request's span. Nothing told of it once the status was sent.
 - `server.hosts` checks every `Host` and `X-Forwarded-Host` header when one is sent more than once.
 - `auth.session.store: redis` without the `redis` feature stops the start, not the first sign-in.
 - Raw SQL given to a SQL function is written as it is, without parentheses, as in Rails: `omg(*)`, `LOWER(a || b)`. A raw subquery there must bring its own.
@@ -376,6 +377,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `db status` no longer creates a missing SQLite file, and fails when a migration stopped half way.
 - The error of a refused JSON body no longer quotes the value of a filtered field when its name comes twice in the body, when the JSON is broken after it, or when it is a boolean. The value was in the log, in error reports and on the development error page.
 - The value of a filtered field is also hidden when it comes after the first 2 MB of a body (an app that raised the limit), when it is only blanks, and when a handler reads JSON or a form from a body whose content type is missing or names something else. It was in the log, in error reports and on the development error page.
+- When a filtered value is too long to look for (more than 2 MB of them in one body, or 64 KB in one multipart field), or its body is too broken to read, the text of an error is left out of the log, of error reports and of the development error page. It could quote the value.
 - Jobs queued in one batch, or in the same millisecond on SQLite, run in the order they were queued. They ran in random order.
 
 ### Changed

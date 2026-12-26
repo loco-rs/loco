@@ -13,16 +13,14 @@
 
 use axum::{
     extract::{DefaultBodyLimit, Request},
-    response::Response,
     Router as AXRouter,
 };
-use futures_util::future::BoxFuture;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::{
     app::AppContext,
     controller::middleware::{
-        steps::{self, Next, Step},
+        steps::{self, Enter, Step},
         MiddlewareLayer,
     },
     Result,
@@ -120,8 +118,8 @@ impl MiddlewareLayer for LimitPayload {
 struct Limit(DefaultBodyLimit);
 
 impl Step for Limit {
-    fn call<'a>(&'a self, mut req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
-        self.0.apply(&mut req);
-        next.run(req)
+    fn enter(&self, req: &mut Request) -> Enter {
+        self.0.apply(req);
+        Enter::Pass
     }
 }

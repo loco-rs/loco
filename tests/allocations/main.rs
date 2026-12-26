@@ -199,7 +199,7 @@ fn without_a_log() {
     let ([read, write, refused], nine) = count(false);
     let counted = format!("read {read}, write {write}, refused {refused}");
     println!("{counted}");
-    assert!(read <= 64 && write <= 114 && refused <= 106, "{counted}");
+    assert!(read <= 57 && write <= 104 && refused <= 96, "{counted}");
     assert!(refused < write, "{counted}");
     assert!(nine <= 90, "{nine}");
 }
@@ -246,7 +246,7 @@ fn with_the_request_line() {
     assert_eq!(line["status"], 200);
     assert_eq!(line["queries"], 10);
     assert!(line.get("sql").is_none(), "{line}");
-    assert!(read <= 67 && write <= 122 && refused <= 114, "{counted}");
+    assert!(read <= 60 && write <= 112 && refused <= 104, "{counted}");
     // Counting a statement copies neither its text nor its values: one allocation for each, which
     // keeps the line that called it.
     println!("nine statements more: {nine}");

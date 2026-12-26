@@ -11,39 +11,40 @@ use std::{
     task::{Context, Poll},
 };
 
-use crate::app::AppContext;
+use crate::{app::AppContext, clock::Clock, controller::scope::Scope};
 
 /// What a task of the app runs in (`AppContext::db_scope`), for code polled by hand.
 struct Scopes {
-    ctx: Arc<AppContext>,
-    #[cfg(loco_db)]
-    attachments: Arc<crate::attachments::Service>,
+    clock: Clock,
+    scope: Arc<Scope>,
     #[cfg(loco_db)]
     db: loco_orm::exec::TaskScope,
 }
 
 impl Scopes {
     fn of(ctx: &AppContext) -> Self {
-        Self {
+        let scope = Scope {
+            routes: Some(ctx.routes.clone()),
+            context: Some(Arc::new(ctx.clone())),
             #[cfg(loco_db)]
-            attachments: crate::attachments::Service::of(ctx).into_arc(),
+            attachments: Some(crate::attachments::Service::of(ctx).into_arc()),
+            ..Scope::here()
+        };
+        Self {
+            clock: ctx.clock.clone(),
+            scope: Arc::new(scope),
             #[cfg(loco_db)]
             db: ctx.db.__task_scope(),
-            ctx: Arc::new(ctx.clone()),
         }
     }
 
     fn enter(&self, f: &mut dyn FnMut()) {
-        use crate::controller::scope::{sync_with_context, sync_with_routes};
-
-        self.ctx.clock.sync_scope(|| {
-            sync_with_context(self.ctx.clone(), || {
-                sync_with_routes(self.ctx.routes.clone(), || {
-                    #[cfg(loco_db)]
-                    self.attachments.sync_scope(|| self.db.__enter(f));
-                    #[cfg(not(loco_db))]
-                    f();
-                });
+        self.clock.sync_scope(|| {
+            self.scope.clone().sync_run(|| {
+                #[cfg(loco_db)]
+                self.db.__enter(f);
+                #[cfg(not(loco_db))]
+                f();
             });
         });
     }

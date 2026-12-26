@@ -551,18 +551,17 @@ impl AppContext {
         // on the stack of a task, a job or a test.
         let make = || Box::pin(make());
         #[cfg(loco_db)]
-        let run = crate::attachments::Service::of(self)
-            .into_arc()
-            .scope(self.db.scope_with(make));
+        let run = self.db.scope_with(make);
         #[cfg(not(loco_db))]
         let run = make();
-        let run = crate::controller::scope::with_routes(self.routes.clone(), run);
-        self.clock
-            .scope(crate::controller::scope::with_context(
-                Arc::new(self.clone()),
-                run,
-            ))
-            .await
+        let scope = crate::controller::scope::Scope {
+            routes: Some(self.routes.clone()),
+            context: Some(Arc::new(self.clone())),
+            #[cfg(loco_db)]
+            attachments: Some(crate::attachments::Service::of(self).into_arc()),
+            ..crate::controller::scope::Scope::here()
+        };
+        self.clock.scope(Arc::new(scope).run(run)).await
     }
 
     /// [`Self::db_scope`], unless the caller's scope is already on this app's
