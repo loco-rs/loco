@@ -8,7 +8,6 @@ publish = false
 default-run = "orm_blog-cli"
 
 [features]
-default = ["console"]
 console = ["loco-rs/console"]
 
 [dependencies]

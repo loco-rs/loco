@@ -118,9 +118,9 @@ pub const SPECS: &[Spec] = &[
         ],
     ),
     mutating("skills", &[("written", "array")]),
-    #[cfg(all(feature = "console", loco_db))]
+    #[cfg(loco_db)]
     streaming("console"),
-    #[cfg(all(feature = "console", loco_db))]
+    #[cfg(loco_db)]
     spec(
         "eval",
         &[
@@ -131,7 +131,7 @@ pub const SPECS: &[Spec] = &[
             ("ms", "number"),
         ],
     ),
-    #[cfg(all(feature = "console", loco_db))]
+    #[cfg(loco_db)]
     mutating("runner", OUTPUT),
     // `--fix` answers with `fixes`, the file comparison with `files`.
     Spec {

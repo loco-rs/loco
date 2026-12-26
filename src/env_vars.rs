@@ -47,6 +47,11 @@ pub const AUDIT_LOG: &str = "LOCO_AUDIT_LOG";
 /// Set by `reload()` for the console it starts: a line was refused before.
 pub const CONSOLE_REFUSED: &str = "LOCO_CONSOLE_REFUSED";
 
+#[cfg(all(loco_db, feature = "cli", not(feature = "console")))]
+/// Set by `console`, `eval` and `runner` for the program they build: the process
+/// that built it, and how many times.
+pub const CONSOLE_BUILT: &str = "LOCO_CONSOLE_BUILT";
+
 /// The environment in which `.env*` files are skipped by default.
 const PRODUCTION: &str = "production";
 

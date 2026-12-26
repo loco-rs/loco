@@ -24,6 +24,8 @@ mod app_update;
 mod credentials;
 mod logs;
 pub mod output;
+#[cfg(loco_db)]
+pub(crate) mod rebuild;
 pub mod schema;
 mod skills;
 mod spelling;
@@ -43,7 +45,7 @@ use tree::show_list_endpoints;
 pub use tree::RoutesFormat;
 
 use clap::{ArgAction, ArgGroup, CommandFactory, Parser, Subcommand, ValueHint};
-#[cfg(any(debug_assertions, feature = "console"))]
+#[cfg(any(debug_assertions, loco_db))]
 use colored::Colorize;
 use duct::cmd;
 use output::{emit_error, CliError, OutputArgs, OutputFormat};
@@ -298,7 +300,7 @@ stops the command, and nothing is deleted, unless `--force` is given. Roll back 
     },
 
     /// Open a prompt over the app's models (Rhai: Rust-like, no compile step)
-    #[cfg(all(feature = "console", loco_db))]
+    #[cfg(loco_db)]
     #[clap(visible_alias = "c")]
     Console {
         /// Run in one transaction and roll it back on exit
@@ -316,7 +318,7 @@ stops the command, and nothing is deleted, unless `--force` is given. Roll back 
         limit: Option<usize>,
     },
     /// Evaluate one console expression and print its value
-    #[cfg(all(feature = "console", loco_db))]
+    #[cfg(loco_db)]
     #[command(after_help = format!("{}
   $ cargo loco eval 'Post::published().count()' --json
   {{\"ok\":true,\"value\":3,\"more\":0,\"sql\":[\"SELECT COUNT(*) ...\"],\"ms\":1.2}}", "Examples:".bold().underline()))]
@@ -333,7 +335,7 @@ stops the command, and nothing is deleted, unless `--force` is given. Roll back 
     },
     /// Compile a Rust file against the app and run it, with `ctx` and `db` in
     /// scope
-    #[cfg(all(feature = "console", loco_db))]
+    #[cfg(loco_db)]
     #[command(after_help = format!("{}
   $ cargo loco runner scripts/backfill.rs --since 2024-01-01
   $ cargo loco runner 'println!(\"{{}}\", ctx.environment)'
@@ -908,14 +910,14 @@ impl Commands {
                 CredentialsCommands::Show | CredentialsCommands::Fetch { .. } => Effect::Reads,
             },
             // Read-only, or rolled back, unless `--write` is given.
-            #[cfg(all(feature = "console", loco_db))]
+            #[cfg(loco_db)]
             Self::Console { write: true, .. } => changes("console"),
-            #[cfg(all(feature = "console", loco_db))]
+            #[cfg(loco_db)]
             Self::Eval { write: true, .. } => changes("eval"),
-            #[cfg(all(feature = "console", loco_db))]
+            #[cfg(loco_db)]
             Self::Console { .. } | Self::Eval { .. } => Effect::Reads,
             // Runs any code against the app.
-            #[cfg(all(feature = "console", loco_db))]
+            #[cfg(loco_db)]
             Self::Runner { .. } => changes("runner"),
             #[cfg(loco_db)]
             Self::Db { command, .. } => match command {
@@ -984,7 +986,7 @@ fn gate(
     if *environment == Environment::Production {
         let passed = match &mut cli.command {
             Commands::Task { params, .. } => Some(params),
-            #[cfg(all(feature = "console", loco_db))]
+            #[cfg(loco_db)]
             Commands::Runner { args, .. } => Some(args),
             _ => None,
         };
@@ -995,7 +997,7 @@ fn gate(
         }
     }
     // `console` and `eval` declare a `--write` of their own.
-    #[cfg(all(feature = "console", loco_db))]
+    #[cfg(loco_db)]
     if matches!(
         cli.command,
         Commands::Console { write: true, .. } | Commands::Eval { write: true, .. }
@@ -1433,10 +1435,6 @@ fn usage_error(err: &clap::Error, version: &str) -> ! {
             }
             _ => {}
         }
-        #[cfg(loco_db)]
-        if let Some(err) = feature_off(err) {
-            exit(i32::from(emit_error(OutputFormat::Json, &err).code()));
-        }
         let message = err.to_string();
         let message = message
             .lines()
@@ -1449,23 +1447,7 @@ fn usage_error(err: &clap::Error, version: &str) -> ! {
         );
         exit(i32::from(code.code()));
     }
-    #[cfg(loco_db)]
-    if let Some(err) = feature_off(err) {
-        exit(i32::from(emit_error(OutputFormat::Text, &err).code()));
-    }
     err.exit()
-}
-
-/// [`missing_feature`] for a command line that clap refused.
-#[cfg(loco_db)]
-fn feature_off(err: &clap::Error) -> Option<CliError> {
-    use clap::error::{ContextKind, ContextValue};
-    match err.get(ContextKind::InvalidSubcommand) {
-        Some(ContextValue::String(command)) if asked_command().is_empty() => {
-            missing_feature(command, cfg!(feature = "console"))
-        }
-        _ => None,
-    }
 }
 
 /// The command `--help` was asked of: `["db", "migrate"]`.
@@ -1663,6 +1645,17 @@ fn exit_despite_stopped_jobs() {
     }
 }
 
+/// The name of a command that needs the console.
+#[cfg(all(loco_db, not(feature = "console")))]
+const fn console_command(command: &Commands) -> Option<&'static str> {
+    match command {
+        Commands::Console { .. } => Some("console"),
+        Commands::Eval { .. } => Some("eval"),
+        Commands::Runner { .. } => Some("runner"),
+        _ => None,
+    }
+}
+
 /// The code `eval` and `runner` are about to run, for the audit record.
 #[cfg(all(loco_db, feature = "console"))]
 fn code_to_run(command: &Commands) -> Result<Option<String>, CliError> {
@@ -1754,6 +1747,12 @@ async fn main_with(hooks: AnyApp, mut cli: Cli) -> Result<Reply, CliError> {
     show_logs(&cli.command, &environment, cli.output);
 
     let audit = gate(&mut cli, &environment, typed())?;
+    // The program that takes over goes through all of this again, the audit
+    // record included.
+    #[cfg(not(feature = "console"))]
+    if let Some(command) = console_command(&cli.command) {
+        return Err(rebuild::hand_over(command));
+    }
     if let Some(reply) = before_boot(
         hooks,
         &cli.command,
@@ -2142,19 +2141,6 @@ fn route_errors(check: &crate::controller::routing::RouteCheck) -> Result<(), Cl
         .hint("the app does not start until they are fixed in src/routes.rs"))
 }
 
-/// The error for a command that this build leaves out, when `command` is one.
-#[cfg(loco_db)]
-fn missing_feature(command: &str, built: bool) -> Option<CliError> {
-    if built || !["console", "eval", "runner"].contains(&command) {
-        return None;
-    }
-    let message = format!("`{command}` needs the `console` cargo feature, which is off");
-    Some(CliError::usage("feature_off", message).hint(
-        "add `console = [\"loco-rs/console\"]` under `[features]` in Cargo.toml, and build with \
-         `--features console` or name it in `default`",
-    ))
-}
-
 /// Handles every CLI command whose behavior does not depend on the database
 /// feature, given an
 /// already-initialized [`AppContext`]. Shared by both the database and
@@ -2225,7 +2211,7 @@ async fn dispatch_common(
             )
             .into());
         }
-        #[cfg(all(feature = "console", loco_db))]
+        #[cfg(loco_db)]
         Commands::Console { .. } | Commands::Eval { .. } | Commands::Runner { .. } => {
             return Err(Error::string(
                 "internal error: the console commands must be handled by the caller, not \
@@ -2545,7 +2531,7 @@ pub(crate) const fn connect_hint(reason: Option<loco_orm::error::ConnectReason>)
 /// Whether the command's text output is one value for a program to read, so
 /// log lines on standard output would corrupt it.
 const fn prints_only_its_result(command: &Commands) -> bool {
-    #[cfg(all(feature = "console", loco_db))]
+    #[cfg(loco_db)]
     if matches!(command, Commands::Eval { .. }) {
         return true;
     }
@@ -3000,7 +2986,7 @@ mod tests {
 
     /// The command reference in the agent skill is this parser's. Set
     /// `LOCO_UPDATE_SKILLS=1` (as `cargo xtask agent-skill` does) to rewrite it.
-    #[cfg(all(feature = "console", loco_db))]
+    #[cfg(loco_db)]
     #[test]
     fn the_skill_describes_this_command_line() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../skills/loco/cli.md");
@@ -3046,7 +3032,7 @@ mod tests {
     }
 
     /// The hand-written pages of the skill.
-    #[cfg(all(feature = "console", loco_db))]
+    #[cfg(loco_db)]
     fn skill_pages() -> Vec<(String, String)> {
         let root = &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let generated = ["cli.md", "api-index.md", "orm-index.md"];
@@ -3070,7 +3056,7 @@ mod tests {
 
     /// Every `cargo loco ..` of a page: the ones in inline code, and the lines of
     /// a code block up to a comment.
-    #[cfg(all(feature = "console", loco_db))]
+    #[cfg(loco_db)]
     fn commands_in(text: &str) -> Vec<(usize, String)> {
         let inline = regex::Regex::new(r"`(cargo loco(?: [^`]*)?)`").expect("a pattern");
         let mut found = Vec::new();
@@ -3098,7 +3084,7 @@ mod tests {
     /// The command lines a documented one stands for: `a|b` is one of each,
     /// `<name>` is a value, `[..]` can be left out. `<thing>` is what
     /// `generate` takes, and `<field:type>` a column.
-    #[cfg(all(feature = "console", loco_db))]
+    #[cfg(loco_db)]
     fn spelled_out(command: &str) -> Vec<Vec<String>> {
         let optional = regex::Regex::new(r"\[([^\]]*)\]").expect("a pattern");
         let placeholder = regex::Regex::new(r"<[^>]*>").expect("a pattern");
@@ -3127,7 +3113,7 @@ mod tests {
 
     /// A command an agent reads in the skill has to be one this parser takes. A
     /// command named without its arguments (`cargo loco generate model`) is fine.
-    #[cfg(all(feature = "console", loco_db))]
+    #[cfg(loco_db)]
     #[test]
     fn the_skill_names_commands_that_exist() {
         use clap::error::ErrorKind;
@@ -3156,7 +3142,7 @@ mod tests {
     }
 
     /// A flag named on its own (`--wiring`) has to be one some command takes.
-    #[cfg(all(feature = "console", loco_db))]
+    #[cfg(loco_db)]
     #[test]
     fn the_skill_names_flags_that_exist() {
         /// Flags of `loco new`, which `loco-new` checks.
@@ -3324,7 +3310,7 @@ mod tests {
         ));
     }
 
-    #[cfg(all(feature = "console", loco_db))]
+    #[cfg(loco_db)]
     #[rstest]
     #[case::eval(&["loco", "eval", "1"], false)]
     #[case::eval_write(&["loco", "eval", "1", "--write"], true)]
@@ -3513,18 +3499,6 @@ mod tests {
         );
         assert!(err.message.contains("the name `a` is taken twice"));
         assert!(err.message.contains(".name("), "{}", err.message);
-    }
-
-    #[cfg(loco_db)]
-    #[test]
-    fn a_command_behind_a_feature_that_is_off_names_it() {
-        for command in ["console", "eval", "runner"] {
-            let err = missing_feature(command, false).expect("the feature is off");
-            assert!(err.message.contains(command), "{}", err.message);
-            assert!(err.hint.unwrap().contains("--features console"));
-            assert!(missing_feature(command, true).is_none());
-        }
-        assert!(missing_feature("consoel", false).is_none());
     }
 
     #[test]

@@ -100,8 +100,8 @@ compression-full = ["loco_core/compression-full"]
 # only) from `loco-gen`. Off only for embedding Loco as a library.
 cli = ["loco_core/cli"]
 # `cargo loco console`, `eval` and `runner`: a Rhai prompt over the app's
-# models. Needs a database driver. For development: leave it out of a release
-# build (`--no-default-features` in a generated app).
+# models. Needs a database driver. A generated app builds it on first use in
+# development, and into its production image.
 console = ["cli", "loco_core/console"]
 
 # Test helpers for a dev-dependency: request, mailer and database helpers.

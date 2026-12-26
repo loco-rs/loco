@@ -1,47 +1,22 @@
-//! Rebuilding the app from inside itself: the profile and paths `reload()` and
-//! `runner` hand to cargo.
+//! What `reload()` and `runner` have cargo build, on top of
+//! `crate::cli::rebuild`.
 
 use std::{
     env,
-    ffi::OsString,
-    path::{Path, PathBuf},
+    path::PathBuf,
     process::{Command, Stdio},
 };
 
+pub(super) use crate::cli::rebuild::Binary;
 use crate::{Error, Result};
 
 const NOT_COMPILED: &str = "the app did not compile";
 
-/// The running binary, read at start: after a rebuild the path the system
-/// reports is the replaced file's.
-#[derive(Debug, Clone)]
-pub(super) struct Binary {
-    path: PathBuf,
-}
-
 impl Binary {
-    pub(super) fn current() -> Option<Self> {
-        env::current_exe().ok().map(|path| Self { path })
-    }
-
-    fn dir(&self) -> &Path {
-        self.path.parent().unwrap_or_else(|| Path::new("."))
-    }
-
-    /// `cargo build` in the profile this binary was built in.
-    fn cargo_build(&self) -> Command {
-        let mut cargo = Command::new(env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
-        cargo.arg("build");
-        cargo.args(profile_args(self.dir()));
-        cargo
-    }
-
     /// Builds the binary again. Cargo prints its own errors.
     pub(super) fn rebuild(&self) -> Result<()> {
         let mut cargo = self.cargo_build();
-        if let Some(name) = self.path.file_stem() {
-            cargo.arg("--bin").arg(name);
-        }
+        cargo.arg("--bin").arg(self.name());
         run_cargo(cargo)
     }
 
@@ -98,16 +73,6 @@ fn built_example(messages: &[u8], name: &str) -> Option<PathBuf> {
         .find_map(|message| message["executable"].as_str().map(PathBuf::from))
 }
 
-/// The flags for the profile whose output directory is `dir`
-/// (`target/release` is `--release`).
-fn profile_args(dir: &Path) -> Vec<OsString> {
-    match dir.file_name() {
-        Some(name) if name == "release" => vec!["--release".into()],
-        Some(name) if name != "debug" => vec!["--profile".into(), name.into()],
-        _ => vec![],
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -127,18 +92,5 @@ mod tests {
             Some(PathBuf::from("/elsewhere/debug/examples/script"))
         );
         assert_eq!(built_example(messages.as_bytes(), "app"), None);
-    }
-
-    #[test]
-    fn the_profile_follows_the_output_directory() {
-        assert!(profile_args(Path::new("/app/target/debug")).is_empty());
-        assert_eq!(
-            profile_args(Path::new("/app/target/release")),
-            ["--release"]
-        );
-        assert_eq!(
-            profile_args(Path::new("/app/target/dist")),
-            ["--profile", "dist"]
-        );
     }
 }
