@@ -730,6 +730,73 @@ impl KeyCascade {
     }
 }
 
+/// The values `owner` has in the columns its children link to.
+pub(super) fn link_keys<R: Relation>(owner: &R::Source) -> Vec<Option<Bind>> {
+    one_hop::<R>()
+        .source_cols()
+        .into_iter()
+        .map(|column| crate::model::bind_of(owner, column))
+        .collect()
+}
+
+/// `value` in the integer width of `held`: a child's key column may be narrower than its owner's.
+/// One that does not fit is left as it is, and the row's `UPDATE` has refused it already.
+fn sized_as(held: &Bind, value: &Bind) -> Bind {
+    use crate::types::LogicalType as L;
+    let wide = match value {
+        Bind::I16(v) => i64::from(*v),
+        Bind::I32(v) => i64::from(*v),
+        Bind::I64(v) => *v,
+        _ => return value.clone(),
+    };
+    match held {
+        Bind::I16(_) | Bind::Null(L::SmallInt) => i16::try_from(wide).ok().map(Bind::I16),
+        Bind::I32(_) | Bind::Null(L::Integer) => i32::try_from(wide).ok().map(Bind::I32),
+        Bind::I64(_) | Bind::Null(L::BigInt) => Some(Bind::I64(wide)),
+        _ => None,
+    }
+    .unwrap_or_else(|| value.clone())
+}
+
+/// What [`cascade`] wrote to the rows of `children`, in memory: `new` in the link columns of each
+/// that holds `old`, and the next lock version.
+pub(super) fn carry_keys<'c, R>(
+    old: &[Option<Bind>],
+    new: &[Option<Bind>],
+    children: impl IntoIterator<Item = &'c mut R::Target>,
+) where
+    R: Relation,
+    R::Target: Writable + 'c,
+{
+    if old == new {
+        return;
+    }
+    let columns = one_hop::<R>().to_cols();
+    for child in children {
+        let linked = columns.iter().zip(old).all(|(column, old)| {
+            let held = crate::model::bind_of(child, column);
+            matches!((&held, old), (Some(held), Some(old))
+                if !matches!(old, Bind::Null(_)) && key_text(held) == key_text(old))
+        });
+        if !linked {
+            continue;
+        }
+        for (column, new) in columns.iter().zip(new) {
+            if let Some(new) = new
+                && let Some(held) = crate::model::bind_of(child, column)
+            {
+                child.__set_bind(column, &sized_as(&held, new));
+            }
+        }
+        if let Some(column) = <R::Target as Model>::LOCK_VERSION
+            && let Some(held) = crate::model::bind_of(child, column)
+            && let Some(next) = super::bumped_value(&held)
+        {
+            child.__set_bind(column, &next);
+        }
+    }
+}
+
 /// The values of the link's columns `before` and `after` the write that changed them
 /// (`Changes::cascade`).
 pub(super) fn cascade_keys(

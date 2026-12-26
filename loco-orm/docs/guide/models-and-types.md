@@ -663,6 +663,9 @@ column of the link moved.
 # async fn run(db: &Db) -> Result<()> {
 # let order: CrOrder = any();
 order.change().set(CrOrder::shop_id, 3).cascade(CrOrder::book).update().on(db).await?;
+# let (order, mut book): (CrOrder, CrBook) = any();
+// The book you hold has the new key too, as Rails' loaded child has:
+order.change().set(CrOrder::shop_id, 4).update_cascading(CrOrder::book, [&mut book]).on(db).await?;
 # Ok(()) }
 ```
 

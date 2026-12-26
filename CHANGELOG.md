@@ -184,6 +184,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 
 - `post.assoc(Post::comments).size()`, `is_empty()`, `any()` and `has_none()` read an active `counter_cache` without a statement, as in Rails, and count the rows once something was written through that proxy.
 - `delete_ids` on a collection proxy (Rails `post.tags.delete(1, 2)`): on a many-to-many the join rows go without the targets being read.
+- `update_cascading(Order::book, [&mut book])`: `cascade(..)` and `update()`, with the new key set in the children you hold as well.
 - `update_columns_touching(Stamps::now())`, for Rails' `update_columns(.., touch: true)`; `Stamps::at(time)` and `.and(column)` for its other forms.
 - `dependent = destroy_async` on a `has_many` with `through`, on `belongs_to` and on a polymorphic `belongs_to`; `#[model(destroy_async_batch_size = n)]`; `ensuring_owner_was` on all of them. A job whose owner still exists fails with `orm::Error::OwnerNotDestroyed`, as in Rails. Before, it destroyed nothing and succeeded.
 - `Query::merge` takes a `readonly()` query and gives a readonly one, as in Rails; `ReadonlyQuery::merge`.

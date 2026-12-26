@@ -3943,6 +3943,24 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         self.update_flow(db, false).await.map(|(record, _)| record)
     }
 
+    /// [`cascade`](Self::cascade) and [`update`](Self::update), then the new key in the
+    /// `children` in memory that hold the old one.
+    pub async fn update_cascading<'c, R, I, E>(self, relation: R, children: I, db: &E) -> Result<M>
+    where
+        R: crate::load::Relation<Source = M> + assoc::Owns,
+        R::Target: Writable + 'c,
+        I: IntoIterator<Item = &'c mut R::Target> + Send,
+        E: Executor + Suits<M::Write>,
+    {
+        let Target::Record(before) = &self.target else {
+            return Err(Error::not_found(M::NAME));
+        };
+        let old = assoc::link_keys::<R>(before);
+        let saved = self.cascade(relation).update_flow(db, false).await?.0;
+        assoc::carry_keys::<R>(&old, &assoc::link_keys::<R>(&saved), children);
+        Ok(saved)
+    }
+
     /// Rails `update_columns` / `update_column`: one `UPDATE` of exactly the assigned columns, in
     /// table order, even when a value did not change. No validation, no callbacks, no
     /// `updated_at`, no lock-version bump and no parent touches or counter moves; the row as

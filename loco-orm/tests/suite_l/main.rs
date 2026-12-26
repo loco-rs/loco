@@ -31,6 +31,7 @@ mod be_pool_stat;
 mod begin_guard;
 mod bulk_lock_version;
 mod carried_callbacks;
+mod cascade_in_memory;
 mod clear_statement;
 mod connect_errors;
 mod counter_reads;
