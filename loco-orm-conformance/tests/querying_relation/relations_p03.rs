@@ -3,7 +3,7 @@
 //! (unit EA, D691; PLAN §5.2: a test that merely uses a string condition is not R03).
 
 use loco_orm::sql::count_of;
-use loco_orm_conformance::ar::assoc::r3::{RAuthor, RComment, RPost};
+use loco_orm_conformance::ar::assoc::r3::{RAuthor, RPost};
 use loco_orm_conformance::models::{Developer, Post};
 use loco_orm_conformance::prelude::*;
 
@@ -73,12 +73,13 @@ async fn relations__test_count_complex_chained_relations() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Post.select("comments_count").where("id is not null").group("author_id")
-    // .where("legacy_comments_count > 0")`: `comments_count` is `legacy_comments_count`.
+    // .where("legacy_comments_count > 0").count`: `comments_count` is `legacy_comments_count`,
+    // and `count` counts the selected column.
     let counts = Post::query()
         .filter(Post::id.is_not_null())
         .filter(Post::legacy_comments_count.gt(0))
         .group(Post::author_id)
-        .select((Post::author_id, count_of(Post::id)))
+        .select((Post::author_id, count_of(Post::legacy_comments_count)))
         .all()
         .on(&tx)
         .await
@@ -98,15 +99,15 @@ async fn relations__test_size_with_eager_loading_and_custom_order() {
     // included table, so it is an eager join.
     let posts = || {
         RPost::query()
-            .eager_load(RPost::comments)
-            .order(RComment::id.asc())
+            .includes(RPost::comments)
+            .order(loco_orm::sql::raw_expr::<i64>("comments.id"))
     };
     let (size, sql) = capture(posts().size().on(&tx)).await;
     check("L1085", &sql.statements.len());
-    size.unwrap();
+    check("L1085/0:assert_equal", &size.unwrap());
     let (rows, sql) = capture(posts().load().on(&tx)).await;
     check("L1086", &sql.statements.len());
-    rows.unwrap();
+    check("L1086/0:assert_equal", &rows.unwrap().size());
 }
 
 #[tokio::test]
@@ -115,16 +116,16 @@ async fn relations__test_size_with_eager_loading_and_custom_order_and_distinct()
     let tx = cx.tx().await;
     let posts = || {
         RPost::query()
-            .eager_load(RPost::comments)
-            .order(RComment::id.asc())
+            .includes(RPost::comments)
+            .order(loco_orm::sql::raw_expr::<i64>("comments.id"))
             .distinct()
     };
     let (size, sql) = capture(posts().size().on(&tx)).await;
     check("L1097", &sql.statements.len());
-    size.unwrap();
+    check("L1097/0:assert_equal", &size.unwrap());
     let (rows, sql) = capture(posts().load().on(&tx)).await;
     check("L1098", &sql.statements.len());
-    rows.unwrap();
+    check("L1098/0:assert_equal", &rows.unwrap().size());
 }
 
 #[tokio::test]
@@ -132,27 +133,31 @@ async fn relations__test_find_with_preloaded_associations() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Post.preload(:comments).order("posts.id")`: one query for posts, one per association.
-    let (posts, sql) = capture(
-        RPost::query()
-            .includes(RPost::comments)
-            .order(RPost::id.asc())
-            .all()
-            .on(&tx),
-    )
-    .await;
-    check("L634", &sql.statements.len());
-    posts.unwrap().first().unwrap().comments().first().unwrap();
+    for key in ["L634", "L639"] {
+        let (posts, sql) = capture(
+            RPost::query()
+                .includes(RPost::comments)
+                .order(RPost::id.asc())
+                .all()
+                .on(&tx),
+        )
+        .await;
+        check(key, &sql.statements.len());
+        posts.unwrap().first().unwrap().comments().first().unwrap();
+    }
 
-    let (posts, sql) = capture(
-        RPost::query()
-            .includes(RPost::author)
-            .order(RPost::id.asc())
-            .all()
-            .on(&tx),
-    )
-    .await;
-    check("L644", &sql.statements.len());
-    posts.unwrap().first().unwrap().author().unwrap();
+    for key in ["L644", "L649"] {
+        let (posts, sql) = capture(
+            RPost::query()
+                .includes(RPost::author)
+                .order(RPost::id.asc())
+                .all()
+                .on(&tx),
+        )
+        .await;
+        check(key, &sql.statements.len());
+        posts.unwrap().first().unwrap().author().unwrap();
+    }
 
     let (posts, sql) = capture(
         RPost::query()

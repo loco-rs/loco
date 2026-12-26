@@ -144,23 +144,16 @@ async fn relations__test_size_with_eager_loading_and_custom_select_and_order() {
     let tx = cx.tx().await;
     let posts = || {
         Post::query()
-            .eager_load(Post::comments)
+            .includes(Post::comments)
             .order(raw_expr::<i64>("comments.id"))
-            .select(Post::type_)
+            .narrow_select(Post::type_)
     };
-    let (n, sql, control) = capture_counted(posts().count().on(&tx)).await;
+    let (n, sql, control) = capture_counted(posts().size().on(&tx)).await;
     check("L1091", &(sql.statements.len() + control));
     check("L1091/0:assert_equal", &n.expect("size"));
-    // `posts.load.size` counts records, one per parent: the eager join repeats each parent, so the load reads whole
-    // records (a projection's rows are values, not entities, and are not merged).
-    let loaded = || {
-        Post::query()
-            .eager_load(Post::comments)
-            .order(raw_expr::<i64>("comments.id"))
-    };
-    let (rows, sql, control) = capture_counted(loaded().all().on(&tx)).await;
+    let (rows, sql, control) = capture_counted(posts().load().on(&tx)).await;
     check("L1092", &(sql.statements.len() + control));
-    check("L1092/0:assert_equal", &rows.expect("load").len());
+    check("L1092/0:assert_equal", &rows.expect("load").size());
 }
 
 // `references_values` (Rails infers a table from a condition on it, from an order text that starts with `table.`).

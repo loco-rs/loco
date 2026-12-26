@@ -32,6 +32,7 @@ pub struct PgAccount {
     pub updated_at: Option<NaiveDateTime>,
 }
 loco_orm_conformance::ser_model!(PgAccount);
+use loco_orm_conformance::ar::assoc::t3::{Reply, Topic};
 use loco_orm_conformance::prelude::*;
 
 fn open() -> Query<Account> {
@@ -44,8 +45,10 @@ fn open_pg() -> Query<PgAccount> {
 
 #[tokio::test]
 async fn relations__test_relation_with_private_kernel_method() {
-    let cx = Cx::new(&["accounts"]).await;
+    let cx = Cx::new(&["accounts", "topics"]).await;
     let tx = cx.tx().await;
+    // `class SubAccount < Account` over a table without a `type` column reads the same rows as
+    // accounts, through the same scopes.
     // `scope :available, -> { open }` is the scope `open` again.
     if loco_orm_conformance::oracle::Dialect::current()
         == loco_orm_conformance::oracle::Dialect::Postgres
@@ -54,10 +57,23 @@ async fn relations__test_relation_with_private_kernel_method() {
         check("L2419", &Relation("Account", rows));
         let rows = open_pg().all().on(&tx).await.unwrap();
         check("L2420", &Relation("Account", rows));
+        for key in ["L2423", "L2424"] {
+            let rows = open_pg().all().on(&tx).await.unwrap();
+            check(key, &Relation("SubAccount", rows));
+        }
     } else {
         let rows = open().all().on(&tx).await.unwrap();
         check("L2419", &Relation("Account", rows));
         let rows = open().all().on(&tx).await.unwrap();
         check("L2420", &Relation("Account", rows));
+        for key in ["L2423", "L2424"] {
+            let rows = open().all().on(&tx).await.unwrap();
+            check(key, &Relation("SubAccount", rows));
+        }
     }
+    // `has_many :open_replies, -> { open }`, with `def self.open = approved` on `Reply`.
+    let first = Topic::find(1).on(&tx).await.unwrap();
+    let replies = first.related(Topic::replies);
+    let open = replies.filter(Reply::approved.eq(true)).all().on(&tx).await;
+    check("L2426", &Relation("Reply", open.unwrap()));
 }

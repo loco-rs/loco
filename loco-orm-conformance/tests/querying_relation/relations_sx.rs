@@ -4,9 +4,14 @@
 
 use loco_orm::expr::{length, lower};
 use loco_orm_conformance::models::{Author, Entrant, Post, Topic};
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["authors", "author_addresses", "topics", "posts", "comments"];
+
+/// Why `assert_not_predicate relation, :loaded?` is not asked.
+const NO_ROWS: &str =
+    "a `Query` holds no rows to have loaded; the loaded form is the separate `Loaded` type";
 
 /// What `assert_no_queries { .. }` records (zero), or an impossible count when the values
 /// are not the ones Rails asserted. A `Loaded` read is a plain method, not `async`.
@@ -28,6 +33,7 @@ async fn relations__test_scoped_first() {
         .unwrap()
         .is_some_and(|t| t.title.as_deref() == Some("The First Topic"));
     check("L115", &if ok { sql.statements.len() } else { usize::MAX });
+    unchecked("L119", &["refute_predicate"], NO_ROWS);
 }
 
 #[tokio::test]
@@ -45,6 +51,7 @@ async fn relations__test_loaded_first() {
         .first()
         .is_some_and(|t| t.title.as_deref() == Some("The First Topic"));
     check("L126", &silent(ok));
+    check_held("L130", &["assert_predicate"], topics.loaded());
 }
 
 #[tokio::test]
@@ -67,6 +74,7 @@ async fn relations__test_loaded_first_with_limit() {
         "L137",
         &silent(titles == ["The First Topic", "The Second Topic of the day"]),
     );
+    check_held("L142", &["assert_predicate"], topics.loaded());
 }
 
 #[tokio::test]

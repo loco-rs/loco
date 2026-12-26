@@ -8,6 +8,7 @@ use loco_orm::sql::count_of;
 use loco_orm_conformance::ar::assoc::r3::{RAuthor, RComment, RPost, RTopic};
 use loco_orm_conformance::models::{Account, Post};
 use loco_orm_conformance::oracle::check_held;
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :authors, :author_addresses, :topics, :developers, :companies, :developers_projects,
@@ -32,6 +33,10 @@ const fn counted(sql: &Sql, values_hold: bool) -> usize {
         usize::MAX
     }
 }
+
+/// Why `assert_not_predicate relation, :loaded?` is not asked.
+const NO_ROWS: &str =
+    "a `Query` holds no rows to have loaded; the loaded form is the separate `Loaded` type";
 
 #[tokio::test]
 async fn relations__test_finding_with_subquery() {
@@ -208,18 +213,20 @@ async fn relations__test_count_explicit_columns() {
     let mut values: Vec<i64> = grouped.into_iter().map(|(_, n)| n).collect();
     values.dedup();
     check("L1112", &values);
-    // `posts.where("id is not null").select("comments_count").count`: COUNT(comments_count).
+    // `posts.where("id is not null").select("comments_count").count`: the selected column is
+    // counted.
+    let narrowed = || posts().narrow_select(Post::legacy_comments_count);
     check(
         "L1113",
-        &count(
-            posts()
-                .filter(Post::id.is_not_null())
-                .select(count_of(Post::legacy_comments_count)),
-        )
-        .await,
+        &narrowed()
+            .filter(Post::id.is_not_null())
+            .count()
+            .on(&tx)
+            .await,
     );
     check("L1115", &count(posts().select(count_of(Post::id))).await);
-    for key in ["L1116", "L1117", "L1118"] {
+    check("L1116", &narrowed().count().on(&tx).await);
+    for key in ["L1117", "L1118"] {
         check(
             key,
             &count(posts().select(count_of(Post::legacy_comments_count))).await,
@@ -242,12 +249,15 @@ async fn relations__test_empty_complex_chained_relations() {
             Some(title) => q.filter(Post::title.eq(title)),
             None => q,
         }
+        .narrow_select(Post::legacy_comments_count)
         .group(Post::author_id)
     };
     let (empty, sql) = capture(posts(None).is_empty().on(&tx)).await;
     check("L1191", &counted(&sql, !empty.unwrap()));
+    unchecked("L1192", &["refute_predicate"], NO_ROWS);
     let (empty, sql) = capture(posts(Some("")).is_empty().on(&tx)).await;
     check("L1195", &counted(&sql, empty.unwrap()));
+    unchecked("L1196", &["refute_predicate"], NO_ROWS);
 }
 
 // ---- relations_test rows outside 1894-1981 (unit XP, D3514) ----

@@ -105,9 +105,12 @@ async fn relations__test_find_or_initialize_by_with_cpk_association() {
         .unwrap();
     // `Cpk::Book.find_or_initialize_by(order: order2)`: no book of order2, so one is built from the
     // order's composite key; `book.order` reads it back through `(shop_id, order_id)`.
-    let by_order = || order2.related(KqOrder::books);
-    by_order().first().on(&tx).await.unwrap();
-    let book = by_order().build(KqBook::new());
+    let book = order2
+        .related(KqOrder::books)
+        .first_or_initialize(KqBook::new())
+        .on(&tx)
+        .await
+        .unwrap();
     let loaded = KqOrder::find((
         book.get(KqBook::shop_id),
         book.get(KqBook::order_id).unwrap(),
