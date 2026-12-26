@@ -112,15 +112,6 @@ async fn nested_attributes__test_should_defer_updating_nested_associations_until
 
 #[tokio::test]
 async fn nested_attributes__test_should_not_overwrite_unsaved_updates_when_loading_association() {
-    if known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "load-target-nested-entries",
-    ) || known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "load-target-nested-entries",
-    ) {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (pirate, child_1, _) = pirate_with_birds(&tx).await;
@@ -187,15 +178,6 @@ async fn nested_attributes__test_should_refresh_saved_records_when_not_overwriti
 
 #[tokio::test]
 async fn nested_attributes__test_should_not_remove_scheduled_destroys_when_loading_association() {
-    if known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "load-target-nested-entries",
-    ) || known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "load-target-nested-entries",
-    ) {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (pirate, child_1, _) = pirate_with_birds(&tx).await;
