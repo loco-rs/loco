@@ -405,7 +405,7 @@ pub mod __private {
     };
     pub use crate::filter::{Active as ActiveFilters, AttrFilter};
     pub use crate::inspect::Inspect;
-    pub use crate::inspect::{relation_pretty, relation_text, Entry as InspectEntry};
+    pub use crate::inspect::{own_debug, relation_pretty, relation_text, Entry as InspectEntry};
     pub use crate::integration::{CacheFormat, CacheStamp, ParamText};
     pub use crate::load::Frozen;
     pub use crate::load::{

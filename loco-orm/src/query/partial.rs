@@ -12,11 +12,12 @@ use super::{Query, Select};
 use crate::ast::Node;
 use crate::driver::Row;
 use crate::error::{Error, Result};
+use crate::inspect::StandIn;
 use crate::model::{Column, Model};
 use crate::types::{Bind, Nullability, SqlType};
 
 /// A row read with a column list of its own (`select_partial`). Typed reads only.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Partial<M> {
     cells: Vec<(&'static str, Option<Bind>)>,
     _marker: PhantomData<fn() -> M>,
@@ -59,26 +60,47 @@ impl<M: Model> Partial<M> {
 
     /// Rails' `inspect` of a partially loaded record: the attributes
     /// [`Model::attributes_for_inspect`] lists that the query selected (`#<Topic id: 1>` for
-    /// `select(:id)`), else every selected column in select order.
+    /// `select(:id)`), else every selected column in select order. A model's own
+    /// [`Inspect`](crate::inspect::Inspect) holds here too.
     #[must_use]
     pub fn inspect(&self) -> String {
-        crate::inspect::text::<M>(&self.inspect_lines(crate::inspect::listed::<M>().as_deref()))
+        let own = self.stand_in();
+        own.whole().unwrap_or_else(|| {
+            let listed = crate::inspect::listed::<M>();
+            crate::inspect::text::<M>(&self.inspect_lines(&own, listed.as_deref()))
+        })
+    }
+
+    /// The record a model's own `Inspect` is asked on.
+    fn stand_in(&self) -> StandIn<M> {
+        StandIn::of(&|name| {
+            let cell = self.cells.iter().find(|(c, _)| *c == name)?;
+            cell.1.clone()
+        })
     }
 
     /// Rails' `full_inspect`: every selected column, in select order.
     #[must_use]
     pub fn full_inspect(&self) -> String {
-        crate::inspect::text::<M>(&self.inspect_lines(None))
+        crate::inspect::text::<M>(&self.inspect_lines(&self.stand_in(), None))
     }
 
     /// Ruby's `PP.pp` of the record (see [`Model::pretty_print`]).
     #[must_use]
     pub fn pretty_print(&self) -> String {
-        let lines = self.inspect_lines(crate::inspect::listed::<M>().as_deref());
+        let own = self.stand_in();
+        if let Some(text) = own.whole() {
+            return format!("{text}\n");
+        }
+        let lines = self.inspect_lines(&own, crate::inspect::listed::<M>().as_deref());
         crate::inspect::pretty::<M>(std::ptr::from_ref(self) as usize, &lines)
     }
 
-    fn inspect_lines(&self, only: Option<&[&'static str]>) -> Vec<(&'static str, String)> {
+    fn inspect_lines(
+        &self,
+        own: &StandIn<M>,
+        only: Option<&[&'static str]>,
+    ) -> Vec<(&'static str, String)> {
         let shown = |(name, bind): &(&'static str, Option<Bind>)| {
             let field = crate::model::column_info(M::COLUMNS, name).map_or(*name, |c| c.field);
             let text = bind.as_ref().map_or_else(
@@ -87,7 +109,11 @@ impl<M: Model> Partial<M> {
             );
             // A `#[transient]` attribute's column is `~name`; it shows as `name`.
             let shown: &'static str = name;
-            (shown.strip_prefix('~').unwrap_or(shown), text)
+            let shown = shown.strip_prefix('~').unwrap_or(shown);
+            match own.own() {
+                Some(own) => (shown, own.own_text(shown, text)),
+                None => (shown, text),
+            }
         };
         match only {
             None => self.cells.iter().map(shown).collect(),
@@ -159,6 +185,18 @@ impl<M: Model> Partial<M> {
             column: C::NAME.to_owned(),
             message: "NULL in a column typed NOT NULL".to_owned(),
         })
+    }
+}
+
+/// The text of [`inspect`](Partial::inspect), every selected column listed.
+impl<M: Model> std::fmt::Debug for Partial<M> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let text = self.stand_in().whole();
+        write!(
+            f,
+            "Partial({})",
+            text.unwrap_or_else(|| self.full_inspect())
+        )
     }
 }
 

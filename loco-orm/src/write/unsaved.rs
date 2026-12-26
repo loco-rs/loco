@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use crate::error::Result;
 use crate::exec::Executor;
+use crate::inspect::StandIn;
 use crate::model::Model;
 use crate::types::{Bind, LogicalType};
 
@@ -22,7 +23,7 @@ static NEXT: AtomicU64 = AtomicU64::new(1);
 /// part and equal. Two `Topic.new` are therefore unequal; two records with the same
 /// non-NULL key are equal. A record is equal to itself (and to its clones) by identity, so
 /// `==` is an equivalence and `Unsaved` is `Eq` and `Hash` (Rails `eql?` and `hash`).
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Unsaved<M: Model> {
     binds: Vec<Bind>,
     /// What each column held before the shape's values: the table's default, else NULL. A column
@@ -89,29 +90,39 @@ impl<M: Model> Unsaved<M> {
     }
 
     /// Rails' `inspect` of the new record: `#<Topic id: nil, title: nil, ..>` (see
-    /// [`crate::inspect`]).
+    /// [`crate::inspect`]). A model's own [`Inspect`](crate::inspect::Inspect) holds here too.
     #[must_use]
     pub fn inspect(&self) -> String {
-        crate::inspect::text::<M>(&crate::inspect::lines::<M>(
-            &self.binds,
-            &self.extra,
-            crate::inspect::listed::<M>().as_deref(),
-            None,
-        ))
+        let own = self.stand_in();
+        own.whole().unwrap_or_else(|| {
+            let listed = crate::inspect::listed::<M>();
+            crate::inspect::text::<M>(&self.lines(&own, listed.as_deref()))
+        })
+    }
+
+    /// The record a model's own `Inspect` is asked on.
+    fn stand_in(&self) -> StandIn<M> {
+        StandIn::of(&|name| {
+            let at = crate::model::column_index(M::COLUMNS, name)?;
+            self.binds.get(at).cloned()
+        })
+    }
+
+    fn lines(
+        &self,
+        own: &StandIn<M>,
+        only: Option<&[&'static str]>,
+    ) -> Vec<(&'static str, String)> {
+        crate::inspect::lines::<M>(&self.binds, &self.extra, only, own.own())
     }
 
     /// Rails' `attribute_for_inspect(:name)` of the new record (see [`Model::attribute_inspect`]).
     #[must_use]
     pub fn attribute_inspect<C: crate::model::Column<Model = M>>(&self, _column: C) -> String {
-        M::COLUMNS
-            .iter()
-            .position(|c| c.name == C::NAME)
-            .and_then(|i| {
-                self.binds
-                    .get(i)
-                    .map(|b| crate::inspect::attribute::<M>(M::COLUMNS[i].field, b))
-            })
-            .unwrap_or_else(|| "nil".to_owned())
+        let name = C::NAME.strip_prefix('~').unwrap_or(C::NAME);
+        self.lines(&self.stand_in(), Some(&[name]))
+            .pop()
+            .map_or_else(|| "nil".to_owned(), |(_, text)| text)
     }
 
     /// Rails `attributes`: every column and its value, in column order (`NULL` for a column nothing set).
@@ -127,19 +138,17 @@ impl<M: Model> Unsaved<M> {
     /// Rails' `full_inspect`: every column, whatever `attributes_for_inspect` lists.
     #[must_use]
     pub fn full_inspect(&self) -> String {
-        crate::inspect::text::<M>(&crate::inspect::lines::<M>(
-            &self.binds,
-            &self.extra,
-            None,
-            None,
-        ))
+        crate::inspect::text::<M>(&self.lines(&self.stand_in(), None))
     }
 
     /// Ruby's `PP.pp` of the new record (see [`Model::pretty_print`]).
     #[must_use]
     pub fn pretty_print(&self) -> String {
-        let listed = crate::inspect::listed::<M>();
-        let lines = crate::inspect::lines::<M>(&self.binds, &self.extra, listed.as_deref(), None);
+        let own = self.stand_in();
+        if let Some(text) = own.whole() {
+            return format!("{text}\n");
+        }
+        let lines = self.lines(&own, crate::inspect::listed::<M>().as_deref());
         crate::inspect::pretty::<M>(std::ptr::from_ref(self) as usize, &lines)
     }
 
@@ -247,6 +256,18 @@ impl<M: Model> Unsaved<M> {
     #[must_use]
     pub fn primary_key_values_present(&self) -> bool {
         self.full_key().is_some()
+    }
+}
+
+/// The text of [`inspect`](Unsaved::inspect), every column listed.
+impl<M: Model> std::fmt::Debug for Unsaved<M> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let text = self.stand_in().whole();
+        write!(
+            f,
+            "Unsaved({})",
+            text.unwrap_or_else(|| self.full_inspect())
+        )
     }
 }
 

@@ -18,6 +18,7 @@ mod catalog;
 mod events;
 mod functions;
 mod held;
+mod inspected;
 mod keyed;
 mod listed;
 mod removed;

@@ -3114,3 +3114,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3856 | merge (23 Dec) | scope.py finds ormlib under `python3 -I`, as verify.sh runs it | [D3856](decisions/D3856.md) |
 | D3853 | ActiveModel base (23 Dec) | scope.py writes `loco-orm-conformance/SCOPE.md` from the manifest; verify.sh fails when the file is not current | [D3853](decisions/D3853.md) |
 | D4550 | association writers (26 Dec) | `clear`, `delete_all`, `replace`, `set_ids` and `dependent` take out the rows the association reads and no others; amends D146.2 and D146.8 | [D4550](decisions/D4550.md) |
+| D4551 | inspect (26 Dec) | a model's own `Inspect` also writes its `Debug` and the texts of new, changed and partly read records | [D4551](decisions/D4551.md) |

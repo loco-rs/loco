@@ -435,6 +435,10 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const HOOKED: bool = false;
 
+    /// Whether the model declared `#[model(inspect)]` and so has an `impl Inspect`.
+    #[doc(hidden)]
+    const OWN_INSPECT: bool = false;
+
     /// The `#[validate(..)]` rules the fields declare, in field order.
     #[doc(hidden)]
     const RULES: &'static [crate::validate::RuleInfo] = &[];

@@ -35,8 +35,9 @@ use super::{
 use crate::ast::Node;
 use crate::error::{Error, ErrorKey, ErrorKind, Result, ValidationErrors};
 use crate::exec::{Executor, MultiStatement, PrimaryOnly, Run, Suits};
+use crate::inspect::DebugValues;
 use crate::load::{Many, OptionalOne, Relation};
-use crate::model::{Column, Keyed};
+use crate::model::{Column, Keyed, Model};
 use crate::types::{Bind, SqlType};
 
 /// How a relation saves what is attached to it.
@@ -84,7 +85,6 @@ pub trait Parent: Relation {}
 ///
 /// Rails passes the record itself, new or stored, and a callback tells them apart by
 /// `id.nil?`. A draft is not a record here, so the two are a type.
-#[derive(Debug)]
 pub enum Member<'a, T> {
     /// A record about to be written: the columns it will be written with.
     New(NewValues<'a, T>),
@@ -94,10 +94,47 @@ pub enum Member<'a, T> {
 
 /// The columns a record that has no row yet will be written with: a callback reads one
 /// the way it reads a stored row's, by typed column.
-#[derive(Debug)]
 pub struct NewValues<'a, T> {
     values: &'a [(&'static str, Bind)],
     _row: PhantomData<fn() -> T>,
+}
+
+/// The values, those the model hides as `[FILTERED]`.
+impl<T: Model> std::fmt::Debug for NewValues<'_, T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("NewValues")?;
+        DebugValues::<T>(self.values, PhantomData).fmt(f)
+    }
+}
+
+impl<T: Model> std::fmt::Debug for Member<'_, T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::New(values) => f.debug_tuple("New").field(values).finish(),
+            Self::Stored(row) => f.debug_tuple("Stored").field(row).finish(),
+        }
+    }
+}
+
+impl<T: Model> std::fmt::Debug for Attached<'_, T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Attached")
+            .field("shape", &self.shape.map(NewValues::<T>::of))
+            .field("key", &self.key)
+            .field("stored", &self.stored)
+            .field("marked", &self.marked)
+            .finish()
+    }
+}
+
+impl<T: Model> std::fmt::Debug for LoadedTarget<'_, T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LoadedTarget")
+            .field("stored", &self.stored)
+            .field("built", &self.built)
+            .field("held", &self.held)
+            .finish()
+    }
 }
 
 impl<T> Clone for NewValues<'_, T> {
@@ -133,7 +170,6 @@ impl<'a, T> NewValues<'a, T> {
 /// save (Rails `owner.targets` before `save`). It is a typed *draft*, never a model value:
 /// the columns a new record will be written with, or a stored record queued for
 /// destruction.
-#[derive(Debug)]
 pub struct Attached<'a, T> {
     shape: Option<&'a [(&'static str, Bind)]>,
     key: Option<&'a Bind>,
@@ -185,7 +221,6 @@ impl<'a, T> Attached<'a, T> {
 
 /// What [`Graph::load_target`] answers: the stored rows (with whether the graph marks each for
 /// destruction), then the records built and not saved.
-#[derive(Debug)]
 pub struct LoadedTarget<'a, T> {
     /// The stored rows, and whether each is marked for destruction.
     pub stored: Vec<(T, bool)>,
@@ -212,7 +247,7 @@ impl<T> LoadedTarget<'_, T> {
 
 /// A target with its model erased: what a cons list can hand back for any relation.
 #[doc(hidden)]
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct RawTarget<'a> {
     pub(super) shape: Option<&'a [(&'static str, Bind)]>,
     pub(super) key: Option<&'a Bind>,

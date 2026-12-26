@@ -1969,6 +1969,11 @@ Public names the topics of this page use that no earlier section names. Each is 
 | `inspect_override` | A text that replaces the whole of `inspect` (Rails overriding `inspect`); `pretty_print` then prints it as it is. |
 | `relation_pretty_print` | The loaded records of a relation, as Ruby's `PP.pp` of a loaded relation writes them (no query). |
 
+A model's `impl Inspect` holds for every text of its records: `inspect`, `{:?}`, and the same of a new,
+changed or partly read one. For a record that is not whole, the missing values are NULL, or empty (`""`, `0`)
+in a required column. A required column with no empty value, such as an enum, cannot be filled that way: the
+text then shows each value as `[FILTERED]`. The `{:?}` of a set of changes always does.
+
 **Query assertions**
 
 | Name | What it is |

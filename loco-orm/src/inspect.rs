@@ -17,7 +17,7 @@ use crate::facts::{facts, Facts};
 use crate::filter::AttrFilter;
 use crate::migrate::reflect::{DbColumn, Reflect};
 use crate::model::{Column, Model};
-use crate::types::Bind;
+use crate::types::{Bind, LogicalType};
 use crate::write::dirty::ColumnRef;
 
 /// The escape Ruby's `String#inspect` writes for a character that has a short one.
@@ -378,6 +378,11 @@ inspect_tuples!(
 ///     }
 /// }
 /// ```
+///
+/// `Debug` writes the same text. A record that is not saved yet, or was read with some of its columns, is
+/// asked as well: its missing values are NULL, and a required column without a value reads as empty (`""`, `0`,
+/// `false`). Where a required column has no such value (an enum), the text shows each value as
+/// `[FILTERED]`: the model may mean to hide it.
 pub trait Inspect: Model {
     /// The text `inspect`, `full_inspect` and `pretty_print` show for `column` (Rails
     /// `attribute_for_inspect`); `shown` is the default text.
@@ -415,6 +420,159 @@ impl<M: Model> OwnText for M {
     fn own_text(&self, column: &'static str, shown: String) -> String {
         self.__inspect_attribute(ColumnRef::named(column), shown)
     }
+}
+
+/// What is asked for the text of a set of values that is not a whole record.
+pub(crate) enum StandIn<M> {
+    /// The model keeps the default texts.
+    Default,
+    /// The values as a record of the model.
+    Record(M),
+    /// The values do not make a record, so what the model hides is not known.
+    Unknown,
+}
+
+/// `[FILTERED]` for each value but NULL.
+struct Masked;
+
+impl OwnText for Masked {
+    fn own_text(&self, _column: &'static str, shown: String) -> String {
+        if shown == "nil" {
+            shown
+        } else {
+            "[FILTERED]".to_owned()
+        }
+    }
+}
+
+impl<M: Model> StandIn<M> {
+    /// The record the values `get` answers by column name make.
+    pub(crate) fn of(get: &dyn Fn(&str) -> Option<Bind>) -> Self {
+        if !M::OWN_INSPECT {
+            return Self::Default;
+        }
+        let read = M::__from_named(&|name| {
+            let info = crate::model::column_info(M::COLUMNS, name)?;
+            match get(name) {
+                Some(Bind::Null(_)) | None if !info.nullable => {
+                    Some(blank(info.logical).unwrap_or(Bind::Null(info.logical)))
+                }
+                None => Some(Bind::Null(info.logical)),
+                held => held,
+            }
+        });
+        read.map_or(Self::Unknown, Self::Record)
+    }
+
+    pub(crate) fn whole(&self) -> Option<String> {
+        match self {
+            Self::Record(record) => record.__inspect_override(),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn own(&self) -> Option<&dyn OwnText> {
+        match self {
+            Self::Default => None,
+            Self::Record(record) => Some(record),
+            Self::Unknown => Some(&Masked),
+        }
+    }
+}
+
+/// The empty value of a type, where it has one.
+fn blank(logical: LogicalType) -> Option<Bind> {
+    Some(match logical {
+        LogicalType::Bool => Bind::Bool(false),
+        LogicalType::SmallInt => Bind::I16(0),
+        LogicalType::Integer => Bind::I32(0),
+        LogicalType::BigInt => Bind::I64(0),
+        LogicalType::Real => Bind::F32(0.0),
+        LogicalType::Double => Bind::F64(0.0),
+        LogicalType::Decimal => Bind::Decimal(crate::types::Decimal::ZERO),
+        LogicalType::Text => Bind::Text(String::new()),
+        LogicalType::Bytes => Bind::Bytes(Vec::new()),
+        LogicalType::Timestamp => Bind::Timestamp(crate::types::Timestamp::default()),
+        LogicalType::NaiveDateTime => Bind::NaiveDateTime(crate::types::NaiveDateTime::default()),
+        LogicalType::Date => Bind::Date(crate::types::Date::default()),
+        LogicalType::Time => Bind::Time(crate::types::Time::default()),
+        LogicalType::Uuid => Bind::Uuid(crate::types::Uuid::nil()),
+        LogicalType::Json => Bind::Json(serde_json::Value::Null),
+        LogicalType::Array(element) => Bind::Array(element, Vec::new()),
+        LogicalType::Pg(_) | LogicalType::Enum(_) => return None,
+    })
+}
+
+/// The `Debug` text of values under their column names: `filter_attributes` applies, and a model with its own
+/// [`Inspect`] shows no value here, as it cannot be asked.
+pub(crate) fn debug_value<M: Model>(column: &str, bind: &Bind) -> String {
+    let name = column.strip_prefix('~').unwrap_or(column);
+    let field = crate::model::column_info(M::COLUMNS, name).map_or(name, |c| c.field);
+    let hidden = M::OWN_INSPECT || crate::filter::hides(facts::<M>(), M::__filters(), field);
+    if hidden && !matches!(bind, Bind::Null(_)) {
+        return "[FILTERED]".to_owned();
+    }
+    format!("{bind:?}")
+}
+
+/// Column values by name, as `Debug` shows them: see [`debug_value`].
+pub(crate) struct DebugValues<'a, M>(
+    pub(crate) &'a [(&'static str, Bind)],
+    pub(crate) PhantomData<fn() -> M>,
+);
+
+impl<M: Model> std::fmt::Debug for DebugValues<'_, M> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let shown = |(name, bind): &(&'static str, Bind)| (*name, debug_value::<M>(name, bind));
+        f.debug_map()
+            .entries(
+                self.0
+                    .iter()
+                    .map(shown)
+                    .map(|(n, v)| (Raw(n.to_owned()), Raw(v))),
+            )
+            .finish()
+    }
+}
+
+/// A text `Debug` writes without quotes.
+struct Raw(String);
+
+impl std::fmt::Debug for Raw {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+thread_local! {
+    /// The records whose own text is being made for their `Debug`.
+    static ASKED: std::cell::RefCell<Vec<(TypeId, usize)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The `Debug` of a `#[model(inspect)]` record: its own `inspect` text. `None` while that text is being made, so
+/// an `inspect_override` may itself write the record with `{:?}`.
+#[doc(hidden)]
+pub fn own_debug<M: Model>(
+    record: &M,
+    f: &mut std::fmt::Formatter<'_>,
+) -> Option<std::fmt::Result> {
+    struct Asked;
+    impl Drop for Asked {
+        fn drop(&mut self) {
+            ASKED.with_borrow_mut(Vec::pop);
+        }
+    }
+    let this = (TypeId::of::<M>(), std::ptr::from_ref(record) as usize);
+    if ASKED.with_borrow(|asked| asked.contains(&this)) {
+        return None;
+    }
+    ASKED.with_borrow_mut(|asked| asked.push(this));
+    let asked = Asked;
+    let text = record
+        .__inspect_override()
+        .unwrap_or_else(|| record.full_inspect());
+    drop(asked);
+    Some(f.write_str(&text))
 }
 
 fn lines_of(
