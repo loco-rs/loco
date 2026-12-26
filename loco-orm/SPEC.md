@@ -252,7 +252,10 @@ For `struct Post` in module `m`:
    each implementing `Column` or `Relation`.
 3. Associated constants on the struct, one per marker, with the field's name:
    `Post::title` (a value of type `post::title`). These are what application code
-   writes; the marker types are never named by hand.
+   writes; the marker types are never named by hand. The constant of a column has the field's
+   visibility, so a private field's column is named only in the model's module. An association
+   declared elsewhere needs the other model's key column to be visible there. Relation constants
+   are `pub`.
 4. The create shape `NewPost<State>` and `Post::new()` (§6.1).
 5. The changeset `PostChanges<T>` (§6.3): a generated type around `Changes<Post, T>`
    whose setters are inherent, so `post.change().set(Post::title, ..)` needs no import. It is

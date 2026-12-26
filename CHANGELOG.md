@@ -178,6 +178,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - The `static` middleware answers `404` for a missing file, with the `fallback` page. An `index.html` fallback still gives `200` for paths without a file extension.
 - A misspelled security header in `secure_headers.overrides`, a misspelled OAuth parameter in `authorize_params`, and an OAuth provider that is not `github` or `google` and has no `strategy` stop the start.
 - A write that would change a `#[column(readonly)]` column of a stored record without naming it returns `orm::Error::ReadonlyAttribute`, as in Rails: an association writer, nested attributes, a `Graph`, a touch, `increment`, or `dependent = nullify` on a `has_one`. Before, the column was changed.
+- The column constant of a model field (`Post::title`) has the field's visibility. It was always `pub`. Another module that names the column of a private field, also as the foreign key or counter of an association, gets `E0624`: make the field `pub(crate)` or `pub`.
 
 ### Added
 
