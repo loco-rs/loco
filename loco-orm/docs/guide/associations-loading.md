@@ -1973,6 +1973,7 @@ order of the keys unless the query has an order, and a key with no row is `Error
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
 # async fn run(db: &Db) -> Result<()> {
 let rows = Comment::query()
     .select_partial(Comment::body)
