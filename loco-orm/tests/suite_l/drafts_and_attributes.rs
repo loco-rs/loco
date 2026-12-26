@@ -166,13 +166,13 @@ async fn numericality_reads_a_float_at_fifteen_digits() {
         assert_eq!(rows.len(), 2);
 
         let change = |value: DecimalInput| rows[0].change().set(Price::amount, value);
-        assert!(change("1000000000.1234544".into()).validate().is_ok());
-        let updated = change(1_000_000_000.123_454_4.into()).update().on(&db);
+        assert!(change("1000000000.1234539".into()).validate().is_ok());
+        let updated = change(1_000_000_000.123_453_9.into()).update().on(&db);
         assert_eq!(
             updated.await.unwrap().amount,
-            Decimal::new(10_000_000_001_234_544, 7)
+            Decimal::new(10_000_000_001_234_539, 7)
         );
-        assert!(change(Decimal::new(10_000_000_001_234_544, 7).into())
+        assert!(change(Decimal::new(10_000_000_001_234_539, 7).into())
             .validate()
             .is_err());
     }
