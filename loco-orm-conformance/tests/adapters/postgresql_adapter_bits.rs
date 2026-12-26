@@ -1,12 +1,11 @@
 //! `adapters/postgresql/{bind_parameter,connection,case_insensitive}_test.rb`, the rows left from the first batch (D2913).
 use loco_orm::raw;
-use loco_orm::sql::lower;
 use loco_orm::types::Bind;
 use loco_orm::Dialect;
 use loco_orm_conformance::models::Post;
 use loco_orm_conformance::oracle::{check_match, rails_skipped};
 use loco_orm_conformance::prelude::*;
-use loco_orm_conformance::schema::d::Default as DefaultRow;
+use loco_orm_conformance::sql::capture;
 
 const POSTS: &[&str] = &["posts"];
 
@@ -57,36 +56,60 @@ async fn adapters__postgresql__connection__test_prepare_false_with_binds() {
     );
 }
 
+/// `defaults` with a uniqueness check without case on each kind of text column.
+#[model(table_name = "defaults")]
+pub struct CaseDefault {
+    pub id: Id<CaseDefault>,
+    #[column(char(1), default)]
+    #[validate(uniqueness(case_insensitive))]
+    pub char1: Option<String>,
+    #[column(max_len = 50, default)]
+    #[validate(uniqueness(case_insensitive))]
+    pub char2: Option<String>,
+    #[column(default)]
+    #[validate(uniqueness(case_insensitive))]
+    pub char3: Option<String>,
+    #[column(default)]
+    #[validate(uniqueness(case_insensitive))]
+    pub multiline_default: Option<String>,
+}
+
 #[tokio::test]
 async fn adapters__postgresql__case_insensitive__test_case_insensitiveness() {
     if rails_skipped() {
         return;
     }
-    let _cx = Cx::new(&[]).await;
-    // `case_insensitive_comparison(attr, nil).to_sql` compares `LOWER` of the column on every string type.
-    let sql = |q: loco_orm::Query<DefaultRow>| q.to_sql_inline(Dialect::Postgres).unwrap();
-    check_match(
-        "L13",
-        &sql(DefaultRow::filter(lower(DefaultRow::char1).eq("x"))),
-        "(?i)lower",
-    );
-    check_match(
-        "L17",
-        &sql(DefaultRow::filter(lower(DefaultRow::char2).eq("x"))),
-        "(?i)lower",
-    );
-    check_match(
-        "L21",
-        &sql(DefaultRow::filter(lower(DefaultRow::char3).eq("x"))),
-        "(?i)lower",
-    );
-    check_match(
-        "L25",
-        &sql(DefaultRow::filter(
-            lower(DefaultRow::multiline_default).eq("x"),
-        )),
-        "(?i)lower",
-    );
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `case_insensitive_comparison` is what a uniqueness check without case compares a column with.
+    let row = CaseDefault::new()
+        .set(CaseDefault::char1, "x")
+        .set(CaseDefault::char2, "x")
+        .set(CaseDefault::char3, "x")
+        .set(CaseDefault::multiline_default, "x");
+    let (valid, sql) = capture(async { row.validate_with().on(&tx).await }).await;
+    valid.unwrap();
+    for (key, column) in [
+        ("L13", "char1"),
+        ("L17", "char2"),
+        ("L21", "char3"),
+        ("L25", "multiline_default"),
+    ] {
+        let name = format!("\"{column}\"");
+        let asked: Vec<&String> = sql
+            .statements
+            .iter()
+            .filter(|sql| sql.contains(&name))
+            .collect();
+        let [asked] = asked.as_slice() else {
+            panic!("one statement for {column}, got {asked:?}");
+        };
+        check_match(
+            key,
+            asked,
+            &format!(r#"(?i)lower\([^()]*"{column}"\) = lower\("#),
+        );
+    }
 }
 
 #[model(table_name = "ex")]

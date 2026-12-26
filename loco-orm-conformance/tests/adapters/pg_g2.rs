@@ -4,6 +4,7 @@ use loco_orm::migrate::set_create_unlogged_tables;
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm_conformance::mig::Mig;
+use loco_orm_conformance::oracle::check_match;
 use loco_orm_conformance::oracle::{check_held, rails_skipped};
 use loco_orm_conformance::prelude::*;
 use serde_json::json;

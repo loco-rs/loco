@@ -2,8 +2,11 @@
 use loco_orm::migrate::prelude::*;
 use loco_orm::pg::Infinitable;
 use loco_orm::prelude::*;
+use loco_orm::zone::{with_zone, TimeZone, Zoned};
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::rails_skipped;
+use loco_orm_conformance::oracle::{
+    check_held, known_gap, rails_skipped, Dialect as OracleDialect,
+};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 use serde_json::{json, Value};
@@ -52,6 +55,15 @@ async fn with_table() -> Mig {
 /// `relation.to_sql`.
 fn to_sql_star(q: &Query<PostgresqlInfinity, PostgresqlInfinity, ()>) -> String {
     q.to_sql_inline(loco_orm::Dialect::Postgres).unwrap()
+}
+
+/// The text of both statements, or the two texts when they differ.
+fn same_text(a: String, b: String) -> String {
+    if a == b {
+        a
+    } else {
+        format!("{a} / {b}")
+    }
 }
 
 async fn reload(m: &Mig, id: Id<PostgresqlInfinity>) -> PostgresqlInfinity {
@@ -171,15 +183,17 @@ async fn adapters__postgresql__infinity__test_where_clause_with_infinite_range_o
         .on(m.db())
         .await
         .unwrap();
-    let all = || {
-        PostgresqlInfinity::query().filter(
-            PostgresqlInfinity::datetime.in_range(Infinitable::NegInfinity..=Infinitable::Infinity),
-        )
-    };
-    let found = all().take().on(m.db()).await;
-    check("L100", &found.as_ref().ok().and_then(|f| f.as_ref()));
-    check("L103", &found.as_ref().ok().and_then(|f| f.as_ref()));
-    check("L105", &to_sql_star(&all()));
+    // `where(datetime: "-infinity".."infinity")`: both ends are cast from text.
+    let end = |text: &str| text.parse::<Infinitable<NaiveDateTime>>().unwrap();
+    let string = PostgresqlInfinity::query()
+        .filter(PostgresqlInfinity::datetime.in_range(end("-infinity")..=end("infinity")));
+    let sql = to_sql_star(&string);
+    check("L100", &string.take().on(m.db()).await.unwrap());
+    let infinity = PostgresqlInfinity::query().filter(
+        PostgresqlInfinity::datetime.in_range(Infinitable::NegInfinity..=Infinitable::Infinity),
+    );
+    check("L105", &same_text(sql, to_sql_star(&infinity)));
+    check("L103", &infinity.take().on(m.db()).await.unwrap());
 }
 
 #[tokio::test]
@@ -196,15 +210,17 @@ async fn adapters__postgresql__infinity__test_where_clause_with_infinite_range_o
         .on(m.db())
         .await
         .unwrap();
-    let all = || {
-        PostgresqlInfinity::query().filter(
-            PostgresqlInfinity::date.in_range(Infinitable::NegInfinity..=Infinitable::Infinity),
-        )
-    };
-    let found = all().take().on(m.db()).await;
-    check("L112", &found.as_ref().ok().and_then(|f| f.as_ref()));
-    check("L115", &found.as_ref().ok().and_then(|f| f.as_ref()));
-    check("L117", &to_sql_star(&all()));
+    // `where(date: "-infinity".."infinity")`: both ends are cast from text.
+    let end = |text: &str| text.parse::<Infinitable<Date>>().unwrap();
+    let string = PostgresqlInfinity::query()
+        .filter(PostgresqlInfinity::date.in_range(end("-infinity")..=end("infinity")));
+    let sql = to_sql_star(&string);
+    check("L112", &string.take().on(m.db()).await.unwrap());
+    let infinity = PostgresqlInfinity::query().filter(
+        PostgresqlInfinity::date.in_range(Infinitable::NegInfinity..=Infinitable::Infinity),
+    );
+    check("L117", &same_text(sql, to_sql_star(&infinity)));
+    check("L115", &infinity.take().on(m.db()).await.unwrap());
 }
 
 /// A `Float` as the oracle writes it.
@@ -229,11 +245,18 @@ async fn adapters__postgresql__infinity__test_type_casting_string_on_a_float_col
     let cast = |s: &str| loco_orm::types::cast::float(s);
     check("L32", &float_json(cast("Infinity")));
     check("L34", &float_json(cast("-Infinity")));
-    loco_orm_conformance::oracle::check_held(
+    check_held(
         "L36",
         &["assert_predicate"],
         cast("NaN").is_some_and(f64::is_nan),
     );
+}
+
+/// The same table with the zone-aware `datetime` column of `time_zone_aware_attributes`.
+#[model(table_name = "postgresql_infinities")]
+pub struct ZonedInfinity {
+    pub id: Id<ZonedInfinity>,
+    pub datetime: Option<Zoned>,
 }
 
 #[tokio::test]
@@ -242,39 +265,29 @@ async fn adapters__postgresql__infinity__test_assigning_infinity_on_a_datetime_c
     if rails_skipped() {
         return;
     }
-    // `in_time_zone "Pacific Time (US & Canada)"`: a zone-aware column reads infinity as it reads it in UTC; the
-    // value is `Infinitable::Infinity` either way (a zone is applied to finite times only).
+    if known_gap(OracleDialect::Postgres, "zoned-infinity") {
+        return;
+    }
     let m = with_table().await;
-    let r = PostgresqlInfinity::new()
-        .set(
-            PostgresqlInfinity::datetime,
-            "infinity".parse::<Infinitable<NaiveDateTime>>().ok(),
-        )
-        .create()
-        .on(m.db())
-        .await
-        .unwrap();
-    check("L79", &inf(&r.datetime));
-    check("L80", &inf(&reload(&m, r.id).await.datetime));
-    let r = PostgresqlInfinity::new()
-        .set(PostgresqlInfinity::datetime, Some(Infinitable::Infinity))
-        .create()
-        .on(m.db())
-        .await
-        .unwrap();
-    check("L83", &inf(&r.datetime));
-    check("L84", &inf(&reload(&m, r.id).await.datetime));
-    // `BigDecimal::INFINITY`: kept as given by Rails; here the same infinite value.
-    let r = PostgresqlInfinity::new()
-        .set(PostgresqlInfinity::datetime, Some(Infinitable::Infinity))
-        .create()
-        .on(m.db())
-        .await
-        .unwrap();
-    loco_orm_conformance::oracle::check_held(
-        "L87",
-        &["assert_equal"],
-        r.datetime == Some(Infinitable::Infinity),
-    );
-    check("L88", &inf(&reload(&m, r.id).await.datetime));
+    let pacific = TimeZone::named("Pacific Time (US & Canada)").unwrap();
+    // A finite time shows as itself, so only an infinite one equals what Rails recorded.
+    let shown = |r: &ZonedInfinity| r.datetime.as_ref().map(|at| at.0.to_rails_string());
+    with_zone(pacific, async {
+        for (created, reloaded, given) in [
+            ("L79", "L80", "infinity"),
+            ("L83", "L84", "Infinity"),
+            ("L87", "L88", "Infinity"),
+        ] {
+            let r = ZonedInfinity::new()
+                .set(ZonedInfinity::datetime, Zoned::cast(given).unwrap())
+                .create()
+                .on(m.db())
+                .await
+                .unwrap();
+            check(created, &shown(&r));
+            let r = ZonedInfinity::find(r.id).on(m.db()).await.unwrap();
+            check(reloaded, &shown(&r));
+        }
+    })
+    .await;
 }

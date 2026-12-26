@@ -98,11 +98,11 @@ async fn adapters__postgresql__active_schema__test_add_index() {
         .unique()
         .where_("state = 'active'"));
     idx!(db, "L39", |s| s
-        .add_index("people", "last_name")
+        .add_index("people", Vec::<&str>::new())
         .unique()
         .expression("lower(last_name)"));
     idx!(db, "L42", |s| s
-        .add_index("people", "last_name")
+        .add_index("people", Vec::<&str>::new())
         .unique()
         .expression("last_name varchar_pattern_ops"));
     idx!(db, "L45", |s| s
@@ -134,7 +134,7 @@ async fn adapters__postgresql__active_schema__test_add_index() {
             .unique()
             .where_("state = 'active'"));
         idx!(db, "L65", |s| s
-            .add_index("people", "last_name")
+            .add_index("people", Vec::<&str>::new())
             .using(method)
             .unique()
             .expression("lower(last_name)"));
