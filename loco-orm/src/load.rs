@@ -3656,6 +3656,15 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
     fn single(&mut self) {}
     #[doc(hidden)]
     fn wrap(model: M, values: Self::Values) -> Self::Output;
+    /// The rows of `ast`, each with the values this set loads.
+    #[doc(hidden)]
+    fn read_all<E: Executor>(
+        self,
+        ast: SelectAst,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<Self::Output>>> + Send {
+        crate::query::fetch_loaded::<M, Self, E>(ast, self, db)
+    }
     /// `wrap` undone: the record and what is loaded next to it.
     #[doc(hidden)]
     fn unwrap(output: Self::Output) -> (M, Self::Values);
@@ -3743,6 +3752,14 @@ impl<M: Model> LoadSet<M> for () {
     }
     fn wrap(model: M, _values: ()) -> M {
         model
+    }
+    /// Nothing to load, so none of the code that loads is compiled for the model.
+    fn read_all<E: Executor>(
+        self,
+        ast: SelectAst,
+        db: &E,
+    ) -> impl Future<Output = Result<Vec<M>>> + Send {
+        crate::query::fetch_models::<M, E>(ast, db)
     }
     fn unwrap(output: M) -> (M, ()) {
         (output, ())

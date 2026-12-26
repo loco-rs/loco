@@ -161,6 +161,46 @@ fn the_steps_of_a_write_are_compiled_once() {
     assert_eq!(all, steps.len(), "a step is compiled more than once");
 }
 
+#[model]
+pub struct Listedrecord {
+    pub id: i64,
+    pub title: String,
+}
+
+type Listing = std::pin::Pin<Box<dyn Future<Output = loco_orm::Result<()>>>>;
+
+fn lists() -> Listing {
+    Box::pin(async {
+        Listedrecord::all().await?;
+        Listedrecord::filter(Listedrecord::title.eq("t"))
+            .paginate(1, 10)
+            .await?;
+        Ok(())
+    })
+}
+
+/// A query that loads no relation compiles nothing of what loads one.
+#[test]
+fn a_query_without_loads_does_not_compile_the_joined_read() {
+    std::hint::black_box(lists as fn() -> Listing);
+    let listing = symbols_naming("Listedrecord");
+    assert!(listing.iter().any(|name| name.contains("paginate")));
+    let joined: Vec<_> = listing
+        .iter()
+        .filter(|name| {
+            ["all_joined", "group_parents", "load_together", "load_rows"]
+                .iter()
+                .any(|part| name.contains(part))
+        })
+        .collect();
+    assert!(joined.is_empty(), "{joined:#?}");
+    assert!(
+        listing.len() <= 230,
+        "{} functions for a list",
+        listing.len()
+    );
+}
+
 fn functions_naming(marker: &str) -> usize {
     symbols_naming(marker).len()
 }

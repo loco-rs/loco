@@ -206,6 +206,21 @@ pub(crate) async fn fetch_models<M: Model, E: Executor>(
     })
 }
 
+/// The rows of `ast`, each with what `loads` reads next to it.
+pub(crate) async fn fetch_loaded<M: Model, L: LoadSet<M>, E: Executor>(
+    ast: SelectAst,
+    loads: L,
+    db: &E,
+) -> Result<Vec<L::Output>> {
+    let query = Query::<M, M, L> {
+        ast,
+        loads,
+        create_with: Vec::new(),
+        _marker: PhantomData,
+    };
+    query.all_loaded(db).await
+}
+
 /// [`fetch_models`] for code that knows the model only by its functions: `found` builds a record
 /// from its row and `bind` reads a column of it.
 #[cfg(feature = "console")]
@@ -2388,6 +2403,14 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         self = self.resolved();
+        self.loads.read_all(self.ast, db).await
+    }
+
+    /// [`all`](Self::all) for a query that loads relations.
+    async fn all_loaded<E: Executor>(self, db: &E) -> Result<Vec<L::Output>>
+    where
+        L: LoadSet<M>,
+    {
         let extra = self.loads.eager_columns();
         if !extra.is_empty() {
             let rows = self
@@ -2805,28 +2828,25 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         L: LoadSet<M>,
     {
-        let page = page.max(1);
-        let page_size = page_size.clamp(1, MAX_ROW_NUMBER);
-        let first_row = (page - 1).saturating_mul(page_size);
-        // The page owns limit and offset; the total is of the query without them.
-        let mut whole = self.ast.clone();
-        whole.limit = None;
-        whole.offset = None;
-        let total_items = u64::try_from(count_rows::<E>(whole, db).await?).unwrap_or(0);
-        default_order(crate::facts::facts::<M>(), &mut self.ast);
-        self.ast.limit = Some(page_size);
-        self.ast.offset = Some(first_row);
-        let items = if first_row > MAX_ROW_NUMBER {
+        let page = page_window::<E>(
+            &mut self.ast,
+            crate::facts::facts::<M>(),
+            page,
+            page_size,
+            db,
+        )
+        .await?;
+        let items = if self.ast.offset > Some(MAX_ROW_NUMBER) {
             Vec::new()
         } else {
             self.__in_all(db).await?
         };
         Ok(Page {
             items,
-            page,
-            page_size,
-            total_items,
-            total_pages: total_items.div_ceil(page_size),
+            page: page.page,
+            page_size: page.page_size,
+            total_items: page.total_items,
+            total_pages: page.total_pages,
         })
     }
 
@@ -3573,21 +3593,60 @@ pub(crate) async fn owner_scope_rows<R: Relation, E: Executor>(
 /// the indexes of the rows that carry it.
 fn group_parents<M: Model>(rows: &[Row], lead_len: usize) -> Result<(Vec<M>, Vec<Vec<usize>>)> {
     let mut parents: Vec<M> = Vec::new();
+    let mut unkept: Option<M> = None;
+    let groups = group_rows(rows, M::COLUMNS, lead_len, &mut |row, step| {
+        Ok(match step {
+            Step::Read => {
+                let parent = M::__found(row, lead_len)?;
+                let key = parent.__key_bind().map(|(_, bind)| bind);
+                unkept = Some(parent);
+                key
+            }
+            Step::KeepRead => {
+                parents.extend(unkept.take());
+                None
+            }
+            Step::ReadAndKeep => {
+                parents.push(M::__found(row, lead_len)?);
+                None
+            }
+        })
+    })?;
+    Ok((parents, groups))
+}
+
+/// What [`group_rows`] asks for a row's parent.
+#[derive(Clone, Copy)]
+enum Step {
+    /// Build it and answer its key.
+    Read,
+    /// Keep the one built last.
+    KeepRead,
+    /// Build it and keep it.
+    ReadAndKeep,
+}
+
+/// The rows of each parent, by index, in the order the parents were first read.
+fn group_rows(
+    rows: &[Row],
+    columns: &[crate::model::ColumnInfo],
+    lead_len: usize,
+    parent: &mut dyn FnMut(&Row, Step) -> Result<Option<crate::types::Bind>>,
+) -> Result<Vec<Vec<usize>>> {
     let mut groups: Vec<Vec<usize>> = Vec::new();
     let mut keys: Vec<(crate::types::Bind, usize)> = Vec::new();
     // With a single primary-key column, read just that cell and build each parent once, on its
     // first row (Rails' `parents[parent_key] ||= instantiate`). A keyless parent is its own.
-    let mut pk = M::COLUMNS.iter().enumerate().filter(|(_, c)| c.primary_key);
+    let mut pk = columns.iter().enumerate().filter(|(_, c)| c.primary_key);
     let key_at = match (pk.next(), pk.next()) {
         (Some((at, _)), None) => Some(lead_len + at),
         _ => None,
     };
     for (index, row) in rows.iter().enumerate() {
-        let (key, mut parent) = if let Some(key) = key_at.and_then(|at| row.get_key(at).ok()) {
-            (key, None)
+        let (key, keep) = if let Some(key) = key_at.and_then(|at| row.get_key(at).ok()) {
+            (key, Step::ReadAndKeep)
         } else {
-            let parent = M::__found(row, lead_len)?;
-            (parent.__key_bind().map(|(_, bind)| bind), Some(parent))
+            (parent(row, Step::Read)?, Step::KeepRead)
         };
         if let Some(key) = &key
             && let Some((_, slot)) = keys.iter().rev().find(|(k, _)| k == key)
@@ -3596,15 +3655,40 @@ fn group_parents<M: Model>(rows: &[Row], lead_len: usize) -> Result<(Vec<M>, Vec
             continue;
         }
         if let Some(key) = key {
-            keys.push((key, parents.len()));
+            keys.push((key, groups.len()));
         }
-        parents.push(match parent.take() {
-            Some(parent) => parent,
-            None => M::__found(row, lead_len)?,
-        });
+        parent(row, keep)?;
         groups.push(vec![index]);
     }
-    Ok((parents, groups))
+    Ok(groups)
+}
+
+/// Put the window of a page on `ast` and count the rows of the query without it: a page that has
+/// no items yet.
+async fn page_window<E: Executor>(
+    ast: &mut SelectAst,
+    model: &crate::facts::Facts,
+    page: u64,
+    page_size: u64,
+    db: &E,
+) -> Result<Page<()>> {
+    let page = page.max(1);
+    let page_size = page_size.clamp(1, MAX_ROW_NUMBER);
+    // The page owns limit and offset; the total is of the query without them.
+    let mut whole = ast.clone();
+    whole.limit = None;
+    whole.offset = None;
+    let total_items = u64::try_from(count_rows::<E>(whole, db).await?).unwrap_or(0);
+    default_order(model, ast);
+    ast.limit = Some(page_size);
+    ast.offset = Some((page - 1).saturating_mul(page_size));
+    Ok(Page {
+        items: Vec::new(),
+        page,
+        page_size,
+        total_items,
+        total_pages: total_items.div_ceil(page_size),
+    })
 }
 
 /// How many rows `total` keys give under the window `offset` and `limit`.

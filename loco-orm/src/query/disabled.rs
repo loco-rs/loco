@@ -26,43 +26,64 @@ pub struct InMemory {
 impl InMemory {
     /// `rows` ordered by the position of their key among the ids, a group of one key in the
     /// order it was read, then offset and limit.
-    #[allow(clippy::cast_possible_truncation, reason = "bounded by prior checks")]
     pub(crate) fn arrange<M: Model>(&self, rows: Vec<M>) -> Vec<M> {
         self.arrange_by(rows, &|row, column| crate::model::bind_of(row, column))
     }
 
     /// [`arrange`](Self::arrange) for rows whose columns `bind` reads.
-    #[allow(clippy::cast_possible_truncation, reason = "bounded by prior checks")]
     pub(crate) fn arrange_by<M>(
         &self,
-        rows: Vec<M>,
+        mut rows: Vec<M>,
         bind: &dyn Fn(&M, &str) -> Option<Bind>,
     ) -> Vec<M> {
-        let key_of = |row: &M| -> Option<Bind> {
+        let swaps = self.swaps(rows.len(), &|at, column| bind(&rows[at], column));
+        for (at, from) in swaps.iter().enumerate() {
+            rows.swap(at, *from);
+        }
+        rows.truncate(swaps.len());
+        rows
+    }
+
+    /// The exchanges that put `len` rows in order: the row for place `n` is found at `swaps[n]`
+    /// once the exchanges before it are made. A row past the last exchange is not in the result.
+    fn swaps(&self, len: usize, bind: &dyn Fn(usize, &str) -> Option<Bind>) -> Vec<usize> {
+        let order = self.order(len, bind);
+        // Which row is at a place, and where a row is.
+        let mut row_at: Vec<usize> = (0..len).collect();
+        let mut place_of = row_at.clone();
+        let mut swaps = Vec::with_capacity(order.len());
+        for (at, row) in order.into_iter().enumerate() {
+            let from = place_of[row];
+            let moved = row_at[at];
+            row_at.swap(at, from);
+            place_of[moved] = from;
+            place_of[row] = at;
+            swaps.push(from);
+        }
+        swaps
+    }
+
+    /// The rows of the result by their index, in its order.
+    #[allow(clippy::cast_possible_truncation, reason = "bounded by prior checks")]
+    fn order(&self, len: usize, bind: &dyn Fn(usize, &str) -> Option<Bind>) -> Vec<usize> {
+        let mut slots: Vec<Vec<usize>> = self.ids.iter().map(|_| Vec::new()).collect();
+        for row in 0..len {
             let mut parts: Vec<Bind> = self.key_cols.iter().filter_map(|c| bind(row, c)).collect();
-            if parts.len() == 1 {
+            let key = if parts.len() == 1 {
                 parts.pop()
             } else {
                 Some(Bind::Row(parts))
-            }
-        };
-        let mut slots: Vec<Vec<M>> = self.ids.iter().map(|_| Vec::new()).collect();
-        for row in rows {
-            if let Some(at) =
-                key_of(&row).and_then(|k| self.ids.iter().position(|i| same_key(i, &k)))
-            {
+            };
+            if let Some(at) = key.and_then(|k| self.ids.iter().position(|i| same_key(i, &k))) {
                 slots[at].push(row);
             }
         }
-        let mut out: Vec<M> = slots.into_iter().flatten().collect();
-        let skip = self.offset.unwrap_or(0) as usize;
-        if skip > 0 {
-            out.drain(..skip.min(out.len()));
-        }
-        if let Some(n) = self.limit {
-            out.truncate(n as usize);
-        }
-        out
+        slots
+            .into_iter()
+            .flatten()
+            .skip(self.offset.unwrap_or(0) as usize)
+            .take(self.limit.map_or(usize::MAX, |n| n as usize))
+            .collect()
     }
 }
 
@@ -430,4 +451,56 @@ async fn read_preload<E: Executor>(
         }
     }
     Ok((layers, targets))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Bind, InMemory};
+
+    fn arranged(ids: &[i64], keys: &[i64], offset: Option<u64>, limit: Option<u64>) -> Vec<String> {
+        let shape = InMemory {
+            ids: ids.iter().map(|id| Bind::I64(*id)).collect(),
+            key_cols: vec!["key"],
+            limit,
+            offset,
+        };
+        let rows = keys
+            .iter()
+            .enumerate()
+            .map(|(at, key)| (*key, format!("{key}{}", (b'a' + at as u8) as char)))
+            .collect();
+        shape
+            .arrange_by(rows, &|row: &(i64, String), _| Some(Bind::I64(row.0)))
+            .into_iter()
+            .map(|(_, name)| name)
+            .collect()
+    }
+
+    #[test]
+    fn rows_come_in_the_order_of_the_ids_and_of_their_reading() {
+        assert_eq!(
+            arranged(&[3, 1, 4, 2], &[1, 2, 3, 3, 9, 1, 2], None, None),
+            ["3c", "3d", "1a", "1f", "2b", "2g"]
+        );
+        // Each row one place on, and the reverse.
+        assert_eq!(
+            arranged(&[4, 1, 2, 3], &[1, 2, 3, 4], None, None),
+            ["4d", "1a", "2b", "3c"]
+        );
+        assert_eq!(
+            arranged(&[4, 3, 2, 1], &[1, 2, 3, 4], None, None),
+            ["4d", "3c", "2b", "1a"]
+        );
+    }
+
+    #[test]
+    fn the_window_counts_the_arranged_rows() {
+        let keys = [1, 2, 3, 3, 1];
+        assert_eq!(
+            arranged(&[3, 1, 2], &keys, Some(1), Some(3)),
+            ["3d", "1a", "1e"]
+        );
+        assert_eq!(arranged(&[3, 1, 2], &keys, Some(9), None), [""; 0]);
+        assert_eq!(arranged(&[3, 1, 2], &keys, None, Some(0)), [""; 0]);
+    }
 }
