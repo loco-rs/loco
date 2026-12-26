@@ -9,12 +9,9 @@
 //! op the hook receives. `content = "abort"` stands in for `abort_before_update`,
 //! `abort_before_destroy` and a `valid?` that returns false.
 //!
-//! Not ported, with the reason: the rows that register callbacks on a particular instance
-//! and expect only that instance to hear them (`..._for_new_record_if_create_succeeds_
-//! creating_through_association`), the savepoint rows with
-//! per-instance counters, and the `TopicWithTitleHistory` rows, which expect Rails to run the
-//! commit callbacks once per instance rather than once per write. `touch` runs the commit
-//! callbacks and `after_touch`, and `before_commit` exists (unit A3, D127): the ports of those
+//! Three rows are compile-fail probes (the two `should_validate_on_condition` rows and the destroy of a
+//! new record) and one is exempt (`after_commit_does_not_mutate_the_if_options_array`). `touch` runs the
+//! commit callbacks and `after_touch`, and `before_commit` exists (unit A3, D127): the ports of those
 //! are at the end of the file, on `ar::assoc::a3`'s chain models.
 
 use loco_orm::write::tracked::Tracked;
