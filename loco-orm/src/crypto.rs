@@ -303,7 +303,8 @@ impl JsonSerializer {
         }
     }
 
-    /// Parse a message. Anything that is not one is a `Decryption` error.
+    /// Parse a message. Malformed JSON or base64 is an `Encoding` error, any other shape that is not a
+    /// message a `Decryption` one.
     pub fn load(text: &str) -> Res<Message> {
         let v: serde_json::Value = serde_json::from_str(text)
             .map_err(|_| EncryptionError::of(ErrorKind::Encoding, "not a JSON message"))?;

@@ -877,8 +877,8 @@ impl<S, T> Select<S, T> {
 }
 
 /// A query with a row lock (`lock`, `for_share`, …). Its terminals need a
-/// primary executor: on a `Replica` they are a compile error. SQLite has no row locks: the
-/// clause is left out there.
+/// primary executor: on a `Replica` they are a compile error. SQLite has no row
+/// locks, so there the query is sent without one, as in Rails.
 pub struct Locked<M, S = M, L = ()> {
     query: Query<M, S, L>,
 }

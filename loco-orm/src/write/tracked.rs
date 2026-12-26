@@ -190,7 +190,7 @@ impl<M: Model + Clone> Tracked<M> {
     }
 
     /// Rails `valid?`: normalizes what changed in place, then runs the model's rules. A rule that
-    /// needs the database, such as `unique`, is left to the save.
+    /// needs the database, such as `uniqueness`, is left to the save.
     ///
     /// # Errors
     /// The errors the rules left.

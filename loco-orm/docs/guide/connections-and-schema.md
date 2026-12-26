@@ -16,18 +16,18 @@ Section numbers run across the topic pages; [the index](index.md#numbered-sectio
 - [126. Query logs, annotate, the statement cache and index-aware uniqueness](#126-query-logs-annotate-the-statement-cache-and-index-aware-uniqueness)
 - [130. Index and enum renames, timestamp checks, extensions, virtual tables and more migration DDL](#130-index-and-enum-renames-timestamp-checks-extensions-virtual-tables-and-more-migration-ddl)
 - [131. Dirty-tracking remainders, raw connections, optimizer hints and `LIKE` escapes](#131-dirty-tracking-remainders-raw-connections-optimizer-hints-and-like-escapes)
-- [138. Migration files on disk: `from_dir` and `copy_migrations`](#138-migration-files-on-disk-fromdir-and-copymigrations)
+- [138. Migration files on disk: `from_dir` and `copy_migrations`](#138-migration-files-on-disk-from_dir-and-copy_migrations)
 - [153. Statement names, cache events and the SQL log](#153-statement-names-cache-events-and-the-sql-log)
 - [155. Protected environments](#155-protected-environments)
-- [172. Refusing writes, `preventing_writes()`](#172-refusing-writes-preventingwrites)
+- [172. Refusing writes, `preventing_writes()`](#172-refusing-writes-preventing_writes)
 - [173. Connection URLs as values, `DatabaseUrl`](#173-connection-urls-as-values-databaseurl)
 - [174. Pool keys as values, `PoolSettings`](#174-pool-keys-as-values-poolsettings)
 - [183. Pool counters, flush, prepopulate and keepalive](#183-pool-counters-flush-prepopulate-and-keepalive)
-- [187. A table with an optimizer hint, `from_raw`](#187-a-table-with-an-optimizer-hint-fromraw)
+- [187. A table with an optimizer hint, `from_raw`](#187-a-table-with-an-optimizer-hint-from_raw)
 - [191. A deadlock victim retried, `TxOptions::retry`](#191-a-deadlock-victim-retried-txoptionsretry)
 - [192. Generated columns, `#[column(generated)]`](#192-generated-columns-columngenerated)
 - [193. Collation inside a query, `sql::collate`](#193-collation-inside-a-query-sqlcollate)
-- [195. SQLite connection options: directories, `database_exists`, shared cache](#195-sqlite-connection-options-directories-databaseexists-shared-cache)
+- [195. SQLite connection options: directories, `database_exists`, shared cache](#195-sqlite-connection-options-directories-database_exists-shared-cache)
 - [196. Filtered binds in the SQL log](#196-filtered-binds-in-the-sql-log)
 - [198. `Isolation::ReadUncommitted` on SQLite](#198-isolationreaduncommitted-on-sqlite)
 - [200. Connection and driver settings](#200-connection-and-driver-settings)
@@ -36,29 +36,36 @@ Section numbers run across the topic pages; [the index](index.md#numbered-sectio
 - [204. Truncate a timestamp](#204-truncate-a-timestamp)
 - [213. Database tasks, create and drop](#213-database-tasks-create-and-drop)
 - [214. Generated columns, stored and virtual](#214-generated-columns-stored-and-virtual)
-- [216. `strict_strings`: SQLite without double-quoted string literals](#216-strictstrings-sqlite-without-double-quoted-string-literals)
+- [216. `strict_strings`: SQLite without double-quoted string literals](#216-strict_strings-sqlite-without-double-quoted-string-literals)
 - [237. Portable date parts, SQLite extract](#237-portable-date-parts-sqlite-extract)
-- [303. Data steps in migrations: `run` and `run_with_down`](#303-data-steps-in-migrations-run-and-runwithdown)
+- [303. Data steps in migrations: `run` and `run_with_down`](#303-data-steps-in-migrations-run-and-run_with_down)
 - [304. Database tasks: typed `CREATE DATABASE`, task messages, SQLite root, forced purge](#304-database-tasks-typed-create-database-task-messages-sqlite-root-forced-purge)
 - [305. Schema-qualified models with quoted parts](#305-schema-qualified-models-with-quoted-parts)
 - [308. Roles and shards](#308-roles-and-shards)
 - [309. Structure dump: schema selection and per-driver flags](#309-structure-dump-schema-selection-and-per-driver-flags)
 - [370. Typed `CREATE DATABASE` options](#370-typed-create-database-options)
-- [439. `allow_retry` on statement events](#439-allowretry-on-statement-events)
+- [439. `allow_retry` on statement events](#439-allow_retry-on-statement-events)
 - [451. Connection URL corners](#451-connection-url-corners)
 - [452. Structure dump and load](#452-structure-dump-and-load)
-- [480. Nested `while_preventing_writes(false)`](#480-nested-whilepreventingwritesfalse)
-- [481. Pool preconnect and max_age jitter](#481-pool-preconnect-and-maxage-jitter)
-- [482. connected_to(role)](#482-connectedtorole)
+- [480. Nested `while_preventing_writes(false)`](#480-nested-while_preventing_writesfalse)
+- [481. Pool preconnect and max_age jitter](#481-pool-preconnect-and-max_age-jitter)
+- [482. connected_to(role)](#482-connected_torole)
 - [483. Per-role pool sizes](#483-per-role-pool-sizes)
 - [490. Locale switching for validation and error messages](#490-locale-switching-for-validation-and-error-messages)
 - [500. Adapter odds and ends](#500-adapter-odds-and-ends)
 - [511. Truncating tables](#511-truncating-tables)
 - [516. SQLite connection settings](#516-sqlite-connection-settings)
 - [519. Reflection round trip](#519-reflection-round-trip)
+- [528. Query-log tags on COMMIT and ROLLBACK](#528-query-log-tags-on-commit-and-rollback)
+- [532. Roles: `Routed::transaction` and `DatabaseSelector`](#532-roles-routedtransaction-and-databaseselector)
+- [601. A migration under a running app](#601-a-migration-under-a-running-app)
+- [536. `default_timezone`: local wall time](#536-default_timezone-local-wall-time)
 - [523. A ledger of text versions](#523-a-ledger-of-text-versions)
 - [526. The column cache: `columns_hash`, `reset_column_information`, dump](#526-the-column-cache-columns_hash-reset_column_information-dump)
-- [601. A migration under a running app](#601-a-migration-under-a-running-app)
+- [582. Copying a SQLite table: `copy_table`](#582-copying-a-sqlite-table-copy_table)
+- [589. `unprepared_statement`: one scope without prepared statements](#589-unprepared_statement-one-scope-without-prepared-statements)
+- [590. A held connection verifies itself before a statement it cannot retry](#590-a-held-connection-verifies-itself-before-a-statement-it-cannot-retry)
+- [593. Reference: the remaining public names](#593-reference-the-remaining-public-names)
 
 ## 47. Stamps, quiet writes, returned keys and schema tables
 
@@ -330,9 +337,9 @@ db.transaction_with(
   `Error::LockTimeout`; one that outruns `statement_timeout` is `Error::StatementTimeout`.
   `ConnectOptions::lock_timeout` (default 5 s) and `statement_timeout` (default 30 s) are set on every
   connection; a transaction narrows them with `SET LOCAL`, which ends with it.
-- **SQLite** is serializable and has no shared cache here: any `isolation(..)` is
-  `Error::TransactionIsolation` (Rails raises `TransactionIsolationError` too), and `read_only`,
-  `deferrable` and the timeouts are `Error::Unsupported`. `immediate()` is what SQLite does anyway.
+- **SQLite** is serializable: any `isolation(..)` is `Error::TransactionIsolation` (Rails raises
+  `TransactionIsolationError` too), but for `ReadUncommitted` on a shared-cache pool
+  ([section 198](#198-isolationreaduncommitted-on-sqlite)); `read_only`, `deferrable` and the timeouts are `Error::Unsupported`. `immediate()` is what SQLite does anyway.
 - **Inside a transaction** a block cannot change the level: `tx.transaction_with(isolation(x), ..)`
   is `Error::TransactionIsolation` unless `x` is the level the transaction already has.
   `tx.isolation()` / `savepoint.isolation()` answer `Option<Isolation>`.
@@ -608,9 +615,8 @@ A tag that needs to know *which* connection runs the statement reads `context.co
 dedicated connection (`db.acquire()`) fills with its own `conn.id()`:
 `Tag::from_context(SAME, move |context| Some(TagValue::Bool(context.connection() == Some(conn.id()))))`.
 A context built with `with_connection(id)` keeps that id.
-`BEGIN`, `SAVEPOINT`, `ROLLBACK TO SAVEPOINT` and `RELEASE SAVEPOINT` carry the comment. `COMMIT` and
-`ROLLBACK` are sqlx's own text and stay bare: a divergence from Rails, which tags them too (the remaining
-known gap `query-log-control-statements`).
+`BEGIN`, `COMMIT`, `ROLLBACK`, `SAVEPOINT`, `ROLLBACK TO SAVEPOINT` and `RELEASE SAVEPOINT` carry the
+comment too, as in Rails.
 
 **annotate** writes the comment Arel writes: after the clauses of a select and before `ORDER BY`, at
 the end of an `UPDATE` or `DELETE` (`Post::query().annotate("foo").delete_all().on(db)` ends `/* foo */`).
@@ -825,10 +831,12 @@ came from another scope. Two files with one version or one name are `Error::Conf
 
 ## 153. Statement names, cache events and the SQL log
 
-Every statement a model reports carries the name Rails puts in `payload[:name]`: `StatementEvent::name()` is
+A statement a model sends carries a name, as Rails' `payload[:name]` does: `StatementEvent::name()` is
 `Book Load`, `Book Eager Load`, `Book Exists?`, `Book Count` (also a grouped `count`), `Book Pluck`, `Book Create`,
-`Book Update`, `Book Destroy`, `Book Update All` or `Book Delete All`; catalog reads are `SCHEMA` and `EXPLAIN` runs
-are `EXPLAIN`; raw SQL has no name. `kind()` is the same fact as a `StatementKind`. A read the query cache answers
+`Book Update`, `Book Destroy`, `Book Update All`, `Book Delete All`, `Book Bulk Insert`, `Book Upsert` or `Book Bulk Upsert`;
+catalog reads are `SCHEMA` and `EXPLAIN` runs are `EXPLAIN`; raw SQL has no name. Four names differ from Rails: the query of a
+`uniqueness` rule (`Book Exists?`) and `BEGIN`, `COMMIT` and `ROLLBACK` (`TRANSACTION`) have none, `record.delete()` is
+`Book Delete All` (`Book Destroy`), and an `insert_all` of one row is `Book Bulk Insert` (`Book Insert`). `kind()` is the same fact as a `StatementKind`. A read the query cache answers
 (`Cached::new(&db)`) is reported too, with `cached()` true, zero `elapsed()` and the cached row count.
 
 `Db::log_statements()` writes Rails' log line for each statement to the `tracing` target `loco_orm::sql` at `DEBUG`:
@@ -844,8 +852,8 @@ Level gating is `tracing`'s: a subscriber at `INFO` sees nothing. Bind columns a
 `None`). `StatementEvent::log_line()`, `loggable_binds()` and `bind_names()` give the pieces without `tracing`;
 `type_casted_binds()` is Rails' `payload[:type_casted_binds]`, the binds as JSON values.
 
-Not built (known gap): `sql_statements_are_not_squeezed` (Rails collapsing whitespace in a multi-line raw string;
-loco-orm sends the text as written), the log-line colouring, and `async_query` (no `load_async`).
+The SQL of a line is the text as it was sent, line breaks included, as in Rails. `format_sql_log(&entry, true)` writes the
+line in Rails' colours.
 
 Addendum to [section 153](#153-statement-names-cache-events-and-the-sql-log): query-cache answers reach only hooks registered with `Db::on_statement_with_cached` (and `Db::log_statements`). Plain `on_statement` hooks never see `cached()` events, so existing statement counters are unchanged (Rails' own `assert_queries_count` likewise ignores `payload[:cached]`).
 ### Composite keys from strings, readonly relations, module table names
@@ -854,7 +862,7 @@ A string id is parsed at the caller boundary into the key's Rust type, then hand
 `author.assoc(CrAuthor::books).set_ids(parsed).on(&tx)` and `CrOrder::counters([parsed]).reset(CrOrder::books)` take
 `(Id<CrAuthor>, i32)`, not `["1", "2"]`. A `readonly` relation yields `Readonly<T>` rows with no write API. A module's
 table prefix or suffix is written on the model: `#[model(table_prefix = "global_")]`, `#[model(table_suffix = "_global")]`;
-an explicit `table = ".."` is used as written.
+an explicit `table_name = ".."` is used as written.
 
 Addendum to [section 153](#153-statement-names-cache-events-and-the-sql-log): `Error::statement()` returns the SQL text of the statement that failed (`Option<&str>`) and `Error::binds()` the values sent with it (Rails `StatementInvalid#binds`; on SQLite `None` past 100 values or a text of 4 KiB). They are the values as they were, those of filtered columns too: neither `Display`, `Debug` nor the log shows them, so do not print them yourself. `loco_orm::sql::null::<T>()` is a typed `NULL` for a select list. A raw read that Rails would run through `exec_query` clears the query cache with `raw::select_all(..).dirties_cache()`; plain `raw::select_all` stays cached.
 
@@ -906,7 +914,7 @@ let err = Subscriber::new().set(Subscriber::nick, "a").create().on(&ro).await;  
 
 A statement is a read when its first keyword (after whitespace, `(` and `--` / `/* */`
 comments) is `SELECT`, `WITH`, `EXPLAIN`, `SHOW`, `PRAGMA`, a transaction word (`BEGIN`,
-`COMMIT`, `ROLLBACK`, `SAVEPOINT`, `RELEASE`) or `SET`; anything else is refused.
+`COMMIT`, `ROLLBACK`, `SAVEPOINT`, `RELEASE`), a cursor word (`DECLARE`, `FETCH`, `MOVE`, `CLOSE`) or `SET`; anything else is refused.
 `is_read_statement(sql)` is public. The guard composes with `no_touch()` and `suppress()`. It is a
 value, so a task that holds `db` still writes; hand `&ro` to code that must not.
 
@@ -966,9 +974,9 @@ let animals = configs.find_db_config("animals", "production");
 A configuration's pool keys become a typed struct with Rails' defaults. `nil`, `false`, `0` and
 `-1` keep their per-key meaning; an absent key takes its default.
 
-```rust,no_run
-# // no_run: connects to the database at `url`
+```rust
 # use loco_orm::{prelude::*, ConnectOptions};
+# #[tokio::main] async fn main() -> Result<()> { run("sqlite::memory:").await }
 # async fn run(url: &str) -> Result<()> {
 use loco_orm::pool_settings::PoolSettings;
 
@@ -983,8 +991,9 @@ let db = Db::connect_with(pool.apply(ConnectOptions::new(url))).await?;
 `keepalive` 600 s; `checkout_timeout` 5 s; `reaping_frequency` 20 s, lowered to `keepalive`;
 `idle_timeout` 300 s (`<= 0` is none). `pool` is the legacy name of `max_connections`; setting it to
 a different value, or beside `min_connections`, is an `Error::Configuration`. `max_threads()` and
-`max_queue()` (four per thread) are derived: without a `max_threads` key it is `max_connections`, but no more than 5. The driver has no timer keepalive, so a `keepalive`
-turns on `test_before_acquire`, which validates an idle connection when it is handed out.
+`max_queue()` (four per thread) are derived: without a `max_threads` key it is `max_connections`, but no more than 5. Each `reaping_frequency` the pool pings
+the idle connections that have been silent longer than `keepalive` and closes the dead ones. These are the defaults of
+`PoolSettings`; a bare `ConnectOptions` allows 10 connections, idle for 10 minutes and alive for 30.
 
 ## 183. Pool counters, flush, prepopulate and keepalive
 
@@ -993,8 +1002,9 @@ turns on `test_before_acquire`, which validates an idle connection when it is ha
 statement queued behind a saturated pool is not counted). `db.flush_idle(keep).await` closes idle
 connections down to `keep` open ones and `db.prepopulate().await?` opens connections up to
 `min_connections`. `PoolSettings` maps `max_age`, `idle_timeout`, `checkout_timeout` and
-`min_connections`; a `keepalive` also starts a timer (`ConnectOptions::keepalive_interval`) that pings
-every idle connection each `reaping_frequency` and closes the dead ones, so a connection a firewall or
+`min_connections`; its `keepalive` pings the connections silent that long
+([section 174](#174-pool-keys-as-values-poolsettings)). `ConnectOptions::keepalive_interval(Some(every))` starts a timer that
+pings every idle connection each `every` and closes the dead ones, so a connection a firewall or
 `pg_terminate_backend` dropped is replaced before a statement meets it. The task ends with the pool.
 
 ```rust
@@ -1082,8 +1092,8 @@ Test: `tests/suite_a/grp_qgen_sr/sr_deadlock.rs` (`guide_stock_transfer`).
 # fn main() {}
 # fn migrate(t: &mut loco_orm::migrate::TableBuilder) {
 // migration: price * qty is computed by the database
-t.bigint("total").generated("price * qty");        // STORED, both dialects
-t.bigint("total").virtual_as("price * qty"); // VIRTUAL, SQLite
+t.bigint("total").generated("price * qty");      // STORED, both dialects
+t.bigint("tax").virtual_as("price * qty / 5");   // VIRTUAL, SQLite and PostgreSQL 18
 # }
 
 #[model(table_name = "lines")]
@@ -1104,9 +1114,9 @@ assert_eq!(Line::find(1).on(db).await?.total, 30);
 
 A generated column is read, never written. `#[column(generated)]` gives the field no setter on the create shape
 or the changeset (so `Line::new().set(Line::total, ..)` does not compile), leaves it out of every INSERT and UPDATE, and
-`new_from` does not copy it; a create does not ask for it, and the row that comes back carries the computed value.
-`generated` is a stored column on both databases; `generated_virtual` is computed on read and exists on SQLite only,
-so a migration that asks for it on PostgreSQL 16 fails with `Error::Unsupported` instead of storing it silently.
+`new_from` does not copy it; the row a create returns carries the computed value (on SQLite only when the field is not an `Option`: a nullable one is `None` until the row is read again, as in Rails).
+`generated` is a stored column on both databases; `virtual_as` is computed on read and needs SQLite or PostgreSQL 18,
+so a migration that asks for it on an older PostgreSQL fails with `Error::Unsupported` instead of storing it silently.
 Test: `tests/suite_a/grp_qgen_sr/sr_generated.rs` (`guide_generated`).
 
 ## 193. Collation inside a query, `sql::collate`
@@ -1246,8 +1256,8 @@ db.close().await;                             // waits for borrowed connections,
   connection is closed; an open transaction is rolled back. Nobody waits for that, and the next request gets
   a clean connection. Until the server has stopped the query, its connection still counts towards
   `max_connections`. A write that was running may or may not have been applied: put writes that belong
-  together in a transaction, and give work that must finish to a background job. On SQLite a statement that
-  has started runs to its end.
+  together in a transaction, and give work that must finish to a background job. On SQLite the statement
+  is interrupted when the database is a file; in an in-memory database it runs to its end.
 - **When no connection can be opened** the error is `Error::ConnectionNotEstablished`, with the server, the
   database and the reason:
   `could not connect to database "shop" at db.internal:5432: Connection refused (os error 111). Check that the
@@ -1268,9 +1278,8 @@ db.close().await;                             // waits for borrowed connections,
   once and reused; a query shape that varies (an `IN` list of changing length) takes a slot per
   shape, so raise it if the app has more distinct statements than that.
 - **`row_buffer_size`** (SQLite, default 50) is how many rows a connection's worker thread may
-  run ahead of the caller. A larger buffer measured no faster, so there is little reason to
-  change it.
-- **`copy_threshold`** (PostgreSQL, default 1000 rows). `insert_all(..).run().on(tx)` of that many
+  run ahead of the caller. A larger buffer holds more rows in memory for each query.
+- **`copy_threshold`** (PostgreSQL, default 5000 rows). `insert_all(..).run().on(tx)` of that many
   rows, with no `RETURNING` and no `on_conflict_ignore`, is sent with `COPY FROM STDIN`, with
   the same stored rows, row count and constraint errors. `COPY` is refused
   by tables with row-level security and does not run `INSERT` rules; pass `None` for such tables.
@@ -1334,7 +1343,6 @@ let buckets: Vec<(Timestamp, i64)> = Event::query()
 `date_trunc(unit, expr)` cuts a timestamp to the start of its `Hour`, `Day`, `Month` or `Year` and reads back as a
 `Timestamp`. It renders `date_trunc('hour', x)` on PostgreSQL and `strftime('%Y-%m-%d %H:00:00', x)` on SQLite. The
 cut is made on the stored (UTC) value, so a local-time bucket needs the bounds computed in the application. NULL in,
-NULL out. (`extract` is Arel's `EXTRACT` and SQLite rejects it; use `date_trunc` or `date` for SQLite buckets.)
 NULL out. (`extract` reads one part as an integer on both dialects; see "Portable date parts, SQLite extract".)
 
 ## 213. Database tasks, create and drop
@@ -1344,7 +1352,7 @@ NULL out. (`extract` reads one part as an integer on both dialects; see "Portabl
 `CREATE DATABASE .. WITH` clause, e.g. `ENCODING='UTF8' TEMPLATE=template0 LC_COLLATE='C' LC_CTYPE='C'`
 (default `ENCODING='UTF8'`); read the result back with `db.charset()` and `db.collation()`. With
 `Db::database_exists(url)` this is the `db:create`/`db:drop`/`db:exists` set; the URL is always an argument.
-The stored case is kept on read. PostgreSQL only.
+On SQLite `create_database` creates the file (and its directory) and ignores the options.
 
 ## 214. Generated columns, stored and virtual
 
@@ -1368,20 +1376,19 @@ pub struct Person {
 
 ## 216. `strict_strings`: SQLite without double-quoted string literals
 
-```rust,no_run
-# // no_run: opens the SQLite file app.db
-# use loco_orm::{prelude::*, ConnectOptions};
-# async fn run() -> Result<()> {
-let db = Db::connect_with(ConnectOptions::new("sqlite://app.db").strict_strings(true)).await?;
-// SELECT "nosuchcolumn"  -> Error (no such column), not the string 'nosuchcolumn'
-# let _ = db;
+```rust
+# use loco_orm::{prelude::*, raw, ConnectOptions};
+# #[tokio::main] async fn main() -> Result<()> {
+let db = Db::connect_with(ConnectOptions::new("sqlite::memory:").strict_strings(true)).await?;
+// no such column, not the string 'nosuchcolumn'
+assert!(raw::select_all(r#"SELECT "nosuchcolumn""#).run().on(&db).await.is_err());
 # Ok(()) }
 ```
 
 Rails' `strict: true` for SQLite. It turns off `SQLITE_DBCONFIG_DQS_DML` and `_DDL` on every pooled connection as it
 is opened, so a misspelt double-quoted identifier is an error instead of a silent string. Quoted identifiers that name a
 real column and single-quoted literals are untouched. The default is off, as in Rails. On PostgreSQL the option is a
-documented no-op. The only `unsafe` is one `sqlite3_db_config` call in the tiny `loco-orm-sqlite-ffi` crate; `loco-orm`
+documented no-op. The call into SQLite is in the `loco-orm-sqlite-ffi` crate, which holds the `unsafe` code of the ORM; `loco-orm`
 itself keeps `forbid(unsafe_code)`.
 SQLite has no row locks or serializable conflicts; a busy database is `LockTimeout`.
 
@@ -1390,15 +1397,10 @@ SQLite has no row locks or serializable conflicts; a busy database is `LockTimeo
 `extract(DatePart::Month, Loan::due_on)` runs on both dialects. PostgreSQL gets `EXTRACT(MONTH FROM x)`. SQLite has no
 `EXTRACT`, so it gets `CAST(strftime('%m', x) AS INTEGER)`; `Year`, `Day`, `Hour`, `Minute`, `Second`, `DayOfWeek`
 (`%w`, Sunday 0, as PostgreSQL's `dow`), `DayOfYear` (`%j`) and `Epoch` (`%s`) map the same way, and `Date` is `date(x)`.
-The value stays `Option<i64>` (NULL in, NULL out). Earlier text said SQLite rejects `extract`; that was wrong, and it was
-the cause of a failure the first workload found ("near FROM: syntax error"). `tests/suite_e/grp_correlated_d176/cw_extract.rs` runs the same
+The value stays `Option<i64>` (NULL in, NULL out). `tests/suite_e/grp_correlated_d176/cw_extract.rs` runs the same
 values on both dialects.
 
-Notes (`loco-orm-corpus/apps/clinic`, 16 steps, 0 differences on SQLite and PG, now covers it):
-one Loco defect (this one), one Ruby-side artifact (ActiveRecord `upsert_all` stamps `updated_at` from the database clock
-unless it is set explicitly), no spec ambiguity. Friction, not bugs: a foreign-key column is a plain `i64` while a
-primary key is `Id<Model>`, so `in_query`/`not_in_query` and joins compare against `Model::id.raw()`; and
-`Model::find(key).on(db)` answers `NotFound` as an error, so use `Model::filter(..).first().on(db)` when absence is expected.
+`Model::find(key).on(db)` answers `NotFound` as an error; when absence is expected, `Model::find_by(cond, db)` answers an `Option`.
 
 ## 303. Data steps in migrations: `run` and `run_with_down`
 
@@ -1479,10 +1481,9 @@ println!("{}", DatabaseTasks::create_reported(&config).await?); // Created datab
 ## 305. Schema-qualified models with quoted parts
 
 `#[model(table_name = "schema.t")]` has always rendered `"schema"."t"`. A part you quote yourself now stays whole in every
-query too, as Rails' `extract_schema_qualified_name` keeps it: `table = "app.\"Ünï.table\""` is `"app"."Ünï.table"`
+query too, as Rails' `extract_schema_qualified_name` keeps it: `table_name = "app.\"Ünï.table\""` is `"app"."Ünï.table"`
 (a dot or a capital inside the quotes is part of the name). The migration side already did this. Qualified
-`has_and_belongs_to_many(.., join_table = "app.devs_projects")` joins work through the same path. The 22
-`deferred(pg-schema-qualified)` rows have no trace, so they stay deferred; `tests/suite_d/grp_st_w4/st_pg_schema_rows.rs` (PostgreSQL)
+`has_and_belongs_to_many(.., join_table = "app.devs_projects")` joins work through the same path. `tests/suite_d/grp_st_w4/st_pg_schema_rows.rs` (PostgreSQL)
 covers the model side and the `m2_features` tests cover the migration side.
 
 ## 308. Roles and shards
@@ -1599,8 +1600,9 @@ scheme as the database name; with no entry it is an invalid URL.
 
 `structure::dump` and `structure::load_with` already cover the Rails structure rake rows: `StructureDump`
 takes `ignore_tables` (named or prefix), `schemas` (empty is all), `extra_flags` and `env` (`PGSSLMODE` and
-the other SSL variables); `StructureLoad` takes `extra_flags` and `env`. A failing `pg_dump` or `psql`
-is an error, and paths with spaces work. As in Rails, the connection goes to the tool in its environment
+the other SSL variables); `StructureLoad` takes `extra_flags` and `env`. A failing `pg_dump`
+reports the command line it ran (`failed to execute:` ..), as Rails does, a failing `psql` reports `failed to load the structure`
+with the tool's stderr, and paths with spaces work. As in Rails, the connection goes to the tool in its environment
 (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`, and `PGSSLMODE`, `PGSSLCERT`, `PGSSLKEY`, `PGSSLROOTCERT` from the
 `ssl..` keys of the URL), and only the name of the database is an argument: every user of a machine can read the
 arguments of a process.
@@ -1632,11 +1634,6 @@ Note::new().set(Note::body, "b").create().on(guard.allowing_writes()).await?; //
 
 `allowing_writes()` returns `&E`, the executor under the guard, so the guard itself still refuses
 everything sent through it. Test: `loco-orm/tests/suite_a/grp_qgen_sr/sr_prevent_writes_nested.rs` (SQLite, Postgres).
-Rails has no built-in `with_count` (it is `left_joins(:reviews).group(:id).select("COUNT(..)")`, or a counter
-cache); Laravel's `withCount` is the model. A count over a filtered subset of the children
-(`withCount(['reviews as x' => ..])`) is `with_count(rel.filter(cond))`, and a count loaded for the rows of a
-preload is `includes(rel.with_count(..))` ([associations-loading, section 357](associations-loading.md#357-count_for-a-filtered-with_count-and-a-nested-with_count)). `tests/suite_b/grp_a1_au/ar_with_count.rs` runs the behaviour, the statement count and the serialized form on
-SQLite and Postgres.
 
 ## 481. Pool preconnect and max_age jitter
 
@@ -1659,7 +1656,7 @@ assert!(db.pool_status().size >= 3);
 # }
 ```
 
-The jitter is drawn once per pool, not per connection. Test: `loco-orm/tests/suite_l/sr_pool_preconnect.rs`.
+Each connection draws its own share. The default is up to 0.2 (Rails `pool_jitter`). Test: `loco-orm/tests/suite_l/sr_pool_preconnect.rs`.
 
 ## 482. connected_to(role)
 
@@ -1778,7 +1775,8 @@ PostgreSQL truncates in one statement with `RESTART IDENTITY CASCADE`; SQLite de
 `ConnectOptions` carries the SQLite settings Rails' `database.yml` has: `shared_cache`, `read_only`,
 `journal_mode`, `synchronous`, `pragma`, `lock_timeout` (SQLite `busy_timeout`) and `strict_strings`
 (see "Connection and driver settings", section 200). The pool always uses UTF-8. `Isolation::ReadUncommitted` runs only on a
-shared-cache pool; each is `Error::Unsupported` on PostgreSQL.
+shared-cache pool. On PostgreSQL `shared_cache`, `read_only`, `journal_mode`, `synchronous` and `pragma` are
+`Error::Unsupported`, `strict_strings` does nothing, and `lock_timeout` is the server's setting of that name.
 
 ## 519. Reflection round trip
 
@@ -1821,9 +1819,9 @@ forgotten, and `is_retryable()` is true, so `transaction_with` a `Retry` runs th
 Rails' `ActiveRecord.default_timezone = :local` stores and reads `timestamp` values as local wall time instead of UTC. Rails keeps
 the setting in a process global; here it is an option of one connection, `Utc` unless asked:
 
-```rust,no_run
-# // no_run: connects to the database at `url`
+```rust
 # use loco_orm::{prelude::*, ConnectOptions, DefaultTimezone};
+# #[tokio::main] async fn main() -> Result<()> { run("sqlite::memory:").await }
 # async fn run(url: &str) -> Result<()> {
 let db = Db::connect_with(
     ConnectOptions::new(url).default_timezone(DefaultTimezone::Local),
@@ -1918,124 +1916,124 @@ Public names the topics of this page use that no earlier section names. Each is 
 | `AdapterRegistry` | The database adapters a configuration can name (Rails `ActiveRecord::ConnectionAdapters.register` / `resolve`): a name and the class that implements it. |
 | `ConfigsFor` | What `configs_for` filters by (Rails `configs_for(env_name:, name:, include_hidden:)`). |
 | `CustomConfig` | What a config handler made for a configuration; read it back with CustomConfig::get. |
-| `DbConsoleCommand` | The program, arguments and environment `rails dbconsole` runs for a configuration (Rails `PostgreSQLAdapter.dbconsole` / `SQLite3Adapter.dbconsole`, which then  |
+| `DbConsoleCommand` | The program, arguments and environment `rails dbconsole` runs for a configuration (Rails `PostgreSQLAdapter.dbconsole` / `SQLite3Adapter.dbconsole`, which then `exec` the command). |
 | `DbConsoleOptions` | What `dbconsole(config, options)` takes. |
 | `EnvConfig` | One named configuration of one environment (Rails `DatabaseConfigurations::HashConfig`). |
 | `TestDatabases` | The parallel-test database hooks. |
-| `adapter_name` | `ActiveRecord.protocol_adaptersscheme.tr("-", "_") \|\| scheme`: `sqlite` is `sqlite3`, `mysql` is `mysql2`, `postgres` is `postgresql`, an alias answers its di |
+| `adapter_name` | `ActiveRecord.protocol_adapters[scheme.tr("-", "_")] \|\| scheme`: `sqlite` is `sqlite3`, `mysql` is `mysql2`, `postgres` is `postgresql`, an alias answers its dialect's adapter, and any other scheme is its own adapter name. |
 | `after_fork` | The after-fork hook of worker `i`: `create_and_load_schema`, but only when `parallelize` (Rails `ActiveSupport.parallelize_test_databases`) is on. |
 | `configs_for` | Rails `configs_for`: the configurations matching `query`, hidden ones left out unless asked for. |
 | `configurations` | Every configuration, in the order given: an environment's single entry is its `primary`. |
-| `create_and_load_schema` | Rails `TestDatabases.create_and_load_schema(i, env_name:)`: every configuration of `env_name` (replicas included) is renamed `&lt;database>_&lt;i>`, and `recons |
+| `create_and_load_schema` | Rails `TestDatabases.create_and_load_schema(i, env_name:)`: every configuration of `env_name` (replicas included) is renamed `<database>_<i>`, and `reconstruct` runs for each one that runs database tasks (Rails `reconstruct_from_schema`). |
 | `database_name` | The database to connect to: the path (`database`), else the `dbname` parameter. |
 | `dbconsole` | The command `rails dbconsole` would run for this configuration. |
 | `default_env` | Rails `ActiveRecord::ConnectionHandling::DEFAULT_ENV`: `RAILS_ENV`, else `RACK_ENV`, else `default_env`. |
 | `find_db_config` | Rails `find_db_config(env)`: the configuration named `env` in the current environment, else the first one of environment `env`. |
 | `named_hidden` | DatabaseConfigs::named as a replica or without database tasks (a hidden configuration). |
 | `parse_any` | DatabaseUrl::parse_with for configuration: the adapter is named, not required to exist. |
-| `register_handler` | Rails `DatabaseConfigurations.register_db_config_handler`: for each configuration, `handler` may make a custom object (read it with CustomConfig::get); the firs |
+| `register_handler` | Rails `DatabaseConfigurations.register_db_config_handler`: for each configuration, `handler` may make a custom object (read it with `CustomConfig::get`); the first handler that answers wins, and a configuration none answers keeps the plain settings. |
 
 **Connections and executors**
 
 | Name | What it is |
 |---|---|
-| `CacheGroup` | See its rustdoc. |
-| `CachedColumn` | See its rustdoc. |
-| `CallbackPhase` | See its rustdoc. |
-| `ConnectEvent` | See its rustdoc. |
-| `QueryCacheSetting` | See its rustdoc. |
-| `Resolver` | See its rustdoc. |
-| `RoleConfig` | See its rustdoc. |
-| `SelectorContext` | See its rustdoc. |
-| `Session` | See its rustdoc. |
-| `SessionStore` | See its rustdoc. |
-| `ShardSelector` | See its rustdoc. |
-| `SignedFamily` | See its rustdoc. |
-| `SqlLogEntry` | See its rustdoc. |
-| `StrictLoadingEvent` | See its rustdoc. |
+| `CacheGroup` | The caches whose writes empty each other: every cache over one pool is in the pool's group (Rails clears the query cache of every thread sharing a connection pool when a write goes through one). |
+| `CachedColumn` | One column of `schema_cache.columns_hash`, as `Db::columns_hash` returns it and a schema cache dump keeps it. |
+| `CallbackPhase` | Which transaction event a `DynamicCallbacks` entry runs after. |
+| `ConnectEvent` | What a connect subscriber sees (Rails' `!connection.active_record` payload: `config`, `connection_name`, `role`, `shard`). |
+| `QueryCacheSetting` | The pool's `query_cache:` configuration (Rails `database.yml`): `false` turns the query cache off for the pool, `nil` keeps the default size, an integer sets it, any other value (a string such as `"unlimited"`) removes the limit. |
+| `Resolver` | Rails `DatabaseSelector::Resolver` over a `SelectorContext`: `read` and `write` give the `Scope` the request runs under, `write` records the time afterwards. |
+| `RoleConfig` | What a role of a registered database was opened from (Rails `pool.db_config`): its configuration's name and database. |
+| `SelectorContext` | What the selector reads and writes of a request's session (Rails `DatabaseSelector::Resolver::Session`, or a subclass of it): the time of the last write, kept by the application wherever it keeps a session (a cookie, a cache, a hash). |
+| `Session` | Rails' `Session`: the last write in a store as milliseconds since the epoch (`session[:last_write]`). |
+| `SessionStore` | The key-value store a `Session` keeps `last_write` in (Rails `session[:last_write]`). |
+| `ShardSelector` | Rails `ActiveRecord::Middleware::ShardSelector`: the `Scope` a request runs under. |
+| `SignedFamily` | What a verifier registry needs to know about a model: its name, whether it is a base model, and the name of its family's base. |
+| `SqlLogEntry` | One statement as Rails' `LogSubscriber#sql` receives it (`Event.new(duration, sql:, name:, async:, lock_wait:, cached:)`). |
+| `StrictLoadingEvent` | A lazy association read on a strict-loading row that ran because the action is `Log` (Rails `strict_loading_violation.active_record`: `owner`, `reflection`). |
 | `abstract_class` | Rails `abstract_class?`. |
 | `acquire_role` | Db::acquire from the pool `role` talks to: the replica pool for `Role::Reading` when there is one (the primary otherwise). |
 | `advisory_locks` | Rails `advisory_locks: false`: the migration runner does not take the PostgreSQL advisory lock that keeps two processes from migrating at once. |
 | `advisory_locks_enabled` | Rails `advisory_locks_enabled?`: whether the migration runner takes the advisory lock (PostgreSQL; `ConnectOptions::advisory_locks`, default on). |
-| `application_record_class` | See its rustdoc. |
-| `base_name` | See its rustdoc. |
+| `application_record_class` | Rails `application_record_class?`: the primary abstract class when one is set, else `ApplicationRecord`. |
+| `base_name` | The name of the root of the model's family (`SignedFamily`). |
 | `begin_transaction` | Rails `connection.begin_transaction`: a transaction is begun, its `BEGIN` goes out with the first statement (or materialize_transactions). |
-| `benchmark` | See its rustdoc. |
+| `benchmark` | `ActiveRecord::Base.benchmark(message, level:) { .. }`: run `body`, then write `message (12.3ms)` to the SQL log at `level` (so a log set above that level never shows it). |
 | `columns_hash_cached` | Rails `schema_cache.columns_hash?(table)`: whether Db::columns_hash has read `table` already (a `data_source_exists?` check does not). |
 | `commit_transaction` | Rails `commit_transaction`: end the transaction with `COMMIT` (nothing is sent when it never materialized). |
 | `configure_connection` | Rails `configure_connection`: `hook` runs on every new connection once it is open, after the session settings. |
-| `connect_named` | See its rustdoc. |
-| `connect_writing_only` | See its rustdoc. |
-| `connected` | See its rustdoc. |
-| `connection_specification_name` | See its rustdoc. |
-| `db_config` | See its rustdoc. |
-| `default_shard` | See its rustdoc. |
-| `default_signed_id_verifier` | See its rustdoc. |
+| `connect_named` | Register a database for the named role `role` of `(base, shard)` (Rails `connects_to database: { secondary: { .. } }`): `connected_to(role: Role::Named(role))` routes to it. |
+| `connect_writing_only` | `Registry::connect` with a writing role only: routing to the reading role of that shard is `Error::ConnectionNotDefined` (Rails `connects_to shards: { two: { writing: :default } }`). |
+| `connected` | Rails `pool.connected?`: some slot has a live connection. |
+| `connection_specification_name` | Rails `connection_specification_name`: the name `base` connected under, `ActiveRecord::Base` for a primary class. |
+| `db_config` | The configuration this role was registered with (`Registry::with_config`). |
+| `default_shard` | Rails `Base.default_shard`: the first shard `base` was connected to (`connects_to shards: { not_default: .. }`), or `ShardKey::DEFAULT` for a base with none. |
+| `default_signed_id_verifier` | `ActiveRecord::Base.signed_id_verifier`: the verifier every model without its own uses. |
 | `disable_prepared_statements` | The `disable_prepared_statements` setting. |
-| `disconnect_all` | See its rustdoc. |
-| `exec_explain_with` | See its rustdoc. |
-| `format_sql_log` | See its rustdoc. |
+| `disconnect_all` | On a pool, Rails `disconnect!`: as `disconnect`, but connections still leased after the timeout are taken from their holders. On a `Registry`, Rails `ActiveRecord.disconnect_all!`: every connection of every pool is closed; the next statement opens new ones. |
+| `exec_explain_with` | `exec_explain` with options (`relation.explain(:analyze)`): the header names them. |
+| `format_sql_log` | Rails' debug line for a statement: `  Book Load (0.3ms)  SELECT ...  [["id", 1]]`, with `ASYNC` and `CACHE` prefixes, and (when `colorize` is set) the name in bold cyan, or bold magenta for `SQL` and no name, and the statement in the colour of its verb. |
 | `is_active` | Rails `connection.active?`: whether the server still answers on this connection. |
-| `is_base` | See its rustdoc. |
+| `is_base` | Whether the model is the root of its family (`SignedFamily`). |
 | `is_invalidated` | Whether the transaction was invalidated (Rails `Transaction#invalidated?`). |
-| `last_write` | See its rustdoc. |
+| `last_write` | The time of the last write (Rails `Session#last_write_timestamp`). |
 | `check_schema_cache_dump_version` | Rails `check_schema_cache_dump_version`: compare the version of a schema cache dump with the database's before using it (default on). |
 | `lazily_load_schema_cache` | Rails `ActiveRecord.lazily_load_schema_cache`: load the schema cache file when a connection is made (verified), not when the cache is first read. |
-| `lazy_pool` | Build the pool as Rails does: no connection is kept open after the first check and the pool is not active, so `min_connections` slots are made only by `connecti |
+| `lazy_pool` | Build the pool as Rails does: no connection is kept open after the first check and the pool is not active, so `min_connections` slots are made only by `connection_pool().prepopulate()` once it is (`activate`), as Rails' reaper does. |
 | `lease_slot` | Rails `adapter.lease`: take the slot `id` for the caller. |
 | `materialize_transactions` | Rails `connection.materialize_transactions`: send the `BEGIN` a lazy transaction has not sent yet. |
-| `max_size` | See its rustdoc. |
-| `name_of` | See its rustdoc. |
-| `on_connect` | See its rustdoc. |
-| `on_statement_fallible` | Like Db::on_statement, for a subscriber that can fail: the first `Err` a subscriber returns is the result of the statement it saw, as it came (Rails does not tr |
-| `pool_id` | A stable identity of the pool `role` talks to: the same number for two roles that share one pool (a `Db` without a `replica_url` reads from its primary), two nu |
+| `max_size` | The most statements the cache keeps (Rails' `query_cache.@max_size`); `None` is no limit. |
+| `name_of` | The model's own name (`SignedFamily`). |
+| `on_connect` | Subscribe to the registration of pools (Rails `ActiveSupport::Notifications.subscribe("!connection.active_record")`): `hook` is called for each `connect` after it. |
+| `on_statement_fallible` | Like `Db::on_statement`, for a subscriber that can fail: the first `Err` a subscriber returns is the result of the statement it saw, as it came (Rails does not translate an exception raised inside a `sql.active_record` subscriber). |
+| `pool_id` | A stable identity of the pool `role` talks to: the same number for two roles that share one pool (a `Db` without a `replica_url` reads from its primary), two numbers when the reading role has a pool of its own. |
 | `pool_identity` | Name the pool's environment, role and shard (Rails `PoolConfig`), as `connection_pool().inspect()` shows them. |
-| `pool_ids` | See its rustdoc. |
-| `primary_abstract_class` | See its rustdoc. |
-| `primary_class` | See its rustdoc. |
+| `pool_ids` | Rails `connection_pool_list(role)`: the identity of every pool that serves `role` (`None` is every role: the writing pools, then the reading ones, then those of named roles), in registration order of base and shard. |
+| `primary_abstract_class` | Rails `primary_abstract_class`: `base` is the application's primary class, the one that shares `ActiveRecord::Base`'s connection. |
+| `primary_class` | Rails `primary_class?`: `ActiveRecord::Base` or the application record class. |
 | `query_cache` | The pool's `query_cache:` setting (Rails `database.yml`): Db::query_cache opens a cache that follows it. |
 | `raw_transaction_open` | Rails `raw_transaction_open?`: whether the server has a transaction open on this connection, whatever the connection thinks. |
-| `reading_role` | See its rustdoc. |
+| `reading_role` | The role of a read request (Rails `ActiveRecord.reading_role`). |
 | `reconnect` | Rails `connection.reconnect!`: close the connection, live or dead, and take a fresh one from the same pool in its place. |
-| `reconnect_restoring_transactions` | Rails `reconnect!(restore_transactions: true)`: a new connection, with the open transaction begun again on it (sent at once when it had been sent, still lazy wh |
-| `remove_connection_pool` | See its rustdoc. |
+| `reconnect_restoring_transactions` | Rails `reconnect!(restore_transactions: true)`: a new connection, with the open transaction begun again on it (sent at once when it had been sent, still lazy when it had not). |
+| `remove_connection_pool` | Rails `handler.remove_connection_pool(name, shard:)`: `base` on `shard` is no longer registered (the other shards stay). |
 | `reset_callbacks` | Forget every runtime callback (Rails `reset_callbacks`). |
-| `retrieve_connection_pool` | See its rustdoc. |
+| `retrieve_connection_pool` | Rails `handler.retrieve_connection_pool(name, shard:)`: the database registered for `base` on `shard`, if any. |
 | `rollback_transaction` | Rails `rollback_transaction`. |
-| `route_all_shards` | See its rustdoc. |
+| `route_all_shards` | Rails `connected_to_all_shards`: the executor of every shard of `base` under `scope`, in shard order. |
 | `routed_by` | A handle to the same pool that also carries a `no_touching` (or `suppress`) guard over `tables` (or all of them): the transactions it opens keep the guard. |
 | `schema_cache_loaded` | Whether the pool has loaded its schema cache (Rails: the schema reflection's `@cache` is not nil). |
 | `schema_cache_size` | Rails `schema_cache.size`: the entries the pool's schema cache holds (0 after clear_schema_cache). |
-| `schema_cache_version` | Rails `schema_cache.version`: reading the cache loads it (from `schema_cache_path` when there is a file), then answers the schema version the database is at (`0 |
+| `schema_cache_version` | Rails `schema_cache.version`: reading the cache loads it (from `schema_cache_path` when there is a file), then answers the schema version the database is at (`0` when no migration ran). |
 | `schema_search_path_sql` | ConnectOptions::schema_search_path with the path as SQL text, written as given (Rails' `schema_search_path:` string): `SET search_path TO &lt;path>`. |
-| `set_callback` | Rails' `set_callback(:commit, :after, name, on: ..)` on `M`, at run time and for this pool: `run` is called with the record and the write's Op after a commit (o |
-| `set_disable_prepared_statements` | Rails `ActiveRecord.disable_prepared_statements = true`: every pool opened afterwards sends unprepared statements, whatever its own `prepared_statements` option |
+| `set_callback` | Rails' `set_callback(:commit, :after, name, on: ..)` on `M`, at run time and for this pool: `run` is called with the record and the write's `Op` after a commit (or rollback, by `phase`), once the static `Callbacks` have run. |
+| `set_disable_prepared_statements` | Rails `ActiveRecord.disable_prepared_statements = true`: every pool opened afterwards sends unprepared statements, whatever its own `prepared_statements` option says. |
 | `set_last_activity_ago` | Rails `instance_variable_set(:@last_activity, now - ago)`: pretend the last statement ran `ago` ago. |
-| `set_last_write` | See its rustdoc. |
+| `set_last_write` | Store the time of the last write, in milliseconds since the epoch (`SessionStore`). |
 | `set_session_auth` | Rails `connection.session_auth = user`: `SET SESSION AUTHORIZATION`, so the connection acts as `user` (`None` is `DEFAULT`, the role it logged in with). |
 | `set_strict_strings_by_default` | The process-wide default for ConnectOptions::strict_strings (Rails `SQLite3Adapter.strict_strings_by_default = true`). |
-| `set_verbose_query_logs` | See its rustdoc. |
-| `setup_shared_connection_pool` | See its rustdoc. |
-| `shard_keys` | See its rustdoc. |
-| `shard_swapping_prohibited` | See its rustdoc. |
-| `shares_cache_with` | See its rustdoc. |
-| `signed_id_for` | See its rustdoc. |
-| `sql_log_lines` | See its rustdoc. |
-| `sql_log_lines_here` | See its rustdoc. |
+| `set_verbose_query_logs` | `ActiveRecord.verbose_query_logs = value`: follow each statement's line with the caller's source location (`  ↳ file:line`). |
+| `setup_shared_connection_pool` | Rails `setup_shared_connection_pool` (the fixtures' shared connection): every `(base, shard)` that has a role registered must have a writing pool under the writing role's name, so the other roles can share it. |
+| `shard_keys` | Rails `Base.shard_keys`: the shards a `connects_to shards:` named, without the default shard. |
+| `shard_swapping_prohibited` | Rails `Base.shard_swapping_prohibited?` for `base` under this scope. |
+| `shares_cache_with` | Whether both handles are views of one cache (Rails `assert_same` of two `query_cache` stores): `cached` and `uncached` give such views. |
+| `signed_id_for` | `Model.signed_id_verifier`: the model's own verifier, else its base model's, else the default (`Error::Configuration` when none is set). |
+| `sql_log_lines` | The lines Rails writes for a statement: the line itself, and, when verbose query logs are on, the `↳` line with `source` (`query_source_location`); no source (`None`) writes no second line. |
+| `sql_log_lines_here` | `sql_log_lines` with the source of the caller of this function. |
 | `supports_extensions` | Rails `supports_extensions?`: `enable_extension` has an effect (PostgreSQL only). |
-| `transaction_isolation` | Rails `current_transaction.isolation`: the isolation level of the transaction (or savepoint) statements run in, `None` outside one or when it was begun without  |
+| `transaction_isolation` | Rails `current_transaction.isolation`: the isolation level of the transaction (or savepoint) statements run in, `None` outside one or when it was begun without one. |
 | `transaction_open` | Rails `connection.transaction_open?`: a transaction is begun here, sent to the server or not. |
 | `transaction_uuid` | Rails `current_transaction.uuid`: the UUID of the transaction (or savepoint) statements run in, `None` outside one (Rails' `NULL_TRANSACTION.uuid` is `nil`). |
-| `update_context` | See its rustdoc. |
-| `update_last_write` | See its rustdoc. |
-| `uuid_if_computed` | The UUID if uuid has already made it, `None` before (what Rails reads as the transaction's `@uuid`: a transaction that was never asked has none, nothing makes i |
-| `verbose_query_logs` | See its rustdoc. |
-| `with_config` | See its rustdoc. |
-| `with_default_roles` | See its rustdoc. |
-| `with_default_shard` | See its rustdoc. |
-| `with_executor` | Rails `Executor.wrap` with the connection pool hooks: run `app`, then (success, error or panic alike) give the task's leased connection back to the pool unless  |
+| `update_context` | Rails `resolver.update_context(response)`. |
+| `update_last_write` | Record a write at a given time (`SelectorContext`). |
+| `uuid_if_computed` | The UUID if `uuid` has already made it, `None` before (what Rails reads as the transaction's `@uuid`: a transaction that was never asked has none, nothing makes it eagerly). |
+| `verbose_query_logs` | `ActiveRecord.verbose_query_logs`. |
+| `with_config` | Record the configuration `role` of `(base, shard)` was opened from (Rails `retrieve_connection_pool(..).db_config`). |
+| `with_default_roles` | Rails `ActiveRecord.writing_role = ..; reading_role = ..`: the roles a request without an explicit role runs under, and the one that prevents writes. |
+| `with_default_shard` | Rails `Base.default_shard = shard`: the shard `base` runs on when a request names none. |
+| `with_executor` | Rails `Executor.wrap` with the connection pool hooks: run `app`, then (success, error or panic alike) give the task's leased connection back to the pool unless the task has a joinable transaction open, and cancel every `load_async` query started inside. |
 | `with_raw_connection` | Rails `with_raw_connection(allow_retry: ..)`: run `f`, and run it again after the connection was lost. |
-| `writing_role` | See its rustdoc. |
+| `writing_role` | The role of a write request (Rails `ActiveRecord.writing_role`). |
 
 **Inspecting records**
 
@@ -2051,9 +2049,9 @@ Public names the topics of this page use that no earlier section names. Each is 
 
 | Name | What it is |
 |---|---|
-| `Captured` | The statements a block sent: `queries` without introspection (`SCHEMA`) and query-cache answers (Rails' `SQLCounter#log`), `all` with the introspection ones (`i |
+| `Captured` | The statements a block sent: `queries` without introspection (`SCHEMA`) and query-cache answers (Rails' `SQLCounter#log`), `all` with the introspection ones (`include_schema: true`). |
 | `QueryMatch` | What matches a statement's SQL (Rails' `match === sql`): a `&str` is a substring, a closure any test. |
-| `assert_any_queries` | Rails `assert_queries_count &#123; .. |
+| `assert_any_queries` | Rails `assert_queries_count { .. }` with no count: panics unless the block sent at least one statement. |
 | `capture_queries` | Run `fut` and return its output with the statements it sent. |
 | `check_queries_count` | assert_queries_count as a value: `Err` holds Rails' message (`1 instead of 2 queries were executed.`). |
 | `check_queries_match` | assert_queries_match as a value. |
@@ -2062,17 +2060,17 @@ Public names the topics of this page use that no earlier section names. Each is 
 
 | Name | What it is |
 |---|---|
-| `ConnectionId` | The identity of the pooled connection a dedicated Connection holds (Rails compares the leased adapter object): Connection::id names it, and a tag reads it from  |
+| `ConnectionId` | The identity of the pooled connection a dedicated `Connection` holds (Rails compares the leased adapter object): `Connection::id` names it, and a tag reads it from `QueryContext::connection`. |
 
 **SQL helpers**
 
 | Name | What it is |
 |---|---|
-| `Cte` | See its rustdoc. |
-| `relation_sql` | See its rustdoc. |
+| `Cte` | A common table expression as a value (Arel's `Nodes::Cte`): `"name" AS MATERIALIZED (..)`, compared by what it renders. |
+| `relation_sql` | The body text of a `Cte` and its binds. |
 
 **Structure dumps**
 
 | Name | What it is |
 |---|---|
-| `dump_command` | The command line a structure dump of `url` to `path` runs, as Rails shows it when it fails: `pg_dump --schema-only --no-privileges --no-owner --file F .. |
+| `dump_command` | The command line a structure dump of `url` to `path` runs, as Rails shows it when it fails: `pg_dump --schema-only --no-privileges --no-owner --file F .. DB` (the connection goes in the environment), or `sqlite3 [flags] DB .schema --nosys` (SQLite is read in process; the line is what Rails runs). |

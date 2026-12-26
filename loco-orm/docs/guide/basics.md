@@ -7,22 +7,22 @@ block). Lines starting with `#` are hidden when
 rendered; they import the prelude and the bookstore models and wrap the body in
 `async fn run(db: &Db) -> Result<()>`. The prelude has no type named `Order` (the
 sort term `Post::title.desc()` is `loco_orm::Sort`), so a model called `Order` needs
-no special import. Every block is
-compiled; a fragment that cannot stand alone (it needs a live database or a file on disk)
-is marked `rust,ignore` and says why.
+no special import. Every `rust` block is
+compiled, and one that opens an in-memory database also runs; the `text` block of [section 8](#8-migrations) is not
+compiled and says why.
 
 ## 1. What Loco ORM is
 
 A model is a plain Rust struct that maps to one table. The `#[model]` attribute
 generates typed column constants, a typed query builder, a create shape and a
-changeset, so that a wrong column name, a wrong value type, a missing required
-column, or reading a relation that was not loaded are compile errors.
+changeset, so that a wrong column name, a wrong value type, or reading a relation that was
+not loaded are compile errors.
 
 It is deliberately close to Active Record in vocabulary (`find`, `find_by`,
 `filter` for `where`, `order`, `has_many`, `belongs_to`, migrations with
 `create_table`) and deliberately different where Ruby's dynamism does the work in
-Rails: nothing is discovered at run time, nothing loads lazily, and every database
-call names the executor it runs on.
+Rails: columns are not discovered at run time, nothing loads lazily, and a database call runs
+on the executor it names with `.on(&db)`, or on the one in scope ([section 10](#10-transactions)).
 
 ```rust
 # fn main() {}
@@ -48,9 +48,9 @@ pub struct Product {
 | struct `Person` | table `people` |
 | field `author_id` | column `author_id` |
 
-The table name is the snake_case plural of the struct name. The inflector is a fixed
-table compiled into the macro; when it guesses wrong, say so:
-`#[model(table_name = "sheep")]`.
+The table name is the snake_case plural of the struct name. The plural follows Active Support's
+rules, compiled into the macro (`Sheep` is `sheep`); for any other name, say so:
+`#[model(table_name = "stock_items")]`.
 
 ### 2.2 Schema conventions
 
@@ -61,7 +61,7 @@ table compiled into the macro; when it guesses wrong, say so:
 - **Foreign keys.** Declarations imply columns, the Rails way. A
   `#[belongs_to(author: Author)]` adds `author_id: Id<Author>` to the struct for you
   (`#[belongs_to(editor: Editor, optional)]` adds `editor_id: Option<Id<Editor>>`); the create
-  shape takes `.author_id(author.id)` or, spelled by the relation, `.author(author.id)`. List the
+  shape takes `.set(Book::author_id, author.id)` or, by the relation, `.set(Book::author, &author)`. List the
   field yourself only to change it (a `Uuid` key, `Id<Author, Uuid>`): a field you list always
   wins, and a composite `foreign_key = (a, b)` is always listed by hand.
 - **Timestamps flag.** `#[model(timestamps)]` adds `created_at` and `updated_at`
@@ -73,8 +73,8 @@ table compiled into the macro; when it guesses wrong, say so:
   must name it, the bare flag is only accepted on the `has_many`:
   `#[belongs_to(book: Book, counter_cache = loans_count)]` (otherwise the macro stops with
   "`counter_cache` takes a name"). The migration still adds the column
-  (`t.integer("loans_count").default(0)`); the bare flag adds the field to the struct, a named
-  `counter_cache = col` on the `has_many` expects you to list it ([associations, section 8.2](associations.md#82-counter-caches-touch-dependent--and-transactions)).
+  (`t.bigint("loans_count").default(0)`). Both spellings add the field to the struct unless you
+  list it yourself ([associations, section 8.2](associations.md#82-counter-caches-touch-dependent--and-transactions)).
 - **Nullability.** `Option<T>` is a nullable column; anything else is `NOT NULL`.
 - **Timestamps.** Fields named `created_at` and `updated_at` of type `Timestamp` are
   set by the ORM on create and on update. A table that names them otherwise says so
@@ -82,11 +82,9 @@ table compiled into the macro; when it guesses wrong, say so:
 - **Optional conventions.** `<name>_type` + `<name>_id` behind a `#[polymorphic]` field
   (polymorphic reference). `#[lock_version]` adds optimistic locking ([section 5.3](#53-update)) and `#[soft_delete]` a
   `deleted_at` marker ([writes, section 115](writes.md#115-soft-delete)).
-  (polymorphic reference). `#[lock_version]` adds optimistic locking ([section 5.3](#53-update)) and `#[soft_delete]` ([writes, section 115](writes.md#115-soft-delete)) a
-  `deleted_at` marker.
 - **`#[db_enum]` derives for you.** It already derives `Clone, Copy, Debug, PartialEq, Eq, Hash`;
   a `#[derive(..)]` of your own for any of those is E0119 "conflicting implementations".
-  `from_db`, `from_int` and `find_by` answer `Option` (not `Result`), so `?` needs
+  `from_db` and `from_int` answer `Option` (not `Result`), so `?` needs
   `.ok_or(Error::not_found("Status"))?`. `Error::NotFound` is a struct variant: build it
   with `Error::not_found("Model")`, match it with `Error::NotFound { .. }`.
   `#[db_enum(text)]` stores the `snake_case` variant name (`InProgress` is `"in_progress"`; the
@@ -95,7 +93,8 @@ table compiled into the macro; when it guesses wrong, say so:
 - **Column types.** A field's type is one of the types that implement `SqlType`:
   `bool`, `i16`, `i32`, `i64`, `f32`, `f64`, `String`, `Vec<u8>`, `Decimal`, `Uuid`,
   `Timestamp`, `NaiveDateTime`, `Date`, `Time`, `Json<T>` (a `json`, `jsonb` or `TEXT` column
-  holding any `serde` type), `Id<M>`, and every `#[db_enum]`.
+  holding any `serde` type), `Id<M>`, every `#[db_enum]`, and the serialized, encrypted and PostgreSQL
+  types ([models and types](models-and-types.md), [encryption](encryption.md), [PostgreSQL types](pg-types.md)).
 
 Rails reads the columns from the database at boot. Loco reads them from the struct
 at compile time. `db.check_schema::<Book>()` reports any difference from the live
@@ -105,7 +104,6 @@ table ([migrations, section 7](migrations.md#7-checking-a-model-against-its-tabl
 
 The bookstore used throughout the guide:
 
-> Syntax sketch, not compiled; every feature shown is implemented (see [section 18](#18-validations-section-by-section) for validations, and `DbEnum`/`DbIntEnum` below for stored values).
 ```rust
 # fn main() {}
 use loco_orm::prelude::*;
@@ -294,13 +292,13 @@ pub struct LegacyCustomer {
 }
 ```
 
-- `table = "…"` and `name = "…"` are used exactly as written and always quoted, so
+- `table_name = "…"` and `name = "…"` are used exactly as written and always quoted, so
   spaces, upper case and reserved words work.
 - `#[primary_key]` marks a primary key that is not called `id`; `#[model(primary_key = (a, b))]`
   declares a composite key; `#[model(primary_key = none)]` a table without one.
-- A field cannot be called `order`, `filter`, `find`, `key`, `count`, `first`, `delete`, `update`
+- A field cannot be called `filter`, `find`, `key`, `count`, `first`, `delete`, `update`
   or another model verb (a `settings` table's `key` column is the usual surprise; the
-  column constant `LegacyCustomer::order` would collide with the method); rename the
+  column constant `Setting::key` would collide with the method); rename the
   field and keep the column, as above. The macro's error says exactly this.
 - `#[timestamp(none)]` stops the ORM from managing a column that merely happens to
   be called `created_at`.
@@ -367,14 +365,17 @@ assert!(!book.out_of_print);          // the database default, read back
 # Ok(()) }
 ```
 
-`Book::new()` returns a create shape with one setter per column. Columns that are
-`NOT NULL` without a default must be set before `create` exists: leave out `.title(..)`
-and the program does not compile, with an error naming `book::title`. `create`
+`Book::new()` returns a create shape, filled with `.set(column, value)`. A column that is
+`NOT NULL` without a default must be set: `create` answers `Error::Validation` (kind `Blank`) for
+one that is not, before a statement is sent. `Book::create(NewBook { .. }).on(db)` takes the same
+values as a struct with one field per column, where a missing field does not compile. `create`
 validates, sets `created_at` and `updated_at`, sends one `INSERT … RETURNING` and
 gives back the row as the database stored it.
 
-Rails has `new` + `save` and `create`. Loco has no unsaved-record state: there is a
-create shape (not yet a `Book`) and a `Book` (a stored row).
+Rails has `new` + `save` and `create` on one class. Here a record that is not stored has a type of
+its own: `Book::new()` is a create shape (`loco_orm::Build<Book>`), and a `Book` is a stored row. To
+read what a new record holds, table defaults included, before it is written, call `unsaved`
+([associations-loading, section 154](associations-loading.md#154-unsaved-records-translated-names-and-belongs_to-default)).
 
 When the stored record is not needed, `.insert().on(db)` in place of `.create().on(db)` skips
 reading it back, and `Book::insert_all(rows).run().on(db)` inserts many rows in one
@@ -399,20 +400,27 @@ let recent: Vec<Book> = Book::filter(Book::year_published.ge(2020) & Book::out_o
 ```
 
 `Book::title`, `Book::isbn` are typed column constants. `Book::isbn.eq(42)` does not
-compile; neither does `Book::isnb`. Every terminal of a query is also on the model:
+compile; neither does `Book::isnb`. The common terminals of a query are also on the model:
 `Book::first().on(db)` is `Book::query().first().on(db)`. `Option` results become "or not
-found" with `.required()`: `Book::find_by(cond, db).await.required()?`. The
+found" with `.required()`: `Book::find_by(cond).on(db).await.required()?`. The
 querying chapter covers the rest.
 
-**A column named by a string.** Rails' `find_by("name" => value)` is the one place a column
-name is a string. `Book::column_named(name)` answers a `DynColumn<Book>` (by database name or
+**A column named by a string.** Rails' `find_by("name" => value)` has a door of its own:
+`Book::column_named(name)` answers a `DynColumn<Book>` (by database name or
 field name, `None` when there is no such column); `eq` / `eq_text` build the condition, and
 `info()` is the column's `ColumnInfo` (name, field, SQL type, nullability, key, default,
-read-only, generated, encryption). Prefer the typed constant (`Book::title`) when the name is
+read-only, generated, encryption, ..). Prefer the typed constant (`Book::title`) when the name is
 known at compile time.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
+# #[tokio::main]
+# async fn main() -> Result<()> {
+#     use loco_orm::guide::bookstore::worlds::{create_table, memory_db};
+#     let db = &memory_db().await;
+#     create_table::<Book>(db).await?;
+#     run(db).await
+# }
 # async fn run(db: &Db) -> Result<()> {
 let col = Book::column_named("isbn").expect("a column called isbn");
 assert_eq!(col.name(), "isbn");
@@ -421,7 +429,7 @@ assert!(Book::column_named("no_such_column").is_none());
 
 let found: Option<Book> = Book::find_by(col.eq_text("978-1593278281")).on(db).await?;
 let same: Vec<Book> = Book::filter(col.eq("978-1593278281".to_owned())).all().on(db).await?;
-# let _ = (found, same);
+assert!(found.is_none() && same.is_empty());
 # Ok(()) }
 ```
 
@@ -477,9 +485,9 @@ let n: u64 = Book::filter(Book::views.lt(10))
 # Ok(()) }
 ```
 
-`.no_touch()` on a one-row `update` is Rails' `save(touch: false)`. Both are
-checked on SQLite and PostgreSQL in `tests/suite_c/grp_m2_q5/no_touch_expr.rs` (`update` moves the stamp unless
-`.no_touch()`, `update_all` never does).
+`.no_touch()` on a one-row `update` is Rails' `save(touch: false)`. On SQLite and PostgreSQL
+`tests/suite_c/grp_m2_q5/p1_features.rs` checks `.no_touch()` and `tests/suite_c/grp_m2_q5/no_touch_expr.rs`
+that `update_all` leaves the stamp.
 
 `change()` borrows the record (the changeset keeps its own copy), so the old values stay
 readable in the same expression, `book.change().set(Book::year_published, book.year_published + 1)`, and
@@ -494,7 +502,7 @@ carries: `TicketStatus::Published.as_db()` is the stored text, `from_db("publish
 back (`DbIntEnum` gives `as_int` / `from_int` for `#[db_enum(int)]`).
 
 A changeset has a name, so a helper can take or return one: `book.change()` is a
-`BookChanges<OneRow>` and `query.change()` a `BookChanges<ManyRows>`
+`BookChangeset<OneRow>` and `query.change()` a `BookChangeset<ManyRows>`
 (`use loco_orm::{OneRow, ManyRows}`):
 
 ```rust
@@ -511,8 +519,8 @@ let book = republish(book.change()).update().on(db).await?;
 #### Touching a record
 
 `touch` sets `updated_at` to the clock and changes nothing else: one `UPDATE`, no
-validations, no hooks. It returns the row as stored. On a model with no update
-timestamp it sends nothing. `touch_columns` also sets named timestamp columns, all to
+validations, and of the callbacks only `after_touch` and the commit callbacks. It returns the
+row as stored. On a model with no update timestamp it sends nothing. `touch_columns` also sets named timestamp columns, all to
 the same clock reading:
 
 ```rust
@@ -567,12 +575,21 @@ pub struct LegacyNote {
 #### Optimistic locking
 
 A `#[lock_version]` integer column (`Customer::lock_version` above) makes `update`,
-`delete` and `touch` conditional on the version the record was read with, and moves it
-up by one. A record somebody else wrote in the meantime is not overwritten: the call
-fails with `Error::Stale`.
+`destroy` and `touch` conditional on the version the record was read with; `update` and `touch`
+move it up by one. A record somebody else wrote in the meantime is not overwritten: the call
+fails with `Error::Stale`. `delete` does not look at the version: it removes the row (Rails' `delete` leaves a
+row that has moved on in place, without an error).
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
+# #[tokio::main]
+# async fn main() -> Result<()> {
+#     use loco_orm::guide::bookstore::worlds::{create_table, memory_db};
+#     let db = &memory_db().await;
+#     create_table::<Customer>(db).await?;
+#     let c = Customer::new().set(Customer::first_name, "a").set(Customer::last_name, "b").set(Customer::email, "c").create().on(db).await?;
+#     run(db, c.id).await
+# }
 # async fn run(db: &Db, id: Id<Customer>) -> Result<()> {
 let mine = Customer::find(id).on(db).await?;
 let theirs = Customer::find(id).on(db).await?;
@@ -580,18 +597,19 @@ let theirs = Customer::find(id).on(db).await?;
 mine.change().set(Customer::first_name, "Ada").update().on(db).await?;       // version 0 -> 1
 let lost = theirs.change().set(Customer::first_name, "Grace").update().on(db).await;
 assert!(matches!(lost, Err(Error::Stale { .. })));       // they hold version 0
+assert_eq!(Customer::find(id).on(db).await?.lock_version, 1);
 # Ok(()) }
 ```
 
 Read the row again and retry, or give up; nothing is retried for you. The field has no
 setter on a changeset. `update_all` moves the version up by one, as Rails' hash form
-does, whatever the SET (`hits(Counter::hits + 1)` is a column expression). Call
+does, whatever the SET (`.set(Counter::hits, Counter::hits + 1)` is a column expression). Call
 `.keep_version()` on the changeset to leave it where it is, which is what Rails'
 string form (`update_all("hits = hits + 1")`) does (see `tests/suite_i/grp_aw_correlate/cm_update_all_expr.rs`).
 
 The lock field can be an `Option<i32>` over a nullable column with no default; a NULL
-counts as 0 and the first update leaves 1. The field holds what the row holds, so it reads
-`None` where Rails' `lock_version` answers 0 (see `tests/suite_d/grp_st_w4/w2c_locking.rs`):
+counts as 0 and the first update leaves 1. `create` writes 0, as Rails does. The field holds what
+the row holds, so a row stored with NULL reads `None` where Rails' `lock_version` answers 0 (see `tests/suite_d/grp_st_w4/w2c_locking.rs`):
 
 ```rust
 # use loco_orm::prelude::*;
@@ -617,7 +635,6 @@ it; a `Connection` is refused at compile time (see `tests/suite_d/grp_st_w4/w2c_
 
 ```rust
 # use loco_orm::prelude::*;
-# fn main() {}
 # #[model(table_name = "w2c_posts")]
 # pub struct Post { pub id: Id<Post>, pub title: String, pub updated_at: Timestamp }
 #[model(table_name = "w2c_comments")]
@@ -628,25 +645,43 @@ pub struct Comment {
     pub body: String,
 }
 
+# #[tokio::main]
+# async fn main() -> Result<()> {
+#     use loco_orm::guide::bookstore::worlds::{create_table, memory_db};
+#     let db = &memory_db().await;
+#     create_table::<Post>(db).await?;
+#     create_table::<Comment>(db).await?;
+#     let post = Post::new().set(Post::title, "t").create().on(db).await?;
+#     run(db, post).await
+# }
 # async fn run(db: &Db, post: Post) -> Result<()> {
 let comment = Comment::new().set(Comment::post_id, post.id).set(Comment::body, "hi").create().on(db).await?; // post touched
 comment.destroy().on(db).await?;                                                  // touched again
+assert!(post.reload().on(db).await?.updated_at > post.updated_at);
 # Ok(()) }
 ```
 
-There is no `no_touching` block, since it would be ambient state: write the child with a
-plain `update_all` when the parent must stay as it is.
+Rails' `Post.no_touching { .. }` is an executor: a write sent with `.on(&db.no_touching::<Post>())` leaves
+the parent as it is ([writes, section 119](writes.md#119-rows-that-cannot-be-written-values-that-tidy-themselves-tokens-and-touches-that-wait)).
 
 #### Upsert
 
 `upsert` inserts a row, or does something else when it collides with a unique key.
 Name the unique columns with `on_conflict`, then say what a conflict does:
-`update_all_columns()` (every column the row sets, except the key and `created_at`),
+`update_all_columns()` (every column the row sets, except the key, the conflict columns and `created_at`),
 `update(cols)`, `set(col, expr)` with `excluded(col)` for the proposed value, or
 `ignore()`:
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
+# #[tokio::main]
+# async fn main() -> Result<()> {
+#     use loco_orm::guide::bookstore::worlds::{create_table, memory_db};
+#     let db = &memory_db().await;
+#     create_table::<Book>(db).await?;
+#     loco_orm::raw::execute("CREATE UNIQUE INDEX by_isbn ON books (isbn)").run().on(db).await?;
+#     run(db, Id::new(1), Id::new(1)).await
+# }
 # async fn run(db: &Db, author: Id<Author>, supplier: Id<Supplier>) -> Result<()> {
 use loco_orm::excluded;
 
@@ -678,18 +713,20 @@ Book::upsert_all([new_book(), new_book()])
     .update(Book::title)
     .run().on(db)
     .await?;
-# let _ = book;
+assert!(book.is_some());
+assert_eq!(Book::count().on(db).await?, 1);
 # Ok(()) }
 ```
 
-`returning` gives `None` for a row a conflict skipped. `updated_at` moves only when a
-value the conflict writes changes (Rails does the same). The target is the columns of
+`returning` gives `None` for a row a conflict skipped. With `update_all_columns` and `update`,
+`updated_at` moves only when a value the conflict writes changes; with `set` it stays unless you
+set it (Rails does both). The target is the columns of
 the unique index; a partial index adds `.target_where(cond)`. A conflict clause that is
 not given a body (`on_conflict(..).run().on(db)`) does not compile.
 
 ### 5.4 Delete
 
-`delete` takes the record by value: Rails freezes a destroyed record, so writing to it or
+`destroy` and `delete` take the record by value: Rails freezes a destroyed record, so writing to it or
 deleting it again is a compile error here. Read `record.id` first if you need it, for
 example to check that `find` now answers not-found.
 
@@ -703,9 +740,9 @@ let removed: u64 = Review::filter(Review::state.eq(ReviewState::Hidden)).delete_
 # Ok(()) }
 ```
 
-`delete` takes `&self`, so the value is still there afterwards (and stale, as in Rails after `destroy`). Rails has
-`destroy` (callbacks) and `delete` (none); Loco has `delete` on a record (hooks run)
-and `delete_all` on a query (one statement, no hooks).
+The two differ as in Rails. `destroy` runs the callbacks, the `dependent` relations, the counter caches,
+the touches and the lock check. `delete` is one `DELETE` by key and none of these, and a row already gone is
+`Ok(())`. `delete_all` on a query is one statement without callbacks; `destroy_all` destroys the rows one by one.
 
 `update_all` takes no closure: it ends a `change()` chain, `Book::filter(..).change().set(Book::x, ..).update_all().on(db)`.
 A foreign key column is an `Id<Target>`, so `Copy::book_id.eq(..)` takes an `Id<Book>` (`Id::new(7)`),
@@ -719,10 +756,9 @@ those `n` rows ([querying, section 29](querying.md#29-updating-and-deleting-a-li
 
 ## 6. Validations
 
-Field rules are attributes; they run before any statement of `create`, `update`,
-`insert_all` and `upsert_all`:
+Field rules are attributes; they run before any row of `create`, `update`,
+`insert_all`, `upsert` and `upsert_all` is written ([section 18](#18-validations-section-by-section) has every rule):
 
-> Implemented: [section 18](#18-validations-section-by-section) has the compiled examples; this block only shows the attribute syntax.
 ```rust
 # fn main() {}
 use loco_orm::prelude::*;
@@ -756,7 +792,6 @@ pub struct Article {
 
 A failed validation is `Error::Validation`:
 
-> Implemented: [section 18](#18-validations-section-by-section) has the compiled examples; this block only shows the attribute syntax.
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # async fn run(db: &Db, customer: Customer, book: Book) -> Result<()> {
@@ -779,12 +814,12 @@ match result {
 # Ok(()) }
 ```
 
-`Error::Validation` carries a `ValidationErrors` (`loco_orm::error::ValidationErrors`; it is not in the prelude), and it is keyed by the typed column
-constant, never by a string: `errors.on(Review::rating)` yields the messages for one
+`Error::Validation` carries a `ValidationErrors` (`loco_orm::error::ValidationErrors`; it is not in the prelude), and a
+column's failures are read by the typed column constant: `errors.on(Review::rating)` yields the messages for one
 column, `errors.iter()` every `(name, message)` pair. Your own checks build one the
 same way: `errors.add(Review::rating, "must be 1 to 5")` for a column and
-`errors.add_base("review", "is closed")` for a rule that is not about one column.
-The attributes above and these four methods are all built.
+`errors.add_base("base", "is closed")` for a rule that is not about one column (Rails' `errors.add(:base, ..)`;
+another name than `"base"` files it under that name).
 
 There is no `save` / `save!` pair: one method returns `Result`, and `?` is the bang.
 `uniqueness` is a `SELECT` and therefore racy, as in Rails; keep the unique index and
@@ -801,8 +836,7 @@ ErrorKind::Required)` files a failure under a name that is not a column, such as
 relation. `errors.has_kind(Post::title, &ErrorKind::Blank)` is `errors.added?`.
 `errors.push_entry(name, kind, message)` files a failure exactly as given, and
 `errors.details_flagged()` lists every failure as `(name, kind, message, explicit)`,
-where `explicit` says the message was written by the rule or the caller, not taken from
-the kind's built-in text. `errors.record_invalid_message()` is Rails'
+where `explicit` says the message replaces the kind's built-in text. `errors.record_invalid_message()` is Rails'
 `RecordInvalid#message`: `Validation failed: ` and the full messages, joined by `, `.
 `Error::is_unique_violation()` tells a database unique-index failure from the rest, for
 the handler that must turn a lost race into a 409.
@@ -827,8 +861,8 @@ ORM: `default_message(kind, text)` is `errors.messages.<kind>`,
 `translate_in` set the text of a failure on a relation, `attribute_name(Post::title,
 "Headline")` renames a column in `full_messages`, and `inherits::<Child, Parent>()` makes
 a child model read its parent's names and messages. Read it back with
-`messages.generate_message(Post::title, &kind, value)` (the built-in text with
-`%{attribute}`, `%{count}` and `%{value}` interpolated), `messages.human_model_name::<Post>()`
+`messages.generate_message(Post::title, &kind, message, value)` (`message`, or when it is `None` the
+catalogue's text, with `%{attribute}`, `%{count}` and `%{value}` interpolated), `messages.human_model_name::<Post>()`
 and `messages.record_invalid_message(&errors)`. The traits `HumanName`
 (`Model.model_name.human`, `human_attribute_name`) and `HumanColumn`
 (`column_for_attribute(..).human_name`) give the same names without a `Messages`. The two
@@ -857,7 +891,7 @@ was built, so a second `save_ref` writes it, as Rails keeps the objects across a
 `saved.saved_change_to_attribute(Car::name)` is Rails' `saved_change_to_attribute?`, each changed
 column is an `AttributeChange` (the value it held and the value it holds), and `saved.into_record()`
 is the record as stored. `saved.parent(Client::firm)` is the parent a `belongs_to` built, kept so
-reading it sends no query. `InsertMany::returning_with(projection, db)` inserts the rows and returns
+reading it sends no query. `InsertMany::returning_with(projection)` inserts the rows and returns
 expressions over what was stored, in input order (`INSERT … RETURNING UPPER("name")`).
 
 ### Patching a record
@@ -896,8 +930,7 @@ let profile = profile
 # Ok(()) }
 ```
 
-`set_some` cannot clear a nullable column (`None` means "not sent"); the typed setter
-`.bio(None)` does.
+`set_some` cannot clear a nullable column (`None` means "not sent"); `.set(Profile::bio, None::<String>)` does.
 
 ### Generated columns
 
@@ -906,7 +939,6 @@ A column the application fills itself, but never wants to type at every call sit
 left the column unset, before validation, and a value the caller sets wins:
 
 ```rust
-# fn main() {}
 use loco_orm::prelude::*;
 
 #[model(table_name = "guide_documents")]
@@ -917,6 +949,13 @@ pub struct Document {
     pub title: String,
 }
 
+# #[tokio::main]
+# async fn main() -> Result<()> {
+#     use loco_orm::guide::bookstore::worlds::{create_table, memory_db};
+#     let db = &memory_db().await;
+#     create_table::<Document>(db).await?;
+#     run(db).await
+# }
 # async fn run(db: &Db) -> Result<()> {
 let document = Document::new().set(Document::title, "Plan").create().on(db).await?;
 assert_ne!(document.pid, Uuid::nil());
@@ -933,7 +972,8 @@ slug made from the title), and a row still without it when it is written fails w
 
 `#[validate(email)]`, `#[validate(url)]` (`http` or `https` with a host) and
 `#[validate(uuid)]` check a `String` column (`email(message = "..")` to give a message); a NULL passes
-(`format`, `inclusion`, `length` and `range` refuse it unless `allow_nil` is given). `format = f` takes a `fn(&str) -> bool` on a `String` column.
+(`inclusion`, `range` and `length` with `minimum` or `is` refuse it unless `allow_nil` is given, and `format` reads it as `""`).
+`format = f` takes a `fn(&str) -> bool` on a `String` column.
 
 Every rule takes `message = ".."`: the text changes and the error kind stays typed, so
 `kinds_on(Article::title)` still says `TooShort`. A rule written as `name = value`
@@ -962,20 +1002,20 @@ pub struct Ticket {
 
 ### The crate path
 
-`#[model]`, `#[db_enum]` and `#[sti_enum]` take `crate = path`, and `migrations!` takes
-`crate = path;` first, when the application reaches the ORM through a re-export
+`#[model]`, `#[db_enum]`, `#[sti_enum]`, `#[scopes]` and `#[cte]` take `crate = path`, `#[derive(Row)]` takes
+`#[row(crate = path)]`, and `migrations!` takes `crate = path;` first, when the application reaches the ORM through a re-export
 (`#[model(crate = loco_rs::orm)]`). An app on `loco-rs` then has no direct `loco-orm`
 dependency. `uuid`'s `v4` feature is on, so `Uuid::new_v4()` needs no dependency of
 its own.
 
 ## 7. Callbacks
 
-Rails callbacks become five functions on one trait, `Callbacks`, opted into with
+Rails callbacks become functions on one trait, `Callbacks`, opted into with
 `#[model(callbacks)]` (the older spelling `#[model(hooks)]` is a compile error that
-names the new word):
+names the new word). The trait has single-purpose functions, shown here, and `callbacks(chain)`, which
+registers any number of callbacks per point ([section 19](#19-callbacks-section-by-section)):
 
 ```rust
-# fn main() {}
 use loco_orm::prelude::*;
 
 #[model(table_name = "guide_subscribers", callbacks)]
@@ -1006,6 +1046,13 @@ impl Callbacks for Subscriber {
     }
 }
 
+# #[tokio::main]
+# async fn main() -> Result<()> {
+#     use loco_orm::guide::bookstore::worlds::{create_table, memory_db};
+#     let db = &memory_db().await;
+#     create_table::<Subscriber>(db).await?;
+#     run(db).await
+# }
 # async fn run(db: &Db) -> Result<()> {
 // On the pool the write opens a transaction of its own (Rails wraps every save), runs
 // the hooks inside it and commits; `after_commit` runs then. Inside
@@ -1018,14 +1065,16 @@ assert_eq!(subscriber.email, "ann@example.test");
 `before_create`, `before_update` and `before_destroy` are synchronous and may reject:
 the error comes back from the call unchanged, no statement is sent, and
 `Error::aborted::<Self>(op)` is the typed "halted" error (`save!` raising
-`RecordNotSaved` in Rails; its label is `aborted`). `after_write` is async, runs on the
+`RecordNotSaved` in Rails; its label is `aborted`). They run before the validation, so what they set is
+validated. `before_save_in` and `before_destroy_in` are async and get the executor of the write, to read or
+write other rows. `after_write` is async, runs on the
 same transaction after the statement, and an error from it fails the call, so the
 enclosing block rolls back. `after_commit` runs once the outermost transaction has
 committed, in the order the writes were made; `after_rollback` runs when the write was
 undone, whether the transaction rolled back (§10 lists the ways), failed to commit, or a
 savepoint around the write rolled back (a savepoint that rolls back drops the
-`after_commit` of the writes inside it). Bulk operations (`insert_all`, `update_all`, `delete_all`,
-`upsert_all`) and `touch` run no hooks.
+`after_commit` of the writes inside it). None of these functions runs for a bulk operation (`insert_all`,
+`update_all`, `delete_all`, `upsert_all`), for `delete`, or, but for the commit and rollback ones, for `touch`.
 
 ## 8. Migrations
 
@@ -1075,7 +1124,7 @@ for m in &applied {
 ```
 
 `change` describes operations; the runner derives `down` by inverting them and
-refuses (`Error::Irreversible`) before touching the database when one cannot be
+refuses to go down (`Error::Irreversible`), before touching the database, when one cannot be
 inverted. Columns are `NOT NULL` unless `.null()` is written — the opposite of
 Rails, matching `T` versus `Option<T>` in the model. Table and column names are
 strings here on purpose: a migration is a frozen record of a past schema and must
@@ -1110,8 +1159,8 @@ associations chapter has the details.
 
 ## 10. Transactions
 
-Not part of the Rails basics guide, but needed from day one because Loco never opens
-one implicitly:
+Not part of the Rails basics guide, but needed from day one. A single write that sends several statements
+opens its own transaction; to make several writes one unit, open one:
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -1130,7 +1179,7 @@ let order: Order = db.transaction(async |tx| {
 # Ok(()) }
 ```
 
-Every operation takes the executor as its last argument: the pool (`db`), a
+Every operation names its executor with `.on(..)`: the pool (`db`), a
 transaction (`tx`), a savepoint, or a replica. `Ok` commits; `Err`, a panic, or a
 cancelled request rolls back.
 
@@ -1197,9 +1246,9 @@ db.transaction(async |tx| {
 
 `release` takes the guard, so releasing the same savepoint twice does not compile.
 
-An operation that sends several statements (`dependent`, counter caches,
-`first_or_create`) only accepts an executor that is `InTransaction`, so calling it
-on the bare pool is a compile error that says to open a transaction.
+An operation that sends several statements (`dependent`, counter caches, callbacks, `touch` of a parent)
+runs in a transaction: on the pool it opens its own, and in a transaction or a savepoint it joins. A
+`Connection` is refused at compile time with a message that names the three.
 
 A terminal (`first`, `all`, `create`, `update`, `with_lock`, `save`, ..) takes no executor.
 Awaited as is, it runs on the executor in scope, in this order: `.on(&e)` on the call, else the
@@ -1210,13 +1259,13 @@ An `Error::Scope` that is dropped without anyone looking at it (`let _ = ..`, or
 There is no process-wide default database, even with a single pool open.
 A Loco app runs every request, task and worker job inside `ctx.db`'s scope, so a handler,
 and any helper it calls, needs no `.on` at all. A `tokio::spawn`ed task leaves the scope and
-fails: spawn `db.scope_with(|| async { .. })` to keep it. `.on(&db)`
+fails: spawn `db.scope_with(|| async { .. })`, or in a Loco app use `loco_rs::spawn`, to keep it. `.on(&db)`
 inside an open transaction on that same `db` joins the transaction, and so does a guard or a
 cache over it (`.on(&db.preventing_writes())`, `db.cached(..)`'s handle); `.on` with another
 `Db`, or a replica, runs outside it.
 
 A terminal's value is a `Run`, which is `IntoFuture`, not `Future`: a helper that takes one
-is bounded `impl IntoFuture<Output = T>`. The migration runner and `integrity`'s checks keep
+is bounded `impl IntoFuture<Output = T>`. The migration runner, `set_constraints` and `integrity`'s checks keep
 their executor argument: like Rails' `connection.schema_cache` and migration context, they are
 connection-scoped admin APIs.
 `Current::get()?` is the scoped executor as a value, to keep or pass on;
@@ -1229,9 +1278,16 @@ transaction block past the block: it holds the transaction, and ending it fails.
 async fn cheapest() -> Result<Option<Book>> {
     Book::query().order(Book::price).first().await
 }
+# #[tokio::main]
+# async fn main() -> Result<()> {
+#     use loco_orm::guide::bookstore::worlds::{create_table, memory_db};
+#     let db = &memory_db().await;
+#     create_table::<Book>(db).await?;
+#     run(db).await
+# }
 # async fn run(db: &Db) -> Result<()> {
 let book = db.scope(cheapest()).await?; // the same call inside db.transaction(..) reads in it
-# let _ = book;
+assert!(book.is_none());
 # Ok(()) }
 ```
 
@@ -1279,13 +1335,13 @@ db.ping().await?;
 | `db.begin()` | a `Transaction` guard ([section 10](#10-transactions)): run its statements with `.on(&tx)` |
 | `db.dialect()` | `Dialect::Sqlite` or `Dialect::Postgres` |
 | `db.now()` | the pool's clock, truncated to microseconds; what `created_at` is set from |
-| `db.pool_status()` | a `PoolStatus` (`size`, `idle`) for a health endpoint |
+| `db.pool_status()` | a `PoolStatus` (`size`, `idle`, `waiting`) for a health endpoint |
 | `db.close()` | closes the pool |
 
 Time comes from a `Clock`. The default is `SystemClock`; a test pins it with
 `ConnectOptions::new(url).clock(FixedClock(at))`. A `Timestamp` is a `chrono::DateTime<Utc>`,
 so `at` is built with chrono (`Utc::now()`, `Utc.with_ymd_and_hms(2024, 1, 1, 0, 0, 0).unwrap()`);
-there is no loco-orm constructor. `FixedClock` never advances; to move time, build a new
+there is no loco-orm constructor. `FixedClock` never advances; to move time, implement `Clock` on a type of your own, or build a new
 `ConnectOptions` with another `FixedClock`.
 
 Everything that runs statements is an `Executor`. Three marker traits say what a
@@ -1297,6 +1353,9 @@ function needs, and all four are sealed (only the ORM's own types implement them
 | `&impl Primary` | all but `Replica` | writes |
 | `&(impl InTransaction + Primary)` | `Transaction`, `Savepoint` | writes that must share a transaction |
 | `&impl Transact` | `Db`, `Transaction`, `Savepoint` | code that opens its own block |
+
+`Current`, `RoleDb`, `Routed`, and the guards and caches made from an executor (`preventing_writes()`, `query_cache()`)
+are executors too.
 
 ### Watching statements
 
@@ -1312,6 +1371,12 @@ before the first statement.
 # use loco_orm::prelude::*;
 # use loco_orm::{StatementEvent, Value};
 # use std::time::Duration;
+# #[tokio::main]
+# async fn main() -> Result<()> {
+#     use loco_orm::guide::bookstore::worlds::memory_db;
+#     let db = &memory_db().await;
+#     run(db).await
+# }
 # async fn run(db: &Db) -> Result<()> {
 db.on_statement(|event: &StatementEvent<'_>| {
     if event.is_transaction_control() {
@@ -1326,6 +1391,7 @@ db.on_statement(|event: &StatementEvent<'_>| {
     let ids: Vec<i64> = event.binds().iter().filter_map(Value::as_i64).collect();
     let _ = (ids, event.rows_returned(), event.rows_affected());
 });
+# raw::query::<(i64,)>("SELECT 1").all().on(db).await?;
 # Ok(()) }
 ```
 
@@ -1339,9 +1405,10 @@ db.on_statement(|event: &StatementEvent<'_>| {
 | `rows_affected()` | rows a write changed; `None` for a read or a failure |
 | `error()` | the `Error` it failed with |
 | `is_transaction_control()` | true for `BEGIN`, `COMMIT`, `ROLLBACK`, `SAVEPOINT` and `RELEASE` |
+| `operation()` | the `Operation`, read from the leading keyword: `Select`, `Insert`, `Update`, `Delete`, `Transaction` or `Other` |
 
 A `Value` is `Null`, `Bool`, `I16`, `I32`, `I64`, `F32`, `F64`, `Text`, `Bytes`,
-`Timestamp`, `NaiveDateTime`, `Date`, `Time`, `Uuid`, `Decimal` or `Json`;
+`Timestamp`, `NaiveDateTime`, `Date`, `Time`, `Uuid`, `Decimal`, `Numeric`, `Json` or `Array`;
 `as_i64()` and `as_str()` read the common ones. Hooks run synchronously, in the
 order they were added, on the task that ran the statement, and stay for the life of
 the pool: keep them cheap and send slow work to a channel. A dropped `Transaction`
@@ -1358,7 +1425,7 @@ Every fallible call returns `loco_orm::Result<T>`, whose error is the one enum
 | Variant | Meaning |
 |---|---|
 | `Error::NotFound { model, lookup }` (match it as `Error::NotFound { .. }`, or `error.is_not_found()`) | `find`, `sole`, `required` found no row |
-| `Error::Validation(ValidationErrors)` | a rule failed before any statement was sent ([section 6](#6-validations)) |
+| `Error::Validation(ValidationErrors)` | a rule failed; nothing was written ([section 6](#6-validations)) |
 | `Error::UniqueViolation(Violation)` and `ForeignKeyViolation`, `NotNullViolation`, `CheckViolation`, `ExclusionViolation` | the database refused the write |
 | `Error::UnfilteredWrite { operation }` | `update_all` / `delete_all` without a filter or `.all_rows()` |
 | `Error::Deadlock`, `SerializationFailure`, `LockTimeout` | lost a race; `error.is_retryable()` is true |
@@ -1379,7 +1446,7 @@ connection; compare it with `db.pool_id(role)`.
 ## 13. What the prelude brings in
 
 `use loco_orm::prelude::*` imports the types named in this guide (`Db`, `Id`,
-`Timestamp`, `Error`, `Result`, …), the two attribute macros, and the traits behind
+`Timestamp`, `Error`, `Result`, …), the attribute macros (`model`, `db_enum`, `scopes`, ..), and the traits behind
 the method syntax. You call their methods and seldom write their names:
 
 | Trait | Gives |
@@ -1387,20 +1454,20 @@ the method syntax. You call their methods and seldom write their names:
 | `Model`, `Keyed`, `Writable`, `Record` | `Book::query()`, `Book::find(..)`, `Book::new()`, `book.change()`; `Keyed` is "has a primary key" |
 | `Column`, `Compare`, `Text` | `Book::title.eq(..)`, `.like(..)`, `.asc()` on columns and expressions |
 | `RelationOps` | `Author::books.any(..)`, `.missing()`, `.exists()` on relation constants |
-| `Required` | `.required()` on a `Result<Option<_>>` |
+| `Required` | `.required()` on an `Option<_>` or a `Result<Option<_>>` |
 | `Transact`, `Executor`, `Primary`, `InTransaction` | the executor bounds of [section 11](#11-connecting) |
 
-Everything in the prelude is also at the crate root, where the remaining names live:
-`ConnectOptions`, `Clock`, `OneRow`, `ManyRows`, `Sort`, `Page`, `Select`,
-`Grouped`, `Include`, and `loco_orm::raw`. Names starting with `__`, and items the
+Most of the prelude is also at the crate root (the validator traits are in `loco_orm::validate`, the enum
+traits in `loco_orm::types`), where the remaining names live:
+`ConnectOptions`, `Clock`, `OneRow`, `ManyRows`, `Sort`, `Select`,
+`Grouped`, `Include`. Names starting with `__`, and items the
 API documentation does not list, are the macro's own plumbing and may change.
 
 ## 14. Several databases and replicas
 
 Rails reaches a second database with `connects_to`, `connected_to(role:, shard:)` and a
-middleware that flips roles per request. Loco has no ambient connection to flip: every
-call takes the executor it runs on as its last argument, so "which database" is an
-argument you can read at the call site. Two databases are two `Db` values:
+middleware that flips roles per request. Here a database is a `Db` value, and a call names it with
+`.on(&db)`, or runs on the one in scope ([section 10](#10-transactions)). Two databases are two `Db` values:
 
 ```rust
 # fn main() {}
@@ -1445,22 +1512,25 @@ The Rails sections of the multiple-databases guide, in this order:
   `migrations!` list per database; each database records its own versions in its own
   `schema_migrations` table, so they never see each other's.
 - **Horizontal sharding.** A shard is a `Db`; choose one the way you choose any value:
-  `shards[tenant.shard].transaction(..)`. There is no `shard:` keyword and no automatic
-  shard switching on the request, so nothing can run on the wrong shard by omission.
+  `shards[tenant.shard].transaction(..)`. Or register them: a `Registry` holds a `Db` per base and `ShardKey`, a
+  `Scope` says which role and shard are in force (`connected_to(role:, shard:)`), and `ShardSelector` is Rails'
+  middleware of that name as a value ([connections-and-schema, section 308](connections-and-schema.md#308-roles-and-shards)).
 - **Connection switching, granular or automatic (roles).** The read/write split is two
   pools in one `Db`: `ConnectOptions::replica_url(..)`, and `db.replica()` is an executor
   that reads from it and does not compile for a typed write ([section 11](#11-connecting)). You choose
-  per call whether a read may be stale: `Book::count(&db.replica())` against
-  `Book::count().on(&db)`. Rails' "wait for the replica after a write" delay and its
-  per-request role middleware are an application policy here, not a hidden default.
+  per call whether a read may be stale: `Book::count().on(&db.replica())` against
+  `Book::count().on(&db)`. Rails' `DatabaseSelector`, which reads from the primary for a delay after a write, is
+  `loco_orm::DatabaseSelector`, and in a Loco app `loco_rs::db::SelectDatabase` applies it to each request
+  ([connections-and-schema, section 532](connections-and-schema.md#532-roles-routedtransaction-and-databaseselector)).
 - **Joins across databases and associations.** A relation lives inside one database:
   `book.related(Book::author).sole().on(&db)` is one statement on `db`. For rows in two
   databases, load one side and pass its keys to the other
-  (`Review::filter(Review::book_id.in_list(ids)).all(&analytics)`); there is nothing
-  like `disable_joins` to turn on, because there is no implicit second query to disable.
+  (`Review::filter(Review::book_id.in_list(ids)).all().on(&analytics)`). `disable_joins` on a `through` relation
+  reads it with one statement per link and no `JOIN`
+  ([associations-loading, section 127](associations-loading.md#127-disable_joins-a-through-read-one-statement-per-link)).
 - **Schema caching.** Models carry their columns at compile time, and `db.schema()` reads the
   live catalog each time you ask. What else is read from the catalog is kept per pool; a dump of it
-  is used only for the schema version it was taken from ([section 526](connections-and-schema.md#526-the-column-cache-columnshash-resetcolumninformation-dump)).
+  is used only for the schema version it was taken from ([section 526](connections-and-schema.md#526-the-column-cache-columns_hash-reset_column_information-dump)).
 - **Caveats, load balancing replicas.** `replica_url` names one replica pool. To spread
   reads over several, keep a `Vec<Db>` and pick one per request; a single `Db` does not
   balance, and does not retry a read on the primary when the replica fails.
@@ -1480,7 +1550,6 @@ them in (a Ruby Hash does too), so a `Value` read back from SQLite text prints a
 Postgres `jsonb` keeps no key order of its own, here as in Rails.
 
 ```rust
-# fn main() {}
 use loco_orm::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -1498,6 +1567,13 @@ pub struct Account {
     pub preferences: Json<Preferences>,
 }
 
+# #[tokio::main]
+# async fn main() -> Result<()> {
+#     use loco_orm::guide::bookstore::worlds::{create_table, memory_db};
+#     let db = &memory_db().await;
+#     create_table::<Account>(db).await?;
+#     run(db).await
+# }
 # async fn run(db: &Db) -> Result<()> {
 let prefs = Preferences { theme: "dark".into(), tags: vec!["a".into()], limit: None };
 let account = Account::new().set(Account::name, "ann").set(Account::preferences, Json(prefs.clone())).create().on(db).await?;
@@ -1523,11 +1599,10 @@ including a document with Unicode, a nested value and a `None` inside it.
 
 A model keyed by a `uuid` column says so with a `Uuid` field marked `#[primary_key]`. Rails
 lets PostgreSQL fill it (`id: :uuid`, `gen_random_uuid()`); the same works here with
-`#[column(default)]`, and anywhere else the application supplies the key. A key is never
-`#[column(generate = ..)]`: say `.id(Uuid::new_v4())` at the call.
+`#[column(default)]`, and anywhere else the application supplies the key: at the call with
+`.set(Owner::id, Uuid::new_v4())`, or for every row with `#[column(generate = Uuid::new_v4)]` on the key.
 
 ```rust
-# fn main() {}
 use loco_orm::prelude::*;
 
 #[model(table_name = "guide_owners")]
@@ -1547,6 +1622,14 @@ pub struct Pet {
     pub name: String,
 }
 
+# #[tokio::main]
+# async fn main() -> Result<()> {
+#     use loco_orm::guide::bookstore::worlds::{create_table, memory_db};
+#     let db = &memory_db().await;
+#     create_table::<Owner>(db).await?;
+#     create_table::<Pet>(db).await?;
+#     run(db).await
+# }
 # async fn run(db: &Db) -> Result<()> {
 let ann = Owner::new().set(Owner::id, Uuid::new_v4()).set(Owner::name, "ann").create().on(db).await?;
 let rex = Pet::new().set(Pet::id, Uuid::new_v4()).set(Pet::owner_id, ann.id).set(Pet::name, "rex").create().on(db).await?;
@@ -1572,6 +1655,13 @@ page, and a count of the same query without limit and offset).
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
+# #[tokio::main]
+# async fn main() -> Result<()> {
+#     use loco_orm::guide::bookstore::worlds::{create_table, memory_db};
+#     let db = &memory_db().await;
+#     create_table::<Book>(db).await?;
+#     run(db).await
+# }
 # async fn run(db: &Db) -> Result<()> {
 let page = Book::query()
     .order(Book::title)
@@ -1588,6 +1678,7 @@ let recent = Book::filter(Book::year_published.ge(2000))
     .paginate(1, 10).on(db)
     .await?;
 let everything = Book::paginate(1, 50).on(db).await?;
+assert_eq!((page.page, page.total_items, page.items.len()), (2, 0, 0));    // past the end
 # let _ = (recent, everything);
 # Ok(()) }
 ```
@@ -1600,7 +1691,7 @@ databases.
 
 ## 18. Validations, section by section
 
-[section 6](#6-validations) shows the attributes. This section follows the Rails validations guide and says,
+[Section 6](#6-validations) shows the attributes. This section follows the Rails validations guide and says,
 for each of its sections, what the Loco spelling is. The rules below are one model:
 
 ```rust
@@ -1660,9 +1751,10 @@ indexes, foreign keys, checks: [migrations, section 3.6](migrations.md#36-indexe
 before a statement is sent. They are checked in Rust, per column, with a typed error
 kind, not parsed out of a database error.
 
-*Triggers.* `create`, `update`, `insert_all`, `upsert` and `upsert_all` validate, before
-any statement; an update checks the columns it sets. `update_all`, `delete_all`, `touch`
-and the counter calls do not (they have no row values to check).
+*Triggers.* `create`, `update`, `insert_all`, `upsert` and `upsert_all` validate before
+they write; only `uniqueness` and the size rules of a relation read the database for it. An update of a record
+checks the whole record as the write leaves it, stored values included, as Rails' `save` does. `update_all`,
+`delete_all`, `touch` and the counter calls do not validate.
 
 *Skipping.* `.skip_validation()` on a create shape or an update is `save(validate: false)`:
 `Event::new()…skip_validation().create().on(db)`.
@@ -1679,11 +1771,17 @@ column (a list: `is_empty()`, `len()`, `first()`, `contains("..")`, `to_vec()`, 
 `errors.iter()` every `(column, message)`, `errors.is_empty()`.
 
 ```rust
-# fn main() {}
 # use loco_orm::prelude::*;
 # use loco_orm::error::ErrorKind;
 # #[model(table_name = "guide_checked")]
 # pub struct Checked { pub id: Id<Checked>, #[validate(length(minimum = 3))] pub title: String }
+# #[tokio::main]
+# async fn main() -> Result<()> {
+#     use loco_orm::guide::bookstore::worlds::{create_table, memory_db};
+#     let db = &memory_db().await;
+#     create_table::<Checked>(db).await?;
+#     run(db).await
+# }
 # async fn run(db: &Db) -> Result<()> {
 let errors = Checked::new().set(Checked::title, "ab").validate().unwrap_err();
 assert_eq!(errors.kinds_on(Checked::title).collect::<Vec<_>>(), [&ErrorKind::TooShort { count: 3 }]);
@@ -1691,7 +1789,7 @@ assert_eq!(errors.full_messages(), ["Title is too short (minimum is 3 characters
 
 match Checked::new().set(Checked::title, "ab").create().on(db).await {
     Err(Error::Validation(errors)) => assert!(!errors.is_empty()),
-    other => { other?; }
+    other => panic!("not refused: {other:?}"),
 }
 # Ok(()) }
 ```
@@ -1702,7 +1800,7 @@ match Checked::new().set(Checked::title, "ab").create().on(db).await {
 |---|---|---|
 | `presence` | `#[validate(presence)]` | not NULL, and not blank for a `String` |
 | `absence` | `#[validate(absence)]` | the opposite |
-| `length` | `length(minimum = .., maximum = .., is = .., within = a..=b)` | counts characters, not bytes; NULL fails `minimum` and `is` |
+| `length` | `length(minimum = .., maximum = .., is = .., within = a..=b)` | counts characters, not bytes; NULL fails `minimum` and `is`, and passes `maximum` alone |
 | `numericality` | `numericality`, `numericality(only_integer, greater_than = 0)` | a number column or a text; a NULL is `NotANumber` |
 | `comparison` | `comparison(greater_than = ..)`: a constant, or a function of the record for another column | `range(min = .., max = ..)` checks both ends with one rule |
 | `inclusion` / `exclusion` | `inclusion = [..]` / `exclusion = [..]`, `inclusion([..], message = "..")`, a range, or `list_by = f` for `in: ->(record) { .. }` | the list is typed like the column; `#[db_enum]` columns need neither; NULL is in no list, so it fails `inclusion` and passes `exclusion` |
@@ -1752,8 +1850,8 @@ pub struct Signup {
 ### 18.3 Options
 
 - `:allow_nil` / `:allow_blank`. `allow_nil` beside the rules, or in one rule's list, skips
-  a NULL; `allow_blank` skips a blank value too. Without them `length`, `range`, `comparison`,
-  `numericality`, `inclusion` and `format` refuse a NULL as Rails does, so a nullable column (`Option<T>`) that may
+  a NULL; `allow_blank` skips a blank value too. Without them `length` (its `minimum` and `is`), `range`, `comparison`,
+  `numericality` and `inclusion` refuse a NULL as Rails does, and `format` reads it as `""`, so a nullable column (`Option<T>`) that may
   stay empty says `allow_nil`.
 - `:message`. `message = ".."` on any rule; the text changes, the kind stays typed
   (`errors.kinds_on(Event::slug)` still says `Taken`). Rails' default texts are the defaults.
@@ -1823,9 +1921,8 @@ pub struct Poll {
 }
 ```
 
-*Listing validators* (`Model.validators`) is
-not built: the declared rules are the attributes on the struct, and the ORM keeps no runtime
-list of them to ask.
+*Listing validators* (`Model.validators`) is `Poll::validators()`, a slice of `RuleInfo`: the `column`, the
+`rule` and its `option("minimum")` as written. `Poll::validators_on(Poll::slug)` is `validators_on(:slug)`.
 
 ### 18.7 Working with errors
 
@@ -1835,13 +1932,13 @@ The Rails calls and their typed counterparts:
 |---|---|
 | `errors` | `Error::Validation(errors)` / `ValidationErrors` |
 | `errors[:title]` | `errors.on(Event::title)` |
-| `errors.where(:title)` and the error object (`type`, `options`) | `errors.kinds_on(Event::title)`; `ErrorKind::code()` is the stable name (`"too_short"`) for an API body |
+| `errors.where(:title)` and the error object (`type`, `options`) | `errors.matching(&ErrorFilter::on(Event::title))`, a list of `ValidationError` (`kind()`, `options()`, `message()`); `errors.kinds_on(Event::title)` for the kinds alone; `ErrorKind::code()` is the stable name (`"too_short"`) for an API body |
 | `errors.add(:title, "..")` | `errors.add(Event::title, "..")` |
-| `errors[:base]` | `errors.base()`; `errors.add_base("event", "is closed")` adds one |
-| `errors.size` / `errors.empty?` | `errors.is_empty()`, `errors.iter().count()` |
-| `errors.clear` | not needed: an error value is built by the write and not reused |
+| `errors[:base]` | `errors.base()`; `errors.add_base("base", "is closed")` adds one |
+| `errors.size` / `errors.empty?` | `errors.len()`, `errors.is_empty()` |
+| `errors.clear` | `errors.clear()`, for an error value of your own; a write builds a new one |
 
-A key is never a string: `errors.on("title")` does not compile.
+A column is never named by a string: `errors.on("title")` does not compile.
 
 ### 18.8 Showing errors to a user
 
@@ -1852,7 +1949,7 @@ name, the message is the text).
 
 ## 19. Callbacks, section by section
 
-[section 7](#7-callbacks) introduces the five single-purpose functions and [callbacks-and-validations, section 62](callbacks-and-validations.md#62-callback-chains) the chain. This
+[Section 7](#7-callbacks) introduces the single-purpose functions and [callbacks-and-validations, section 62](callbacks-and-validations.md#62-callback-chains) the chain. This
 section follows the Rails callbacks guide. One model carries the examples:
 
 ```rust
@@ -1895,11 +1992,12 @@ impl Callbacks for PlacedOrder {
 
 A model opts in with `#[model(callbacks)]` and `impl Callbacks`; a missing `impl` is a
 compile error, so a callback cannot be defined and never reached. They run on every
-`create`, `update`, `delete` and `Graph::save`. `callbacks(chain)` registers any number
+`create`, `update`, `destroy` and `Graph::save`. `callbacks(chain)` registers any number
 of callbacks per point, in Rails' order: `before_validation`, the rules and `validate`,
-`after_validation`, `before_save`, `around_save`, `before_create` / `before_update`, the
-statement, `after_create` / `after_update`, `after_save`, and when the outermost
-transaction commits, `after_commit`.
+`after_validation`, `before_save`, `around_save`, `before_create` / `before_update`,
+`around_create` / `around_update`, the statement, `after_create` / `after_update`, `after_save`, and when the
+outermost transaction commits, `after_commit`. The single-purpose `before_create` and `before_update` run ahead of
+the whole chain, `after_write` after `after_save`, and the trait's `after_commit` after the chain's.
 
 The chain has a few more spellings of the same points, each a Rails option:
 
@@ -1949,15 +2047,13 @@ impl Callbacks for Timed {
 
 ### 19.3 Skipping, suppressing, halting
 
-- *Skipping.* The bulk calls `insert_all`, `update_all`, `delete_all` and `upsert_all` run no
-  callback and no validation of an update, as in Rails; `touch` runs only `after_touch`
-  and the commit callbacks. `chain.skip_callback(..)` leaves out a callback a subtype
-  [inherits](callbacks-and-validations.md), when the chain is built; nothing unregisters one at run
-  time, so a call that must not run callbacks calls the bulk method.
-- *Suppressing saving.* Rails' `ActiveRecord::Base.suppress` stops a nested `save` that a
-  callback triggers. A callback here gets a `Draft`, not a record that can save itself, so
-  a callback cannot start a write unless it calls one on an executor it was given; there is
-  nothing to suppress.
+- *Skipping.* `delete`, `update_columns`, `update_all` and `delete_all` run no callback and no validation, as in
+  Rails; `insert_all` and `upsert_all` run the rules, the chain's `validate` and `after_initialize`, and nothing else;
+  `touch` runs only `after_touch` and the commit callbacks. `chain.skip_callback(..)` leaves out a callback a subtype
+  [inherits](callbacks-and-validations.md), when the chain is built. At run time `db.set_callback` adds a named
+  commit or rollback callback and `db.skip_callback` turns that one off.
+- *Suppressing saving.* Rails' `Model.suppress { .. }` is an executor: a `create` or `update` of the model sent with
+  `.on(&db.suppress::<Notification>())` writes nothing and answers `Error::Suppressed`.
 - *Halting execution.* A `before_*` or `around_*` callback returns `Err`;
   `Error::aborted::<Self>(op)` is the typed `throw :abort`, and `create` returns that error
   with no statement sent. An error from an `after_*` callback fails the call, so the
@@ -1992,11 +2088,10 @@ impl Callbacks for Conditional {
 
 ### 19.5 Association callbacks, cascading
 
-`before_add`, `after_add`, `before_remove` and `after_remove` on an association are not
-built ([associations, section 8.1](associations.md#81-options) lists the workaround: the logic goes in the function that does
-the write, inside one `db.transaction(..)`). *Cascading* is built: a relation declared
-`dependent = delete` deletes each child through its own `delete`, so each child's callbacks
-run and a child that halts takes the parent's delete back out; `dependent = delete_all`
+`before_add`, `after_add`, `before_remove` and `after_remove` are options of a `has_many` or a many-to-many
+relation, each naming a function ([associations, section 8.1](associations.md#81-options)). *Cascading*: a relation declared
+`dependent = delete` (Rails' `:destroy`) destroys each child, so each child's callbacks
+run and a child that halts takes the parent's `destroy` back out; `dependent = delete_all`
 is one statement and runs none ([associations, section 8.2](associations.md#82-counter-caches-touch-dependent--and-transactions)).
 
 ### 19.6 Transaction callbacks
@@ -2013,15 +2108,15 @@ is one statement and runs none ([associations, section 8.2](associations.md#82-c
   `Db::set_run_after_transaction_callbacks_in_order_defined(false)` give ActiveRecord's own reverse order;
   `chain.commit_in_definition_order()` / `chain.commit_in_reverse_order()` decide for one model.
 - *One row, several instances.* A row saved from separate instances in one transaction runs its commit
-  callbacks once, for the last instance (Rails' default). `ConnectOptions::run_commit_callbacks_on_first_saved_instances_in_transaction(true)` /
-  `Db::set_run_commit_callbacks_on_first_saved_instances_in_transaction(true)` (Rails' deprecated
-  `ActiveRecord.run_commit_callbacks_on_first_saved_instances_in_transaction`) run them for the first
+  callbacks once, for the last instance (what a new Rails app sets). `ConnectOptions::run_commit_callbacks_on_first_saved_instances_in_transaction(true)` /
+  `Db::set_run_commit_callbacks_on_first_saved_instances_in_transaction(true)` (Rails'
+  `ActiveRecord::Base.run_commit_callbacks_on_first_saved_instances_in_transaction`) run them for the first
   instance, with the operation that instance had.
 - *Per transaction.* `tx.after_commit(|| ..)` and `tx.after_rollback(|| ..)` queue a closure
   on one transaction; inside a savepoint they are dropped (or run as rollbacks) with it.
-- *`after_all_transactions_commit`.* `db.after_commit(|| ..)` runs the closure at
-  once when no transaction is open, and `tx.after_commit` inside one: the same "run it
-  when it is safe" contract.
+- *`after_all_transactions_commit`.* `Current::get()?.after_commit(|| ..)` runs the closure when the transaction in
+  scope has committed, and at once when none is open. `loco_orm::after_all_commit(&[&tx1, &tx2], ..)` waits for several
+  transactions you name. `db.after_commit(|| ..)` always runs the closure at once, also inside a block of `db`.
 - A callback that may fail registers with `try_after_commit` / `try_before_commit`; a
   `before_commit` error rolls the transaction back and is the write's error. An
   `after_commit` error is returned too, but the data is already committed; as in Rails,
@@ -2029,6 +2124,12 @@ is one statement and runs none ([associations, section 8.2](associations.md#82-c
 
 ```rust
 # use loco_orm::prelude::*;
+# #[tokio::main]
+# async fn main() -> Result<()> {
+#     use loco_orm::guide::bookstore::worlds::memory_db;
+#     let db = &memory_db().await;
+#     run(db).await
+# }
 # async fn run(db: &Db) -> Result<()> {
 db.transaction(async |tx| {
     tx.after_commit(|| println!("committed"));      // not run if the block fails
@@ -2117,9 +2218,9 @@ database error that may be retried: `as_db_error` answers that error, if any. Th
 
 **Events.** A transaction event carries a `TransactionKind` (a real transaction or a savepoint) and, when it ends, a
 `TransactionOutcome`. A `TransactionHandle` is a cheap, cloneable view of one transaction's state that outlives it. A read
-answered from the cache reports a `CacheHit`, whose `in_transaction` is Rails' `payload[:transaction]`. Statements reach the
-explain subscriber as an `ExplainPayload` whose `Operation` (`Load`, `Create`, `Update`, `Destroy`) is read from the leading
-keyword; `ExplainRegistry::is_collecting` says whether statements are being collected, and `pretty_plan` writes a PostgreSQL
+answered from the cache reports a `CacheHit`, whose `in_transaction` says whether a transaction was open. Statements reach the
+explain subscriber as an `ExplainPayload` (`name`, `sql`, `binds`, `failed`); a `StatementEvent` has the `Operation`
+([section 11](#watching-statements)). `ExplainRegistry::is_collecting` says whether statements are being collected, and `pretty_plan` writes a PostgreSQL
 plan as Rails' `ExplainPrettyPrinter` does. A result set turned into records reports an `InstantiationEvent` (the model and
 the row count). `NoTouch` is `Model.no_touching { .. }` as a value: `touch`, `touch_later` and the touches a
 `belongs_to(.., touch)` makes leave the named tables alone while a write goes through.
@@ -2158,9 +2259,9 @@ and `cache_key_with_version`); `CacheFormat` is how the timestamp is written (`c
 becomes one `-`, none leading or trailing) and `truncate_words` (`truncate(length, separator: /-/, omission: "")`).
 `RailsTime` is a time a helper can write, a `NaiveDateTime` (taken as UTC) or a `DateTime<Utc>`; `to_utc` reads it as UTC.
 
-**Tokens and ids.** `GeneratesTokens` carries `generate_token_for`, `find_by_token_for` and `find_by_token_for!`; each
-definition is a `TokenFor` declared with `token_for!`. `SignedId` carries `signed_id`, `find_signed` and `find_signed!` for
-every keyed model whose key travels as JSON, and `find_signed_or_fail_with` is `find_signed!(token, purpose: .., on_rotation:
+**Tokens and ids.** `GeneratesTokens` carries `generate_token_for`, `find_by_token_for` and `find_by_token_for_or_fail`
+(Rails' `!`); each definition is a `TokenFor` declared with `token_for!`. `SignedId` carries `signed_id`, `find_signed` and
+`find_signed_or_fail` for every keyed model whose key travels as JSON, and `find_signed_or_fail_with` is `find_signed!(token, purpose: .., on_rotation:
 ..)`. A `String` column declared `#[column(secure_token)]` is a `SecureToken`: `Record::regenerate` accepts it.
 
 **Passwords.** A `String` digest column declared `#[column(secure_password)]` is a `SecurePassword` (`has_secure_password`).
@@ -2171,7 +2272,7 @@ Its `Algorithm` is bcrypt, or Argon2id with `secure_password(algorithm = argon2i
 **Guards and model helpers.** `ExecutorGuards` are the guard constructors of an executor (`Model.no_touching { .. }`,
 `Model.suppress { .. }` as values): `no_touching_all` touches no table through the guard, and `no_touching_for` is
 `Model.no_touching?`, whether a guard covers `M`. `SoftDelete` is a model with `#[soft_delete] deleted_at: Option<Timestamp>`:
-`delete` and `delete_all` set the marker and every query filters it out. `StiWithin` says a single-table-inheritance
+`destroy`, `delete` and `delete_all` set the marker and every query filters it out. `StiWithin` says a single-table-inheritance
 model's query may be read as a query of `N`, an ancestor up to the base declared by `sti(.., within = [Base])`.
 `Model::validators_on` lists the rules declared on one column; `Record::valid_in` is `valid?(:name)` in a named context;
 `Record::reload_unscoped` reads the row again without any default scope (`reload(unscoped: true)`);
@@ -2254,7 +2355,7 @@ chain already in hand, so it skips the stages up to it.
   ```
 - `Locales::current_messages()` is the catalogue of the locale in force, and
   `locale::scoped_locale()` is the tag `with_locale` set around the code that asks, or `None`
-  outside any (querying.md, "Locale switching").
+  outside any ([connections-and-schema, section 490](connections-and-schema.md#490-locale-switching-for-validation-and-error-messages)).
 
   ```rust
   # use loco_orm::locale::{scoped_locale, with_locale_sync, Locales};
@@ -2268,9 +2369,11 @@ chain already in hand, so it skips the stages up to it.
   ```
 - `set_constraints(&tx, ConstraintMode::Deferred, names)` defers or tightens `DEFERRABLE`
   constraints to the end of the transaction (`set_constraints_sql` renders the text).
-- `integrity::disable_referential_integrity(f)` runs `f` with foreign keys unenforced;
-  `integrity::check_all_foreign_keys_valid()` fails with `Error::ForeignKeyViolation` if any row
-  breaks one.
+- `integrity::disable_referential_integrity(&db, f)` runs `f` with foreign keys unenforced. On SQLite the switch
+  belongs to one connection: with a pool of several use `disable_referential_integrity_pinned`, which hands `f` its
+  connection. On PostgreSQL it needs a superuser; without one `f` runs with the keys enforced, after a warning.
+  `integrity::check_all_foreign_keys_valid(&db)` fails if any row breaks one, with `Error::ForeignKeyViolation` on
+  PostgreSQL and `Error::Database` on SQLite.
   ```rust
   # use loco_orm::constraints::{set_constraints, ConstraintMode};
   # use loco_orm::{integrity, raw, Db, Error, Result};
@@ -2300,8 +2403,8 @@ chain already in hand, so it skips the stages up to it.
 Each block below is compiled by `cargo test --doc --features guide`. They are the details a
 first program most often trips on; each states what the compiler would otherwise say.
 
-**Finders answer `Option`, `find` answers `Result`.** `find_by` and `from_int` return an
-**`Graph` and `NestedMany` are in the prelude.** Nested creation (`Graph::create(..)`, `.nested(Owner::children, NestedMany(..))`) needs no extra `use` beyond `loco_orm::prelude::*`; see querying (nested attributes) and associations for compiled examples.
+**`Graph` and `NestedMany` are in the prelude.** Nested creation (`Graph::create(..)`, `.nested(Owner::children, NestedMany(..))`) needs no extra `use` beyond `loco_orm::prelude::*`; see [writes, section 60](writes.md#60-nested-attributes-saving-what-a-form-sends) and
+[section 51](writes.md#51-autosave-saving-a-record-with-what-it-owns).
 
 **Finders answer `Option`, `find` answers `Result`.** `find_by` and `from_db` return an
 `Option` (no row is not an error); `find` returns `Err(Error::NotFound { .. })`.
@@ -2310,6 +2413,13 @@ the awaited value (`find_by(..).await?.required()?`).
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
+# #[tokio::main]
+# async fn main() -> Result<()> {
+#     use loco_orm::guide::bookstore::worlds::{create_table, memory_db};
+#     let db = &memory_db().await;
+#     create_table::<Book>(db).await?;
+#     run(db).await
+# }
 # async fn run(db: &Db) -> Result<()> {
 let maybe: Option<Book> = Book::find_by(Book::isbn.eq("978-0")).on(db).await?;
 let title = maybe.map(|b| b.title).unwrap_or_default();     // not `maybe.title`
@@ -2326,12 +2436,19 @@ build one with `Error::not_found("Model")`.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
+# #[tokio::main]
+# async fn main() -> Result<()> {
+#     use loco_orm::guide::bookstore::worlds::{create_table, memory_db};
+#     let db = &memory_db().await;
+#     create_table::<Book>(db).await?;
+#     run(db, Id::new(1)).await
+# }
 # async fn run(db: &Db, id: Id<Book>) -> Result<()> {
 let missing = Book::find(id).on(db).await;
-assert!(matches!(missing, Err(Error::NotFound { .. })) || missing.is_ok());
-if let Err(e) = Book::find(id).on(db).await { let _ = e.is_not_found(); }
+assert!(matches!(missing, Err(Error::NotFound { .. })));
+assert!(missing.is_err_and(|e| e.is_not_found()));
 let make: Error = Error::not_found("Book");
-# let _ = make;
+assert!(make.is_not_found());
 # Ok(()) }
 ```
 
@@ -2350,9 +2467,9 @@ if let Error::Validation(errors) = err {
 # }
 ```
 
-**`change` borrows the record; `delete` consumes it.** After `change` the fields stay readable,
+**`change` borrows the record; `destroy` and `delete` consume it.** After `change` the fields stay readable,
 and `account.change().set(Account::balance, account.balance - amount)` is one expression. A deleted record
-is gone (Rails freezes it), so keep what you need from it before `delete`.
+is gone (Rails freezes it), so keep what you need from it before `destroy`.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -2387,13 +2504,20 @@ assert!(OrderStatus::Shipped == OrderStatus::Shipped && format!("{:?}", OrderSta
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::sql::*;
+# #[tokio::main]
+# async fn main() -> Result<()> {
+#     use loco_orm::guide::bookstore::worlds::{create_table, memory_db};
+#     let db = &memory_db().await;
+#     create_table::<Book>(db).await?;
+#     run(db).await
+# }
 # async fn run(db: &Db) -> Result<()> {
 let busy: Vec<(Id<Author>, Option<Decimal>)> = Book::query()
     .group(Book::author_id)
     .having(sum(Book::price).gt(Decimal::new(50, 0)))
     .select((Book::author_id, sum(Book::price)))
     .all().on(db).await?;
-# let _ = busy;
+assert!(busy.is_empty());
 # Ok(()) }
 ```
 
@@ -2408,9 +2532,17 @@ a `Transaction` and a `Savepoint` all satisfy.
 async fn seed(db: &impl Primary, title: &str) -> Result<Author> {
     Author::new().set(Author::first_name, title).set(Author::last_name, "x").create().on(db).await
 }
+# #[tokio::main]
+# async fn main() -> Result<()> {
+#     use loco_orm::guide::bookstore::worlds::{create_table, memory_db};
+#     let db = &memory_db().await;
+#     create_table::<Author>(db).await?;
+#     run(db).await
+# }
 # async fn run(db: &Db) -> Result<()> {
 seed(db, "a").await?;
 db.transaction(async |tx| { seed(tx, "b").await?; Ok(()) }).await?;
+assert_eq!(Author::count().on(db).await?, 2);
 # Ok(()) }
 ```
 
@@ -2429,8 +2561,8 @@ fn normalise(new: &mut Draft<'_, Author>) -> Result<()> {
 
 **Time.** A `Timestamp` is `chrono::DateTime<Utc>`; `chrono::Utc::now()` makes one, and
 `ConnectOptions::new(url).clock(FixedClock(at))` pins the clock (it never advances). A stored
-timestamp is rounded to the database's precision, so compare a value you read back with
+timestamp keeps microseconds, the rest is cut off, so compare a value you read back with
 another read, not with the `at` you built.
 
 **Soft delete** (`#[soft_delete]` on an `Option<Timestamp>` field) is implemented: [writes, section 115](writes.md#115-soft-delete) of the
-querying guide (`delete` marks, `with_deleted()`, `only_deleted()`, `restore`, `force_destroy`).
+writes page (`destroy` and `delete` mark, `with_deleted()`, `only_deleted()`, `restore`, `force_destroy`).

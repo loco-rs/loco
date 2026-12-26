@@ -8,11 +8,11 @@ Section numbers run across the topic pages; [the index](index.md#numbered-sectio
 
 - [14. Eager loading](#14-eager-loading)
 - [40. Through, nested joins, grouping over a join](#40-through-nested-joins-grouping-over-a-join)
-- [42. A has_one through a polymorphic join](#42-a-hasone-through-a-polymorphic-join)
+- [42. A has_one through a polymorphic join](#42-a-has_one-through-a-polymorphic-join)
 - [43. Association scopes, many-to-many, dependent through, nested through](#43-association-scopes-many-to-many-dependent-through-nested-through)
 - [44. Dependents and counter caches across a relation](#44-dependents-and-counter-caches-across-a-relation)
-- [46. Preloading through a has_one, and a missing owner](#46-preloading-through-a-hasone-and-a-missing-owner)
-- [48. Reading the other side without a query: inverse_of](#48-reading-the-other-side-without-a-query-inverseof)
+- [46. Preloading through a has_one, and a missing owner](#46-preloading-through-a-has_one-and-a-missing-owner)
+- [48. Reading the other side without a query: inverse_of](#48-reading-the-other-side-without-a-query-inverse_of)
 - [49. Association writers](#49-association-writers)
 - [52. Collection operations: reading, batching, a loaded collection](#52-collection-operations-reading-batching-a-loaded-collection)
 - [57. Association scopes: limits, joins and the owner](#57-association-scopes-limits-joins-and-the-owner)
@@ -21,14 +21,14 @@ Section numbers run across the topic pages; [the index](index.md#numbered-sectio
 - [63. Collection writes and many-to-many](#63-collection-writes-and-many-to-many)
 - [66. Deprecated associations, scoping blocks and events](#66-deprecated-associations-scoping-blocks-and-events)
 - [70. Autosave graphs: collections, stored children, unsaved parents](#70-autosave-graphs-collections-stored-children-unsaved-parents)
-- [74. `belongs_to` with `dependent`, and preloads over many keys](#74-belongsto-with-dependent-and-preloads-over-many-keys)
-- [78. `eager_load`: one JOINed statement](#78-eagerload-one-joined-statement)
-- [80. `destroy` on a has_many collection](#80-destroy-on-a-hasmany-collection)
+- [74. `belongs_to` with `dependent`, and preloads over many keys](#74-belongs_to-with-dependent-and-preloads-over-many-keys)
+- [78. `eager_load`: one JOINed statement](#78-eager_load-one-joined-statement)
+- [80. `destroy` on a has_many collection](#80-destroy-on-a-has_many-collection)
 - [82. Through collections: the key a join row stores, and a scope over a default scope](#82-through-collections-the-key-a-join-row-stores-and-a-scope-over-a-default-scope)
 - [85. Counting and listing over an eager load](#85-counting-and-listing-over-an-eager-load)
 - [86. A delete with dependents is all or nothing](#86-a-delete-with-dependents-is-all-or-nothing)
 - [87. Preloading rows you already hold](#87-preloading-rows-you-already-hold)
-- [88. Bulk writes through a relation, `record_timestamps`, and shared parents](#88-bulk-writes-through-a-relation-recordtimestamps-and-shared-parents)
+- [88. Bulk writes through a relation, `record_timestamps`, and shared parents](#88-bulk-writes-through-a-relation-record_timestamps-and-shared-parents)
 - [90. Dependent cascades that come back, and batches with a bound](#90-dependent-cascades-that-come-back-and-batches-with-a-bound)
 - [91. An explicit lock version, `touch` on a polymorphic reference, stamps before hooks](#91-an-explicit-lock-version-touch-on-a-polymorphic-reference-stamps-before-hooks)
 - [96. A through writer reads its link with the link's scope](#96-a-through-writer-reads-its-link-with-the-links-scope)
@@ -37,41 +37,51 @@ Section numbers run across the topic pages; [the index](index.md#numbered-sectio
 - [105. A through that keeps a count, writes a polymorphic source, and unscopes](#105-a-through-that-keeps-a-count-writes-a-polymorphic-source-and-unscopes)
 - [107. Preloading rows you already hold, and what a preloader here does not do](#107-preloading-rows-you-already-hold-and-what-a-preloader-here-does-not-do)
 - [109. A preloader over rows you hold, and an optional polymorphic reference](#109-a-preloader-over-rows-you-hold-and-an-optional-polymorphic-reference)
-- [114. A table read twice by `eager_load`, and joins inside relation scopes](#114-a-table-read-twice-by-eagerload-and-joins-inside-relation-scopes)
-- [122. Nested habtm, `set_ids` in the update, polymorphic columns, aggregates](#122-nested-habtm-setids-in-the-update-polymorphic-columns-aggregates)
-- [127. `disable_joins`: a `through` read one statement per link](#127-disablejoins-a-through-read-one-statement-per-link)
+- [114. A table read twice by `eager_load`, and joins inside relation scopes](#114-a-table-read-twice-by-eager_load-and-joins-inside-relation-scopes)
+- [122. Nested habtm, `set_ids` in the update, polymorphic columns, aggregates](#122-nested-habtm-set_ids-in-the-update-polymorphic-columns-aggregates)
+- [127. `disable_joins`: a `through` read one statement per link](#127-disable_joins-a-through-read-one-statement-per-link)
 - [133. Composite keys end to end: key order and `through` writers](#133-composite-keys-end-to-end-key-order-and-through-writers)
 - [135. Partial records, a common table or a select read as the model's table, loaded `pluck`](#135-partial-records-a-common-table-or-a-select-read-as-the-models-table-loaded-pluck)
 - [136. Eager loading and preload statement shape](#136-eager-loading-and-preload-statement-shape)
 - [140. Association writers over a held target](#140-association-writers-over-a-held-target)
 - [145. Reading a graph before it is saved](#145-reading-a-graph-before-it-is-saved)
-- [147. `dependent = restrict_with_error`](#147-dependent--restrictwitherror)
+- [147. `dependent = restrict_with_error`](#147-dependent--restrict_with_error)
 - [148. A scope on one link of a `through`](#148-a-scope-on-one-link-of-a-through)
-- [154. Unsaved records, translated names, and `belongs_to default:`](#154-unsaved-records-translated-names-and-belongsto-default)
-- [156. A morph over a string id column (`id_text`)](#156-a-morph-over-a-string-id-column-idtext)
+- [154. Unsaved records, translated names, and `belongs_to default:`](#154-unsaved-records-translated-names-and-belongs_to-default)
+- [156. A morph over a string id column (`id_text`)](#156-a-morph-over-a-string-id-column-id_text)
 - [157. Preloading over rows that already carry the relation (`Row`)](#157-preloading-over-rows-that-already-carry-the-relation-row)
-- [158. Nested attributes through `create_with` (`Query::create_with_nested`)](#158-nested-attributes-through-createwith-querycreatewithnested)
+- [158. Nested attributes through `create_with` (`Query::create_with_nested`)](#158-nested-attributes-through-create_with-querycreate_with_nested)
 - [159. Reading a built row (`Built::read`)](#159-reading-a-built-row-builtread)
-- [161. Naming the second visit of an eager-loaded table (`reads_alias`)](#161-naming-the-second-visit-of-an-eager-loaded-table-readsalias)
+- [161. Naming the second visit of an eager-loaded table (`reads_alias`)](#161-naming-the-second-visit-of-an-eager-loaded-table-reads_alias)
 - [162. A polymorphic reference's changes](#162-a-polymorphic-references-changes)
-- [163. Through relations: a link-table filter and `inverse_of`](#163-through-relations-a-link-table-filter-and-inverseof)
-- [164. Reporting `build` of a deprecated association (`build_on`)](#164-reporting-build-of-a-deprecated-association-buildon)
-- [168. An extra value beside each record, with `eager_load`](#168-an-extra-value-beside-each-record-with-eagerload)
+- [163. Through relations: a link-table filter and `inverse_of`](#163-through-relations-a-link-table-filter-and-inverse_of)
+- [164. Reporting `build` of a deprecated association (`build_on`)](#164-reporting-build-of-a-deprecated-association-build_on)
+- [168. An extra value beside each record, with `eager_load`](#168-an-extra-value-beside-each-record-with-eager_load)
 - [176. Reference: batches, loaded rows, aliased joins and query flags](#176-reference-batches-loaded-rows-aliased-joins-and-query-flags)
 - [197. Preloading a scope that reads the owner](#197-preloading-a-scope-that-reads-the-owner)
 - [220. Collections of an unsaved owner](#220-collections-of-an-unsaved-owner)
 - [350. Composite `through`: `dependent = nullify` and a singular `set`](#350-composite-through-dependent--nullify-and-a-singular-set)
-- [352. `limit_per_parent`: the first `n` rows of each parent in one preload](#352-limitperparent-the-first-n-rows-of-each-parent-in-one-preload)
-- [353. `strict_loading`: rows that refuse a lazy association query](#353-strictloading-rows-that-refuse-a-lazy-association-query)
-- [356. `default_eager_load`: the association comes from the scope's own join](#356-defaulteagerload-the-association-comes-from-the-scopes-own-join)
-- [357. `count_for`, a filtered `with_count` and a nested `with_count`](#357-countfor-a-filtered-withcount-and-a-nested-withcount)
+- [352. `limit_per_parent`: the first `n` rows of each parent in one preload](#352-limit_per_parent-the-first-n-rows-of-each-parent-in-one-preload)
+- [353. `strict_loading`: rows that refuse a lazy association query](#353-strict_loading-rows-that-refuse-a-lazy-association-query)
+- [356. `default_eager_load`: the association comes from the scope's own join](#356-default_eager_load-the-association-comes-from-the-scopes-own-join)
+- [357. `count_for`, a filtered `with_count` and a nested `with_count`](#357-count_for-a-filtered-with_count-and-a-nested-with_count)
 - [358. `strict_loading!(mode: :n_plus_one_only)`, and the mark reaching nested includes](#358-strict_loadingmode-n_plus_one_only-and-the-mark-reaching-nested-includes)
 - [420. `unscope(:group)` on a grouped query, and a relation scope that groups](#420-unscopegroup-on-a-grouped-query-and-a-relation-scope-that-groups)
 - [421. A scoped link read twice by a `through` chain](#421-a-scoped-link-read-twice-by-a-through-chain)
 - [427. A counter cache over a composite foreign key](#427-a-counter-cache-over-a-composite-foreign-key)
+- [539. `dependent = delete` on a polymorphic reference](#539-dependent--delete-on-a-polymorphic-reference)
+- [550. Polymorphic `has_many` on a single-table-inheritance subtype](#550-polymorphic-has_many-on-a-single-table-inheritance-subtype)
+- [549. `has_many :through` writes and `source_type` as Rails](#549-has_many-through-writes-and-source_type-as-rails)
 - [524. Association corpus findings: guild, estate, archive](#524-association-corpus-findings-guild-estate-archive)
 - [527. Association extensions through the proxy, `size` of any collection](#527-association-extensions-through-the-proxy-size-of-any-collection)
+- [556. `reload` keeps strict loading](#556-reload-keeps-strict-loading)
+- [560. Turning strict loading off, and `strict_loading_mode`](#560-turning-strict-loading-off-and-strict_loading_mode)
+- [567. `counter_cache` with `touch` touches in the counter's `UPDATE`](#567-counter_cache-with-touch-touches-in-the-counters-update)
+- [569. A `has_one` dependent acts only on a row that exists](#569-a-has_one-dependent-acts-only-on-a-row-that-exists)
 - [585. `strict_loading = false`, the mode predicates and the violation message](#585-strict_loading--false-the-mode-predicates-and-the-violation-message)
+- [587. `references` and `eager_loading?`: a `includes(..)` that the query names becomes a join](#587-references-and-eager_loading-a-includes-that-the-query-names-becomes-a-join)
+- [588. Raw SQL text in order, joins and `from`](#588-raw-sql-text-in-order-joins-and-from)
+- [597. Reference: the remaining public names](#597-reference-the-remaining-public-names)
 
 ## 14. Eager loading
 
@@ -120,9 +130,11 @@ The newest `n` rows of each parent come in one statement with `limit_per_parent`
 
 Rails has three methods — `includes`, `preload`, `eager_load` — because it can load
 either with separate queries or with one big `LEFT OUTER JOIN`, and `includes`
-picks. Loco always uses one extra statement per relation; `joins` is for filtering,
-`includes` is for loading, and combining them is the answer to "filter by one thing,
-load another":
+picks. In Loco `includes` sends an extra statement per relation (one per link of a `through`), unless
+the query refers to the relation's table without joining it ([section 587](#587-references-and-eager_loading-a-includes-that-the-query-names-becomes-a-join));
+`eager_load` always reads the join ([section 78](#78-eager_load-one-joined-statement)). `joins` and a
+condition such as `any` are for filtering, `includes` is for loading, and combining them is the answer
+to "filter by one thing, load another":
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -137,7 +149,7 @@ let authors = Author::query()
 
 Rows you already hold can be loaded after the fact. `Query::preload_onto(rows).on(db)` is Rails'
 `ActiveRecord::Associations::Preloader`: it loads what the query names onto rows already in hand
-(`count_for`, [section 357](#357-count_for-a-filtered-with_count-and-a-nested-with_count), answers the per-parent count; a `load_for` that answers a map is not built).
+(`count_for` and `count_for_keyed`, [section 357](#357-count_for-a-filtered-with_count-and-a-nested-with_count), answer the count of each parent).
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -288,8 +300,8 @@ let cooking = Author::query().joins(Author::tags).filter(Tag::name.eq("cooking")
 ```
 
 `has_and_belongs_to_many` names its join table by a string and has no join model.
-`assoc(..).push` and `assoc(..).delete` write and remove the join rows, and deleting a record
-deletes its own join rows.
+`assoc(..).push` and `assoc(..).delete` write and remove the join rows, and destroying a record
+deletes its own join rows (`record.delete()` does not, as in Rails).
 
 ```rust
 # fn main() {}
@@ -314,7 +326,7 @@ targets): `has_many(patients: Patient, through = appointments, source = patient,
 
 ## 44. Dependents and counter caches across a relation
 
-`Query::delete_all` is one DELETE: no hooks and no counter caches. A record's `delete` runs its `before_destroy` hook, its `dependent` children and its counter caches. A foreign key update moves the counter cache from the old parent to the new one.
+`Query::delete_all` is one DELETE: no hooks and no counter caches, and a record's `delete` is the same for its one row. A record's `destroy` runs its `before_destroy` hook, its `dependent` children and its counter caches. A foreign key update moves the counter cache from the old parent to the new one.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -348,7 +360,7 @@ reply.change().set(Reply::parent_id, other.id).update().on(&tx).await?;
 
 ## 46. Preloading through a has_one, and a missing owner
 
-`includes(author: :posts)` over a `has_one` is a nested `.includes(..)`: one statement per level, and the loaded accessors read without a query.
+`includes(author: :posts)` over a `has_one` or a `belongs_to` is a nested `.includes(..)`: one statement per level, and the loaded accessors read without a query.
 
 ```rust
 # fn main() {}
@@ -372,10 +384,18 @@ let posts = address.author().posts().len();
 # Ok(()) }
 ```
 
-A `belongs_to` whose key points at no row preloads to `None`, and `through` over it preloads to an empty slice; neither runs a further statement.
+A `belongs_to` with an optional key that points at no row preloads to `None` (over a required key it is
+`Error::NotFound`), and a `through` over it preloads to an empty slice: the links after the missing row are not read.
 
 ```rust
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> {
+#     let db = loco_orm::guide::bookstore::worlds::memory_db().await;
+#     loco_orm::guide::bookstore::worlds::create_table::<Firm>(&db).await?;
+#     loco_orm::guide::bookstore::worlds::create_table::<Account>(&db).await?;
+#     loco_orm::guide::bookstore::worlds::create_table::<Client>(&db).await?;
+#     let client = Client::new().set(Client::firm_id, Id::<Firm>::new(99)).create().on(&db).await?;
+#     db.transaction(async |tx| run(tx, client.id).await).await
+# }
 # use loco_orm::prelude::*;
 # #[model(table_name = "g46_firms")]
 # #[has_many(accounts: Account)]
@@ -400,7 +420,14 @@ through the relation then carry the row they came from, and `comment.post()` rea
 memory: no statement is sent for it.
 
 ```rust
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> {
+#     let db = loco_orm::guide::bookstore::worlds::memory_db().await;
+#     loco_orm::guide::bookstore::worlds::create_table::<Post>(&db).await?;
+#     loco_orm::guide::bookstore::worlds::create_table::<Comment>(&db).await?;
+#     let post = Post::new().set(Post::title, "Hello").create().on(&db).await?;
+#     post.assoc(Post::comments).create(Comment::new().set(Comment::body, "Hi")).on(&db).await?;
+#     guide_inverse_of(&db).await
+# }
 # use loco_orm::prelude::*;
 # #[model(table_name = "g48_posts")]
 # #[has_many(comments: Comment, inverse_of = post)]
@@ -428,12 +455,19 @@ are ambiguous; ask for one of them.
 ## 49. Association writers
 
 `record.assoc(Rel)` answers the writer proxy of a relation (Rails `post.comments.create`,
-`author.profile = ..`). It is explicit in the connection and never loads anything: each call
-is its own statement, in one transaction when it is more than one. The connection is the
-last argument of every writer, as everywhere in loco-orm.
+`author.profile = ..`). It is explicit in the connection: each call sends its own statements when
+`.on(&db)` runs, in one transaction when there are several. It caches no rows; a writer that needs
+the current rows (`replace`, `delete`, `set` on a `has_one`) reads them itself.
 
 ```rust
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> {
+#     let db = loco_orm::guide::bookstore::worlds::memory_db().await;
+#     loco_orm::guide::bookstore::worlds::create_table::<Author>(&db).await?;
+#     loco_orm::guide::bookstore::worlds::create_table::<Book>(&db).await?;
+#     loco_orm::guide::bookstore::worlds::create_table::<Tagging>(&db).await?;
+#     loco_orm::guide::bookstore::worlds::create_table::<Tag>(&db).await?;
+#     guide_assoc(&db).await
+# }
 # use loco_orm::prelude::*;
 # #[model(table_name = "w1g_authors")]
 # #[has_many(books: Book, foreign_key = author_id, dependent = nullify)]
@@ -457,38 +491,45 @@ let book = author.assoc(Author::books).create(Book::new().set(Book::title, "Type
 let tag = book.assoc(Book::tags).create(Tag::new().set(Tag::name, "new")).on(db).await?;
 // `author.books.clear`: `dependent: :nullify` sets the key to NULL.
 author.assoc(Author::books).clear().on(db).await?;
+assert_eq!(Book::find(book.id).on(db).await?.author_id, None);
 # let _ = tag; Ok(()) }
 ```
 
-- `has_many`: `build` (no statement), `create`, `push` (`<<`), `delete`, `clear`,
-  `delete_all(how, db)`, `replace` (`=`), `set_ids` (`_ids=`). `replace` and `set_ids` answer how
-  many children were added; read the collection with `related` afterwards. To destroy a child
-  with its callbacks write `child.destroy().on(db)` (unlike the old proxy `destroy`, it does not check that
-  the child is this owner's, and it runs outside the proxy's transaction). `delete` follows `dependent`
-  (nothing: the key is nulled; `delete`: row by row; `delete_all`: one statement);
-  `destroy` always runs each row's own delete with its hooks. `clear` is `delete_all`:
-  a `delete` or `delete_all` relation deletes, any other nulls the key.
+- `has_many`: `build` (no statement), `create`, `push` (`<<`), `delete`, `delete_ids`, `destroy`, `clear`,
+  `delete_all(how)`, `replace` (`=`), `set_ids` (`_ids=`). `replace` answers the collection as it
+  now is, `set_ids` how many children were added. `delete` follows `dependent`
+  (`delete`: the row is destroyed with its hooks; `delete_all`: it is deleted without them;
+  otherwise the key is nulled) and leaves a child of another owner alone;
+  `destroy` ([section 80](#80-destroy-on-a-has_many-collection)) always runs the row's own `destroy`
+  with its hooks. `clear` runs no hooks: a `delete` or `delete_all` relation deletes the rows, any other nulls the key.
 - `has_one`: `create` (insert, then the old row goes by `dependent`), `set` (the old row goes,
-  then the new one takes the key), `clear`.
-- `belongs_to`: `set`, `create` and, for an optional key, `clear`; each answers the updated owner.
-- `has_many … through`: `create`, `push`, `delete`, `destroy`, `clear`, `replace`, `set_ids`
-  over the join model (keyed or keyless); `delete` removes the join rows. `has_one … through`:
-  `set` updates the join row, `create`, `clear`.
+  then the new one takes the key), `set_new` (the old row goes, then a new one is inserted), `clear`.
+- `belongs_to`: `set` and, for an optional key, `clear` answer the updated owner; `create` answers
+  the updated owner and the new target.
+- `has_many … through`: `create`, `push`, `delete`, `delete_ids`, `destroy`, `clear`, `replace`, `set_ids`
+  over the join model (keyed or keyless); `delete` removes the join rows (`dependent = nullify` nulls their key),
+  and `replace` answers how many it added. `has_one … through`: `set` updates the join row or inserts one, `create`, `clear`.
 - A new child need not carry the key: the key is injected and any other required column it
   lacks is the database's `NotNullViolation`. Counter caches and touches of the child's own
   `belongs_to` run as for a plain write.
 
 ## 52. Collection operations: reading, batching, a loaded collection
 
-`record.assoc(Rel)` keeps the reads that need the owner's key (`load`, `contains`, `ids`,
-`collection`) and the writes `first_or_create`, `find_or_create_by`, `delete_all`. Every other
+`record.assoc(Rel)` has the reads Rails has on the collection itself (`load`, `contains`, `ids`,
+`collection`, `size`, `is_empty`, `any`, `has_none`) and the writes `first_or_create`,
+`find_or_create_by`, `delete_all`. Every other
 read of a collection (`count`, `exists`, `first`, `last`, `find_each`, ..) is a query:
-`post.related(Post::comments).count().on(&db)`. Everything takes the connection last and runs one
-statement; **nothing is loaded, cached or counted behind your back**. When you want the rows in
-memory, say so: `load(&db)` answers a `Collection<R>` value.
+`post.related(Post::comments).count().on(&db)`. Everything runs with `.on(&db)`, and **no rows are
+loaded or cached behind your back**. When you want the rows in
+memory, say so: `load().on(&db)` answers a `Collection<R>` value.
 
 ```rust
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> {
+#     let db = loco_orm::guide::bookstore::worlds::memory_db().await;
+#     loco_orm::guide::bookstore::worlds::create_table::<Author>(&db).await?;
+#     loco_orm::guide::bookstore::worlds::create_table::<Book>(&db).await?;
+#     guide_collection(&db).await
+# }
 # use loco_orm::prelude::*;
 # #[model(table_name = "c1g_authors")]
 # #[has_many(books: Book, foreign_key = author_id, dependent = nullify)]
@@ -521,37 +562,44 @@ author.related(Author::books).batch_size(100).find_in_batches(async |rows: Vec<B
 
 // `delete_all(:destroy)`: the strategy is an argument, whatever `dependent` says.
 books.delete_all(Dependent::Delete).on(db).await?;
-# let _ = (n, any, ids, first, inside, size, again); Ok(()) }
+# assert_eq!((n, any, ids.len(), first.title.as_str(), inside, size, again), (1, true, 1, "One", true, 3, 3));
+# assert_eq!(Book::query().count().on(db).await?, 0); Ok(()) }
 ```
 
-- **Reads** on `has_many`, `has_many … through` and habtm proxies: `load`, `collection`,
-  `contains`, `ids`; the rest is `record.related(Rel)` (`count`, `exists`, `first`, `last`,
-  `first_n`, `last_n`, `find_each`, `find_in_batches`). `Query::find_each` / `find_in_batches`
+- **Reads** on `has_many` and `has_many … through` proxies: `load`, `collection`,
+  `contains`, `ids`, and `size`, `is_empty`, `any`, `has_none` (from an active counter cache when there is
+  one, [section 78](#sizes-from-the-counter-cache)); the rest is `record.related(Rel)` (`count`, `exists`, `first`, `last`,
+  `first_n`, `last_n`, `find_each`, `find_in_batches`). A habtm proxy only writes: read it with
+  `related`. `Query::find_each` / `find_in_batches`
   exist on every keyed query: key
-  order, `WHERE key > last LIMIT n` per batch, the query's own order ignored (Rails does the same).
+  order, `WHERE key > last LIMIT n` per batch, the query's own order ignored with a warning (Rails does the same).
 - **`Collection<R>`**: `loaded`, `len`, `is_empty`, `iter`, `first`, `last`, `contains`, `ids`,
-  `size()` (memory when loaded, a `COUNT` otherwise), `load()`, `reload()`, `reset`,
+  `size()` (memory when loaded, else the counter cache or a `COUNT`), `load()`, `reload()`, `reset`,
   `append` and `remove` (keep the snapshot in step with a write you just made), `into_vec`.
   `proxy.collection()` is a `Collection` with nothing read, which is what Rails' `loaded?` asks about.
+  `build` on a `Collection` holds a new record beside the rows (Rails `post.comments.build`):
+  `size`, `nth`, `take` and `last_entry` count it, and `save_built` inserts it.
 - **Writes added**: `first_or_create(new)`, `find_or_create_by(condition, new)` (the
   condition is a typed filter, the shape is separate; both answer `(row, created)`),
   `delete_all(Dependent::..)`. The through and habtm proxies have `first_or_create` and
   `find_or_create_by`; the through proxy `delete_all` over the join rows.
-- **Not provided**: Rails' unsaved-record state (`build` on an unsaved owner, a "dirty target",
-  `new_record?` owners, `assert_same` on a cached target) and per-proxy caches (`ids` memoised, a
-  `has_one` that remembers `nil`). A typed draft is not an unsaved record.
+- **An unsaved owner** has no proxy: its collections live in a `Graph` ([section 220](#220-collections-of-an-unsaved-owner)).
+- **Not provided**: per-proxy caches (`ids` memoised, a `has_one` that remembers `nil`,
+  the same object from two reads of a cached target).
 
 ## 57. Association scopes: limits, joins and the owner
 
 A relation's `scope = |q| ..` (Rails `has_many :x, -> { .. }`) is a typed function from the
 target's query to a query. `filter`, `order` and `distinct` apply wherever the relation is
-read: `related`, `joins`, `includes`, `exists` and `dependent`. A scope may also `limit`, `offset`
-and `joins` / `left_joins`; those shape the rows **one owner** reaches, so they apply to
-`record.related(..)` and are refused (`Unsupported`) by `joins`, `includes` and `exists`, which
-read every owner at once.
+read: `related`, `joins`, `includes`, `exists` and `dependent` (a join and a condition take the filter
+only). A scope may also `joins` / `left_joins` ([section 114](#114-a-table-read-twice-by-eager_load-and-joins-inside-relation-scopes)),
+`limit` and `offset`. The last two shape the rows **one owner** reaches, so they apply to
+`record.related(..)` and are refused (`Unsupported`) by `joins`, `includes`, `eager_load` and `exists`,
+which read every owner at once (Rails sends the limit once for all owners).
 
 `scope_with = |q, owner| ..` is Rails' `->(owner) { .. }`: the function also receives the
-owner record. It is read through `record.related(..)` only.
+owner record. `record.related(..)` and `includes(..)` read it ([section 197](#197-preloading-a-scope-that-reads-the-owner));
+`joins`, `eager_load` and `exists` refuse it, as in Rails.
 
 ```rust
 # fn main() {}
@@ -575,8 +623,8 @@ let mine: i64 = shop.related(Shop::own_items).count().on(db).await?;           /
 ## 58. Singular writers: reload, build and habtm assignment
 
 The writers of [section 49](#49-association-writers) are the way to change a `has_one`, a `belongs_to` or a
-`has_one … through`. Two reads and one build complete them: `reload` answers the
-current target from the database (`firm.reload_account`), and `build` on a `belongs_to`
+`has_one … through`. Two more methods complete them: `reload` answers the
+current target from the database (`firm.reload_account`), and `build` on a `has_one` or a `belongs_to`
 is a create shape for the target that writes nothing.
 
 ```rust
@@ -602,9 +650,9 @@ let player = player.assoc(Player::team).set(&green).on(db).await?;   // store th
 ```
 
 `developer.projects = [..]` and `developer.project_ids = [..]` over a
-`has_and_belongs_to_many` are `reattach` and `reattach_ids` on the record: afterwards
+`has_and_belongs_to_many` are `replace` and `set_ids` on the proxy: afterwards
 exactly those targets are linked. The join rows of the targets that left go in one
-`DELETE`, one `INSERT` per new target, and the target rows are not touched. A key with no
+`DELETE`, those of the new targets come in one `INSERT`, and the target rows are not touched. A key with no
 row is `NotFound` and nothing changes.
 
 ```rust
@@ -658,13 +706,12 @@ preload or a through hop reads only hounds, not just `keeper.related(Keeper::hou
 a subtype can be read as a query of its base (`widen`), which is Rails' `Post.where(..).or(SpecialPost.all)`,
 and `Query::create`, `insert_all` and `upsert` write the subtype's own discriminator.
 
-<!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = memory_db().await; create_table::<Beast>(&db).await?; create_table::<Keeper>(&db).await?; run(&db).await }
 # #[db_enum]
 # pub enum Kind { #[stored("Hound")] Hound, #[stored("Mutt")] Mutt }
 # #[model(table_name = "beasts", sti(column = kind))]
@@ -680,7 +727,10 @@ and `Query::create`, `insert_all` and `upsert` write the subtype's own discrimin
 # #[has_many(hounds: Hound, foreign_key = keeper_id)]
 # pub struct Keeper { pub id: Id<Keeper>, pub name: String }
 # async fn run(db: &Db) -> Result<()> {
-# let tx = db.begin().await?;
+let rex = Hound::query().create(Hound::new().set(Hound::name, "Rex")).on(db).await?;  // kind = 'Hound'
+Mutt::insert_all([Mutt::new().set(Mutt::name, "Bulk")]).run().on(db).await?;           // kind = 'Mutt'
+assert_eq!(rex.kind, Kind::Hound);
+
 let keepers = Keeper::query().includes(Keeper::hounds).all().on(db).await?;      // hounds only
 let joined = Keeper::query().joins(Keeper::hounds).count().on(db).await?;     // ON .. AND kind = 'Hound'
 let rows = Beast::query()
@@ -688,12 +738,11 @@ let rows = Beast::query()
     .or(Hound::query().widen::<Beast>())                                // id = 1 OR kind = 'Hound'
     .all().on(db)
     .await?;
-Hound::query().create(Hound::new().set(Hound::name, "Rex")).on(db).await?;            // kind = 'Hound'
-Mutt::insert_all([Mutt::new().set(Mutt::name, "Bulk")]).run().on(&tx).await?;          // kind = 'Mutt'
+assert_eq!(rows.len(), 1);
 # Ok(()) }
 ```
 
-`widen` to a model over another table is `Error::Configuration` when the query runs.
+`widen` takes the model itself or a base it names in `within = [..]`; any other model does not compile.
 <!-- tested by `guide_sti_associations` in `loco-orm/tests/suite_d/grp_st_w4/t3_features.rs` -->
 
 ## 63. Collection writes and many-to-many
@@ -703,7 +752,16 @@ Mutt::insert_all([Mutt::new().set(Mutt::name, "Bulk")]).run().on(&tx).await?;   
 
 ```rust
 use loco_orm::prelude::*;
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> {
+#     let db = loco_orm::guide::bookstore::worlds::memory_db().await;
+#     loco_orm::guide::bookstore::worlds::create_table::<Dev>(&db).await?;
+#     loco_orm::guide::bookstore::worlds::create_table::<Project>(&db).await?;
+#     loco_orm::raw::execute("CREATE TABLE devs_projects (dev_id INTEGER, project_id INTEGER)").run().on(&db).await?;
+#     let dev = Dev::new().set(Dev::name, "Ann").create().on(&db).await?;
+#     let a = Project::new().set(Project::name, "a").create().on(&db).await?;
+#     let b = Project::new().set(Project::name, "b").create().on(&db).await?;
+#     run(&db, dev, a, b).await
+# }
 # #[model(table_name = "devs")]
 # #[has_and_belongs_to_many(projects: Project, join_table = "devs_projects")]
 # pub struct Dev { pub id: Id<Dev>, pub name: String }
@@ -716,7 +774,9 @@ projects.push(&a).on(db).await?;                         // dev.projects << a
 projects.create(Project::new().set(Project::name, "c")).on(db).await?; // the target, then its join row
 projects.replace(&[b.clone()]).on(db).await?;            // dev.projects = [b]
 projects.set_ids([a.id, b.id]).on(db).await?;            // dev.project_ids = [..]
+assert_eq!(dev.related(Dev::projects).count().on(db).await?, 2);
 projects.clear().on(db).await?;                            // join rows go, the projects stay
+assert_eq!(Project::query().count().on(db).await?, 3);
 # Ok(()) }
 ```
 
@@ -749,7 +809,7 @@ club.assoc(Club::members)
 # Ok(()) }
 ```
 
-On a `has_many … through`, `replace` links a target listed twice twice (Rails does) and adds only the missing links; on a habtm it links it once. `clear` and
+On a `has_many … through` and on a habtm, `replace` links a target listed twice twice (Rails does) and adds only the missing links. `clear` and
 `delete_all` on a `has_many` whose child keeps a counter cache move the owner's counter.
 <!-- tested by `guide_example` in `loco-orm/tests/suite_i/grp_aw_correlate/c2_features.rs` -->
 
@@ -782,7 +842,7 @@ pub struct Shop { pub id: Id<Shop>, pub name: String }
 // What a use does: `Warn` (hooks, else stderr), `Notify` (hooks only), `Raise` (an error).
 db.set_deprecated_associations(DeprecatedAssociations::mode(DeprecationMode::Notify));
 db.on_deprecated_association(|used, message| eprintln!("{message} ({:?})", used.context));
-shop.related(Shop::old_items).all().on(db).await?;          // Method("old_items")
+shop.related(Shop::old_items).all().on(db).await?;          // Method(Read)
 Shop::query().joins(Shop::old_items).count().on(db).await?;   // Join
 Shop::query().includes(Shop::old_items).all().on(db).await?;     // Preload
 
@@ -798,7 +858,7 @@ db.on_transaction(|e| match e {
     TransactionEvent::Finished { id, outcome, .. } => println!("tx {id}: {outcome:?}"),
 });
 
-// Explainable statements, collected from `start()` on.
+// Explainable statements, collected from `set_collect(true)` on.
 let registry = Arc::new(ExplainRegistry::new());
 db.collect_explainable(&registry);
 registry.set_collect(true);
@@ -864,10 +924,10 @@ Rails' other rules that are typed here:
 ## 74. `belongs_to` with `dependent`, and preloads over many keys
 
 A `belongs_to` may name `dependent = delete` (Rails `dependent: :destroy`: the target goes
-through its own delete, callbacks included) or `dependent = delete_all` (Rails `dependent:
-:delete`: one `DELETE`, no callbacks). It runs **after** the owner's own `DELETE`, so a foreign key
-from the owner to the target is already gone. `nullify` and `restrict` are not forms here: the
-owner is the one that holds the key.
+through its own `destroy`, callbacks included) or `dependent = delete_all` (Rails `dependent:
+:delete`: one `DELETE`, no callbacks). Both run **after** the owner's own `DELETE`, so a foreign key
+from the owner to the target is already gone. `dependent = destroy_async` destroys the target in a job after the
+commit. `nullify` and `restrict` are not forms here: the owner is the one that holds the key.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -893,7 +953,8 @@ author.destroy().on(db).await?;
 ```
 
 A preload (`.includes(Post::comments)`) binds the parents' keys in an `IN (..)` list. Past 10 000
-distinct keys it sends one statement per 10 000 (a statement binds at most 32 766 values on SQLite),
+distinct keys it sends one statement per 10 000 (a statement binds at most 32 766 values on SQLite; a
+composite key of three or more columns takes fewer keys per statement, at most 30 000 values),
 and a parent's rows are the rows of its own key's statement.
 
 ```rust
@@ -906,7 +967,8 @@ and a parent's rows are the rows of its own key's statement.
 # #[belongs_to(reference_of: Book)]
 # pub struct Citation { pub id: Id<Citation>, pub reference_of_id: Option<Id<Book>> }
 # async fn run(db: &Db) -> Result<()> {
-// Citation.preload(:reference_of) over 65 536 rows: seven statements, one result
+// Citation.preload(:reference_of) over 65 536 rows, each of another book: one statement for the
+// citations, seven for the books, one result
 let citations = Citation::query().includes(Citation::reference_of).all().on(db).await?;
 # Ok(()) }
 ```
@@ -949,7 +1011,7 @@ A polymorphic preload that tolerates a target that is gone is `.includes(Tagging
 the accessor answers `Option<&TaggableRecord>` instead of failing with `Error::NotFound`.
 
 `has_one(.., touch)` / `has_many(.., touch)` (Rails `touch: true` on the owning side) moves the
-owned rows' `updated_at` when the owner is updated, deleted or touched; `touch` on a record also
+owned rows' `updated_at` when the owner is updated, destroyed or touched; `touch` on a record also
 touches the parents of its `belongs_to(.., touch)` relations. A touch reaches the rows the relation reads: a row outside
 the target's default scope, or outside the relation's own `scope`, keeps its `updated_at`. It is one `UPDATE`; Rails
 loads the row first, so its `after_find` and `after_initialize` run there and not here.
@@ -971,7 +1033,7 @@ loads the row first, so its `after_find` and `after_initialize` run there and no
 
 ## 78. `eager_load`: one JOINed statement
 
-`includes(rel)` loads a relation with one extra statement. `eager_load(rel)` is Rails' `eager_load`:
+`includes(rel)` loads a relation with an extra statement. `eager_load(rel)` is Rails' `eager_load`:
 the target is `LEFT JOIN`ed into the parent statement and read from the same rows, so the result
 carries the accessor with no further statement. The target's columns are in scope (nullable), so a
 condition or an order on them reads the same statement. A parent the join repeats is one record,
@@ -980,6 +1042,16 @@ and a parent with no match has an empty (or absent) relation.
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
+# #[tokio::main] async fn main() -> Result<()> {
+#     let db = memory_db().await;
+#     create_table::<Shop>(&db).await?;
+#     create_table::<Item>(&db).await?;
+#     let shop = Shop::new().set(Shop::name, "North").create().on(&db).await?;
+#     for name in ["Tea", "Mug"] {
+#         shop.assoc(Shop::items).create(Item::new().set(Item::name, name).set(Item::price, 1).set(Item::flags, 0)).on(&db).await?;
+#     }
+#     run(&db).await
+# }
 # async fn run(db: &Db) -> Result<()> {
 let shops = Shop::query()
     .eager_load(Shop::items)                 // LEFT JOIN items, one statement
@@ -990,15 +1062,19 @@ let shops = Shop::query()
 let tea_shops: Vec<usize> = shops.iter().map(|s| s.items().len()).collect();
 
 // `first` (or `limit`/`offset`) over a `has_many` windows the shops, not the joined rows:
-// the shops' keys are picked in a `GROUP BY` subquery first.
+// a `SELECT DISTINCT` of the shops' keys is sent first, as in Rails.
 let first = Shop::query().eager_load(Shop::items).first().on(db).await?;
-# let _ = (tea_shops, first);
+# assert_eq!(tea_shops, [1]);
+# assert_eq!(first.map(|shop| shop.items().len()), Some(2));
 # Ok(()) }
 ```
 
-Limits: `eager_load` does not nest (`.includes(..)` on the loaded rows is a preload), a table joined
-to itself needs an alias (`eager_load` has none), and an order on a joined column under a
-`limit` over a `has_many` is refused by Postgres (use `includes`). `tests/suite_h/grp_e3_filter/e4_features.rs` runs this page
+An `eager_load` nests ([section 136](#136-eager-loading-and-preload-statement-shape)) and reads the parent's own table under an alias
+([section 114](#114-a-table-read-twice-by-eager_load-and-joins-inside-relation-scopes)). Limits: a `filter` or `order` on the relation itself
+(`eager_load(Shop::items.filter(..))`) is `Error::Configuration` (use `includes`), and under a `limit` over a `has_many` the parent
+needs a one-column key. An order on a joined column under such a `limit` picks the parents as Rails does: on PostgreSQL the
+order's columns are part of the `DISTINCT`, so a parent can take up more than one place of the limit; on SQLite the keys alone
+are, and which of a parent's joined rows it is ordered by is not defined. `tests/suite_h/grp_e3_filter/e4_features.rs` runs this page
 on SQLite and Postgres (`guide_eager_load_page`), with the statement as sent snapshotted.
 
 ### Sizes from the counter cache
@@ -1010,7 +1086,13 @@ A proxy that wrote something therefore counts the rows from then on:
 
 ```rust
 use loco_orm::prelude::*;
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> {
+#     let db = loco_orm::guide::bookstore::worlds::memory_db().await;
+#     loco_orm::guide::bookstore::worlds::create_table::<Post>(&db).await?;
+#     loco_orm::guide::bookstore::worlds::create_table::<Comment>(&db).await?;
+#     let post = Post::new().create().on(&db).await?;
+#     run(&db, post).await
+# }
 # #[model(table_name = "posts")]
 # #[has_many(comments: Comment, counter_cache = comments_count)]
 # pub struct Post { pub id: Id<Post>, #[column(default)] pub comments_count: i32 }
@@ -1020,11 +1102,11 @@ use loco_orm::prelude::*;
 # async fn run(db: &Db, post: Post) -> Result<()> {
 // in hand: `post`: Post
 let comments = post.assoc(Post::comments);
-comments.size().on(db).await?;                   // post.comments_count, no statement
+assert_eq!(comments.size().on(db).await?, 0);                   // post.comments_count, no statement
 comments.create(Comment::new()).on(db).await?;
-comments.size().on(db).await?;                   // SELECT COUNT(*)
-let post = post.reload().on(db).await?;          // the column again
-post.assoc(Post::comments).size().on(db).await?; // no statement
+assert_eq!(comments.size().on(db).await?, 1);                   // SELECT COUNT(*)
+let post = post.reload().on(db).await?;                         // the column again
+assert_eq!(post.assoc(Post::comments).size().on(db).await?, 1); // no statement
 # Ok(()) }
 ```
 
@@ -1052,8 +1134,8 @@ set clears the key). `destroy`, `destroy_many` and `destroy_all` answer the reco
 value (Rails' `frozen?` has no counterpart: the record has no write path left). The records handed in are destroyed as they are, with no read and no owner check (Rails `delete_records(.., :destroy)` is `records.each(&:destroy!)`), and `destroy_all` reads and destroys inside one transaction.
 `delete_ids([1, 2])` takes keys where Rails' `collection.delete(1, 2)` does. On a `through` and a
 `has_and_belongs_to_many` it deletes the join rows without reading the targets, unless the relation has
-remove callbacks. A key that is not in the collection is left alone (Rails raises `RecordNotFound`).
-`replace(&[..], db)` (Rails `collection = [..]`) answers the collection as it now is, in the order given: `let now: Vec<Client> = clients.replace(&[a, b]).on(&tx).await?;`.
+remove callbacks or links by another column than the target's key. A key that is not in the collection is left alone (Rails raises `RecordNotFound`).
+`replace(&[..])` (Rails `collection = [..]`) on a `has_many` answers the collection as it now is, in the order given: `let now: Vec<Client> = clients.replace(&[a, b]).on(&tx).await?;`.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -1080,7 +1162,7 @@ clients.delete(&client).on(&tx).await?;                  // dependent: clear the
 # Ok(()) }
 ```
 
-A `before_destroy` that returns `Error::aborted` stops the destroy: the call is an `Err`, the row stays.
+A `before_destroy` that returns `Error::aborted` stops the destroy: the call is `Error::NotDestroyed` (Rails `RecordNotDestroyed`), the row stays.
 `tests/suite_e/grp_correlated_d176/d176_features.rs` runs this page on SQLite and Postgres.
 
 ## 82. Through collections: the key a join row stores, and a scope over a default scope
@@ -1134,7 +1216,7 @@ let both = board.related(Board::all_entries).all().on(db).await?; // default_sco
 ```
 
 `set_ids_by(Category::name, [..])` is Rails' `essay_category_ids =` over such a source: the ids are values of that
-column, one statement finds them, `NotFound` when one has no row. `related` writes the owner's key first and the links' scopes after it, as Rails does.
+column, one statement finds them, `NotFound` when one has no row. `related` writes the target's default scope, then the owner's key, then the relation's own scope, as Rails does.
 
 `tests/suite_d/grp_st_w4/t4_features.rs` runs this page on SQLite and Postgres (`guide_through_keys`).
 
@@ -1144,19 +1226,31 @@ Rails' `Post.includes(:comments).order("comments.id").count` is one statement th
 `Company.eager_load(:contracts).ids` lists each company once. `eager_load` over a `has_many` repeats the parent in the
 join, so `count`, `size`, `many`, `exactly_one`, `ids`, a page's total and `group(..).count()` count and list the
 parent keys once: `COUNT(DISTINCT "t"."id")`, as Rails sends it, and so does a distinct `count`. `many` and
-`exactly_one` always agree with `count`; in Rails `eager_load(:items).order("items.id").many?` is false when the
+`exactly_one` always agree with `count`; in Rails `eager_load(:items).order("items.id").many?` is false on PostgreSQL when the
 first two joined rows are of one record. The rows of a
 `select(..)` on such a query are one per parent too, and its `limit` is of parents; `pluck` returns the joined rows. `left_joins` without `eager_load` keeps the joined rows:
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
+# #[tokio::main] async fn main() -> Result<()> {
+#     let db = memory_db().await;
+#     create_table::<Shop>(&db).await?;
+#     create_table::<Item>(&db).await?;
+#     let north = Shop::new().set(Shop::name, "North").create().on(&db).await?;
+#     Shop::new().set(Shop::name, "South").create().on(&db).await?;
+#     for name in ["Tea", "Mug"] {
+#         north.assoc(Shop::items).create(Item::new().set(Item::name, name).set(Item::price, 1).set(Item::flags, 0)).on(&db).await?;
+#     }
+#     run(&db).await
+# }
 # async fn run(db: &Db) -> Result<()> {
 let shops = || Shop::query().eager_load(Shop::items);
-shops().count().on(db).await?;                                   // 2 shops, not 3 joined rows
-shops().ids().on(db).await?;                                      // each key once
-Shop::query().left_joins(Shop::items).count().on(db).await?;       // 3: the joined rows
-Shop::query().left_joins(Shop::items).distinct().count().on(db).await?; // 2
+assert_eq!(shops().count().on(db).await?, 2);                               // shops, not 3 joined rows
+assert_eq!(shops().ids().on(db).await?.len(), 2);                           // each key once
+let joined = || Shop::query().left_joins(Shop::items);
+assert_eq!(joined().count().on(db).await?, 3);                              // the joined rows
+assert_eq!(joined().distinct().count().on(db).await?, 2);
 # Ok(()) }
 ```
 
@@ -1166,8 +1260,8 @@ Shop::query().left_joins(Shop::items).distinct().count().on(db).await?; // 2
 
 Rails' `destroy` runs the owner's `DELETE` and its `dependent:` children in one transaction: a
 parent that halts (`before_destroy { throw :abort }`) takes the book's delete back, and `destroy`
-returns false. Here `delete` does the same inside an open transaction: it runs in a savepoint, and
-the error (`aborted`) comes back with every row as it was; the transaction itself goes on.
+returns false. Here `destroy` on a `Db` is one transaction too. Inside an open transaction it runs in a savepoint, and
+the error (`Error::NotDestroyed`, whose label is `aborted`) comes back with every row as it was; the transaction itself goes on.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -1189,8 +1283,8 @@ db.transaction(async |tx| {
 
 `Query::preload_onto(rows).on(db)` is Rails' `Preloader.new(records: rows, associations: ..).call`: the
 relations named with `includes(..)` are loaded for rows already in hand. The query's own conditions
-are not run (only its loads are), one statement per relation reads the targets, and the rows come
-back wrapped with them, in the order given. A filter on the include is the preload's scope.
+are not run (only its loads are), one statement per relation reads the targets (one per link of a
+`through`), and the rows come back wrapped with them, in the order given. A filter on the include is the preload's scope.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -1203,9 +1297,9 @@ let loaded = Author::query()
 # Ok(()) }
 ```
 
-A through relation preloads as one joined statement (Rails reads one statement per hop and shares
-a hop between preloads of the same scope), so a statement count over several through relations
-differs from Rails' (GAPS `preload-grouped-statements`).
+A through relation preloads as Rails does: one statement per link, and preloads that read the same
+link with the same scope share its statement. A `filter`, an `order` or a `limit_per_parent` on the include, a composite
+key or a scope that joins reads it in one joined statement.
 
 ## 88. Bulk writes through a relation, `record_timestamps`, and shared parents
 
@@ -1245,13 +1339,12 @@ update leaves `created_at` / `updated_at` alone); `record_timestamps: true | fal
 `.record_timestamps(bool)` on `insert_all`, `upsert` and `upsert_all`, and it decides whether an
 `upsert`'s conflict moves `updated_at`:
 
-<!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = memory_db().await; create_table::<Ship>(&db).await?; run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
 # let row = Ship::new().set(Ship::name, "Pearl");
 Ship::upsert(row).record_timestamps(false).on_conflict(Ship::id).update_all_columns().run().on(db).await?;
@@ -1313,10 +1406,10 @@ Graph::create(Chef::new()).belongs_to_morph(Chef::employable, DrinkDesigner::new
 
 A `has_one` with `dependent = delete` whose child has a `belongs_to` with `dependent = delete` back to
 the owner is a cycle (Rails' `User has_one :let_room, dependent: :destroy` / `Room belongs_to :landlord,
-dependent: :destroy`). A delete keeps the `(table, key)` pairs it is working on; a cascade that reaches
-one of them again leaves it to the delete that started it. So the walk ends (also for a `has_one` that
+dependent: :destroy`). A `destroy` keeps the `(table, key)` pairs it is working on; a cascade that reaches
+one of them again leaves it to the `destroy` that started it. So the walk ends (also for a `has_one` that
 points at itself both ways), every hook runs once, and a row that is not there is still
-`Error::NotFound`. A cascade that fails rolls the whole delete back.
+`Error::NotFound` (`Error::Stale` for a model with a `#[lock_version]`). A cascade that fails rolls the whole `destroy` back.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -1334,7 +1427,7 @@ pub struct Room { pub id: Id<Room>, pub landlord_id: Id<User> }
 # async fn run(db: &Db) -> Result<()> {
 # let landlord: User = any();
 landlord.clone().destroy().on(db).await?;   // the room and the landlord are both gone, hooks once
-landlord.destroy().on(db).await;            // Err(NotFound { model: "User" })
+landlord.destroy().on(db).await;            // Err(NotFound { model: "User", .. })
 # Ok(()) }
 ```
 
@@ -1342,7 +1435,7 @@ landlord.destroy().on(db).await;            // Err(NotFound { model: "User" })
 
 Rails' `find_in_batches(start:, finish:)` is `in_batches(load: true)` yielding each batch's rows: a bound on
 the walk is `batch_size(n).in_batches().load(true).start(key).finish(key)`, and `batch.rows()` holds the batch.
-`find_each` and `find_in_batches` take no bound and answer in key order. Over a composite key ([models-and-types, section 89](models-and-types.md#89-composite-primary-keys)) the walk orders by every key column and a batch's relation reads `(a = ? AND b = ?) OR ..`.
+`find_each` and `find_in_batches` take no bound and answer in key order. Over a composite key ([models-and-types, section 89](models-and-types.md#89-composite-primary-keys)) the walk orders by every key column; a batch's relation is a range over them (`a > ? OR (a = ? AND b > ?)`), or `(a = ? AND b = ?) OR ..` when the query has a condition or the batch is loaded.
 
 ## 91. An explicit lock version, `touch` on a polymorphic reference, stamps before hooks
 
@@ -1527,9 +1620,9 @@ Post::query()
 A condition the merged query brings on the aliased table (`Categorization::query().joins(..).filter(Author::id.eq(1))`)
 cannot be moved to the alias, so the query reports `Error::Unsupported` when it runs, never a wrong statement.
 
-An aggregate-only select over a set that is empty by construction (an empty `IN`, `none`) still runs: it is one
-row (`COUNT(*)` is `0`). `Query::sum`, `count`, `minimum`, `maximum` and `average` (Rails' `calculate`) send nothing
-over an empty set.
+An aggregate-only select over an empty `IN` still runs: it is one row (`COUNT(*)` is `0`). On `none` it sends nothing and
+has no row (Rails has no row for either). `Query::sum`, `count`, `minimum`, `maximum` and `average` (Rails' `calculate`) send nothing
+over either.
 
 `tests/suite_i/grp_aw_correlate/cd_features.rs` runs this page on SQLite and Postgres (`guide_morph_counter_page`,
 `a_merged_join_to_a_table_already_read_is_aliased`, `a_merge_takes_the_from_of_the_merged_query`).
@@ -1564,7 +1657,7 @@ Car::query().includes(Car::all_bulbs).first().on(db).await?;            // the p
 # Ok(()) }
 ```
 
-`unscope(column)` and `unscope(Clause::Where)` inside the scope act on the default scope under it (the owner key stays: it is the link's `ON`); the scope's own conditions are added after. `related`, `includes`, `eager_load` and `joins` read the same scope. `tests/suite_j/grp_fixtures_ij/hm_features.rs` runs this page on SQLite and Postgres (`guide_unscope_relation_page`).
+`unscope(column)` and `unscope(Clause::Where)` inside the scope act on the default scope under it (the owner's key stays); the scope's own conditions are added after. `related`, `includes`, `eager_load` and `joins` read the same scope. `tests/suite_j/grp_fixtures_ij/hm_features.rs` runs this page on SQLite and Postgres (`guide_unscope_relation_page`).
 
 ## 105. A through that keeps a count, writes a polymorphic source, and unscopes
 
@@ -1637,14 +1730,15 @@ through over an ordered first link would otherwise sort by a column that is not 
 ## 107. Preloading rows you already hold, and what a preloader here does not do
 
 `Query::preload_onto(rows).on(db)` runs a query's `.includes(..)` relations over rows already read, one
-statement per relation per level, so Rails' `Preloader.new(records:, associations:).call` over
+statement per relation per level (relations that read the same rows share one), so Rails' `Preloader.new(records:, associations:).call` over
 one model is `Model::query().includes(a).includes(b).preload_onto(rows).on(&db)`. A nested include is
 `.includes(Author::published_author.includes(PublishedAuthor::books))`, and each relation reads its
 target's own type: two models over one table stay two types.
 
-A preloader that groups statements across record classes, takes an `available_records` pool, or
-reads a composite key is not built; those rows are known gaps (`preload-grouped-statements`,
-`preload-available-records`, `persistence-composite-key`).
+It takes rows of one model; `Preloader` ([section 109](#109-a-preloader-over-rows-you-hold-and-an-optional-polymorphic-reference))
+loads rows of several models together. Both read composite keys and take a pool of records already in hand
+(Rails `available_records:`). What neither does: name a relation by text
+(Rails `associations: :author`), or take one list that mixes rows of two models.
 
 ## 109. A preloader over rows you hold, and an optional polymorphic reference
 
@@ -1676,7 +1770,7 @@ posts[0].author();                                            // the loaded rows
 # Ok(()) }
 ```
 
-`available` takes the target rows of a `belongs_to` or `has_one` (a `has_many` has no such method: a collection is always read). A parent whose key a pool row carries gets that row, and its key leaves the `IN` list; when every key is covered no statement is sent. The pool is not used when the link has a relation scope, a polymorphic type test or goes `through` another table, or when the include has a `filter` or `order`: the statement is sent as usual (Rails "queries when scoped"). A pool is per relation, so rows of two classes (`Essay::category` and `Essay::author`) are two `available` calls.
+`available` takes the target rows of a `belongs_to` or `has_one` (a `has_many` has no such method: a collection is always read). A parent whose key a pool row carries gets that row, and its key leaves the `IN` list; when every key is covered no statement is sent. On a `has_one … through` the pool covers the last link; the links before it are read. The pool is not used when the link has a relation scope or a polymorphic type test, or when the include has a `filter` or `order`: the statement is sent as usual (Rails "queries when scoped"). A pool is per relation, so rows of two classes (`Essay::category` and `Essay::author`) are two `available` calls.
 
 Rows of several models load together with `also`: includes that read the same target, key and scope are one statement over the union of their keys (Rails' grouped preloader).
 
@@ -1696,7 +1790,7 @@ let (books, posts) = Preloader::on(books).includes(Book::author)
 # Ok(()) }
 ```
 
-Only the first level of each preloader is grouped, and a `through` relation is never grouped. The result of `also` is the pair of the two results (nested for more: `((a, b), c)`).
+Two relations of one preloader that read the same rows share a statement too, and so do nested includes and the links of a `through` (not one read in a joined statement, [section 87](#87-preloading-rows-you-already-hold)). The result of `also` is the pair of the two results (nested for more: `((a, b), c)`).
 
 A polymorphic reference can be optional (Rails `belongs_to :target, polymorphic: true, optional: true`): declare the field `Option<..>`; both columns are then nullable together.
 
@@ -1728,31 +1822,47 @@ Pin::query().includes(Pin::target).all().on(db).await?;                // pin.ta
 # Ok(()) }
 ```
 
-A key without a kind, or a kind without a key, is `Error::Decode`; an empty kind with a NULL key reads as no reference (Rails reads `sponsorable_type: ""` as nil). `#[has_many(pins: Pin, as = target, dependent = nullify)]` clears both columns of the target's pins when the owner is deleted; it needs the target's field to be optional, which the compiler checks. `tests/suite_c/grp_m2_q5/pl_features.rs` runs this page on SQLite and Postgres (`guide_preloader_page`, `guide_optional_morph_page`).
+A key without a kind, or a kind without a key, is `Error::Decode`; an empty kind reads as no reference, whatever the key (Rails reads `sponsorable_type: ""` as nil). `#[has_many(pins: Pin, as = target, dependent = nullify)]` clears both columns of the target's pins when the owner is deleted; it needs the target's field to be optional, which the compiler checks. `tests/suite_c/grp_m2_q5/pl_features.rs` runs this page on SQLite and Postgres (`guide_preloader_page`, `guide_optional_morph_page`).
 
 ## 114. A table read twice by `eager_load`, and joins inside relation scopes
 
-`eager_load(rel)` joins the target under its own table name, so a relation whose target is the
-owner's table (`Comment.children`, `Citation.citations`, `Firm.clients`) would read `nodes LEFT
-JOIN nodes`. `eager_load_as::<Alias, _, _>(rel)` joins the target under a declared alias, reads
+`eager_load(rel)` joins the target under its own table name, or, when the target is a table the query already
+reads (`Comment.children`, `Citation.citations`, `Firm.clients`), under the alias Rails gives it
+(`children_comments`). A typed column then still names the owner's table.
+`eager_load_as::<Alias, _, _>(rel)` joins the target under a declared alias, reads
 the target's rows from it, and puts the alias in the query's scope, so a condition or an order on
-the joined rows is `Alias::col(Node::label)`. Name the alias as Rails does (`children_comments`);
+the joined rows is `Alias::col(Node::label)`. Name the alias as Rails does;
 the relation must be a single link.
 
 A relation scope that joins (`-> { left_joins(:kind).where(kinds: { name: "hot" }) }`) is read by
-`includes`, `related`, `exists`, `joins` and `eager_load`. As Rails does, a preload and `exists` write
-the scope's conditions in the `WHERE`, while `joins` and `eager_load` write the conditions on the
+`includes`, `related`, `exists`, `joins` and `eager_load`. As Rails does, a preload and `related` write
+the scope's conditions in the `WHERE`, while `joins`, `eager_load` and an `exists()` in a `filter` (Rails
+`where.associated`, a join too) write the conditions on the
 joined tables into the `ON` of the scope's last join: over a `LEFT JOIN` they narrow the joined
-`kinds`, not the items. A scope that joins a table the statement already reads, and a write path
-(`dependent`) over such a relation, are `Unsupported`.
+`kinds`, not the items. A table the scope joins and the statement already reads is joined again under Rails' alias.
+When it is the relation's own target that the statement already reads, use `join_alias`: `joins` and `eager_load`
+give such a relation an alias that its scope's join does not follow.
+A write path (`dependent`) over such a relation is `Unsupported`.
 
-<!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> {
+#     let db = memory_db().await;
+#     create_table::<Node>(&db).await?;
+#     create_table::<Kind>(&db).await?;
+#     create_table::<Shop>(&db).await?;
+#     create_table::<Item>(&db).await?;
+#     let root = Node::new().set(Node::label, "root").create().on(&db).await?;
+#     root.assoc(Node::children).create_all([Node::new().set(Node::label, "a"), Node::new().set(Node::label, "b")]).on(&db).await?;
+#     let hot = Kind::new().set(Kind::name, "hot").create().on(&db).await?;
+#     let north = Shop::new().set(Shop::name, "North").create().on(&db).await?;
+#     north.assoc(Shop::items).create(Item::new().set(Item::name, "Tea").set(Item::kind_id, hot.id)).on(&db).await?;
+#     north.assoc(Shop::items).create(Item::new().set(Item::name, "Mug")).on(&db).await?;
+#     run(&db).await
+# }
 # #[model(table_name = "js_nodes")]
 # #[has_many(children: Node, foreign_key = parent_id)]
 # #[belongs_to(parent: Node, foreign_key = parent_id)]
@@ -1777,19 +1887,20 @@ let nodes = Node::query()
     .filter(ChildNodes::col(Node::label).eq("a"))        // a condition on the joined rows
     .all().on(db)
     .await?;
-let kids = nodes[0].children();
+assert_eq!(nodes[0].children().len(), 1);
 
 // #[has_many(hot_items: Item, foreign_key = shop_id,
 //     scope = |q| q.left_joins(Item::kind).filter(Kind::name.eq("hot")))]
 let preloaded = Shop::query().includes(Shop::hot_items).all().on(db).await?;         // JOIN in the preload
 let eager = Shop::query().eager_load(Shop::hot_items).all().on(db).await?;       // kinds.name in the ON
-let any = Shop::query().filter(Shop::hot_items.exists()).all().on(db).await?;
+let any = Shop::query().filter(Shop::hot_items.exists()).distinct().all().on(db).await?;
+assert_eq!((preloaded[0].hot_items().len(), eager[0].hot_items().len(), any.len()), (1, 2, 1));
 # Ok(()) }
 ```
 
 `tests/suite_g/grp_in_m/js_features.rs` runs this page on SQLite and Postgres (`guide_js_page`) and snapshots the
-statements. A `default_scope` that joins (`joins(..)`) is built: see [querying, section 355](querying.md#355-a-default_scope-that-joins-and-joining-to-a-scoped-model). Only the same-statement eager default
-(`includes(..).references(..)` that also loads the association) is not, for the reason given there.
+statements. A `default_scope` that joins (`joins(..)`) is built: see [querying, section 355](querying.md#355-a-default_scope-that-joins-and-joining-to-a-scoped-model). So is the same-statement eager default
+(`includes(..).references(..)` that also loads the association): [section 356](#356-default_eager_load-the-association-comes-from-the-scopes-own-join).
 
 ## 122. Nested habtm, `set_ids` in the update, polymorphic columns, aggregates
 
@@ -1897,7 +2008,18 @@ cannot be joined; the rows are the same.
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> {
+#     let db = memory_db().await;
+#     create_table::<Author>(&db).await?;
+#     create_table::<Post>(&db).await?;
+#     create_table::<Comment>(&db).await?;
+#     let mary = Author::new().set(Author::name, "Mary").create().on(&db).await?;
+#     for title in ["one", "two"] {
+#         let post = mary.assoc(Author::posts).create(Post::new().set(Post::title, title)).on(&db).await?;
+#         post.assoc(Post::comments).create(Comment::new().set(Comment::body, title)).on(&db).await?;
+#     }
+#     run(&db, &mary).await
+# }
 # #[model(table_name = "dj_authors")]
 # #[has_many(posts: Post)]
 # #[has_many(comments: Comment, through = posts, source = comments)]
@@ -1910,14 +2032,14 @@ cannot be joined; the rows are the same.
 # #[model(table_name = "dj_comments")]
 # #[belongs_to(post: Post)]
 # pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post>, pub body: String }
-# async fn run(db: &Db) -> Result<()> {
-# let mary: Author = any();
+# async fn run(db: &Db, mary: &Author) -> Result<()> {
 // #[has_many(comments: Comment, through = posts, source = comments)]                    // one JOIN
 // #[has_many(no_joins_comments: Comment, through = posts, source = comments, disable_joins)]
 // SELECT posts.id FROM posts WHERE posts.author_id = ?
 // SELECT comments.* FROM comments WHERE comments.post_id IN (?, ?, ..)
 let rows = mary.related(Author::no_joins_comments).order(Comment::id.asc()).all().on(db).await?;
 let n = mary.related(Author::no_joins_comments).count().on(db).await?;   // the same two statements, `COUNT(*)`
+assert_eq!((rows.len(), n), (2, 2));
 # Ok(()) }
 ```
 
@@ -1930,12 +2052,14 @@ statement, and the relation's own scope the last one, as it does for a joined re
 
 - **Order.** When the link before the last is ordered and the relation's scope has no order, the last
   statement carries no `ORDER BY`, `LIMIT` or `OFFSET`: the rows are put in the order of the ids and
-  `limit(n)` / `first()` are taken in memory (Rails' `DisableJoinsAssociationRelation`). A relation scope
-  that orders keeps SQL order, and `reorder` replaces it.
+  `limit(n)` / `first()` are taken in memory (Rails' `DisableJoinsAssociationRelation`). An `order(..)` or
+  `reorder(..)` you add to such a read has no effect (Rails sends it, and orders the rows of one id by it): give the
+  relation's scope an order instead. A relation scope that orders keeps SQL order, and `reorder` replaces it.
 - **Through a `disable_joins` relation.** A relation declared through another `disable_joins`
   relation reads one statement per link of the whole chain (`no_joins_ratings` is three).
 - **`includes(..)`.** `Author::query().includes(Author::no_joins_comments)` reads the owners, then one statement
-  per link over every owner's key (no join), and each owner is given its rows.
+  per link over every owner's key (no join), and each owner is given its rows. `joins`, `eager_load` and `exists`
+  over the relation still join its tables, as in Rails.
 - **Keys.** The intermediate columns are read without a model: integer, text and uuid keys, composite
   links as row values (`(shop_id, order_id) IN ..`).
 - `disable_joins` without `through` is a compile error.
@@ -1996,7 +2120,7 @@ post.assoc(Post::tags).clear().on(db).await?;
 # Ok(()) }
 ```
 
-`dependent = nullify` over a composite link and `set` / `clear` of a singular `has_one … through` are built too ([section 350](#350-composite-through-dependent--nullify-and-a-singular-set)).
+`dependent = nullify` over a composite link and `set` / `clear` of a singular `has_one … through` work the same way ([section 350](#350-composite-through-dependent--nullify-and-a-singular-set)).
 Misuse a type can rule out does not compile: a composite key addressed by a scalar (`Book::find(1_i64).on(db)`), a
 `foreign_key` whose arity differs from the key's (Rails' `CompositePrimaryKeyMismatchError`), and a subquery of
 whole rows where one column is expected (`where(id: subquery)` on a composite model).
@@ -2119,19 +2243,24 @@ const of the column, and a NULL in a column typed NOT NULL is `Error::Decode`.
 
 ## 136. Eager loading and preload statement shape
 
-**A scope that reads the owner is preloaded one owner at a time.** Rails `has_many :posts_with_signature,
+**A scope that reads the owner is preloaded one scope at a time.** Rails `has_many :posts_with_signature,
 ->(author) { where(..) }` is `scope_with = |q, owner| ..`. `includes(..)` of it sends the owners' statement
-and one statement per distinct owner key, each read as `record.related(..)` reads it; `eager_load`
+and one statement per distinct scope: owners whose scope renders the same share one
+([section 197](#197-preloading-a-scope-that-reads-the-owner)). `eager_load`
 of it is `Error::Configuration` ("The association scope 'x' is instance dependent ... Eager loading
 instance dependent scopes is not supported."), since a join cannot see one owner at a time.
 
-<!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
 ```rust
-# use std::{collections::BTreeMap, time::Duration};
-# use loco_orm::{prelude::*, guide::bookstore::*};
-# use loco_orm::guide::bookstore::worlds::*;
-# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# use loco_orm::prelude::*;
+# use loco_orm::guide::bookstore::worlds::{create_table, memory_db};
+# use loco_orm::query_assertions::capture_queries;
+# #[tokio::main] async fn main() -> Result<()> {
+# let db = memory_db().await; create_table::<Shop>(&db).await?; create_table::<Item>(&db).await?;
+# for name in ["Tea", "Tea", "Mug"] {
+#     let shop = Shop::new().set(Shop::name, name).create().on(&db).await?;
+#     for item in ["Tea tin", "Mug"] { Item::new().set(Item::shop_id, shop.id).set(Item::name, item).create().on(&db).await?; }
+# }
+# run(&db).await }
 # #[model(table_name = "ep_shops")]
 # #[has_many(own_items: Item, foreign_key = shop_id,
 #     scope_with = |q, shop| q.filter(Item::name.like(format!("{}%", shop.name))))]
@@ -2140,9 +2269,15 @@ instance dependent scopes is not supported."), since a join cannot see one owner
 # #[belongs_to(shop: Shop)]
 # pub struct Item { pub id: Id<Item>, pub shop_id: Id<Shop>, pub name: String }
 # async fn run(db: &Db) -> Result<()> {
-let shops = Shop::query().includes(Shop::own_items).order(Shop::id).all().on(db).await?;
+// Three shops, two of them with the same name: the shops, then one statement per scope.
+let read = Shop::query().includes(Shop::own_items).order(Shop::id).all();
+let (shops, sent) = capture_queries(read).on(db).await;
+assert_eq!(sent.queries.len(), 3);
+let shops = shops?;
 let first: Vec<&str> = shops[0].own_items().iter().map(|i| i.name.as_str()).collect();
-// `Shop::query().eager_load(Shop::own_items)` is a Configuration error.
+assert_eq!(first, ["Tea tin"]);
+let refused = Shop::query().eager_load(Shop::own_items).all().on(db).await;
+assert!(matches!(refused, Err(Error::Configuration(_))));
 # Ok(()) }
 ```
 
@@ -2158,8 +2293,8 @@ A pool for `rel.available(..)` is typed by the relation, so a row of another mod
 **A `Preloader` reads a `through` hop by hop.** `Preloader::on(rows).includes(Shop::north_tags).includes(Shop::tags)` sends
 one statement per link, each keyed by the previous link's rows, and merges the statements of equal shape
 (here the `tags` read of both relations is one statement: three in all). `rel.available(pool)` on a
-`through` covers the last link; the middle rows are still read. `Query::includes` of a `through` stays one
-joined statement. Links with a polymorphic type, a composite key or a scope that joins are read joined.
+`through` covers the last link; the middle rows are still read. `Query::includes` of a `through` reads the same
+way, one statement per link. Links with a composite key or a scope that joins or limits are read joined.
 
 **A nested `eager_load` is one statement** (`Shop::query().eager_load(Shop::items.eager_load(Item::tags))`,
 Rails' `JoinDependency`): every level is joined, the rows are deduplicated per level into the graph, and a
@@ -2169,8 +2304,9 @@ twice is read under an alias, as Rails' `alias_tracker` names it: `<relation>_<p
 (`Shop::query().eager_load(Shop::items.eager_load(Item::tags)).eager_load(Shop::north_items.eager_load(Item::tags))`
 reads `items` a second time as `"north_items_shops"` and the `tags` under it as `"tags_items"`; each branch is
 read from its own join).
-A typed column names the first visit; a filter on the second visit is not addressable (use `eager_load_as` for a
-self-join of the root).
+A typed column names the first visit; to filter or order by the second one, name its alias with `reads_alias`
+([section 161](#161-naming-the-second-visit-of-an-eager-loaded-table-reads_alias)), or use `eager_load_as` for a
+self-join of the root.
 
 `tests/suite_h/grp_e3_filter/ep_features.rs` runs this page on SQLite and Postgres (`guide_owner_scope_preload`, `hop_by_hop`,
 `limited_order`, `belongs_to_owner_scope`, `nested_eager_load`, `nested_alias_eager_load`).
@@ -2202,15 +2338,16 @@ Assigning the held record sends nothing. Any other record replaces the held one 
 record is written. `set` is the same assignment for an owner that holds nothing: it reads the
 current target first.
 
-`clear_over(held, db)` is `firm.account = nil` over a held target: with `Some(&held)` the relation's
+`clear_over(held)` is `firm.account = nil` over a held target: with `Some(&held)` the relation's
 `dependent` runs on that one record (`delete` here destroys it, so its `before_destroy_in` runs inside
 the same transaction) and no `SELECT` of the target is sent; with `None` nothing is sent and the
-answer is `false`. `before_destroy_in` only reads (`E: Executor`): a write there does not compile.
+answer is `false`.
 
 **A hook that reads before a delete.** `Callbacks::before_destroy_in(&self, db)` is `before_destroy`
 with the executor the delete runs on, so a hook can look at the record's associations (Rails
 `before_destroy { raise unless students.empty? }`). An `Err` stops the delete; it runs after
-`before_destroy` and before the chain's `before_destroy` callbacks.
+`before_destroy` and before the chain's `before_destroy` callbacks. Written with `E: Executor`, as here, it can
+only read; with `E: Primary` it can write too, inside the delete's transaction.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -2263,9 +2400,10 @@ The STI `type IN (...)` condition and the soft-delete term stay; only the target
 
 ### 140.5 Collection counters and commit-callback dedupe
 
-A `has_many` with `counter_cache = col` now moves the owner's counter on `create` (+1), `delete` /
+A `has_many` with `counter_cache = col` moves the owner's counter on `create` (+1), `delete` /
 `destroy` (-n), `clear` and `delete_all(Dependent::DeleteAll)` (-n; with no child hook that needs the
-rows this is one `DELETE` and one `UPDATE`). When the child's own `belongs_to` or `polymorphic` already keeps the same
+rows a delete is one `DELETE` and one `UPDATE`; a `clear` that sets the key to NULL reads the children and
+updates each). When the child's own `belongs_to` or `polymorphic` already keeps the same
 column, only that side moves it (Rails `inverse_updates_counter_cache?`). `push` of a stored child, `replace`
 and a `Graph` move it as well. Inside a transaction, writes to one record (same model, same key) from separate instances run their
 `after_commit` / `before_commit` callbacks once, for the last instance: a create followed by an
@@ -2337,9 +2475,11 @@ assert_eq!(
 # Ok(()) }
 ```
 
-`dependent = restrict` is unchanged (`Error::ForeignKeyViolation`, Rails' `DeleteRestrictionError`). On a `through`
+`dependent = restrict_with_exception` is `Error::DeleteRestricted`, Rails' `DeleteRestrictionError`, and `dependent =
+restrict` is `Error::ForeignKeyViolation`. On a `through`
 association the check runs on the target rows the join reaches, as for `restrict` (`tests/suite_b/grp_a1_au/ag_features.rs` covers it). The relation name is humanized (`line_items` is
-`line items`). Not built: translating the message through I18n (see `i18n-messages` in GAPS-PP).
+`line items`). `Messages::translate::<Firm>(errors)` rewrites the message under the app's own text and relation name
+([section 154](#154-unsaved-records-translated-names-and-belongs_to-default)).
 
 ## 148. A scope on one link of a `through`
 
@@ -2354,11 +2494,13 @@ Naming a model no link of the relation reaches panics the first time the relatio
 
 ## 154. Unsaved records, translated names, and `belongs_to default:`
 
-**`unsaved`.** `Post::new().set(Post::title, "x").unsaved(&db)` is Rails' `Post.new(title: "x")` held as a value
-(`Unsaved<Post>`): each column as the shape sets it, else the table's own literal default, else NULL. The default is read as the column's
+**`unsaved`.** `Post::new().set(Post::title, "x").unsaved(&db)` (with `use loco_orm::NewRow`) is Rails' `Post.new(title: "x")` held as a value
+(`Unsaved<Post>`): each column as the shape sets it, else the value the model's default scope pins it to, else the
+table's own literal default, else NULL. The table's default is read as the column's
 type, whatever that is (a date, `jsonb`, an array, a range); a time without an offset is a wall time in the pool's
-`default_timezone`; a default the database computes (`now()`) is not known before the insert, so it is NULL. Two unsaved
-records are equal when their columns are. The table defaults are read once per table per `Db`, cached, and
+`default_timezone`; a default the database computes (`now()`) is not known before the insert, so it is NULL. As in
+Rails, two unsaved records are equal when both have the same key set; one without a key equals only itself and its
+clones. The table defaults are read once per table per `Db`, cached, and
 kept out of statement hooks and logs; a migration clears the cache.
 
 **Translated names.** `Messages` takes the I18n names Rails reads from `activerecord.attributes.*`:
@@ -2392,7 +2534,8 @@ let texts = messages.full_messages_in(Person::references, &errors);
 ```
 
 A `restrict` refusal is `ErrorKind::Restricted { relation, many }`; its default text is unchanged ("Cannot
-delete record because dependent companies exist"), and a registered relation name replaces the relation word.
+delete record because dependent companies exist"), and `messages.translate::<Firm>(&errors)` writes a registered
+relation name in place of the relation word, in the app's own text when it gave one (`%{record}` is the name).
 
 **`belongs_to default`.** `#[belongs_to(developer: Developer, foreign_key = developer_id, default = first_developer)]`
 names an async fn that picks the parent when the key is NULL, before validation, on create and on update:
@@ -2413,7 +2556,7 @@ async fn first_developer<M: Model, E: Executor>(_draft: &Draft<'_, M>, db: &E) -
 # Ok(()) }
 ```
 
-A key the write sets is kept; clearing it (`developer_id(None)`) takes the default again. A single-column
+A key the write sets is kept; clearing it (`.set(Project::developer_id, None)`) takes the default again. A single-column
 foreign key only.
 
 ## 156. A morph over a string id column (`id_text`)
@@ -2437,7 +2580,8 @@ foreign key only.
 column). Reads parse the text back into the key (a value that does not parse is `Error::Decode`); filters
 (`eq`, `any_of`) and preloads use the same text form.
 
-Not supported: `has_many(.., as = ..)` over an `id_text` morph.
+Not supported: `has_many(.., as = ..)` or `has_one(.., as = ..)` over an `id_text` morph. It compiles, but its reads
+compare the text column with the key as a number, which PostgreSQL refuses.
 
 ### `primary_key = column` per target
 
@@ -2466,8 +2610,10 @@ primary_key: :name, polymorphic: true`.
 
 Rules: give it for every target or for none; it does not combine with `id_text` (the column text is already the
 reference); the column must be a `String` field of the target (anything else is a compile error). The column
-must be unique in the target table: on a duplicate a preload takes the first row. Not supported: `has_many(.., as = ..)`
-over such a morph, and `From` conversions of the target models into the key enum.
+must be unique in the target table: on a duplicate a preload takes the first row. The other side names the same
+column, as in Rails: `#[has_many(essays: Essay, as = writer, primary_key = name)]` on `Author` (without it the
+relation compares the primary key and finds nothing). There is no `From` conversion of a target's key into the key
+enum.
 
 ## 157. Preloading over rows that already carry the relation (`Row`)
 
@@ -2495,8 +2641,9 @@ rows pass through with no statement; the plain rows are loaded in one batch, and
 order. Rails: a preload over records of which some already have the association loaded.
 
 `OverRows` is a `Participant`, so `.also(..)` groups it with other preloads. Compile-time only: a row's loaded
-state is its type, there is no runtime "is it loaded" probe. The loaded level must be the root of the
-preload; a loaded middle level of a through chain is not supported.
+state is its type, there is no runtime "is it loaded" probe. To add more relations to rows that carry some, use
+`Preloader::loaded(rows).includes(..)`. A loaded middle row of a `through` chain is given with
+`rel.via_loaded(&owner, &middle)`, and the preload then starts at the link after it.
 
 ## 158. Nested attributes through `create_with` (`Query::create_with_nested`)
 
@@ -2844,42 +2991,44 @@ let likes = Like::filter(Like::post_id.in_list(post_ids))
 
 Grouped preloads share one statement when they read the same table: `Preloader::on(favorites).includes(AuthorFavorite::author)
 .includes(AuthorFavorite::favorite_author)` sends one `authors` read for both `belongs_to`, and both accessors then read the
-loaded rows without a statement (`inverse-of`).
+loaded rows without a statement.
 
 A through preload reads hop by hop, in the order the includes were written, as Rails' `Preloader` does:
 
 ```rust
-# use std::{collections::BTreeMap, time::Duration};
-# use loco_orm::{prelude::*, guide::bookstore::*};
-# use loco_orm::guide::bookstore::worlds::*;
-# use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<SpacePirate>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Treasure>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<PriceEstimate>(&db).await?; run(&db).await }
-# #[model(table_name = "qc_pirates")]
-# #[has_many(treasures: Treasure, foreign_key = pirate_id)]
-# #[has_many(treasures_with_annotation: Treasure, foreign_key = pirate_id, scope = |q| q.annotate("yarrr"))]
-# #[has_many(treasure_estimates_with_annotation: PriceEstimate, through = treasures_with_annotation, source = price_estimates)]
-# pub struct SpacePirate { pub id: Id<SpacePirate> }
+# use loco_orm::prelude::*;
+# use loco_orm::guide::bookstore::worlds::{create_table, memory_db};
+# use loco_orm::query_assertions::capture_queries;
+# #[tokio::main] async fn main() -> Result<()> {
+# let db = memory_db().await; create_table::<SpacePirate>(&db).await?;
+# create_table::<Treasure>(&db).await?; create_table::<PriceEstimate>(&db).await?;
+# SpacePirate::new().create().on(&db).await?;
+# run(&db).await }
+#[model(table_name = "qc_pirates")]
+#[has_many(treasures: Treasure, foreign_key = pirate_id)]
+#[has_many(estimates: PriceEstimate, through = treasures, source = price_estimates, scope = |q| q.annotate("yarrr"))]
+pub struct SpacePirate { pub id: Id<SpacePirate> }
 # #[model(table_name = "qc_treasures")]
 # #[has_many(price_estimates: PriceEstimate, foreign_key = treasure_id)]
 # pub struct Treasure { pub id: Id<Treasure>, pub pirate_id: Option<Id<SpacePirate>> }
 # #[model(table_name = "qc_price_estimates")]
 # pub struct PriceEstimate { pub id: Id<PriceEstimate>, pub treasure_id: Option<Id<Treasure>> }
 # async fn run(db: &Db) -> Result<()> {
-// 1. SELECT pirates.* ... LIMIT 1
-// 2. SELECT treasures.* WHERE looter_type = ? AND looter_id = ? /* yarrr */   (the through scope's `annotate`)
-// 3. SELECT treasures.* WHERE looter_type = ? AND looter_id = ?               (the plain include)
-// no `price_estimates` read: the first hop found no treasure
-let pirate = SpacePirate::query()
-    .includes(SpacePirate::treasure_estimates_with_annotation)
-    .includes(SpacePirate::treasures)
-    .first().on(db)
-    .await?;
+let read = SpacePirate::query().includes(SpacePirate::estimates).includes(SpacePirate::treasures).first();
+let (pirate, sent) = capture_queries(read).on(db).await;
+// The pirate, the treasures of the `through` with its scope's `annotate`, the plain include.
+// No `qc_price_estimates` read: the first hop found no treasure.
+assert_eq!(sent.queries.len(), 3);
+assert!(sent.queries[1].ends_with(r#""qc_treasures"."pirate_id" = ? /* yarrr */"#));
+assert!(sent.queries[2].ends_with(r#""qc_treasures"."pirate_id" = ?"#));
+# pirate?;
 # Ok(()) }
 ```
 
 One owner binds `= ?`, several bind `IN (..)`. A polymorphic link tests its type column on the table it reads, and
-the relation's `annotate` comment rides every statement of the chain. The through hop's middle table is read as
-`t.*` and its keys are found by column name (`through-annotation-sql`).
+the `annotate` comment of the `through` relation's own scope rides every statement of the chain. One in the scope of
+the relation `through` names is not written by a preload, where Rails writes it; `related` writes both. The through
+hop's middle table is read as `t.*` and its keys are found by column name.
 
 ### A client deadline for a silent server (`ConnectOptions::client_timeout`)
 
@@ -2983,27 +3132,29 @@ A typed record cannot hold a column its struct does not declare, so the value co
 
 **Batch walks.** `Query::in_batches` gives an `InBatches`: a walk in cursor order, `of` rows at a time. The `Cursor` is the
 column or columns it is ordered and bounded by (Rails' `cursor:`): the model's key by default (`PrimaryKey`), a typed column
-(`Post::id`) or a tuple of two to four. `start_at` and `finish_at` are `start:` and `finish:` (inclusive); `use_ranges`
+(`Post::id`) or a tuple of two to four. `start` and `finish` are `start:` and `finish:` (inclusive), and `start_at` and
+`finish_at` read them back; `use_ranges`
 forces range batches (`key > a AND key <= b`) on a constrained query, or `false` forces `key IN (..)` on an unconstrained
 one; `touch_all` is one `UPDATE` of the timestamp columns per batch, answering the rows written. `Loaded::in_batches` is the
 same walk over rows already in memory (`LoadedBatches`): no executor is taken, so no statement can be sent.
 
-**Loaded rows.** `Loaded::into_records` takes the rows out, leaving the handle reset; `one_of`, `many_of` and `none_of` are
+**Loaded rows.** `Loaded::into_records` consumes the handle and answers its rows; `one_of`, `many_of` and `none_of` are
 Rails' `one? { }`, `many? { }` and `none? { }`. `Loading::is_background` says whether a query runs in the background
 rather than on first read, and `Query::exists_async` starts asking whether any row matches (`async_exists?`).
 
 **Aliased joins.** `Query::left_join_alias` is a `LEFT JOIN` along a relation under an alias (the alias's columns become
 nullable); `left_join_alias_from` and `join_alias_from` start from a table already joined under an alias. `full_join_as` and
-`right_join_as` are `FULL JOIN <table> AS <alias> ON <condition>` and `RIGHT JOIN ..`: the unmatched rows are kept, so the
-columns of the optional side are nullable in a projection. A `TableAlias` is a second name for a model's table, declared with
+`right_join_as` are `FULL JOIN <table> AS <alias> ON <condition>` and `RIGHT JOIN ..`: the unmatched rows of the alias are
+kept. After a full join the alias's columns are nullable in a projection. The types do not mark the tables that were in the
+query before as optional: project only the alias's columns, or read the others as nullable. A `TableAlias` is a second name for a model's table, declared with
 `alias!`. `merge_joined_loading` is `merge_joined` that keeps the other query's loads, nested under the relation that joins it.
 
 **CTEs and select shape.** `cte_materialized` is `cte` with `AS MATERIALIZED (..)` (computed once) and `cte_not_materialized`
 is `AS NOT MATERIALIZED (..)` (the planner may inline it). `bare_select` renders the select with no projection at all
 (`SELECT FROM ..`, as Arel does); it is compile-only, databases reject it.
 
-**Conditions and defaults.** `invert_where` negates every condition as one, `NOT (a AND b)`; a query with no condition stays
-as it is. `first_or_create_many` is `first_or_create([{..}, {..}])`: the first matching row alone, else every shape created
+**Conditions and defaults.** `invert_where` negates every condition as one, `NOT (a AND b)`; a query with no condition is
+an `Error::Unsupported` (Rails sends `WHERE NOT ()`). `first_or_create_many` is `first_or_create([{..}, {..}])`: the first matching row alone, else every shape created
 through the query. A `ScopeForCreate` is the column values a new row of a query starts with (`scope_for_create`): the
 equality conditions, then the `create_with` values over them; `without_create_with` forgets every one (`create_with(nil)`).
 
@@ -3046,9 +3197,10 @@ scope**: authors whose scope renders the same share a statement (`... LIKE '%dav
 each other author has its own. A `through` over such a link does the same for the link and then reads the rest of
 the chain in one statement (3 statements for two scopes). Rails does the same count.
 
-The scope may add a filter and an order; a scope that joins or limits is read per owner. `eager_load`, `joins`
-and `exists` refuse a relation whose scope reads the owner, as Rails raises ArgumentError ("The association scope
-'..' is instance dependent .. Eager loading instance dependent scopes is not supported"). Use `includes` / `Preloader`.
+The scope may add a filter and an order; a scope that joins or limits is read per owner. A join cannot hold a
+relation whose scope reads the owner: `eager_load` is `Error::Configuration` ("The association scope
+'..' is instance dependent .. Eager loading instance dependent scopes is not supported", Rails' `ArgumentError`), and
+`joins` and `exists` are `Error::Unsupported`. Use `includes` / `Preloader`.
 
 ### Self-joined links under a limit
 
@@ -3092,8 +3244,7 @@ Rails lets `Firm.new.clients` hold records before the firm exists. Here the draf
 
 ## 350. Composite `through`: `dependent = nullify` and a singular `set`
 
-[section 133](#133-composite-keys-end-to-end-key-order-and-through-writers) builds the join row of a `has_many … through` over composite links. Two writers named one column of a link and
-were `Error::Unsupported` for a link of several; both now use every component:
+[section 133](#133-composite-keys-end-to-end-key-order-and-through-writers) builds the join row of a `has_many … through` over composite links. Two more writers use every component of the link:
 
 - `dependent = nullify` sets every column of the link to the target NULL (`SET tag_shop = NULL, tag_code = NULL`).
   A column the link to the owner also names (a sharded join row's `blog_id`) is left alone, so the row stays the
@@ -3140,7 +3291,7 @@ memo.assoc(Memo::main_tag).clear().on(db).await?;    // DELETE of the join row
 ## 352. `limit_per_parent`: the first `n` rows of each parent in one preload
 
 `Author::books.order(..).limit_per_parent(n)` inside `includes(..)` loads at most `n` target rows for each
-parent (Rails 7.2 `limit_per_parent`, the "latest three comments of each post" preload). It stays one
+parent (the "latest three comments of each post" preload; Active Record has no counterpart). It stays one
 statement for the whole page of parents: the rows are numbered
 `ROW_NUMBER() OVER (PARTITION BY <owner key> ORDER BY <the include's order>)` in a derived table and the
 numbers `<= n` are kept, which is portable to SQLite 3.25+ and Postgres. The order decides which `n` are the
@@ -3189,8 +3340,8 @@ aggregates, `ids`, `find` and `find_by` still run, and so does a query built on 
 `author.related(Author::books).filter(..)`, `.order(..)`, `.limit(..)` or `.select(..)` is a relation of its
 own (Rails `AssociationRelation`), and only the load of the association itself is refused. The same holds
 for a `belongs_to` or `has_one`, whose `related(..)` is a query here and has no counterpart in Rails.
-An association read through a NULL key sends nothing, so it answers no row on a strict record too; a `has_one` or
-`has_many` through a `belongs_to` whose key is NULL is refused, as in Rails.
+A `belongs_to` read through a NULL key sends nothing, so it answers no row on a strict record too, and so does a
+`has_many` through such a `belongs_to`; a `has_one` through one is refused, as in Rails.
 `author.assoc(Author::books)` of a strict record follows the same rule. What Rails loads the association for is
 refused: `load`, `reload`, `query()`, `nth`, `take`, `destroy_all`, and every write of a `has_one` (`create`, `set`,
 `clear`), which looks for the row it replaces. What it does not load is allowed: `create` and `push` on a collection,
@@ -3311,9 +3462,10 @@ let active = Post::query().filter(Author::active.eq(true)).all().on(db).await?;
 # Ok(()) }
 ```
 
-- **One statement.** `all`, `find`, `first` and `count` carry the join; a
+- **One statement.** `all`, `first`, `count` and `Post::query().find(id)` carry the join; a
   `has_many` default folds the joined rows into one parent each, and a `limit` windows parents,
-  as `eager_load` does.
+  as `eager_load` does. `Post::find(id)` answers the plain record: it applies the `default_scope`, but reads
+  no association.
 - **Filtering.** The joined table is in the scope of `query()`, `Model::filter` and the other
   `Model::` starters: `Post::query().filter(Author::active.eq(true))`, `order(Author::name)`
   and the like type-check with no `.joins(..)`, and the statement keeps its one `LEFT JOIN`
@@ -3333,8 +3485,8 @@ let active = Post::query().filter(Author::active.eq(true)).all().on(db).await?;
 
 ## 357. `count_for`, a filtered `with_count` and a nested `with_count`
 
-**`count_for`** counts a has_many for parents you already hold, in one grouped statement per chunk of
-parents (the `with_count` statement of [section 357](#357-count_for-a-filtered-with_count-and-a-nested-with_count)): `Post::count_for(Post::comments, &posts).on(db)` answers a
+**`count_for`** counts a has_many for parents you already hold, in one statement per chunk of
+parents (the one `with_count` sends): `Post::count_for(Post::comments, &posts).on(db)` answers a
 `Vec<i64>` **aligned to the slice** (`counts[i]` belongs to `posts[i]`; a repeated parent repeats its
 count, a parent with no related row is `0`). The relation form is the same call, and a `through`, scoped or
 composite-key relation counts what `related` reads.
@@ -3476,9 +3628,6 @@ assert!(reviews.iter().all(|r| r.is_strict_loading()));
 
 A row that was preloaded with `includes(..)` before the record was marked does not carry the mode, as in Rails.
 
-`strict_loading_n_plus_one()` replaced a query-level form of the same
-name that marked the rows of a multi-row read (not Rails; removed).
-
 **Propagation.** `Query::strict_loading()` also marks the nested includes the
 query holds, so `Author::query().includes(Author::books.includes(Book::reviews)).strict_loading()` makes the books and
 the reviews strict too (Rails propagates the mark to the preloaded records). Call order does not matter:
@@ -3499,16 +3648,17 @@ assert!(authors[0].books().iter().all(|b| b.is_strict_loading()));
 # Ok(()) }
 ```
 
-**Assoc writers.** Not built, and nothing to build: `create`, `build` and `<<` on an association do not read
-the association first, so a strict row has no lazy read to refuse (Rails does not raise there either).
+**Writers.** `create`, `build` and `push` on a collection do not read it first, so a strict row has no lazy read
+to refuse. The writes of a `has_one` look for the row they replace and are refused, as in Rails
+([section 353](#353-strict_loading-rows-that-refuse-a-lazy-association-query)).
 
 `tests/suite_b/grp_a1_au/ar_strict_n_plus_one.rs` runs all of this on SQLite and Postgres and asserts that no statement is sent
 for a refused read.
 
 ## 420. `unscope(:group)` on a grouped query, and a relation scope that groups
 
-`unscope(Clause::Group)` takes the grouping off, as Rails' `unscope(:group)`; on a `Grouped` query it
-keeps the grouping and works on the rest, so `unscope(Clause::Having)` drops the `HAVING` only.
+`unscope(Clause::Group)` takes the grouping off, as Rails' `unscope(:group)`, and any other clause leaves it:
+`unscope(Clause::Having)` drops the `HAVING` only. The type stays `Grouped`; `records()` reads the rows.
 `unscope_group()` ([querying, section 95](querying.md#95-unscope-of-annotations-and-grouping-having-on-a-plain-query)) still turns a grouped query back into plain rows.
 
 ```rust
@@ -3523,7 +3673,7 @@ let plain = Supplier::query().group(Supplier::name).unscope(Clause::Group).recor
 ```
 
 A relation scope may group: end it with `records()`, as Rails' `-> { group(:id).having("..") }`.
-`related` and a preload write the `GROUP BY` and `HAVING`; a `joins`, `includes` or `exists` refuses such a
+`related` and a preload (`includes`) write the `GROUP BY` and `HAVING`; `joins`, `eager_load` and `exists` refuse such a
 scope, because a join cannot hold a grouped read.
 
 ```rust
@@ -3581,7 +3731,8 @@ pub struct CcLine {
 
 `#[polymorphic(Message, Comment, dependent = delete)]` is `belongs_to :entryable, polymorphic: true, dependent: :destroy`, and over a
 `#[delegated_type]` it is `delegated_type .., dependent: :destroy`: when the owner is deleted, the row its key names (of whichever class)
-goes through its own delete after it, with its callbacks and not as `destroyed_by_association`; a target already gone is skipped.
+goes through its own `destroy` after it, with its callbacks and not as `destroyed_by_association`; a target already gone is skipped.
+`dependent = delete_all` (Rails `:delete`) is one `DELETE` with no callbacks, and `destroy_async` leaves it to a job.
 
 ## 550. Polymorphic `has_many` on a single-table-inheritance subtype
 
@@ -3637,13 +3788,14 @@ Book::query().includes(Book::reviews).all().on(db).await?;
 
 ## 549. `has_many :through` writes and `source_type` as Rails
 
-`record.assoc(Doctor::patients).create(..)` builds the target from the through relation's own scope: `has_many :vips, -> { where(vip: true) },
+`doctor.assoc(Doctor::vips).create(..)` builds the target from the through relation's own scope: `has_many :vips, -> { where(vip: true) },
 through: :appointments` makes a vip, over the column default. `delete` and `clear` of join rows nothing watches (no counter cache on the join
 model, no remove callbacks) are Rails' `delete_all`: one `DELETE`, the rows are not read first; `destroy` and a collection with callbacks keep the
 per-row path. The `source_type` test of a polymorphic through is written in the `ON` of the join to the through table
 (`LEFT JOIN taggings ON taggings.taggable_type = 'Video' AND taggings.tag_id = tags.id`), as Rails writes it, so `Tag::videos.missing()` is a tag with
 no video tagging at all and not one with any other type. To filter on the join table's columns, read through `record.related_through(rel)`: the
-join model is in that query's scope. A nested through (`Country::pets`) reads and joins; it has no write methods (Rails raises
+join model is in that query's scope. A nested through (`Country::pets`) reads and joins, and cannot be written: over a `has_many` or
+`has_one` source the write methods do not compile, over any other they answer `Error::Unsupported` (Rails raises
 `HasManyThroughNestedAssociationsAreReadonly`). `tests/suite_f/grp_xc_xe/xe_through.rs` runs the writes on SQLite and PostgreSQL; the corpus app `throughx` diffs 14 steps
 against ActiveRecord.
 
@@ -3652,11 +3804,12 @@ against ActiveRecord.
 Three corpus apps (`guild`, `estate`, `archive`, 53 steps in all) run ActiveRecord and Loco on the same database and agree on
 SQLite and PostgreSQL. What they added:
 
-- **A self-referential relation in `exists`, `missing`, `any`.** `Member::filter(Member::apprentices.missing())` (Rails
-  `Member.where.missing(:apprentices)`) reads the target as `members_1` in the correlated subquery, so the outer row keeps
-  the table's own name; a condition written on the target, `Person::reports.any(Person::level.eq(1))`, follows the alias
+- **A self-referential relation in `exists`, `missing`, `any`.** `Member::filter(Member::apprentices.missing())` is Rails'
+  `Member.where.missing(:apprentices)`: a left join of the target as `apprentices_members`, and `exists` is an inner join under
+  the same name. `any`, and either of the two under `!` or `|`, is a subquery that reads the target as `members_1`. The outer
+  row keeps the table's own name; a condition written on the target, `Person::reports.any(Person::level.eq(1))`, follows the alias
   (`tests/suite_k/grp_xf_z1/xi_self_exists.rs`).
-- **`has_one` assignment of a new row.** `owner.assoc(Owner::badge).set_new(Badge::new().set(Badge::title, "x"), db)` is
+- **`has_one` assignment of a new row.** `owner.assoc(Owner::badge).set_new(Badge::new().set(Badge::title, "x"))` is
   `owner.badge = Badge.new(..)`: the old target leaves as `dependent` says, then the new row is inserted, so a unique index
   on the key does not refuse the swap. `create` is `create_badge` (save first). A database error from `create` comes back
   as itself, also on PostgreSQL (`tests/suite_k/grp_xf_z1/xi_has_one_assign.rs`).
@@ -3672,7 +3825,7 @@ SQLite and PostgreSQL. What they added:
 
 ## 527. Association extensions through the proxy, `size` of any collection
 
-A `has_many :posts do def recent .. end` block is a trait implemented for the proxy of that one relation, `HasManyOf<'_, author::posts>`; `self.owner()` is Rails' `proxy_association.owner` and `self.query()` the scoped collection. The proxies of a `has_many .. through` and of a `has_and_belongs_to_many` have `owner()` and `proxy_association()` too. `collection.size` is `size()` for every `has_many`: the owner's counter column when the relation has `counter_cache` and the column holds a number, a `COUNT` otherwise. An owner-reading scope (`scope_with = |q, author| q.filter(raw::condition("views > ?").bind(author.threshold))`) renders `(views > 5)` as Rails' `->(author) { where("views > ?", ..) }` does. `loco-orm-corpus/apps/assocext` runs it against ActiveRecord on SQLite and Postgres (0 differences); `tests/suite_f/grp_d1838_dy/d1927_assoc_ext.rs` pins `size` and `owner`.
+A `has_many :posts do def recent .. end` block is a trait implemented for the proxy of that one relation, `HasManyOf<'_, author::posts>`; `self.owner()` is Rails' `proxy_association.owner` and `self.query()` the scoped collection. The proxies of a `has_many .. through` and of a `has_and_belongs_to_many` have `owner()` and `proxy_association()` too. `collection.size` is `size()` on each of them: the owner's counter column when the relation has an active `counter_cache` (`NULL` is 0) and nothing was written through this proxy, a `COUNT` otherwise. `is_empty()` and `any()` read the same counter. An owner-reading scope (`scope_with = |q, author| q.filter(raw::condition("views > ?").bind(author.threshold))`) renders `(views > 5)` as Rails' `->(author) { where("views > ?", ..) }` does. `loco-orm-corpus/apps/assocext` runs it against ActiveRecord on SQLite and Postgres (0 differences); `tests/suite_f/grp_d1838_dy/d1927_assoc_ext.rs` pins `size` and `owner`.
 
 ## 556. `reload` keeps strict loading
 
@@ -3694,7 +3847,7 @@ the counter's `UPDATE` and the counter still moves.
 
 ## 569. A `has_one` dependent acts only on a row that exists
 
-`#[has_one(.., dependent = delete_all)]` (Rails `dependent: :delete`) and `dependent = nullify` load the owned row and write only
+`#[has_one(.., dependent = delete_all)]` (Rails `dependent: :delete`) and `dependent = nullify` look for the owned row and write only
 when there is one, as Rails' `HasOneAssociation#delete` does: a person without an avatar sends no `DELETE avatars`. A
 `has_many` with `delete_all` or `nullify` sends its single statement whatever is there. The restrict kinds only read.
 
@@ -3717,7 +3870,7 @@ assert!(np.is_strict_loading_n_plus_one_only());            // Rails `strict_loa
 
 With `db.set_action_on_strict_loading_violation(StrictLoadingAction::Log)` a violation runs the read and reaches
 `db.on_strict_loading_violation(|e| ..)`; `e.message()` is the text Rails logs
-(`Author` is marked for strict_loading, naming the `Book` association `:books`) and
+(``  `Author` is marked for strict_loading. The Book association named `:books` cannot be lazily loaded.  ``) and
 `db.action_on_strict_loading_violation()` reads the setting back. A nested-attributes write on a `deprecated`
 association (`Graph::nested`) reports the use as `MethodKind::NestedAttributes` (`books_attributes=`).
 
@@ -3766,6 +3919,6 @@ Public names the topics of this page use that no earlier section names. Each is 
 |---|---|
 | `CollectionMark` | The strict mark of the rows a record in `n_plus_one_only` mode read from a `has_many` (Rails `Association#set_strict_loading`). |
 | `CountAlias` | A marker type naming one `with_count_as` count. |
-| `LooseMark` | The off switch of strict loading (Rails `strict_loading!(false)` on a record, `strict_loading(false)` on a relation): a set with it at its head is not st |
-| `before_add_count` | How many `before_add` callbacks the relation declares (Rails `Model.before_add_for_&lt;name>.length`): a relation with the same name on another model has |
+| `LooseMark` | The off switch of strict loading (Rails `strict_loading!(false)` on a record, `strict_loading(false)` on a relation): the rows of a load list that starts with it are not strict. |
+| `before_add_count` | How many `before_add` callbacks the relation declares (Rails `Model.before_add_for_<name>.length`): a relation with the same name on another model has its own list. |
 | `klass_of` | The class a relation targets (Rails `reflection.klass`): an error for a polymorphic `belongs_to`, whose class is only known per row. |

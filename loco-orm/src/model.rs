@@ -488,7 +488,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     fn __validate(_draft: &Draft<'_, Self>, _errors: &mut crate::error::ValidationErrors) {}
 
-    /// Whether a field declares a rule that needs a query (`unique`).
+    /// Whether a field declares a rule that needs a query (`uniqueness`).
     #[doc(hidden)]
     const QUERY_RULES: bool = false;
 
@@ -1439,13 +1439,13 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     }
 }
 
-/// The five points where application code joins a write. `#[model(callbacks)]`
+/// The points where application code joins a write, one function each. `#[model(callbacks)]`
 /// on the struct says the application provides `impl Callbacks for Post`; every function
 /// has a default that does nothing.
 ///
-/// Rails has 19 callback points; each extra one is a place where a write does
-/// something its call site does not show. A model with callbacks writes only through a
-/// transaction (its `Write` is `MultiStatement`): `after_write` can fail a write whose
+/// [`callbacks`](Self::callbacks) registers any number per point of Rails' chain. A model with
+/// callbacks writes in a transaction, its own on the pool, else the open one (its `Write` is
+/// `MultiStatement`): `after_write` can fail a write whose
 /// statement has already run, and only a transaction can take that statement back.
 pub trait Callbacks: Record {
     /// Register callbacks: any number per point (`before_validation`, `before_save`,
@@ -2941,7 +2941,7 @@ pub trait Record: Keyed {
     }
 
     /// Whether the stored record passes every rule (Rails `valid?` on a loaded record: all
-    /// columns, not only the changed ones), the `unique` rules included: they query, leaving the
+    /// columns, not only the changed ones), the `uniqueness` rules included: they query, leaving the
     /// record's own row out. `Error::Validation` carries the failures. For code that cannot
     /// await, [`valid_without_queries`](Self::valid_without_queries) skips the rules that query.
     fn valid<E: Executor>(&self, db: &E) -> impl Future<Output = Result<()>> + Send
@@ -2951,7 +2951,7 @@ pub trait Record: Keyed {
         crate::write::valid_record_with(self, 0, db)
     }
 
-    /// [`valid`](Self::valid) without the rules that query (`unique`): no executor, no await.
+    /// [`valid`](Self::valid) without the rules that query (`uniqueness`): no executor, no await.
     fn valid_without_queries(&self) -> std::result::Result<(), crate::error::ValidationErrors>
     where
         Self: Writable,
