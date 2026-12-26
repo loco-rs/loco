@@ -13,6 +13,7 @@
 #[path = "../support.rs"]
 mod support;
 
+mod based;
 mod binds;
 mod bool_enum;
 mod catalog;

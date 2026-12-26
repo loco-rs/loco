@@ -511,6 +511,8 @@ pub struct Generator<'a> {
     pub(crate) sti: Option<(&'a Ident, &'a [Expr])>,
     pub(crate) sti_within: Vec<syn::Path>,
     pub(crate) sti_base: Option<syn::Path>,
+    /// `base = Self`: the model is its own `base_class`.
+    pub(crate) sti_own_base: bool,
     pub(crate) sti_default: Option<Expr>,
     pub(crate) filter: Option<Vec<Expr>>,
     pub(crate) extras: Extras,
@@ -618,6 +620,7 @@ impl<'a> Generator<'a> {
                 .map(|s| {
                     let mut within = s.within.clone();
                     if let Some(base) = &s.base
+                        && !s.own_base()
                         && !within
                             .iter()
                             .any(|w| quote!(#w).to_string() == quote!(#base).to_string())
@@ -627,7 +630,15 @@ impl<'a> Generator<'a> {
                     within
                 })
                 .unwrap_or_default(),
-            sti_base: args.sti.as_ref().and_then(|s| s.base.clone()),
+            sti_base: args
+                .sti
+                .as_ref()
+                .filter(|s| !s.own_base())
+                .and_then(|s| s.base.clone()),
+            sti_own_base: args
+                .sti
+                .as_ref()
+                .is_some_and(crate::args::StiArgs::own_base),
             sti_default: args.sti.as_ref().and_then(|s| s.default.clone()),
         }
     }
@@ -754,6 +765,11 @@ impl<'a> Generator<'a> {
             })
             .collect();
         static_sql::static_sql_fn(&self.krate, &self.table, &key.column, &columns)
+    }
+
+    /// The base model of the family, whose name a polymorphic reference to this subtype stores.
+    pub(crate) fn family_base(&self) -> Option<&syn::Path> {
+        self.sti_within.first().filter(|_| !self.sti_own_base)
     }
 
     pub(crate) fn generate(&self) -> Result<Tokens> {

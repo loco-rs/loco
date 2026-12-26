@@ -597,7 +597,7 @@ impl Generator<'_> {
                             // `polymorphic_name` does (`Dog.toys` asks `owner_type = 'Animal'`).
                             // The reference may name the base or the subtype itself (its stored name is
                             // the base's either way), so the kind is left to inference.
-                            let hop = self.sti_within.first().map_or_else(|| quote!(#p::morph_hop::<#model, _>(<#target>::#field)), |base| quote!({
+                            let hop = self.family_base().map_or_else(|| quote!(#p::morph_hop::<#model, _>(<#target>::#field)), |base| quote!({
                                     use #p::MorphProbeSub as _;
                                     #p::MorphProbe::<#model, #base, _>::new(<#target>::#field).hop()
                                 }));
@@ -746,7 +746,7 @@ impl Generator<'_> {
             // target: its rows carry no seed of their own type.
             let inv = if relation.morph_as.is_some()
                 && relation.through.is_none()
-                && !self.sti_within.is_empty()
+                && self.family_base().is_some()
             {
                 quote!(#p::PolymorphicInverse)
             } else if relation.morph_as.is_some() && relation.through.is_none() {

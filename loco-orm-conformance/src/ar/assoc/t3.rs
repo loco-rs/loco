@@ -277,7 +277,7 @@ post! {
 post! {
     /// `SubAbstractStiPost < AbstractStiPost < Post`: `AbstractStiPost` is `abstract_class` with
     /// `self.base_class` of its own, so a polymorphic reference stores `SubAbstractStiPost`.
-    #[model(table_name = "posts", sti(column = type_, kinds = [WhichPost::SubAbstractStiPost], within = [Post]))]
+    #[model(table_name = "posts", sti(column = type_, kinds = [WhichPost::SubAbstractStiPost], within = [Post], base = Self))]
     #[has_many(taggings: Tagging, as = taggable)]
     SubAbstractStiPost, WhichPost
 }

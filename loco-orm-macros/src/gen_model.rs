@@ -1336,7 +1336,7 @@ impl Generator<'_> {
                 };
             }
             let own = &kinds[0];
-            let base_name = self.sti_within.first().map_or_else(|| quote!(::core::option::Option::None), |base| quote!(::core::option::Option::Some(
+            let base_name = self.family_base().map_or_else(|| quote!(::core::option::Option::None), |base| quote!(::core::option::Option::Some(
                 <#base as #p::Model>::NAME
             )));
             let column_name = self
@@ -1351,9 +1351,21 @@ impl Generator<'_> {
             } else {
                 quote!(Self::#column.in_list([#(#kinds),*]))
             };
+            let own_base = self.sti_own_base.then(|| {
+                let family = self.sti_within.first().map(|root| {
+                    quote! {
+                        #[inline]
+                        fn __sti_family_name() -> &'static str {
+                            <#root as #p::Model>::NAME
+                        }
+                    }
+                });
+                quote!(const STI_OWN_BASE: bool = true; #family)
+            });
             quote! {
                 const STI: bool = true;
                 const STI_DEFAULTS: bool = true;
+                #own_base
                 #[inline]
                 fn __sti_scope(__q: #p::Query<Self>) -> #p::Query<Self> {
                     __q.filter(#condition)

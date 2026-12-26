@@ -843,6 +843,9 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// Whether the model is a single-table-inheritance subtype (`#[model(sti(..))]`).
     #[doc(hidden)]
     const STI: bool = false;
+    /// A subtype that is its own base class (`sti(.., base = Self)`).
+    #[doc(hidden)]
+    const STI_OWN_BASE: bool = false;
 
     /// Whether `__sti_default` or `__sti_create_default` names a discriminator.
     #[doc(hidden)]
@@ -853,6 +856,14 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[must_use]
     fn __sti_base_name() -> Option<&'static str> {
         None
+    }
+
+    /// The model whose class attributes this one inherits: the base class, or for a subtype that is its own base
+    /// the root of the family above it.
+    #[doc(hidden)]
+    #[must_use]
+    fn __sti_family_name() -> &'static str {
+        Self::base_class_name()
     }
 
     /// Rails `sti_name`: what a subtype writes in its inheritance column (its kind's stored
@@ -873,10 +884,11 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         Self::__sti_base_name().unwrap_or(Self::NAME)
     }
 
-    /// Rails `base_class?`: the model is the root of its family, not a subtype.
+    /// Rails `base_class?`: the model is the root of its family, not a subtype. A subtype below an abstract class says
+    /// `sti(.., base = Self)` and is its own base.
     #[must_use]
     fn base_class() -> bool {
-        !Self::STI
+        !Self::STI || Self::STI_OWN_BASE
     }
 
     /// Rails `abstract_class?`: a model maps a table, so it never is (an abstract parent is an

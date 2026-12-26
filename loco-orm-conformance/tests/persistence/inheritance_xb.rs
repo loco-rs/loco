@@ -121,11 +121,6 @@ async fn inheritance__test_company_descends_from_active_record() {
 
 #[tokio::test]
 async fn inheritance__test_inheritance_base_class() {
-    if known_gap(OracleDialect::Sqlite, "sti-abstract-parent-base")
-        || known_gap(OracleDialect::Postgres, "sti-abstract-parent-base")
-    {
-        return;
-    }
     let _cx = Cx::new(&[]).await;
     check("L168", &class(Post::base_class_name()));
     check("L169", &Post::base_class());
