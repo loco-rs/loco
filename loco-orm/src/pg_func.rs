@@ -1025,8 +1025,8 @@ impl crate::expr::Summable for Money {
 }
 
 /// `pg_try_advisory_lock(key)`: take the session-level advisory lock `key` without waiting;
-/// the value is `false` when another session holds it. The pinned-`Connection`
-/// helpers over raw SQL are `raw::try_advisory_lock`; this is the typed expression form. Run it with
+/// the value is `false` when another session holds it. A pinned
+/// `Connection` has `advisory_lock` for the same; this is the typed expression form. Run it with
 /// [`select`](crate::query::select) on one connection: the lock belongs to that
 /// session. PostgreSQL only.
 pub fn try_advisory_lock<X: IntoExpr<Type = i64>>(

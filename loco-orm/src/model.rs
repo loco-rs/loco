@@ -1376,7 +1376,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         async move { Query::<Self>::new().__in_take_n(n, db).await }
     }
 
-    /// Load every row and delete each through its own `delete`, hooks and `dependent:`
+    /// Load every row and delete each through its own `destroy`, hooks and `dependent:`
     /// relations included (Rails `Post.destroy_all`); answers the deleted records. One
     /// `DELETE` with no hooks is `Post::query().all_rows().delete_all().on(&db)`.
     fn destroy_all<E>(db: &E) -> impl Future<Output = Result<Vec<Self>>> + Send

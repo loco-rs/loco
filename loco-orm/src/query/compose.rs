@@ -757,8 +757,8 @@ impl<S, T> Select<S, T> {
         self
     }
 
-    /// Reverse every ordering term. With no order, rendering returns
-    /// `Error::Unsupported`.
+    /// Reverse every ordering term. With no order and no key to reverse, rendering returns
+    /// `Error::IrreversibleOrder`.
     #[must_use]
     pub fn reverse_order(mut self) -> Self {
         reverse_terms(&mut self.ast, |_| {});
@@ -877,8 +877,8 @@ impl<S, T> Select<S, T> {
 }
 
 /// A query with a row lock (`lock`, `for_share`, …). Its terminals need a
-/// primary executor: on a `Replica` they are a compile error, on SQLite
-/// `Error::Unsupported`.
+/// primary executor: on a `Replica` they are a compile error. SQLite has no row locks: the
+/// clause is left out there.
 pub struct Locked<M, S = M, L = ()> {
     query: Query<M, S, L>,
 }

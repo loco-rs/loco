@@ -958,7 +958,7 @@ impl ForeignKeyBuilder {
         self
     }
 
-    /// The constraint name instead of `fk_<table>_<cols>`.
+    /// The constraint name instead of `fk_rails_<hash>`.
     pub fn name(&mut self, name: &str) -> &mut Self {
         name.clone_into(&mut self.def.name);
         self.named = true;
@@ -1434,7 +1434,7 @@ impl ReferenceBuilder {
     }
 }
 
-/// `timestamps()`: `created_at` and `updated_at`, timestamps with time zone, NOT
+/// `timestamps()`: `created_at` and `updated_at`, `datetime` columns ([`set_datetime_type`]), NOT
 /// NULL, six fractional digits. `null()` and `precision(..)` change both.
 #[derive(Clone, Debug)]
 pub struct TimestampsBuilder {
@@ -2069,7 +2069,7 @@ impl TableBuilder {
         self.primary_key = columns.__columns();
     }
 
-    /// `created_at` and `updated_at`, timestamps with time zone, NOT NULL;
+    /// `created_at` and `updated_at`, `datetime` columns, NOT NULL;
     /// `t.timestamps().null().precision(3)` changes both.
     pub fn timestamps(&mut self) -> &mut TimestampsBuilder {
         let at = self.timestamps.len();
@@ -2168,7 +2168,7 @@ impl TableBuilder {
         self.push_column(name, ColType::Text).array(element)
     }
 
-    /// A reference column `name` to `table(id)`, with an index and a foreign key.
+    /// A reference column `name` to `table(id)`, with an index; `foreign_key(true)` adds the constraint.
     pub fn references(&mut self, name: &str, table: &str) -> &mut ReferenceBuilder {
         let at = self.references.len();
         let mut reference = ReferenceBuilder::new(&self.name, name, table);
@@ -2239,7 +2239,7 @@ impl TableBuilder {
         self.push_index(columns.__columns(), false).unique()
     }
 
-    /// A named table check (`ck_<table>_<name>`; Rails `t.check_constraint`).
+    /// A table check called `name` (Rails `t.check_constraint`); an empty name is `chk_rails_<hash>`.
     pub fn check_constraint(&mut self, name: &str, sql: impl Into<String>) {
         self.items
             .push(TableItem::Check(name.to_owned(), sql.into()));
@@ -3893,8 +3893,8 @@ impl Schema {
 
     /// Rails `column_exists?(table, column)`: whether the table has the column when the
     /// migration runs. Answers from the live schema read before the body is recorded
-    /// again; `false` where there is no database (`plan`, `recorded`) and for a
-    /// table the migration itself creates, which the live read cannot know yet.
+    /// again, and from what this migration recorded before the call. Where there is no database
+    /// (`plan`, `recorded`) only a table the migration itself creates is known.
     #[must_use]
     pub fn column_exists(&self, table: &str, column: &str) -> bool {
         self.table_state(table)
@@ -4492,7 +4492,7 @@ impl Schema {
         &mut self.foreign_keys[at]
     }
 
-    /// `change_table_comment(table, from: .., to: ..)` (PostgreSQL; ignored on SQLite):
+    /// `change_table_comment(table, from: .., to: ..)` (PostgreSQL; `Error::Unsupported` on SQLite):
     /// `None` is no comment. Reversible: the inverse swaps `from` and `to`. (Rails'
     /// one-value form has no inverse; it does not exist here.)
     pub fn change_table_comment(&mut self, table: &str, from: Option<&str>, to: Option<&str>) {
@@ -4728,7 +4728,7 @@ impl Schema {
         &mut self.references[at]
     }
 
-    /// A named check (`ck_<table>_<name>`); inverse `remove_check_constraint`.
+    /// A check called `name`; an empty name is `chk_rails_<hash>`. Inverse `remove_check_constraint`.
     pub fn add_check_constraint(&mut self, table: &str, name: &str, sql: &str) {
         self.push(check_op(table, name, sql, true, false, true));
     }
