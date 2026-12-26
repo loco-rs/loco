@@ -481,8 +481,8 @@ pub mod __private {
         validate_new, validate_new_with, Assoc, Attached, Belongs, BelongsBoth, BelongsMorph,
         BelongsToOf, Built, ChangeRow, ChangeSet, Changes, Collection, Dependent, Destroy, Entry,
         Graph, HabtmKid, HabtmOf, Has, HasManyOf, HasOneOf, HookedRows, InsertMany, IntoChild,
-        JoinHooks, Joined, KeyedRows, Kid, Kids, ManyRows, Member, MorphVia, NewRecord, NewRow,
-        NewValues, OneRow, Owner, Owns, Parent, PartialRow, Pending, RelOf, Size, Strictly,
+        JoinHooks, Joined, KeyedRows, Kid, Kids, ManyRows, Member, MorphOf, MorphVia, NewRecord,
+        NewRow, NewValues, OneRow, Owner, Owns, Parent, PartialRow, Pending, RelOf, Size, Strictly,
         Through, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource, UnkeyedRows,
         SKIP_VALIDATION,
     };

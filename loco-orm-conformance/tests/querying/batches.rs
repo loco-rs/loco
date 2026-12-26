@@ -1287,14 +1287,6 @@ async fn batches__test_in_batches_iterating_using_custom_columns() {
     check("L897#0", &posts);
 }
 
-/// `find_each(..).size` and `find_in_batches(..).size` are one `COUNT`; here the number is known only
-/// after every row was read.
-fn no_batch_size_count() -> bool {
-    let missing = |dialect| known_gap(dialect, "batches-size");
-    missing(loco_orm_conformance::oracle::Dialect::Sqlite)
-        || missing(loco_orm_conformance::oracle::Dialect::Postgres)
-}
-
 /// What `walk` answered, if it only counted: Rails' `size` reads no batch.
 async fn counted<T>(walk: impl IntoFuture<Output = loco_orm::Result<T>>) -> Option<T> {
     let (n, sql) = capture(walk).await;
@@ -1302,109 +1294,34 @@ async fn counted<T>(walk: impl IntoFuture<Output = loco_orm::Result<T>>) -> Opti
     only_counts.then(|| n.unwrap())
 }
 
-/// `find_each(..).size` is the number of rows the walk visits; Rust has no lazy enumerator,
-/// so the size is what `each_record` answers (D575).
+/// `find_each(..).size` is `record_count`: Rust has no lazy enumerator to ask.
 #[tokio::test]
 async fn batches__test_each_should_return_a_sized_enumerator() {
-    if no_batch_size_count() {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let all = counted(
-        Post::query()
-            .batch_size(1)
-            .in_batches()
-            .each_record(async |_| Ok(()))
-            .on(&tx),
-    )
-    .await;
-    check("L43", &all);
-    let from7 = counted(
-        Post::query()
-            .batch_size(2)
-            .in_batches()
-            .start(7)
-            .each_record(async |_| Ok(()))
-            .on(&tx),
-    )
-    .await;
-    check("L44", &from7);
-    let big = counted(
-        Post::query()
-            .batch_size(10_000)
-            .in_batches()
-            .each_record(async |_| Ok(()))
-            .on(&tx),
-    )
-    .await;
-    check("L45", &big);
+    let walk = |of: u64| Post::query().batch_size(of).in_batches();
+    check("L43", &counted(walk(1).record_count().on(&tx)).await);
+    check(
+        "L44",
+        &counted(walk(2).start(7).record_count().on(&tx)).await,
+    );
+    check("L45", &counted(walk(10_000).record_count().on(&tx)).await);
 }
 
-/// `find_in_batches(..).size` is the number of batches; `each` answers it (D575).
+/// `find_in_batches(..).size` is `batch_count`.
 #[tokio::test]
 async fn batches__test_find_in_batches_should_return_a_sized_enumerator() {
-    if no_batch_size_count() {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    check(
-        "L903",
-        &counted(
-            Post::query()
-                .batch_size(1)
-                .in_batches()
-                .each(async |_| Ok(()))
-                .on(&tx),
-        )
-        .await,
-    );
-    check(
-        "L904",
-        &counted(
-            Post::query()
-                .batch_size(2)
-                .in_batches()
-                .each(async |_| Ok(()))
-                .on(&tx),
-        )
-        .await,
-    );
+    let walk = |of: u64| Post::query().batch_size(of).in_batches();
+    check("L903", &counted(walk(1).batch_count().on(&tx)).await);
+    check("L904", &counted(walk(2).batch_count().on(&tx)).await);
     check(
         "L905",
-        &counted(
-            Post::query()
-                .batch_size(2)
-                .in_batches()
-                .start(4)
-                .each(async |_| Ok(()))
-                .on(&tx),
-        )
-        .await,
+        &counted(walk(2).start(4).batch_count().on(&tx)).await,
     );
-    check(
-        "L906",
-        &counted(
-            Post::query()
-                .batch_size(3)
-                .in_batches()
-                .each(async |_| Ok(()))
-                .on(&tx),
-        )
-        .await,
-    );
-    check(
-        "L907",
-        &counted(
-            Post::query()
-                .batch_size(10_000)
-                .in_batches()
-                .each(async |_| Ok(()))
-                .on(&tx),
-        )
-        .await,
-    );
+    check("L906", &counted(walk(3).batch_count().on(&tx)).await);
+    check("L907", &counted(walk(10_000).batch_count().on(&tx)).await);
 }
 
 loco_orm::alias!(

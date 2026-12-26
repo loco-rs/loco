@@ -279,6 +279,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `cargo loco logs --file <PATH>` filters any log of JSON lines, and `--file -` standard input: `docker logs app 2>&1 | cargo loco logs --file -`. Without a log to read in production, the error says so.
 - New Inertia apps with a database have `AppInertia` in `src/inertia.rs`, one place for the props of every page that depend on the request, such as the signed-in user (Rails' `inertia_share`).
 - New apps have a `clippy.toml` and deny `unused_must_use` and `clippy::let_underscore_must_use`.
+- loco-orm: `in_batches().record_count()` and `.batch_count()` (Rails' `find_each.size` and `find_in_batches.size`); `Connection::raw_connection`, which makes the transactions of one connection eager until it is given back; `DatabaseTasks::create_all_with` and `drop_all_with`, which use the registered adapter tasks; `pg::columns_for_distinct_by` with typed order terms; `proxy_association` and `owner` on every many-to-many proxy; `Graph::through_parent` for a relation with a `source_type`.
 
 ### Fixed
 
@@ -415,6 +416,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - The value of a filtered field is also hidden when it comes after the first 2 MB of a body (an app that raised the limit), when it is only blanks, and when a handler reads JSON or a form from a body whose content type is missing or names something else. It was in the log, in error reports and on the development error page.
 - When a filtered value is too long to look for (more than 2 MB of them in one body, or 64 KB in one multipart field), or its body is too broken to read, the text of an error is left out of the log, of error reports and of the development error page. It could quote the value.
 - Jobs queued in one batch, or in the same millisecond on SQLite, run in the order they were queued. They ran in random order.
+- loco-orm: `validate_children(..)` of a new record runs a check that is `.on(Context::Create)`, and `valid_with(..)` of a stored one a check that is `.on(Context::Update)`, as in Rails. They skipped it without a word.
 - loco-orm: `size`, `many`, `exactly_one`, a page's total, `in_batches` and `group(..).count()` count records, as `count` does, when a `has_many` is read with `eager_load`: its join repeats a record, and they counted the joined rows. A `select(..)` on such a query returns one row per record, and its `limit` is of records.
 - loco-orm: `count`, `many` and `exactly_one` of a query that selects one column count that column, as in Rails: a `NULL` is left out. `size` still counts rows. `group(..).count()` does the same for the column of a `narrow_select`, and counts distinct records after `distinct`.
 - loco-orm: strict loading in the `n_plus_one_only` mode goes on through a `belongs_to` or `has_one`, as in Rails: a `has_many` read further down gives strict rows. A single row read from a collection (`first`, `find`) is strict too.

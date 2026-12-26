@@ -556,11 +556,22 @@ pub trait Owns: Relation {
 #[doc(hidden)]
 pub trait ThroughSource {}
 
-/// The source of a polymorphic `source_type` through: always writable.
+/// The source of a polymorphic `source_type` through, the reference `F` of the join model: always
+/// writable.
 #[derive(Clone, Copy, Debug)]
 #[doc(hidden)]
-pub struct MorphVia;
-impl ThroughSource for MorphVia {}
+pub struct MorphVia<F>(std::marker::PhantomData<fn() -> F>);
+impl<F> ThroughSource for MorphVia<F> {}
+
+/// The `#[polymorphic]` reference a model declares under a name, found as [`RelOf`] finds a relation.
+#[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "the `source` of a `through` relation with `source_type` is not a `#[polymorphic]` field of `{Self}`"
+)]
+pub trait MorphOf<const NAME: u64>: Model {
+    /// The reference.
+    type Field: crate::model::Morph<Model = Self>;
+}
 
 /// The relation a model declares under a name, found by the name's hash (a `through` names
 /// the type of its `source` relation with it). Emitted by `#[model]` for each relation.
@@ -3050,6 +3061,23 @@ pub struct ThroughManyOf<'a, R: Relation> {
 
 strictly!(ThroughManyOf);
 
+impl<R: Relation> Clone for ThroughManyOf<'_, R> {
+    fn clone(&self) -> Self {
+        Self {
+            owner: self.owner,
+            strict: self.strict,
+            moves: self.moves.clone(),
+        }
+    }
+}
+
+/// Rails compares two association objects by identity: the same association of the same owner.
+impl<R: Relation> PartialEq for ThroughManyOf<'_, R> {
+    fn eq(&self, other: &Self) -> bool {
+        std::ptr::eq(self.owner, other.owner)
+    }
+}
+
 impl<'a, R: Relation> ThroughManyOf<'a, R> {
     #[doc(hidden)]
     pub fn __new(owner: &'a R::Source) -> Self {
@@ -3058,6 +3086,18 @@ impl<'a, R: Relation> ThroughManyOf<'a, R> {
             strict: false,
             moves: Moves::of::<R>(),
         }
+    }
+
+    /// Rails `proxy_association`: the association itself.
+    #[must_use]
+    pub fn proxy_association(&self) -> Self {
+        self.clone()
+    }
+
+    /// Rails `proxy_association.owner`: the record this collection belongs to.
+    #[must_use]
+    pub const fn owner(&self) -> &'a R::Source {
+        self.owner
     }
 }
 
@@ -4669,6 +4709,23 @@ pub struct HabtmOf<'a, R: Relation> {
 
 strictly!(HabtmOf);
 
+impl<R: Relation> Clone for HabtmOf<'_, R> {
+    fn clone(&self) -> Self {
+        Self {
+            owner: self.owner,
+            strict: self.strict,
+            moves: self.moves.clone(),
+        }
+    }
+}
+
+/// Rails compares two association objects by identity: the same association of the same owner.
+impl<R: Relation> PartialEq for HabtmOf<'_, R> {
+    fn eq(&self, other: &Self) -> bool {
+        std::ptr::eq(self.owner, other.owner)
+    }
+}
+
 impl<'a, R: Relation> HabtmOf<'a, R> {
     #[doc(hidden)]
     pub const fn __new(owner: &'a R::Source) -> Self {
@@ -4677,6 +4734,18 @@ impl<'a, R: Relation> HabtmOf<'a, R> {
             strict: false,
             moves: Moves(None),
         }
+    }
+
+    /// Rails `proxy_association`: the association itself.
+    #[must_use]
+    pub fn proxy_association(&self) -> Self {
+        self.clone()
+    }
+
+    /// Rails `proxy_association.owner`: the record this collection belongs to.
+    #[must_use]
+    pub const fn owner(&self) -> &'a R::Source {
+        self.owner
     }
 }
 

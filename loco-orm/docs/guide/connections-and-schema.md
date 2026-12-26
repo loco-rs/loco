@@ -758,7 +758,8 @@ columns, and a polymorphic one's type, differ); `saved.association_previously_ch
 
 **Raw connection.** `db.raw_connection()` takes the connection: lazy transactions are switched off for the pool
 (`disable_lazy_transactions!`), so an empty `transaction` block sends `BEGIN` and `COMMIT`; `db.enable_lazy_transactions()`
-switches them back. `tx.raw_connection().await?` first sends the `BEGIN` and every `SAVEPOINT`; `.execute(sql)` runs a statement.
+switches them back. `conn.raw_connection().await?` on a connection from `db.acquire()` does it for that connection alone,
+until it is given back, as in Rails. `tx.raw_connection().await?` first sends the `BEGIN` and every `SAVEPOINT`; `.execute(sql)` runs a statement.
 
 **Optimizer hints.** `Post::query().optimizer_hints("NO_INDEX(posts)")` renders `SELECT /*+ NO_INDEX(posts) */ ..`
 right after `SELECT` (before `DISTINCT`), joined by a space, deduplicated across `merge` (a blank hint is dropped), and sanitised as `annotate` is

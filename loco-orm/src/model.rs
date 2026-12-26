@@ -2921,7 +2921,7 @@ pub trait Record: Keyed {
 
     /// `valid` and the owner's children (Rails `valid?` with `validates_associated` and
     /// `validates_size_of` over the loaded or built children): the record's own failures, then the
-    /// children's filed under their relation.
+    /// children's filed under their relation. The context is `update`, as for every stored record.
     fn valid_with(
         &self,
         children: impl crate::validate::ChildCheck,

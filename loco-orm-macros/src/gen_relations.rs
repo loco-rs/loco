@@ -1116,7 +1116,18 @@ impl Generator<'_> {
                                 quote! { const SOURCE_NAME: &'static str = #text; }
                             };
                         let via = if relation.source_type.is_some() {
-                            quote!(#p::MorphVia)
+                            let field =
+                                relation
+                                    .source
+                                    .clone()
+                                    .unwrap_or_else(|| match relation.kind {
+                                        RelationKind::HasMany => {
+                                            format_ident!("{}", singular(&name.unraw().to_string()))
+                                        }
+                                        _ => name.clone(),
+                                    });
+                            let hash = rel_hash(&field.unraw().to_string());
+                            quote!(#p::MorphVia<<<#through as #p::Relation>::Target as #p::MorphOf<#hash>>::Field>)
                         } else {
                             let source_name =
                                 relation

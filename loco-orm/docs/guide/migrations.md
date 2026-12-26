@@ -1302,8 +1302,11 @@ the built-in SQLite and PostgreSQL tasks, so a test can record the calls.
 let tasks = DatabaseTasks::new("db").register_task("custom", Arc::new(MyTask));
 tasks.create_with(&DbConfig::primary("custom://app")).await?;
 tasks.structure_dump(&config, "structure.sql", None).await?;
+tasks.create_all_with(&[config]).await?;
 # Ok(()) }
 ```
+
+`create_all_with` and `drop_all_with` are `create_all` and `drop_all` with the registered tasks.
 
 `migrate` clears the schema cache when it is done.
 
