@@ -249,15 +249,16 @@ fn stamp(at: Option<NaiveDateTime>) -> NaiveDateTime {
     at.unwrap_or_default()
 }
 
-// `assert_nil stamped.updated_at` / `created_at` before `save` (L18, L19, L34, L35, L55) read an
-// unsaved record: a loco-orm draft has no stamp to read until `create` returns the row, so those
-// assertions have no counterpart; the stamps the row holds after the write are checked.
+// `Mixin.new` before `save` (L18, L19, L34, L35, L55) is the draft: `attribute` reads what it holds.
 
 #[tokio::test]
 async fn mixin__test_update() {
     let cx = Cx::at(MIXIN_FIXTURES, now()).await;
     let tx = cx.tx().await;
-    let (created, sql) = capture(Mixin::new().create().on(&tx)).await;
+    let new = Mixin::new();
+    check("L18", &new.attribute(Mixin::updated_at));
+    check("L19", &new.attribute(Mixin::created_at));
+    let (created, sql) = capture(new.create().on(&tx)).await;
     let stamped = Mixin::find(created.unwrap().id).on(&tx).await.unwrap();
     let time_now = now().naive_utc();
     check_instants("L21", Instants::Equal, time_now, stamp(stamped.updated_at));
@@ -284,7 +285,10 @@ async fn mixin__test_many_updates() {
     let cx = Cx::frozen_travelling(MIXIN_FIXTURES).await;
     let tx = cx.tx().await;
     let start = cx.db().now().naive_utc();
-    let (created, sql) = capture(Mixin::new().create().on(&tx)).await;
+    let new = Mixin::new();
+    check("L34", &new.attribute(Mixin::updated_at));
+    check("L35", &new.attribute(Mixin::created_at));
+    let (created, sql) = capture(new.create().on(&tx)).await;
     let stamped = Mixin::find(created.unwrap().id).on(&tx).await.unwrap();
     check_instants("L37", Instants::Equal, start, stamp(stamped.updated_at));
     check_instants("L38", Instants::Equal, start, stamp(stamped.created_at));
@@ -319,7 +323,9 @@ async fn mixin__test_create_turned_off() {
     let cx = Cx::at(MIXIN_FIXTURES, now()).await;
     let tx = cx.tx().await;
     // `Mixin.record_timestamps = false`: the model that leaves its stamps alone.
-    let created = UnstampedMixin::new().create().on(&tx).await;
+    let new = UnstampedMixin::new();
+    check("L55", &new.attribute(UnstampedMixin::updated_at));
+    let created = new.create().on(&tx).await;
     let mixin = UnstampedMixin::find(created.unwrap().id)
         .on(&tx)
         .await

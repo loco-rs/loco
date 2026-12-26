@@ -621,15 +621,22 @@ mod sti {
         let tx = cx.tx().await;
         let replies = Reply::query()
             .includes(Reply::topic)
-            .order(Reply::parent_id)
+            .order(Reply::id)
             .all()
             .on(&tx)
             .await
             .unwrap();
         let plain: Vec<&Reply> = replies.iter().map(|r| &**r).collect();
         check("L143", &plain);
-        let (_, sql) = capture(async { replies[0].topic().is_some() }).await;
+        // `topics(:first)` is no `Reply`: the list has no row with its id.
+        check_held(
+            "L144",
+            &["refute_includes"],
+            replies.iter().all(|r| r.id.into_inner() != 1),
+        );
+        let (topic, sql) = capture(async { replies[0].topic() }).await;
         check("L145", &sql.statements.len());
+        check("L145#1", &topic.unwrap());
     }
 
     /// `includes: { posts: [:special_comments, :very_special_comment] }` for `posts.id = 4`.
@@ -639,23 +646,19 @@ mod sti {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let author = Author::query()
-            .includes(
+            .eager_load(
                 Author::posts
                     .includes(Post::special_comments)
                     .includes(Post::very_special_comment),
             )
-            .filter(Author::id.eq(Id::<Author>::new(1)))
+            .filter(Post::id.eq(Id::<Post>::new(4)))
             .first()
             .on(&tx)
             .await
             .unwrap()
             .unwrap();
         check("L150", &*author);
-        let post = author
-            .posts()
-            .iter()
-            .find(|p| p.id.into_inner() == 4)
-            .unwrap();
+        let post = &author.posts()[0];
         let (_, sql) = capture(async {
             (
                 post.special_comments().len(),
@@ -672,7 +675,7 @@ mod sti {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let authors = Author::query()
-            .includes(
+            .eager_load(
                 Author::posts.includes(
                     Post::special_comments.includes(
                         SpecialComment::post
@@ -681,18 +684,14 @@ mod sti {
                     ),
                 ),
             )
-            .filter(Author::id.eq(Id::<Author>::new(1)))
+            .filter(Post::id.eq(Id::<Post>::new(4)))
             .all()
             .on(&tx)
             .await
             .unwrap();
         let plain: Vec<&Author> = authors.iter().map(|a| &**a).collect();
         check("L159", &plain);
-        let post = authors[0]
-            .posts()
-            .iter()
-            .find(|p| p.id.into_inner() == 4)
-            .unwrap();
+        let post = &authors[0].posts()[0];
         let (_, sql) = capture(async {
             let back = post.special_comments()[0].post();
             (
