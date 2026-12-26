@@ -1200,7 +1200,7 @@ reachable as `loco_orm::raw`).
 ```rust
 # use loco_orm::{prelude::*, raw, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
-// Rows decode by position into a model or a tuple of column types.
+// Rows are read by column name into a model, or by position into a tuple of column types.
 let old: Vec<Book> = raw::query::<Book>("SELECT * FROM books WHERE year_published < ?")
     .bind(1950_i32)
     .all().on(db).await?;
@@ -1268,8 +1268,20 @@ let odd = Book::filter(raw::condition("books.id % 2 = ?").bind(1_i64)).count().o
 # Ok(()) }
 ```
 
-Raw SQL runs on the same executors, binds parameters, decodes by position and
-returns the same errors. Every escape hatch has `raw` in its name so that a project
+A model and a `#[derive(Row)]` struct find their columns by name, as Rails' `find_by_sql` does:
+
+- the order of the columns does not matter, and other columns beside them are not read;
+- a column of the struct that the statement did not return is an `Error::Decode` that names it, also when
+  its field is an `Option`: NULL would be a value the database never gave. Rails raises
+  `MissingAttributeError` when the attribute is read; a struct has every field, so it is an error at once;
+- an integer read into a `String` field is written out (`SELECT 7 AS title`);
+- names are compared as written (`AS "Title"` is not `title`);
+- of two columns with one name the last is read. `SELECT * FROM posts JOIN comments ..` read as a `Post` has
+  the id of the comment, in Rails too: select `posts.*`.
+
+A tuple has no names, and reads the columns as they come.
+
+Raw SQL runs on the same executors, binds parameters and returns the same errors. Every escape hatch has `raw` in its name so that a project
 can count them.
 
 ## 21. Existence of records
@@ -2415,8 +2427,8 @@ decodes the newest post's comments, not every post's.
 
 Rails' `find_by_sql("SELECT firms.*, AVG(accounts.credit_limit) AS avg_credit_limit ..")` returns a
 firm that also answers `avg_credit_limit`. A record has no field its struct does not declare, so the
-extra columns are read beside it: `raw::WithValues<M, (A,)>` is the model's columns (they come first,
-in the struct's order) followed by one to four values, by position.
+extra columns are read beside it: `raw::WithValues<M, (A,)>` is the model, its columns found by name, and
+a tuple of one to eight values: the last columns of the statement, so select them after `firms.*`.
 
 ```rust
 # use loco_orm::prelude::*;
@@ -2438,6 +2450,9 @@ assert_eq!(row.model, firm);   // the record
 assert_eq!(row.values.0, 52.5); // the virtual attribute
 # Ok(()) }
 ```
+
+A `#[derive(Row)]` struct in the place of the tuple reads the extra values by name too
+(`WithValues<Firm, Totals>`), wherever they stand in the statement.
 
 A value is `T` for a column that is never NULL and `Option<T>` for one that can be. An `AVG` of an
 integer column is a `NUMERIC` on Postgres and a `REAL` on SQLite: `CAST(.. AS DOUBLE PRECISION)` reads

@@ -53,6 +53,7 @@ pub use ast::{AssociationUse, MethodKind, UseContext};
 mod driver;
 mod hidden;
 mod json_document;
+mod names;
 mod once_map;
 mod render;
 

@@ -33,6 +33,7 @@ mod bulk_lock_version;
 mod carried_callbacks;
 mod cascade_in_memory;
 mod clear_statement;
+mod column_names;
 mod connect_errors;
 mod counter_reads;
 mod current_db;

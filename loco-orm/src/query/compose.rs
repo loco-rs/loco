@@ -280,7 +280,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
         let extra = loads.eager_columns();
         if !extra.is_empty() {
-            let mut columns = model_columns(crate::facts::facts::<M>());
+            let mut columns = super::named_columns(crate::facts::facts::<M>());
             columns.extend(extra);
             ast.columns = columns;
             ast.kind = crate::ast::StatementKind::EagerLoad;

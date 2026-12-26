@@ -714,7 +714,7 @@ impl Pool {
                 let mut conn = sqlite_acquire(pool).await?;
                 sqlite::note_session_state(pool.marks(), statement.sql.as_str());
                 let _turn = pool.turn_for(&statement).await?;
-                sqlite::fetch(&mut **conn, statement).await
+                sqlite::fetch(&mut **conn, statement, sqlite::Answer::Checked).await
             }
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, o) => {
@@ -746,7 +746,10 @@ impl Pool {
                 let waited = started.elapsed();
                 sqlite::note_session_state(pool.marks(), statement.sql.as_str());
                 let _turn = pool.turn_for(&statement).await?;
-                Ok((sqlite::fetch(&mut **conn, statement).await?, waited))
+                Ok((
+                    sqlite::fetch(&mut **conn, statement, sqlite::Answer::Checked).await?,
+                    waited,
+                ))
             }
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, o) => {
@@ -1158,7 +1161,7 @@ impl Conn {
             Self::Sqlite(conn, writer) => {
                 sqlite::note_session_state(conn.marks(), statement.sql.as_str());
                 let joined = writer.join(statement.sql.as_str()).await?;
-                let out = sqlite::fetch(&mut ***conn, statement).await;
+                let out = sqlite::fetch(&mut ***conn, statement, sqlite::Answer::Checked).await;
                 writer.ran(&joined, out.is_ok());
                 out
             }
@@ -1356,7 +1359,12 @@ impl Tx {
                     })
                 } else {
                     let sql = statement.sql.clone();
-                    let out = sqlite::fetch(&mut ***tx, statement).await;
+                    let answer = if is_read(&sql) {
+                        sqlite::Answer::Checked
+                    } else {
+                        sqlite::Answer::AsIs
+                    };
+                    let out = sqlite::fetch(&mut ***tx, statement, answer).await;
                     tx.answered(&sql, out.is_ok());
                     out
                 };
@@ -1757,9 +1765,10 @@ pub enum RowInner {
 /// A row straight from the driver is owned (no allocation beyond the driver's own); the
 /// query cache turns the rows it keeps into shared ones, the only place a row is cloned.
 ///
-/// The last field maps a position in the select list as built to the one that was sent
-/// (`query/listed.rs`); `None` when they agree.
-pub struct Row(Repr, bool, Option<std::sync::Arc<[usize]>>);
+/// The third field maps a position in the select list as built to the one that was sent
+/// (`query/listed.rs`, `names.rs`); `None` when they agree. The last says that the caller wrote the
+/// statement ([`Row::written`]).
+pub struct Row(Repr, bool, Option<std::sync::Arc<[usize]>>, bool);
 
 enum Repr {
     Owned(RowInner),
@@ -1768,7 +1777,7 @@ enum Repr {
 
 impl Row {
     pub(crate) const fn new(inner: RowInner) -> Self {
-        Self(Repr::Owned(inner), false, None)
+        Self(Repr::Owned(inner), false, None, false)
     }
 
     /// The row came from a pool with `default_timezone(Local)`: SQLite `timestamp` text is local wall time.
@@ -1781,6 +1790,13 @@ impl Row {
     /// built at `i` is read at `positions[i]`.
     pub(crate) fn listed(mut self, positions: std::sync::Arc<[usize]>) -> Self {
         self.2 = Some(positions);
+        self
+    }
+
+    /// The row of a statement the caller wrote, read into named fields: an integer it returns for a text
+    /// field is written out, as Rails casts it and as SQLite reads it.
+    pub(crate) fn written(mut self) -> Self {
+        self.3 = true;
         self
     }
 
@@ -1836,7 +1852,7 @@ impl Row {
 
     /// A row over a shared inner value.
     pub(crate) const fn from_shared(inner: std::sync::Arc<RowInner>, local: bool) -> Self {
-        Self(Repr::Shared(inner), local, None)
+        Self(Repr::Shared(inner), local, None, false)
     }
 }
 
@@ -1859,6 +1875,25 @@ impl Row {
 }
 
 impl Row {
+    #[doc(hidden)]
+    #[inline]
+    pub fn get_string(&self, index: usize) -> Result<Option<String>> {
+        match self.inner() {
+            #[cfg(feature = "sqlite")]
+            RowInner::Sqlite(row) => sqlite::get_string(row, self.at(index)),
+            #[cfg(feature = "postgres")]
+            RowInner::Postgres(row) => postgres::get_string(row, self.at(index)).or_else(|error| {
+                if !self.3 {
+                    return Err(error);
+                }
+                match postgres::get_i64(row, self.at(index)) {
+                    Ok(value) => Ok(value.map(|value| value.to_string())),
+                    Err(_) => Err(error),
+                }
+            }),
+        }
+    }
+
     /// The label of a native enum column: PostgreSQL sends it as the UTF-8 text of the label
     /// (binary format), which sqlx will not read as `String`; SQLite stores it as text.
     #[doc(hidden)]
@@ -1960,7 +1995,6 @@ getters! {
     get_i64 -> i64;
     get_f32 -> f32;
     get_f64 -> f64;
-    get_string -> String;
     get_bytes -> Vec<u8>;
     get_naive_datetime -> NaiveDateTime;
     get_date -> Date;
@@ -2031,6 +2065,11 @@ impl Row {
         null.map_err(|e| Error::decode(index, e))
     }
 
+    /// Whether the statement returned no column for the one built at `index`.
+    pub(crate) fn lacks(&self, index: usize) -> bool {
+        self.at(index) >= self.len()
+    }
+
     /// True when the row has no columns.
     pub fn is_empty(&self) -> bool {
         self.len() == 0
@@ -2039,7 +2078,12 @@ impl Row {
     /// The position of the first column called `name`: a reader of a `"t".*` select finds a key by name.
     pub(crate) fn index_of(&self, name: &str) -> Option<usize> {
         let names = self.column_names();
-        (0..names.len()).find(|index| names[self.at(*index)] == name)
+        let slots = self.2.as_ref().map_or(0, |places| places.len());
+        (0..names.len().max(slots)).find(|index| {
+            names
+                .get(self.at(*index))
+                .is_some_and(|known| known == name)
+        })
     }
 
     /// The declared type of each column as the driver names it (SQLite `INTEGER`, `DATE`, `DATETIME`; PostgreSQL `INT4`, `TEXT`).

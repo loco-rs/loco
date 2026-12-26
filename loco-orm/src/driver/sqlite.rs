@@ -467,7 +467,71 @@ pub(super) fn note_tx_state(tx: &super::opentx::SqliteTx, sql: &str) {
     }
 }
 
-fn prepare(mut statement: Statement) -> Result<(Query, Kept)> {
+/// Whether the columns of `sql` are those its tables have (`*`, `t.*`, `RETURNING *`). (`count(*)` and a
+/// multiplication are no list.)
+///
+/// SQLite compiles a statement for the tables this connection knows, and again at its first step
+/// when another connection has changed them. sqlx reads the rows with the columns of the first
+/// compilation: wrong names, or a panic when there are more of them. So such a statement is not kept,
+/// and [`CHECKED`] goes before it.
+fn selects_star(sql: &str) -> bool {
+    sql.match_indices('*').any(|(at, _)| {
+        let before = sql[..at].trim_end();
+        let word = before
+            .rfind(|c: char| !c.is_ascii_alphabetic())
+            .map_or(before, |end| &before[end..])
+            .trim_start_matches(|c: char| !c.is_ascii_alphabetic());
+        // Neither end of a comment is a list.
+        !sql[at + 1..].starts_with('/')
+            && (before.ends_with(['.', ','])
+                || before.ends_with("*/")
+                || ["select", "all", "distinct", "returning"]
+                    .iter()
+                    .any(|known| word.eq_ignore_ascii_case(known)))
+    })
+}
+
+#[cfg(test)]
+#[test]
+fn a_star_list_is_told_from_other_stars() {
+    for sql in [
+        "SELECT * FROM t",
+        "select\n*\nfrom t",
+        "SELECT \"t\".* FROM \"t\"",
+        "SELECT 1, * FROM t",
+        "SELECT DISTINCT t.* FROM t",
+        "UPDATE t SET a = ? RETURNING *",
+        "SELECT /* all of it */ * FROM t",
+        "SELECT a FROM (SELECT * FROM t)",
+    ] {
+        assert!(selects_star(sql), "{sql}");
+    }
+    for sql in [
+        "SELECT COUNT(*) FROM t",
+        "SELECT a * 2, b*c, (a) * 3 FROM t",
+        "SELECT a FROM t /* controller:posts, action:show */",
+        "UPDATE t SET a = a * ? RETURNING id",
+    ] {
+        assert!(!selects_star(sql), "{sql}");
+    }
+}
+
+/// A read of nothing that has the connection learn what its tables are now.
+const CHECKED: &str = "SELECT 1 FROM sqlite_master LIMIT 0; ";
+
+/// What becomes of the rows a statement returns.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Answer {
+    /// Nothing: only the count of changes is wanted.
+    No,
+    /// They are read, but no read of the schema may go before the statement: it may be the first
+    /// write of a `BEGIN DEFERRED`, and would be refused if another process wrote in between.
+    AsIs,
+    /// They are read.
+    Checked,
+}
+
+fn prepare(mut statement: Statement, answer: Answer) -> Result<(Query, Kept)> {
     let mut kept = Kept::room(&statement.binds);
     // A limit and an offset leave the binds when they are written into the text.
     let all = statement.binds.len();
@@ -480,7 +544,13 @@ fn prepare(mut statement: Statement) -> Result<(Query, Kept)> {
         Some(text) => std::sync::Arc::<str>::from(text),
         None => statement.sql.shared(),
     };
-    let cached = super::keeps_prepared(&text, !statement.binds.is_empty());
+    let star = answer != Answer::No && selects_star(&text);
+    let cached = !star && super::keeps_prepared(&text, !statement.binds.is_empty());
+    let text = if star && answer == Answer::Checked {
+        Arc::<str>::from([CHECKED, &text].concat())
+    } else {
+        text
+    };
     let text = super::statement_text(text).map_err(|e| translate(e, Dialect::Sqlite))?;
     let mut query: Query = sqlx::query(text).persistent(cached);
     let written = all - statement.binds.len();
@@ -652,7 +722,11 @@ fn sent_with(mut error: Error, binds: &Kept) -> Error {
     error
 }
 
-pub(super) async fn fetch<'c, X>(executor: X, statement: Statement) -> Result<Vec<Row>>
+pub(super) async fn fetch<'c, X>(
+    executor: X,
+    statement: Statement,
+    answer: Answer,
+) -> Result<Vec<Row>>
 where
     X: sqlx::Executor<'c, Database = sqlx::Sqlite>,
 {
@@ -661,7 +735,7 @@ where
     let sql = statement.sql.shared();
     let mut statement = statement;
     let receiver = statement.receiver.take();
-    let (query, binds) = prepare(statement)?;
+    let (query, binds) = prepare(statement, answer)?;
     let started = std::time::Instant::now();
     super::read_all!(query.fetch(executor), receiver, |row| {
         Row::new(RowInner::Sqlite(SRow::Sqlx(row))).with_local(local)
@@ -681,7 +755,7 @@ pub(super) async fn stream_into<'c, X>(
     let read = super::is_read(&statement.sql);
     let local = statement.local;
     let sql = statement.sql.shared();
-    let (query, binds) = match prepare(statement) {
+    let (query, binds) = match prepare(statement, Answer::Checked) {
         Ok(prepared) => prepared,
         Err(error) => {
             out.send(Err(error)).await.ok();
@@ -711,7 +785,7 @@ where
     let read = super::is_read(&statement.sql);
     let local = statement.local;
     let sql = statement.sql.shared();
-    let (query, binds) = prepare(statement)?;
+    let (query, binds) = prepare(statement, Answer::Checked)?;
     let started = std::time::Instant::now();
     let row = query
         .fetch_optional(executor)
@@ -725,7 +799,7 @@ where
     X: sqlx::Executor<'c, Database = sqlx::Sqlite>,
 {
     let sql = statement.sql.shared();
-    let (query, binds) = prepare(statement)?;
+    let (query, binds) = prepare(statement, Answer::No)?;
     let started = std::time::Instant::now();
     let done = query
         .execute(executor)

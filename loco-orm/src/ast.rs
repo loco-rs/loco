@@ -373,9 +373,10 @@ pub enum Node {
     Collate(Box<Self>, crate::ast::ddl::CollationDef),
     /// `*`: every column of a derived table.
     Star,
-    /// `"table".*`: every column of a table whose model the statement has not got; a reader
-    /// finds the columns it wants by name (a through hop's middle table).
-    TableStar(&'static str),
+    /// `"table".*`: every column the table has, read by name. It holds the columns of the
+    /// `select_star` model it is read as; without them (a through hop's middle table) a reader
+    /// finds the ones it wants itself.
+    TableStar(&'static str, Option<&'static [crate::model::ColumnInfo]>),
     /// `(a, b, ..)`: a row value (a composite key, Rails `where([:a, :b] => [[..]])`).
     Row(Vec<Self>),
     /// An operand of an `OR` written without parentheses of its own (`a AND b OR c AND d`, as Arel writes the two sides of

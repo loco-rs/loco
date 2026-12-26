@@ -652,6 +652,7 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {
             asts,
             db,
             (M::NAME, crate::ast::StatementKind::BulkUpsert),
+            crate::names::Names::whole::<M>,
             |row| M::__from_row(row, 0),
         )
         .await
@@ -698,15 +699,15 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Single> {
             .await?
             .statements(db.now(), bind_limit(dialect), &columns)?
         {
-            if let Some(row) = db
+            let rows = db
                 .__fetch(
                     crate::render::insert(&ast, dialect)?
                         .labelled(M::NAME, crate::ast::StatementKind::Upsert),
                 )
-                .await?
-                .first()
-            {
-                stored = Some(M::__from_row(row, 0)?);
+                .await?;
+            if let Some(row) = rows.into_iter().next() {
+                let row = crate::names::Names::whole::<M>().row(row)?;
+                stored = Some(M::__from_row(&row, 0)?);
             }
         }
         Ok(stored)

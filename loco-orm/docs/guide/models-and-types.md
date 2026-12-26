@@ -1698,7 +1698,7 @@ let rows: Vec<Bestseller> = raw::query::<Bestseller>(
 ```
 
 A column the statement does not return is an `Error::Decode` that names the struct and the
-column; a NULL in a field that is not an `Option` is the same error.
+column; of two columns with one name the last is read; a NULL in a field that is not an `Option` is the same error.
 
 `#[projection(Book)]` is the typed counterpart: a struct whose fields are columns of `Book` of
 the same name and exactly the same type (checked when it compiles; `Option<T>` for a nullable

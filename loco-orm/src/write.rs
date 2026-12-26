@@ -54,6 +54,7 @@ use crate::model::{
     key_filter, Column, Draft, DraftCore, DraftSlot, Keyed, Model, Morph, Op, Prepared, StaticKind,
     Writable,
 };
+use crate::names::Names;
 use crate::query::Projection;
 use crate::types::{Bind, LogicalType, SqlType, Timestamp};
 use crate::validate::{DecimalInput, Number};
@@ -509,9 +510,9 @@ fn kept_decimals(
 }
 
 #[inline(always)]
-fn decode_returned<M: Model>(rows: &[crate::driver::Row]) -> Result<M> {
-    match rows.first() {
-        Some(row) => M::__from_row(row, 0),
+fn decode_returned<M: Model>(rows: Vec<crate::driver::Row>) -> Result<M> {
+    match rows.into_iter().next() {
+        Some(row) => M::__from_row(&Names::whole::<M>().row(row)?, 0),
         None => Err(Error::not_found(M::NAME)),
     }
 }
@@ -904,6 +905,7 @@ pub(crate) async fn fetch_asts<E, T>(
     asts: Vec<InsertAst>,
     db: &E,
     label: (&'static str, crate::ast::StatementKind),
+    names: fn() -> Names,
     decode: impl Fn(&crate::driver::Row) -> Result<T> + Copy,
 ) -> Result<Vec<T>>
 where
@@ -913,15 +915,16 @@ where
         asts: Vec<InsertAst>,
         db: &X,
         label: (&'static str, crate::ast::StatementKind),
+        names: fn() -> Names,
         decode: impl Fn(&crate::driver::Row) -> Result<T>,
     ) -> Result<Vec<T>> {
         let dialect = db.dialect();
         let mut out = Vec::with_capacity(asts.iter().map(|ast| ast.rows.len()).sum());
         for ast in asts {
-            for row in db
+            let rows = db
                 .__fetch(crate::render::insert_owned(ast, dialect)?.labelled(label.0, label.1))
-                .await?
-            {
+                .await?;
+            for row in names().rows(rows)? {
                 out.push(decode(&row)?);
             }
         }
@@ -930,10 +933,10 @@ where
     check_batches(&asts, db.dialect())?;
     match db.__bulk_pool() {
         Some(pool) if asts.len() > 1 => {
-            pool.transaction(async |tx| go(asts.clone(), tx, label, decode).await)
+            pool.transaction(async |tx| go(asts.clone(), tx, label, names, decode).await)
                 .await
         }
-        _ => go(asts, db, label, decode).await,
+        _ => go(asts, db, label, names, decode).await,
     }
 }
 
@@ -1692,7 +1695,7 @@ async fn insert_body(new: &mut dyn Create, given: Values, db: Erased<'_>) -> Res
     let mut statement = create_statement(model, columns, binds, db.dialect())?;
     statement.single = true;
     let rows = db.__fetch(statement).await?;
-    new.decode(&rows)?;
+    new.decode(rows)?;
     // The record keeps what its `#[transient]` attributes were given, as in Rails.
     if !transient.is_empty() {
         new.put_back(&transient);
@@ -2161,7 +2164,8 @@ where
         db.__execute(statement).await?;
         return Ok(());
     }
-    for row in db.__fetch(statement).await? {
+    let rows = db.__fetch(statement).await?;
+    for row in Names::whole::<P>().rows(rows)? {
         let touched = P::__from_row(&row, 0)?;
         if P::HOOKED {
             if P::HOOKED
@@ -3496,7 +3500,10 @@ impl<M: Writable> InsertMany<M> {
             .hashed()
             .await?
             .statements(db.now(), bind_limit(dialect), &columns)?;
-        fetch_asts(asts, db, label, |row| M::__from_row(row, 0)).await
+        fetch_asts(asts, db, label, Names::whole::<M>, |row| {
+            M::__from_row(row, 0)
+        })
+        .await
     }
 }
 
@@ -3521,7 +3528,7 @@ impl<M: Writable> InsertMany<M> {
         for ast in &mut asts {
             ast.returning_exprs.clone_from(&nodes);
         }
-        fetch_asts(asts, db, label, |row| P::decode(row, &mut 0)).await
+        fetch_asts(asts, db, label, Names::listed, |row| P::decode(row, &mut 0)).await
     }
 }
 
@@ -3540,12 +3547,16 @@ impl<M: Writable + Keyed> InsertMany<M> {
             self.hashed()
                 .await?
                 .statements(db.now(), bind_limit(dialect), M::KEY_COLUMNS)?;
-        fetch_asts(asts, db, label, |row| {
-            match <M::Key as SqlType>::decode(row, 0)? {
+        fetch_asts(
+            asts,
+            db,
+            label,
+            Names::listed,
+            |row| match <M::Key as SqlType>::decode(row, 0)? {
                 Some(key) => Ok(key),
                 None => Err(Error::not_found(M::NAME)),
-            }
-        })
+            },
+        )
         .await
     }
 }
@@ -4107,7 +4118,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         if rows.is_empty() {
             return Err(crate::model::record_gone(&record));
         }
-        decode_returned::<M>(&rows)
+        decode_returned::<M>(rows)
     }
 
     /// Like [`update`](Self::update), and the result also says what the write changed
@@ -4775,7 +4786,7 @@ async fn update_steps(row: &mut dyn Update, plan: Plan, db: Erased<'_>) -> Resul
                 None => gone(row.record()),
             });
         }
-        row.decode(&rows)?;
+        row.decode(rows)?;
         let transient = row.record().transients();
         if !transient.is_empty() {
             row.put_back(&transient);
@@ -5737,7 +5748,7 @@ where
     let mut statement = crate::render::update(&ast, db.dialect())?;
     statement.single = true;
     let rows = db.__fetch(statement).await?;
-    decode_returned::<M>(&rows)
+    decode_returned::<M>(rows)
 }
 
 /// The columns a touch stamps with `now`: `UPDATED_AT` and `named`, and what a `touch_later` of
@@ -5856,7 +5867,7 @@ where
     let rows = db.__fetch(statement).await?;
     let stored = match rows.first() {
         None if M::LOCK_VERSION.is_some() => return Err(stale(record, "touch")),
-        _ => decode_returned::<M>(&rows)?,
+        _ => decode_returned::<M>(rows)?,
     };
     if M::HOOKED {
         // `touch` runs no save callbacks, but the commit ones (as an update) and `after_touch`.
@@ -6601,9 +6612,12 @@ mod tests {
         };
         let label = (Vault::NAME, crate::ast::StatementKind::Create);
         let id = |row: &crate::driver::Row| row.get_i64(0);
-        assert_eq!(fetch_asts(vec![ast(1)], &db, label, id).await?, [Some(1)]);
         assert_eq!(
-            fetch_asts(vec![ast(2), ast(3)], &db, label, id).await?,
+            fetch_asts(vec![ast(1)], &db, label, Names::listed, id).await?,
+            [Some(1)]
+        );
+        assert_eq!(
+            fetch_asts(vec![ast(2), ast(3)], &db, label, Names::listed, id).await?,
             [Some(2), Some(3)]
         );
         let insert = (Vault::NAME, crate::ast::StatementKind::Create);
