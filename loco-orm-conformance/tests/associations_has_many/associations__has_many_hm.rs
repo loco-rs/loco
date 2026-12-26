@@ -23,7 +23,7 @@ use loco_orm_conformance::ar::au::{
     count_of, take_log, AuCallbackBulb, AuCar, AuContract, AuFirm, AuRaiseClient, AuRaiseFirm,
     AuTire,
 };
-use loco_orm_conformance::ar::cr::{CrAuthor, CrBook, ShBlogPost, ShComment};
+use loco_orm_conformance::ar::cr::{CrAuthor, CrBook, CrChapter, ShBlogPost, ShComment};
 use loco_orm_conformance::ar::eg::{EgClient, EgFirm};
 use loco_orm_conformance::ar::hm::*;
 use loco_orm_conformance::ar::ms::{MsAuthor, MsClient, MsComment, MsFirm, MsPost};
@@ -537,76 +537,66 @@ async fn associations__has_many_associations__test_joining_through_a_polymorphic
 #[tokio::test]
 async fn associations__has_many_associations__test_attributes_are_set_when_initialized_from_has_many_null_relationship(
 ) {
-    // Rails builds on an unsaved `Car` and reads the name the `where` gave; the owner is stored
-    // here and the row `first_or_create` makes reads it back.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let car = HmCar::new()
+    let bulb = HmCar::new()
         .set(HmCar::name, "honda")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let (bulb, _) = car
         .related(HmCar::all_bulbs)
         .filter(HmBulb::name.eq("headlight"))
-        .first_or_create(HmBulb::new())
+        .first_or_initialize(HmBulb::new())
         .on(&tx)
         .await
         .unwrap();
-    check("L2687", &bulb.name.unwrap());
+    bulb.new_record().then_some(()).expect("an unsaved bulb");
+    check("L2687", &bulb.get(HmBulb::name));
 }
 
 #[tokio::test]
 async fn associations__has_many_associations__test_attributes_are_set_when_initialized_from_polymorphic_has_many_null_relationship(
 ) {
-    // As above on a stored `Post`: `post.taggings.where(tag: tag).first_or_initialize`.
+    use loco_orm_conformance::schema::t::Tag;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let post = HmTaggedPost::new()
+    let tag = Tag::new()
+        .set(Tag::name, "foo")
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
+    let tag_id = i32::try_from(*tag.id.get()).unwrap();
+    let tagging = HmTaggedPost::new()
         .set(HmTaggedPost::title, "title")
         .set(HmTaggedPost::body, "bar")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let tag = loco_orm_conformance::schema::t::Tag::new()
-        .set(loco_orm_conformance::schema::t::Tag::name, "foo")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let (tagging, _) = post
         .related(HmTaggedPost::taggings)
-        .filter(HmTagging::tag_id.eq(i32::try_from(*tag.id.get()).unwrap()))
-        .first_or_create(HmTagging::new())
+        .filter(HmTagging::tag_id.eq(tag_id))
+        .first_or_initialize(HmTagging::new())
         .on(&tx)
         .await
         .unwrap();
-    check("L2696", &tagging.tag_id.unwrap());
-    check(
-        "L2697",
-        &loco_orm_conformance::ser::record(&tagging)["attributes"]["taggable_type"],
-    );
+    let OrNew::New(built) = &tagging else {
+        panic!("the lookup found a tagging");
+    };
+    check("L2696", &built.get(HmTagging::tag_id));
+    let record = crate::common::new_record(built, &tx).await;
+    check("L2697", &record["attributes"]["taggable_type"]);
 }
 
 #[tokio::test]
 async fn associations__has_many_associations__test_build_with_polymorphic_has_many_does_not_allow_to_override_type_and_id(
 ) {
-    // The shape of a tagging has no `taggable_id` / `taggable_type` to override (a morph
-    // field is the pair); the row made through the relation carries the owner's.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let welcome = HmTaggedPost::query()
-        .filter(HmTaggedPost::title.eq("Welcome to the weblog"))
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    let tagging = welcome
-        .assoc(HmTaggedPost::taggings)
-        .create(HmTagging::new())
+    let welcome = HmTaggedPost::find(1).on(&tx).await.unwrap();
+    // `build(taggable_id: 99, taggable_type: "ShouldNotChange")`: the pair is one typed value here,
+    // so another type cannot be named; another post can.
+    let mut taggings = welcome.assoc(HmTaggedPost::taggings).collection();
+    let tagging = taggings
+        .build(HmTagging::new().set(
+            HmTagging::taggable,
+            HmTaggingTaggable::HmTaggedPost(Id::new(99)),
+        ))
+        .clone()
+        .create()
         .on(&tx)
         .await
         .unwrap();
@@ -872,8 +862,12 @@ async fn associations__has_many_associations__test_transactions_when_replacing_o
                 .set(AuRaiseClient::name, "Bad")],
         )
         .on(&tx)
-        .await;
-    failed.unwrap_err();
+        .await
+        .unwrap_err();
+    // `rescue Client::RaisedOnSave`: the error is the one the hook raised.
+    matches!(&failed, Error::Configuration(m) if m == "raised on save")
+        .then_some(())
+        .expect("the hook's own error");
     let rows = firm
         .related(AuRaiseFirm::clients_of_firm)
         .all()
@@ -1236,7 +1230,10 @@ async fn associations__has_many_associations__test_included_in_collection_for_co
 async fn associations__has_many_associations__test_collection_for_new_record_owner_with_composite_primary_key_missing(
 ) {
     // Rails L2057 `assert_empty new_book.chapters`: the unloaded relation of a `Cpk::Book.new(author_id: 1)`.
+    // `new_record?` and the missing `id` (L2054, L2055) hold by type: the owner is a draft that sets
+    // only `author_id`.
     let cx = Cx::new(&["cpk_authors", "cpk_books"]).await;
+    let tx = cx.tx().await;
     let relation = CrBook::new()
         .set(CrBook::author_id, Id::new(1))
         .related(CrBook::chapters);
@@ -1246,6 +1243,22 @@ async fn associations__has_many_associations__test_collection_for_new_record_own
         binds: vec![Vec::new()],
     };
     check_relation_sql("L2057", &sql);
+    // A stored chapter of the same author is not the new book's.
+    let stored = CrBook::new()
+        .set(CrBook::author_id, Id::new(1))
+        .set(CrBook::id, 10)
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
+    stored
+        .assoc(CrBook::chapters)
+        .create(CrChapter::new().set(CrChapter::id, 100))
+        .on(&tx)
+        .await
+        .unwrap();
+    let found = relation.all().on(&tx).await.unwrap();
+    found.is_empty().then_some(()).expect("no chapters");
 }
 
 #[tokio::test]
@@ -1588,6 +1601,13 @@ async fn associations__has_many_associations__test_passes_custom_context_validat
     check("L2917", &pirate.validate_children(ships()).is_ok());
     let conference = pirate.validate_children_in(ViFamousPirateContext::Conference, ships());
     check("L2918", &conference.is_ok());
+    // The pirate fails in this context by itself too (`catchphrase`); the ship is among its errors.
+    let conference = conference.unwrap_err().to_string();
+    conference
+        .to_lowercase()
+        .contains("famous_ships is invalid")
+        .then_some(())
+        .expect("the ship was validated in the pirate's context");
     // `ship.errors[:name].first`: the ship was validated in the owner's context
     let ship_errors = Valid::check_in(
         &held[0],
@@ -1797,6 +1817,7 @@ async fn associations__has_many_associations__test_async_load_has_many() {
     let db = cx.db();
     // `ActiveSupport::Notifications.subscribed(.., "sql.active_record")`: the statements that
     // read the clients, and whether each ran for a `load_async` handle.
+    let firm = EgFirm::find(1).on(db).await.unwrap();
     let events = std::sync::Arc::new(std::sync::Mutex::new(Vec::<bool>::new()));
     let seen = std::sync::Arc::clone(&events);
     db.on_statement(move |event| {
@@ -1808,9 +1829,8 @@ async fn associations__has_many_associations__test_async_load_has_many() {
         }
     });
     // `firm.association(:clients).async_load_target`, then `wait_for_async_query`.
-    let mut loading = EgClient::query()
-        .filter(EgClient::firm_id.eq(Id::<EgFirm>::new(1)))
-        .order(EgClient::id)
+    let mut loading = firm
+        .related(EgFirm::clients)
         .load_async()
         .on(db)
         .await

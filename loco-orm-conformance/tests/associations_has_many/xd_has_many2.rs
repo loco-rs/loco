@@ -599,31 +599,38 @@ async fn associations__has_many_associations__test_counter_cache_updates_in_memo
 #[tokio::test]
 async fn associations__has_many_associations__test_in_memory_replacements_do_not_execute_callbacks()
 {
-    use loco_orm_conformance::ar::assoc::xd::{XdBulb, XdCar};
+    use loco_orm_conformance::ar::assoc::xd::{XdAddedBulb, XdAddingCar, RAISE_AFTER_ADD};
     use loco_orm_conformance::ser::Ser;
+    use std::sync::atomic::Ordering::SeqCst;
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
-    let car = XdCar::new().create().on(&tx).await.unwrap();
-    let bulb = car
-        .assoc(XdCar::bulbs)
-        .create(XdBulb::new().set(XdBulb::name, "defaulty"))
+    let car = XdAddingCar::new().create().on(&tx).await.unwrap();
+    let bulbs = car.assoc(XdAddingCar::bulbs);
+    let bulb = bulbs
+        .create(XdAddedBulb::new().set(XdAddedBulb::name, "defaulty"))
         .on(&tx)
         .await
         .unwrap();
-    let mut bulbs = car.assoc(XdCar::bulbs).collection();
-    bulbs.load().on(&tx).await.unwrap();
-    // `car.bulbs = [new_bulb]` with `new_bulb = Bulb.find(bulb.id)`: the same record, replaced in
-    // memory, sends nothing and runs no `after_add`.
-    let new_bulb = XdBulb::find(bulb.id).on(&tx).await.unwrap();
-    let ((), sql) = capture(async { bulbs.replace_in_memory(vec![new_bulb]) }).await;
-    let mut records = bulbs.as_slice().ser();
+    let mut held = bulbs.collection();
+    held.load().on(&tx).await.unwrap();
+    // `car.bulbs = [new_bulb]` with `new_bulb = Bulb.find(bulb.id)` is the same record, so
+    // `after_add` does not run: neither in memory nor through the association's `replace`.
+    let new_bulb = XdAddedBulb::find(bulb.id).on(&tx).await.unwrap();
+    RAISE_AFTER_ADD.store(true, SeqCst);
+    let replaced = bulbs.replace(std::slice::from_ref(&new_bulb)).on(&tx).await;
+    let ((), sql) = capture(async { held.replace_in_memory(vec![new_bulb]) }).await;
+    let another = bulbs.create(XdAddedBulb::new()).on(&tx).await;
+    RAISE_AFTER_ADD.store(false, SeqCst);
+    replaced.expect("no after_add");
+    another.expect_err("after_add runs for another bulb");
+    sql.statements.is_empty().then_some(()).expect("no queries");
+    let mut records = held.as_slice().ser();
     if let Some(list) = records.as_array_mut() {
         for record in list {
             record["__record"] = serde_json::json!("Bulb");
         }
     }
     check("L2989", &records);
-    let _ = sql;
 }
 
 #[tokio::test]
@@ -648,8 +655,18 @@ async fn associations__has_many_associations__test_in_memory_replacements_sets_i
         .saved_change_to(XdCar::name)
         .map_or_else(Vec::new, |(was, now)| vec![was, now]);
     check("L2998", &change);
-    // `assert_same car, new_bulb.car` is object identity (a Ruby-only comparison): not ported.
-    let _ = bulb;
+    let bulbs = car.assoc(XdCar::bulbs);
+    bulbs.push(&bulb).on(&tx).await.unwrap();
+    let new_bulb = XdBulb::find(bulb.id).on(&tx).await.unwrap();
+    let mut held = bulbs.collection();
+    held.load().on(&tx).await.unwrap();
+    held.replace_in_memory(vec![new_bulb]);
+    // `assert_same car, new_bulb.car`: a record holds no owner object here, so the bulb's car is
+    // read, and it is that car (Rails' record also shows its `bulbs_count`, a counter cache this
+    // model does not declare).
+    let owner = held.first().unwrap().related(XdBulb::car);
+    let owner = owner.sole().on(&tx).await.unwrap();
+    check_held("L3003", &["assert_same"], owner.id == car.id);
 }
 
 #[tokio::test]
@@ -708,13 +725,16 @@ async fn associations__has_many_associations__test_reattach_to_new_objects_repla
         .await
         .unwrap();
     check("L3008", &bulb.car_id.map(|id| *id.get()));
-    // `car = Car.new; car.bulbs << bulb`: the new car holds a bulb that is not stored with it yet,
-    // so the new owner has nothing to write into the bulb's key until it is saved.
-    let graph = Graph::create(XdCar::new())
-        .has_many(XdCar::bulbs, XdBulb::new().set(XdBulb::name, "defaulty"));
+    // `car = Car.new; car.bulbs << bulb`: the new car holds the stored bulb. The bulb is a value,
+    // so its `car_id` is not cleared before the save (L3012, `assert_nil bulb.car_id`); the save
+    // moves it to the new car.
+    let graph = Graph::create(XdCar::new()).has_many(XdCar::bulbs, Graph::of(&bulb));
+    let held = graph.attached(XdCar::bulbs) == 1 && graph.includes(XdCar::bulbs, &bulb);
+    let car = graph.save().on(&tx).await.unwrap();
+    let moved = XdBulb::find(bulb.id).on(&tx).await.unwrap();
     check_held(
         "L3011",
         &["assert_equal"],
-        graph.attached(XdCar::bulbs) == 1,
+        held && moved.car_id == Some(car.id) && car.id != stored_car.id,
     );
 }

@@ -434,26 +434,65 @@ async fn associations__has_many_associations__test_first_or_initialize_adds_the_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = omg_firm(&tx).await;
-    let found = firm
+    let mut held = firm.assoc(CFirm::clients_of_firm).collection();
+    held.load().on(&tx).await.unwrap();
+    let client = firm
         .related(CFirm::clients_of_firm)
         .filter(CClient::name.eq("lol"))
-        .first()
+        .first_or_initialize_with(|| CClient::new().set(CClient::type_, "Client"))
         .on(&tx)
         .await
         .unwrap();
-    if found.is_some() {
+    // Rails counts in the block; nothing is written after it either.
+    check("L2744", &client_count(&tx).await);
+    let OrNew::New(built) = client else {
         panic!("the lookup found a client");
+    };
+    check("L2746", &built.get(CClient::name));
+    // The owner is a value and holds no target, so the caller puts the record in its collection.
+    held.build(built);
+    let mut records = Vec::new();
+    for built in held.built() {
+        let mut record = crate::common::new_record(built, &tx).await;
+        // `metadata` is an attribute of the Rails model that no column backs (nil here).
+        record["attributes"]["metadata"] = serde_json::Value::Null;
+        records.push(record);
     }
-    let count = client_count(&tx).await;
-    let graph = Graph::of(&firm).has_many(
-        CFirm::clients_of_firm,
-        CClient::new()
-            .set(CClient::type_, "Client")
-            .set(CClient::name, "lol"),
+    (held.size().on(&tx).await.unwrap() == records.len())
+        .then_some(())
+        .expect("only the new client");
+    check(
+        "L2747",
+        &serde_json::json!({"__relation": "Client", "records": records}),
     );
-    check("L2744", &count);
-    let targets = graph.targets(CFirm::clients_of_firm);
-    check("L2746", &targets[0].get(CClient::name).unwrap());
+}
+
+/// `firm.clients_of_firm.where(name: "lol").first_or_create { assert_equal 5, Client.count }`, then
+/// the association's records before and after `firm.reload`.
+async fn first_or_create_a_client(tx: &loco_orm::Transaction<'_>, keys: [&str; 4]) {
+    let firm = omg_firm(tx).await;
+    let mut held = firm.assoc(CFirm::dependent_clients_of_firm).collection();
+    held.load().on(tx).await.unwrap();
+    // The count the block sees: it runs before the insert.
+    let count = client_count(tx).await;
+    let (client, created) = firm
+        .related(CFirm::dependent_clients_of_firm)
+        .filter(CClient::name.eq("lol"))
+        .first_or_create_with(|| CClient::new().set(CClient::type_, "Client"))
+        .on(tx)
+        .await
+        .unwrap();
+    check(keys[0], &count);
+    created.then_some(()).expect("the client was created");
+    check(keys[1], &client.name);
+    // The owner is a value and holds no target, so the caller puts the record in the collection
+    // that was loaded before.
+    held.append(client);
+    let rows = |held: &[CClient]| relation("Client", &Ok(held.iter().map(AsRails).collect()));
+    check(keys[2], &rows(held.as_slice()));
+    let firm = firm.reload().on(tx).await.unwrap();
+    let mut held = firm.assoc(CFirm::dependent_clients_of_firm).collection();
+    check(keys[3], &rows(held.load().on(tx).await.unwrap()));
 }
 
 #[tokio::test]
@@ -461,33 +500,8 @@ async fn associations__has_many_associations__test_first_or_create_adds_the_reco
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = omg_firm(&tx).await;
-    let count = client_count(&tx).await;
-    let (client, created) = firm
-        .related(CFirm::dependent_clients_of_firm)
-        .filter(CClient::name.eq("lol"))
-        .first_or_create(CClient::new().set(CClient::type_, "Client"))
-        .on(&tx)
-        .await
-        .unwrap();
-    // the block ran before the insert: `assert_equal 5, Client.count`
-    check("L2754", &count);
-    created.then_some(()).expect("the client was created");
-    check("L2756", &client.name);
-    check("L2757", &relation("Client", &Ok(vec![AsRails(&client)])));
-    let reloaded = firm
-        .related(CFirm::dependent_clients_of_firm)
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    check(
-        "L2758",
-        &relation(
-            "Client",
-            &Ok(reloaded.iter().map(AsRails).collect::<Vec<_>>()),
-        ),
-    );
+    let keys = ["L2754", "L2756", "L2757", "L2758"];
+    first_or_create_a_client(&tx, keys).await;
 }
 
 #[tokio::test]
@@ -495,32 +509,8 @@ async fn associations__has_many_associations__test_first_or_create_adds_the_reco
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = omg_firm(&tx).await;
-    let count = client_count(&tx).await;
-    let (client, created) = firm
-        .related(CFirm::dependent_clients_of_firm)
-        .filter(CClient::name.eq("lol"))
-        .first_or_create(CClient::new().set(CClient::type_, "Client"))
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L2765", &count);
-    created.then_some(()).expect("the client was created");
-    check("L2767", &client.name);
-    check("L2768", &relation("Client", &Ok(vec![AsRails(&client)])));
-    let reloaded = firm
-        .related(CFirm::dependent_clients_of_firm)
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    check(
-        "L2769",
-        &relation(
-            "Client",
-            &Ok(reloaded.iter().map(AsRails).collect::<Vec<_>>()),
-        ),
-    );
+    let keys = ["L2765", "L2767", "L2768", "L2769"];
+    first_or_create_a_client(&tx, keys).await;
 }
 
 /// `author.thinking_posts` is `posts` with `where(title: "So I was thinking")`
@@ -1356,12 +1346,16 @@ async fn associations__has_many_associations__test_replace_returns_target() {
     let bulb1 = bulbs.create(HBulb::new()).on(&tx).await.unwrap();
     bulbs.create(HBulb::new()).on(&tx).await.unwrap();
     let bulb3 = HBulb::new().create().on(&tx).await.unwrap();
+    let given = [bulb3.id, bulb1.id];
     let read = || car.related(HCar::bulbs).order(HBulb::id).all().on(&tx);
     check("L2717", &relation("Bulb", &read().await));
-    let result = bulbs.replace(&[bulb3, bulb1]).on(&tx).await.unwrap();
+    let mut result = bulbs.replace(&[bulb3, bulb1]).on(&tx).await.unwrap();
     check("L2719", &relation("Bulb", &read().await));
-    // Rails' `replace` answers the target, compared here by id
-    let mut result = result;
+    // Rails answers the target, members that stayed first; `replace` here answers the collection in
+    // the order it was given (its documentation says so), so the members are compared, not the order.
+    (result.iter().map(|b| b.id).collect::<Vec<_>>() == given)
+        .then_some(())
+        .expect("the order given");
     result.sort_by_key(|b| b.id);
     check("L2720", &result);
 }
