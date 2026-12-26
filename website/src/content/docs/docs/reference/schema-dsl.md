@@ -138,7 +138,7 @@ All are methods on `s: &mut Schema`, called from `change` (or `up`/`down`).
 
 ## References
 
-`t.references("author_id", "authors")` adds the key column (`bigint`, or `uuid` with `.uuid()`) and an index, as Rails' `t.references` does, and returns a `ReferenceBuilder`: `.null()`, `.foreign_key(true)` to add the constraint to `authors(id)`, `.on_delete(OnDelete::Cascade)`, `.on_update(..)`, `.name(..)` for the constraint, and `.index(false)` to skip the index. `OnDelete` is `Restrict`, `Cascade`, `SetNull`, `NoAction` or `SetDefault`.
+`t.references("author_id", "authors")` adds the key column (`bigint`, or `uuid` with `.uuid()`) and an index, as Rails' `t.references` does, and returns a `ReferenceBuilder`: `.null()`, `.foreign_key(true)` to add the constraint to `authors(id)`, `.on_delete(OnDelete::Cascade)`, `.on_update(..)`, `.name(..)` for the constraint, `.primary_key("code")` to reference another column than `id`, `.index_with(|i| { i.name("by_author").unique(); })` for the options of the index, and `.index(false)` to skip it. `OnDelete` is `Restrict`, `Cascade`, `SetNull`, `NoAction` or `SetDefault`.
 
 As in Rails, `references` adds no foreign key constraint unless given `.foreign_key(true)`. The generators always write `.foreign_key(true)`, plus `.null()` for an optional (`references?`) reference:
 

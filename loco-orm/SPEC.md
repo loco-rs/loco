@@ -1861,7 +1861,7 @@ reads `None`, not 0. A create that does not give the field inserts 0, so a recor
 made starts at 0 and never holds NULL. The field may have any name: a legacy `version` column is `#[lock_version]
 pub version: i32` and `Error::Stale` names the record by its key.
 
-`change().expect_lock_version(n)` makes an update expect the row to hold `n` instead of the version the record was read with (Rails `record.lock_version = n; record.save`); another version is `Error::Stale`. `#[polymorphic(A, B, touch)]` touches the target row of a write, and the old and the new target when the reference moves, as `belongs_to(.., touch)` does. A model with hooks has its managed `created_at` / `updated_at` set before `before_create` runs. A `counter_cache` count up or down moves the parent's `#[lock_version]`; a parent deleted with its `dependent` children checks its version first and is then deleted by key.
+`change().expect_lock_version(n)` makes an update expect the row to hold `n` instead of the version the record was read with (Rails `record.lock_version = n; record.save`); another version is `Error::Stale`. One that differs from the record's is a change (`changes()`, `will_save_change_to`), and an update that sets nothing else is sent; 0 matches a NULL. `#[polymorphic(A, B, touch)]` touches the target row of a write, and the old and the new target when the reference moves, as `belongs_to(.., touch)` does. A model with hooks has its managed `created_at` / `updated_at` set before `before_create` runs. A `counter_cache` count up or down moves the parent's `#[lock_version]`; a parent deleted with its `dependent` children checks its version first and is then deleted by key.
 
 ### 6.6 Delete, dependents, counter caches, touch — and when a transaction is required
 
@@ -2341,7 +2341,7 @@ level, else the handle's default, else `None`; a savepoint answers its transacti
 A handle that carries a default isolation level (`with_default_isolation`, `ConnectOptions::default_isolation`) runs every
 implicit write (a single `INSERT` / `UPDATE` / `DELETE` on the `Db`) in a transaction at that level, as Rails wraps `create!`;
 a handle without one sends the bare statement (§12.10). `Db::with_lock(&record, options, |tx, locked| ..)` is
-`record.with_lock(isolation:)`: begin with `options`, re-read the row `FOR UPDATE`, run the block.
+`record.with_lock(isolation:)`: begin with `options`, re-read the row `FOR UPDATE` (`lock_for_share()`: `FOR SHARE`; `lock_nowait()`: `NOWAIT`), run the block.
 
 **Lazy transactions.** `transaction` / `transaction_with` send `BEGIN` (and the `SET LOCAL`s
 of the options) with the block's first statement; a block that runs none, a savepoint block
@@ -2593,7 +2593,7 @@ pub enum Error {
     // -- capability
     Unsupported { feature: &'static str, dialect: Dialect },
     // -- migrations
-    Irreversible { version: i64, operation: String },
+    Irreversible { version: i64, operation: String, reason: Option<&'static str> },
     MigrationLocked,
     MigrationDirty { version: i64, completed_operations: u32 },
     // -- anything else the database said
@@ -2814,7 +2814,7 @@ model it once described has changed or gone. Models are not importable from
 | `add_index(table, cols)` / `remove_index(table, cols)` | each other (remove needs the same definition) |
 | `add_foreign_key(table, ref_table)` / `remove_foreign_key(..)` | each other (columns inferred, `.column(..)` / `.primary_key(..)` to name them, §10.3) |
 | `add_reference(table, name, ref_table)` / `remove_reference(..)` | each other (column + index + foreign key) |
-| `add_morph(table, name, \|r\| …)` / `remove_morph(..)` | each other (`<name>_type` string + `<name>_id` + index on both; `r.uuid()` / `r.string()` key, `r.null()`, `r.type_default(v)`, `r.index(false)`) — Rails `add_reference polymorphic: true` |
+| `add_morph(table, name, \|r\| …)` / `remove_morph(..)` | each other (`<name>_type` string + `<name>_id` + index on both; `r.uuid()` / `r.string()` key, `r.null()`, `r.type_default(v)`, `r.index(false)`, `r.index_with(\|i\| ..)`) — Rails `add_reference polymorphic: true` |
 | `add_timestamps(table)` / `remove_timestamps(table)` | each other (`created_at` + `updated_at`, `timestamptz NOT NULL`); `_with(table, \|c\| …)` applies the closure to both columns |
 | `add_check_constraint(table, name, sql)` / `remove_check_constraint(table, name, sql)` | each other; `remove_check_constraint_if_exists(..)` skips a missing one |
 | `create_enum(name, values)` / `drop_enum(name, values)` | each other |
@@ -2829,7 +2829,8 @@ model it once described has changed or gone. Models are not importable from
 | `revert_migration(&m)` | `m`'s `up`; records `m`'s `down`, one operation each when they all invert, else one `Reversible` of `m.down` and `m.up` |
 
 Running `down` on a migration with a non-invertible operation fails **before any
-statement** with `Error::Irreversible { version, operation }`. `operation` is the
+statement** with `Error::Irreversible { version, operation, reason }`. `reason` says what would
+give the operation an inverse, when something does. `operation` is the
 operation's description (`drop_table tags`, `remove_column tags.label`); the same
 descriptions are listed by `Schema::operations()` and `Migrations::operations(version,
 direction)`, and `change_table` records each of its calls as its own operation.
@@ -2867,7 +2868,7 @@ Table builder `t`: `id()` (`bigint` identity primary key), `uuid_id()`,
 `.precision(n)`), `soft_delete()`, `lock_version()`, `references(name, table)`,
 `morph(name)` (`<name>_type` + `<name>_id` + an index named
 `index_<table>_on_<name>`; a builder: `.null()`, `.default(v)` for the type column,
-`.key(|c| …)` / `.uuid()` for the id column's type, `.index(false)`),
+`.key(|c| …)` / `.uuid()` for the id column's type, `.index(false)`, `.index_with(|i| …)`),
 `index(cols)` (`.unique()` for a unique one), `unique(cols)`, `check_constraint(name, sql)`,
 `foreign_key(table)` (`.column(..)` / `.primary_key(..)`), and one method per logical type: `boolean`,
 `small_integer`, `integer`, `bigint`, `float`, `double`, `decimal(name, p, s)`,
@@ -2908,7 +2909,8 @@ Reference/foreign-key builder: `on_delete(OnDelete)`, `on_update(OnDelete)` with
 `Restrict | Cascade | SetNull | NoAction | SetDefault`, `deferrable()` (`DEFERRABLE INITIALLY DEFERRED`),
 `deferrable_immediate()` (`DEFERRABLE INITIALLY IMMEDIATE`), both on both dialects
 (SQLite writes them in the table's foreign key clause), `name(n)`, `null()`,
-`index(false)`, `foreign_key(true)` (references only: without it the column and its index, no
+`index(false)`, `index_with(|i| …)` (the index builder's options), `primary_key(column)`,
+`foreign_key(true)` (references only: without it the column and its index, no
 constraint, as Rails). Foreign keys only: `validate(false)` (PostgreSQL `NOT VALID`; SQLite
 has no such state and ignores it, as Rails does), `if_not_exists()` (adding) and
 `if_exists()` (removing).
@@ -2971,7 +2973,9 @@ impl<'a> Migrator<'a> {
     pub async fn down(&self, steps: u32) -> Result<Vec<Applied>>;
     pub async fn down_to(&self, version: i64) -> Result<Vec<Applied>>;
     pub async fn run(&self, version: i64, direction: Direction) -> Result<Option<Applied>>;  // one migration (Rails db:migrate:up/down VERSION=x)
-    pub async fn check_pending(&self) -> Result<()>;           // Error::PendingMigrations { versions } (Rails check_all_pending!)
+    pub async fn check_pending(&self) -> Result<()>;           // Error::PendingMigrations { versions } (Rails check_pending!)
+    pub async fn check_all_pending(migrators: &[Migrator<'_>]) -> Result<()>;   // the same for several databases, one error
+    pub async fn forward(&self, steps: u32) -> Result<Vec<Applied>>;   // Rails db:forward STEP=n
     pub async fn redo(&self, steps: u32) -> Result<Vec<Applied>>;      // down then up
     pub async fn reset(&self) -> Result<Vec<Applied>>;         // drop every table, view and enum type in the current schema, then up
     pub async fn status(&self) -> Result<Vec<Status>>;

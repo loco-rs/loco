@@ -1152,6 +1152,34 @@ impl<'a> Migrator<'a> {
             .await
     }
 
+    /// Rails `migrator.forward(steps)` (`db:forward STEP=n`): apply the pending migrations up to
+    /// the one `steps` places after the latest applied, or all of them when there are fewer. With
+    /// none applied these are the first `steps` (Rails applies one more there).
+    ///
+    /// # Errors
+    /// `Error::UnknownMigrationVersion` when the latest applied migration is not in the code.
+    #[boxed]
+    pub async fn forward(&self, steps: u32) -> Result<Vec<Applied>> {
+        let entries = self.entries()?;
+        self.with_session(async |s| {
+            let done = match s.rows().await?.last_key_value() {
+                None => 0,
+                Some((&version, _)) => {
+                    1 + entries
+                        .iter()
+                        .position(|e| e.version == version)
+                        .ok_or(Error::UnknownMigrationVersion { version })?
+                }
+            };
+            let Some(last) = done.saturating_add(steps as usize).checked_sub(1) else {
+                return Ok(Vec::new());
+            };
+            let target = entries.get(last).map_or(i64::MAX, |e| e.version);
+            self.up_in(s, target, None).await
+        })
+        .await
+    }
+
     /// Apply the pending migrations `keep(version, name)` accepts, in version order, and
     /// no others (Rails `migrator.up(&filter)`).
     pub async fn up_matching(&self, keep: impl Fn(i64, &str) -> bool) -> Result<Vec<Applied>> {
@@ -1217,26 +1245,49 @@ impl<'a> Migrator<'a> {
     }
 
     /// `Error::PendingMigrations` when a migration in the code is not applied (Rails
-    /// `ActiveRecord::Migration.check_all_pending!`); a dirty row is
+    /// `ActiveRecord::Migration.check_pending!`); a dirty row is
     /// `Error::MigrationDirty`. Call it at boot to refuse to serve on an old schema. It reads
     /// only, and does not wait for another process that is migrating.
     #[boxed]
     pub async fn check_pending(&self) -> Result<()> {
+        Self::pending_error(self.pending().await?)
+    }
+
+    /// [`check_pending`](Self::check_pending) for an app with several databases (Rails
+    /// `ActiveRecord::Migration.check_all_pending!`): one `Error::PendingMigrations` with the
+    /// versions pending in each, in the order given.
+    ///
+    /// # Errors
+    /// As `check_pending`.
+    #[boxed]
+    pub async fn check_all_pending(migrators: &[Migrator<'_>]) -> Result<()> {
+        let mut versions = Vec::new();
+        for migrator in migrators {
+            versions.extend(migrator.pending().await?);
+        }
+        Self::pending_error(versions)
+    }
+
+    /// The versions in the code that are not applied.
+    async fn pending(&self) -> Result<Vec<i64>> {
         let entries = self.entries()?;
         self.with_rows(|rows| {
             dirty_error(rows)?;
-            let versions: Vec<i64> = entries
+            Ok(entries
                 .iter()
                 .map(|e| e.version)
                 .filter(|v| !rows.contains_key(v))
-                .collect();
-            if versions.is_empty() {
-                Ok(())
-            } else {
-                Err(Error::PendingMigrations { versions })
-            }
+                .collect())
         })
         .await
+    }
+
+    fn pending_error(versions: Vec<i64>) -> Result<()> {
+        if versions.is_empty() {
+            Ok(())
+        } else {
+            Err(Error::PendingMigrations { versions })
+        }
     }
 
     /// Rails `invalid_target?`: a target is `0` or a version in the code.

@@ -1,6 +1,6 @@
 //! The SQL each schema call of a migration sends, forwards and backwards.
 use loco_orm::migrate::prelude::*;
-use loco_orm::migrate::{ColType, RecordedOp};
+use loco_orm::migrate::{ColType, Compat, RecordedOp};
 use loco_orm::Dialect;
 
 use super::common::{sqlite, F};
@@ -37,7 +37,7 @@ async fn columns_are_removed_together_and_brought_back() {
     runs(
         |s| s.remove_columns("books", ["a", "b"]),
         &[r#"ALTER TABLE "books" DROP COLUMN "a", DROP COLUMN "b""#],
-        &["migration 1 cannot be reversed: remove_columns books.a, b"],
+        &["migration 1 cannot be reversed: remove_columns books.a, b (remove_columns is only reversible if given a type: use remove_columns_with)"],
     )
     .await;
     runs(|s| s.remove_columns("books", [] as [&str; 0]), &["configuration: migration 1 one: remove_columns books: you must specify at least one column name"], &["configuration: migration 1 one: remove_columns books: you must specify at least one column name"]).await;
@@ -64,7 +64,7 @@ async fn columns_are_removed_together_and_brought_back() {
     runs(
         |s| s.change_column_default_to("books", "a", 5),
         &[r#"ALTER TABLE "books" ALTER COLUMN "a" SET DEFAULT 5"#],
-        &["migration 1 cannot be reversed: change_column_default books.a"],
+        &["migration 1 cannot be reversed: change_column_default books.a (change_column_default is only reversible if given the value before it: use change_column_default, not change_column_default_to)"],
     )
     .await;
     runs(
@@ -138,7 +138,7 @@ async fn validating_a_constraint_has_nothing_to_undo() {
             r#"ALTER TABLE "books" VALIDATE CONSTRAINT "c2""#,
             r#"ALTER TABLE "books" ALTER COLUMN "a" SET DEFAULT 5"#,
         ],
-        &["migration 1 cannot be reversed: change_column_default books.a"],
+        &["migration 1 cannot be reversed: change_column_default books.a (change_column_default is only reversible if given the value before it: use change_column_default, not change_column_default_to)"],
     )
     .await;
 }
@@ -262,7 +262,7 @@ async fn extensions_and_schemas_go_both_ways() {
         &[r#"DROP SCHEMA "s1" CASCADE"#],
     )
     .await;
-    runs(|s| s.create_schema_with("s1", true, true), &["configuration: migration 1 one: options `force` and `if_not_exists` cannot be used simultaneously"], &["configuration: migration 1 one: options `force` and `if_not_exists` cannot be used simultaneously; options `force` and `if_not_exists` cannot be used simultaneously"]).await;
+    runs(|s| s.create_schema_with("s1", true, true), &["configuration: migration 1 one: options `force` and `if_not_exists` cannot be used simultaneously"], &["configuration: migration 1 one: options `force` and `if_not_exists` cannot be used simultaneously"]).await;
     runs(
         |s| s.drop_schema_if_exists("s1"),
         &[r#"DROP SCHEMA IF EXISTS "s1" CASCADE"#],
@@ -454,7 +454,7 @@ async fn a_unique_constraint_goes_both_ways() {
             s.remove_unique_constraint_named("books", "uu");
         },
         &[r#"ALTER TABLE "books" DROP CONSTRAINT "uu""#],
-        &["migration 1 cannot be reversed: remove_unique_constraint books.uu"],
+        &["migration 1 cannot be reversed: remove_unique_constraint books.uu (remove_unique_constraint is only reversible if given the columns)"],
     )
     .await;
     runs(
@@ -478,7 +478,7 @@ async fn an_exclusion_constraint_goes_both_ways() {
             s.remove_exclusion_constraint_named("books", "ee");
         },
         &[r#"ALTER TABLE "books" DROP CONSTRAINT "ee""#],
-        &["migration 1 cannot be reversed: remove_exclusion_constraint books.ee"],
+        &["migration 1 cannot be reversed: remove_exclusion_constraint books.ee (remove_exclusion_constraint is only reversible if given an expression)"],
     )
     .await;
 }
@@ -523,8 +523,8 @@ async fn what_cannot_be_reversed_cannot_be_reverted() {
                 s.execute("x");
             });
         },
-        &["migration 1 cannot be reversed: execute x"],
-        &["migration 1 cannot be reversed: execute x"],
+        &["migration 1 cannot be reversed: execute x (execute is only reversible if given the SQL that undoes it: use execute_with_down)"],
+        &["migration 1 cannot be reversed: execute x (execute is only reversible if given the SQL that undoes it: use execute_with_down)"],
     )
     .await;
 }
@@ -621,7 +621,7 @@ async fn a_constraint_name_that_is_too_long_is_refused() {
     ];
     for call in calls {
         let refused = plan(call, Direction::Up).await.concat();
-        assert!(refused.contains("is too long (70 bytes)"), "{refused}");
+        assert!(refused.contains("is too long (70 characters)"), "{refused}");
     }
 }
 
@@ -647,7 +647,7 @@ async fn each_part_of_a_quoted_name_has_to_fit() {
         assert!(made.starts_with(&wanted), "{made}");
     }
     let refused = made(format!("app.\"{FORTY}{FORTY}\"")).await;
-    assert!(refused.contains("is too long (80 bytes)"), "{refused}");
+    assert!(refused.contains("is too long (80 characters)"), "{refused}");
     let refused = made(format!("\"{FORTY}\"{FORTY}")).await;
     assert!(refused.contains("is too long"), "{refused}");
 }
@@ -702,4 +702,76 @@ async fn a_datetime_can_have_a_time_zone_everywhere() {
         made.contains(r#""at" timestamp(6) with time zone"#),
         "{made}"
     );
+}
+
+/// Without a type the column goes, and what would bring it back is said.
+#[tokio::test]
+async fn a_column_removed_without_its_type_does_not_come_back() {
+    runs(
+        |s| {
+            s.remove_column_with("books", "a", |c| {
+                c.null();
+            });
+            s.remove_columns_with("books", ["b", "c"], |c| {
+                c.null();
+            });
+        },
+        &[
+            r#"ALTER TABLE "books" DROP COLUMN "a""#,
+            r#"ALTER TABLE "books" DROP COLUMN "b", DROP COLUMN "c""#,
+        ],
+        &["migration 1 cannot be reversed: remove_columns books.b, c (remove_columns is only reversible if given a type: use remove_columns_with)"],
+    )
+    .await;
+}
+
+/// `Migration[7.0]` drops an extension with what depends on it, `Migration[5.2]` reverts a comment
+/// by writing it again.
+#[tokio::test]
+async fn the_older_versions_undo_extensions_and_comments_their_way() {
+    let cascades = r#"DROP EXTENSION IF EXISTS "citext" CASCADE"#;
+    let enables = r#"CREATE EXTENSION IF NOT EXISTS "citext""#;
+    runs(
+        |s| {
+            s.compat(Compat::V7_0).enable_extension("citext");
+        },
+        &[enables],
+        &[cascades],
+    )
+    .await;
+    runs(
+        |s| {
+            s.compat(Compat::V7_1).disable_extension("citext");
+        },
+        &[r#"DROP EXTENSION IF EXISTS "citext""#],
+        &[enables],
+    )
+    .await;
+    let after = [
+        r#"COMMENT ON TABLE "books" IS 'after'"#,
+        r#"COMMENT ON COLUMN "books"."a" IS 'after'"#,
+    ];
+    let comments: fn(&mut Schema) = |s| {
+        s.change_table_comment("books", Some("before"), Some("after"));
+        s.change_column_comment("books", "a", Some("before"), Some("after"));
+    };
+    runs(
+        comments,
+        &after,
+        &[
+            r#"COMMENT ON COLUMN "books"."a" IS 'before'"#,
+            r#"COMMENT ON TABLE "books" IS 'before'"#,
+        ],
+    )
+    .await;
+    runs(
+        |s| {
+            s.compat(Compat::V5_2);
+            s.change_table_comment("books", Some("before"), Some("after"));
+            s.change_column_comment("books", "a", Some("before"), Some("after"));
+        },
+        &after,
+        &[after[1], after[0]],
+    )
+    .await;
 }

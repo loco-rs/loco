@@ -310,9 +310,6 @@ async fn migration__compatibility__test_disable_extension_on_7_0() {
     if rails_skipped() {
         return;
     }
-    if known_gap(OracleDialect::Postgres, "legacy-disable-extension-cascade") {
-        return;
-    }
     let mut m = setup().await;
     // The scratch schema is the whole search path, so a `citext` installed in `public` (for
     // the other tests) is out of sight: drop it and put it back at the end.
@@ -392,9 +389,6 @@ async fn migration__compatibility__test_change_column_comment_can_be_reverted() 
     if rails_skipped() {
         return;
     }
-    if known_gap(OracleDialect::Postgres, "legacy-comment-revert") {
-        return;
-    }
     let mut m = setup().await;
     // `revert { change_column_comment(:testings, :foo, "comment") }`: `Migration[5.2]` runs the
     // reverted call as it is.
@@ -411,9 +405,6 @@ async fn migration__compatibility__test_change_column_comment_can_be_reverted() 
 #[tokio::test]
 async fn migration__compatibility__test_change_table_comment_can_be_reverted() {
     if rails_skipped() {
-        return;
-    }
-    if known_gap(OracleDialect::Postgres, "legacy-comment-revert") {
         return;
     }
     let mut m = setup().await;

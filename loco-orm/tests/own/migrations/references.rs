@@ -170,3 +170,70 @@ async fn a_prefix_is_in_the_name_of_the_index() {
         );
     }
 }
+
+fn notes(s: &mut Schema) {
+    s.create_table("people", |t| {
+        t.id();
+        t.string("code");
+        t.unique("code");
+    });
+    s.create_table("notes", |t| {
+        t.id();
+        t.references("author_id", "people")
+            .index_with(|i| {
+                i.name("by_author").unique();
+            })
+            .key(|c| {
+                c.string();
+            })
+            .foreign_key(true)
+            .primary_key("code");
+        t.morph("subject").index_with(|i| {
+            i.name("by_subject");
+        });
+    });
+}
+
+fn more_references(s: &mut Schema) {
+    s.add_reference("notes", "editor_id", "people")
+        .null()
+        .index_with(|i| {
+            i.name("by_editor").unique();
+        });
+    s.add_morph("notes", "place", |m| {
+        m.null().index_with(|i| {
+            i.name("by_place").unique();
+        });
+    });
+}
+
+/// The index of a reference takes any index option, and its key another column, up and down.
+#[tokio::test]
+async fn a_reference_takes_the_options_of_its_index_and_key() {
+    for db in dbs("own_ref_options").await {
+        up(&db, 1, notes).await.unwrap();
+        up(&db, 2, more_references).await.unwrap();
+        let mut indexes: Vec<_> = db
+            .schema()
+            .indexes("notes")
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|i| (i.name, i.columns.join(","), i.unique))
+            .collect();
+        indexes.sort();
+        let wanted = [
+            ("by_author", "author_id", true),
+            ("by_editor", "editor_id", true),
+            ("by_place", "place_type,place_id", true),
+            ("by_subject", "subject_type,subject_id", false),
+        ];
+        let wanted = wanted.map(|(name, on, unique)| (name.to_owned(), on.to_owned(), unique));
+        assert_eq!(indexes, wanted, "{:?}", db.dialect());
+        let keys = db.schema().foreign_keys("notes").await.unwrap();
+        assert_eq!(keys[0].columns, ["author_id"]);
+        assert_eq!(keys[0].primary_keys, ["code"]);
+        down(&db, 2, more_references).await.unwrap();
+        assert_eq!(index_names(&db, "notes").await, ["by_author", "by_subject"]);
+    }
+}

@@ -264,7 +264,7 @@ pub(super) fn no_foreign_key(wanted: &ForeignKeyDef) -> String {
         &wanted.ref_table
     });
     let mut given = Vec::new();
-    if !wanted.columns.is_empty() {
+    if !wanted.columns.is_empty() && !wanted.any_column {
         given.push(wanted.columns.join(", "));
     }
     if wanted.given.name && !wanted.ref_table.is_empty() {

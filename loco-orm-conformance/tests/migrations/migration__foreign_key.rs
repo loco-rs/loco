@@ -719,11 +719,6 @@ async fn migration__foreign_key__test_remove_foreign_key_inferes_column() {
 
 #[tokio::test]
 async fn migration__foreign_key__test_remove_foreign_non_existing_foreign_key_raises() {
-    if known_gap(Dialect::Sqlite, "no-foreign-key-message")
-        || known_gap(Dialect::Postgres, "no-foreign-key-message")
-    {
-        return;
-    }
     let mut m = setup().await;
     let r = m
         .apply(|s| {
@@ -731,7 +726,7 @@ async fn migration__foreign_key__test_remove_foreign_non_existing_foreign_key_ra
         })
         .await;
     check_err("L469", &r);
-    check("L472", &message(&r));
+    check("L472", &mig::call_message(&r));
 }
 
 /// `add_foreign_key :astronauts, :rockets, column: "rocket_id", deferrable: :immediate`,
@@ -785,11 +780,6 @@ async fn migration__foreign_key__test_deferrable_initially_immediate_foreign_key
 
 #[tokio::test]
 async fn migration__foreign_key__test_remove_foreign_key_with_if_exists_not_set() {
-    if known_gap(Dialect::Sqlite, "no-foreign-key-message")
-        || known_gap(Dialect::Postgres, "no-foreign-key-message")
-    {
-        return;
-    }
     let mut m = setup().await;
     m.apply(|s| {
         s.add_foreign_key("astronauts", "rockets");
@@ -809,7 +799,7 @@ async fn migration__foreign_key__test_remove_foreign_key_with_if_exists_not_set(
         })
         .await;
     check_err("L848", &r);
-    check("L852", &message(&r));
+    check("L852", &mig::call_message(&r));
 }
 
 #[tokio::test]
@@ -907,11 +897,6 @@ async fn migration__foreign_key__test_add_composite_foreign_key_infers_column() 
 #[tokio::test]
 async fn migration__foreign_key__test_add_composite_foreign_key_raises_if_column_and_primary_key_sizes_mismatch(
 ) {
-    if known_gap(Dialect::Sqlite, "composite-key-sizes-message")
-        || known_gap(Dialect::Postgres, "composite-key-sizes-message")
-    {
-        return;
-    }
     let mut m = setup_composite().await;
     let r = m
         .apply(|s| {

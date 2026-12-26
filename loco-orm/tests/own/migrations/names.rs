@@ -18,11 +18,11 @@ fn refusal(call: fn(&mut Schema)) -> String {
 
 /// Each call has one name that is too long.
 fn refused(calls: &[Call]) {
-    let wanted = format!("`{LONG}` is too long (70 bytes); the limit is");
+    let wanted = "is too long (70 characters); the limit is";
     let passed: Vec<_> = calls
         .iter()
         .map(|(name, call)| (name, refusal(*call)))
-        .filter(|(_, said)| !said.contains(&wanted))
+        .filter(|(_, said)| !(said.contains(LONG) && said.contains(wanted)))
         .collect();
     assert!(passed.is_empty(), "{passed:#?}");
 }
@@ -186,7 +186,7 @@ fn each_part_of_a_quoted_name_is_measured_alone() {
     let leak = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };
     assert_eq!(rename(leak(format!("\"{forty}\".\"{forty}\""))), "");
     assert_eq!(rename(leak(format!("\"{forty}\".{forty}"))), "");
-    let long = format!("`{LONG}` is too long");
+    let long = format!("Table name '{LONG}' is too long");
     for name in [
         format!("\"{LONG}\".t"),
         format!("\"s\".\"{LONG}\""),

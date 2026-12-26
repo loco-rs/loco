@@ -195,6 +195,7 @@ impl Entry {
             return Err(Error::Irreversible {
                 version: self.version,
                 operation: op.description(),
+                reason: op.recorded.irreversible_reason(),
             });
         }
         Ok(ops

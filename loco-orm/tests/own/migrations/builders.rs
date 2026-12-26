@@ -171,10 +171,16 @@ async fn a_name_that_is_too_long_is_refused() {
             "{:?}",
             all.recorded(1, Direction::Up).map_err(|e| e.to_string())
         );
-        assert!(refused.contains("is too long (70 bytes)"), "{i}: {refused}");
+        assert!(
+            refused.contains("is too long (70 characters)"),
+            "{i}: {refused}"
+        );
         let refused = sql(call, Dialect::Postgres).await;
         let refused = format!("{:?}", refused.map_err(|e| e.to_string()));
-        assert!(refused.contains("is too long (70 bytes)"), "{i}: {refused}");
+        assert!(
+            refused.contains("is too long (70 characters)"),
+            "{i}: {refused}"
+        );
     }
 }
 

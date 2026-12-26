@@ -161,7 +161,7 @@ async fn a_long_index_name_is_shortened_since_7_1() {
         }),
     );
     let refused = old.recorded(1, Direction::Up).unwrap_err().to_string();
-    assert!(refused.contains("is too long (79 bytes)"), "{refused}");
+    assert!(refused.contains("is too long (79 characters)"), "{refused}");
     let new = plan(|s| {
         s.compat(Compat::V7_1);
         long(s);

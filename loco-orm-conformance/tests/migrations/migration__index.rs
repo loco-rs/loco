@@ -120,8 +120,8 @@ fn refuted(m: &Mig, exists: bool) -> serde_json::Value {
     }
 }
 
-/// `assert_match(/too long \(N characters\); the limit is M characters/, e.message)`: loco-orm's
-/// message states both in bytes, which is what the databases limit.
+/// `assert_match(/too long \(N characters\); the limit is M characters/, e.message)`: the name
+/// is ASCII, so its characters are the bytes the databases limit.
 fn check_too_long<T>(key: &str, r: &loco_orm::Result<T>, length: usize, limit: usize) {
     let message = r
         .as_ref()
@@ -131,7 +131,7 @@ fn check_too_long<T>(key: &str, r: &loco_orm::Result<T>, length: usize, limit: u
     check_match(
         key,
         &message,
-        &format!(r"too long \({length} bytes\); the limit is {limit} bytes"),
+        &format!(r"too long \({length} characters\); the limit is {limit} characters"),
     );
 }
 

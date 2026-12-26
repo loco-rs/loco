@@ -694,6 +694,16 @@ impl IndexBuilder {
         self
     }
 
+    /// The index of a reference: `options` as they were given, on its table and columns.
+    pub(super) fn with_options(options: Option<&Self>, table: &str, columns: Vec<String>) -> Self {
+        let mut index = options
+            .cloned()
+            .unwrap_or_else(|| Self::new("", Vec::new()));
+        table.clone_into(&mut index.def.table);
+        index.def.columns = columns;
+        index
+    }
+
     /// The name the index gets when none is given, where it is not the one its columns make.
     pub(super) fn default_name(&mut self, name: String) {
         self.default_name = Some(name);
@@ -971,12 +981,11 @@ impl ForeignKeyBuilder {
         }
         if def.columns.len() != def.ref_columns.len() {
             errors.push(format!(
-                "foreign key {} -> {}: {} column(s) ({}) for {} referenced column(s) ({})",
-                def.table,
+                "For composite primary keys, specify :column and :primary_key, where :column must \
+                 reference all the :primary_key columns from {:?} (table '{}': ({}) for ({}))",
                 def.ref_table,
-                def.columns.len(),
+                def.table,
                 def.columns.join(", "),
-                def.ref_columns.len(),
                 def.ref_columns.join(", ")
             ));
         }
@@ -1282,6 +1291,8 @@ pub struct ReferenceBuilder {
     fk: ForeignKeyBuilder,
     ref_table: String,
     index: bool,
+    /// What [`index_with`](Self::index_with) said of the index.
+    index_options: Option<Box<IndexBuilder>>,
     foreign_key: bool,
     if_exists: bool,
 }
@@ -1298,6 +1309,7 @@ impl ReferenceBuilder {
             ),
             ref_table: ref_table.to_owned(),
             index: true,
+            index_options: None,
             foreign_key: false,
             if_exists: false,
         }
@@ -1358,11 +1370,28 @@ impl ReferenceBuilder {
         self
     }
 
+    /// The index with options (Rails `index: { name: "by_author", unique: true }`):
+    /// `t.references("author_id", "authors").index_with(|i| { i.name("by_author").unique(); })`.
+    pub fn index_with(&mut self, f: impl FnOnce(&mut IndexBuilder)) -> &mut Self {
+        self.index = true;
+        f(self
+            .index_options
+            .get_or_insert_with(|| Box::new(IndexBuilder::new("", Vec::new()))));
+        self
+    }
+
     /// Whether the column gets a foreign key constraint (default `false`, as Rails'
     /// `ReferenceDefinition`: `foreign_key: false`). `foreign_key(true)` adds the
     /// constraint to `<ref_table>(id)` after the column and its index.
     pub const fn foreign_key(&mut self, foreign_key: bool) -> &mut Self {
         self.foreign_key = foreign_key;
+        self
+    }
+
+    /// The referenced column instead of `id` (Rails `foreign_key: { primary_key: :code }`), for
+    /// the key `foreign_key(true)` adds.
+    pub fn primary_key(&mut self, column: &str) -> &mut Self {
+        self.fk.primary_key(column);
         self
     }
 
@@ -1385,9 +1414,14 @@ impl ReferenceBuilder {
     ) -> (ColumnDef, Option<IndexDef>, Option<ForeignKeyDef>) {
         let table = &self.fk.def.table;
         let (column, _) = self.column.finish(table, errors);
-        let index = self
-            .index
-            .then(|| IndexBuilder::new(table, vec![column.name.clone()]).finish(errors));
+        let index = self.index.then(|| {
+            IndexBuilder::with_options(
+                self.index_options.as_deref(),
+                table,
+                vec![column.name.clone()],
+            )
+            .finish(errors)
+        });
         let fk = self.foreign_key.then(|| self.fk.finish(errors));
         (column, index, fk)
     }
@@ -1455,6 +1489,8 @@ pub struct MorphBuilder {
     kind: ColumnBuilder,
     id: ColumnBuilder,
     index: bool,
+    /// What [`index_with`](Self::index_with) said of the index.
+    index_options: Option<Box<IndexBuilder>>,
     /// `Migration[6.0]` and older: the index is named after its columns.
     legacy_name: bool,
 }
@@ -1485,6 +1521,7 @@ impl MorphBuilder {
             kind: ColumnBuilder::new(&format!("{name}_type"), ColType::String(None)),
             id: ColumnBuilder::new(&format!("{name}_id"), key),
             index,
+            index_options: None,
             legacy_name,
         }
     }
@@ -1521,6 +1558,16 @@ impl MorphBuilder {
         self
     }
 
+    /// The index with options (Rails `index: { name: "by_author", unique: true }`):
+    /// `t.morph("subject").index_with(|i| { i.name("by_subject"); })`.
+    pub fn index_with(&mut self, f: impl FnOnce(&mut IndexBuilder)) -> &mut Self {
+        self.index = true;
+        f(self
+            .index_options
+            .get_or_insert_with(|| Box::new(IndexBuilder::new("", Vec::new()))));
+        self
+    }
+
     /// `<name>_type`, `<name>_id` and the index on both.
     pub(super) fn finish(
         &self,
@@ -1529,8 +1576,11 @@ impl MorphBuilder {
         let (kind, _) = self.kind.finish(&self.table, errors);
         let (id, _) = self.id.finish(&self.table, errors);
         let index = self.index.then(|| {
-            let mut index =
-                IndexBuilder::new(&self.table, vec![kind.name.clone(), id.name.clone()]);
+            let mut index = IndexBuilder::with_options(
+                self.index_options.as_deref(),
+                &self.table,
+                vec![kind.name.clone(), id.name.clone()],
+            );
             if !self.legacy_name {
                 index.default_name(morph_index_name(&self.table, &self.name));
             }
@@ -4050,7 +4100,8 @@ impl Schema {
         self.push(remove_column_op(table, name, true));
     }
 
-    /// Remove a column whose definition is given, so the removal can be reverted.
+    /// Remove a column whose definition is given, so the removal can be reverted. A definition
+    /// with no type cannot be: the removal runs, and its inverse is `Error::Irreversible`.
     pub fn remove_column_with(
         &mut self,
         table: &str,
@@ -4059,11 +4110,13 @@ impl Schema {
     ) {
         let mut c = ColumnBuilder::untyped(name);
         f(&mut c);
+        if !c.typed {
+            self.remove_column(table, name);
+            return;
+        }
         c.legacy_precision(self.compat, self.datetime_type);
         let (column, index) = c.finish(table, &mut self.errors);
-        let mut op = add_column_op(table, column, index, false);
-        op = op.invert();
-        self.push(op);
+        self.push(add_column_op(table, column, index, false).invert());
     }
 
     /// Remove several columns: one `ALTER TABLE` on PostgreSQL. Irreversible;
@@ -4097,6 +4150,10 @@ impl Schema {
         for name in &names {
             let mut c = ColumnBuilder::untyped(name);
             f(&mut c);
+            if !c.typed {
+                self.remove_columns(table, names.clone());
+                return;
+            }
             c.legacy_precision(self.compat, self.datetime_type);
             let (column, index) = c.finish(table, &mut self.errors);
             specs.push(ColumnSpec::of(&column));
@@ -4285,8 +4342,21 @@ impl Schema {
             recorded(from, to),
             table,
             step(to),
-            Some((recorded(to, from), step(from))),
+            Some(self.comment_undone(
+                (recorded(to, from), step(from)),
+                (recorded(from, to), step(to)),
+            )),
         ));
+    }
+
+    /// What undoes a change of comment: `swapped`, but `Migration[5.2]` and older run the change
+    /// again (`same`).
+    fn comment_undone<T>(&self, swapped: T, same: T) -> T {
+        if self.compat <= Compat::V5_2 {
+            same
+        } else {
+            swapped
+        }
     }
 
     /// `change_column_comment(table, column, from: .., to: ..)`; see `change_table_comment`.
@@ -4314,7 +4384,10 @@ impl Schema {
             recorded(from, to),
             format!("{table}.{column}"),
             step(to),
-            Some((recorded(to, from), step(from))),
+            Some(self.comment_undone(
+                (recorded(to, from), step(from)),
+                (recorded(from, to), step(to)),
+            )),
         ));
     }
 
@@ -4613,13 +4686,14 @@ impl Schema {
     /// `CREATE EXTENSION IF NOT EXISTS` (PostgreSQL; `Error::Unsupported` on SQLite); the
     /// inverse is `disable_extension`.
     pub fn enable_extension(&mut self, name: &str) {
-        self.push(extension_op(name, true, false));
+        self.push(extension_op(name, true, self.compat <= Compat::V7_0));
     }
 
     /// `DROP EXTENSION IF EXISTS` (PostgreSQL); the inverse is `enable_extension`. An extension a
-    /// column or function depends on is an error; see [`Schema::disable_extension_cascade`].
+    /// column or function depends on is an error; see [`Schema::disable_extension_cascade`]. In a
+    /// `Migration[7.0]` and older it cascades, as there.
     pub fn disable_extension(&mut self, name: &str) {
-        self.push(extension_op(name, false, false));
+        self.push(extension_op(name, false, self.compat <= Compat::V7_0));
     }
 
     /// `DROP EXTENSION IF EXISTS .. CASCADE` (Rails `force: :cascade`); the inverse is
@@ -5084,6 +5158,9 @@ impl Schema {
                 validate_with(step, MAX_IDENTIFIER, tables, &mut errors);
             }
         }
+        // An operation and its inverse have the same names: one error each.
+        let mut seen = std::collections::HashSet::new();
+        errors.retain(|error| seen.insert(error.clone()));
         (ops, errors)
     }
 }
@@ -5286,17 +5363,34 @@ fn quoted_parts(name: &str) -> Option<Vec<String>> {
 }
 
 fn check_ident(name: &str, limit: usize, errors: &mut Vec<String>) {
+    check_named(name, limit, errors, |name| format!("`{name}`"));
+}
+
+/// [`check_ident`]; `what` says which name it is when it is too long.
+fn check_named(
+    name: &str,
+    limit: usize,
+    errors: &mut Vec<String>,
+    what: impl Fn(&str) -> String + Copy,
+) {
     if let Some(parts) = quoted_parts(name) {
         for part in parts {
-            check_ident(&part, limit, errors);
+            check_named(&part, limit, errors, what);
         }
         return;
     }
     if name.is_empty() {
         errors.push("an empty name".to_owned());
     } else if name.len() > limit {
+        // The databases count bytes, which are Rails' characters in an ASCII name.
+        let unit = if name.is_ascii() {
+            "characters"
+        } else {
+            "bytes"
+        };
         errors.push(format!(
-            "`{name}` is too long ({} bytes); the limit is {limit} bytes",
+            "{} is too long ({} {unit}); the limit is {limit} {unit}",
+            what(name),
             name.len()
         ));
     } else if name.contains('\0') {
@@ -5309,8 +5403,15 @@ fn check_table_name(name: &str, limit: usize, errors: &mut Vec<String>) {
     // A part quoted by the caller (`"my.schema".posts`) is one identifier, dots and all.
     let (schema, table) = crate::render::ddl::split_table_name(name);
     for part in schema.iter().chain(std::iter::once(&table)) {
-        check_ident(part, limit, errors);
+        check_named(part, limit, errors, |name| format!("Table name '{name}'"));
     }
+}
+
+/// The name of an index of `table`.
+fn check_index_name(name: &str, table: &str, limit: usize, errors: &mut Vec<String>) {
+    check_named(name, limit, errors, |name| {
+        format!("Index name '{name}' on table '{table}'")
+    });
 }
 
 fn check_table(def: &TableDef, limit: usize, table_limit: usize, errors: &mut Vec<String>) {
@@ -5360,14 +5461,19 @@ fn validate_table_step(
         DdlOp::CreateTable { def, indexes, .. } | DdlOp::Rebuild { def, indexes, .. } => {
             check_table(def, limit, table_limit, errors);
             for index in indexes {
-                check_ident(&index.name, errors);
+                check_index_name(&index.name, &def.name, limit, errors);
             }
         }
         DdlOp::RenameIndex { from, to } => {
             check_ident(from, errors);
-            check_ident(&to.name, errors);
+            check_index_name(&to.name, &to.table, limit, errors);
         }
-        DdlOp::RenameConstraint { table, from, to } | DdlOp::RenameIndexTo { table, from, to } => {
+        DdlOp::RenameIndexTo { table, from, to } => {
+            check_name(table, errors);
+            check_ident(from, errors);
+            check_index_name(to, table, limit, errors);
+        }
+        DdlOp::RenameConstraint { table, from, to } => {
             check_name(table, errors);
             check_ident(from, errors);
             check_ident(to, errors);
@@ -5463,7 +5569,7 @@ fn validate_column_step(
             check_ident(column, errors);
         }
         DdlOp::AddIndex(index) | DdlOp::RemoveIndex(index) => {
-            check_ident(&index.name, errors);
+            check_index_name(&index.name, &index.table, limit, errors);
             check_ident(&index.table, errors);
             if index.columns.is_empty() && index.expression.is_none() {
                 errors.push(format!("index {}: no columns", index.name));
