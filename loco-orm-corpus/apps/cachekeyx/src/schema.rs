@@ -48,7 +48,6 @@ pub struct Note {
     pub title: String,
     pub created_at: Timestamp,
     pub updated_at: Option<Timestamp>,
-    #[timestamp(none)]
     pub edited_at: Option<Timestamp>,
 }
 
@@ -59,7 +58,6 @@ pub struct VNote {
     pub title: String,
     pub created_at: Timestamp,
     pub updated_at: Option<Timestamp>,
-    #[timestamp(none)]
     pub edited_at: Option<Timestamp>,
 }
 
@@ -70,6 +68,5 @@ pub struct DNote {
     pub title: String,
     pub created_at: Timestamp,
     pub updated_at: Option<Timestamp>,
-    #[timestamp(none)]
     pub edited_at: Option<Timestamp>,
 }

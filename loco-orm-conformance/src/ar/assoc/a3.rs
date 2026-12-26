@@ -305,7 +305,6 @@ macro_rules! ordered_topic {
         #[model(table_name = "topics", callbacks)]
         pub struct $name {
             pub id: Id<$name>,
-            #[column(max_len = 250)]
             pub title: Option<String>,
             #[column(default)]
             pub approved: Option<bool>,
@@ -363,7 +362,6 @@ crate::ser_model!(TouchingPet);
 #[model(table_name = "topics", callbacks)]
 pub struct TouchedTopic {
     pub id: Id<TouchedTopic>,
-    #[column(max_len = 250)]
     pub title: Option<String>,
     #[timestamp(updated)]
     pub updated_at: Option<NaiveDateTime>,

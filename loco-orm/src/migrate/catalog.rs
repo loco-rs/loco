@@ -232,10 +232,33 @@ fn has_given(held: &ForeignKeyDef, wanted: &ForeignKeyDef) -> bool {
         && (!wanted.deferrable || (held.deferrable && held.immediate == wanted.immediate))
 }
 
+/// The serial type of a column `op` makes: PostgreSQL fills one from its sequence, and SQLite fills
+/// only a primary key.
+fn serial_column(op: &DdlOp) -> Option<&'static str> {
+    let columns = match op {
+        DdlOp::CreateTable { def, .. } => &def.columns[..],
+        DdlOp::AddColumn { column, .. } | DdlOp::ChangeColumn { column, .. } => {
+            std::slice::from_ref(column)
+        }
+        _ => &[],
+    };
+    let plain = columns.iter().filter(|column| !column.primary_key);
+    plain.map(|column| &column.ty).find_map(|ty| match ty {
+        ColType::Raw(ty) if ty == "serial" => Some("serial columns"),
+        ColType::Raw(ty) if ty == "bigserial" => Some("bigserial columns"),
+        ColType::Raw(ty) if ty == "smallserial" => Some("smallserial columns"),
+        _ => None,
+    })
+}
+
 /// Where the key a removal or `validate_foreign_key` means is in `keys` (Rails `foreign_key_for`):
 /// one with every option given. With the columns inferred, a table with no key on them gives any
 /// of its keys, and so does a name. Of several, the one that has the default name, else the first.
 pub(super) fn find_foreign_key(keys: &[ForeignKeyDef], wanted: &ForeignKeyDef) -> Option<usize> {
+    if wanted.given.table_alone {
+        let mut meant = (0..keys.len()).filter(|at| has_given(&keys[*at], wanted));
+        return meant.next().filter(|_| meant.next().is_none());
+    }
     let any_column = wanted.columns.is_empty()
         || (wanted.any_column
             && (wanted.given.name || !keys.iter().any(|k| k.columns == wanted.columns)));
@@ -263,6 +286,9 @@ pub(super) fn no_foreign_key(wanted: &ForeignKeyDef) -> String {
     } else {
         &wanted.ref_table
     });
+    if wanted.given.table_alone {
+        message.push_str(", or has several: name the column with `.column(..)`");
+    }
     let mut given = Vec::new();
     if !wanted.columns.is_empty() && !wanted.any_column {
         given.push(wanted.columns.join(", "));
@@ -1457,6 +1483,12 @@ impl Catalog {
             return Err(Error::Configuration(format!(
                 "Table '{table}' has no constraint {name}"
             )));
+        }
+        if let Some(column) = serial_column(op) {
+            return Err(Error::Unsupported {
+                feature: column,
+                dialect,
+            });
         }
         let rebuild_table = rebuilt_table(op);
         if let DdlOp::RenameEnumValue { name, .. } = op

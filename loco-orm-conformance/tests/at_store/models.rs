@@ -97,19 +97,16 @@ pub struct JsonOptions {
 pub struct StoreUser {
     pub id: Id<StoreUser>,
     pub name: Option<String>,
-    #[column(max_len = 1024, stored(color, homepage, favorite_food))]
+    #[column(stored(color, homepage, favorite_food))]
     pub settings: Option<Json<Settings>>,
-    #[column(max_len = 1024)]
     pub parent: Option<Json<Parent>>,
-    #[column(max_len = 1024)]
     pub spouse: Option<Json<Spouse>>,
-    #[column(max_len = 1024, stored(secret_question, two_factor_auth, login_retry))]
+    #[column(stored(secret_question, two_factor_auth, login_retry))]
     pub configs: Option<Json<Configs>>,
-    #[column(max_len = 1024, default)]
+    #[column(default)]
     pub preferences: Option<Json<Preferences>>,
-    #[column(max_len = 1024)]
     pub json_data: Option<Json<JsonData>>,
-    #[column(max_len = 1024, default)]
+    #[column(default)]
     pub json_data_empty: Option<Json<JsonDataEmpty>>,
     pub params: Option<Json<Params>>,
     pub json_options: Option<Json<JsonOptions>>,
@@ -278,7 +275,6 @@ pub struct NestedSettings {
 pub struct NestedStoreUser {
     pub id: Id<NestedStoreUser>,
     pub name: Option<String>,
-    #[column(max_len = 1024)]
     pub settings: Option<Json<NestedSettings>>,
 }
 
@@ -286,7 +282,7 @@ pub struct NestedStoreUser {
 #[model(table_name = "admin_users")]
 pub struct StoreFirst {
     pub id: Id<StoreFirst>,
-    #[column(max_len = 1024, stored(color))]
+    #[column(stored(color))]
     pub data: Option<Json<Settings>>,
 }
 
@@ -294,7 +290,7 @@ pub struct StoreFirst {
 #[model(table_name = "admin_users")]
 pub struct StoreSecond {
     pub id: Id<StoreSecond>,
-    #[column(max_len = 1024, stored(width, height))]
+    #[column(stored(width, height))]
     pub data: Option<Json<Settings>>,
 }
 
@@ -302,7 +298,7 @@ pub struct StoreSecond {
 #[model(table_name = "admin_users")]
 pub struct StoreSub2 {
     pub id: Id<StoreSub2>,
-    #[column(max_len = 1024, stored(..StoreFirst, width, height))]
+    #[column(stored(..StoreFirst, width, height))]
     pub data: Option<Json<Settings>>,
 }
 
@@ -310,6 +306,6 @@ pub struct StoreSub2 {
 #[model(table_name = "admin_users")]
 pub struct StoreSub3 {
     pub id: Id<StoreSub3>,
-    #[column(max_len = 1024, stored(..StoreFirst, area, volume))]
+    #[column(stored(..StoreFirst, area, volume))]
     pub data: Option<Json<Settings>>,
 }

@@ -166,8 +166,7 @@ impl<'s, C: Fn(&mut ColumnBuilder)> JoinTable<'s, C> {
             .table_name
             .clone()
             .unwrap_or_else(|| join_table_name(first, second));
-        let mut inner = Schema::new();
-        inner.compat = self.schema.compat;
+        let mut inner = self.schema.inner();
         let compat = self.schema.compat;
         inner.create_table(&name, |t| {
             for table in [a, b] {
@@ -299,7 +298,7 @@ impl MorphBuilder {
         let kind = format!("{name}_type");
         let id = format!("{name}_id");
         let (_, _, legacy_name) = morph_defaults(schema.compat);
-        let mut inner = Schema::new();
+        let mut inner = schema.inner();
         let kind_column = |c: &mut ColumnBuilder| {
             c.string().default(self.type_default.clone());
             if self.null {
@@ -408,12 +407,14 @@ impl Schema {
     }
 
     fn timestamps_op(&mut self, table: &str, f: impl Fn(&mut ColumnBuilder)) -> Op {
-        let mut inner = Self::new();
-        inner.compat = self.compat;
+        let mut inner = self.inner();
         let compat = self.compat;
+        // Rails adds the two past the migration's own `add_column`, so its level says nothing of
+        // their type.
+        inner.compat = Compat::Current;
         for name in ["created_at", "updated_at"] {
             inner.add_column(table, name, |c| {
-                c.timestamp();
+                c.datetime();
                 // `Migration[4.2]`: nullable; `Migration[5.2]` and older: no precision.
                 if compat <= Compat::V4_2 {
                     c.null();
