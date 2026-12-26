@@ -171,7 +171,7 @@
 85 Sqlite ERR configuration Configuration("nope")
 85 Postgres ERR configuration Configuration("nope")
 86 Sqlite ERR unsupported Unsupported { feature: "cast to this type", dialect: Sqlite }
-86 Postgres OK INSERT INTO "we""ird" ("title") SELECT 1 GROUP BY CAST("t"."n" AS jsonb) LIKE (right($1, length($2)) = $3), ("s"."t"."n" < $4) IS NOT NULL ORDER BY (TRUE) AND $5 OVER (ORDER BY $6 ASC NULLS LAST GROUPS BETWEEN 2 FOLLOWING AND 1 PRECEDING) DESC NULLS FIRST, right("posts"."title" IS NULL, length($7)) = $8 ASC NULLS FIRST | [F64(-2.25), Text("50%_"), Text("50%_"), Null(Text), Text("50%_"), I16(-30153), Text("50%_"), Text("50%_")] | [] false
+86 Postgres OK INSERT INTO "we""ird" ("title") SELECT 1 GROUP BY CAST("t"."n" AS jsonb) LIKE (right($1, length($2)) = $2), ("s"."t"."n" < $3) IS NOT NULL ORDER BY (TRUE) AND $2 OVER (ORDER BY $4 ASC NULLS LAST GROUPS BETWEEN 2 FOLLOWING AND 1 PRECEDING) DESC NULLS FIRST, right("posts"."title" IS NULL, length($2)) = $2 ASC NULLS FIRST | [F64(-2.25), Text("50%_"), Null(Text), I16(-30153)] | [] false
 87 Sqlite ERR unsupported Unsupported { feature: "array columns", dialect: Sqlite }
 87 Postgres ERR configuration Configuration("a window frame cannot start at UNBOUNDED FOLLOWING or end at UNBOUNDED PRECEDING")
 88 Sqlite ERR unsupported Unsupported { feature: "array operators", dialect: Sqlite }

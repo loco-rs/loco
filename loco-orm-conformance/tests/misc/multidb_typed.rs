@@ -174,10 +174,7 @@ async fn connection_adapters__connection_handlers_sharding_db__test_establishing
         .connect(BASE, one, cx.db().clone());
     // `connected_to(role: :writing, shard: :shard_one) { Person.first }`
     let routed = reg
-        .route(
-            BASE,
-            &Scope::new().on(&[BASE]).connected_to(Role::Writing, one),
-        )
+        .route(BASE, &Scope::new().connected_to(Role::Writing, one))
         .unwrap();
     let first = raw::select_all("SELECT * FROM people LIMIT 1")
         .run()
@@ -224,18 +221,14 @@ async fn connection_adapters__connection_handlers_sharding_db__test_retrieves_pr
             .db_config(&reg)
             .map(|c| c.name)
     };
-    let outer = Scope::new().on(&[BASE]).connected_to(Role::Reading, one);
+    let outer = Scope::new().connected_to(Role::Reading, one);
     check("L248", &name(&outer));
     // The shard in use stays when only the role changes.
-    check("L252", &name(&outer.on(&[BASE]).role(Role::Writing)));
+    check("L252", &name(&outer.role(Role::Writing)));
     // The shard can be overridden as well.
     check(
         "L257",
-        &name(
-            &outer
-                .on(&[BASE])
-                .connected_to(Role::Reading, ShardKey::DEFAULT),
-        ),
+        &name(&outer.connected_to(Role::Reading, ShardKey::DEFAULT)),
     );
     // The outer scope is untouched.
     check("L261", &name(&outer));
@@ -319,11 +312,8 @@ async fn connection_adapters__connection_handlers_sharding_db__test_sharding_sep
         .connect(BASE, ShardKey::DEFAULT, memory().await)
         .connect(BASE, one, memory().await);
     let at = |shard| {
-        reg.route(
-            BASE,
-            &Scope::new().on(&[BASE]).connected_to(Role::Writing, shard),
-        )
-        .unwrap()
+        reg.route(BASE, &Scope::new().connected_to(Role::Writing, shard))
+            .unwrap()
     };
     let (default, other) = (at(ShardKey::DEFAULT), at(one));
     for shard in [&default, &other] {
