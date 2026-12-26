@@ -70,6 +70,8 @@ sqlite = [
     "dep:base64",
     "dep:md-5",
     "dep:mime_guess",
+    # The runtime the SQLite queue writes on.
+    "tokio/rt-multi-thread",
 ]
 # Postgres.
 postgres = [
