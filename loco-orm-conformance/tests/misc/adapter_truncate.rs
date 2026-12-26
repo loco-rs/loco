@@ -76,6 +76,13 @@ async fn adapter__test_reset_empty_table_with_custom_pk() {
     }
     let cx = Cx::isolated(&[]).await;
     let db = cx.db();
+    // A row first, so that the sequence has moved and only the reset takes it back.
+    Movy::new()
+        .set(Movy::name, "terminator")
+        .create()
+        .on(db)
+        .await
+        .unwrap();
     // `Movie.delete_all`, then `reset_pk_sequence! "movies"`.
     Movy::query().all_rows().delete_all().on(db).await.unwrap();
     db.schema().reset_pk_sequence("movies").await.unwrap();

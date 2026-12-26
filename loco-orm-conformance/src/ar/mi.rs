@@ -3,48 +3,6 @@
 
 use loco_orm::prelude::*;
 
-/// `UniqueReply`: `validates_uniqueness_of :content, scope: "parent_id"` over the topics table.
-///
-/// The scope is mirrored. Rails' `type IN (..)` filter on the rule's own query is not: a rule
-/// here reads every row of its declaring model's table, so the filter would match nothing extra
-/// in these ports. A `SillyUniqueReply` (same table, same rule) therefore collides with it, and
-/// a reply without the rule does not (`sti-unique-defining-class`).
-#[model(table_name = "topics")]
-pub struct MiUniqueReply {
-    pub id: Id<MiUniqueReply>,
-    #[column(name = "type")]
-    pub type_: Option<String>,
-    #[validate(uniqueness(scope = parent_id))]
-    pub content: Option<String>,
-    pub parent_id: Option<i64>,
-}
-crate::ser_model!(MiUniqueReply);
-
-/// `Reply`: no rule.
-#[model(table_name = "topics")]
-pub struct MiPlainReply {
-    pub id: Id<MiPlainReply>,
-    #[column(name = "type")]
-    pub type_: Option<String>,
-    pub content: Option<String>,
-    pub parent_id: Option<i64>,
-}
-crate::ser_model!(MiPlainReply);
-
-/// `Wizard` (`validates_uniqueness_of :name`) and `IneptWizard` (`validates_uniqueness_of :city`)
-/// with their subclasses `Conjurer` and `Thaumaturgist`: one table, one set of rules.
-#[model(table_name = "inept_wizards")]
-pub struct MiWizard {
-    pub id: Id<MiWizard>,
-    #[validate(uniqueness)]
-    pub name: String,
-    #[validate(uniqueness)]
-    pub city: String,
-    #[column(name = "type")]
-    pub type_: Option<String>,
-}
-crate::ser_model!(MiWizard);
-
 /// `Cpk::BookWithUniqueRevision` (`uniqueness_validation_test.rb`): `validates_uniqueness_of :revision`
 /// over the composite-key `cpk_books`, so the rule excludes the record itself by the whole key.
 #[model(table_name = "cpk_books", primary_key = (author_id, id))]

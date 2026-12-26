@@ -173,7 +173,7 @@ async fn adapters__postgresql__full_text__test_tsvector_column() {
     let cx = Cx::isolated(&[]).await;
     tsvector_setup(&cx).await;
     let c = column(&cx, "tsvectors", "text_vector").await;
-    check("L23", &Sym::new(&c.sql_type));
+    check("L23", &Sym::new(&c.rails_type()));
     check("L24", &c.sql_type);
     check("L25", &!c.array);
     check("L28", &(c.ty != DbColumnType::Blob));

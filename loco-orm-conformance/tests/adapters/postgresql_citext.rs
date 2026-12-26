@@ -4,13 +4,22 @@ use loco_orm::pg::Citext;
 use loco_orm::prelude::*;
 use loco_orm::reflect::PgKind;
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::rails_skipped;
+use loco_orm_conformance::oracle::{check_match, rails_skipped};
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::sql::capture;
 use serde_json::{json, Value};
 
 #[model(table_name = "citexts")]
 pub struct CitextRow {
     pub id: Id<CitextRow>,
+    pub cival: Option<Citext>,
+}
+
+/// The same column under a case-insensitive uniqueness rule.
+#[model(table_name = "citexts")]
+pub struct UniqueCitextRow {
+    pub id: Id<UniqueCitextRow>,
+    #[validate(uniqueness(case_insensitive))]
     pub cival: Option<Citext>,
 }
 
@@ -230,11 +239,24 @@ async fn adapters__postgresql__citext__test_case_insensitiveness() {
         return;
     }
     let m = with_table().await;
-    // `case_insensitive_comparison(attr, nil).to_sql`: a citext column compares as it is, no `lower(..)`.
-    let sql = CitextRow::filter(CitextRow::cival.is_null())
-        .to_sql_inline(loco_orm::Dialect::Postgres)
-        .unwrap();
-    let cond = sql.split(" WHERE ").nth(1).unwrap_or_default().to_owned();
-    check("L77", &cond);
+    // `case_insensitive_comparison(attr, nil)` is the comparison of a case-insensitive uniqueness rule: over a citext column
+    // it has no `lower(..)`, for no value (as Rails asks) and for a text.
+    m.db().on_statement(loco_orm_conformance::sql::record);
+    let mut sent = String::new();
+    for cival in [None, Some(Citext::from("Some CI Text"))] {
+        let draft = UniqueCitextRow::new().set(UniqueCitextRow::cival, cival);
+        let (valid, sql) = capture(draft.validate_with().on(m.db())).await;
+        valid.unwrap_or_else(|e| panic!("valid: {e}"));
+        for statement in &sql.statements {
+            sent.push_str(statement);
+            sent.push('\n');
+        }
+    }
+    let asked = sent.contains(r#""citexts"."cival" IS NULL"#) && sent.contains(r#""cival" = "#);
+    check_match(
+        "L77",
+        if asked { &sent } else { "lower: no query" },
+        "(?i)lower",
+    );
     m.restore().await;
 }
