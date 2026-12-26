@@ -460,6 +460,90 @@ const RESERVED: &[&str] = &[
     "query_constraints_list",
 ];
 
+/// The methods the ORM's traits put on every record (`author.destroy()`). A relation's accessor
+/// and an attachment's are inherent methods, so one of these names would answer in the method's
+/// place: such a name is refused, as Rails refuses a dangerous association name. With them the
+/// methods of the generated `Clone` and `PartialEq`, and `errors`, which Rails refuses.
+const RECORD_METHODS: &[&str] = &[
+    "after_commit",
+    "after_commit_in",
+    "after_rollback",
+    "after_write",
+    "after_write_in",
+    "attribute_for_inspect",
+    "attribute_inspect",
+    "becomes_as_changes",
+    "before_commit_in",
+    "before_destroy",
+    "before_destroy_in",
+    "cache_key",
+    "cache_key_with_version",
+    "cache_version",
+    "ciphertext_for",
+    "clone",
+    "decrement",
+    "decrement_now",
+    "decrypt",
+    "destroy",
+    "destroy_with",
+    "encrypt",
+    "eq",
+    "errors",
+    "force_destroy",
+    "full_inspect",
+    "generate_token_for",
+    "increment",
+    "increment_now",
+    "inspect",
+    "inspect_attribute",
+    "inspect_override",
+    "into_change",
+    "is_strict_loading",
+    "is_strict_loading_all",
+    "is_strict_loading_n_plus_one_only",
+    "lock",
+    "ne",
+    "predicate",
+    "present",
+    "pretty_print",
+    "readonly",
+    "regenerate",
+    "related_through",
+    "related_unscoped",
+    "restore",
+    "save",
+    "signed_id",
+    "signed_id_with",
+    "slice",
+    "strict_loading",
+    "strict_loading_n_plus_one",
+    "strict_loading_off",
+    "to_key",
+    "to_model",
+    "to_param",
+    "to_partial_path",
+    "toggle",
+    "toggle_now",
+    "touch_at",
+    "touch_columns_at",
+    "touch_columns_later",
+    "touch_later",
+    "touch_saved",
+    "try_destroy",
+    "valid",
+    "valid_in",
+    "valid_in_with",
+    "valid_with",
+    "valid_without_queries",
+    "values_at",
+    "with_lock",
+];
+
+/// Whether an association (a polymorphic reference is one) or an attachment may not have this name.
+fn dangerous_name(name: &str) -> bool {
+    RESERVED.contains(&name) || RECORD_METHODS.contains(&name)
+}
+
 // ---------------------------------------------------------------------------
 // parsing
 
@@ -590,6 +674,167 @@ mod tests {
         #[validate(email, length(minimum = 1), on = publish)] pub email: String, \
         #[lock_version] pub version: i32, #[soft_delete] pub gone_at: Option<Timestamp>, \
         #[transient] pub note: String }";
+
+    /// Every item of the ORM's sources, those of its inline modules included.
+    fn orm_items() -> Vec<syn::Item> {
+        fn inline(items: Vec<syn::Item>, into: &mut Vec<syn::Item>) {
+            for item in items {
+                if let syn::Item::Mod(module) = item {
+                    inline(module.content.map_or(Vec::new(), |c| c.1), into);
+                } else {
+                    into.push(item);
+                }
+            }
+        }
+        let mut dirs = vec![concat!(env!("CARGO_MANIFEST_DIR"), "/../loco-orm/src").into()];
+        let mut items = Vec::new();
+        while let Some(dir) = dirs.pop() {
+            for entry in std::fs::read_dir::<std::path::PathBuf>(dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    dirs.push(path);
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    let text = std::fs::read_to_string(&path).unwrap();
+                    inline(syn::parse_file(&text).unwrap().items, &mut items);
+                }
+            }
+        }
+        items
+    }
+
+    /// The names a list of bounds asks for: `Keyed` of `M: crate::model::Keyed`.
+    fn bound_names<'a>(
+        bounds: impl IntoIterator<Item = &'a syn::TypeParamBound>,
+    ) -> impl Iterator<Item = String> {
+        bounds.into_iter().filter_map(|bound| match bound {
+            syn::TypeParamBound::Trait(t) => Some(t.path.segments.last()?.ident.to_string()),
+            _ => None,
+        })
+    }
+
+    /// Every method a record has through a trait of the prelude is a name no association may
+    /// have. A method added to one of those traits, or a new trait of records, fails here until
+    /// `RECORD_METHODS` holds it.
+    #[test]
+    fn every_record_method_is_a_dangerous_name() {
+        let items = orm_items();
+        let lib = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../loco-orm/src/lib.rs"
+        ));
+        let lib = syn::parse_file(&lib.unwrap()).unwrap();
+        let prelude = lib.items.iter().find_map(|item| match item {
+            syn::Item::Mod(module) if module.ident == "prelude" => Some(quote!(#module)),
+            _ => None,
+        });
+        let prelude = prelude.unwrap().to_string();
+        let in_prelude = |name: &str| prelude.split_whitespace().any(|word| word == name);
+
+        // What a record is: a trait below one of these, implemented for every model of one, or
+        // implemented by `#[model]` itself.
+        let of_records = |name: &str| ["Model", "Keyed", "Writable", "Record"].contains(&name);
+        let generated = expand("params, callbacks, timestamps, to_param = title", RICH);
+        let generated = |name: &str| {
+            let named = regex::Regex::new(&format!(r":: {name}\b[^{{;]* for Post\b")).unwrap();
+            named.is_match(&generated)
+        };
+        let blanket: Vec<String> = items
+            .iter()
+            .filter_map(|item| {
+                let syn::Item::Impl(item) = item else {
+                    return None;
+                };
+                let (_, path, _) = item.trait_.as_ref()?;
+                let own = last_ident(&item.self_ty)?;
+                let mut inline = item.generics.type_params().filter(|p| p.ident == own);
+                let mut wheres = item
+                    .generics
+                    .where_clause
+                    .iter()
+                    .flat_map(|w| &w.predicates);
+                let records = inline.any(|p| bound_names(&p.bounds).any(|b| of_records(&b)))
+                    || wheres.any(|p| match p {
+                        syn::WherePredicate::Type(p) => {
+                            last_ident(&p.bounded_ty).is_some_and(|t| t == own)
+                                && bound_names(&p.bounds).any(|b| of_records(&b))
+                        }
+                        _ => false,
+                    });
+                records.then(|| path.segments.last().unwrap().ident.to_string())
+            })
+            .collect();
+
+        let (mut seen, mut missing) = (0, Vec::new());
+        for item in &items {
+            let syn::Item::Trait(item) = item else {
+                continue;
+            };
+            let name = item.ident.to_string();
+            // The prelude's `Row` is the derive and its `Stored` a struct.
+            if !in_prelude(&name) || ["Row", "Stored"].contains(&name.as_str()) {
+                continue;
+            }
+            let on_records = of_records(&name)
+                || bound_names(&item.supertraits).any(|b| of_records(&b))
+                || blanket.contains(&name)
+                || generated(&name);
+            if !on_records {
+                continue;
+            }
+            for inner in &item.items {
+                let syn::TraitItem::Fn(method) = inner else {
+                    assert!(
+                        !matches!(inner, syn::TraitItem::Macro(_)),
+                        "`{name}` writes methods with a macro this test does not see"
+                    );
+                    continue;
+                };
+                let method_name = method.sig.ident.unraw().to_string();
+                if method.sig.receiver().is_none() || method_name.starts_with("__") {
+                    continue;
+                }
+                seen += 1;
+                if !dangerous_name(&method_name) {
+                    missing.push(format!("{name}::{method_name}"));
+                }
+            }
+        }
+        assert!(seen > 60, "found only {seen} methods of a record");
+        assert!(
+            missing.is_empty(),
+            "add these to RECORD_METHODS: {missing:?}"
+        );
+    }
+
+    /// Each kind of association refuses a name of the record's, and so does an attachment, whose
+    /// accessor is on the record itself.
+    #[test]
+    fn a_dangerous_association_name_is_refused() {
+        let refused = |attribute: &str, field: &str| {
+            let item = format!(
+                "{attribute} pub struct Post {{ pub id: Id<Post>, pub owner_id: Id<Owner>, {field} }}"
+            );
+            let args = "crate = loco_rs::orm".parse().unwrap();
+            model_impl(args, item.parse().unwrap())
+                .unwrap_err()
+                .to_string()
+        };
+        for name in ["destroy", "valid", "save", "errors", "clone", "r#destroy"] {
+            for attribute in [
+                format!("#[has_many({name}: Comment)]"),
+                format!("#[has_one({name}: Comment)]"),
+                format!("#[belongs_to({name}: Owner, foreign_key = owner_id)]"),
+                format!("#[has_and_belongs_to_many({name}: Tag)]"),
+                format!("#[has_one_attached({name})]"),
+                format!("#[has_many_attached({name})]"),
+            ] {
+                let error = refused(&attribute, "");
+                assert!(error.contains("model verb"), "{attribute}: {error}");
+            }
+            let error = refused("", &format!("#[polymorphic(Owner)] pub {name}: Morph"));
+            assert!(error.contains("model verb"), "{name}: {error}");
+        }
+    }
 
     /// A generated function that is not `#[inline]` is a root of the model's crate: it is compiled
     /// on every build, called or not.

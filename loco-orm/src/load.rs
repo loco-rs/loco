@@ -5874,6 +5874,9 @@ where
             // only a nested joined level reads them.
             let mut target_rows: Vec<Vec<usize>> = Vec::new();
             let mut spans = Vec::with_capacity(groups.len());
+            // The keys whose callbacks ran: two parents may reach one target, which Rails
+            // builds once. Only a model with callbacks reads it.
+            let mut found: FxHashSet<BindKey> = FxHashSet::default();
             for group in groups {
                 let start = flat.len();
                 let mut seen: Vec<(crate::types::Bind, usize)> = Vec::new();
@@ -5884,7 +5887,8 @@ where
                     if !joined_present(row, offset, &present)? {
                         continue;
                     }
-                    let target = <R::Target as Model>::__found(row, offset)?;
+                    let target = <R::Target as Model>::__from_row(row, offset)?;
+                    let mut known = false;
                     if let Some(key) = target.__key_bind().map(|(_, bind)| bind) {
                         if let Some((_, at)) = seen.iter().find(|(known, _)| *known == key) {
                             if joined {
@@ -5892,7 +5896,11 @@ where
                             }
                             continue;
                         }
+                        known = <R::Target as Model>::HOOKED && !found.insert(bkey(&key));
                         seen.push((key, flat.len()));
+                    }
+                    if !known {
+                        target.__run_found();
                     }
                     if joined {
                         target_rows.push(vec![index]);

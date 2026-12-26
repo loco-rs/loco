@@ -1,10 +1,10 @@
 //! Field attributes: `#[polymorphic]`, `#[column(..)]`, `delegate`, and the fields `#[model]` adds itself.
 
 use crate::{
-    crate_tokens, format_ident, int_value, is_date, is_integer, is_naive_datetime, is_string,
-    is_timestamp, last_ident, option_ident, option_inner, parse_validate, path_value, quote,
-    string_value, Attribute, Error, Expr, FieldInfo, FieldKind, Generate, Ident, IdentExt, Meta,
-    MorphInfo, MorphTarget, ParseStream, Parser, PasswordCost, Punctuated, RelationDecl,
+    crate_tokens, dangerous_name, format_ident, int_value, is_date, is_integer, is_naive_datetime,
+    is_string, is_timestamp, last_ident, option_ident, option_inner, parse_validate, path_value,
+    quote, string_value, Attribute, Error, Expr, FieldInfo, FieldKind, Generate, Ident, IdentExt,
+    Meta, MorphInfo, MorphTarget, ParseStream, Parser, PasswordCost, Punctuated, RelationDecl,
     RelationKind, Result, Rule, RuleNames, SecureDigest, Spanned, Stamp, ToTokens, Token, Tokens,
     Type, RESERVED,
 };
@@ -788,6 +788,13 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
         normalize = Some(syn::parse_str::<syn::Path>(&text)?);
     }
     let kind = match morph_attr {
+        // A loaded reference has an accessor too.
+        Some(_) if dangerous_name(&name) => {
+            return Err(Error::new(
+                ident.span(),
+                format!("polymorphic reference `{name}` collides with a model verb"),
+            ));
+        }
         // `Option<Morph>`: both columns are NULL together.
         Some(attr) => FieldKind::Morph(Box::new(parse_morph(&attr, &ty)?)),
         None => FieldKind::Plain,

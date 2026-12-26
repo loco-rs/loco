@@ -3514,12 +3514,24 @@ where
     /// Rails' `find_nth_or_last` (`second`, `third`, `first(n)` ..): when the collection is loaded
     /// or holds new records (see [`Collection::build`]) the target is loaded (one read, the collection
     /// becomes loaded) and indexed, stored rows first and the new records after them; otherwise one
-    /// read answers and the collection stays unloaded. `n` counts from 0.
+    /// row is read, in the order [`Query::nth`] gives it, and the collection stays unloaded. `n`
+    /// counts from 0.
     pub async fn nth<E: Executor>(&mut self, n: usize, db: &E) -> Result<Option<Entry<R::Target>>>
     where
         R::Target: Clone,
     {
-        Ok(self.entries(db).await?.into_iter().nth(n))
+        if self.find_from_target() {
+            let stored = self.__in_load(db).await?;
+            return Ok(match stored.get(n) {
+                Some(row) => Some(Entry::Stored(row.clone())),
+                None => {
+                    let built = n - stored.len();
+                    self.built.get(built).cloned().map(Entry::Built)
+                }
+            });
+        }
+        let row = related_query::<R>(&self.key).nth_unchecked(n as u64, db);
+        Ok(row.await?.map(Entry::Stored))
     }
 
     /// The last member of the target (Rails `last`); see [`Collection::nth`].
@@ -3527,31 +3539,36 @@ where
     where
         R::Target: Clone,
     {
-        Ok(self.entries(db).await?.pop())
+        if self.find_from_target() {
+            self.__in_load(db).await?;
+            return Ok(match self.built.last() {
+                Some(new) => Some(Entry::Built(new.clone())),
+                None => self.last().cloned().map(Entry::Stored),
+            });
+        }
+        let row = related_query::<R>(&self.key).last_unchecked(db);
+        Ok(row.await?.map(Entry::Stored))
     }
 
-    /// The first `n` members of the target (Rails `take(n)`); see [`Collection::nth`].
+    /// The first `n` members of the target (Rails `take(n)`), in no order of its own when they are
+    /// read ([`Query::take_n`]); see [`Collection::nth`].
     pub async fn take<E: Executor>(&mut self, n: usize, db: &E) -> Result<Vec<Entry<R::Target>>>
     where
         R::Target: Clone,
     {
-        let mut all = self.entries(db).await?;
-        all.truncate(n);
-        Ok(all)
+        if self.find_from_target() {
+            self.__in_load(db).await?;
+            let stored = self.iter().cloned().map(Entry::Stored);
+            let built = self.built.iter().cloned().map(Entry::Built);
+            return Ok(stored.chain(built).take(n).collect());
+        }
+        let rows = related_query::<R>(&self.key).__in_take_n(n as u64, db);
+        Ok(rows.await?.into_iter().map(Entry::Stored).collect())
     }
 
-    async fn entries<E: Executor>(&mut self, db: &E) -> Result<Vec<Entry<R::Target>>>
-    where
-        R::Target: Clone,
-    {
-        let stored: Vec<R::Target> = if self.rows.is_some() || !self.built.is_empty() {
-            self.__in_load(db).await?.to_vec()
-        } else {
-            related_query::<R>(&self.key).__in_all(db).await?
-        };
-        let mut out: Vec<Entry<R::Target>> = stored.into_iter().map(Entry::Stored).collect();
-        out.extend(self.built.iter().cloned().map(Entry::Built));
-        Ok(out)
+    /// Rails `find_from_target?`: a member is taken from the target, loaded first if it is not.
+    const fn find_from_target(&self) -> bool {
+        self.rows.is_some() || !self.built.is_empty()
     }
 
     /// How many children there are (Rails `size`): the rows in memory when loaded, else a
@@ -3863,9 +3880,10 @@ where
     R::Source: Keyed + Writable,
     R::Target: Keyed + Writable,
 {
-    /// Empty the collection the way `how` says (`collection.delete_all(:destroy)`):
-    /// `Delete` destroys each child through its own delete, `DeleteAll` deletes the rows,
-    /// `Nullify` (and `Restrict`) clears the key. Answers how many children there were.
+    /// Empty the collection the way `how` says (`collection.delete_all(:nullify)`), without the
+    /// children's callbacks: `DeleteAll` deletes the rows, `Nullify` clears the key. Any other
+    /// value is `Error::Configuration`, as in Rails; `destroy_all` destroys each child. Answers
+    /// how many children there were.
     pub async fn delete_all<E>(&self, how: Dependent, db: &E) -> Result<u64>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
@@ -3901,8 +3919,20 @@ where
             move_owner_counter::<R, E>(owner, -(found.len() as i64), db).await?;
             Ok(found.len() as u64)
         }
+        delete_all_strategy(how)?;
         let key = self.key();
         in_tx!(db, run::<R, _>; self.owner, &key, how)
+    }
+}
+
+/// Rails' `delete_all(dependent)` takes `:nullify` and `:delete_all` and raises on anything else.
+fn delete_all_strategy(how: Dependent) -> Result<()> {
+    match how {
+        Dependent::DeleteAll | Dependent::Nullify => Ok(()),
+        other => Err(Error::Configuration(format!(
+            "`delete_all` takes `Dependent::Nullify` or `Dependent::DeleteAll`, not \
+             `Dependent::{other:?}`; `destroy_all` destroys each record"
+        ))),
     }
 }
 
@@ -3948,13 +3978,15 @@ where
     R::Source: Keyed + Writable,
     R::Target: Keyed + Writable,
 {
-    /// Unlink every target the way `how` says (`collection.delete_all(:destroy)`): the join
-    /// rows are destroyed (`Delete`), deleted (`DeleteAll`) or have their target key cleared
-    /// (`Nullify`). Answers how many join rows.
+    /// Unlink every target the way `how` says (`collection.delete_all(:nullify)`): the join rows
+    /// are deleted (`DeleteAll`) or have their target key cleared (`Nullify`), without their
+    /// callbacks. Any other value is `Error::Configuration`, as in Rails; `destroy_all` destroys
+    /// each join row. Answers how many join rows.
     pub async fn delete_all<E>(&self, how: Dependent, db: &E) -> Result<u64>
     where
         E: Executor + Suits<<R::Join as Model>::Write>,
     {
+        delete_all_strategy(how)?;
         self.unlink(db, None, Some(how)).await
     }
 }

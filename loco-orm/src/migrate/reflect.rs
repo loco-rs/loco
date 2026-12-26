@@ -2144,7 +2144,7 @@ impl SchemaReader<'_> {
         }
         for r in rows {
             let def = st(&r, 2)?;
-            let body = def.split(" NOT VALID").next().unwrap_or(&def);
+            let body = def.strip_suffix(" NOT VALID").unwrap_or(&def);
             out.push(DbCheck {
                 name: Some(st(&r, 1)?),
                 table: st(&r, 0)?,
@@ -2277,8 +2277,8 @@ pub(super) fn unquote(name: &str) -> String {
         .map_or_else(|| name.to_owned(), |n| n.replace("\"\"", "\""))
 }
 
-/// A CHECK definition as PostgreSQL prints it, without `CHECK`, the outer parentheses and
-/// the casts it adds to numbers.
+/// A CHECK definition as PostgreSQL prints it, without `CHECK` and the outer parentheses. Its
+/// casts stay, as in Rails: `price > 5::numeric / 2` is not `price > 5 / 2`.
 fn strip_check(def: &str) -> String {
     let mut text = def.trim();
     if let Some(rest) = text.strip_prefix("CHECK") {
@@ -2287,41 +2287,7 @@ fn strip_check(def: &str) -> String {
     while let Some(inner) = unwrap_parens(text) {
         text = inner;
     }
-    // `(0)::numeric` is how PostgreSQL spells a number it cast; it is `0` to the reader.
-    let mut out = String::new();
-    let mut rest = text.trim();
-    while let Some(at) = rest.find('(') {
-        let tail = &rest[at + 1..];
-        let number: String = tail
-            .chars()
-            .take_while(|c| c.is_ascii_digit() || *c == '.' || *c == '-')
-            .collect();
-        let cast = tail[number.len()..].strip_prefix(")::").and_then(|after| {
-            [
-                "numeric",
-                "integer",
-                "bigint",
-                "smallint",
-                "double precision",
-            ]
-            .iter()
-            .find(|ty| after.starts_with(**ty))
-            .map(|ty| after.len() - ty.len())
-        });
-        match cast {
-            Some(left) if !number.is_empty() => {
-                out.push_str(&rest[..at]);
-                out.push_str(&number);
-                rest = &tail[tail.len() - left..];
-            }
-            _ => {
-                out.push_str(&rest[..=at]);
-                rest = tail;
-            }
-        }
-    }
-    out.push_str(rest);
-    out.trim().to_owned()
+    text.trim().to_owned()
 }
 
 /// `(a)` -> `a` when the first `(` closes at the end.
