@@ -218,7 +218,22 @@ and your tests run against rules that production does not have.
 | `..WithDefault(v)` | `.default(v)` |
 | reference `("user", "")` | `t.references("user_id", "users")` with the options above |
 | reference `("user?", "")` | the same with `.null()`, `.on_delete(OnDelete::SetNull)` and no `on_update` |
-| `add_column`, `remove_column`, `add_reference` | the same names on `s` |
+| `add_column(m, "posts", "slug", ColType::StringNull)` | `s.add_column("posts", "slug", \|c\| { c.string().null(); })` |
+| `remove_column(m, "posts", "slug")`, `rename_column`, `drop_table` | the same names on `s`, without `m` |
+| `add_reference(m, "posts", "users", "")` | `s.add_reference("posts", "user_id", "users")` with the options above |
+| `remove_reference(m, "posts", "users", "")` | `s.remove_foreign_key("posts", "users")`: like 1.x, it keeps the column |
+| `create_join_table(m, "tags_posts", ..)` | `s.create_table(..)` with both references and `t.primary_key(["tag_id", "post_id"])` |
+| `create_table_without_timestamps` | `s.create_table(..)` without the two timestamp columns |
+| `add_enum_values`, `drop_enum_type` | `s.add_enum_value("status", "archived")`, `s.drop_enum("status", ["draft", "archived"])` |
+| `m.create_index(..)` | `s.add_index("posts", ["slug"]).unique()` |
+| `m.get_connection().execute_unprepared("..")` | `s.execute("..")` |
+
+The column helpers of `sea_orm_migration::schema` and `loco_rs::schema` are named after the
+types above: `string_null` is `String` with `..Null`. `big_integer` and `timestamptz` are
+`BigInteger` and `TimestampWithTimeZone`, and `table_auto_tz` adds the two timestamps.
+
+The 1.x functions made table names plural (`"post"` created `posts`); 2.0 takes the
+name as you write it, so write `posts`.
 
 Tables from before 1.0, with `integer` keys or timestamps without a time zone,
 work with the same models; nothing has to be converted on PostgreSQL.
@@ -270,8 +285,8 @@ It looks at the columns 1.x declared as a timestamp, time or UUID. A column that
 you made with raw SQL, or declared as `TEXT`, is not checked: add it to the list
 yourself.
 
-Add this migration as the last one, with a version later than every other: a new
-database runs it too, after the tables exist. List your own tables and columns in
+Add this migration as the last one, with a version later than every other but not in
+the future, which is refused: a new database runs it too, after the tables exist. List your own tables and columns in
 `change`, and keep only the helpers you call. `users` below has the columns of the 1.4 starter. A column
 listed under the wrong helper, or left out, is not converted, so run
 `cargo loco db status` afterwards: it must print no warning. The migration
@@ -432,9 +447,25 @@ pub struct User {
   `#[validate(range(min = 1, max = 5), allow_nil)]`.
 - A table whose name is not the plural of the struct's needs
   `#[model(crate = loco_rs::orm, table_name = "..")]`.
-- `Column` types become: `DateTimeWithTimeZone` → `Timestamp`, `Date` →
-  `chrono::NaiveDate`, `Decimal` → `loco_rs::orm::Decimal`, an `i64` key →
-  `Id<User>`.
+- `Column` types become: `DateTimeWithTimeZone` → `Timestamp`, `DateTime` →
+  `chrono::NaiveDateTime`, `Date` → `chrono::NaiveDate`, `Time` →
+  `chrono::NaiveTime`, `Json` → `serde_json::Value`, an `i64` key → `Id<User>`.
+  `Decimal` and `Uuid` stay, and are in the prelude.
+- A `Decimal` column with a scale says so: `#[column(decimal(10, 2))]`. Values are
+  then rounded to it.
+- An enum with `DeriveActiveEnum` becomes one of these, where `#[stored("..")]` is the old
+  `string_value` if it is not the variant's name in `snake_case`:
+
+```rust no-syntax-check="three enums of one name"
+#[db_enum(text, crate = loco_rs::orm)]              // rs_type = "String", db_type = "String(..)"
+pub enum Status { Draft, #[stored("PUB")] Published }
+
+#[db_enum(int, crate = loco_rs::orm)]               // rs_type = "i32"
+pub enum Status { Draft = 0, Published = 1 }
+
+#[db_enum(native = "status", crate = loco_rs::orm)] // db_type = "Enum"
+pub enum Status { Draft, Published }
+```
 
 | `validator` rule in 1.x | `#[validate(..)]` on the `#[model]` field |
 |---|---|
@@ -451,7 +482,8 @@ pub struct User {
 A struct that is not a model, such as request parameters, still derives
 `validator::Validate` and keeps the names of 1.x. `ModelValidationMessage` and
 `into_db_error` are gone: a save that fails validation returns
-`ModelError::Validation`.
+`ModelError::Validation(e)`. Its text is only `Model validation failed`, where 1.x
+wrote the messages as JSON; they are in `e.errors`.
 
 More shapes are in [Entities are gone](#entities-are-gone-the-model-struct-is-the-model).
 
@@ -521,7 +553,53 @@ user.verified().await?;
 chrono::{offset::Local, Duration};` becomes `use chrono::{Duration, Utc};`.
 
 `transaction` is in the prelude and runs on the database in scope, so a model
-method can call it too. The block may return `ModelResult`.
+method can call it too. The block may return `ModelResult`, and an error rolls it
+back. `db.begin()`, `commit()` and `rollback()` are still there, but each statement
+must then name the guard, `.update().on(&tx).await?`, or it fails.
+
+A query with a join, a sort and a sum:
+
+```rust no-syntax-check="code for Loco 1.x"
+// before
+let posts = posts::Entity::find()
+    .join(JoinType::InnerJoin, posts::Relation::Users.def())
+    .filter(Condition::all().add(users::Column::Email.eq("ann@example.com")).add(posts::Column::Views.gte(10)))
+    .order_by_desc(posts::Column::CreatedAt)
+    .limit(50)
+    .all(db)
+    .await?;
+let views = posts::Entity::find()
+    .select_only()
+    .column(posts::Column::UserId)
+    .column_as(posts::Column::Views.sum(), "views")
+    .group_by(posts::Column::UserId)
+    .into_model::<ViewsByUser>()
+    .all(db)
+    .await?;
+```
+
+```rust
+// after
+let posts = Post::query()
+    .joins(Post::user)
+    .filter(User::email.eq("ann@example.com") & Post::views.ge(10))
+    .order(Post::created_at.desc())
+    .limit(50)
+    .all()
+    .await?;
+let views: Vec<(Id<User>, Option<i64>)> = Post::query()
+    .group(Post::user_id)
+    .select((Post::user_id, sql::sum(Post::views)))
+    .all()
+    .await?;
+```
+
+**Raw SQL read into a model must name its columns, in the order of the struct.** 1.x matched
+them by name; `raw::query::<Post>(..)` reads them by position. `SELECT *` gives them in the order
+of the table, where 1.x put `created_at` and `updated_at` first. It then fails, or
+swaps two columns of the same type without an error, and tests don't show it: their
+tables come from the new migrations. A struct with `#[derive(Row)]` reads by name
+and may use `SELECT *`.
 
 If the model signs users in, `Authenticable` becomes `SessionUser`, which names
 no database:
@@ -567,7 +645,7 @@ database, name it before the `.await`: `Post::query().all().on(&db).await?`. See
 [How a query finds its database](/docs/explanation/finding-the-database).
 
 `find_by` gives an `Option`; `.required()` turns `None` into the not-found
-error. The full list is in [Query API mapping](#query-api-mapping).
+error. The other calls are in [Query API mapping](#query-api-mapping).
 
 ### Step 6: routes
 
@@ -633,8 +711,8 @@ fn routes(routes: &mut RouteSet) {
 | `AppRoutes::to_router(..)` | `boot::build_router::<App>(routes, ctx, Router::new())` |
 
 When the app compiles again, compare `cargo loco routes` with the list you
-saved: nothing else checks that you drew them all. 2.0 also lists `PATCH` beside
-each `PUT` of `resources!`, `/up` and `/_loco/jobs`.
+saved: nothing else checks that you drew them all. The new list is a table, not a
+tree. 2.0 also lists `PATCH` beside each `PUT` of `resources!`, `/up` and `/_loco/jobs`.
 
 ### Step 7: controllers
 
@@ -803,7 +881,7 @@ Report::perform_later(&ctx, &Json(ReportArgs {})).await?;
 ```
 
 Move `src/workers/` to `src/jobs/`, with a `mod.rs` that lists the files, and
-`tests/workers/` to `tests/jobs/`.
+`tests/workers/` to `tests/jobs/` (`mod workers;` in `tests/mod.rs` becomes `mod jobs;`).
 
 A job's name is its struct's name. `cargo loco generate worker` wrote
 `struct Worker` with `class_name()` `"Report"`: call the struct `Report`, or
@@ -869,6 +947,9 @@ impl Hooks for App {
     fn migrations() -> loco_rs::orm::migrate::Migrations {
         crate::migrations::all()
     }
+    fn models(models: &mut loco_rs::describe::Models) {
+        models.register::<User>();
+    }
     fn jobs(jobs: &mut Jobs) {
         jobs.register::<Report>();
     }
@@ -886,9 +967,12 @@ impl Hooks for App {
 }
 ```
 
+- `Hooks::models` is new: name every model. `cargo loco doctor`, `describe` and the
+  console know only those, and in development the log warns about one that is missing.
 - `truncate_table(&db, users::Entity)` is `db::truncate::<User>(&db)`, and
-  `db::seed` takes the model and a `&Path`. `reset_autoincrement`,
-  `dump_tables` and the other table helpers of `loco_rs::db` are gone.
+  `db::seed` takes the model and a `&Path`. `db::migrate::<Migrator>(&db)`, `reset`,
+  `down` and `status` take the app: `db::migrate::<App>(&db)`. `reset_autoincrement`,
+  `dump`, `dump_tables`, `get_tables`, `entities`, `run_app_seed` and `run_app_dump` are gone.
 - `Hooks::seed` reads `db/seeds/` now: run `mkdir -p db && git mv src/fixtures
   db/seeds`. While YAML files are left in `src/fixtures/`, `cargo loco db seed`
   stops with an error.
@@ -955,9 +1039,11 @@ async fn can_find_by_email() {
 | `ctx.mailer.unwrap().deliveries()` | `ctx.mailer.deliveries()` |
 | `Worker::perform_later(..)` | `Report::perform_later(..)`, then `app.perform_enqueued_jobs()` |
 
-- `loco_rs::testing::prelude::*` covers model and request tests. A job test
-  imports `loco_rs::prelude::*` instead: with the `testing` feature it includes
-  the testing prelude, and importing both warns.
+- `loco_rs::testing::prelude::*` includes `loco_rs::prelude::*`, so a test imports only
+  the first; importing both warns. That replaces the `sea_orm` imports of the tests too.
+- A helper that returned an `ActiveModel` to insert returns a `loco_rs::orm::Build<Post>`,
+  what `Post::new().set(..)` gives, and the test calls `.create()` on it.
+- Many tests no longer use `ctx`: write `_ctx` where the compiler says so.
 - A snapshot of a validation error changes from `Err(Custom("{..}"))` to
   `Err(Validation(ValidationErrors { .. }))`. Review it and accept it
   (`cargo insta review`, or `INSTA_UPDATE=always cargo test` without that tool).
@@ -1064,6 +1150,7 @@ deploy:
 
 ```sh
 cargo loco config show --environment production
+cargo loco doctor --environment production     # also checks the secrets and server.hosts
 ```
 
 Your own values belong under `settings:`, which is free-form
@@ -1108,7 +1195,8 @@ Outside `config/`:
    and 2.0 runs the jobs of both.
 3. Back up the database.
 4. `cargo loco db migrations import --write`, check `cargo loco db status`, then
-   `cargo loco db migrate --write`.
+   `cargo loco db migrate --write`. Both need `LOCO_ACTOR` and a `log/` they can write to
+   ([details](#production-writes-need---write)).
 5. Start 2.0.
 
 Do this by hand for the first deployment: an entrypoint that runs
@@ -1138,6 +1226,28 @@ To go back to 1.x:
 
 Tokens, session cookies and cache entries of one version are read by the other,
 as long as the secrets stay the same, so nobody has to sign in again.
+
+### Generating code afterwards
+
+`cargo loco generate` works again, and adds to the files above. A scaffold needs
+`--no-auth` in an app with the 1.x sign-in: without it the command looks for the sign-in of a
+new app and stops. To put its routes behind yours, name your user model in
+`src/app.rs` and draw the routes in a scope with the layer:
+
+```rust
+// src/app.rs
+fn authentication() -> loco_rs::auth::Authentication {
+    loco_rs::auth::Authentication::by::<User>()
+}
+```
+
+```rust
+// src/routes.rs
+routes.scope("/api", |api| {
+    api.layer(RequireAuthentication);
+    api.resources(resources!(controllers::posts, except: [new, edit]));
+});
+```
 
 ### Extensions that do not work with 2.0
 
@@ -1188,6 +1298,7 @@ The starters are part of `loco new`, which writes 2.0 apps.
 | `Orm(UnimportedMigrations { .. })` in a test | 12: delete the old test database |
 | the same at boot or from a `db` command | 13 |
 | `cannot decode User.pid: invalid utf-8 sequence` | 3 |
+| `Decode { .. }` from `raw::query::<Post>("SELECT * ..")` | 5: name the columns |
 
 `skills/loco/errors.md` has the fix for each one.
 
@@ -1375,6 +1486,7 @@ Run `mkdir -p db && git mv src/fixtures db/seeds`. While YAML files are left in 
 | `FormValidate<T>`, `FormValidateWithMessage<T>` | `Valid<Form<T>>` |
 | `QueryValidate<T>`, `QueryValidateWithMessage<T>` | `Valid<Query<T>>` |
 | `SharedStore(svc): SharedStore<T>` in a handler | `Service(svc): Service<T>` |
+| `extract_jwt_from_request_parts`, `extract_token` and the like in an extractor of your own | `MaybeCurrentUser<T>` |
 
 `Valid` always names the failing fields; the variants without `WithMessage` answered a bare `400`. `ctx.shared_store` is unchanged.
 
@@ -1434,7 +1546,8 @@ your dependencies, along with `sea-orm` and `sea-orm-migration`.
    `impl Change for Migration { fn change(&self, s: &mut Schema) { .. } }`).
    `table_auto_tz`, `pk_auto`, `string_null` and the other
    `sea_orm_migration` helpers become `s.create_table(..)` with `t.id()`,
-   `t.string(..).null()`, `t.timestamps()` and so on.
+   `t.string(..).null()` and so on. The timestamps are the two lines of
+   [step 2](#step-2-migrations), not `t.timestamps()`.
 2. List them in `src/migrations/mod.rs`:
 
    ```rust no-syntax-check="declares the files of the migrations"
@@ -1459,7 +1572,7 @@ your dependencies, along with `sea-orm` and `sea-orm-migration`.
    Optional, for faster rebuilds: name `cli::main` in the library, so that a change to
    the app only links the binary. This is what `loco new` writes:
 
-   ```rust
+   ```rust no-syntax-check="two files"
    // src/app.rs
    pub fn main() -> loco_rs::cli::Main {
        Box::pin(loco_rs::cli::main::<App>())
@@ -1483,36 +1596,98 @@ gone: `db seed --dump` calls `Hooks::dump`, which you override.
 
 ### Query API mapping
 
+Everything on the right comes with `loco_rs::prelude::*`. `Option` results take `.required()`
+where `ok_or(ModelError::EntityNotFound)` stood.
+
+**Reading**
+
 | SeaORM | loco-orm |
 |---|---|
-| `posts::Entity::find()` | `Post::query()` (in the prelude as `ModelQuery<Post>`) |
+| `posts::Entity::find()` | `Post::query()` (a `ModelQuery<Post>`) |
 | `.filter(posts::Column::Title.eq(v))` | `Post::filter(Post::title.eq(v))` or `Post::query().filter(..)` |
-| `.one(db)` | `.first()` (returns `Option`) |
+| `.one(db)`, `.all(db)` | `.first()` (returns `Option`), `.all()` |
 | `Entity::find().filter(c).one(db)` | `Post::find_by(c)` |
-| `Entity::find_by_id(id).one(db)` + `ok_or(EntityNotFound)` | `Post::find(id)` (`orm::Error::NotFound` when missing) |
-| `.all(db)` | `.all()` |
-| `.order_by_desc(Column::CreatedAt)` | `.order(Post::created_at.desc())` |
-| `.count(db)` (`PaginatorTrait`) | `.count()` |
-| `Column::Views.gte(v)` / `.lte(v)` / `.is_in(vs)` | `Post::views.ge(v)` / `.le(v)` / `.in_list(vs)` |
-| `.select_only().column(Column::Id).into_tuple()` | `.ids()` |
-| `Local::now().into()`, `DateTime<FixedOffset>` | `Utc::now()`, `Timestamp` |
-| `.paginate(db, per_page).fetch_page(n)` | `.paginate(page, per_page)` → `orm::Page<T>` |
-| `Condition::all().add(a).add(b)` / `Condition::any()` | `a & b` / `a \| b`, or `Cond::all_of([..])` / `Cond::any_of([..])` |
-| `.find_also_related(..)` / `.find_with_related(..)` | `.includes(Post::user)` on the query (eager loading) |
-| `posts::ActiveModel { title: Set(t), .. }.insert(db)` | `Post::new().set(Post::title, t).create()` |
-| `let mut am = m.into_active_model(); am.title = Set(t); am.update(db)` | `m.change().set(Post::title, t).update()` |
-| `m.delete(db)` / `Entity::delete_many().filter(c).exec(db)` | `m.destroy()` / `Post::filter(c).delete_all()` |
+| `Entity::find_by_id(id).one(db)` | `Post::find_by(Post::id.eq(id))`; `Post::find(id)` is `orm::Error::NotFound` when missing |
+| `Column::Views.gte(v)`, `.lte(v)`, `.is_in(vs)`, `.is_not_in(vs)`, `.in_subquery(q)` | `Post::views.ge(v)`, `.le(v)`, `.in_list(vs)`, `.not_in_list(vs)`, `.in_query(q)` |
+| `eq`, `ne`, `gt`, `lt`, `between`, `like`, `ilike`, `is_null`, `is_not_null` | the same; `.not_between(a, b)` is `!Post::views.between(a, b)` |
+| `contains`, `starts_with`, `ends_with` | the same names, but on SQLite they now tell upper from lower case, and `%` in the value is no wildcard; `ilike("%a%")` ignores case |
+| `Condition::all().add(a).add(b)`, `Condition::any()`, `.not()` | `a & b`, `a \| b`, `!a`, or `Cond::all_of([..])`, `Cond::any_of([..])` |
+| `.apply_if(v, ..)`, `.add_option(..)` | `.filter(v.map(\|v\| Post::views.eq(v)))`: `None` adds nothing |
+| `.order_by_asc(C)`, `.order_by_desc(C)`, `.order_by(C, Order::Desc)` | `.order(Post::created_at)`, `.order(Post::created_at.desc())`; `.asc().nulls_last()` |
+| `.limit(n)`, `.offset(n)`, `.distinct()`, `.having(c)`, `.group_by(C)` | the same, but `.group(Post::user_id)`, with `having` after it and before `select` |
+| `.select_only().column(C).into_tuple()` | `.select(Post::title)`, `.select((Post::id, Post::title))`; `.ids()` for the keys |
+| `C.sum()`, `.max()`, `.count()`, `Func::..`, `Expr::cust(..)` | `sql::sum(Post::views)`, `sql::max(..)`, `sql::count()`, `sql::lower(..)`; `raw::condition("..").bind(v)` |
+| `DerivePartialModel` + `.into_partial_model()` | `#[projection(Post, crate = loco_rs::orm)]` + `.select_as::<PostLine>()` |
+| `.count(db)` (`PaginatorTrait`), `.exists(db)` | `.count()`, `.exists()` |
+| `.paginate(db, per_page).fetch_page(n)` | `.paginate(n + 1, per_page)` → `orm::Page<T>`: pages start at 1, not 0 |
+| `.cursor_by(C).after(v).first(n)` | `.keyset(&Keyset::by((Post::id.asc(),))).after((v,)).limit(n)` |
+| `.stream(db)` | `.stream()`, then `rows.next().await?`; `.find_each(async \|post\| ..)` reads in batches |
+| `.lock_exclusive()`, `.lock_shared()` | `.lock()`, `.for_share()` |
+
+**Relations**
+
+| SeaORM | loco-orm |
+|---|---|
+| `Relation`, `impl Related`, `impl Linked` | `#[belongs_to(user: User)]`, `#[has_many(posts: Post)]`, `#[has_many(tags: Tag, through = taggings)]` |
+| `.join(JoinType::InnerJoin, Relation::Users.def())`, `LeftJoin` | `.joins(Post::user)`, `.left_joins(Post::user)`; `.join_on::<User, _, _>(User::id.eq(Post::user_id))` |
+| `m.find_related(users::Entity).one(db)` | `post.related(Post::user).first()` |
+| `.find_also_related(..)`, `.find_with_related(..)` | `.includes(Post::user)` on the query, then `post.user()` |
+| `rows.load_one(..)`, `rows.load_many(..)` | `.includes(..)`, or `Post::query().includes(Post::user).preload_onto(rows)` |
+
+**Writing**
+
+| SeaORM | loco-orm |
+|---|---|
+| `posts::ActiveModel { title: Set(t), ..Default::default() }.insert(db)` | `Post::new().set(Post::title, t).create()`; a column you leave out is `NotSet` |
+| `let mut am = m.into_active_model(); am.title = Set(t); am.update(db)` | `m.change().set(Post::title, t).update()`, which writes only what changed |
+| `am.save(db)` | `.create()` or `.update()`, whichever it is |
+| `am.set_from_json(..)`, `from_json(..)`, `DeriveIntoActiveModel` | read a struct of your own with serde and `.set(..)` each field |
+| `is_changed()`, `reset(C)`, `set_if_not_equals` | on `m.change()`: `.has_changes_to_save()`, `.will_change(Post::title)`; an equal value is never a change |
+| `try_into_model()` | not needed: `create` and `update` return the `Post` |
+| `m.delete(db)`, `Entity::delete_by_id(id)`, `delete_many().filter(c).exec(db)` | `m.destroy()`, `Post::filter(Post::id.eq(id)).delete_all()`, `Post::filter(c).delete_all()` |
+| `update_many().col_expr(C, Expr::col(C).add(1)).filter(c).exec(db)` | `Post::filter(c).change().set(Post::views, Post::views + 1).update_all()`, which returns the number of rows |
+| `Entity::insert(am).exec_without_returning(db)` | `Post::new().set(..).insert()` |
+| `Entity::insert_many(ams).exec(db)` | `Post::insert_all(rows).run()`, or `.returning()` for the records |
+| `.on_conflict(OnConflict::column(C).update_columns([..]))`, `do_nothing()` | `Post::upsert(row).on_conflict(Post::slug).update(Post::title).run()`, `.ignore()`; `upsert_all(rows)` for many |
+
+**Connection, raw SQL and types**
+
+| SeaORM | loco-orm |
+|---|---|
 | `db.transaction(\|txn\| Box::pin(async move { .. }))` | `transaction(async \|_tx\| { .. })`, or `db.transaction(..)` for another database |
-| `DbErr` / `ModelError::DbErr(e)` | `orm::Error` / `ModelError::Orm(e)` (boxed) |
-| `loco_rs::model::query::*` (`condition()`, `date_range`, `paginate`) | removed: use `Cond`, `between` / `in_range`, and `.paginate(..)` ([Query DSL & pagination](/docs/reference/query-pagination)) |
-| `TenantEntity` / `TenantActiveModelExt` | `TenantModel` / `TenantQueryExt` (`multi-tenancy` feature) |
+| `db.begin_with_config(..)` | `transaction_with(TxOptions::new().isolation(..), async \|_tx\| { .. })` |
+| `DatabaseConnection`, `DatabaseTransaction`, `C: ConnectionTrait` in a signature | drop it; a function for another database takes `db: &Db` |
+| `db.query_all(Statement::from_sql_and_values(..))`, `find_by_statement`, `from_raw_sql` | `raw::query::<T>("SELECT ..").portable().bind(v).all()`; `T` is a tuple, a model ([by position](#step-5-queries)) or a `Row` |
+| `db.execute(..)`, `execute_unprepared(..)` | `raw::execute("UPDATE ..").portable().bind(v).run()` |
+| `FromQueryResult` | `#[derive(Row)]` with `#[row(crate = loco_rs::orm)]` |
+| `db.get_database_backend()` | `db.dialect()`, an `orm::Dialect` |
+| `DbErr`, `ModelError::DbErr(e)` | `orm::Error`, `ModelError::Orm(e)` (boxed) |
+| `DbErr::RecordNotFound(_)`, `err.sql_err()` | `orm::Error::NotFound { .. }`, `UniqueViolation(_)`, `ForeignKeyViolation(_)` |
+| `DateTimeWithTimeZone`, `Local::now().into()` | `Timestamp`, `Utc::now()` |
+| `DeriveActiveEnum` | `#[db_enum(..)]` ([Step 4](#step-4-models)) |
+| `FromJsonQueryResult` | a field of type `orm::Json<Options>`; `Json` of the prelude is the response type |
+| `ActiveModelBehavior` | `#[column(generate = ..)]`, `#[validate(..)]` and [callbacks](/docs/how-to/model-validations-callbacks) |
+| `MockDatabase` | `boot_test::<App>()` with a test database |
+
+**Loco's own**
+
+| 1.x | 2.0 |
+|---|---|
+| `query::condition().eq(C, v).build()`, `query::with(..)` | the operators above, combined with `&`, `\|` and `!` |
+| `date_range(C).from(&a).to(&b).build()` | `Post::created_at.between(a, b)`; with only one end, `.gt(a)` or `.lt(b)` |
+| `query::paginate`, `query::fetch_page`, `PageResponse` | `.paginate(page, page_size)`, `orm::Page` ([Query DSL & pagination](/docs/reference/query-pagination)) |
+| `query::PaginationQuery` | `PaginationQuery` |
+| `SortDirection` | match on the parameter and call `.asc()` or `.desc()` |
+| `TenantEntity` | `TenantModel`; the `multi-tenancy` feature is no longer needed |
+| `am.set_tenant(id)?.insert(db)` | `Post::query().in_tenant(id).create(row)`; `ModelError::TenantMismatch` is gone |
 
 Other API changes that come with it:
 
 - **`Authenticable`** is gone: implement `SessionUser` and take
   `CurrentUser<User>` ([Step 5](#step-5-queries)).
 - **Errors**: `Error::DB(DbErr)` becomes `Error::Orm(..)`. `NotFound` answers
-  404, `UniqueViolation` / `Stale` 409, the rest 500. `ModelError` converts
+  404, `UniqueViolation` / `Stale` 409, `Validation` / `Aborted` 422, a value that cannot be
+  stored 400, nearly all the rest 500. `ModelError` converts
   `NotFound` → `EntityNotFound`, `UniqueViolation` → `EntityAlreadyExists`,
   and validation errors → `Validation`.
 - **Tests**: use `boot_test::<App>()` instead of hand-written truncate/seed, and
