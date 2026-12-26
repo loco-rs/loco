@@ -10,7 +10,7 @@ a loop, or a string of code), so Rails counts more runs than the manifest has ro
 
 | suite | directory | files | no tests | rows | `port` | `compile-fail` | `na` | `deferred` | `untriaged` |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Active Record | `activerecord/test/cases` | 369 | 1 | 9491 | 8240 | 627 | 624 | 0 | 0 |
+| Active Record | `activerecord/test/cases` | 369 | 1 | 9491 | 8246 | 621 | 624 | 0 | 0 |
 | Active Record with Active Job | `activerecord/test/activejob` | 4 | 0 | 30 | 21 | 0 | 9 | 0 | 0 |
 | Arel | `activerecord/test/cases/arel` | 59 | 0 | 709 | 602 | 46 | 61 | 0 | 0 |
 | Active Model | `activemodel/test/cases` | 58 | 1 | 986 | 904 | 39 | 43 | 0 | 0 |
@@ -32,8 +32,8 @@ neither in the manifest nor in that list.
 
 | status | meaning | rows |
 |---|---|---:|
-| `port` | a Rust test asks loco-orm the same and compares the answer with the one Rails gave | 9767 |
-| `compile-fail` | Rails fails or coerces at run time; in Rust the code must not compile, and a test checks that | 712 |
+| `port` | a Rust test asks loco-orm the same and compares the answer with the one Rails gave | 9773 |
+| `compile-fail` | Rails fails or coerces at run time; in Rust the code must not compile, and a test checks that | 706 |
 | `na` | not applicable: the test is about something loco-orm does not have by design; it names a reason | 737 |
 | `deferred` | applicable, but waits for the feature it names | 0 |
 | `untriaged` | not looked at yet | 0 |
