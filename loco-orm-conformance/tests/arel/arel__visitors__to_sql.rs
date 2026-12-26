@@ -45,7 +45,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_ordering_should_h
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_can_handle_three_dot_ranges() {
     let cx = Cx::arel().await;
-    let range = User::id.ge(Id::<User>::new(1)) & User::id.lt(Id::<User>::new(3));
+    let range = User::id.in_range(Id::<User>::new(1)..Id::<User>::new(3));
     let (rows, sql) = capture(User::filter(range).select(User::id).all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
@@ -54,7 +54,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_can_handle_thr
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_can_handle_two_dot_ranges() {
     let cx = Cx::arel().await;
-    let outside = User::id.lt(Id::<User>::new(1)) | User::id.gt(Id::<User>::new(3));
+    let outside = User::id.not_in_range(Id::<User>::new(1)..=Id::<User>::new(3));
     let (rows, sql) = capture(User::filter(outside).select(User::id).all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
@@ -140,15 +140,13 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_can_handle_ran
 ) {
     let cx = Cx::arel().await;
     let id = Id::<User>::new;
-    // `1..Infinity`, `-Infinity..3`, `-Infinity...3`, `-Infinity..Infinity`. A range
-    // open at both ends excludes nothing, which is the empty `NOT IN` list (`1 = 1`;
-    // `Cond::always()` is the `TRUE` keyword).
-    let nothing: [Id<User>; 0] = [];
+    // `1..Infinity`, `-Infinity..3`, `-Infinity...3`, `-Infinity..Infinity`: a key has no
+    // infinite value, so the range is open at that end.
     for cond in [
-        User::id.ge(id(1)),
-        User::id.le(id(3)),
-        User::id.lt(id(3)),
-        User::id.not_in_list(nothing),
+        User::id.in_range(id(1)..),
+        User::id.in_range(..=id(3)),
+        User::id.in_range(..id(3)),
+        User::id.in_range::<_, Id<User>>(..),
     ] {
         let (rows, sql) = capture(User::query().select(cond).all().on(cx.db())).await;
         rows.expect("query");
@@ -200,7 +198,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_should_retu
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_can_handle_three_dot_ranges() {
     let cx = Cx::arel().await;
-    let outside = User::id.lt(Id::<User>::new(1)) | User::id.ge(Id::<User>::new(3));
+    let outside = User::id.not_in_range(Id::<User>::new(1)..Id::<User>::new(3));
     let (rows, sql) = capture(User::filter(outside).select(User::id).all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
@@ -212,13 +210,11 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_can_handle_
     let cx = Cx::arel().await;
     let id = Id::<User>::new;
     // `not_between 1..Infinity`, `-Infinity..3`, `-Infinity...3`, `-Infinity..Infinity`.
-    let nothing: [Id<User>; 0] = [];
     for cond in [
-        User::id.lt(id(1)),
-        User::id.gt(id(3)),
-        User::id.ge(id(3)),
-        // Outside an unbounded range is nothing: the empty `IN` list (`1 = 0`).
-        User::id.in_list(nothing),
+        User::id.not_in_range(id(1)..),
+        User::id.not_in_range(..=id(3)),
+        User::id.not_in_range(..id(3)),
+        User::id.not_in_range::<_, Id<User>>(..),
     ] {
         let (rows, sql) = capture(User::query().select(cond).all().on(cx.db())).await;
         rows.expect("query");
@@ -321,7 +317,7 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_supports_ext
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_can_handle_two_dot_ranges() {
     let cx = Cx::arel().await;
-    let range = User::id.between(Id::<User>::new(1), Id::<User>::new(3));
+    let range = User::id.in_range(Id::<User>::new(1)..=Id::<User>::new(3));
     let (rows, sql) = capture(User::filter(range).select(User::id).all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L18", &sql);
@@ -450,9 +446,8 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_cte_handles_ctes_
 
 /// `users.id IN (subquery)`: the node of the four "can handle subqueries" rows.
 /// Arel projects the bare name (`project(:id)`); a typed select names the column
-/// of its table.
-async fn id_in_users_where(cond: Cond<User>, negated: bool, key: &str) {
-    let cx = Cx::arel().await;
+/// of its table. Answers what [`id_where`] answers.
+async fn id_in_users_where(cx: &Cx, cond: Cond<User>, negated: bool, key: &str) -> bool {
     let subquery = User::filter(cond).select(User::id);
     let node = if negated {
         User::id.not_in_query(subquery)
@@ -463,27 +458,35 @@ async fn id_in_users_where(cond: Cond<User>, negated: bool, key: &str) {
     let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql(key, &sql);
+    cx.db()
+        .prepared_statements()
+        .iter()
+        .any(|kept| kept == sql.only())
 }
 
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_can_handle_subqueries() {
-    id_in_users_where(User::name.eq("Aaron"), false, "L18").await;
+    let cx = Cx::arel().await;
+    id_in_users_where(&cx, User::name.eq("Aaron"), false, "L18").await;
 }
 
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_can_handle_subqueries() {
-    id_in_users_where(User::name.eq("Aaron"), true, "L18").await;
+    let cx = Cx::arel().await;
+    id_in_users_where(&cx, User::name.eq("Aaron"), true, "L18").await;
 }
 
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_matches_can_handle_subqueries() {
-    id_in_users_where(name_matches("foo%"), false, "L18").await;
+    let cx = Cx::arel().await;
+    id_in_users_where(&cx, name_matches("foo%"), false, "L18").await;
 }
 
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_doesnotmatch_can_handle_subqueries()
 {
-    id_in_users_where(name_does_not_match("foo%"), false, "L18").await;
+    let cx = Cx::arel().await;
+    id_in_users_where(&cx, name_does_not_match("foo%"), false, "L18").await;
 }
 
 #[tokio::test]
@@ -615,18 +618,24 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_apply_not_to_the
     check_sql("L18", &sql);
 }
 
-/// Runs `cond` as `SELECT users.id FROM users WHERE <cond>` and judges the SQL against `key`.
-async fn id_where(cond: Cond<User>, key: &str) {
-    let cx = Cx::arel().await;
+/// Runs `cond` as `SELECT users.id FROM users WHERE <cond>` and judges the SQL against `key`. Answers
+/// whether the connection keeps it as a prepared statement (Rails' `collector.preparable`).
+async fn id_where(cx: &Cx, cond: Cond<User>, key: &str) -> bool {
     let q = User::filter(cond).select(User::id);
     let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql(key, &sql);
+    cx.db()
+        .prepared_statements()
+        .iter()
+        .any(|kept| kept == sql.only())
 }
 
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_arel_nodes_and() {
+    let cx = Cx::arel().await;
     id_where(
+        &cx,
         User::id.eq(Id::<User>::new(10)) & User::id.eq(Id::<User>::new(11)),
         "L18",
     )
@@ -635,7 +644,9 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_arel_nodes
 
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_arel_nodes_or() {
+    let cx = Cx::arel().await;
     id_where(
+        &cx,
         User::id.eq(Id::<User>::new(10)) | User::id.eq(Id::<User>::new(11)),
         "L18",
     )
@@ -645,29 +656,48 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_arel_nodes
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_is_not_preparable_when_an_array()
 {
-    id_where(User::id.in_list([1, 2, 3].map(Id::<User>::new)), "L548").await;
+    let cx = Cx::arel().await;
+    let kept = id_where(
+        &cx,
+        User::id.in_list([1, 2, 3].map(Id::<User>::new)),
+        "L548",
+    )
+    .await;
+    check("L549", &kept);
 }
 
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_is_preparable_when_a_subselect() {
-    id_in_users_where(User::name.eq("Aaron"), false, "L558").await;
+    let cx = Cx::arel().await;
+    let kept = id_in_users_where(&cx, User::name.eq("Aaron"), false, "L558").await;
+    check("L559", &kept);
 }
 
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_is_not_preparable_when_an_array(
 ) {
-    id_where(User::id.not_in_list([1, 2, 3].map(Id::<User>::new)), "L744").await;
+    let cx = Cx::arel().await;
+    let kept = id_where(
+        &cx,
+        User::id.not_in_list([1, 2, 3].map(Id::<User>::new)),
+        "L744",
+    )
+    .await;
+    check("L745", &kept);
 }
 
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_is_preparable_when_a_subselect(
 ) {
-    id_in_users_where(User::name.eq("Aaron"), true, "L754").await;
+    let cx = Cx::arel().await;
+    let kept = id_in_users_where(&cx, User::name.eq("Aaron"), true, "L754").await;
+    check("L755", &kept);
 }
 
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notequal_should_handle_nil() {
-    id_where(User::name.is_not_null(), "L18").await;
+    let cx = Cx::arel().await;
+    id_where(&cx, User::name.is_not_null(), "L18").await;
 }
 
 // ---- unit XI (D2807 follow-up): single nodes a typed statement contains --------------------------------------------
