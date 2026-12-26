@@ -398,8 +398,8 @@ async fn finder__test_member_on_unloaded_relation_with_offset() {
 
 /// `Customer.where(name: "David").load` and the fixture read `customers(:x)`: the two statements the
 /// block's recording holds. The `include?` / `member?` itself runs on the loaded rows, which is a
-/// synchronous call that cannot send a statement (D178).
-async fn david_load(tx: &Transaction<'_>, other: i64) -> Sql {
+/// synchronous call that cannot send a statement (D178). Its answer comes first.
+async fn david_load(tx: &Transaction<'_>, other: i64) -> (bool, Sql) {
     let (rows, sql) = Box::pin(capture(async {
         let loaded = Customer::filter(Customer::name.eq("David"))
             .all()
@@ -409,48 +409,44 @@ async fn david_load(tx: &Transaction<'_>, other: i64) -> Sql {
         Ok::<_, loco_orm::Error>((loaded, fixture))
     }))
     .await;
-    rows.unwrap();
-    sql
+    let (customers, other) = rows.unwrap();
+    (customers.contains(&other), sql)
 }
 
 #[tokio::test]
 async fn finder__test_include_on_loaded_relation_with_match() {
     let cx = Cx::new(CUSTOMERS).await;
     let tx = cx.tx().await;
-    check_sql(
-        "L532",
-        &Box::pin(david_load(&tx, fixtures::customers::DAVID)).await,
-    );
+    let (found, sql) = Box::pin(david_load(&tx, fixtures::customers::DAVID)).await;
+    check("L532/0:assert_equal", &found);
+    check_sql("L532", &sql);
 }
 
 #[tokio::test]
 async fn finder__test_include_on_loaded_relation_without_match() {
     let cx = Cx::new(CUSTOMERS).await;
     let tx = cx.tx().await;
-    check_sql(
-        "L541",
-        &Box::pin(david_load(&tx, fixtures::customers::MARY)).await,
-    );
+    let (found, sql) = Box::pin(david_load(&tx, fixtures::customers::MARY)).await;
+    check("L541/0:assert_equal", &found);
+    check_sql("L541", &sql);
 }
 
 #[tokio::test]
 async fn finder__test_member_on_loaded_relation_with_match() {
     let cx = Cx::new(CUSTOMERS).await;
     let tx = cx.tx().await;
-    check_sql(
-        "L603",
-        &Box::pin(david_load(&tx, fixtures::customers::DAVID)).await,
-    );
+    let (found, sql) = Box::pin(david_load(&tx, fixtures::customers::DAVID)).await;
+    check("L603/0:assert_equal", &found);
+    check_sql("L603", &sql);
 }
 
 #[tokio::test]
 async fn finder__test_member_on_loaded_relation_without_match() {
     let cx = Cx::new(CUSTOMERS).await;
     let tx = cx.tx().await;
-    check_sql(
-        "L612",
-        &Box::pin(david_load(&tx, fixtures::customers::MARY)).await,
-    );
+    let (found, sql) = Box::pin(david_load(&tx, fixtures::customers::MARY)).await;
+    check("L612/0:assert_equal", &found);
+    check_sql("L612", &sql);
 }
 
 /// `cpk_books(:cpk_great_author_first_book)`: the `(author_id, id)` of the fixture row.
@@ -815,7 +811,12 @@ async fn finder__test_sole_on_loaded_relation() {
         Ok::<_, loco_orm::Error>((loaded, first))
     }))
     .await;
-    rows.unwrap();
+    let (relation, expected) = rows.unwrap();
+    let sole = match relation.as_slice() {
+        [one] => Some(one),
+        _ => None,
+    };
+    check_held("L847/0:assert_equal", &["assert_equal"], sole == Some(&expected));
     check_sql("L847", &sql);
 }
 
