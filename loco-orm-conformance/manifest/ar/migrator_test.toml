@@ -22,7 +22,9 @@ area = "migrations"
 ruby = "test_migrator_with_duplicate_versions"
 class = "MigratorTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+decision = "D4054"
+tags = ["was:compile-fail", "was:compile-fail"]
 
 [[test]]
 id = "migrator__test_migrator_with_missing_version_numbers"

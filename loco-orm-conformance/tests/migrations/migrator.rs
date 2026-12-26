@@ -637,3 +637,24 @@ async fn migrator__test_migrator_with_duplicate_names() {
         message.contains("two migrations are named Chunky"),
     );
 }
+
+/// Two migrations of one version in a list made at run time (`migrations!` refuses them when it
+/// compiles). Rails refuses the list in `Migrator.new`, loco-orm when it is run: neither has run.
+#[tokio::test]
+async fn migrator__test_migrator_with_duplicate_versions() {
+    let m = Mig::new().await;
+    let makes = |table: &'static str| Step::new(move |s| s.create_table(table, |_| {}));
+    let list = Migrations::new()
+        .add(1, "foo", makes("foos"))
+        .add(1, "bar", makes("bars"));
+    let refused = Migrator::new(m.db(), list).up().await.map(|_| ());
+    let ran = m.execute("SELECT 1 FROM foos").await.is_ok()
+        || m.execute("SELECT 1 FROM bars").await.is_ok();
+    check_held(
+        "L59",
+        &["assert_raises"],
+        matches!(&refused, Err(loco_orm::Error::Configuration(message))
+            if message == "two migrations have version 1")
+            && !ran,
+    );
+}
