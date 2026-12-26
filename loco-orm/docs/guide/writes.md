@@ -947,7 +947,8 @@ let plain = Widget::query().readonly().writable().first().on(db).await?;        
 
 **`normalizes` is `#[column(normalize = f)]`.** `f` runs on every value a create shape or a changeset
 writes to the column (a nullable column's `f` may return `None`); `Model::normalize_<field>(v)` is the
-value a finder compares with. A row read from the database is not normalized; every write through the model
+value a finder compares with. `attribute(..)` and `changes()` of a create shape or a changeset answer the
+normalized value. A row read from the database is not normalized; every write through the model
 is (`create`, a changeset's `update` and `update_all`, `insert_all`, as Rails' `insert_all` and `update_all` go through the type).
 
 ```rust
@@ -1070,7 +1071,9 @@ tx.commit().await?;                                  // the one UPDATE
 holds another executor is not affected, and there is no thread state to restore.
 
 **`#[transient]` and `readonly` relations.** `#[transient] #[validate(length(minimum = 1))] nickname: String`
-is a field with no column: the create shape and changeset set it, the rules read it, nothing stores it.
+is a field with no column: the create shape and changeset set it, the rules read it, nothing stores it. The record a
+create or an update returns keeps the value, as in Rails, so `valid()` and a later change still see it; a record read
+from the database holds the field's default.
 `#[has_many(frozen_toys: Toy, foreign_key = pet_id, readonly)]` (Rails `-> { readonly }`) loads
 `Readonly<Toy>` rows. `#[column(normalize = f)]` columns normalize in `eq`, `ne`, `in_list`, `update_all`
 and `insert_all` as well. A virtual `attribute :x, :decimal` with precision and scale, and a write from

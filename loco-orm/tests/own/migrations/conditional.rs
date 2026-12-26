@@ -438,9 +438,12 @@ async fn a_key_removed_by_its_name_is_gone() {
             let mut seen = vec![t.foreign_key_exists("authors")];
             t.foreign_key("authors").name("by_author");
             seen.push(t.foreign_key_exists("authors"));
+            // Not on this column, so not this key.
             t.remove_foreign_key("authors")
                 .name("by_author")
                 .column("other_id");
+            seen.push(t.foreign_key_exists("authors"));
+            t.remove_foreign_key("authors").name("by_author");
             seen.push(t.foreign_key_exists("authors"));
             t.references("editor_id", "authors").foreign_key(true);
             seen.push(t.foreign_key_exists("authors"));
@@ -451,5 +454,5 @@ async fn a_key_removed_by_its_name_is_gone() {
     })
     .await
     .ok();
-    assert_eq!(THERE.take(), [false, true, false, true, false]);
+    assert_eq!(THERE.take(), [false, true, true, false, true, false]);
 }

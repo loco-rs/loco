@@ -612,9 +612,6 @@ async fn migration__columns__test_change_column_default_supports_default_functio
     if rails_skipped() {
         return;
     }
-    if known_gap(OracleDialect::Sqlite, "concatenated-default-read") {
-        return;
-    }
     let mut m = Mig::new().await;
     m.test_models().await;
     add_string(&mut m, "ruby_on_rails").await;

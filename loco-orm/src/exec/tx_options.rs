@@ -6,6 +6,7 @@ use std::collections::hash_map::RandomState;
 use std::hash::BuildHasher as _;
 use std::time::Duration;
 
+use crate::ast::{LockAst, LockStrength, LockWait};
 use crate::driver::ControlText;
 use crate::error::{Dialect, Error, Result};
 
@@ -132,6 +133,8 @@ pub struct TxOptions {
     retry: Option<Retry>,
     lazy: Option<bool>,
     not_joinable: bool,
+    /// How `with_lock` locks its row, when not a plain `FOR UPDATE`.
+    row_lock: Option<LockAst>,
 }
 
 impl TxOptions {
@@ -232,6 +235,41 @@ impl TxOptions {
     pub const fn lazy(mut self) -> Self {
         self.lazy = Some(true);
         self
+    }
+
+    /// `with_lock` re-reads its row `FOR SHARE` in place of `FOR UPDATE` (Rails
+    /// `record.with_lock("FOR SHARE")`): others may read it under the same lock, nobody may
+    /// change it. Only `with_lock` honours it; SQLite has no row locks.
+    #[must_use]
+    pub const fn lock_for_share(mut self) -> Self {
+        self.row_lock = Some(LockAst {
+            strength: LockStrength::Share,
+            wait: self.row_lock().wait,
+        });
+        self
+    }
+
+    /// `with_lock` fails at once with `Error::LockTimeout` when another transaction holds its
+    /// row (`NOWAIT`, Rails `record.with_lock("FOR UPDATE NOWAIT")`). Only `with_lock` honours it;
+    /// SQLite has no row locks.
+    #[must_use]
+    pub const fn lock_nowait(mut self) -> Self {
+        self.row_lock = Some(LockAst {
+            strength: self.row_lock().strength,
+            wait: LockWait::Nowait,
+        });
+        self
+    }
+
+    /// The lock `with_lock` takes on its row.
+    pub(crate) const fn row_lock(&self) -> LockAst {
+        match self.row_lock {
+            Some(lock) => lock,
+            None => LockAst {
+                strength: LockStrength::Update,
+                wait: LockWait::Wait,
+            },
+        }
     }
 
     pub(crate) const fn retry_policy(&self) -> Option<Retry> {

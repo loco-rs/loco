@@ -440,7 +440,7 @@ async fn query_cache__test_query_cache_uncached_dirties() {
     let _ = Post::query().first().on(&cache).await;
     let before = size(&cache);
     let _ = cache.uncached_clean(async |c| new_post!(c).await).await;
-    check("L794", &(size(&cache) - before));
+    check_held("L794", &["assert_no_changes"], size(&cache) == before);
     let held = size(&cache);
     let _ = cache.uncached(async |c| new_post!(c).await).await;
     check(
@@ -457,7 +457,7 @@ async fn query_cache__test_query_cache_connection_uncached_dirties() {
     let _ = Post::query().first().on(&cache).await;
     let before = size(&cache);
     let _ = cache.uncached_clean(async |c| new_post!(c).await).await;
-    check("L808", &(size(&cache) - before));
+    check_held("L808", &["assert_no_changes"], size(&cache) == before);
     let held = size(&cache);
     let _ = cache.uncached(async |c| new_post!(c).await).await;
     check(
@@ -831,7 +831,7 @@ async fn query_cache__test_payload_with_open_transaction() {
     let hits = seen.lock().unwrap().clone();
     // `assert_same expected_transaction, payload[:transaction]`: the event came from the cache
     // over the open transaction.
-    check("L1177", &hits.iter().all(|&open| open));
+    check_held("L1177", &["assert_same"], hits.iter().all(|&open| open));
     check("L1190", &!hits.is_empty());
 }
 
@@ -967,11 +967,11 @@ fn assert_state(enabled: bool, held: usize, state: State) {
         State::Clean | State::Dirty => {
             if state == State::Clean {
                 check("L859", &enabled);
-                check("L860", &Store);
+                check_held("L860", &["refute_nil"], enabled);
                 check("L861", &(held == 0));
             } else {
                 check("L863", &enabled);
-                check("L864", &Store);
+                check_held("L864", &["refute_nil"], enabled);
                 check("L865", &(held != 0));
             }
         }
@@ -1255,25 +1255,28 @@ async fn query_cache__test_query_cache_is_enabled_in_threads_with_shared_connect
     assert_state(Box::pin(reads_cached(&tx)).await, 0, State::Off);
     let main = Cached::new(&tx);
     assert_cache(&main, State::Clean);
-    let same = |a: bool| a.then_some(Store);
-    check(
+    check_held(
         "L733",
-        &same(main.cached(async |c| c.shares_cache_with(&main)).await),
+        &["assert_same"],
+        main.cached(async |c| c.shares_cache_with(&main)).await,
     );
     let thread = Cached::new(&tx);
     assert_cache(&thread, State::Clean);
-    check(
+    check_held(
         "L742",
-        &same(thread.cached(async |c| c.shares_cache_with(&thread)).await),
+        &["assert_same"],
+        thread.cached(async |c| c.shares_cache_with(&thread)).await,
     );
-    check("L743", &same(!thread.shares_cache_with(&main)));
-    check(
+    check_held("L743", &["refute_same"], !thread.shares_cache_with(&main));
+    check_held(
         "L750",
-        &same(main.cached(async |c| c.shares_cache_with(&main)).await),
+        &["assert_same"],
+        main.cached(async |c| c.shares_cache_with(&main)).await,
     );
-    check(
+    check_held(
         "L753",
-        &same(main.cached(async |c| c.shares_cache_with(&main)).await),
+        &["assert_same"],
+        main.cached(async |c| c.shares_cache_with(&main)).await,
     );
 }
 

@@ -590,6 +590,39 @@ async fn with_lock_in_a_savepoint_nests() {
     }
 }
 
+/// `with_lock` takes the row lock its options name, on each handle that has it.
+#[tokio::test]
+async fn with_lock_takes_the_lock_it_is_given() {
+    for db in dbs("own_hl_mode").await {
+        add(&db).await.unwrap();
+        let entry = Entry::query().first().on(&db).await.unwrap().unwrap();
+        let shared = || TxOptions::new().lock_for_share().lock_nowait();
+        let postgres = db.dialect() == Dialect::Postgres;
+        let sent = statements(&db);
+        let locks = |clause: &str| {
+            let last = sent.all().pop().unwrap();
+            assert_eq!(last.ends_with(clause), postgres, "{clause}: {last}");
+            assert!(last.starts_with("SELECT"), "{last}");
+        };
+        db.with_lock(&entry, TxOptions::new().lock_nowait(), async |tx, _| {
+            locks(" FOR UPDATE NOWAIT");
+            tx.with_lock(&entry, shared(), async |sp, _| {
+                locks(" FOR SHARE NOWAIT");
+                sp.with_lock(&entry, TxOptions::new().lock_for_share(), async |_, _| {
+                    locks(" FOR SHARE");
+                    Ok::<_, Error>(())
+                })
+                .await
+            })
+            .await?;
+            Ok::<_, Error>(())
+        })
+        .await
+        .unwrap();
+        db.close().await;
+    }
+}
+
 /// Code written for any handle opens the next savepoint when it is given one.
 #[tokio::test]
 async fn a_transaction_in_a_savepoint_is_the_next_savepoint() {

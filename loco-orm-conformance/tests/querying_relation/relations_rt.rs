@@ -12,10 +12,8 @@ use loco_orm_conformance::ar::assoc::Contract;
 use loco_orm_conformance::ar::assoc::{Comment as AComment, Post as APost};
 use loco_orm_conformance::ar::rt::{RtBrokenCar, RtComment, RtCommentAuthor, RtContract};
 use loco_orm_conformance::models::{Author, Post};
-use loco_orm_conformance::oracle::unchecked;
-use loco_orm_conformance::oracle::{
-    check_relation_sql, check_sql_tail, rails_skipped, Dialect as OracleDialect,
-};
+use loco_orm_conformance::oracle::{check_holds, unchecked};
+use loco_orm_conformance::oracle::{check_relation_sql, check_sql_tail, rails_skipped};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::h::Having;
 use loco_orm_conformance::ser::Ser;
@@ -1010,15 +1008,12 @@ async fn relations__test_to_a_should_dup_target() {
 /// `Post.locked` is `locked?`, and `lock!(false)` takes the lock off again: the plain relation.
 #[tokio::test]
 async fn relations__test_locked_should_not_build_arel() {
-    if known_gap(OracleDialect::Sqlite, "lock-false")
-        || known_gap(OracleDialect::Postgres, "lock-false")
-    {
-        return;
-    }
     let _cx = Cx::new(FIXTURES).await;
     let locked = Post::query().lock();
     check("L2409", &locked.locked());
-    // L2410 needs a `Locked` that gives its query back without the lock.
+    let dialect = loco_orm::Dialect::Postgres;
+    let plain = Post::query().to_sql(dialect).unwrap();
+    check_holds("L2410", locked.unlocked().to_sql(dialect).unwrap() == plain);
 }
 
 /// `Post.first.comments.order(:id).join(",")`: `Relation#join` is `Array#join` over the bodies.

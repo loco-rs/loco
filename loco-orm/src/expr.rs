@@ -72,7 +72,7 @@ impl<S, T, N> Expr<S, T, N> {
     /// The Graphviz text of this expression's node tree (Rails `Arel::Visitors::Dot`).
     #[must_use]
     pub fn to_dot(&self) -> String {
-        crate::render::dot::write(&crate::render::dot::node(&self.node))
+        crate::render::dot::text([&self.node], || crate::render::dot::node(&self.node))
     }
 }
 
@@ -163,7 +163,7 @@ impl<S> Cond<S> {
     /// The Graphviz text of this expression's node tree (Rails `Arel::Visitors::Dot`).
     #[must_use]
     pub fn to_dot(&self) -> String {
-        crate::render::dot::write(&crate::render::dot::node(&self.node))
+        crate::render::dot::text([&self.node], || crate::render::dot::node(&self.node))
     }
 
     /// The condition split for `filter`: what stays a `WHERE`, and what becomes a join.

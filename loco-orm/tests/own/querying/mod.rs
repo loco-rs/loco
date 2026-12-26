@@ -25,6 +25,7 @@ mod infinite;
 mod inverse;
 mod keyed;
 mod listed;
+mod long;
 mod moved;
 mod repeated;
 mod retry;
@@ -32,6 +33,7 @@ mod scoped;
 mod select;
 mod sized;
 mod strict;
+mod taken_off;
 mod text;
 
 use loco_orm::prelude::*;

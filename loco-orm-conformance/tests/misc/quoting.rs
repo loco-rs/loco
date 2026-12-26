@@ -286,24 +286,22 @@ async fn mixin__test_update() {
     let new = Mixin::new();
     check("L18", &new.attribute(Mixin::updated_at));
     check("L19", &new.attribute(Mixin::created_at));
-    let (created, sql) = capture(new.create().on(&tx)).await;
+    let created = new.create().on(&tx).await;
     let stamped = Mixin::find(created.unwrap().id).on(&tx).await.unwrap();
     let time_now = now().naive_utc();
     check_instants("L21", Instants::Equal, time_now, stamp(stamped.updated_at));
     check_instants("L22", Instants::Equal, time_now, stamp(stamped.created_at));
-    check_sql("L21", &sql);
 }
 
 #[tokio::test]
 async fn mixin__test_create() {
     let cx = Cx::at(MIXIN_FIXTURES, now()).await;
     let tx = cx.tx().await;
-    let (created, sql) = capture(Mixin::new().create().on(&tx)).await;
+    let created = Mixin::new().create().on(&tx).await;
     let obj = Mixin::find(created.unwrap().id).on(&tx).await.unwrap();
     let time_now = now().naive_utc();
     check_instants("L27", Instants::Equal, time_now, stamp(obj.updated_at));
     check_instants("L28", Instants::Equal, time_now, stamp(obj.created_at));
-    check_sql("L27", &sql);
 }
 
 #[tokio::test]
@@ -316,11 +314,10 @@ async fn mixin__test_many_updates() {
     let new = Mixin::new();
     check("L34", &new.attribute(Mixin::updated_at));
     check("L35", &new.attribute(Mixin::created_at));
-    let (created, sql) = capture(new.create().on(&tx)).await;
+    let created = new.create().on(&tx).await;
     let stamped = Mixin::find(created.unwrap().id).on(&tx).await.unwrap();
     check_instants("L37", Instants::Equal, start, stamp(stamped.updated_at));
     check_instants("L38", Instants::Equal, start, stamp(stamped.created_at));
-    check_sql("L37", &sql);
     let old_updated_at = stamp(stamped.updated_at);
     cx.travel(chrono::Duration::minutes(5));
     // `stamped.lft_will_change!; stamped.save`

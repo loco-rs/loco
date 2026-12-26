@@ -1687,11 +1687,6 @@ mod r3 {
 
     #[tokio::test]
     async fn scoping__default_scoping__test_unscope_joins_and_select_on_developers_projects() {
-        if known_gap(OracleDialect::Sqlite, "unscope-joins-keeps-text-join")
-            || known_gap(OracleDialect::Postgres, "unscope-joins-keeps-text-join")
-        {
-            return;
-        }
         let cx = Cx::new(JOINED).await;
         let tx = cx.tx().await;
         let rows = Developer::query()
@@ -1744,11 +1739,6 @@ mod r3 {
 
     #[tokio::test]
     async fn scoping__default_scoping__test_unscope_eager_load() {
-        if known_gap(OracleDialect::Sqlite, "unscope-loads-keeps-eager-join")
-            || known_gap(OracleDialect::Postgres, "unscope-loads-keeps-eager-join")
-        {
-            return;
-        }
         let cx = Cx::new(JOINED).await;
         let tx = cx.tx().await;
         let query = PDeveloper::query().eager_load(PDeveloper::projects);

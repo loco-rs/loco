@@ -38,6 +38,10 @@ a `409` in a Loco app. Keep the rule for its message on the field.
 `on = create`, `on = update` or `on = import` limits a rule to a context. A write runs the
 rules without `on`, plus the ones of its context: `create` for an insert, `update` for an
 update. `.context(UserContext::Import)` adds a named one (Rails `valid?(:import)`).
+`.context(validate::Context::None)` runs the rules without `on` alone, as Active Model's `valid?` does.
+
+A refused create gives its record back: `invalid.record::<User>()` on the `ValidationErrors` is Rails'
+`invalid.record`, a new record to correct and create again.
 
 ```rust
 # fn main() {}
@@ -640,7 +644,9 @@ An empty `Cond::any_of([])` renders `1 = 0` (`where(author: [])`); `Cond::never(
 `validates_associated :notes, on: :audit`: the check runs only when the owner is validated in that context
 (`owner.valid_in_with(OwnerContext::Audit, children)`, `shape.validate_children_in(ctx, children)`), and the
 children are then validated in the same context by name (`Valid::check_in(&child, Some("audit"))`), so a child
-rule `on = audit` fires. `:create` and `:update` are not passed along (Rails does not either). `.message("..")`
+rule `on = audit` fires. Without a named context the owner is validated in `Context::Create` when it is new
+(`validate_children`) and in `Context::Update` when it is stored (`valid_with`), and a check `.on(..)` that one runs.
+`:create` and `:update` are not passed along (Rails does not either). `.message("..")`
 is `message:`; naming `.on(..)` or `.message(..)` makes the check explicit, so it runs whether or not the relation
 declares `validate`. `Valid` is public: any type that names the model it stands for and answers `check()` can be
 held (Rails' duck-typed `valid?`).
@@ -787,7 +793,8 @@ skips a `None`; without it a NULL is `not_a_number`, with the rule's `message` i
 
 - **Bounds** are any number, whatever the column's type (`greater_than = 1.5` on an integer), a constant, or a function
   of the record or of nothing (`greater_than = least`, `|d| d.get(Offer::floor).unwrap_or(1)`). They are compared exactly;
-  a float counts 15 significant digits, as in Rails.
+  a float counts 15 significant digits, as in Rails. So does a decimal column's value set from a float or a text
+  (`DecimalInput`); a `Decimal` is compared as it is.
 - **Text.** On a `String`, `"10"`, `" 1.5 "`, `"1e3"` and `"1_000"` are numbers; `""`, `"12a"` and `"0x1f"` are
   `not_a_number`. `only_integer` accepts `"+10"` and refuses `"10.0"`; `only_numeric` refuses every text.
 - **Your own type** is checked once it implements `validate::Numeric`, which answers a `validate::Number`. An `Attr<T>` column is

@@ -517,12 +517,10 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         _db: &E,
         errors: &mut crate::error::ValidationErrors,
     ) -> impl Future<Output = Result<()>> + Send {
-        async move {
-            if Self::VALIDATED {
-                Self::__validate(draft, errors);
-            }
-            Ok(())
+        if Self::VALIDATED {
+            Self::__validate(draft, errors);
         }
+        std::future::ready(Ok(()))
     }
 
     /// Whether a `belongs_to .. default = f` runs before validation.
@@ -535,7 +533,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         _draft: &mut Draft<'_, Self>,
         _db: &E,
     ) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
 
     /// The key column and this record's key, when the model has one.
@@ -567,7 +565,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// The callback chain of a `#[model(callbacks)]` model (`None` for the others).
     #[doc(hidden)]
     #[must_use]
-    fn __chain() -> Option<&'static crate::write::callbacks::Chain<Self>> {
+    fn __chain() -> Option<&'static crate::write::callbacks::ChainCore> {
         None
     }
     /// Decode a row a query loaded and run the chain's `after_find` / `after_initialize`:
@@ -609,6 +607,12 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     #[must_use]
     fn __initial() -> Vec<(&'static str, Bind)> {
+        Vec::new()
+    }
+
+    /// The `#[transient]` attributes with `#[column(initial = f)]`, by name.
+    #[doc(hidden)]
+    fn __transient_initial() -> Vec<(&'static str, Bind)> {
         Vec::new()
     }
 
@@ -698,7 +702,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         _op: Op,
         _db: &E,
     ) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
     #[doc(hidden)]
     fn __before_delete(&self) -> Result<()> {
@@ -706,7 +710,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     }
     #[doc(hidden)]
     fn __before_delete_in<E: Primary>(&self, _db: &E) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
     #[doc(hidden)]
     fn __after_write<E: Executor>(
@@ -714,7 +718,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         _op: Op,
         _db: &E,
     ) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
     #[doc(hidden)]
     fn __after_write_in<E: Primary + Lockable>(
@@ -722,7 +726,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         _op: Op,
         _db: &E,
     ) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
     #[doc(hidden)]
     fn __before_commit_in(
@@ -730,7 +734,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         _op: Op,
         _tx: &crate::exec::Transaction<'_>,
     ) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
     #[doc(hidden)]
     fn __after_commit_in(
@@ -738,7 +742,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         _op: Op,
         _db: &crate::exec::Db,
     ) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
     #[doc(hidden)]
     fn __before_commit(&self, _op: Op) -> Result<()> {
@@ -769,7 +773,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         _counted: Option<bool>,
         _db: &E,
     ) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
 
     /// Whether a `belongs_to(.., counter_cache = field)` relation keeps a count on a parent.
@@ -803,7 +807,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         _merge: bool,
         _db: &E,
     ) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
 
     /// Whether a `has_many`/`has_one` relation has a `dependent` option.
@@ -839,7 +843,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         _db: &E,
         _force: bool,
     ) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
 
     /// Whether a `belongs_to` has a `dependent` option (Rails `dependent: :destroy` / `:delete`).
@@ -849,7 +853,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// Run the `dependent` options of the `belongs_to` relations, after the record's own `DELETE`.
     #[doc(hidden)]
     fn __dependents_after<E: Executor>(&self, _db: &E) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
 
     /// Whether the model declared `#[model(default_scope = ..)]`.
@@ -1087,6 +1091,13 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     fn __transient_binds(&self) -> Vec<(&'static str, Bind)> {
         Vec::new()
+    }
+
+    /// What the record holds in the `#[transient]` attribute `~name`; `None` when nothing was assigned: Rails'
+    /// attribute is nil on a loaded record, and a field that is no `Option` then holds its type's default.
+    #[doc(hidden)]
+    fn __transient_held(&self, _name: &str) -> Option<Bind> {
+        None
     }
 
     /// The column called `name`, looked up at run time (Rails `find_by("name" => ..)`); see
@@ -1456,6 +1467,14 @@ pub trait Callbacks: Record {
     /// Register callbacks: any number per point (`before_validation`, `before_save`,
     /// `around_save`, `after_commit`, ..), in Rails' order. See [`crate::write::callbacks`].
     fn callbacks(_chain: &mut crate::write::callbacks::Chain<Self>) {}
+    /// What [`callbacks`](Self::callbacks) registers.
+    #[doc(hidden)]
+    #[must_use]
+    fn __registered() -> crate::write::callbacks::ChainCore {
+        let mut chain = crate::write::callbacks::Chain::new();
+        Self::callbacks(&mut chain);
+        chain.into_core()
+    }
 
     /// Normalise or reject a row about to be inserted. `Err` halts the write: no
     /// statement is sent and the call returns the error unchanged; `Error::Aborted` is
@@ -1481,7 +1500,7 @@ pub trait Callbacks: Record {
         _db: &E,
     ) -> impl Future<Output = Result<()>> + Send {
         crate::write::probe::ran::<Self>(crate::write::probe::Hook::BeforeWriteIn);
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
 
     /// Stop or allow a delete.
@@ -1495,7 +1514,7 @@ pub trait Callbacks: Record {
     /// the call holds. Runs after `before_destroy` and before the `before_destroy` chain.
     fn before_destroy_in<E: Primary>(&self, _db: &E) -> impl Future<Output = Result<()>> + Send {
         crate::write::probe::ran::<Self>(crate::write::probe::Hook::BeforeDeleteIn);
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
 
     /// After the statement, on the same transaction: an `Err` fails the call, so the
@@ -1512,7 +1531,7 @@ pub trait Callbacks: Record {
         _db: &E,
     ) -> impl Future<Output = Result<()>> + Send {
         crate::write::probe::ran::<Self>(crate::write::probe::Hook::AfterWrite);
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
 
     /// [`after_write`](Self::after_write) that may take a row lock: it receives a
@@ -1525,7 +1544,7 @@ pub trait Callbacks: Record {
         _db: &E,
     ) -> impl Future<Output = Result<()>> + Send {
         crate::write::probe::ran::<Self>(crate::write::probe::Hook::AfterWriteIn);
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
 
     /// After the enclosing transaction commits, in the order the writes were made. It
@@ -1550,7 +1569,7 @@ pub trait Callbacks: Record {
         _tx: &crate::exec::Transaction<'_>,
     ) -> impl Future<Output = Result<()>> + Send {
         crate::write::probe::ran::<Self>(crate::write::probe::Hook::BeforeCommitIn);
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
 
     /// After the outermost transaction committed, on the pool, once per row, in the order the
@@ -1568,7 +1587,7 @@ pub trait Callbacks: Record {
         _db: &crate::exec::Db,
     ) -> impl Future<Output = Result<()>> + Send {
         crate::write::probe::ran::<Self>(crate::write::probe::Hook::AfterCommitIn);
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
 
     /// After the write was undone: the transaction rolled back or failed to commit, or a
@@ -1579,13 +1598,28 @@ pub trait Callbacks: Record {
 
 /// A stored record as a draft reads it: its columns by position.
 #[doc(hidden)]
-pub trait Bound: Send + Sync {
+pub trait Bound: std::any::Any + Send + Sync {
     fn bound(&self, at: usize) -> Option<Bind>;
+    /// Every column.
+    fn binds(&self) -> Vec<Bind>;
+    /// [`Model::__transient_held`].
+    fn transient(&self, name: &str) -> Option<Bind>;
+    /// [`Model::__transient_binds`].
+    fn transients(&self) -> Vec<(&'static str, Bind)>;
 }
 
 impl<M: Model> Bound for M {
     fn bound(&self, at: usize) -> Option<Bind> {
         self.__bind_at(at)
+    }
+    fn binds(&self) -> Vec<Bind> {
+        self.__binds()
+    }
+    fn transient(&self, name: &str) -> Option<Bind> {
+        self.__transient_held(name)
+    }
+    fn transients(&self) -> Vec<(&'static str, Bind)> {
+        self.__transient_binds()
     }
 }
 
@@ -1652,6 +1686,33 @@ impl<'a> DraftCore<'a> {
             full: false,
             attached: false,
         }
+    }
+
+    /// The stored record of an update.
+    pub(crate) const fn stored(&self) -> Option<&'a dyn Bound> {
+        self.stored
+    }
+
+    /// The same write, for a callback to read and change.
+    pub(crate) const fn lend(&mut self) -> DraftCore<'_> {
+        let slot = match &mut self.slot {
+            DraftSlot::Create(values) => DraftSlot::Create(values),
+            DraftSlot::Update(sets) => DraftSlot::Update(sets),
+            DraftSlot::Read(given) => DraftSlot::Read(*given),
+        };
+        DraftCore {
+            slot,
+            stored: self.stored,
+            facts: self.facts,
+            contexts: self.contexts,
+            full: self.full,
+            attached: self.attached,
+        }
+    }
+
+    /// The same write, for a callback to read.
+    pub(crate) const fn lend_to_read(&self) -> DraftCore<'_> {
+        self.seen_as(DraftSlot::Read(self.given()), self.stored, self.facts)
     }
 
     /// Check the rules of these contexts instead of the write's own.
@@ -1740,9 +1801,11 @@ impl<'a> DraftCore<'a> {
     /// [`effective`](Self::effective), without a copy of a value the write sets.
     pub(crate) fn held(&self, name: &str) -> Option<Cow<'_, Bind>> {
         let Some(at) = crate::model::column_index(self.facts.columns, name) else {
-            // A `#[transient]` attribute has no column and no stored value: only what the write
-            // sets.
-            return self.bind_of(name).map(Cow::Borrowed);
+            // A `#[transient]` attribute has no column: what the write sets, or the record holds.
+            return self
+                .bind_of(name)
+                .map(Cow::Borrowed)
+                .or_else(|| self.stored.and_then(|r| r.transient(name)).map(Cow::Owned));
         };
         match self.given() {
             // A nullable column the write leaves unset is stored as NULL.
@@ -1798,6 +1861,21 @@ impl<'a> DraftCore<'a> {
                 .iter()
                 .any(|(n, node)| *n == name && !matches!(node, Node::Bind(_))),
         }
+    }
+
+    /// Whether the decimal this write gives the column came as a float.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn floated(&self, name: &str) -> bool {
+        let floated = crate::validate::FLOATED;
+        // Few writes hold the marker.
+        self.is_set(floated)
+            && self.bind_of(name).is_some_and(|value| match self.given() {
+                Given::Create(values) => values.iter().any(|(n, b)| *n == floated && b == value),
+                Given::Update(sets) => sets
+                    .iter()
+                    .any(|(n, node)| matches!(node, Node::Bind(b) if *n == floated && b == value)),
+            })
     }
 
     fn is_set(&self, name: &str) -> bool {
@@ -1925,6 +2003,8 @@ impl<'a, M: Model> Draft<'a, M> {
     }
 
     /// A draft over `core`, whose stored record is `record`.
+    // Compiled into its callers: a copy per model would sit in one unit with every other model's.
+    #[inline(always)]
     pub(crate) const fn over(core: DraftCore<'a>, record: Option<&'a M>) -> Self {
         Self {
             __core: core,
@@ -2897,7 +2977,7 @@ pub trait Record: Keyed {
 
     /// `valid` and the owner's children (Rails `valid?` with `validates_associated` and
     /// `validates_size_of` over the loaded or built children): the record's own failures, then the
-    /// children's filed under their relation.
+    /// children's filed under their relation. The context is `update`, as for every stored record.
     fn valid_with(
         &self,
         children: impl crate::validate::ChildCheck,
@@ -3878,7 +3958,7 @@ pub struct DelegatedInfo {
 impl crate::exec::Transaction<'_> {
     /// Rails `record.with_lock(requires_new: true, joinable: ..) { .. }` inside this
     /// transaction: a savepoint block with `options` that re-reads `record`'s row `FOR UPDATE`
-    /// (`lock!`) and runs `f` with the savepoint and the row it got back.
+    /// (`lock!`; `options.lock_for_share()` for `FOR SHARE`) and runs `f` with the savepoint and the row it got back.
     pub async fn with_lock<M, F, T, Er>(
         &self,
         record: &M,
@@ -3890,8 +3970,24 @@ impl crate::exec::Transaction<'_> {
         F: AsyncFnOnce(&crate::exec::Savepoint<'_>, M) -> std::result::Result<T, Er>,
         Er: From<Error>,
     {
+        self.lock_guarded(record, options, false, f).await
+    }
+
+    /// `with_lock`; under a write guard (`prevent`) the locking read is refused, as a write is.
+    async fn lock_guarded<M, F, T, Er>(
+        &self,
+        record: &M,
+        options: crate::exec::TxOptions,
+        prevent: bool,
+        f: F,
+    ) -> std::result::Result<T, Er>
+    where
+        M: Keyed + Send + Sync,
+        F: AsyncFnOnce(&crate::exec::Savepoint<'_>, M) -> std::result::Result<T, Er>,
+        Er: From<Error>,
+    {
         self.core.check_nested(&options)?;
-        lock_in(&self.core, record, 1, options.is_joinable(), f).await
+        lock_in(&self.core, record, 1, &options, prevent, f).await
     }
 }
 
@@ -3922,13 +4018,18 @@ impl crate::exec::Current {
             .await
         };
         if let Some(at) = self.__tx_ref() {
-            return at.view().with_lock(record, options, block).await;
+            return at
+                .view()
+                .lock_guarded(record, options, prevent, block)
+                .await;
         }
         self.transaction(async |c| {
             let at = c.__tx_ref().ok_or_else(|| {
                 Error::Configuration("with_lock found no transaction to lock in".into())
             })?;
-            at.view().with_lock(record, options, block).await
+            at.view()
+                .lock_guarded(record, options, prevent, block)
+                .await
         })
         .await
     }
@@ -3948,7 +4049,7 @@ impl crate::exec::Savepoint<'_> {
         Er: From<Error>,
     {
         self.core.check_nested(&options)?;
-        lock_in(&self.core, record, self.depth + 1, options.is_joinable(), f).await
+        lock_in(&self.core, record, self.depth + 1, &options, false, f).await
     }
 }
 
@@ -3956,7 +4057,8 @@ async fn lock_in<M, F, T, Er>(
     core: &std::sync::Arc<crate::exec::TxCore>,
     record: &M,
     depth: u32,
-    joinable: bool,
+    options: &crate::exec::TxOptions,
+    prevent: bool,
     f: F,
 ) -> std::result::Result<T, Er>
 where
@@ -3966,11 +4068,13 @@ where
 {
     core.savepoint(
         async |sp: &crate::exec::Savepoint<'_>| {
-            let locked = Query::<M>::new().lock().__in_find(record.key(), sp).await?;
+            let guarded = crate::exec::PreventWrites::over_if(sp, prevent);
+            let row = Query::<M>::new().lock_as(options.row_lock());
+            let locked = row.__in_find(record.key(), &guarded).await?;
             f(sp, locked).await
         },
         depth,
-        joinable,
+        options.is_joinable(),
     )
     .await
 }

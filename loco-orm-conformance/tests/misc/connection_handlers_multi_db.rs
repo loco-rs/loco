@@ -141,13 +141,21 @@ async fn connection_adapters__connection_handlers_multi_db__test_establish_conne
     let (wc, rc) = (w.db_config(&reg).unwrap(), r.db_config(&reg).unwrap());
     // Each pool is open on the database its configuration names.
     let (w_open, r_open) = (open_file(&w).await, open_file(&r).await);
-    check("L103", &found(&reg, BASE, Role::Writing));
+    check_held(
+        "L103",
+        &["refute_nil"],
+        found(&reg, BASE, Role::Writing).is_some(),
+    );
     check(
         "L104",
         &w_open.filter(|open| Some(open) == wc.database.as_ref()),
     );
     check("L105", &wc.name);
-    check("L107", &found(&reg, BASE, Role::Reading));
+    check_held(
+        "L107",
+        &["refute_nil"],
+        found(&reg, BASE, Role::Reading).is_some(),
+    );
     check(
         "L108",
         &r_open.filter(|open| Some(open) == rc.database.as_ref()),
@@ -227,8 +235,16 @@ async fn connection_adapters__connection_handlers_multi_db__test_switching_conne
     let routed = reg.route(BASE, &Scope::new()).unwrap();
     check("L177", &Sym::new(role_name(routed.role())));
     check("L178", &(routed.role() == Role::Writing));
-    check("L181", &same_handler(&reg, cx.db()));
-    check("L183", &found(&reg, BASE, Role::Writing));
+    check_held(
+        "L181",
+        &["assert_equal"],
+        same_handler(&reg, cx.db()).is_some(),
+    );
+    check_held(
+        "L183",
+        &["refute_nil"],
+        found(&reg, BASE, Role::Writing).is_some(),
+    );
     check("L184", &Hash(configuration_hash(&url, "postgresql")));
 }
 
@@ -259,8 +275,16 @@ async fn connection_adapters__connection_handlers_multi_db__test_switching_conne
     let routed = reg.route(BASE, &Scope::new()).unwrap();
     check("L196", &Sym::new(role_name(routed.role())));
     check("L197", &(routed.role() == Role::Writing));
-    check("L200", &same_handler(&reg, cx.db()));
-    check("L202", &found(&reg, BASE, Role::Writing));
+    check_held(
+        "L200",
+        &["assert_equal"],
+        same_handler(&reg, cx.db()).is_some(),
+    );
+    check_held(
+        "L202",
+        &["refute_nil"],
+        found(&reg, BASE, Role::Writing).is_some(),
+    );
     check("L203", &Hash(configuration_hash(&url, "sqlite3")));
 }
 
@@ -319,9 +343,13 @@ async fn connection_adapters__connection_handlers_multi_db__test_active_connecti
     };
     check("L335", &!active(&db));
     let rw = db.acquire_role(Role::Writing).await.unwrap();
-    check("L337", &Some(Conn));
+    check_held("L337", &["assert"], db.pool_status().busy() == 1);
     let ro = db.acquire_role(Role::Reading).await.unwrap();
-    check("L338", &Some(Conn));
+    check_held(
+        "L338",
+        &["assert"],
+        db.replica_pool_status().is_some_and(|s| s.busy() == 1),
+    );
     check("L340", &active(&db));
     // `clear_active_connections!(:writing)`: only the writing lease goes back.
     drop(rw);
@@ -426,12 +454,21 @@ async fn connection_adapters__connection_handlers_sharding_db__test_establish_co
         route(ShardKey::DEFAULT),
     );
     check("L48", &shard_syms(&reg));
-    check("L49", &same_pool(&base_pool, &default_pool));
+    check_held(
+        "L49",
+        &["assert_equal"],
+        same_pool(&base_pool, &default_pool).is_some(),
+    );
     let cfg = default_pool.db_config(&reg).unwrap();
     check("L50", &cfg.database);
     check("L51", &cfg.name);
     let one = route(ShardKey("shard_one"));
-    check("L53", &Some(Pool));
+    check_held(
+        "L53",
+        &["refute_nil"],
+        reg.retrieve_connection_pool(BASE, ShardKey("shard_one"))
+            .is_some(),
+    );
     let cfg = one.db_config(&reg).unwrap();
     check("L54", &cfg.database);
     check("L55", &cfg.name);
@@ -489,37 +526,61 @@ async fn connection_adapters__connection_handlers_sharding_db__test_establish_co
         check(keys[1], &cfg.database);
         check(keys[2], &cfg.name);
     };
-    check(
+    check_held(
         "L83",
-        &same_pool(
+        &["assert_equal"],
+        same_pool(
             &base(Role::Writing),
             &route(Role::Writing, ShardKey::DEFAULT),
-        ),
+        )
+        .is_some(),
     );
     report(
         ["", "L84", "L85"],
         &route(Role::Writing, ShardKey::DEFAULT),
         &reg,
     );
-    check(
+    check_held(
         "L89",
-        &same_pool(
+        &["assert_equal"],
+        same_pool(
             &base(Role::Reading),
             &route(Role::Reading, ShardKey::DEFAULT),
-        ),
+        )
+        .is_some(),
     );
     report(
         ["", "L90", "L91"],
         &route(Role::Reading, ShardKey::DEFAULT),
         &reg,
     );
-    check("L93", &Some(Pool));
+    check_held(
+        "L93",
+        &["refute_nil"],
+        reg.route(
+            BASE,
+            &Scope::new()
+                .role(Role::Writing)
+                .shard(ShardKey("shard_one")),
+        )
+        .is_ok(),
+    );
     report(
         ["", "L94", "L95"],
         &route(Role::Writing, ShardKey("shard_one")),
         &reg,
     );
-    check("L97", &Some(Pool));
+    check_held(
+        "L97",
+        &["refute_nil"],
+        reg.route(
+            BASE,
+            &Scope::new()
+                .role(Role::Reading)
+                .shard(ShardKey("shard_one")),
+        )
+        .is_ok(),
+    );
     report(
         ["", "L98", "L99"],
         &route(Role::Reading, ShardKey("shard_one")),

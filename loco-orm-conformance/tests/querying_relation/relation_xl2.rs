@@ -248,11 +248,6 @@ async fn relation__test_responds_to_model_and_returns_klass() {
 
 #[tokio::test]
 async fn relation__test_empty_scope() {
-    if known_gap(OracleDialect::Sqlite, "empty-scope-default-scope")
-        || known_gap(OracleDialect::Postgres, "empty-scope-default-scope")
-    {
-        return;
-    }
     let _cx = Cx::new(&[]).await;
     let q = FakeKlass::query();
     check("L132", &q.is_empty_scope());

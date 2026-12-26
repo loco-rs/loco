@@ -828,18 +828,30 @@ mod tests {
     #[test]
     fn a_line_with_nothing_to_hide_is_not_copied() {
         let line = r#"{"method":"GET","path":"/posts/1","status":200,"id":"req-1"}"#;
-        // This thread's copy of the filter is made here.
-        let _ = current();
-        let measured = allocation_counter::measure(|| {
+        let measured = allocations_with_the_filter_unchanged(|| {
             assert!(matches!(current().line(line), Cow::Borrowed(_)));
         });
-        assert_eq!(measured.count_total, 0);
+        assert_eq!(measured, 0);
 
         let line = r#"{"path":"/","token":"abc"}"#;
-        let measured = allocation_counter::measure(|| {
+        let measured = allocations_with_the_filter_unchanged(|| {
             let _ = current().line(line);
         });
-        assert_eq!(measured.count_total, 1, "the new line only");
+        assert_eq!(measured, 1, "the new line only");
+    }
+
+    /// Other tests install filters while this one runs, and the next [`current`]
+    /// of every thread then makes a new copy: such a run is measured again.
+    fn allocations_with_the_filter_unchanged(run: impl Fn()) -> u64 {
+        loop {
+            let installed = INSTALLED.load(Ordering::Acquire);
+            // This thread's copy of the filter is made here.
+            let _ = current();
+            let measured = allocation_counter::measure(&run);
+            if INSTALLED.load(Ordering::Acquire) == installed {
+                return measured.count_total;
+            }
+        }
     }
 
     #[test]

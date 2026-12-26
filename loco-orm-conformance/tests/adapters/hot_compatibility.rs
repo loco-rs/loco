@@ -107,13 +107,6 @@ async fn hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_a
     if rails_skipped() {
         return;
     }
-    // The error is `Error::Database`, told from others by its text only.
-    if known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "cached-plan-error",
-    ) {
-        return;
-    }
     let cx = Cx::isolated(&[]).await;
     create_table(&cx).await;
     let record = HotCompatibility::new()
@@ -148,8 +141,7 @@ async fn hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_a
         "L75",
         &["assert_raises"],
         failed.as_ref().err().is_some_and(|e| {
-            // `PreparedStatementCacheExpired`: an error of its own, not the general one.
-            !matches!(e, loco_orm::Error::Database(_))
+            matches!(e, loco_orm::Error::PreparedStatementCacheExpired(_))
                 && e.to_string()
                     .contains("cached plan must not change result type")
         }),
@@ -165,13 +157,6 @@ async fn hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_a
 async fn hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_nested_transactions()
 {
     if rails_skipped() {
-        return;
-    }
-    // The error is `Error::Database`, told from others by its text only.
-    if known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "cached-plan-error",
-    ) {
         return;
     }
     let cx = Cx::isolated(&[]).await;
@@ -212,8 +197,7 @@ async fn hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_n
         "L101",
         &["assert_raises"],
         failed.as_ref().err().is_some_and(|e| {
-            // `PreparedStatementCacheExpired`: an error of its own, not the general one.
-            !matches!(e, loco_orm::Error::Database(_))
+            matches!(e, loco_orm::Error::PreparedStatementCacheExpired(_))
                 && e.to_string()
                     .contains("cached plan must not change result type")
         }),

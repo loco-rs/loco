@@ -1,6 +1,10 @@
 //! The changeset setters, the loaded wrapper and the polymorphic key enums.
 
-use crate::{format_ident, quote, FieldKind, Generator, IdentExt, MorphInfo, RelationKind, Tokens};
+use crate::model::structure;
+use crate::{
+    format_ident, quote, quote_spanned, FieldKind, Generator, IdentExt, MorphInfo, RelationKind,
+    Tokens,
+};
 
 impl Generator<'_> {
     pub(crate) fn changes(&self) -> Tokens {
@@ -146,7 +150,9 @@ impl Generator<'_> {
                     impl #changes<#p::OneRow> {
                         /// Expect the row to hold this lock version, not the one the record was
                         /// read with (Rails `record.lock_version = n; record.save`): the write is
-                        /// `Error::Stale` unless the row holds `n`.
+                        /// `Error::Stale` unless the row holds `n`. Another version than the
+                        /// record's is a change: it is in `changes()`, and an update that sets
+                        /// nothing else is sent.
                         #[must_use]
                         #[inline]
                         pub fn expect_lock_version(self, version: i64) -> Self {
@@ -211,9 +217,12 @@ impl Generator<'_> {
                 }
             }
         };
+        // Spanned at the name for the reason `structure` gives.
+        let item = quote_spanned!(changes.span()=> struct #changes<T>(#p::Changes<#model, T>););
         quote! {
             /// The changeset of this model: one setter per column.
-            #vis struct #changes<T>(#p::Changes<#model, T>);
+            #[allow(dead_code)]
+            #vis #item
 
             impl<T> ::core::clone::Clone for #changes<T> {
                 #[inline]
@@ -390,15 +399,18 @@ impl Generator<'_> {
                 }
             }
         });
+        let item = structure(
+            loaded,
+            Some(&quote!(L: #p::LoadSet<#model>)),
+            &quote!(model: #model, values: <L as #p::LoadSet<#model>>::Values,),
+        );
         quote! {
             /// A record together with the relations the query loaded. It dereferences
             /// to the record; each loaded relation has an accessor. Name it through
             /// the model's module: `post::With<(post::author,)>`.
             #[doc(hidden)]
-            #vis struct #loaded<L: #p::LoadSet<#model>> {
-                model: #model,
-                values: <L as #p::LoadSet<#model>>::Values,
-            }
+            #[allow(dead_code)]
+            #vis #item
 
             impl<L: #p::LoadSet<#model>> ::core::clone::Clone for #loaded<L> {
                 #[inline]

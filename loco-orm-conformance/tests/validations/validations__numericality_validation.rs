@@ -22,7 +22,6 @@ async fn validations__numericality_validation__test_on_abstract_class() {
 mod casted {
     use loco_orm::types::cast;
     use loco_orm_conformance::ar::assoc::xn::*;
-    use loco_orm_conformance::oracle::Dialect as OracleDialect;
     use loco_orm_conformance::prelude::*;
 
     #[tokio::test]
@@ -58,11 +57,6 @@ mod casted {
 
     #[tokio::test]
     async fn validations__numericality_validation__test_no_column_precision() {
-        if known_gap(OracleDialect::Sqlite, "numericality-decimal-digits")
-            || known_gap(OracleDialect::Postgres, "numericality-decimal-digits")
-        {
-            return;
-        }
         let _cx = Cx::new(&[]).await;
         let subject = XnNoPrecision::new().set(
             XnNoPrecision::decimal_number,

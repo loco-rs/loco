@@ -104,9 +104,9 @@ Rust has no class inheritance, so Loco splits that into two mechanisms:
   `CurrentUser(user): CurrentUser<User>`. A handler that takes it cannot run
   signed out.
 
-Middleware order is **LIFO**: the last middleware added is the first to meet the
-outside world. This is the opposite of the naive reading and it is the single
-most common middleware mistake.
+The middleware stack reads **outermost first**, as in Rails: the first entry
+sees the request first and the response last, and `stack.push(..)` in
+`Hooks::middleware` adds next to the routes. See `recipes/middleware.md`.
 
 ### 5. Exceptions → `Result`
 
@@ -114,7 +114,8 @@ Rails raises and a rescue handler turns it into a 500. Loco returns
 `loco_rs::Result<T>` and `?` propagates. Consequences:
 
 - Handlers return `Result<Response>`. Use `?`. Never `.unwrap()` or `.expect()`
-  in a handler or job — a panic there is a crashed request, not a 500.
+  in a handler or job — a panic there answers a bare 500 and skips the typed
+  errors below.
 - `ModelError` converts into `Error` automatically, so a model call inside a
   handler is just `.await?`.
 - Return the framework's typed errors (`Error::NotFound`,
@@ -373,6 +374,4 @@ If you produce any of these, the code is not idiomatic Loco:
     your own routes → `path(posts::show, &post)` in a handler,
     `ctx.url_for(posts::show, id)` in a mailer or worker,
     `{{ path(to='posts::show', id=post.id) }}` in a view. A renamed handler
-    then fails to compile instead of leaving a dead link. Goes with: routes
-    registered as `.add("/", get(list))` → `.get("/", list)`, so the route is
-    known by its handler.
+    then fails to compile instead of leaving a dead link.

@@ -1024,7 +1024,10 @@ impl Unscope for Clause {
             Self::Order => ast.order.clear(),
             Self::Limit => ast.limit = None,
             Self::Offset => ast.offset = None,
-            Self::Distinct => ast.distinct = false,
+            Self::Distinct => {
+                ast.distinct = false;
+                ast.distinct_on.clear();
+            }
             Self::Lock => ast.lock = None,
             Self::Group => ast.group_by.clear(),
             Self::Having => ast.having = None,
@@ -1635,20 +1638,29 @@ impl<M: Model, S, L> Query<M, S, L> {
         self
     }
 
-    /// Remove every join (Rails `unscope(:joins, :left_outer_joins)`); the scope is the
-    /// model again.
+    /// Remove every join, one written as text included (Rails `unscope(:joins,
+    /// :left_outer_joins)`); the scope is the model again. An `eager_load` keeps its join.
     pub fn unscope_joins(mut self) -> Query<M, M, L> {
         self.ast.refined();
-        self.ast.joins.clear();
+        self.ast.joins.retain_mut(|join| {
+            // What is left is the `LEFT JOIN` the load reads.
+            join.asked = false;
+            join.left |= join.eager;
+            join.eager
+        });
+        self.ast.raw_joins.clear();
         self.ast.joins_collection = false;
-        self.ast.eager_parent = None;
         self.rescope()
     }
 
-    /// Forget the relations asked for with `includes` (Rails `unscope(:preload, :includes,
-    /// :eager_load)`).
+    /// Forget the relations asked for with `includes`, `preload` and `eager_load`, whose joins
+    /// go too (Rails `unscope(:preload, :includes, :eager_load)`).
     pub fn unscope_loads(mut self) -> Query<M, S, ()> {
         self.ast.refined();
+        self.ast.joins.retain_mut(|join| {
+            join.eager = false;
+            join.asked
+        });
         self.ast.eager_parent = None;
         Query {
             ast: self.ast,
@@ -4767,7 +4779,7 @@ impl<S, T: Send + 'static> Select<S, T> {
     async fn read<E: Executor>(mut self, records_once: bool, db: &E) -> Result<Vec<T>> {
         disabled::resolve(&mut self.ast, db, disabled::Window::Sql).await?;
         // A statement that is one aggregate row (`COUNT(*)` over nothing is `0`) is still sent.
-        if self.ast.is_empty_set() && !self.ast.is_aggregate_row() {
+        if self.ast.answers_nothing() {
             return Ok(Vec::new());
         }
         // `group(:status).count` is a `Count`; every other projection is a `pluck`.
@@ -4872,7 +4884,7 @@ impl<S, T: Send + 'static> Select<S, T> {
     /// order included, and NULLs are not counted.
     pub async fn count_values<E: Executor>(mut self, db: &E) -> Result<i64> {
         disabled::resolve(&mut self.ast, db, disabled::Window::Sql).await?;
-        if self.ast.is_empty_set() {
+        if self.ast.answers_nothing() {
             return Ok(0);
         }
         self.ast.strict_violation = None;
@@ -5440,7 +5452,8 @@ impl<M: Model, E: Executor + Suits<<M as Model>::Write>> Writes<M> for E {}
 
 impl crate::exec::Db {
     /// Rails `record.with_lock(isolation: ..) { .. }`: begin a transaction with `options`,
-    /// re-read `record`'s row `FOR UPDATE` inside it (`lock!`), and run `f` with the
+    /// re-read `record`'s row `FOR UPDATE` inside it (`lock!`; `FOR SHARE` with
+    /// `options.lock_for_share()`), and run `f` with the
     /// transaction and the row it got back; statements in `f` that name no database run in the
     /// transaction. `Ok` commits, `Err` rolls back. A lock on SQLite
     /// is the write lock the transaction already holds.
@@ -5458,7 +5471,7 @@ impl crate::exec::Db {
         let tx = self.begin_planned(&options, true).await?;
         let block = async {
             let locked = crate::query::Query::<M>::new()
-                .lock()
+                .lock_as(options.row_lock())
                 .__in_find(record.key(), &tx)
                 .await?;
             f(&tx, locked).await

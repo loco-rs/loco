@@ -10,7 +10,7 @@ use loco_orm_conformance::ar::assoc::bm_c::*;
 use loco_orm_conformance::ar::assoc::sr::*;
 use loco_orm_conformance::models::{AdminUser, Book};
 use loco_orm_conformance::oracle::{
-    check_held, check_match, check_passes, known_gap, unchecked, Dialect, Dialect as TestDialect,
+    check_held, check_match, check_passes, known_gap, unchecked, Dialect,
 };
 use loco_orm_conformance::prelude::*;
 

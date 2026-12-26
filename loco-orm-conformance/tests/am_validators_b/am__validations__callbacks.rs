@@ -4,7 +4,7 @@
 use std::cell::RefCell;
 
 use loco_orm::error::Op;
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
+use loco_orm::validate::Context;
 use loco_orm_conformance::prelude::*;
 
 thread_local! {
@@ -280,13 +280,9 @@ async fn am__validations__callbacks__test_on_condition_is_respected_for_validati
 async fn am__validations__callbacks__test_on_condition_is_respected_for_validation_without_context()
 {
     let _cx = Cx::active_model().await;
-    // A plain `validate()` of a new record is Active Record's: in the create context.
-    if known_gap(OracleDialect::Sqlite, "validate-without-context")
-        || known_gap(OracleDialect::Postgres, "validate-without-context")
-    {
-        return;
-    }
-    let _ = DogValidatorWithOnCondition::new().validate();
+    let _ = DogValidatorWithOnCondition::new()
+        .context(Context::None)
+        .validate();
     check("L114", &history());
 }
 

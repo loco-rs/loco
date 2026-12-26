@@ -5,7 +5,7 @@ sidebar:
   order: 9
 ---
 
-Migrations are written against loco-orm's schema DSL, `loco_rs::orm::migrate`. A migration file imports `loco_rs::orm::migrate::prelude::*`, which brings `Change`, `Schema`, `Migrations`, `Direction`, `DefaultValue`, `OnDelete`, `Collation`, `Columns` and `Dialect`. It is the Rails migration DSL with Rust closures in place of blocks. loco-orm's own guide (`loco-orm/docs/guide/migrations.md`) is the exhaustive reference; this page covers what a Loco app uses day to day.
+Migrations are written against loco-orm's schema DSL, `loco_rs::orm::migrate`. A migration file imports `loco_rs::orm::migrate::prelude::*`, which brings `Change`, `Schema`, `Migrations`, `Migrator`, `MigrationState`, `Direction`, `DefaultValue`, `OnDelete`, `Collation`, `Columns`, `Compat` and `Dialect`. It is the Rails migration DSL with Rust closures in place of blocks. loco-orm's own guide (`loco-orm/docs/guide/migrations.md`) is the exhaustive reference; this page covers what a Loco app uses day to day.
 
 The module needs a database feature (`sqlite` or `postgres`). Only PostgreSQL and SQLite are supported; where SQLite cannot alter a table in place, the runner rebuilds it.
 
@@ -58,7 +58,7 @@ Columns are `NOT NULL` unless `.null()` is written — the opposite of Rails, ma
 
 ## The i64 auto primary key
 
-`t.id()` adds a `bigint` identity primary key, so the model's key is `Id<Self>` over an `i64`. Every foreign key `t.references(..)` adds is also `bigint`, so it matches. `t.uuid_id()` is the alternative: a `uuid` primary key (pair it with `.uuid()` on references that point at it). A table keyed by other columns names them with `t.primary_key(["book_id", "tag_id"])`.
+`t.id()` adds an auto-incrementing 64-bit primary key (`bigserial` on PostgreSQL, `integer .. AUTOINCREMENT` on SQLite), so the model's key is `Id<Self>` over an `i64`. Every foreign key `t.references(..)` adds is also `bigint` (`integer` on SQLite, where both hold 64 bits), so it matches. `t.uuid_id()` is the alternative: a `uuid` primary key (pair it with `.uuid()` on references that point at it). A table keyed by other columns names them with `t.primary_key(["book_id", "tag_id"])`.
 
 ## Column types
 
@@ -68,7 +68,8 @@ Columns are `NOT NULL` unless `.null()` is written — the opposite of Rails, ma
 |---|---|---|
 | `boolean` | `boolean` | `boolean` |
 | `small_integer`, `integer`, `bigint` | `smallint`, `integer`, `bigint` | same |
-| `float`, `double` | `double precision`; as an array element `real` (`Vec<f32>`), `double precision` (`Vec<f64>`) | `float`, `double` |
+| `real` | `real` | `real` |
+| `float`, `double` | `double precision`; as an array element `float` is `real` (`Vec<f32>`) | `float`, `double` |
 | `decimal(name, precision, scale)` | `numeric(p, s)` | `decimal(p, s)` |
 | `decimal_unbounded(name)` | `numeric` | `decimal` |
 | `string` (`.limit(n)` for `varchar(n)`) | `varchar` | `varchar`, `varchar(n)` when limited |
@@ -92,7 +93,7 @@ Shorthands: `t.timestamps()` (`created_at` and `updated_at`, `NOT NULL`), `t.sof
 
 ### Column modifiers
 
-On a `ColumnBuilder`: `null`, `default(value)`, `default_sql("now()")`, `limit(n)`, `precision(n)`, `unique`, `index`, `primary_key`, `collation(..)`, `check("price >= 0")`, `comment(..)` (PostgreSQL) and `generated("price * quantity")` for a stored generated column. A default is a `DefaultValue`: any value or string converts into one, and `DefaultValue::sql("now()")` is an expression.
+On a `ColumnBuilder`: `null`, `default(value)`, `default_sql("now()")`, `limit(n)`, `precision(n)` (of a time, timestamp or datetime), `unique`, `index`, `primary_key`, `collation(..)`, `check("price >= 0")`, `comment(..)` (PostgreSQL) and `generated("price * quantity")` for a stored generated column. A default is a `DefaultValue`: any value or string converts into one, and `DefaultValue::sql("now()")` is an expression.
 
 ```rust
 s.create_table("products", |t| {
@@ -112,7 +113,7 @@ All are methods on `s: &mut Schema`, called from `change` (or `up`/`down`).
 | Method | Does |
 |---|---|
 | `create_table(name, \|t\| ..)` | creates a table |
-| `create_join_table(a, b, \|t\| ..)` | creates `a_b` (names sorted) with two `bigint NOT NULL` key columns; no key, no foreign keys, only the indexes the closure adds |
+| `create_join_table(a, b, \|t\| ..)` | creates `a_b` (names sorted) with two `NOT NULL` key columns, of the type of a reference; no key, no foreign keys, only the indexes the closure adds |
 | `change_table(name, \|t\| ..)` | the same `TableBuilder`, plus `t.remove`, `t.rename`, `t.remove_index`, `t.change`, `t.change_default`, `t.change_null`, … |
 | `add_column(table, name, \|c\| ..)` | adds a column: `s.add_column("books", "pages", \|c\| { c.integer().default(0); })` |
 | `remove_column_with(table, name, \|c\| ..)` | removes a column; the definition makes it reversible |
@@ -120,7 +121,7 @@ All are methods on `s: &mut Schema`, called from `change` (or `up`/`down`).
 | `remove_columns_with(table, ["a", "b"], \|c\| ..)` | removes several columns of one definition, reversibly |
 | `remove_columns(table, ["a", "b"])` | removes several columns; irreversible |
 | `rename_column(table, from, to)` | renames a column, keeping its type and data |
-| `change_column(table, name, \|c\| ..)` | changes type and options; reversible only with `.from(\|c\| ..)` |
+| `change_column(table, name, \|c\| ..)` | changes type and options; reversible only with `.from(\|c\| ..)`. On SQLite, as in Rails, the column keeps only what you write: repeat `c.not_null()` and `c.default(..)` |
 | `change_column_null(table, name, nullable)` | `.backfill(v)` replaces `NULL`s first |
 | `change_column_default(table, name, from, to)` | always reversible; `change_column_default_to(table, name, v)` is not |
 | `add_reference(table, column, ref_table)` / `remove_reference(..)` | a foreign key column on an existing table |
@@ -138,7 +139,7 @@ All are methods on `s: &mut Schema`, called from `change` (or `up`/`down`).
 
 ## References
 
-`t.references("author_id", "authors")` adds the key column (`bigint`, or `uuid` with `.uuid()`) and an index, as Rails' `t.references` does, and returns a `ReferenceBuilder`: `.null()`, `.foreign_key(true)` to add the constraint to `authors(id)`, `.on_delete(OnDelete::Cascade)`, `.on_update(..)`, `.name(..)` for the constraint, and `.index(false)` to skip the index. `OnDelete` is `Restrict`, `Cascade`, `SetNull`, `NoAction` or `SetDefault`.
+`t.references("author_id", "authors")` adds the key column (`bigint`, or `uuid` with `.uuid()`) and an index, as Rails' `t.references` does, and returns a `ReferenceBuilder`: `.null()`, `.foreign_key(true)` to add the constraint to `authors(id)`, `.on_delete(OnDelete::Cascade)`, `.on_update(..)`, `.name(..)` for the constraint, `.primary_key("code")` to reference another column than `id`, `.index_with(|i| { i.name("by_author").unique(); })` for the options of the index, and `.index(false)` to skip it. `OnDelete` is `Restrict`, `Cascade`, `SetNull`, `NoAction` or `SetDefault`.
 
 As in Rails, `references` adds no foreign key constraint unless given `.foreign_key(true)`. The generators always write `.foreign_key(true)`, plus `.null()` for an optional (`references?`) reference:
 

@@ -2727,7 +2727,8 @@ impl Db {
     /// The connection itself (Rails `connection.raw_connection`): taking it hands the
     /// driver a way to write behind the ORM's back, so lazy transactions are switched off for
     /// every transaction this pool opens from now on (Rails `disable_lazy_transactions!`).
-    /// [`Db::enable_lazy_transactions`] switches them back on.
+    /// [`Db::enable_lazy_transactions`] switches them back on. A pool is not given back: to have
+    /// that happen by itself, as in Rails, ask one connection ([`Connection::raw_connection`]).
     #[must_use]
     pub fn raw_connection(&self) -> RawConnection<'_, Self> {
         self.inner.eager_transactions.store(true, Ordering::Relaxed);
@@ -3066,6 +3067,7 @@ impl Db {
                 id,
             ))),
             home: self.clone(),
+            eager_transactions: AtomicBool::new(false),
             disconnected: std::sync::atomic::AtomicBool::new(false),
             tx: StdMutex::new(ConnTx::default()),
             events: StdMutex::new(None),
@@ -4031,6 +4033,8 @@ pub struct HeldConn {
     home: Db,
     /// It came from the replica pool.
     replica: bool,
+    /// [`Connection::raw_connection`] was called: a transaction block sends its `BEGIN` at once.
+    eager_transactions: AtomicBool,
     /// Set by [`Connection::disconnect`], cleared by [`Connection::reconnect`].
     disconnected: std::sync::atomic::AtomicBool,
     /// The transaction a [`Connection::begin_transaction`] opened (Rails' transaction manager on the connection).
@@ -4261,6 +4265,19 @@ impl Connection {
         lock(&self.tx).open
     }
 
+    /// This connection as a handle for the caller's own statements (Rails
+    /// `connection.raw_connection`): the `BEGIN` of an open transaction goes out first, and until the
+    /// connection is given back a [`transaction`](Self::transaction) block on it sends its `BEGIN`
+    /// at once. Other connections of the pool stay lazy.
+    ///
+    /// # Errors
+    /// The connection is dead (`ConnectionLost`).
+    pub async fn raw_connection(&self) -> Result<RawConnection<'_, Self>> {
+        self.materialize_transactions().await?;
+        self.eager_transactions.store(true, Ordering::Relaxed);
+        Ok(RawConnection { on: self })
+    }
+
     /// Rails `connection.materialize_transactions`: send the `BEGIN` a lazy transaction has not sent yet.
     ///
     /// # Errors
@@ -4376,7 +4393,15 @@ impl Connection {
         let mut retried = false;
         loop {
             self.begin_transaction();
-            let out = f.clone()(self).await;
+            let begun = if self.eager_transactions.load(Ordering::Relaxed) {
+                self.materialize_transactions().await
+            } else {
+                Ok(())
+            };
+            let out = match begun {
+                Ok(()) => f.clone()(self).await,
+                Err(e) => Err(e),
+            };
             match out {
                 Err(Error::ConnectionLost { .. }) => {
                     let dirty = lock(&self.tx).dirty;

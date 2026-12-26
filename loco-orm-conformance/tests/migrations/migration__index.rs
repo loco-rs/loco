@@ -29,11 +29,6 @@ async fn setup() -> Mig {
 
 #[tokio::test]
 async fn migration__index__test_add_index() {
-    if known_gap(Dialect::Sqlite, "remove-index-by-name")
-        || known_gap(Dialect::Postgres, "remove-index-by-name")
-    {
-        return;
-    }
     let mut m = setup().await;
     m.apply(|s| {
         s.add_index("testings", "last_name");
@@ -89,8 +84,7 @@ async fn migration__index__test_add_index() {
         // `remove_index("testings", name: ..)` gives no column, and the string
         // "last_name_and_first_name" is a column whose index has the same name.
         s.add_index("testings", ["last_name", "first_name"]);
-        s.remove_index("testings", [] as [&str; 0])
-            .name("index_testings_on_last_name_and_first_name");
+        s.remove_index_named("testings", "index_testings_on_last_name_and_first_name");
         s.add_index("testings", ["last_name", "first_name"]);
         s.remove_index("testings", "last_name_and_first_name");
         s.add_index("testings", "key").unique();
@@ -120,8 +114,8 @@ fn refuted(m: &Mig, exists: bool) -> serde_json::Value {
     }
 }
 
-/// `assert_match(/too long \(N characters\); the limit is M characters/, e.message)`: loco-orm's
-/// message states both in bytes, which is what the databases limit.
+/// `assert_match(/too long \(N characters\); the limit is M characters/, e.message)`: the name
+/// is ASCII, so its characters are the bytes the databases limit.
 fn check_too_long<T>(key: &str, r: &loco_orm::Result<T>, length: usize, limit: usize) {
     let message = r
         .as_ref()
@@ -131,7 +125,7 @@ fn check_too_long<T>(key: &str, r: &loco_orm::Result<T>, length: usize, limit: u
     check_match(
         key,
         &message,
-        &format!(r"too long \({length} bytes\); the limit is {limit} bytes"),
+        &format!(r"too long \({length} characters\); the limit is {limit} characters"),
     );
 }
 
@@ -227,11 +221,6 @@ async fn migration__index__test_internal_index_with_name_matching_database_limit
 
 #[tokio::test]
 async fn migration__index__test_index_symbol_names() {
-    if known_gap(Dialect::Sqlite, "remove-index-by-name")
-        || known_gap(Dialect::Postgres, "remove-index-by-name")
-    {
-        return;
-    }
     let mut m = setup().await;
     m.apply(|s| {
         s.add_index("testings", "foo").name("symbol_index_name");
@@ -249,8 +238,7 @@ async fn migration__index__test_index_symbol_names() {
     check("L172", &exists);
     m.apply(|s| {
         // `remove_index table_name, name: :symbol_index_name`
-        s.remove_index("testings", [] as [&str; 0])
-            .name("symbol_index_name");
+        s.remove_index_named("testings", "symbol_index_name");
     })
     .await
     .unwrap_or_else(|e| panic!("remove_index: {e}"));
@@ -267,11 +255,6 @@ async fn migration__index__test_index_symbol_names() {
 
 #[tokio::test]
 async fn migration__index__test_remove_named_index() {
-    if known_gap(Dialect::Sqlite, "remove-index-by-columns")
-        || known_gap(Dialect::Postgres, "remove-index-by-columns")
-    {
-        return;
-    }
     let mut m = setup().await;
     m.apply(|s| {
         s.add_index("testings", "foo")
@@ -717,11 +700,6 @@ async fn migration__index__test_remove_index_which_does_not_exist_doesnt_raise_w
 #[tokio::test]
 async fn migration__index__test_remove_index_with_name_which_does_not_exist_doesnt_raise_with_option(
 ) {
-    if known_gap(Dialect::Sqlite, "remove-index-by-name")
-        || known_gap(Dialect::Postgres, "remove-index-by-name")
-    {
-        return;
-    }
     let mut m = setup().await;
     m.apply(|s| {
         s.add_index("testings", ["foo"]).name("foo");
@@ -734,9 +712,7 @@ async fn migration__index__test_remove_index_with_name_which_does_not_exist_does
     );
     m.apply(|s| {
         // `remove_index(table_name, nil, name: "foo", if_exists: true)`
-        s.remove_index("testings", [] as [&str; 0])
-            .name("foo")
-            .if_exists();
+        s.remove_index_named("testings", "foo").if_exists();
     })
     .await
     .unwrap_or_else(|e| panic!("remove_index if_exists: {e}"));

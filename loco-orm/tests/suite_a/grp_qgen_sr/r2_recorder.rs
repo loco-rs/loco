@@ -270,13 +270,13 @@ fn morph_sql() {
         [
             r#"ALTER TABLE "comments" ADD COLUMN "commentable_type" varchar NOT NULL"#,
             r#"ALTER TABLE "comments" ADD COLUMN "commentable_id" bigint NOT NULL"#,
-            r#"CREATE INDEX "index_comments_on_commentable_type_and_commentable_id" ON "comments" ("commentable_type", "commentable_id")"#,
+            r#"CREATE INDEX "index_comments_on_commentable" ON "comments" ("commentable_type", "commentable_id")"#,
         ]
     );
     assert_eq!(
         plan_down(morph, Dialect::Postgres),
         [
-            r#"DROP INDEX "index_comments_on_commentable_type_and_commentable_id""#,
+            r#"DROP INDEX "index_comments_on_commentable""#,
             r#"ALTER TABLE "comments" DROP COLUMN "commentable_id""#,
             r#"ALTER TABLE "comments" DROP COLUMN "commentable_type""#,
         ]

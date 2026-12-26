@@ -556,11 +556,22 @@ pub trait Owns: Relation {
 #[doc(hidden)]
 pub trait ThroughSource {}
 
-/// The source of a polymorphic `source_type` through: always writable.
+/// The source of a polymorphic `source_type` through, the reference `F` of the join model: always
+/// writable.
 #[derive(Clone, Copy, Debug)]
 #[doc(hidden)]
-pub struct MorphVia;
-impl ThroughSource for MorphVia {}
+pub struct MorphVia<F>(std::marker::PhantomData<fn() -> F>);
+impl<F> ThroughSource for MorphVia<F> {}
+
+/// The `#[polymorphic]` reference a model declares under a name, found as [`RelOf`] finds a relation.
+#[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "the `source` of a `through` relation with `source_type` is not a `#[polymorphic]` field of `{Self}`"
+)]
+pub trait MorphOf<const NAME: u64>: Model {
+    /// The reference.
+    type Field: crate::model::Morph<Model = Self>;
+}
 
 /// The relation a model declares under a name, found by the name's hash (a `through` names
 /// the type of its `source` relation with it). Emitted by `#[model]` for each relation.
@@ -772,6 +783,73 @@ impl KeyCascade {
         Self {
             hop: one_hop::<R>(),
             lock: super::lock_moved(crate::facts::facts::<R::Target>()),
+        }
+    }
+}
+
+/// The values `owner` has in the columns its children link to.
+pub(super) fn link_keys<R: Relation>(owner: &R::Source) -> Vec<Option<Bind>> {
+    one_hop::<R>()
+        .source_cols()
+        .into_iter()
+        .map(|column| crate::model::bind_of(owner, column))
+        .collect()
+}
+
+/// `value` in the integer width of `held`: a child's key column may be narrower than its owner's.
+/// One that does not fit is left as it is, and the row's `UPDATE` has refused it already.
+fn sized_as(held: &Bind, value: &Bind) -> Bind {
+    use crate::types::LogicalType as L;
+    let wide = match value {
+        Bind::I16(v) => i64::from(*v),
+        Bind::I32(v) => i64::from(*v),
+        Bind::I64(v) => *v,
+        _ => return value.clone(),
+    };
+    match held {
+        Bind::I16(_) | Bind::Null(L::SmallInt) => i16::try_from(wide).ok().map(Bind::I16),
+        Bind::I32(_) | Bind::Null(L::Integer) => i32::try_from(wide).ok().map(Bind::I32),
+        Bind::I64(_) | Bind::Null(L::BigInt) => Some(Bind::I64(wide)),
+        _ => None,
+    }
+    .unwrap_or_else(|| value.clone())
+}
+
+/// What [`cascade`] wrote to the rows of `children`, in memory: `new` in the link columns of each
+/// that holds `old`, and the next lock version.
+pub(super) fn carry_keys<'c, R>(
+    old: &[Option<Bind>],
+    new: &[Option<Bind>],
+    children: impl IntoIterator<Item = &'c mut R::Target>,
+) where
+    R: Relation,
+    R::Target: Writable + 'c,
+{
+    if old == new {
+        return;
+    }
+    let columns = one_hop::<R>().to_cols();
+    for child in children {
+        let linked = columns.iter().zip(old).all(|(column, old)| {
+            let held = crate::model::bind_of(child, column);
+            matches!((&held, old), (Some(held), Some(old))
+                if !matches!(old, Bind::Null(_)) && key_text(held) == key_text(old))
+        });
+        if !linked {
+            continue;
+        }
+        for (column, new) in columns.iter().zip(new) {
+            if let Some(new) = new
+                && let Some(held) = crate::model::bind_of(child, column)
+            {
+                child.__set_bind(column, &sized_as(&held, new));
+            }
+        }
+        if let Some(column) = <R::Target as Model>::LOCK_VERSION
+            && let Some(held) = crate::model::bind_of(child, column)
+            && let Some(next) = super::bumped_value(&held)
+        {
+            child.__set_bind(column, &next);
         }
     }
 }
@@ -1645,7 +1723,7 @@ where
 
     /// Empty the collection without running the children's callbacks (`collection.clear`,
     /// `delete_all`): `delete` and `delete_all` delete the rows, anything else clears the
-    /// key. Answers how many children there were.
+    /// key. Answers how many children it took out: the rows of that one statement.
     pub async fn clear<E>(&self, db: &E) -> Result<u64>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
@@ -1661,9 +1739,7 @@ where
         }
         let key = self.key();
         self.moves.lose();
-        let count = related_query::<R>(&key).__in_count(db).await?;
-        crate::write::run_dependent::<R, E>(how, self.owner, db).await?;
-        Ok(count.unsigned_abs())
+        crate::write::take_out_all::<R, E>(how, &key, false, db).await
     }
 
     /// Make the collection exactly `children` (`post.comments = [..]`): the current ones that
@@ -2981,6 +3057,23 @@ pub struct ThroughManyOf<'a, R: Relation> {
 
 strictly!(ThroughManyOf);
 
+impl<R: Relation> Clone for ThroughManyOf<'_, R> {
+    fn clone(&self) -> Self {
+        Self {
+            owner: self.owner,
+            strict: self.strict,
+            moves: self.moves.clone(),
+        }
+    }
+}
+
+/// Rails compares two association objects by identity: the same association of the same owner.
+impl<R: Relation> PartialEq for ThroughManyOf<'_, R> {
+    fn eq(&self, other: &Self) -> bool {
+        std::ptr::eq(self.owner, other.owner)
+    }
+}
+
 impl<'a, R: Relation> ThroughManyOf<'a, R> {
     #[doc(hidden)]
     pub fn __new(owner: &'a R::Source) -> Self {
@@ -2989,6 +3082,18 @@ impl<'a, R: Relation> ThroughManyOf<'a, R> {
             strict: false,
             moves: Moves::of::<R>(),
         }
+    }
+
+    /// Rails `proxy_association`: the association itself.
+    #[must_use]
+    pub fn proxy_association(&self) -> Self {
+        self.clone()
+    }
+
+    /// Rails `proxy_association.owner`: the record this collection belongs to.
+    #[must_use]
+    pub const fn owner(&self) -> &'a R::Source {
+        self.owner
     }
 }
 
@@ -4600,6 +4705,23 @@ pub struct HabtmOf<'a, R: Relation> {
 
 strictly!(HabtmOf);
 
+impl<R: Relation> Clone for HabtmOf<'_, R> {
+    fn clone(&self) -> Self {
+        Self {
+            owner: self.owner,
+            strict: self.strict,
+            moves: self.moves.clone(),
+        }
+    }
+}
+
+/// Rails compares two association objects by identity: the same association of the same owner.
+impl<R: Relation> PartialEq for HabtmOf<'_, R> {
+    fn eq(&self, other: &Self) -> bool {
+        std::ptr::eq(self.owner, other.owner)
+    }
+}
+
 impl<'a, R: Relation> HabtmOf<'a, R> {
     #[doc(hidden)]
     pub const fn __new(owner: &'a R::Source) -> Self {
@@ -4608,6 +4730,18 @@ impl<'a, R: Relation> HabtmOf<'a, R> {
             strict: false,
             moves: Moves(None),
         }
+    }
+
+    /// Rails `proxy_association`: the association itself.
+    #[must_use]
+    pub fn proxy_association(&self) -> Self {
+        self.clone()
+    }
+
+    /// Rails `proxy_association.owner`: the record this collection belongs to.
+    #[must_use]
+    pub const fn owner(&self) -> &'a R::Source {
+        self.owner
     }
 }
 

@@ -974,7 +974,7 @@ fn index_ref(table: &str, name: &str) -> String {
     }
 }
 
-fn drop_index(index: &IndexDef, dialect: Dialect) -> String {
+pub(crate) fn drop_index(index: &IndexDef, dialect: Dialect) -> String {
     let name = index_ref(&index.table, &index.name);
     let concurrently = if index.concurrently && dialect == Dialect::Postgres {
         "CONCURRENTLY "
@@ -1549,6 +1549,10 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         }
         DdlOp::ValidateForeignKey(fk) => validate_constraint(&fk.table, &fk.name, dialect),
         DdlOp::ValidateConstraint { table, name } => validate_constraint(table, name, dialect),
+        DdlOp::RemoveConstraint { table, name } => {
+            pg_only("remove_constraint without a rebuild", dialect)?;
+            vec![drop_constraint(table, name)]
+        }
         DdlOp::RenameConstraint { table, from, to } if pg => vec![format!(
             "ALTER TABLE {} RENAME CONSTRAINT {} TO {}",
             quote_table(table),
@@ -1825,6 +1829,7 @@ mod tests {
             if_exists: false,
             undo: false,
             any_column: false,
+            given: crate::ast::ddl::ForeignKeyGiven::default(),
         }
     }
 
@@ -2173,6 +2178,7 @@ mod golden {
             if_exists: false,
             undo: false,
             any_column: false,
+            given: crate::ast::ddl::ForeignKeyGiven::default(),
         }
     }
 
