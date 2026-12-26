@@ -104,3 +104,43 @@ async fn a_built_record_knows_its_owner() {
         db.close().await;
     }
 }
+
+#[model(table_name = "own_signs")]
+#[has_many(notes: SignNote, as = subject)]
+pub struct Sign {
+    pub id: Id<Sign>,
+    pub name: String,
+}
+
+#[model(table_name = "own_sign_notes")]
+pub struct SignNote {
+    pub id: Id<SignNote>,
+    #[polymorphic(Sign)]
+    pub subject: Subject,
+}
+
+#[tokio::test]
+async fn a_row_built_for_a_polymorphic_association_knows_its_owner() {
+    for options in targets("own_qb_owned_as").await {
+        let db = Db::connect_with(options).await.unwrap();
+        let key = match db.dialect() {
+            Dialect::Postgres => "bigserial PRIMARY KEY",
+            _ => "INTEGER PRIMARY KEY",
+        };
+        run(
+            &db,
+            &format!("CREATE TABLE own_signs (id {key}, name text NOT NULL)"),
+        )
+        .await;
+        let sign = Sign::new()
+            .set(Sign::name, "stop")
+            .create()
+            .on(&db)
+            .await
+            .unwrap();
+        let built = sign.assoc(Sign::notes).build(SignNote::new());
+        assert_eq!(built.owner::<Sign>(), Some(&sign));
+        assert!(built.owner::<Car>().is_none());
+        db.close().await;
+    }
+}
