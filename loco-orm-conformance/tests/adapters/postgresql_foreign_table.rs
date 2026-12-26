@@ -6,7 +6,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::reflect::Reflect;
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::{check_pair_equal, rails_skipped, unchecked};
+use loco_orm_conformance::oracle::{check_held, check_pair_equal, rails_skipped, unchecked};
 use loco_orm_conformance::prelude::*;
 
 /// `ForeignProfessor`: no key declared (Rails reports `primary_key` nil).
@@ -272,12 +272,7 @@ async fn adapters__postgresql__foreign_table__test_delete_record() {
     let before = ForeignProfessor::count().on(m.db()).await.unwrap();
     professor.destroy().on(m.db()).await.unwrap();
     let after = ForeignProfessor::count().on(m.db()).await.unwrap();
-    // `assert_difference("ForeignProfessor.count", -1)`: the difference (volatile in the trace).
-    // The first inner assertion: the count changed at all.
-    check("L106/0:assert", &(after != before));
-    check(
-        "L106/1:assert_equal",
-        &(i64::try_from(after).unwrap() - i64::try_from(before).unwrap()),
-    );
+    // `assert_difference("ForeignProfessor.count", -1)`: the counts are volatile in the trace.
+    check_held("L106", &["assert_difference"], after == before - 1);
     teardown(&m).await;
 }
