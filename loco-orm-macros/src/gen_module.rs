@@ -201,8 +201,8 @@ impl Generator<'_> {
                                 false
                             }
                             #[inline]
-                            fn __inverse_of(&self) -> Option<#p::RelationInfo> {
-                                None
+                            fn __inverse_of(&self) -> ::core::option::Option<#p::RelationInfo> {
+                                ::core::option::Option::None
                             }
                             #[inline]
                             fn __klass(&self) -> #p::Result<&'static str> {
@@ -422,9 +422,16 @@ impl Generator<'_> {
                     }
                 };
             }
+            let link_column = target.primary_key.as_ref().map(|column| {
+                quote! {
+                    const LINK_COLUMN: ::core::option::Option<&'static str> =
+                        ::core::option::Option::Some(#p::foreign_key_column(<#ty>::#column));
+                }
+            });
             quote! {
                 impl #p::MorphTo<#ty> for #ident {
                     const STORED: &'static str = <#ty as #target_trait>::STORED;
+                    #link_column
                     #[inline]
                     fn __link(__record: &#ty) -> #p::Bind {
                         #link
@@ -446,6 +453,7 @@ impl Generator<'_> {
             }
         });
         let shared_mask = morph.shared_mask();
+        let (text_key, by_column) = (morph.id_text, morph.by_column());
         let null_id = morph.logical(p, &morph.targets[0].ty);
         let eq_arms = morph
             .targets
@@ -1085,6 +1093,8 @@ impl Generator<'_> {
                 const ID_COLUMNS: &'static [&'static str] = &[#(#id_columns),*];
                 const SHARED: &'static [bool] = &[#(#shared_mask),*];
                 const NULL_ID: #p::LogicalType = #null_id;
+                const TEXT_KEY: bool = #text_key;
+                const BY_COLUMN: bool = #by_column;
                 type Key = #key_enum;
                 #[inline]
                 fn __parts(__key: #key_enum) -> (&'static str, #p::Bind) {

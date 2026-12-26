@@ -147,7 +147,7 @@ impl Generator<'_> {
                     quote! {
                         let mut __hops = #through_ty::hops();
                         #last
-                        __hops
+                        #p::chained_hops(__hops)
                     },
                     quote!(#through_ty::source_key(__source)),
                 )
@@ -538,6 +538,32 @@ impl Generator<'_> {
                             .as_ref()
                             .map_or_else(|| quote!(#model), |base| quote!(#base));
                         if let Some(field) = &relation.morph_as {
+                            let name = &relation.name;
+                            let text = format!(
+                                "`{name}`: `{field}` is a `#[polymorphic(.., id_text)]` reference: its text column cannot be compared with this model's key, so no relation can read it from this side",
+                            );
+                            let by_column = format!(
+                                "`{name}`: `{field}` holds a column of this model (`primary_key = ..` of the `#[polymorphic]` field): name the same column here, `as = {field}, primary_key = ..`",
+                            );
+                            let named = relation.primary_key.is_some();
+                            checks.push(quote! {
+                                const _: () = ::core::assert!(!#p::morph_key_is_text(<#target>::#field), #text);
+                                const _: () = ::core::assert!(#named || !#p::morph_is_by_column(<#target>::#field), #by_column);
+                            });
+                            if let Some(pk) = relation
+                                .primary_key
+                                .as_ref()
+                                .filter(|_| self.sti_base.is_none() && self.sti_within.is_empty())
+                                .and_then(|pk| self.fields.iter().find(|f| &f.ident == pk))
+                            {
+                                let column = &pk.column;
+                                checks.push(quote! {
+                                    const _: () = ::core::assert!(
+                                        #p::morph_links_by::<#model, _>(<#target>::#field, #column),
+                                        #by_column
+                                    );
+                                });
+                            }
                             for (stated, getter, what) in [
                                 (&relation.morph_type, quote!(morph_type_column), "kind"),
                                 (&relation.morph_key, quote!(morph_id_column), "key"),

@@ -108,8 +108,6 @@ impl TargetMeta {
     }
 }
 
-/// Order by the primary key when the query has no order of its own, so that
-/// `first`, `last` and `paginate` are deterministic.
 /// Keep the model's implicit order on a query that is about to stop being one: `Select::reverse_order`
 /// reverses it when the select has no order (Rails reverses `implicit_order_column`, then the key).
 fn stash_reverse_fallback(model: &crate::facts::Facts, ast: &mut SelectAst) {
@@ -118,8 +116,11 @@ fn stash_reverse_fallback(model: &crate::facts::Facts, ast: &mut SelectAst) {
     ast.reverse_fallback = Some((model.name, probe.order));
 }
 
+/// Order by the primary key when the query has no order of its own, so that
+/// `first`, `last` and `paginate` are deterministic. The rows of an ordered `disable_joins` link
+/// have one: that of the ids, made in memory.
 pub(crate) fn default_order(model: &crate::facts::Facts, ast: &mut SelectAst) {
-    if ast.order.is_empty() {
+    if ast.order.is_empty() && !ast.disabled.as_ref().is_some_and(|d| d.memory_order) {
         // `implicit_order_column` terms first, then the key's columns not already named.
         for name in model.implicit_order {
             ast.order.push(crate::ast::OrderAst {
@@ -166,6 +167,11 @@ pub(crate) fn reversed_window(
     n: u64,
     skip: u64,
 ) -> SelectAst {
+    // The order of these rows is made in memory, and so is its end.
+    if let Some(disabled) = ast.disabled.as_mut().filter(|d| d.memory_order) {
+        disabled.tail = Some((n, skip));
+        return ast;
+    }
     let terms = std::mem::take(&mut ast.order);
     if ast.limit.is_none() && ast.offset.is_none() {
         match compose::reverse_all(terms) {
@@ -515,6 +521,14 @@ pub(crate) async fn resolve_disabled<E: Executor>(ast: &mut SelectAst, db: &E) -
     disabled::resolve(ast, db, disabled::Window::Sql)
         .await
         .map(|_| ())
+}
+
+/// Read the links of a `disable_joins` relation a bulk write is made through.
+pub(crate) async fn resolve_written<E: Executor>(ast: &mut SelectAst, db: &E) -> Result<()> {
+    if ast.disabled.is_some() {
+        Box::pin(disabled::resolve(ast, db, disabled::Window::Write)).await?;
+    }
+    Ok(())
 }
 
 pub(crate) use model_columns as model_columns_of;
@@ -2746,6 +2760,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         let lead_len = lead.len();
+        disabled::resolve(&mut self.ast, db, disabled::Window::Ordered).await?;
         if self.ast.is_empty_set() {
             return Ok(Vec::new());
         }
@@ -3677,7 +3692,7 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         }
         ast.columns = crate::model::key_select_columns::<M>();
         ast.strict_violation = None;
-        ast.kind = crate::ast::StatementKind::Pluck;
+        ast.kind = crate::ast::StatementKind::Ids;
         let statement =
             crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
         let rows = db.__fetch(statement).await?;
@@ -4934,19 +4949,22 @@ impl<S, T: Send + 'static> Select<S, T> {
 
     /// The rows of the select, each record once when `records` (a `pluck` reads the joined rows).
     async fn read<E: Executor>(mut self, records_once: bool, db: &E) -> Result<Vec<T>> {
-        disabled::resolve(&mut self.ast, db, disabled::Window::Sql).await?;
+        // `group(:status).count` is a `Count`, `sum(:n)` a `Sum`; every other projection is a `pluck`.
+        let calculated = self.ast.columns.iter().find_map(Node::calculation);
+        let window = if calculated.is_some() {
+            disabled::Window::Value
+        } else {
+            disabled::Window::Sql
+        };
+        disabled::resolve(&mut self.ast, db, window).await?;
         // A statement that is one aggregate row (`COUNT(*)` over nothing is `0`) is still sent.
         if self.ast.answers_nothing() {
             return Ok(Vec::new());
         }
-        // `group(:status).count` is a `Count`; every other projection is a `pluck`.
-        self.ast.kind =
-            if !self.ast.group_by.is_empty() && self.ast.columns.iter().any(Node::is_aggregate) {
-                self.ast.strict_violation = None;
-                crate::ast::StatementKind::Count
-            } else {
-                crate::ast::StatementKind::Pluck
-            };
+        if calculated.is_some() && !self.ast.group_by.is_empty() {
+            self.ast.strict_violation = None;
+        }
+        self.ast.kind = calculated.unwrap_or(crate::ast::StatementKind::Pluck);
         let mut keyed = None;
         if let Some(parent) = self.ast.repeated()
             && self.ast.group_by.is_empty()
@@ -5070,7 +5088,7 @@ impl<S, T: Send + 'static> Select<S, T> {
 
 /// What `first_or_initialize` / `find_or_initialize_by` return: the row found, or an unsaved
 /// row to fill and save (Rails returns a record that is persisted or not).
-#[must_use = "an unsaved row does nothing until `.create(db)` is awaited"]
+#[must_use = "an unsaved row does nothing until `.create().on(&db)` is awaited"]
 pub enum OrNew<M: Model> {
     /// A row matched.
     Found(M),

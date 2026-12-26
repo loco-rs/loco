@@ -100,6 +100,32 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             fields[at].alias_of = Some(primary);
         }
     }
+    // The user names the key enum; a type the macro writes for this model may have that name.
+    let model_name = syn::ext::IdentExt::unraw(&item.ident).to_string();
+    for field in &fields {
+        let FieldKind::Morph(morph) = &field.kind else {
+            continue;
+        };
+        let taken = [
+            format!("New{model_name}"),
+            format!("Loaded{model_name}"),
+            format!("{model_name}Changes"),
+            format!("{model_name}Changeset"),
+            format!("{model_name}Context"),
+            format!("{model_name}Params"),
+            format!("{model_name}Scopes"),
+        ];
+        if taken.iter().any(|name| morph.key_enum == name) {
+            return Err(Error::new(
+                morph.key_enum.span(),
+                format!(
+                    "`#[model]` writes a type named `{0}` for `{model_name}`: \
+                     give the key enum another name, such as `{0}Key`",
+                    morph.key_enum
+                ),
+            ));
+        }
+    }
     // A key column of `id = (..)` that is also an ordinary field is read from the field.
     for at in 0..fields.len() {
         let FieldKind::Morph(morph) = &fields[at].kind else {
@@ -578,7 +604,7 @@ impl<'a> Generator<'a> {
             model,
             model_name: model_name.clone(),
             table,
-            module: Ident::new(&snake, model.span()),
+            module: crate::module_ident(model, model.span()),
             changes_trait: format_ident!("{}Changeset", model_name, span = model.span()),
             loaded: format_ident!("Loaded{}", model_name, span = model.span()),
             fields,

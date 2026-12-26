@@ -194,7 +194,7 @@ pool of one connection. On PostgreSQL a second session that meets a held row get
 `nowait`, steps over it with `skip_locked`, and two claimers using `skip_locked` never take the same row. SQLite has
 no row locks: it renders no lock clause (as Rails does), so the same reads answer the same rows, and the write
 transaction itself serialises writers. `#[lock_version]` behaves alike on both dialects: the loser of a race on one
-row gets `Error::Stale` from `update` and from `destroy`. `delete` does not look at the version.
+row gets `Error::Stale` from `update` and from `destroy`. `delete` leaves the row and says nothing.
 
 ## 332. Nested, filtered and counted preloads across contexts
 
