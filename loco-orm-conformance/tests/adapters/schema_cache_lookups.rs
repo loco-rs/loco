@@ -521,36 +521,32 @@ async fn connection_adapters__schema_cache__test_yaml_load_8_0_dump_without_cast
 }
 
 /// `Marshal.load(Marshal.dump(cache))`: a populated cache written out and read back answers `courses` with no statement
-/// sent. The dump is written against an empty database, so it holds what `add` put in the cache and nothing else.
+/// sent. `dump_to` fills a cache of its own from the database.
 #[tokio::test]
 async fn connection_adapters__schema_cache__test_marshal_dump_and_load() {
     let cx = Cx::new(&[]).await;
-    let mut cache = SchemaCache::new();
-    cache.add(cx.db(), "courses").await.unwrap();
-    let empty = Db::connect("sqlite::memory:").await.unwrap();
     let (_guard, path) = Temp::new("marshal", "schema_cache.dump");
-    cache.dump_to(&empty, &path).await.unwrap();
+    SchemaCache::new().dump_to(cx.db(), &path).await.unwrap();
     let mut loaded = SchemaCache::load(&path).unwrap();
     assert_answers_without_queries(cx.db(), &mut loaded, "L263", false).await;
 }
 
-/// `#encode_with sorts members`: a cache read from a dump that lists `z`, `y`, `x` writes them in order, with a version.
+/// `#encode_with sorts members`: a cache of the tables `z`, `y`, `x` writes them in order, with a version.
 #[tokio::test]
 async fn connection_adapters__schema_cache__test_encode_with_sorts_members() {
     let _cx = Cx::new(&[]).await;
     let (_guard, path) = Temp::new("encode_with", "schema_cache.json");
-    let values = r#"{"z": [], "y": [], "x": []}"#;
-    let coder = format!(
-        r#"{{"version": 1, "columns": {values}, "primary_keys": {values}, "data_sources": {}, "indexes": {values}}}"#,
-        r#"{"z": true, "y": true, "x": true}"#,
-    );
-    std::fs::write(&path, coder).unwrap();
-    // The database has no tables: the dump holds the three of the file.
-    let empty = Db::connect("sqlite::memory:").await.unwrap();
-    let mut cache = SchemaCache::load(&path).unwrap();
-    cache.dump_to(&empty, &path).await.unwrap();
+    let db = Db::connect("sqlite::memory:").await.unwrap();
+    for table in ["z", "y", "x"] {
+        raw::execute(&format!("CREATE TABLE {table} (id INTEGER PRIMARY KEY)"))
+            .run()
+            .on(&db)
+            .await
+            .unwrap();
+    }
+    SchemaCache::new().dump_to(&db, &path).await.unwrap();
     let dump: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    // The members of a section, their (typed, here empty) values as the test's nil; `None` when they are not sorted.
+    // The members of a section, their values as the test's nil; `None` when they are not sorted.
     let members = |section: &str| {
         let keys: Vec<&String> = dump[section].as_object().unwrap().keys().collect();
         keys.is_sorted().then(|| {
