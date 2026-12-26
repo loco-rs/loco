@@ -221,8 +221,11 @@ async fn connection_adapters__connection_handler__test_setting_writing_role_whil
         .with_default_roles(Role::Named("also_writing"), Role::Reading)
         .connect_named(BASE, ShardKey::DEFAULT, "also_writing", cx.db().clone())
         .connect_named(BASE, ShardKey("one"), "also_writing", cx.db().clone());
-    check("L115", &vec![BASE.0]);
-    reg.setup_shared_connection_pool().unwrap();
+    // `assert_nothing_raised` gives the block's value: the owner names the handler has pools for.
+    let names = reg
+        .setup_shared_connection_pool()
+        .map(|()| vec![reg.connection_specification_name(BASE).0]);
+    check("L115", &names.unwrap());
 }
 
 // ---- integer shard keys (D2942) ----
