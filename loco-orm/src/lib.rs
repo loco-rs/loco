@@ -406,7 +406,6 @@ pub mod __private {
         Fragment, IntoExpr, MorphAssign, Operand, Present, Text, Value,
     };
     pub use crate::filter::{debug_record, AttrFilter};
-    pub use crate::fixtures::FixtureRecord;
     pub use crate::inspect::Inspect;
     pub use crate::inspect::{own_debug, relation_pretty, relation_text, Entry as InspectEntry};
     pub use crate::integration::{CacheFormat, CacheStamp, ParamText};
@@ -439,8 +438,8 @@ pub mod __private {
     };
     pub use crate::model::{
         require_optional_morph, Blank, Callbacks, Column, ColumnInfo, CountedParent, Draft,
-        FoundRow, Instantiable, Keyed, Model, ModelTag, Morph, MorphTo, Op, OptionalMorph, Ordered,
-        ScopeNames, SoftDelete, Writable,
+        FixtureRecord, FoundRow, Instantiable, Keyed, Model, ModelTag, Morph, MorphTo, Op,
+        OptionalMorph, Ordered, ScopeNames, SoftDelete, Writable,
     };
     pub use crate::password::{
         assign_password, check_password, password, Algorithm, AssignedValues, ResetsPassword,
