@@ -497,15 +497,6 @@ async fn nested_attributes__test_if_association_is_not_loaded_and_association_re
 #[tokio::test]
 async fn nested_attributes__test_if_association_is_not_loaded_and_child_doesn_t_change_and_i_am_saving_a_grandchild_then_in_memory_record_should_be_used(
 ) {
-    if known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "nested-target-second-level",
-    ) || known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "nested-target-second-level",
-    ) {
-        return;
-    }
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (ship, part, trinket) = ship_with_hierarchy_of(None, &tx).await;

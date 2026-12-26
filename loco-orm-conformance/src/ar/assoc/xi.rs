@@ -652,10 +652,12 @@ pub struct XiMemberType {
 }
 crate::ser_model!(XiMemberType);
 
-/// `MemberDetail`: `belongs_to :member`, `has_one :member_type, through: :member`.
+/// `MemberDetail`: `belongs_to :member`, `has_one :member_type, through: :member` and
+/// `has_one :admittable, through: :member, source_type: "Member"`.
 #[model(table_name = "member_details")]
 #[belongs_to(member: XiMember)]
 #[has_one(member_type: XiMemberType, through = member, source = member_type)]
+#[has_one(admittable: XiMember, through = member, source = admittable, source_type = XiMember)]
 pub struct XiMemberDetail {
     pub id: Id<XiMemberDetail>,
     pub member_id: Option<Id<XiMember>>,

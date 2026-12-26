@@ -746,9 +746,6 @@ async fn associations__belongs_to_associations__test_new_record_with_foreign_key
 #[tokio::test]
 async fn associations__belongs_to_associations__test_polymorphic_assignment_foreign_type_field_updating(
 ) {
-    if gap("association-target-memory") {
-        return;
-    }
     use loco_orm_conformance::ar::assoc::ag::AgSponsor;
     use loco_orm_conformance::ar::assoc::ah::AhMember;
     let cx = Cx::new(FIXTURES).await;
