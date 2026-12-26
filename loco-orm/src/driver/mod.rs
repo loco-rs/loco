@@ -1080,6 +1080,17 @@ impl Conn {
         }
     }
 
+    /// [`discard`](Self::discard), with a SQLite connection closed by the time this returns.
+    pub(crate) async fn close_now(&mut self) {
+        self.discard();
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(conn, _) => conn.close_now().await,
+            #[cfg(feature = "postgres")]
+            Self::Postgres(..) => {}
+        }
+    }
+
     /// A SQLite connection opened again in its own slot (the pool may hold only this one).
     #[cfg(feature = "sqlite")]
     pub(crate) async fn reopen_sqlite(&mut self) -> Option<Result<()>> {
@@ -1121,6 +1132,9 @@ impl Conn {
         match self {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(conn, _) => {
+                if !conn.connected() {
+                    return None;
+                }
                 let key = sqlx::query_scalar("SELECT loco_orm_interrupt_token()");
                 key.fetch_one(&mut ***conn).await.ok()
             }

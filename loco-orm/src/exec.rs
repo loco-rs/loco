@@ -4050,6 +4050,7 @@ impl Connection {
     #[boxed]
     pub async fn verify(&self) -> Result<()> {
         let mut conn = self.conn.lock().await;
+        self.revive(&mut conn).await?;
         self.verify_locked(&mut conn).await?;
         drop(conn);
         if self.home.inner.schema_cache_lazy && !self.hooks.schema_file.loaded() {
@@ -4171,14 +4172,16 @@ impl Connection {
             .is_ok()
     }
 
-    /// Rails `connection.disconnect!`: close the connection now. It is not active afterwards and
-    /// stays so until [`reconnect`](Self::reconnect).
+    /// Rails `connection.disconnect!`: close the connection now. It is not active afterwards, until a
+    /// statement or [`reconnect`](Self::reconnect) opens another one. An open transaction and what the
+    /// session held (temporary tables, an in-memory SQLite database) go with it.
     #[boxed]
     pub async fn disconnect(&self) {
-        self.conn.lock().await.discard();
-        *lock(&self.tx) = ConnTx::default();
+        let mut conn = self.conn.lock().await;
         self.disconnected
             .store(true, std::sync::atomic::Ordering::Release);
+        *lock(&self.tx) = ConnTx::default();
+        conn.close_now().await;
     }
 
     /// Rails `connection.reset!` on PostgreSQL: `ROLLBACK` (an open transaction is abandoned), then
@@ -4225,6 +4228,7 @@ impl Connection {
     /// The connection is dead (`ConnectionLost`).
     pub async fn materialize_transactions(&self) -> Result<()> {
         let mut conn = self.conn.lock().await;
+        self.revive(&mut conn).await?;
         self.materialize(&mut conn).await
     }
 
@@ -4249,6 +4253,9 @@ impl Connection {
     #[boxed]
     pub async fn raw_transaction_open(&self) -> bool {
         let mut conn = self.conn.lock().await;
+        if self.disconnected.load(std::sync::atomic::Ordering::Acquire) {
+            return false;
+        }
         let open = match self.dialect {
             // `SAVEPOINT` is only allowed inside a transaction block; the server says which it is.
             Dialect::Postgres => {
@@ -4362,23 +4369,33 @@ impl Connection {
         }
     }
 
+    /// Open a disconnected SQLite connection again, in the slot it had: the pool may hold only this one. It stays
+    /// disconnected when that fails.
+    #[cfg(feature = "sqlite")]
+    async fn reopen_sqlite(&self, conn: &mut driver::Conn) -> Result<()> {
+        conn.reopen_sqlite().await.transpose()?;
+        self.disconnected
+            .store(false, std::sync::atomic::Ordering::Release);
+        Ok(())
+    }
+
     /// A statement after [`disconnect`](Self::disconnect) opens a new connection first (Rails reconnects
     /// to execute statements when disconnected).
     async fn revive(&self, conn: &mut driver::Conn) -> Result<()> {
-        if !self
-            .disconnected
-            .swap(false, std::sync::atomic::Ordering::AcqRel)
-        {
+        if !self.disconnected.load(std::sync::atomic::Ordering::Acquire) {
             return Ok(());
         }
+        #[cfg(feature = "sqlite")]
         if self.dialect == Dialect::Sqlite {
-            return Ok(());
+            return self.reopen_sqlite(conn).await;
         }
         let fresh = {
             let _wait = Waiting::enter(&self.home.inner.waiting);
             self.home.pool_of(self.replica).acquire().await?
         };
         *conn = fresh;
+        self.disconnected
+            .store(false, std::sync::atomic::Ordering::Release);
         Ok(())
     }
 
@@ -4443,11 +4460,7 @@ impl Connection {
         }
         #[cfg(feature = "sqlite")]
         if self.dialect == Dialect::Sqlite {
-            // Disconnected earlier: open it again in the same slot.
-            conn.reopen_sqlite().await.transpose()?;
-            self.disconnected
-                .store(false, std::sync::atomic::Ordering::Release);
-            return Ok(());
+            return self.reopen_sqlite(&mut conn).await;
         }
         conn.discard();
         let fresh = {
