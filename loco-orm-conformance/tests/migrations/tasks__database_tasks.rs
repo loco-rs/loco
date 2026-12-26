@@ -17,11 +17,6 @@ use loco_orm_conformance::oracle::{
 };
 use loco_orm_conformance::prelude::*;
 
-/// Something Rails has here and loco-orm lacks: the port stops, and the report records the gap.
-fn gap(slug: &str) -> bool {
-    known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
-}
-
 fn tmp(name: &str) -> std::path::PathBuf {
     std::env::temp_dir().join(format!("loco-orm-x1-{}-{name}", std::process::id()))
 }
@@ -353,9 +348,6 @@ async fn tasks__database_tasks__test_truncate_tables() {
         let mut m = Mig::new().await;
         if !(prefix.is_empty() && suffix.is_empty()) {
             use_class(class);
-            if gap("truncate-all-ledger-name") {
-                return;
-            }
         }
         // `Course` and `College` live in Rails' second database, and its name affixes aren't theirs.
         m.apply(|s| {
@@ -738,15 +730,12 @@ async fn tasks__database_tasks__test_with_multiple_databases() {
         .await
         .unwrap_or_else(|e| panic!("apply: {e}"));
     let tasks = tasks.protected_environments(&["default_env"]);
-    // The primary has no migrations, so the secondary refuses. Rails asks about an environment, and looks at
-    // each of its databases; loco-orm looks at the one it is given.
+    // The primary has no migrations, so the secondary refuses. Rails asks about an environment and looks at
+    // each of its databases, as `drop_current_checked` does; here each is asked by itself.
     tasks
         .check_protected_environments(primary.db(), "default_env")
         .await
         .unwrap_or_else(|e| panic!("check_protected_environments: {e}"));
-    if gap("protected-environments-every-database") {
-        return;
-    }
     check_err(
         "L219",
         &tasks

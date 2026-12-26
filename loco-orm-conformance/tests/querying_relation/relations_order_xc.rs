@@ -5,7 +5,7 @@ use loco_orm::raw;
 use loco_orm::sql::raw_expr;
 use loco_orm_conformance::ar::assoc::f1::Tag;
 use loco_orm_conformance::oracle::check_match;
-use loco_orm_conformance::oracle::{known_gap, Dialect};
+use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["tags", "taggings", "posts", "authors", "author_addresses"];
@@ -139,11 +139,6 @@ async fn relations__test_unscope_with_arel_sql() {
 /// `Post.includes(:comments).order("comments.id").select(:type)`: `size` and `load.size` are each one statement and 11.
 #[tokio::test]
 async fn relations__test_size_with_eager_loading_and_custom_select_and_order() {
-    if known_gap(Dialect::Sqlite, "eager-select-rows")
-        || known_gap(Dialect::Postgres, "eager-select-rows")
-    {
-        return;
-    }
     use loco_orm_conformance::ar::assoc::Post;
     use loco_orm_conformance::sql::capture_counted;
     let cx = Cx::new(&["posts", "comments", "authors", "author_addresses"]).await;

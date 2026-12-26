@@ -2489,22 +2489,23 @@ impl Db {
             Dialect::Postgres => {
                 let (admin, name) = postgres_admin(url)?;
                 let admin = Self::connect(&admin).await?;
-                let outcome = admin
-                    .__execute(plain(format!(
-                        "DROP DATABASE {}{}",
+                let known = plain(format!(
+                    "SELECT 1 FROM pg_database WHERE datname = {}",
+                    crate::render::quote::text(&name)
+                ));
+                let outcome = async {
+                    let existed = !admin.__fetch(known).await?.is_empty();
+                    let drop = format!(
+                        "DROP DATABASE IF EXISTS {}{}",
                         crate::render::ddl::quote(&name),
                         if force { " WITH (FORCE)" } else { "" }
-                    )))
-                    .await
-                    .map(|_| true);
-                admin.close().await;
-                match outcome {
-                    // 3D000: invalid_catalog_name, there was no such database.
-                    Err(Error::Database(error)) if error.code.as_deref() == Some("3D000") => {
-                        Ok(false)
-                    }
-                    other => other,
+                    );
+                    admin.__execute(plain(drop)).await?;
+                    Ok(existed)
                 }
+                .await;
+                admin.close().await;
+                outcome
             }
         }
     }
@@ -2575,7 +2576,7 @@ impl Db {
             .await
             .map_err(|e| connect_error(e, &config.url))?;
         if let Some((env, role, shard)) = &options.pool_identity {
-            crate::connection_pool::PoolHandle::new(pool.share(), false)
+            crate::connection_pool::PoolHandle::new(pool.share(), None, false)
                 .set_identity(env, role, shard);
         }
         if options.preconnect {
@@ -3456,7 +3457,11 @@ impl Db {
     /// The pool as Rails' `ConnectionPool` shows it: its slots, `stat` and maintenance.
     #[must_use]
     pub fn connection_pool(&self) -> crate::connection_pool::PoolHandle {
-        crate::connection_pool::PoolHandle::new(self.inner.pool.share(), self.pin.is_some())
+        crate::connection_pool::PoolHandle::new(
+            self.inner.pool.share(),
+            Some(self.pool_id(Role::Writing)),
+            self.pin.is_some(),
+        )
     }
 
     /// The pool's cached columns of `table`, if read (the schema cache).
@@ -3877,7 +3882,11 @@ impl Executor for Replica {
                 .tag(&mut statement, self.db.query_context.as_deref());
             let traced = inner.hooks.start(&statement, inner.dialect);
             let pool = inner.replica.as_ref().unwrap_or(&inner.pool);
-            instrument::fetched(traced, pool.fetch(statement).await)
+            let result = pool.fetch(statement).await;
+            instrument::fetched(
+                traced,
+                result.map_err(|e| e.in_pool(self.db.pool_id(Role::Reading))),
+            )
         }
     }
     fn __stream(&self, mut statement: Statement) -> impl Future<Output = Result<RowCursor>> + Send {
@@ -4015,6 +4024,17 @@ impl std::ops::Deref for Connection {
     type Target = HeldConn;
     fn deref(&self) -> &HeldConn {
         &self.0
+    }
+}
+
+impl HeldConn {
+    /// The pool this connection came from ([`Db::pool_id`]).
+    fn pool_id(&self) -> u64 {
+        self.home.pool_id(if self.replica {
+            Role::Reading
+        } else {
+            Role::Writing
+        })
     }
 }
 
@@ -4621,7 +4641,8 @@ impl Executor for Connection {
             self.hooks.tag(&mut statement, self.context.as_deref());
             let traced = self.hooks.start(&statement, self.dialect);
             let flight = InFlight::new(self);
-            let out = instrument::fetched(traced, conn.fetch(statement).await);
+            let result = conn.fetch(statement).await;
+            let out = instrument::fetched(traced, result.map_err(|e| e.in_pool(self.pool_id())));
             drop(conn);
             flight.finish(&out);
             out
@@ -4641,7 +4662,8 @@ impl Executor for Connection {
             self.hooks.tag(&mut statement, self.context.as_deref());
             let traced = self.hooks.start(&statement, self.dialect);
             let flight = InFlight::new(self);
-            let out = instrument::executed(traced, conn.execute(statement).await);
+            let result = conn.execute(statement).await;
+            let out = instrument::executed(traced, result.map_err(|e| e.in_pool(self.pool_id())));
             drop(conn);
             flight.finish(&out);
             out
@@ -4881,6 +4903,18 @@ impl Blocks {
             None => self.root_dirty = true,
         }
     }
+}
+
+/// When a block sends its `SAVEPOINT`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Opens {
+    /// At once.
+    Now,
+    /// Before the first statement inside it.
+    Lazily,
+    /// As `Lazily` in a lazy transaction, else at once. A block opened before its parent sent anything sends none, and
+    /// restarts the parent instead.
+    OrRestarts,
 }
 
 /// What undoing a block takes: nothing, a `ROLLBACK TO` its savepoint, or a restart of
@@ -5281,7 +5315,8 @@ impl TxCore {
             .hooks
             .start(&statement, self.dialect)
             .map(|p| p.in_transaction(self.events.current()));
-        instrument::executed(traced, tx.execute(statement).await)
+        let result = tx.execute(statement).await;
+        instrument::executed(traced, result.map_err(|e| self.named(e)))
     }
 
     async fn fetch(&self, mut statement: Statement) -> Result<Vec<Row>> {
@@ -5311,7 +5346,12 @@ impl TxCore {
             self.cache_expired.store(true, Ordering::Relaxed);
             self.pool.inner.hooks.clear_prepared();
         }
-        instrument::fetched(traced, result)
+        instrument::fetched(traced, result.map_err(|e| self.named(e)))
+    }
+
+    /// `error` with the pool this transaction runs on.
+    fn named(&self, error: Error) -> Error {
+        error.in_pool(self.open.hooks.pool())
     }
 
     async fn execute(&self, statement: Statement) -> Result<u64> {
@@ -5343,7 +5383,15 @@ impl TxCore {
 
     async fn begin_savepoint(self: &Arc<Self>, depth: u32) -> Result<Savepoint<'static>> {
         let n = self.counter.fetch_add(1, Ordering::Relaxed) + 1;
-        self.open_block(format!("loco_sp_{n}"), true, depth, true)
+        self.open_block(format!("loco_sp_{n}"), Opens::Now, depth, true)
+            .await
+    }
+
+    /// The savepoint of one write (Rails `save`): it is sent before the first statement of the write, so a write that
+    /// sends nothing sends no savepoint either.
+    async fn write_block(self: &Arc<Self>, depth: u32) -> Result<Savepoint<'static>> {
+        let n = self.counter.fetch_add(1, Ordering::Relaxed) + 1;
+        self.open_block(format!("loco_sp_{n}"), Opens::Lazily, depth, true)
             .await
     }
 
@@ -5366,7 +5414,8 @@ impl TxCore {
                  with a digit or `loco_sp_`)"
             )));
         }
-        self.open_block(name.to_owned(), true, depth, true).await
+        self.open_block(name.to_owned(), Opens::Now, depth, true)
+            .await
     }
 
     /// Send what has not gone out: the `BEGIN` and its `SET LOCAL`s, then the `SAVEPOINT` of
@@ -5422,7 +5471,7 @@ impl TxCore {
     async fn open_block(
         self: &Arc<Self>,
         name: String,
-        explicit: bool,
+        opens: Opens,
         depth: u32,
         joinable: bool,
     ) -> Result<Savepoint<'static>> {
@@ -5431,7 +5480,7 @@ impl TxCore {
             let parent_dirty = blocks.stack.last().map_or(blocks.root_dirty, |b| b.dirty);
             blocks.stack.push(Block {
                 name: name.clone(),
-                restart: !explicit
+                restart: opens == Opens::OrRestarts
                     && !parent_dirty
                     && self.open.under.is_none()
                     && !self.fixture.load(Ordering::Relaxed),
@@ -5458,7 +5507,11 @@ impl TxCore {
         };
         // A harness's fixture transaction is eager itself; the blocks it nests stay lazy (Rails
         // `begin_transaction(_lazy: false)` is the outer one only).
-        let sends = explicit || (!self.plan.lazy && !self.fixture.load(Ordering::Relaxed));
+        let sends = match opens {
+            Opens::Now => true,
+            Opens::Lazily => false,
+            Opens::OrRestarts => !self.plan.lazy && !self.fixture.load(Ordering::Relaxed),
+        };
         let restart = lock(&self.blocks).stack.last().is_some_and(|b| b.restart);
         if sends && !restart {
             // On failure the guard is dropped and takes its block off the stack.
@@ -5561,7 +5614,7 @@ impl TxCore {
     {
         let n = self.counter.fetch_add(1, Ordering::Relaxed) + 1;
         let savepoint = self
-            .open_block(format!("loco_sp_{n}"), false, depth, joinable)
+            .open_block(format!("loco_sp_{n}"), Opens::OrRestarts, depth, joinable)
             .await?;
         let out = Box::pin(scoped(&savepoint, f(&savepoint))).await;
         end_savepoint(savepoint, out.is_ok()).await?;
@@ -6096,7 +6149,7 @@ macro_rules! core_executor {
             self.isolation()
         }
         fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
-            async { self.begin_savepoint().await.map(Some) }
+            async { self.core.write_block(self.depth() + 1).await.map(Some) }
         }
         fn __in_transaction(&self) -> bool {
             true
@@ -6235,6 +6288,11 @@ impl Savepoint<'_> {
         } else {
             self.name.clone()
         }
+    }
+
+    /// How many savepoints deep it is.
+    const fn depth(&self) -> u32 {
+        self.depth
     }
 
     /// Open a nested savepoint and return its guard.

@@ -2463,13 +2463,14 @@ where
         }
         Dependent::Restrict => {
             if query.__in_exists(db).await? {
-                return Err(Error::ForeignKeyViolation(crate::error::Violation {
-                    constraint: None,
-                    table: Some(<R::Target as Model>::TABLE.to_owned()),
-                    column: None,
-                    // Rails `DeleteRestrictionError`: "Cannot delete record because of dependent <name>".
-                    message: format!("Cannot delete record because of dependent {}", R::NAME),
-                }));
+                return Err(Error::ForeignKeyViolation(Box::new(
+                    crate::error::Violation {
+                        table: Some(<R::Target as Model>::TABLE.to_owned()),
+                        // Rails `DeleteRestrictionError`: "Cannot delete record because of dependent <name>".
+                        message: format!("Cannot delete record because of dependent {}", R::NAME),
+                        ..crate::error::Violation::default()
+                    },
+                )));
             }
             Ok(())
         }

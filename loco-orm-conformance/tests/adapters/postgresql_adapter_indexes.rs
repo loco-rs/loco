@@ -315,9 +315,6 @@ async fn adapters__postgresql__postgresql_adapter__test_invalid_index() {
         return;
     }
     // L478: `error.connection_pool`, which loco-orm keeps for `Error::Database` only.
-    if known_gap(OracleDialect::Postgres, "error-connection-pool") {
-        return;
-    }
     let mut m = Mig::new().await;
     run(m.db(), &format!("CREATE TABLE ex({DEFAULT_DEFINITION})")).await;
     run(m.db(), "INSERT INTO ex (number) VALUES (1), (1)").await;

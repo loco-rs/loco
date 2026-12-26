@@ -105,3 +105,41 @@ async fn a_repeated_id_is_a_second_link() {
         }
     }
 }
+
+/// `eager_load(x)` merged with itself, as Rails keeps a relation once: its columns are selected once, and each of the
+/// two reads the same record.
+#[tokio::test]
+async fn a_relation_loaded_twice_selects_its_columns_once() {
+    for options in targets("own_qrep_eager").await {
+        let db = &Db::connect_with(options).await.unwrap();
+        for sql in [
+            "CREATE TABLE racks (id bigint PRIMARY KEY)",
+            "CREATE TABLE tools (id bigint PRIMARY KEY, rack_id bigint)",
+            "CREATE TABLE slots (id bigint PRIMARY KEY, rack_id bigint, tool_id bigint)",
+            "INSERT INTO racks VALUES (71), (72)",
+            "INSERT INTO tools VALUES (81, 71), (82, 72)",
+            "INSERT INTO slots VALUES (1, 71, 82), (2, 72, 81)",
+        ] {
+            run(db, sql).await;
+        }
+        let one = || Slot::query().eager_load(Slot::rack).eager_load(Slot::tool);
+        let (sql, twice) = (one().to_sql(db.dialect()).unwrap(), one().merge(one()));
+        assert_eq!(twice.to_sql(db.dialect()).unwrap(), sql);
+        let shown = |rows: String| {
+            let of = |id: &str| rows.matches(id).count();
+            ["71", "72", "81", "82"].map(of)
+        };
+        let single = one().order(Slot::id.asc()).all().on(db).await.unwrap();
+        let double = twice.order(Slot::id.asc()).all().on(db).await.unwrap();
+        for (one, two) in single.iter().zip(&double) {
+            assert_eq!((one.id, one.tool_id), (two.id, two.tool_id));
+            let (one, two) = (shown(format!("{one:?}")), shown(format!("{two:?}")));
+            // The slot itself is there once, what it loads twice.
+            for (one, two) in one.iter().zip(two) {
+                assert_eq!(*one > 0, two > *one, "{one} {two}");
+            }
+        }
+        assert_eq!((single.len(), double.len()), (2, 2));
+        db.close().await;
+    }
+}

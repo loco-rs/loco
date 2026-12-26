@@ -241,3 +241,120 @@ fn adapter_aliases_map_a_scheme_to_a_builtin_adapter() {
     assert!(DatabaseUrl::parse_with("other://h/d", &adapters).is_err());
     assert!(DatabaseUrl::parse("postgres-extended://h/d").is_err());
 }
+
+/// The adapter of the URL replaces the entry's, by name and by dialect.
+#[test]
+fn the_adapter_of_a_url_wins_whole() {
+    let sqlite = DatabaseUrl {
+        adapter: Some("sqlite3".into()),
+        dialect: Some(loco_orm::Dialect::Sqlite),
+        ..DatabaseUrl::default()
+    };
+    let over = |url: &str| {
+        let adapters = loco_orm::database_url::Adapters::new();
+        let url = DatabaseUrl::parse_any(url, &adapters).unwrap();
+        let laid = url.over(sqlite.clone());
+        (laid.adapter, laid.dialect)
+    };
+    assert_eq!(over("other://h/x"), (Some("other".to_owned()), None));
+    assert_eq!(
+        over("postgres://h/x"),
+        (
+            Some("postgresql".to_owned()),
+            Some(loco_orm::Dialect::Postgres)
+        )
+    );
+    let known = DatabaseUrl::parse("postgres://h/x")
+        .unwrap()
+        .over(sqlite.clone());
+    assert_eq!(
+        (known.adapter, known.dialect),
+        (None, Some(loco_orm::Dialect::Postgres))
+    );
+}
+
+/// Rails lays `<NAME>_DATABASE_URL` over each configuration of the current environment and `DATABASE_URL` over the
+/// primary one: the settings beside the URL stay.
+#[test]
+fn each_named_configuration_has_its_own_url() {
+    let entry = |text: &str| {
+        let mut entry = DatabaseUrl::parse(text).unwrap();
+        entry.params.push(("max_connections".into(), "7".into()));
+        entry
+    };
+    let configs = || {
+        DatabaseConfigs::new()
+            .named("production", "primary", entry("postgres://h/one"))
+            .named("production", "animals", entry("postgres://h/two"))
+            .named_url("production", "fixed", "postgres://h/three")
+            .unwrap()
+            .named("test", "primary", entry("postgres://h/four"))
+    };
+    let shown = |configs: &DatabaseConfigs| -> Vec<String> {
+        let all = configs.configurations();
+        all.iter()
+            .map(|c| {
+                format!(
+                    "{}.{} {} {}",
+                    c.env_name,
+                    c.name,
+                    c.database().unwrap_or("-"),
+                    c.url.param("max_connections").unwrap_or("-")
+                )
+            })
+            .collect()
+    };
+    let urls = |set: &'static [(&'static str, &'static str)]| {
+        move |name: &str| {
+            let found = set.iter().find(|(key, _)| *key == name);
+            found.map(|(_, url)| (*url).to_owned())
+        }
+    };
+    let shared = urls(&[("DATABASE_URL", "postgres://h/env")]);
+    assert_eq!(
+        shown(&configs().with_urls("production", shared).unwrap()),
+        [
+            "production.primary env 7",
+            "production.animals two 7",
+            "production.fixed three -",
+            "test.primary four 7"
+        ]
+    );
+    let own = urls(&[
+        ("DATABASE_URL", "postgres://h/env"),
+        ("PRIMARY_DATABASE_URL", "postgres://h/first"),
+        ("ANIMALS_DATABASE_URL", "postgres://h/zoo"),
+        ("FIXED_DATABASE_URL", "postgres://h/unread"),
+    ]);
+    assert_eq!(
+        shown(&configs().with_urls("production", own).unwrap()),
+        [
+            "production.primary first 7",
+            "production.animals zoo 7",
+            "production.fixed three -",
+            "test.primary four 7"
+        ]
+    );
+    // An environment with no entry has its primary from the URL; an empty variable is unset.
+    let staging = configs().with_urls("staging", shared).unwrap();
+    assert_eq!(
+        staging
+            .find_db_config("primary", "staging")
+            .unwrap()
+            .database(),
+        Some("env")
+    );
+    let empty = urls(&[("DATABASE_URL", "")]);
+    assert_eq!(
+        shown(&configs().with_urls("production", empty).unwrap())[0],
+        "production.primary one 7"
+    );
+    // `resolve` answers the primary of an environment of named configurations.
+    let primary = configs()
+        .resolve("production", Some("postgres://h/env"))
+        .unwrap();
+    assert_eq!(
+        (primary.database_name(), primary.param("max_connections")),
+        (Some("env"), Some("7"))
+    );
+}

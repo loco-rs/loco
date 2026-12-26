@@ -210,9 +210,6 @@ async fn associations__belongs_to_associations__test_belongs_to_with_touch_optio
         .unwrap();
     // `line_item.invoice = Invoice.create!` (unsaved) then `touch`: both parents are touched.
     let item = item.change().set(LineItem::invoice_id, other.id);
-    if gap("touch-reassigned-parent") {
-        return;
-    }
     let (touched, sql) = capture(item.touch_saved().on(&tx)).await;
     touched.unwrap();
     let old = Invoice::find(invoice.id).on(&tx).await.unwrap();
@@ -408,9 +405,6 @@ async fn associations__belongs_to_associations__test_polymorphic_association_cla
     .on(&tx)
     .await
     .unwrap();
-    if gap("polymorphic-empty-type") {
-        return;
-    }
     let loaded = load(sponsor.id).await.unwrap().unwrap();
     check("L573", &loaded.sponsorable().map(|_| 1));
     check("L575", &loaded.sponsorable().map(|_| 1));

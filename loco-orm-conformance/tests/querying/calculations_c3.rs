@@ -139,17 +139,10 @@ const DISTINCT_COUNT: &str = r"\ASELECT COUNT\(DISTINCT\b";
 
 #[tokio::test]
 async fn calculations__test_apply_distinct_in_count() {
-    // A grouped `count` does not read `distinct`: it counts the rows of the group.
-    if known_gap(OracleDialect::Sqlite, "grouped-distinct-count")
-        || known_gap(OracleDialect::Postgres, "grouped-distinct-count")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let ((), sql) = capture(async {
         Account::query().distinct().count().on(&tx).await.unwrap();
-        // The grouped `count` over `distinct` counts the distinct keys of each group.
         Account::query()
             .distinct()
             .group(Account::firm_id)
@@ -161,7 +154,9 @@ async fn calculations__test_apply_distinct_in_count() {
     .await;
     // One `queries.each` assertion per statement.
     for statement in &sql.statements {
-        check_match("L380", statement, DISTINCT_COUNT);
+        // The key of a group is read before its count here, and after it in Rails.
+        let counted = statement.replacen(r#""accounts"."firm_id", COUNT"#, "COUNT", 1);
+        check_match("L380", &counted, DISTINCT_COUNT);
     }
 }
 
@@ -242,12 +237,6 @@ async fn calculations__test_count_with_eager_loading_and_custom_order_and_distin
 
 #[tokio::test]
 async fn calculations__test_distinct_joins_count_with_group_by() {
-    // A grouped `count` does not read `distinct`: it counts the rows of the group.
-    if known_gap(OracleDialect::Sqlite, "grouped-distinct-count")
-        || known_gap(OracleDialect::Postgres, "grouped-distinct-count")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let per_post = || {

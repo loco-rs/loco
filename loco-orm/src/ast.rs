@@ -1403,8 +1403,8 @@ impl SelectAst {
         }
     }
 
-    /// The joins of an `eager_load` of `model` were added after the first `before`; `many` when
-    /// one of them can match several rows.
+    /// The joins of an `eager_load` of `model` were added after the first `before`: none when it reads one
+    /// that was there. `many` when one of them can match several rows.
     pub(crate) fn eager_joined(
         &mut self,
         model: &'static crate::facts::Facts,
@@ -1412,9 +1412,6 @@ impl SelectAst {
         many: bool,
     ) {
         let added = self.join_count() - before;
-        if added == 0 {
-            return;
-        }
         let single = self.eager_parent.map_or(0, |parent| parent.single);
         self.eager_parent = Some(EagerParent {
             model,

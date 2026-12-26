@@ -4,7 +4,7 @@ use loco_orm::exec::TxStep;
 use loco_orm::Db;
 use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::models::Topic;
-use loco_orm_conformance::oracle::{check_held, check_passes, known_gap, Dialect};
+use loco_orm_conformance::oracle::{check_held, check_passes, Dialect};
 use loco_orm_conformance::prelude::*;
 use std::future::Future as _;
 
@@ -244,9 +244,6 @@ async fn transactions__test_connection_removed_from_pool_when_begin_raises_after
 #[tokio::test]
 async fn transactions__test_connection_removed_from_pool_when_thread_killed_in_begin_after_successfully_beginning_a_transaction(
 ) {
-    if known_gap(Dialect::Sqlite, "cancelled-begin-keeps-connection") {
-        return;
-    }
     let cx = Cx::isolated_file(FIXTURES).await;
     // The connection is open before the transaction, so the first thing the block waits for is its `BEGIN`.
     fifth_title(cx.db()).await;

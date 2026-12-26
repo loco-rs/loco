@@ -504,11 +504,6 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_limit
 
 #[tokio::test]
 async fn validations__uniqueness_validation__test_validate_uniqueness_on_existing_relation() {
-    if known_gap(OracleDialect::Sqlite, "uniqueness-sti-type")
-        || known_gap(OracleDialect::Postgres, "uniqueness-sti-type")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `validates :event, uniqueness: true` is the rule of the `parent_id` key.
@@ -523,11 +518,6 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_on_existin
 
 #[tokio::test]
 async fn validations__uniqueness_validation__test_validate_uniqueness_on_empty_relation() {
-    if known_gap(OracleDialect::Sqlite, "uniqueness-sti-type")
-        || known_gap(OracleDialect::Postgres, "uniqueness-sti-type")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = UniqEventTopic::new().validate_with().on(&tx).await;
@@ -925,14 +915,14 @@ pub struct UniqueReply {
     pub parent_id: Option<Id<ReplyTopic>>,
 }
 
-/// `SillyUniqueReply < UniqueReply`: a struct names the rules of its parent again.
+/// `SillyUniqueReply < UniqueReply`: a struct names the rules of its parent again, `within` it.
 #[model(table_name = "topics", sti(column = type_, kinds = [ReplyKind::Silly], within = [PlainReply, UniqueReply]))]
 pub struct SillyUniqueReply {
     pub id: Id<SillyUniqueReply>,
     #[column(name = "type")]
     pub type_: ReplyKind,
     pub title: Option<String>,
-    #[validate(uniqueness(scope = parent_id))]
+    #[validate(uniqueness(scope = parent_id, within = UniqueReply))]
     pub content: Option<String>,
     pub parent_id: Option<Id<ReplyTopic>>,
 }
@@ -987,11 +977,6 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_scoped_to_
 
     // Rails looks for the content among the unique replies (`type IN ('UniqueReply', 'SillyUniqueReply')`, recorded at
     // L261), so the plain reply `r2` of another topic does not take it from that topic's first unique reply.
-    if known_gap(Dialect::Sqlite, "uniqueness-of-a-kind-sees-siblings")
-        || known_gap(Dialect::Postgres, "uniqueness-of-a-kind-sees-siblings")
-    {
-        return;
-    }
     let other = ReplyTopic::new()
         .set(ReplyTopic::title, "What, me worry?")
         .create()
@@ -1030,15 +1015,15 @@ pub enum WizardKind {
 }
 
 /// One class of the family: each names the rules of `Wizard` (`name`, an abstract class) and `IneptWizard` (`city`), which is
-/// how a model has them here. A rule reads the rows of the whole family, whichever class it is declared on.
+/// how a model has them here. The rule is the family's: it is written `within` the class that declares it.
 macro_rules! wizard {
     ($name:ident, [$($type_:tt)*], [$($sti:tt)*]) => {
         #[model(table_name = "inept_wizards", sti(column = type_ $($sti)*))]
         pub struct $name {
             pub id: Id<$name>,
-            #[validate(uniqueness)]
+            #[validate(uniqueness(within = IneptWizard))]
             pub name: String,
-            #[validate(uniqueness)]
+            #[validate(uniqueness(within = IneptWizard))]
             pub city: String,
             #[column(name = "type")]
             pub type_: $($type_)*,

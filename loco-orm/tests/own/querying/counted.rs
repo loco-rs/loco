@@ -194,6 +194,30 @@ async fn an_eager_count_is_one_statement() {
     }
 }
 
+/// The load reads a join that was there: the records are counted as Rails does, in either order of the two calls.
+#[tokio::test]
+async fn an_eager_load_of_a_joined_relation_counts_records() {
+    for db in stores("own_qc_joined").await {
+        let at = db.dialect();
+        let first = || Store::query().joins(Store::wares).eager_load(Store::wares);
+        let last = || Store::query().eager_load(Store::wares).joins(Store::wares);
+        let outer = || {
+            Store::query()
+                .left_joins(Store::wares)
+                .eager_load(Store::wares)
+        };
+        assert_eq!(first().count().on(&db).await.unwrap(), 3, "{at:?}");
+        assert_eq!(last().count().on(&db).await.unwrap(), 3, "{at:?}");
+        assert_eq!(outer().count().on(&db).await.unwrap(), 4, "{at:?}");
+        assert_eq!(first().all().on(&db).await.unwrap().len(), 3, "{at:?}");
+        assert_eq!(first().pluck(Store::id).on(&db).await.unwrap().len(), 6);
+        // A preload reads no join: the rows of the join are counted.
+        let preload = Store::query().joins(Store::wares).preload(Store::wares);
+        assert_eq!(preload.count().on(&db).await.unwrap(), 6, "{at:?}");
+        db.close().await;
+    }
+}
+
 /// A composite key is counted as a pair.
 #[tokio::test]
 async fn an_eager_load_over_a_composite_key_counts_records() {

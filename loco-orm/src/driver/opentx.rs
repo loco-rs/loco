@@ -28,6 +28,9 @@ macro_rules! open_tx {
         pub struct $name {
             conn: Option<$lease>,
             ended: bool,
+            /// The `BEGIN` is not answered: a caller dropped now leaves a connection the pool does not keep (Rails
+            /// removes it from the pool), rolled back or not.
+            beginning: bool,
             /// The client deadline and the pool's "a connection failed its deadline" flag: a
             /// rollback after a drop meets a dead path as the statements did, so it is bounded
             /// by the same deadline and closes the connection when it is missed.
@@ -39,18 +42,20 @@ macro_rules! open_tx {
         #[cfg(feature = $feature)]
         impl $name {
             /// Send `sql` (the `BEGIN`) on `conn`. If it fails the connection goes back to the
-            /// pool as it was.
+            /// pool as it was. `keep`: the connection is the database, so it stays whatever happens.
             pub(super) async fn begin(
                 conn: $lease,
                 sql: super::ControlText,
                 deadline: Option<super::Deadline>,
                 place: $place,
+                keep: bool,
             ) -> Result<Self, sqlx::Error> {
                 // Owned before the `BEGIN` goes out: a caller dropped while it is in flight
                 // still rolls back instead of handing the pool a connection that began.
                 let mut tx = Self {
                     conn: Some(conn),
                     ended: false,
+                    beginning: !keep,
                     deadline,
                     place,
                 };
@@ -61,6 +66,7 @@ macro_rules! open_tx {
                     tx.ended = true;
                     return Err(e);
                 }
+                tx.beginning = false;
                 Ok(tx)
             }
 
@@ -113,12 +119,17 @@ macro_rules! open_tx {
                         return;
                     }
                     let place = std::mem::take(&mut self.place);
-                    Self::undo(conn, self.deadline.take(), place).await;
+                    Self::undo(conn, self.deadline.take(), place, self.beginning).await;
                 }
             }
 
             /// `ROLLBACK` on `conn`, whatever it was doing; a connection that does not answer is closed.
-            async fn undo(mut conn: $lease, deadline: Option<super::Deadline>, _place: $place) {
+            async fn undo(
+                mut conn: $lease,
+                deadline: Option<super::Deadline>,
+                _place: $place,
+                leaves: bool,
+            ) {
                 // The database answering "no transaction is open" is fine (the
                 // `BEGIN` never went out); a lost or silent connection is not kept.
                 //
@@ -156,6 +167,8 @@ macro_rules! open_tx {
                     if let Some((_, lost)) = &deadline {
                         lost.store(true, std::sync::atomic::Ordering::Relaxed);
                     }
+                }
+                if leaves || !kept {
                     conn.discard();
                 }
             }
@@ -200,7 +213,7 @@ macro_rules! open_tx {
                         // A runtime that is shutting down drops the rollback before it begins.
                         conn.set_unfinished(true);
                         let place = std::mem::take(&mut self.place);
-                        runtime.spawn(Self::undo(conn, deadline, place));
+                        runtime.spawn(Self::undo(conn, deadline, place, self.beginning));
                     }
                     Err(_) => conn.discard(),
                 }

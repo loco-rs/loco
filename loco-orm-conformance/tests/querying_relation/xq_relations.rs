@@ -84,38 +84,19 @@ async fn relations__test_relation_with_private_kernel_method() {
 #[tokio::test]
 async fn relations__test_method_with_blank_value() {
     use loco_orm::sql::raw_expr;
-    if known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "blank-raw-text",
-    ) || known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "blank-raw-text",
-    ) {
-        return;
-    }
     let cx = Cx::new(&["accounts"]).await;
     let dialect = cx.db().dialect();
     let plain = Topic::query().to_sql(dialect).unwrap();
     let blank = || raw_expr::<i64>("");
-    // The tests run in the order of their names: `annotate` is the first of the twelve.
     let nothing_added = [
-        ("L2513#0", Topic::query().annotate("").to_sql(dialect)),
-        (
-            "L2513#2",
-            Topic::query().group_records(blank()).to_sql(dialect),
-        ),
-        ("L2513#4", Topic::query().joins_sql("").to_sql(dialect)),
-        (
-            "L2513#6",
-            Topic::query().optimizer_hints("").to_sql(dialect),
-        ),
-        ("L2513#7", Topic::query().order(blank()).to_sql(dialect)),
-        (
-            "L2513#10",
-            Topic::query().narrow_select(blank()).to_sql(dialect),
-        ),
+        Topic::query().annotate("").to_sql(dialect),
+        Topic::query().group_records(blank()).to_sql(dialect),
+        Topic::query().joins_sql("").to_sql(dialect),
+        Topic::query().optimizer_hints("").to_sql(dialect),
+        Topic::query().order(blank()).to_sql(dialect),
+        Topic::query().narrow_select(blank()).to_sql(dialect),
     ];
-    for (key, sql) in nothing_added {
-        check_held(key, &["assert_empty"], sql.unwrap() == plain);
-    }
+    // Rails has a test for each method, all with this one assertion.
+    let nothing_added = nothing_added.into_iter().all(|sql| sql.unwrap() == plain);
+    check_held("L2513", &["assert_empty"], nothing_added);
 }
