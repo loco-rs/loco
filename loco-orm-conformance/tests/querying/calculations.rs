@@ -312,6 +312,8 @@ async fn calculations__test_group_by_multiple_same_field() {
     check("L243", &max.map(grouped::map));
     let min = accounts().minimum(Account::credit_limit).on(&tx).await;
     check("L253", &min.map(grouped::map));
+    // Until then the checks above hold only a part of the row.
+    unreachable!("the gap is built: merge the grouped relation with itself (L233, L243, L253)");
 }
 
 #[tokio::test]

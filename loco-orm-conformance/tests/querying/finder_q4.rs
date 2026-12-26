@@ -1,7 +1,9 @@
 //! `finder_test.rb`: unit Q4 (D169) — `exists?`, `include?` and `member?` rows.
 
+use loco_orm::raw::condition;
 use loco_orm_conformance::ar::assoc::t3::{Reply, Topic as ReplyTopic};
 use loco_orm_conformance::models::{Comment, Company, Customer, Developer, Entrant, Topic};
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 
 const TOPICS: &[&str] = &["topics"];
@@ -77,10 +79,10 @@ async fn finder__test_exists_with_nil_arg() {
 
 #[tokio::test]
 async fn finder__test_exists_with_order() {
-    // `order(Arel.sql("invalid sql here"))` is dropped by `exists?`; a typed order is dropped too.
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
-    let (found, sql) = capture(Topic::query().order(Topic::id.desc()).exists().on(&tx)).await;
+    let invalid = condition("invalid sql here").expr::<String>();
+    let (found, sql) = capture(Topic::query().order(invalid).exists().on(&tx)).await;
     check("L369", &found);
     // The statement has no `ORDER BY`: `exists?` drops the order.
     check_sql("L369", &sql);
@@ -125,6 +127,13 @@ async fn finder__test_member_on_unloaded_relation_with_limit() {
     );
 }
 
+/// Why `assert_kind_of Array` is not asked.
+const ALWAYS_A_VEC: &str = "the call answers a `Vec` by its type";
+
+/// Why `assert_not_predicate relation, :loaded?` is not asked.
+const NEVER_LOADED: &str =
+    "`last_n` takes a copy of the query, and a `Query` holds no rows: only `load` answers a `Loaded`";
+
 fn title(t: &Topic) -> Option<String> {
     t.title.clone()
 }
@@ -135,17 +144,21 @@ fn ids_of(ids: &[i64]) -> Vec<Id<Topic>> {
 
 #[tokio::test]
 async fn finder__test_find_with_ids_returning_ordered() {
-    // `find([4, 2, 5])` and `find(4, 2, 5)`; the string-key forms (L94, L99) are not a typed form.
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
-    for base in [84, 89] {
-        let rows = Topic::query()
-            .find_many(ids_of(&[4, 2, 5]))
-            .on(&tx)
-            .await
-            .unwrap();
-        for (i, r) in rows.iter().enumerate() {
-            check(&format!("L{}", base + i), &title(r));
+    // `find(["4", "2", "5"])`: Rails casts each string to the key's type.
+    let texts = || ["4", "2", "5"].map(|key| key.parse::<Id<Topic>>().unwrap());
+    // `find([4, 2, 5])` and `find(4, 2, 5)` are one call, `find_many`.
+    let lists = [
+        (84, ids_of(&[4, 2, 5])),
+        (89, ids_of(&[4, 2, 5])),
+        (94, texts().to_vec()),
+        (99, texts().to_vec()),
+    ];
+    for (base, keys) in lists {
+        let rows = Topic::query().find_many(keys).on(&tx).await.unwrap();
+        for i in 0..3 {
+            check(&format!("L{}", base + i), &title(&rows[i]));
         }
     }
 }
@@ -160,8 +173,8 @@ async fn finder__test_find_with_ids_and_order_clause() {
         .on(&tx)
         .await
         .unwrap();
-    for (i, r) in by_author.iter().enumerate() {
-        check(&format!("L{}", 107 + i), &title(r));
+    for i in 0..3 {
+        check(&format!("L{}", 107 + i), &title(&by_author[i]));
     }
     let by_id = Topic::query()
         .order(Topic::id.asc())
@@ -169,8 +182,8 @@ async fn finder__test_find_with_ids_and_order_clause() {
         .on(&tx)
         .await
         .unwrap();
-    for (i, r) in by_id.iter().enumerate() {
-        check(&format!("L{}", 112 + i), &title(r));
+    for i in 0..3 {
+        check(&format!("L{}", 112 + i), &title(&by_id[i]));
     }
 }
 
@@ -247,8 +260,7 @@ async fn finder__test_find_by_array_of_one_id() {
         .on(&tx)
         .await
         .unwrap();
-    // `assert_kind_of(Array, ..)` is the `Vec` return type.
-    check("L634", &serde_json::json!({ "__class": "Array" }));
+    unchecked("L634", &["assert_kind_of"], ALWAYS_A_VEC);
     check("L635", &rows.len());
 }
 
@@ -277,6 +289,11 @@ async fn finder__test_find_an_empty_array() {
         .on(&tx)
         .await;
     check("L734", &result);
+    unchecked(
+        "L735",
+        &["refute_same"],
+        "`find_many` takes the keys by value and answers records: the two are never one object",
+    );
 }
 
 #[tokio::test]
@@ -375,11 +392,14 @@ async fn finder__test_find_with_order_and_offset_past_the_ids_returns_empty() {
 async fn finder__test_take_and_first_and_last_with_integer_should_use_sql_limit() {
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
-    let (_, take) = capture(Topic::query().limit(3).all().on(&tx)).await;
+    let (rows, take) = capture(Topic::query().take_n(3).on(&tx)).await;
+    rows.unwrap();
     check_sql("L1075", &take);
-    let (_, first) = capture(Topic::query().first_n(2).on(&tx)).await;
+    let (rows, first) = capture(Topic::query().first_n(2).on(&tx)).await;
+    rows.unwrap();
     check_sql("L1076", &first);
-    let (_, last) = capture(Topic::query().last_n(5).on(&tx)).await;
+    let (rows, last) = capture(Topic::query().last_n(5).on(&tx)).await;
+    rows.unwrap();
     check_sql("L1077", &last);
 }
 
@@ -387,15 +407,17 @@ async fn finder__test_take_and_first_and_last_with_integer_should_use_sql_limit(
 async fn finder__test_take_and_first_and_last_with_integer_should_return_an_array() {
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
-    let array = serde_json::json!({ "__class": "Array" });
-    let (take, sql) = capture(Topic::query().limit(5).all().on(&tx)).await;
-    check("L1349", &take.map(|_| array.clone()));
+    let (rows, sql) = capture(Topic::query().take_n(5).on(&tx)).await;
+    let _: Vec<Topic> = rows.unwrap();
+    unchecked("L1349", &["assert_kind_of"], ALWAYS_A_VEC);
     check_sql("L1349", &sql);
-    let (first, sql) = capture(Topic::query().first_n(5).on(&tx)).await;
-    check("L1350", &first.map(|_| array.clone()));
+    let (rows, sql) = capture(Topic::query().first_n(5).on(&tx)).await;
+    let _: Vec<Topic> = rows.unwrap();
+    unchecked("L1350", &["assert_kind_of"], ALWAYS_A_VEC);
     check_sql("L1350", &sql);
-    let (last, sql) = capture(Topic::query().last_n(5).on(&tx)).await;
-    check("L1351", &last.map(|_| array.clone()));
+    let (rows, sql) = capture(Topic::query().last_n(5).on(&tx)).await;
+    let _: Vec<Topic> = rows.unwrap();
+    unchecked("L1351", &["assert_kind_of"], ALWAYS_A_VEC);
     check_sql("L1351", &sql);
 }
 
@@ -403,15 +425,17 @@ async fn finder__test_take_and_first_and_last_with_integer_should_return_an_arra
 async fn finder__test_nth_to_last_with_order_uses_limit() {
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(Topic::query().nth_last(1).on(&tx)).await;
+    let (row, sql) = capture(Topic::query().second_to_last().on(&tx)).await;
+    row.unwrap();
     check_sql("L1045", &sql);
-    let (_, sql) = capture(
+    let (row, sql) = capture(
         Topic::query()
             .order(Topic::updated_at.asc())
-            .nth_last(1)
+            .second_to_last()
             .on(&tx),
     )
     .await;
+    row.unwrap();
     check_sql("L1049", &sql);
 }
 
@@ -419,18 +443,24 @@ async fn finder__test_nth_to_last_with_order_uses_limit() {
 async fn finder__test_last_with_integer_and_order_should_use_sql_limit() {
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(Topic::query().order(Topic::title.asc()).last_n(5).on(&tx)).await;
+    let relation = Topic::query().order(Topic::title.asc());
+    let (rows, sql) = capture(relation.last_n(5).on(&tx)).await;
+    rows.unwrap();
     check("L1086", &sql.statements.len());
     check_sql("L1086", &sql);
+    unchecked("L1087", &["refute_predicate"], NEVER_LOADED);
 }
 
 #[tokio::test]
 async fn finder__test_last_with_integer_and_reorder_should_use_sql_limit() {
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(Topic::query().reorder(Topic::title.asc()).last_n(5).on(&tx)).await;
+    let relation = Topic::query().reorder(Topic::title.asc());
+    let (rows, sql) = capture(relation.last_n(5).on(&tx)).await;
+    rows.unwrap();
     check("L1092", &sql.statements.len());
     check_sql("L1092", &sql);
+    unchecked("L1093", &["refute_predicate"], NEVER_LOADED);
 }
 
 fn sorted_ids<M>(mut ids: Vec<Id<M>>) -> Vec<Id<M>> {
@@ -442,13 +472,13 @@ fn sorted_ids<M>(mut ids: Vec<Id<M>>) -> Vec<Id<M>> {
 async fn finder__test_find_on_hash_conditions_with_range() {
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
-    let ids = Topic::filter(Topic::id.between(Id::new(1), Id::new(2)))
+    let ids = Topic::filter(Topic::id.in_range(Id::new(1)..=Id::new(2)))
         .ids()
         .on(&tx)
         .await
         .map(sorted_ids);
     check("L1430", &ids);
-    let missing = Topic::filter(Topic::id.between(Id::new(2), Id::new(3)))
+    let missing = Topic::filter(Topic::id.in_range(Id::new(2)..=Id::new(3)))
         .find(1)
         .on(&tx)
         .await;
@@ -459,20 +489,18 @@ async fn finder__test_find_on_hash_conditions_with_range() {
 async fn finder__test_find_on_hash_conditions_with_end_exclusive_range() {
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
-    let closed = Topic::filter(Topic::id.between(Id::new(1), Id::new(3)))
+    let closed = Topic::filter(Topic::id.in_range(Id::new(1)..=Id::new(3)))
         .ids()
         .on(&tx)
         .await
         .map(sorted_ids);
     check("L1435", &closed);
-    let half = Topic::filter(Topic::id.ge(Id::new(1)))
-        .filter(Topic::id.lt(Id::new(3)))
+    let half = Topic::filter(Topic::id.in_range(Id::new(1)..Id::new(3)))
         .ids()
         .on(&tx)
         .await;
     check("L1436", &half.map(sorted_ids));
-    let missing = Topic::filter(Topic::id.ge(Id::new(2)))
-        .filter(Topic::id.lt(Id::new(3)))
+    let missing = Topic::filter(Topic::id.in_range(Id::new(2)..Id::new(3)))
         .find(3)
         .on(&tx)
         .await;
@@ -483,14 +511,14 @@ async fn finder__test_find_on_hash_conditions_with_end_exclusive_range() {
 async fn finder__test_find_on_hash_conditions_with_multiple_ranges() {
     let cx = Cx::new(&["comments"]).await;
     let tx = cx.tx().await;
-    let a = Comment::filter(Comment::id.between(Id::new(1), Id::new(3)))
-        .filter(Comment::post_id.between(1, 2))
+    let a = Comment::filter(Comment::id.in_range(Id::new(1)..=Id::new(3)))
+        .filter(Comment::post_id.in_range(1..=2))
         .ids()
         .on(&tx)
         .await;
     check("L1441", &a.map(sorted_ids));
-    let b = Comment::filter(Comment::id.between(Id::new(1), Id::new(1)))
-        .filter(Comment::post_id.between(1, 10))
+    let b = Comment::filter(Comment::id.in_range(Id::new(1)..=Id::new(1)))
+        .filter(Comment::post_id.in_range(1..=10))
         .ids()
         .on(&tx)
         .await;
@@ -503,9 +531,9 @@ async fn finder__test_find_on_hash_conditions_with_array_of_integers_and_ranges(
     let cx = Cx::new(&["comments"]).await;
     let tx = cx.tx().await;
     let ids = Comment::filter(Cond::any_of([
-        Comment::id.between(Id::new(1), Id::new(2)),
+        Comment::id.in_range(Id::new(1)..=Id::new(2)),
         Comment::id.in_list([3, 5, 9].map(Id::new)),
-        Comment::id.between(Id::new(6), Id::new(8)),
+        Comment::id.in_range(Id::new(6)..=Id::new(8)),
     ]))
     .ids()
     .on(&tx)
@@ -518,8 +546,8 @@ async fn finder__test_find_on_hash_conditions_with_array_of_ranges() {
     let cx = Cx::new(&["comments"]).await;
     let tx = cx.tx().await;
     let ids = Comment::filter(Cond::any_of([
-        Comment::id.between(Id::new(1), Id::new(2)),
-        Comment::id.between(Id::new(6), Id::new(8)),
+        Comment::id.in_range(Id::new(1)..=Id::new(2)),
+        Comment::id.in_range(Id::new(6)..=Id::new(8)),
     ]))
     .ids()
     .on(&tx)
@@ -529,10 +557,10 @@ async fn finder__test_find_on_hash_conditions_with_array_of_ranges() {
 
 #[tokio::test]
 async fn finder__test_find_on_hash_conditions_with_open_ended_range() {
-    // `-Float::INFINITY..3` has no lower bound.
+    // `Float::INFINITY..3`, which Rails reads as a range with no lower bound.
     let cx = Cx::new(&["comments"]).await;
     let tx = cx.tx().await;
-    let ids = Comment::filter(Comment::id.le(Id::new(3)))
+    let ids = Comment::filter(Comment::id.in_range(..=Id::new(3)))
         .ids()
         .on(&tx)
         .await;
@@ -543,8 +571,8 @@ async fn finder__test_find_on_hash_conditions_with_open_ended_range() {
 async fn finder__test_find_with_nil_inside_set_passed_for_attribute() {
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
+    // `where(client_of: [nil])` is `IS NULL`.
     let rows = Company::filter(Company::client_of.is_null())
-        .filter(Company::client_of.in_list([0i64; 0]))
         .order(Company::client_of.desc())
         .all()
         .on(&tx)
@@ -571,7 +599,7 @@ async fn included(david: bool, key: &str) {
             .await
     }))
     .await;
-    found.unwrap();
+    check(&format!("{key}/0:assert_equal"), &found);
     check_sql(key, &sql);
 }
 

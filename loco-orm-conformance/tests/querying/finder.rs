@@ -11,30 +11,34 @@ use loco_orm_conformance::prelude::*;
 /// `fixtures :topics, ...` (`finder_test.rb:34`); the tests ported here read topics only.
 const FIXTURES: &[&str] = &["topics"];
 
-/// `Topic.where("title = '<title>'")`: the raw string is the typed condition.
+/// `Topic.where("title = '<title>'")`.
 fn titled(title: &str) -> Query<ST> {
-    ST::filter(ST::title.eq(title))
+    ST::filter(condition(&format!("title = '{title}'")))
+}
+
+/// `assert_raises(.., match: pattern) { .. }`: the error's class, and where `message =~ pattern` found it.
+fn check_raised_match<T: std::fmt::Debug>(key: &str, found: &loco_orm::Result<T>, pattern: &str) {
+    check_err(key, found);
+    let message = found.as_ref().err().map(ToString::to_string);
+    check(
+        &format!("{key}/2:assert"),
+        &message.and_then(|text| text.find(pattern)),
+    );
 }
 
 #[tokio::test]
 async fn finder__test_take() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `take` is an unordered `first`: loco-orm has the one verb (`limit(1).all`).
-    let rows = titled("The First Topic").limit(1).all().on(&tx).await;
-    check("L791", &rows.map(|r| r.into_iter().next()));
+    check("L791", &titled("The First Topic").take().on(&tx).await);
 }
 
 #[tokio::test]
 async fn finder__test_take_failing() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let rows = titled("This title does not exist")
-        .limit(1)
-        .all()
-        .on(&tx)
-        .await;
-    check("L795", &rows.map(|r| r.into_iter().next()));
+    let found = titled("This title does not exist").take().on(&tx).await;
+    check("L795", &found);
 }
 
 #[tokio::test]
@@ -42,11 +46,11 @@ async fn finder__test_take_bang_present() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let found = titled("The Second Topic of the day")
-        .first()
+        .take_or_fail()
         .on(&tx)
-        .await
-        .required();
+        .await;
     check("L799", &found.is_ok());
+    check("L799/0:assert_equal", &found);
 }
 
 #[tokio::test]
@@ -54,21 +58,19 @@ async fn finder__test_take_bang_missing() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let found = titled("This title does not exist")
-        .first()
+        .take_or_fail()
         .on(&tx)
-        .await
-        .required();
-    check_err("L805", &found);
+        .await;
+    check_raised_match("L805", &found, "Couldn't find Topic");
 }
 
 #[tokio::test]
 async fn finder__test_sole() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `find_sole_by(cond)` is `filter(cond).one`.
     check("L811", &titled("The First Topic").sole().on(&tx).await);
-    let by = ST::filter(ST::title.eq("The First Topic"))
-        .sole()
+    let by = ST::query()
+        .find_sole_by(condition("title = 'The First Topic'"))
         .on(&tx)
         .await;
     check("L812", &by);
@@ -78,24 +80,24 @@ async fn finder__test_sole() {
 async fn finder__test_sole_failing_none() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    check_err(
-        "L816",
-        &titled("This title does not exist").sole().on(&tx).await,
-    );
-    let by = Topic::filter(Topic::title.eq("This title does not exist"))
-        .sole()
+    let none = titled("This title does not exist").sole().on(&tx).await;
+    check_raised_match("L816", &none, "Couldn't find Topic");
+    let by = ST::query()
+        .find_sole_by(condition("title = 'This title does not exist'"))
         .on(&tx)
         .await;
-    check_err("L819", &by);
+    check_raised_match("L819", &by, "Couldn't find Topic");
 }
 
 #[tokio::test]
 async fn finder__test_sole_failing_many() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let carl = || Topic::filter(Topic::author_name.eq("Carl"));
-    check_err("L825", &carl().sole().on(&tx).await);
-    check_err("L828", &carl().sole().on(&tx).await);
+    let carl = || condition("author_name = 'Carl'");
+    let many = ST::filter(carl()).sole().on(&tx).await;
+    check_raised_match("L825", &many, "Wanted only one Topic");
+    let by = ST::query().find_sole_by(carl()).on(&tx).await;
+    check_raised_match("L828", &by, "Wanted only one Topic");
 }
 
 #[tokio::test]
@@ -119,11 +121,11 @@ async fn finder__test_first_bang_present() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let found = titled("The Second Topic of the day")
-        .first()
+        .first_or_fail()
         .on(&tx)
-        .await
-        .required();
+        .await;
     check("L861", &found.is_ok());
+    check("L861/0:assert_equal", &found);
 }
 
 #[tokio::test]
@@ -131,18 +133,17 @@ async fn finder__test_first_bang_missing() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let found = titled("This title does not exist")
-        .first()
+        .first_or_fail()
         .on(&tx)
-        .await
-        .required();
-    check_err("L867", &found);
+        .await;
+    check_raised_match("L867", &found, "Couldn't find Topic");
 }
 
 #[tokio::test]
 async fn finder__test_second() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let second = Topic::query().nth(1).on(&tx).await;
+    let second = Topic::query().second().on(&tx).await;
     check("L889", &second.map(|t| t.map(|t| t.title)));
 }
 
@@ -150,7 +151,7 @@ async fn finder__test_second() {
 async fn finder__test_second_with_offset() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let second = ST::query().offset(3).nth(1).on(&tx).await;
+    let second = ST::query().offset(3).second().on(&tx).await;
     check("L893", &second);
 }
 
@@ -158,7 +159,7 @@ async fn finder__test_second_with_offset() {
 async fn finder__test_third() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let third = Topic::query().nth(2).on(&tx).await;
+    let third = Topic::query().third().on(&tx).await;
     check("L913", &third.map(|t| t.map(|t| t.title)));
 }
 
@@ -166,7 +167,7 @@ async fn finder__test_third() {
 async fn finder__test_fourth() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let fourth = Topic::query().nth(3).on(&tx).await;
+    let fourth = Topic::query().fourth().on(&tx).await;
     check("L937", &fourth.map(|t| t.map(|t| t.title)));
 }
 
@@ -174,7 +175,7 @@ async fn finder__test_fourth() {
 async fn finder__test_fifth() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let fifth = Topic::query().nth(4).on(&tx).await;
+    let fifth = Topic::query().fifth().on(&tx).await;
     check("L961", &fifth.map(|t| t.map(|t| t.title)));
 }
 
@@ -182,25 +183,25 @@ async fn finder__test_fifth() {
 async fn finder__test_second_to_last() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let title = ST::query().nth_last(1).on(&tx).await;
+    let title = ST::query().second_to_last().on(&tx).await;
     check("L985", &title.map(|t| t.map(|t| t.title)));
     for (line, offset) in [("L988", 1), ("L989", 2), ("L990", 3)] {
-        let row = ST::query().offset(offset).nth_last(1).on(&tx).await;
+        let row = ST::query().offset(offset).second_to_last().on(&tx).await;
         check(line, &row);
     }
     for (line, offset) in [("L991", 4), ("L992", 5)] {
-        let row = ST::query().offset(offset).nth_last(1).on(&tx).await;
+        let row = ST::query().offset(offset).second_to_last().on(&tx).await;
         check(line, &row);
     }
-    check("L995", &ST::query().limit(1).nth(1).on(&tx).await);
-    check("L996", &ST::query().limit(1).nth_last(1).on(&tx).await);
+    check("L995", &ST::query().limit(1).second().on(&tx).await);
+    check("L996", &ST::query().limit(1).second_to_last().on(&tx).await);
 }
 
 #[tokio::test]
 async fn finder__test_third_to_last() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let title = ST::query().nth_last(2).on(&tx).await;
+    let title = ST::query().third_to_last().on(&tx).await;
     check("L1014", &title.map(|t| t.map(|t| t.title)));
     for (line, offset) in [
         ("L1017", 1),
@@ -209,13 +210,13 @@ async fn finder__test_third_to_last() {
         ("L1020", 4),
         ("L1021", 5),
     ] {
-        let row = ST::query().offset(offset).nth_last(2).on(&tx).await;
+        let row = ST::query().offset(offset).third_to_last().on(&tx).await;
         check(line, &row);
     }
-    check("L1024", &ST::query().limit(1).nth(2).on(&tx).await);
-    check("L1025", &ST::query().limit(1).nth_last(2).on(&tx).await);
-    check("L1026", &ST::query().limit(2).nth(2).on(&tx).await);
-    check("L1027", &ST::query().limit(2).nth_last(2).on(&tx).await);
+    check("L1024", &ST::query().limit(1).third().on(&tx).await);
+    check("L1025", &ST::query().limit(1).third_to_last().on(&tx).await);
+    check("L1026", &ST::query().limit(2).third().on(&tx).await);
+    check("L1027", &ST::query().limit(2).third_to_last().on(&tx).await);
 }
 
 #[tokio::test]
@@ -223,11 +224,11 @@ async fn finder__test_last_bang_present() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let found = titled("The Second Topic of the day")
-        .last()
+        .last_or_fail()
         .on(&tx)
-        .await
-        .required();
+        .await;
     check("L1055", &found.is_ok());
+    check("L1055/0:assert_equal", &found);
 }
 
 #[tokio::test]
@@ -235,11 +236,10 @@ async fn finder__test_last_bang_missing() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let found = titled("This title does not exist")
-        .last()
+        .last_or_fail()
         .on(&tx)
-        .await
-        .required();
-    check_err("L1061", &found);
+        .await;
+    check_raised_match("L1061", &found, "Couldn't find Topic");
 }
 
 #[tokio::test]
