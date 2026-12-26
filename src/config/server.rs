@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{num::NonZeroUsize, time::Duration};
 
 use serde::{Deserialize, Serialize};
 
@@ -40,7 +40,7 @@ pub struct Server {
     /// `https://example.com`, with its scheme. Mail links and `url_for` start
     /// with it; see [`full_url`](Self::full_url).
     pub host: String,
-    /// Identify via the `Server` header
+    /// Identify via the `X-Powered-By` header
     pub ident: Option<String>,
     /// The hosts the app answers for, Rails' `config.hosts`: `example.com`,
     /// `.example.com` for its subdomains too, `10.0.0.0/8`, or `*`. Another
@@ -210,6 +210,31 @@ impl Server {
 pub struct Workers {
     /// Toggle between different worker modes
     pub mode: WorkerMode,
+    /// With [`BackgroundAsync`](WorkerMode::BackgroundAsync), how many jobs run
+    /// at once in one process; the others wait their turn, in the order they
+    /// were queued. The default is five for each processor. The other modes do
+    /// not read it: a queue has its own `num_workers`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_concurrent_jobs: Option<NonZeroUsize>,
+}
+
+impl Workers {
+    /// Rails' async adapter runs one job per processor. A job here holds no
+    /// thread while it waits for a mail server or the database, which is what
+    /// most jobs do most of the time, and with one processor a single slow
+    /// answer would hold up all the others.
+    const JOBS_PER_PROCESSOR: usize = 5;
+
+    /// [`max_concurrent_jobs`](Self::max_concurrent_jobs), or its default.
+    pub(crate) fn job_limit(&self) -> usize {
+        self.max_concurrent_jobs.map_or_else(
+            || {
+                let processors = std::thread::available_parallelism();
+                processors.map_or(1, NonZeroUsize::get) * Self::JOBS_PER_PROCESSOR
+            },
+            NonZeroUsize::get,
+        )
+    }
 }
 
 /// Worker mode configuration
@@ -248,6 +273,21 @@ mod tests {
             max_page_size: default_max_page_size(),
             middlewares: middleware::Config::default(),
         }
+    }
+
+    #[test]
+    fn the_jobs_of_one_process_are_limited() {
+        let workers = |yaml: &str| serde_yaml::from_str::<Workers>(yaml);
+
+        let set = workers("{ mode: BackgroundAsync, max_concurrent_jobs: 3 }").unwrap();
+        assert_eq!(set.job_limit(), 3);
+
+        let processors = std::thread::available_parallelism().unwrap().get();
+        let default = workers("mode: BackgroundAsync").unwrap();
+        assert_eq!(default.job_limit(), processors * 5);
+
+        // No job would ever run.
+        workers("{ mode: BackgroundAsync, max_concurrent_jobs: 0 }").unwrap_err();
     }
 
     #[test]

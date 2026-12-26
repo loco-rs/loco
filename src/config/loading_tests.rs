@@ -35,6 +35,7 @@ server:
       enable: false
       must_exist: false
       precompressed: false
+      cache_control: max-age=60
       folder: { uri: /static, path: assets }
       fallback: index.html
     spa: { enable: false }
@@ -45,7 +46,7 @@ server:
     method_override: { enable: true }
     respond_to: { enable: true }
     forgery_protection: { enable: true }
-workers: { mode: BackgroundAsync }
+workers: { mode: BackgroundAsync, max_concurrent_jobs: 4 }
 queue:
   kind: Redis
   uri: redis://localhost
@@ -432,6 +433,22 @@ fn a_secret_of_digits_is_text() {
     let text = full_with_raw("settings.pin", digits).replace("anything:", "count: 3\n  anything:");
     let settings: Settings = load(&text).unwrap().settings().unwrap();
     assert_eq!((settings.pin.as_str(), settings.count), ("8811223344", 3));
+}
+
+/// `ctx.settings()` and the `Settings` extractor read the block as
+/// `ctx.config.settings()` does.
+#[tokio::test]
+async fn a_secret_of_digits_is_text_in_the_settings_of_the_context() {
+    #[derive(Debug, serde::Deserialize)]
+    struct Settings {
+        pin: String,
+    }
+
+    set_env("LOCO_TEST_CTX_DIGITS", "8811223344");
+    let digits = "<%= get_env(name=\"LOCO_TEST_CTX_DIGITS\") %>";
+    let mut ctx = crate::tests_cfg::app::get_app_context().await;
+    ctx.config = load(&full_with_raw("settings.pin", digits)).unwrap();
+    assert_eq!(ctx.settings::<Settings>().unwrap().pin, "8811223344");
 }
 
 /// Values that YAML reads as something else than text, or not at all.

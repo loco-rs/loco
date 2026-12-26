@@ -608,8 +608,11 @@ impl Order {
                 let id = own_id();
                 spawn_after_commit(move || {
                     let unfinished = in_process::add(name, run_at.is_none());
+                    let slot = run_at.is_none().then(|| line_up(&ctx));
                     let scopes = Scopes::here();
-                    run_in_process(ctx, scopes, name, perform, id, job, run_at, unfinished)
+                    run_in_process(
+                        ctx, scopes, name, perform, id, job, run_at, unfinished, slot,
+                    )
                 })?;
                 Ok(id.to_string())
             }
@@ -619,8 +622,15 @@ impl Order {
 
 type Boxed<'a, T> = Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>;
 
-/// Runs a job on a task of this process, once `run_at` has come. Every job that
-/// waits holds one of these.
+/// The place of a job that is due among those this process runs at once.
+fn line_up(ctx: &AppContext) -> in_process::Slot {
+    ctx.job_slots().line_up(|| ctx.config.workers.job_limit())
+}
+
+/// Runs a job on a task of this process, once `run_at` has come and it is the
+/// job's turn. Every job that waits holds one of these. A job that is due has
+/// its `slot` from the moment it was queued; a delayed one lines up when its
+/// time has come.
 #[allow(clippy::too_many_arguments)]
 async fn run_in_process(
     ctx: AppContext,
@@ -631,6 +641,7 @@ async fn run_in_process(
     job: Serialized,
     run_at: Option<DateTime<Utc>>,
     unfinished: in_process::Unfinished,
+    slot: Option<in_process::Slot>,
 ) {
     if let Some(run_at) = run_at {
         if let Ok(wait) = (run_at - ctx.clock.now()).to_std() {
@@ -638,6 +649,7 @@ async fn run_in_process(
         }
         unfinished.start();
     }
+    let _slot = slot.unwrap_or_else(|| line_up(&ctx)).turn().await;
     // Before the scopes, which would be entered once more for it.
     in_process::let_others_run().await;
     let mut buffer = uuid::Uuid::encode_buffer();
@@ -983,7 +995,10 @@ mod tests {
 
 #[cfg(all(test, feature = "sqlite"))]
 pub(crate) mod record_tests {
-    use std::sync::{Arc, Mutex};
+    use std::{
+        collections::BTreeMap,
+        sync::{Arc, Mutex, PoisonError},
+    };
 
     use loco_orm::{raw, Db, Id, Keyed};
 
@@ -1126,6 +1141,7 @@ pub(crate) mod record_tests {
             job,
             None,
             unfinished,
+            None,
         );
         assert!(size_of_val(&task) < 1024, "{} bytes", size_of_val(&task));
     }
@@ -1160,8 +1176,105 @@ pub(crate) mod record_tests {
                 job,
                 None,
                 in_process::add("blocking", true),
+                None,
             )
         });
+    }
+
+    /// What the jobs of one test did.
+    #[derive(Default)]
+    struct Turns {
+        running: usize,
+        most: usize,
+        order: Vec<u32>,
+    }
+
+    static TURNS: Mutex<BTreeMap<&str, Turns>> = Mutex::new(BTreeMap::new());
+
+    /// Records its turn under the name of its test.
+    struct TurnJob;
+
+    impl Job for TurnJob {
+        type Args = Json<(String, u32)>;
+
+        async fn perform(
+            _ctx: &AppContext,
+            Json((test, number)): Json<(String, u32)>,
+        ) -> Result<()> {
+            let update = |change: &dyn Fn(&mut Turns)| {
+                let mut turns = TURNS.lock().unwrap_or_else(PoisonError::into_inner);
+                change(turns.get_mut(&*test).unwrap());
+            };
+            update(&|turns| {
+                turns.running += 1;
+                turns.most = turns.most.max(turns.running);
+                turns.order.push(number);
+            });
+            tokio::time::sleep(Duration::from_millis(5)).await;
+            update(&|turns| turns.running -= 1);
+            if number % 3 == 0 {
+                return Err(Error::string("no ink"));
+            }
+            Ok(())
+        }
+    }
+
+    async fn turns_ctx(test: &'static str, limit: usize) -> AppContext {
+        TURNS.lock().unwrap().insert(test, Turns::default());
+        let mut ctx = tests_cfg::app::get_app_context().await;
+        ctx.config.workers.mode = WorkerMode::BackgroundAsync;
+        ctx.config.workers.max_concurrent_jobs = std::num::NonZeroUsize::new(limit);
+        ctx
+    }
+
+    /// The test's turns, once `count` jobs have run.
+    async fn turns(test: &str, count: usize) -> Turns {
+        for _ in 0..1000 {
+            {
+                let mut all = TURNS.lock().unwrap();
+                let turns = all.get_mut(test).unwrap();
+                if turns.order.len() == count && turns.running == 0 {
+                    return std::mem::take(turns);
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        panic!("not every job of {test} ran");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn jobs_of_this_process_wait_for_their_turn() {
+        let ctx = turns_ctx("limit", 3).await;
+        let args = |number| Json(("limit".to_string(), number));
+        TurnJob::perform_later(&ctx, &args(0)).await.unwrap();
+        for number in 1..60 {
+            // The limit is the app's: a clone with a change of its own shares it.
+            let mut ctx = ctx.clone();
+            ctx.config.workers.max_concurrent_jobs = None;
+            TurnJob::perform_later(&ctx, &args(number)).await.unwrap();
+        }
+        let turns = turns("limit", 60).await;
+        assert_eq!(turns.most, 3);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn jobs_of_this_process_run_in_the_order_they_were_queued() {
+        let ctx = turns_ctx("order", 1).await;
+        let args: Vec<_> = (0..40).map(|n| Json(("order".to_string(), n))).collect();
+        TurnJob::perform_all_later(&ctx, &args).await.unwrap();
+        let turns = turns("order", 40).await;
+        assert_eq!(turns.most, 1);
+        assert_eq!(turns.order, (0..40).collect::<Vec<_>>());
+    }
+
+    #[tokio::test]
+    async fn a_delayed_job_takes_no_turn_before_its_time() {
+        let ctx = turns_ctx("delay", 1).await;
+        let later = TurnJob::set().wait(Duration::from_millis(300));
+        let args = |number| Json(("delay".to_string(), number));
+        later.perform_later(&ctx, &args(1)).await.unwrap();
+        TurnJob::perform_later(&ctx, &args(2)).await.unwrap();
+        assert_eq!(turns("delay", 2).await.order, [2, 1]);
     }
 
     static DUE_STARTED: Mutex<Option<bool>> = Mutex::new(None);
@@ -1199,6 +1312,7 @@ pub(crate) mod record_tests {
             job,
             Some(past),
             unfinished,
+            None,
         )
         .await;
         assert_eq!(*DUE_STARTED.lock().unwrap(), Some(true));

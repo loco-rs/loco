@@ -275,9 +275,16 @@ struct Shared {
     /// read ([`cookies::key`](crate::auth::cookies::key)).
     #[cfg(feature = "auth")]
     cookie_key: std::sync::OnceLock<crate::auth::cookies::Key>,
+    /// The jobs this process runs at once. A changed context keeps it: the limit
+    /// is the app's, not the clone's.
+    job_slots: bgworker::in_process::Slots,
 }
 
 impl AppContext {
+    pub(crate) fn job_slots(&self) -> &bgworker::in_process::Slots {
+        &self.0.job_slots
+    }
+
     #[cfg(feature = "auth")]
     pub(crate) fn cookie_key(&self) -> &std::sync::OnceLock<crate::auth::cookies::Key> {
         &self.0.cookie_key
@@ -310,6 +317,7 @@ impl From<Components> for AppContext {
             components,
             #[cfg(feature = "auth")]
             cookie_key: std::sync::OnceLock::new(),
+            job_slots: bgworker::in_process::Slots::default(),
         }))
     }
 }
@@ -620,14 +628,8 @@ impl AppContext {
         if let Some(cached) = cached_settings::<T>(&self.shared_store) {
             return Ok(cached);
         }
-        // Same reading as `Config::settings` (an absent block is an empty
-        // one), minus the backtrace wrapper, so the message stays one line.
-        let raw = self
-            .config
-            .settings
-            .clone()
-            .unwrap_or_else(|| serde_json::Value::Object(serde_json::Map::new()));
-        let parsed: T = serde_json::from_value(raw).map_err(|err| {
+        // Without the backtrace of `Config::settings`, so the message stays one line.
+        let parsed: T = self.config.read_settings().map_err(|err| {
             crate::Error::Message(format!(
                 "config `settings:` does not match `{}`: {err}",
                 std::any::type_name::<T>()
@@ -1009,7 +1011,7 @@ pub trait Hooks: Send + 'static {
     }
 
     /// Seeds the database with initial data from the fixtures under `path`
-    /// (`cargo loco db seed`, and `database.seed` at boot).
+    /// (`cargo loco db seed`).
     ///
     /// The default seeds nothing. Override it to load fixtures model by model,
     /// with [`crate::db::seed`]:
