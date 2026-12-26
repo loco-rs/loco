@@ -32,32 +32,27 @@ async fn associations__has_many_associations__test_deleting_before_save() {
 async fn minivans_of_new_speedometer(l_size: &str, l_saved: &str, l_names: &str, l_colors: &str) {
     let cx = Cx::new(&["speedometers", "minivans"]).await;
     let tx = cx.tx().await;
-    let speedometer = HSpeedometer::new()
-        .set(HSpeedometer::speedometer_id, "a")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
+    // `Speedometer.new(speedometer_id: "a")`: not saved, and its key is already set
+    let speedometer = HSpeedometer::new().set(HSpeedometer::speedometer_id, "a");
     // `speedometer.minivans.where(color: "blue").build([{name: "first"}, {name: "second"}])`: the
-    // relation's `where` and the owner's key are the new rows' starting values; a minivan has no
-    // key, so the shapes are built from the scoped query.
-    let scoped = speedometer
+    // relation's `where` and the owner's key are the new rows' starting values.
+    let minivans = speedometer
+        .clone()
         .related(HSpeedometer::minivans)
-        .filter(HMinivan::color.eq("blue"));
-    let shapes = scoped.build_many([
-        HMinivan::new().set(HMinivan::name, "first"),
-        HMinivan::new().set(HMinivan::name, "second"),
-    ]);
-    check(l_size, &i64::try_from(shapes.len()).unwrap());
-    // `speedometer.save`
-    let saved = scoped
-        .create_all([
+        .filter(HMinivan::color.eq("blue"))
+        .build_many([
             HMinivan::new().set(HMinivan::name, "first"),
             HMinivan::new().set(HMinivan::name, "second"),
-        ])
-        .on(&tx)
-        .await;
+        ]);
+    // A minivan has no key here, and a graph's children need one, so the built rows are held in
+    // hand and written after their owner, where Rails' `save` writes both.
+    check(l_size, &i64::try_from(minivans.len()).unwrap());
+    let saved = speedometer.create().on(&tx).await;
     check(l_saved, &saved.is_ok());
+    for minivan in minivans {
+        minivan.create().on(&tx).await.unwrap();
+    }
+    let speedometer = saved.unwrap().reload().on(&tx).await.unwrap();
     let mut minivans = speedometer
         .related(HSpeedometer::minivans)
         .all()

@@ -1095,33 +1095,12 @@ async fn associations__has_many_associations__test_create_from_association_shoul
     check("L216", &car.name);
     // `Bulb.create`: the scope's equality is the default of a new row
     check("L219", &HBulb::new().create().on(&tx).await.unwrap().name);
-    // `car.bulbs.build`, `.create` and `.create!` build the same row
-    let built = car
-        .assoc(HCar::bulbs)
-        .build(HBulb::new())
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L222", &built.name);
-    check(
-        "L225",
-        &car.assoc(HCar::bulbs)
-            .create(HBulb::new())
-            .on(&tx)
-            .await
-            .unwrap()
-            .name,
-    );
-    check(
-        "L228",
-        &car.assoc(HCar::bulbs)
-            .create(HBulb::new())
-            .on(&tx)
-            .await
-            .unwrap()
-            .name,
-    );
+    let bulbs = car.assoc(HCar::bulbs);
+    // `car.bulbs.build`: read on the record before it is saved
+    check("L222", &bulbs.build(HBulb::new()).get(HBulb::name));
+    for key in ["L225", "L228"] {
+        check(key, &bulbs.create(HBulb::new()).on(&tx).await.unwrap().name);
+    }
 }
 
 #[tokio::test]
@@ -1130,31 +1109,14 @@ async fn associations__has_many_associations__test_create_from_association_with_
     let cx = Cx::new(CAR_FIXTURES).await;
     let tx = cx.tx().await;
     let car = honda(&tx).await;
-    // `car.bulbs.new(nil)`, `.build(nil)` and `.create(nil)`: no attributes at all
-    let new = car
-        .assoc(HCar::bulbs)
-        .build(HBulb::new())
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L298", &new.name);
-    let build = car
-        .assoc(HCar::bulbs)
-        .build(HBulb::new())
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L301", &build.name);
+    let bulbs = car.assoc(HCar::bulbs);
+    // `car.bulbs.new(nil)` and `.build(nil)`: no attributes at all, read before the save
+    for key in ["L298", "L301"] {
+        check(key, &bulbs.build(HBulb::new()).get(HBulb::name));
+    }
     check(
         "L304",
-        &car.assoc(HCar::bulbs)
-            .create(HBulb::new())
-            .on(&tx)
-            .await
-            .unwrap()
-            .name,
+        &bulbs.create(HBulb::new()).on(&tx).await.unwrap().name,
     );
 }
 
@@ -1165,7 +1127,9 @@ async fn associations__has_many_associations__test_build_and_create_from_associa
     let tx = cx.tx().await;
     let car = honda(&tx).await;
     let unscoped = || car.related(HCar::bulbs).unscope(HBulb::name);
-    for key in ["L269", "L272", "L275"] {
+    // `.build`: read on the record before it is saved
+    check("L269", &unscoped().build(HBulb::new()).read(HBulb::name));
+    for key in ["L272", "L275"] {
         check(
             key,
             &unscoped().create(HBulb::new()).on(&tx).await.unwrap().name,
@@ -1175,7 +1139,11 @@ async fn associations__has_many_associations__test_build_and_create_from_associa
         car.related(HCar::awesome_bulbs)
             .unscope(HBulb::frickinawesome)
     };
-    for key in ["L278", "L281", "L284"] {
+    check(
+        "L278",
+        &awesome().build(HBulb::new()).read(HBulb::frickinawesome),
+    );
+    for key in ["L281", "L284"] {
         check(
             key,
             &awesome()
@@ -1273,35 +1241,24 @@ async fn associations__has_many_associations__test_association_keys_bypass_attri
     let car = honda(&tx).await;
     let bulbs = car.assoc(HCar::bulbs);
     let other = Id::new(car.id.get() + 1);
-    // `new`, `build` and `create`, each with and without a `car_id` of its own: the owner's key wins
-    let rows = [
-        bulbs.build(HBulb::new()).create().on(&tx).await.unwrap(),
-        bulbs
-            .build(HBulb::new().set(HBulb::car_id, other))
-            .create()
-            .on(&tx)
-            .await
-            .unwrap(),
-        bulbs.build(HBulb::new()).create().on(&tx).await.unwrap(),
-        bulbs
-            .build(HBulb::new().set(HBulb::car_id, other))
-            .create()
-            .on(&tx)
-            .await
-            .unwrap(),
-        bulbs.create(HBulb::new()).on(&tx).await.unwrap(),
-        bulbs
-            .create(HBulb::new().set(HBulb::car_id, other))
-            .on(&tx)
-            .await
-            .unwrap(),
-    ];
-    for (key, row) in ["L442", "L445", "L448", "L451", "L454", "L457"]
-        .into_iter()
-        .zip(&rows)
-    {
-        check(key, &row.car_id.map(|id| *id.get()));
+    // `new`, `build` and `create`, each with and without a `car_id` of its own: the owner's key
+    // wins, on the record before it is saved as well
+    for key in ["L442", "L448"] {
+        let built = bulbs.build(HBulb::new());
+        check(key, &built.get(HBulb::car_id).map(|id| *id.get()));
     }
+    for key in ["L445", "L451"] {
+        let built = bulbs.build(HBulb::new().set(HBulb::car_id, other));
+        check(key, &built.get(HBulb::car_id).map(|id| *id.get()));
+    }
+    let made = bulbs.create(HBulb::new()).on(&tx).await.unwrap();
+    check("L454", &made.car_id.map(|id| *id.get()));
+    let made = bulbs
+        .create(HBulb::new().set(HBulb::car_id, other))
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L457", &made.car_id.map(|id| *id.get()));
 }
 
 #[tokio::test]
