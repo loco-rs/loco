@@ -4,7 +4,7 @@ use loco_orm::pg::PgInterval;
 use loco_orm::prelude::*;
 use loco_orm::sql::avg_interval;
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::rails_skipped;
+use loco_orm_conformance::oracle::{rails_skipped, unchecked};
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
@@ -85,6 +85,8 @@ async fn adapters__postgresql__interval__test_column() {
     let (pmax, pmin) = precisions(&m).await;
     check("L28", &pmax);
     check("L29", &pmin);
+    check("L37", &Sym::new(&max.rails_type()));
+    check("L38", &Sym::new(&min.rails_type()));
     check("L39", &max.sql_type);
     check("L40", &min.sql_type);
 }
@@ -193,7 +195,13 @@ async fn adapters__postgresql__interval__test_interval_type_cast_string_and_nume
     let min = PgInterval::parse_iso8601("PT10H");
     let legacy = PgInterval::parse_iso8601("P1DT1H");
     check("L72", &max.is_some());
-    check("L73", &legacy.is_some());
+    // `legacy_term` has no `attribute .., :interval` in Rails, which reads it as the text; the
+    // field here has the one interval type, whose text is the same (L76).
+    unchecked(
+        "L73",
+        &["assert"],
+        "an `interval` field is a `PgInterval`, never a `String`",
+    );
     check("L74", &iso(&max));
     check("L75", &iso(&min));
     check("L76", &iso(&legacy));
