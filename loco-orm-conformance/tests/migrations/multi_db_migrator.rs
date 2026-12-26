@@ -1,8 +1,9 @@
 //! `multi_db_migrator_test.rb`.
 //!
-//! Rails' two connections (`@pool_a`, `@pool_b`) are two scratch databases here,
-//! each with its own `schema_migrations` (here one scratch database whose table is dropped between the two). The fixture directories are `valid/` (three
-//! migrations) and `to_copy/` (two); see `migrator.rs` for the single-database ports.
+//! Rails' two connections (`@pool_a`, `@pool_b`) are one scratch database whose `schema_migrations`
+//! is dropped between the two, or two databases where the test compares them. The fixture
+//! directories are `valid/` (three migrations) and `to_copy/` (two); see `migrator.rs` for the
+//! single-database ports.
 use loco_orm::migrate::{MigrationState, Migrations, Migrator, SchemaMigration, Status};
 use loco_orm::{Base, Registry, Role, Scope, ShardKey};
 use loco_orm_conformance::mig::{self, Mig, Step};
