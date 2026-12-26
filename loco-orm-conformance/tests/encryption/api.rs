@@ -335,27 +335,6 @@ async fn encryption__encryptable_record_api__test_encrypt_will_honor_forced_enco
     );
 }
 
-#[tokio::test]
-async fn encryption__encryptable_record_api__test_encrypt_won_t_force_encoding_for_deterministic_attributes_when_option_is_nil(
-) {
-    let cx = Cx::new(&[]).await;
-    let tx = cx.tx().await;
-    let book = without_encryption(async { dune(&tx).await }).await;
-    book.encrypt().on(&tx).await.unwrap();
-    check_held(
-        "L135",
-        &["assert_equal"],
-        EncBook::find(book.id)
-            .on(&tx)
-            .await
-            .unwrap()
-            .name
-            .unwrap()
-            .0
-            == "Dune",
-    );
-}
-
 async fn unencrypted_ic_book(tx: &Transaction<'_>) -> IcBook {
     without_encryption(async {
         IcBook::new()

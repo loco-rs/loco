@@ -50,6 +50,18 @@ fn config(dialect: Dialect, database: &str) -> DatabaseUrl {
     }
 }
 
+/// `resolve_config({ "production" => { "adapter" => "abstract", "url" => url } }, "production")`.
+fn own_url(url: &str) -> DatabaseUrl {
+    let own = DatabaseUrl {
+        adapter: Some("abstract".into()),
+        ..DatabaseUrl::parse(url).unwrap()
+    };
+    DatabaseConfigs::new()
+        .env("production", own)
+        .resolve("production", None)
+        .unwrap()
+}
+
 const P: &str = "connection_adapters__merge_and_resolve_default_url_config__test_";
 
 #[tokio::test]
@@ -95,8 +107,8 @@ async fn connection_adapters__merge_and_resolve_default_url_config__test_jdbc_ur
         return;
     }
     let _cx = Cx::new(&[]).await;
-    let got = DatabaseUrl::parse("jdbc:postgres://localhost/foo").unwrap();
-    check("L141", &rails_hash("abstract", &got));
+    let got = own_url("jdbc:postgres://localhost/foo");
+    check("L141", &rails_hash(got.adapter.as_deref().unwrap(), &got));
 }
 
 #[tokio::test]
@@ -105,8 +117,8 @@ async fn connection_adapters__merge_and_resolve_default_url_config__test_http_ur
         return;
     }
     let _cx = Cx::new(&[]).await;
-    let got = DatabaseUrl::parse("http://example.com/path").unwrap();
-    check("L147", &rails_hash("abstract", &got));
+    let got = own_url("http://example.com/path");
+    check("L147", &rails_hash(got.adapter.as_deref().unwrap(), &got));
 }
 
 #[tokio::test]
@@ -115,8 +127,8 @@ async fn connection_adapters__merge_and_resolve_default_url_config__test_https_u
         return;
     }
     let _cx = Cx::new(&[]).await;
-    let got = DatabaseUrl::parse("https://example.com").unwrap();
-    check("L153", &rails_hash("abstract", &got));
+    let got = own_url("https://example.com");
+    check("L153", &rails_hash(got.adapter.as_deref().unwrap(), &got));
 }
 
 #[tokio::test]

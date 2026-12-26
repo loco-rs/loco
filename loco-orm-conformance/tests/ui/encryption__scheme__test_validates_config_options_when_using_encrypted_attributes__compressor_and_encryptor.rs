@@ -1,4 +1,4 @@
-// scheme_test.rb:10 `assert_invalid_declaration compressor: Zlib, encryptor: Encryptor.new`: a custom encryptor
+// scheme_test.rb:11 `assert_invalid_declaration compressor: Zlib, encryptor: Encryptor.new`: a custom encryptor
 // (`codec()`) replaces the key-based cipher and its compressor with it; a scheme has no compressor to declare
 // next to it.
 

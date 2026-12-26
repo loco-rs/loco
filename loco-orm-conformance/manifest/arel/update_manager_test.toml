@@ -130,7 +130,7 @@ ruby = "test_table generates an update statement with joins"
 class = "Arel::UpdateManagerTest"
 kind = "it"
 status = "compile-fail"
-decision = "D3537"
+decision = "D4356"
 tags = ["t1e:was:port", "d3537:was:na(R12)"]
 
 [[test]]
