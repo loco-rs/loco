@@ -10,7 +10,7 @@ use loco_orm::zone::{
     ZonedTstzRangeAttr, ZonedTstzRangesAttr,
 };
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::{check_held, rails_skipped};
+use loco_orm_conformance::oracle::{check_held, check_pair_equal, rails_skipped};
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 use std::ops::Bound;
@@ -373,24 +373,13 @@ async fn array(col: Col, keys: [&str; 6]) {
                 }
             }
         };
-        check(
-            keys[0],
-            &if assigned == expected {
-                literal(&expected)
-            } else {
-                literal(&assigned)
-            },
-        );
+        // The trace masks the instants, so the ranges are compared here too.
+        check(keys[0], &literal(&assigned));
+        check_pair_equal(&format!("{}#0", keys[0]), &expected, &assigned);
         zones(&assigned, keys[1], keys[2]);
         let read = round_all(&m, col, assigned).await;
-        check(
-            keys[3],
-            &if read == expected {
-                literal(&expected)
-            } else {
-                literal(&read)
-            },
-        );
+        check(keys[3], &literal(&read));
+        check_pair_equal(&format!("{}#0", keys[3]), &expected, &read);
         zones(&read, keys[4], keys[5]);
     })
     .await;

@@ -330,7 +330,11 @@ async fn adapters__sqlite3__sqlite3_adapter_prevent_writes__test_doesnt_error_wh
     let cx = Cx::new(&[]).await;
     let _serial = SERIAL.lock().await;
     seed(cx.db()).await;
-    let n = rows_through_guard(cx.db(), "\t\r\n /*action:index*/\n SELECT subscribers.nick FROM subscribers WHERE nick = '138853948594'").await;
+    let n = rows_through_guard(
+        cx.db(),
+        "/*action:index*/  SELECT subscribers.nick FROM subscribers WHERE nick = '138853948594'",
+    )
+    .await;
     check("L78", &n);
 }
 
@@ -345,9 +349,12 @@ async fn base_prevent_writes__test_creating_a_record_raises_if_preventing_writes
     let _serial = SERIAL.lock().await;
     let g = cx.db().preventing_writes();
     let out = Bird::new().set(Bird::name, "Bluejay").create().on(&g).await;
-    // L14 matches the message's SQL: Rails' `RETURNING "id"` is every column here, so only the
-    // error is checked.
     check_err("L10", &out);
+    check_match(
+        "L14",
+        &out.err().map(|e| e.to_string()).unwrap_or_default(),
+        r"\AWrite query attempted while in readonly mode: INSERT ",
+    );
 }
 
 #[tokio::test]
@@ -366,8 +373,12 @@ async fn base_prevent_writes__test_updating_a_record_raises_if_preventing_writes
         .unwrap();
     let g = cx.db().preventing_writes();
     let out = bird.change().set(Bird::name, "Robin").update().on(&g).await;
-    // L26 matches the UPDATE text; only the error is checked here.
     check_err("L22", &out);
+    check_match(
+        "L26",
+        &out.err().map(|e| e.to_string()).unwrap_or_default(),
+        r"\AWrite query attempted while in readonly mode: UPDATE ",
+    );
 }
 
 #[tokio::test]
@@ -587,13 +598,17 @@ async fn base_prevent_writes__test_an_empty_transaction_does_not_raise_if_preven
     }
     let cx = Cx::new(&[]).await;
     let _serial = SERIAL.lock().await;
+    // The transaction itself runs on an executor that prevents writes.
+    let primary = Base("ActiveRecord::Base");
+    let prevented = Registry::new()
+        .connect(primary, ShardKey::DEFAULT, cx.db().clone())
+        .route(primary, &Scope::new().preventing_writes(true))
+        .unwrap();
+    // `materialize_transactions` in the block: the `BEGIN` goes out although no statement follows.
+    let _ = cx.db().raw_connection();
     let (out, queries) = loco_orm::query_assertions::capture_queries(async {
-        cx.db()
-            .transaction(async |tx| {
-                let _g = tx.preventing_writes();
-                tx.materialize().await?;
-                Ok::<_, loco_orm::Error>(())
-            })
+        prevented
+            .transaction(async |_| Ok::<_, loco_orm::Error>(()))
             .await
     })
     .on(cx.db())

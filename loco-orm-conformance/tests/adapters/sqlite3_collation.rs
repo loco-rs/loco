@@ -125,11 +125,11 @@ async fn adapters__sqlite3__collation__test_schema_dump_includes_collation() {
     loco_orm_conformance::oracle::check_match(
         "L61",
         &out,
-        r#"t\.string\("string_nocase"\)\.collation\(Collation::NoCase\)"#,
+        r#"t\.string\("string_nocase"\)\.collation\(Collation::NoCase\)\.null\(\);$"#,
     );
     loco_orm_conformance::oracle::check_match(
         "L62",
         &out,
-        r#"t\.text\("text_rtrim"\)\.collation\(Collation::Named\("RTRIM"\.into\(\)\)\)"#,
+        r#"t\.text\("text_rtrim"\)\.collation\(Collation::Named\("RTRIM"\.into\(\)\)\)\.null\(\);$"#,
     );
 }

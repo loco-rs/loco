@@ -126,7 +126,7 @@ async fn adapters__postgresql__invertible_migration__test_migrate_revert_add_ind
             db.schema()
                 .index_name_exists("settings", "index_settings_data_foo")
                 .await
-                .unwrap_or(false)
+                .unwrap_or_else(|e| panic!("index_name_exists: {e}"))
         }
     };
     check("L74", &exists(&m).await);
@@ -142,7 +142,7 @@ async fn check_constraint_exists(m: &Mig, table: &str, name: &str) -> bool {
         .schema()
         .check_constraints(table)
         .await
-        .unwrap_or_default()
+        .unwrap_or_else(|e| panic!("check_constraints: {e}"))
         .iter()
         .any(|c| c.name.as_deref() == Some(name))
 }
@@ -213,7 +213,7 @@ async fn adapters__postgresql__invertible_migration__test_migrate_revert_add_and
             db.schema()
                 .foreign_key_exists("bars", "foos")
                 .await
-                .unwrap_or(false)
+                .unwrap_or_else(|e| panic!("foreign_key_exists: {e}"))
         }
     };
     check("L135", &exists(&m).await);

@@ -567,7 +567,7 @@ async fn adapters__sqlite3__sqlite3_adapter__test_column_types() {
     .first().on(cx.db())
     .await
     .unwrap_or_else(|e| panic!("typeof: {e}"))
-    .unwrap_or_default();
+    .unwrap_or_else(|| panic!("typeof: no row"));
     let blob = [&types.0, &types.1, &types.2, &types.3, &types.4]
         .iter()
         .any(|t| t.as_str() == "blob");

@@ -6,7 +6,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::reflect::Reflect;
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::rails_skipped;
+use loco_orm_conformance::oracle::{check_pair_equal, rails_skipped, unchecked};
 use loco_orm_conformance::prelude::*;
 
 /// `ForeignProfessor`: no key declared (Rails reports `primary_key` nil).
@@ -168,14 +168,7 @@ async fn adapters__postgresql__foreign_table__test_foreign_table_exists() {
             .unwrap(),
     );
     check("L71", &schema.foreign_table_exists("'").await.unwrap());
-    // `foreign_table_exists?(nil)`: a Rust name cannot be nil, so the nil name is an absent
-    // `Option`, and asking about no table answers nothing.
-    let nil: Option<&str> = None;
-    let asked = match nil {
-        Some(name) => Some(schema.foreign_table_exists(name).await.unwrap()),
-        None => None,
-    };
-    check("L72", &asked);
+    unchecked("L72", &["refute"], "a table name is a `&str`, never nil");
     teardown(&m).await;
 }
 
@@ -206,6 +199,9 @@ async fn adapters__postgresql__foreign_table__test_attributes() {
         "L81",
         &serde_json::json!({ "id": professor.id, "name": professor.name }),
     );
+    // The trace masks the id: the record found is the one `setup` made.
+    let made = (id, "Nicola".to_owned());
+    check_pair_equal("L81#0", &made, &(professor.id, professor.name));
     teardown(&m).await;
 }
 
