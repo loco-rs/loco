@@ -339,7 +339,8 @@ db.transaction_with(
   "a default set inside an open transaction" does not compile.
   A write on such a handle (`Item::new().create(&scoped)`) runs in a transaction at that level, as Rails
   wraps `create!`. `db.with_lock(&row, TxOptions::new().isolation(..), async |tx, locked| ..)` re-reads
-  the row `FOR UPDATE` in a transaction with those options (`record.with_lock(isolation:)`).
+  the row `FOR UPDATE` in a transaction with those options (`record.with_lock(isolation:)`). Where writes are
+  prevented (`preventing_writes`, a reading role) a locking read is `Error::ReadOnly`, as in Rails.
 - **Joinable** (`TxOptions::new().joinable(false)`, Rails `joinable: false`): `tx.is_joinable()` /
   `sp.is_joinable()` answer `true` unless the transaction or block was begun with `joinable(false)`
   (a harness's fixture transaction is not joinable either). A `transaction(..)` or
