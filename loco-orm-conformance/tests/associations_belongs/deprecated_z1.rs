@@ -1431,5 +1431,6 @@ async fn associations__has_and_belongs_to_many_associations__test_singular_assoc
             method("deprecated_post_ids"),
         ),
     );
-    loco_orm_conformance::oracle::check_passes("L1040", ids == deprecated_ids);
+    loco_orm_conformance::oracle::check_passes("L1040#0", ids == deprecated_ids);
+    check("L1040#0", &deprecated_ids);
 }

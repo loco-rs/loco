@@ -101,7 +101,7 @@ async fn database_selector__test_write_to_primary() {
     check("L100", &role);
     check("L103", &called);
     // and be populated by the last write time
-    check("L106", resolver.context().store());
+    check_held("L106", &["assert"], resolver.context().store().is_some());
 }
 
 #[tokio::test]
@@ -116,7 +116,7 @@ async fn database_selector__test_read_from_replica_with_no_delay() {
     check("L264", &role);
     check("L267", &called);
     // and be populated by the last write time
-    check("L270", resolver.context().store());
+    check_held("L270", &["assert"], resolver.context().store().is_some());
     let read = writing(reg, &resolver.read(now()));
     check("L274", &(read.role() == Role::Reading));
     check("L277", &ran(&read).await);
@@ -204,7 +204,11 @@ async fn database_selector__test_write_to_primary_and_update_custom_context() {
     check("L131", &called);
     let mut response = serde_json::Map::new();
     resolver.update_context(&mut response);
-    check("L136", resolver.context().session.store());
+    check_held(
+        "L136",
+        &["assert"],
+        resolver.context().session.store().is_some(),
+    );
     check(
         "L138",
         &(response.get("wrote_to_primary") == Some(&serde_json::Value::Bool(true))),
@@ -233,7 +237,7 @@ async fn database_selector__test_write_to_primary_with_exception() {
     check_err("L148", &found.0.map(|_| ()));
     check("L148/1:assert", &found.1);
     check("L155", &found.2);
-    check("L158", resolver.context().store());
+    check_held("L158", &["assert"], resolver.context().store().is_some());
 }
 
 #[tokio::test]
@@ -246,7 +250,7 @@ async fn database_selector__test_read_from_primary_with_options() {
     let (role, called) = resolver.write(now(), |scope| wrote(reg, scope)).await;
     check("L169", &role);
     check("L172", &called);
-    check("L175", resolver.context().store());
+    check_held("L175", &["assert"], resolver.context().store().is_some());
     let read = writing(reg, &resolver.read(now()));
     check("L179", &is_writing(&read));
     check("L182", &ran(&read).await);
@@ -262,7 +266,7 @@ async fn database_selector__test_preventing_writes_turns_off_for_primary_write()
     let (role, called) = resolver.write(now(), |scope| wrote(reg, scope)).await;
     check("L193", &role);
     check("L196", &called);
-    check("L199", resolver.context().store());
+    check_held("L199", &["assert"], resolver.context().store().is_some());
     let read = writing(reg, &resolver.read(now()));
     check("L204", &is_writing(&read));
     check("L205", &read.is_preventing_writes());

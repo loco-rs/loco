@@ -140,10 +140,10 @@ async fn associations__has_and_belongs_to_many_associations__test_destroy_associ
         CbPirate::query().count().on(&tx).await.expect("count"),
         CbTreasure::query().count().on(&tx).await.expect("count"),
     );
-    // `assert_no_difference` of both counts, asserted without an oracle key (D180).
-    if before != after {
-        panic!("clear deleted rows: {before:?} -> {after:?}");
-    }
+    // `assert_no_difference` of `Pirate.count` around the one of `Treasure.count`.
+    check("L498", &(after.0 - before.0));
+    check("L498/1:assert_equal", &after.1);
+    check("L498/4:assert_equal", &after.0);
     let id = george.id.into_inner();
     async fn join(tx: &Transaction<'_>, id: i64, table: &str, other: &str) -> Vec<(i64, i64)> {
         raw::query::<(i64, i64)>(&format!(

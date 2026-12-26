@@ -215,7 +215,10 @@ async fn associations__test_preload_does_not_concatenate_duplicate_records() {
         .on(&tx)
         .await
         .unwrap();
-    check("L868", &i64::try_from(loaded[1].comments().len()).unwrap());
+    // `assert_equal post.comments.length, post.comments.count`
+    let count = post.related(PPost::comments).count().on(&tx).await.unwrap();
+    let length = i64::try_from(loaded[1].comments().len()).unwrap();
+    check("L868", &(length == count).then_some(count));
     let comments: loco_orm::Result<Vec<PComment>> = Ok(loaded[1].comments().to_vec());
     check("L869", &relation("Comment", &comments));
 }

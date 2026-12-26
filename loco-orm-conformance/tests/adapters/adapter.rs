@@ -318,6 +318,7 @@ async fn adapter__test_foreign_key_violations_are_translated_to_specific_excepti
     use loco_orm_conformance::models::FkTestHasFk;
     let r = FkTestHasFk::new()
         .set(FkTestHasFk::fk_id, 1_231_231_231)
+        .skip_validation()
         .create()
         .on(&tx)
         .await;

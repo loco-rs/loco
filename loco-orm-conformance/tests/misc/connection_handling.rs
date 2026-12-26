@@ -6,23 +6,10 @@ use loco_orm::connection_pool::{
 };
 use loco_orm_conformance::oracle::{check_err, check_held, rails_skipped};
 use loco_orm_conformance::prelude::*;
-use loco_orm_conformance::ser::Ser;
 
-/// A connection object, equal to another when it is the same slot (`assert_same`).
-struct Same(bool);
-
-impl Ser for Same {
-    fn ser(&self) -> serde_json::Value {
-        if self.0 {
-            serde_json::json!({ "__opaque": "ActiveRecord::ConnectionAdapters::SQLite3Adapter" })
-        } else {
-            serde_json::Value::Null
-        }
-    }
-}
-
-const fn same(a: &LeasedConnection, b: &LeasedConnection) -> Same {
-    Same(a.id() == b.id())
+/// `assert_same` of two connection objects, which the trace holds as opaque: the same slot.
+const fn same(a: &LeasedConnection, b: &LeasedConnection) -> bool {
+    a.id() == b.id()
 }
 
 /// Puts `ActiveRecord.permanent_connection_checkout` back (Rails' `teardown`).
@@ -44,9 +31,11 @@ async fn connection_handling__test_with_connection_lease_the_connection_for_the_
     let pool = cx.db().connection_pool();
     pool.release_connection();
     check("L21", &!pool.active_connection());
-    pool.with_connection(async |_| check("L24", &pool.active_connection()))
-        .await
-        .unwrap();
+    pool.with_connection(async |_| {
+        check_held("L24", &["assert_predicate"], pool.active_connection())
+    })
+    .await
+    .unwrap();
     check("L27", &!pool.active_connection());
 }
 
@@ -63,18 +52,19 @@ async fn connection_handling__test_lease_connection_makes_the_lease_permanent_ev
     let mut conn = None;
     pool.with_connection(async |c| {
         conn = Some(c.clone());
-        check("L37", &pool.active_connection());
+        check_held("L37", &["assert_predicate"], pool.active_connection());
         for _ in 0..2 {
             let again = pool.lease_connection().await.unwrap();
-            check("L39", &same(c, &again));
+            check_held("L39", &["assert_same"], same(c, &again));
         }
     })
     .await
     .unwrap();
-    check("L43", &pool.active_connection());
-    check(
+    check_held("L43", &["assert_predicate"], pool.active_connection());
+    check_held(
         "L44",
-        &same(&conn.unwrap(), &pool.lease_connection().await.unwrap()),
+        &["assert_same"],
+        same(&conn.unwrap(), &pool.lease_connection().await.unwrap()),
     );
     pool.release_connection();
 }
@@ -89,7 +79,11 @@ async fn connection_handling__test_lease_connection_makes_the_lease_permanent_ev
     let pool = cx.db().connection_pool();
     pool.release_connection();
     pool.with_connection_preventing_permanent(async |c| {
-        check("L51", &same(c, &pool.lease_connection().await.unwrap()));
+        check_held(
+            "L51",
+            &["assert_same"],
+            same(c, &pool.lease_connection().await.unwrap()),
+        );
     })
     .await
     .unwrap();
@@ -109,25 +103,27 @@ async fn connection_handling__test_with_connection_prevent_permanent_checkout_tr
     let leased = pool
         .with_connection(async |c| {
             let leased = pool.lease_connection().await.unwrap();
-            check("L64", &same(c, &leased));
+            check_held("L64", &["assert_same"], same(c, &leased));
             pool.with_connection_preventing_permanent(async |inner| {
-                check("L67", &same(&leased, inner));
+                check_held("L67", &["assert_same"], same(&leased, inner));
             })
             .await
             .unwrap();
-            check("L70", &pool.active_connection());
-            check(
+            check_held("L70", &["assert_predicate"], pool.active_connection());
+            check_held(
                 "L71",
-                &same(&leased, &pool.lease_connection().await.unwrap()),
+                &["assert_same"],
+                same(&leased, &pool.lease_connection().await.unwrap()),
             );
             leased
         })
         .await
         .unwrap();
-    check("L74", &pool.active_connection());
-    check(
+    check_held("L74", &["assert_predicate"], pool.active_connection());
+    check_held(
         "L75",
-        &same(&leased, &pool.lease_connection().await.unwrap()),
+        &["assert_same"],
+        same(&leased, &pool.lease_connection().await.unwrap()),
     );
     pool.release_connection();
 }
@@ -143,11 +139,11 @@ async fn connection_handling__test_with_connection_use_the_already_leased_connec
     let leased = pool.lease_connection().await.unwrap();
     check_held("L82", &["assert_predicate"], pool.active_connection());
     pool.with_connection(async |c| {
-        check_held("L85", &["assert_same"], same(&leased, c).0);
+        check_held("L85", &["assert_same"], same(&leased, c));
         check_held(
             "L86",
             &["assert_same"],
-            same(&pool.lease_connection().await.unwrap(), c).0,
+            same(&pool.lease_connection().await.unwrap(), c),
         );
     })
     .await
@@ -156,7 +152,7 @@ async fn connection_handling__test_with_connection_use_the_already_leased_connec
     check_held(
         "L90",
         &["assert_same"],
-        same(&pool.lease_connection().await.unwrap(), &leased).0,
+        same(&pool.lease_connection().await.unwrap(), &leased),
     );
     pool.release_connection();
 }
@@ -171,18 +167,18 @@ async fn connection_handling__test_with_connection_is_reentrant() {
     let leased = pool.lease_connection().await.unwrap();
     check_held("L95", &["assert_predicate"], pool.active_connection());
     pool.with_connection(async |c| {
-        check_held("L98", &["assert_same"], same(&leased, c).0);
+        check_held("L98", &["assert_same"], same(&leased, c));
         check_held(
             "L99",
             &["assert_same"],
-            same(&pool.lease_connection().await.unwrap(), c).0,
+            same(&pool.lease_connection().await.unwrap(), c),
         );
         pool.with_connection(async |c2| {
-            check_held("L102", &["assert_same"], same(&leased, c2).0);
+            check_held("L102", &["assert_same"], same(&leased, c2));
             check_held(
                 "L103",
                 &["assert_same"],
-                same(&pool.lease_connection().await.unwrap(), c2).0,
+                same(&pool.lease_connection().await.unwrap(), c2),
             );
         })
         .await
@@ -194,7 +190,7 @@ async fn connection_handling__test_with_connection_is_reentrant() {
     check_held(
         "L108",
         &["assert_same"],
-        same(&pool.lease_connection().await.unwrap(), &leased).0,
+        same(&pool.lease_connection().await.unwrap(), &leased),
     );
     pool.release_connection();
 }
@@ -213,17 +209,22 @@ async fn connection_handling__test_connection_is_a_soft_deprecated_alias_to_leas
     let mut conn = None;
     pool.with_connection(async |c| {
         conn = Some(c.clone());
-        check("L120", &pool.active_connection());
+        check_held("L120", &["assert_predicate"], pool.active_connection());
         for _ in 0..2 {
-            check("L122", &same(c, &pool.connection(false).await.unwrap().0));
+            check_held(
+                "L122",
+                &["assert_same"],
+                same(c, &pool.connection(false).await.unwrap().0),
+            );
         }
     })
     .await
     .unwrap();
-    check("L126", &pool.active_connection());
-    check(
+    check_held("L126", &["assert_predicate"], pool.active_connection());
+    check_held(
         "L127",
-        &same(&conn.unwrap(), &pool.connection(false).await.unwrap().0),
+        &["assert_same"],
+        same(&conn.unwrap(), &pool.connection(false).await.unwrap().0),
     );
     pool.release_connection();
 }
@@ -268,7 +269,11 @@ async fn connection_handling__test_connection_raises_an_error_if_activerecord_pe
     .await
     .unwrap();
     pool.lease_connection().await.unwrap();
-    check("L177", &Same(pool.connection(false).await.is_ok()));
+    check_held(
+        "L177",
+        &["assert_nothing_raised"],
+        pool.connection(false).await.is_ok(),
+    );
     pool.release_connection();
 }
 
@@ -284,7 +289,11 @@ async fn connection_handling__test_connection_doesn_t_make_the_lease_permanent_i
     let pool = cx.db().connection_pool();
     pool.release_connection();
     pool.with_connection_preventing_permanent(async |c| {
-        check("L188", &same(c, &pool.connection(true).await.unwrap().0));
+        check_held(
+            "L188",
+            &["assert_same"],
+            same(c, &pool.connection(true).await.unwrap().0),
+        );
     })
     .await
     .unwrap();

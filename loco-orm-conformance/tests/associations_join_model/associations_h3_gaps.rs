@@ -8,7 +8,7 @@ use loco_orm_conformance::ar::assoc::nq::{NqAuthor, NqBook, NqPost};
 use loco_orm_conformance::ar::au::{AuAuthor, AuCategorization, AuCategory, StrictCategory};
 use loco_orm_conformance::ar::cr::{CrBook, CrOrder, CrOrderAgreement, ShBlogPost, ShComment};
 use loco_orm_conformance::ar::ij::{Author as IjAuthor, Comment as IjComment, Post as IjPost};
-use loco_orm_conformance::oracle::check_relation_sql;
+use loco_orm_conformance::oracle::{check_relation_sql, unchecked};
 use loco_orm_conformance::prelude::*;
 
 const THROUGH_FIXTURES: &[&str] = &["authors", "categories", "categorizations"];
@@ -1114,8 +1114,19 @@ async fn associations__test_preload_groups_queries_with_same_sql_at_second_level
 
 #[tokio::test]
 async fn associations__test_preload_with_grouping_sets_inverse_association() {
+    use loco_orm_conformance::ar::assoc::Author;
     let cx = Cx::new(&["author_favorites", "authors"]).await;
     let tx = cx.tx().await;
+    // `AuthorFavorite.create!(author: mary, favorite_author: bob)`, beside the row of the fixtures.
+    let mary = Author::find(2).on(&tx).await.unwrap();
+    let bob = Author::find(3).on(&tx).await.unwrap();
+    AuthorFavorite::new()
+        .set(AuthorFavorite::author_id, mary.id)
+        .set(AuthorFavorite::favorite_author_id, bob.id)
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
     let favorites = AuthorFavorite::query()
         .order(AuthorFavorite::id)
         .all()
@@ -1201,6 +1212,11 @@ async fn associations__test_preload_with_some_records_already_loaded() {
         .unwrap()
         .remove(0);
     check("L1339", &bob_row.author().is_some());
+    unchecked(
+        "L1340",
+        &["refute"],
+        "a plain row has no accessor for the association, loaded or not: what is loaded is in its type",
+    );
     let (loaded, sql) = capture(async {
         Preloader::spec(IjPost::author)
             .over(vec![Row::Loaded(bob_row), Row::Plain(mary_post)])

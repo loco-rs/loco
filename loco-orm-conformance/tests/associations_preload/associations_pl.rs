@@ -3,8 +3,8 @@
 //!
 //! `Preloader.new(records:, associations:, available_records:)` is `Preloader::on(rows)
 //! .with(Relation.available(pool))`: the pool is per relation (guide §109). Rails' object identity
-//! (`assert_same`) is the value of the loaded row, and `loaded?` marks are not asserted: a loaded
-//! row is a different type (`post::With<..>`). An `assert_no_queries` block that holds the
+//! (`assert_same`) is the value of the loaded row, and `loaded?` is what the loaded row
+//! (`post::With<..>`) carries, read without a statement; a plain row has no such accessor. An `assert_no_queries` block that holds the
 //! preload is the statements the preload sent; one that reads loaded accessors holds no value of
 //! ours (D178).
 use loco_orm_conformance::ar::assoc::j1::{Post, Tagging};
@@ -47,7 +47,7 @@ async fn associations__test_preload_groups_queries_with_same_scope() {
     let book = PlBook::find(1).on(&tx).await.unwrap();
     let welcome = post(WELCOME, &tx).await;
     // One statement reads the authors of a book and of a post.
-    let (_, sql) = Box::pin(capture(async {
+    let ((books, posts), sql) = Box::pin(capture(async {
         Preloader::on(vec![book])
             .includes(PlBook::author)
             .also(Preloader::on(vec![welcome]).includes(PlPost::author))
@@ -59,7 +59,12 @@ async fn associations__test_preload_groups_queries_with_same_scope() {
     .await;
     check("L888", &sql.statements.len());
     check("L888/1:assert_equal", &sql.statements.len());
-    // `assert_no_queries { book.author; post.author }` reads loaded accessors: no value of ours.
+    let (authors, reads) =
+        capture(async { (books[0].author().is_some(), posts[0].author().is_some()) }).await;
+    if authors != (true, true) {
+        panic!("L893: the book and the post carry their authors: {authors:?}");
+    }
+    check("L893", &reads.statements.len());
 }
 
 #[tokio::test]
@@ -140,8 +145,11 @@ async fn associations__test_preload_with_only_some_records_available() {
     .await;
     check("L1323", &sql.statements.len());
     check("L1323/1:assert_equal", &sql.statements.len());
-    check("L1327/0:assert_same", &loaded[0].author());
-    check("L1327/2:assert_equal", &loaded[1].author());
+    let ((bob, mary), reads) =
+        capture(async { (loaded[0].author().cloned(), loaded[1].author().cloned()) }).await;
+    check("L1327", &reads.statements.len());
+    check("L1327/0:assert_same", &bob);
+    check("L1327/2:assert_equal", &mary);
 }
 
 #[tokio::test]
@@ -250,7 +258,9 @@ async fn associations__test_preload_with_available_records_queries_when_incomple
     .await;
     check("L1428", &sql.statements.len());
     check("L1428/1:assert_equal", &sql.statements.len());
-    check("L1432/2:assert_equal", &loaded[0].author());
+    let (david, reads) = capture(async { loaded[0].author().cloned() }).await;
+    check("L1432", &reads.statements.len());
+    check("L1432/2:assert_equal", &david);
 }
 
 // ---- an optional polymorphic reference ------------------------------------------------

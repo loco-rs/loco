@@ -389,7 +389,14 @@ async fn associations__has_and_belongs_to_many_associations__test_distinct_after
         .on(&tx)
         .await
         .unwrap();
-    check("L378", &projects.len());
+    let size = dev
+        .assoc(Developer::projects)
+        .collection()
+        .size()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L378", &(size == projects.len()).then_some(size));
     // `projects.uniq`: the same project is one record.
     let mut keys: Vec<i64> = projects.iter().map(|p| *p.id.get()).collect();
     keys.sort_unstable();
@@ -427,12 +434,12 @@ async fn associations__has_and_belongs_to_many_associations__test_distinct_befor
     check(
         "L385",
         &active_record
-            .related(Project::developers)
-            .all()
+            .assoc(Project::developers)
+            .collection()
+            .size()
             .on(&tx)
             .await
-            .unwrap()
-            .len(),
+            .unwrap(),
     );
 }
 
@@ -466,12 +473,12 @@ async fn associations__has_and_belongs_to_many_associations__test_distinct_optio
     check(
         "L392",
         &project
-            .related(Project::developers)
-            .all()
+            .assoc(Project::developers)
+            .collection()
+            .size()
             .on(&tx)
             .await
-            .unwrap()
-            .len(),
+            .unwrap(),
     );
 
     project
@@ -489,12 +496,12 @@ async fn associations__has_and_belongs_to_many_associations__test_distinct_optio
     check(
         "L396",
         &project
-            .related(Project::developers)
-            .all()
+            .assoc(Project::developers)
+            .collection()
+            .size()
             .on(&tx)
             .await
-            .unwrap()
-            .len(),
+            .unwrap(),
     );
 }
 
@@ -2000,7 +2007,7 @@ async fn associations__has_and_belongs_to_many_associations__test_find_grouped()
         .joins(HabtmPost::categories)
         .filter(N1Category::id.eq(Id::new(1)))
         .group(HabtmPost::author_id)
-        .select(HabtmPost::author_id)
+        .select(count_of(HabtmPost::id))
         .all()
         .on(&tx)
         .await
