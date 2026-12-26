@@ -24,6 +24,7 @@ mod functions;
 mod infinite;
 mod inverse;
 mod keyed;
+mod limited;
 mod listed;
 mod long;
 mod moved;

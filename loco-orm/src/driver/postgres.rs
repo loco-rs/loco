@@ -394,8 +394,8 @@ impl sqlx::Encode<'_, sqlx::Postgres> for Document<'_> {
     }
 }
 
-fn prepare(statement: &Statement) -> Result<Query> {
-    encode(statement)
+fn prepare(statement: &Statement, cfg: &super::PgOpts) -> Result<Query> {
+    encode(statement, &cfg.limits)
         .map_err(|e| super::bind_names::hide_values(e, &statement.sql, &statement.binds))
 }
 
@@ -434,18 +434,85 @@ impl sqlx::Encode<'_, sqlx::Postgres> for WholeMicros {
     }
 }
 
+/// The limits written into the statements of a pool so far. Each makes a prepared statement of its
+/// own, and a limit may come from a request, so the ones that find no place here stay binds.
+#[derive(Debug, Default)]
+pub struct WrittenLimits {
+    places: [std::sync::OnceLock<i64>; 16],
+    /// The last texts made: a statement sent again with the same text and limit takes its own.
+    texts: std::sync::Mutex<Vec<WrittenText>>,
+}
+
+/// The text of a cached statement, its limit, and the text with the limit written in.
+type WrittenText = (crate::ast::SqlText, i64, std::sync::Arc<str>);
+
+impl WrittenLimits {
+    /// The text of a statement that ends in a bound `LIMIT`, with the number in its place.
+    ///
+    /// PostgreSQL cannot tell how many rows a bound `LIMIT` leaves, so it finds a plan made for the
+    /// number cheaper than one for any number, and plans the statement again on every execution. An
+    /// `OFFSET` stays a bind, as the pages of a list would each make a prepared statement.
+    fn write(&self, statement: &Statement) -> Option<std::sync::Arc<str>> {
+        let Some(Bind::I64(limit @ 0..)) = statement.binds.last() else {
+            return None;
+        };
+        let sql = statement.sql.as_str();
+        // A text used once has an address no other statement will have.
+        let kept = !statement.sql.is_one_off();
+        if kept && let Some(text) = self.made(sql, *limit) {
+            return Some(text);
+        }
+        let (head, number) = sql.rsplit_once(" LIMIT $")?;
+        // An equal value may share the placeholder, which then has to stay.
+        let shared = || {
+            (head.match_indices('$')).any(|(at, _)| {
+                head[at + 1..]
+                    .strip_prefix(number)
+                    .is_some_and(|rest| !rest.starts_with(|c: char| c.is_ascii_digit()))
+            })
+        };
+        if number.parse() != Ok(statement.binds.len()) || shared() || !self.has_place(*limit) {
+            return None;
+        }
+        let text = std::sync::Arc::<str>::from(format!("{head} LIMIT {limit}"));
+        if kept && let Ok(mut texts) = self.texts.lock() {
+            if texts.len() >= 32 {
+                texts.clear();
+            }
+            texts.push((statement.sql.clone(), *limit, text.clone()));
+        }
+        Some(text)
+    }
+
+    fn made(&self, sql: &str, limit: i64) -> Option<std::sync::Arc<str>> {
+        let texts = self.texts.lock().ok()?;
+        let made = texts
+            .iter()
+            .find(|(text, l, _)| *l == limit && std::ptr::eq(text.as_str(), sql));
+        made.map(|(_, _, text)| text.clone())
+    }
+
+    /// Whether `limit` has a place, or takes the first free one.
+    fn has_place(&self, limit: i64) -> bool {
+        (self.places.iter()).any(|place| *place.get_or_init(|| limit) == limit)
+    }
+}
+
 #[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
-fn encode(statement: &Statement) -> Result<Query> {
+fn encode(statement: &Statement, limits: &WrittenLimits) -> Result<Query> {
     use sqlx::Arguments as _;
 
     let is_untyped = |bind: &Bind| matches!(bind, Bind::Text(v) if v.ends_with(' '));
-    let sql = statement.sql.shared();
+    let (sql, binds) = match limits.write(statement) {
+        Some(text) => (text, &statement.binds[..statement.binds.len() - 1]),
+        None => (statement.sql.shared(), &statement.binds[..]),
+    };
     // The driver's prepared-statement cache is keyed by the SQL text and keeps the parameter types
     // of the first call. The same `char(n)` finder runs padded (untyped) for a short key and
     // unpadded (`text`) for a full-width one, so whichever shape ran first would decide the type
     // for the other and a padded key then matches nothing. A comment naming the untyped
     // parameters gives each shape its own cache entry. Nothing is allocated when none is.
-    let untyped: Vec<String> = (statement.binds.iter().enumerate())
+    let untyped: Vec<String> = (binds.iter().enumerate())
         .filter(|(_, b)| is_untyped(b))
         .map(|(i, _)| (i + 1).to_string())
         .collect();
@@ -454,18 +521,15 @@ fn encode(statement: &Statement) -> Result<Query> {
     } else {
         format!("{sql} /* untyped:{} */", untyped.join(",")).into()
     };
-    let cached = super::keeps_prepared(&sql, !statement.binds.is_empty());
+    let cached = super::keeps_prepared(&sql, !binds.is_empty());
     // Room for every bind up front: the argument buffer then never regrows while binding.
     let mut args = sqlx::postgres::PgArguments::default();
     let size = |b: &Bind| 4 + if let Bind::Text(v) = b { v.len() } else { 16 };
-    args.reserve(
-        statement.binds.len(),
-        statement.binds.iter().map(size).sum(),
-    );
+    args.reserve(binds.len(), binds.iter().map(size).sum());
     let sql = super::statement_text(sql).map_err(|e| translate(e, Dialect::Postgres))?;
     // The values go straight into the argument buffer: `Query::bind` moves the whole query, once per value.
     let mut failed: Option<sqlx::error::BoxDynError> = None;
-    for (at, bind) in statement.binds.iter().enumerate() {
+    for (at, bind) in binds.iter().enumerate() {
         let added = match bind {
             Bind::Null(kind) => match kind {
                 LogicalType::Bool => args.add(None::<bool>),
@@ -610,7 +674,7 @@ where
     let read = super::is_read(&statement.sql);
     let sql = statement.sql.shared();
     let local = statement.local;
-    let query = prepare(&statement)?;
+    let query = prepare(&statement, cfg)?;
     let mut rejected = super::stored::Rejected::default();
     let mut seen = false;
     let sent = super::warnings::watch(
@@ -801,7 +865,7 @@ async fn copy_or_run_inner(
         }
         return sent.map_err(fail);
     }
-    let done = prepare(statement)?
+    let done = prepare(statement, cfg)?
         .execute(&mut *conn)
         .await
         .map_err(fail)?;
@@ -835,7 +899,7 @@ where
     let read = super::is_read(&statement.sql);
     let sql = statement.sql.shared();
     let local = statement.local;
-    let query = match prepare(&statement) {
+    let query = match prepare(&statement, cfg) {
         Ok(query) => query,
         Err(error) => {
             out.send(Err(error)).await.ok();
@@ -945,7 +1009,7 @@ where
     let read = super::is_read(&statement.sql);
     let sql = statement.sql.shared();
     let local = statement.local;
-    let query = prepare(&statement)?;
+    let query = prepare(&statement, cfg)?;
     let mut rejected = super::stored::Rejected::default();
     let sent = super::warnings::watch(
         &cfg.warnings,
@@ -995,7 +1059,7 @@ where
         .await?;
         return Ok(done.rows_affected());
     }
-    let query = prepare(&statement)?;
+    let query = prepare(&statement, cfg)?;
     let mut rejected = super::stored::Rejected::default();
     let sent = super::warnings::watch(
         &cfg.warnings,
