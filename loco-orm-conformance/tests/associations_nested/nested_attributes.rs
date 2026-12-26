@@ -2066,7 +2066,13 @@ async fn nested_attributes__test_do_not_allow_assigning_foreign_key_when_reusing
         .await
         .unwrap();
     Graph::of(&pirate)
-        .nested(Pirate::ship, ship(r#"{"name": "Ship 1"}"#))
+        .nested(
+            Pirate::ship,
+            ship(format!(
+                r#"{{"name": "Ship 1", "pirate_id": {}}}"#,
+                pirate.id.get() + 1
+            )),
+        )
         .save()
         .on(&tx)
         .await

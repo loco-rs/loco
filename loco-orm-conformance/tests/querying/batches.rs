@@ -300,15 +300,26 @@ async fn batches__test_in_batches_should_be_loaded() {
 async fn batches__test_in_batches_if_not_loaded_executes_more_queries() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    let loaded = RefCell::new(Vec::new());
     let (_, sql) = capture(
         Post::query()
             .batch_size(1)
             .in_batches()
             .load(false)
-            .each(async |_| Ok(()))
+            .each(async |b| {
+                loaded.borrow_mut().push(b.loaded());
+                Ok(())
+            })
             .on(&tx),
     )
     .await;
+    // `assert_not_predicate relation, :loaded?` in the block, once for each post.
+    for (i, loaded) in loaded.into_inner().into_iter().enumerate() {
+        check(
+            &format!("L459/{}:refute", 1 + 3 * i),
+            &loaded.then_some(true),
+        );
+    }
     check("L459", &sent(&sql));
 }
 

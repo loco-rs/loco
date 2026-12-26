@@ -140,11 +140,11 @@ uniq_rows! {
     arel__nodes__true__test_equality_is_not_equal_with_other_nodes, "L16", 2,
         User::filter(Cond::<User>::always()).select(User::id), User::query().select(User::id).distinct();
     arel__nodes__window__test_equality_is_equal_with_equal_ivars, "L19", 1,
-        User::query().select(count_of(User::id).over(Window::new().partition_by(User::id))),
-        User::query().select(count_of(User::id).over(Window::new().partition_by(User::id)));
+        User::query().select(count_of(User::id).over(Window::new().order((User::id, User::name)).partition_by(User::id).frame(Frame::rows_from(Bound::Preceding(3))))),
+        User::query().select(count_of(User::id).over(Window::new().order((User::id, User::name)).partition_by(User::id).frame(Frame::rows_from(Bound::Preceding(3)))));
     arel__nodes__window__test_equality_is_not_equal_with_different_ivars, "L32", 2,
-        User::query().select(count_of(User::id).over(Window::new().partition_by(User::id))),
-        User::query().select(count_of(User::id).over(Window::new().partition_by(User::name)));
+        User::query().select(count_of(User::id).over(Window::new().order((User::id, User::name)).partition_by(User::id).frame(Frame::rows_from(Bound::Preceding(3))))),
+        User::query().select(count_of(User::id).over(Window::new().order((User::id, User::name)).partition_by(User::name).frame(Frame::rows_from(Bound::Preceding(3)))));
     arel__nodes__over__test_equality_is_equal_with_equal_ivars, "L58", 1,
         User::query().select(count_of(User::id).over(Window::new().partition_by(User::id))),
         User::query().select(count_of(User::id).over(Window::new().partition_by(User::id)));

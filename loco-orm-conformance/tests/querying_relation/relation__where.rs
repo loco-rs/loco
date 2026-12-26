@@ -34,7 +34,9 @@ async fn relation__where__test_belongs_to_shallow_where() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `author.id = 1; Post.where(author: author)`: the author's key on `author_id`.
-    let q = Post::filter(Post::author_id.eq(Id::new(1)));
+    use loco_orm_conformance::ar::assoc::t3;
+    let author = t3::Author::find(Id::new(1)).on(&tx).await.unwrap();
+    let q = t3::Post::filter(t3::Post::author.is(&author).unwrap());
     check("L185", &q.to_sql_inline(tx.dialect()));
 }
 
