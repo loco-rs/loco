@@ -1,5 +1,4 @@
-//! `date_time_test.rb`. The assignment-cast rows (`""`, a bad string, a `Date` for a time)
-//! and the `Time.zone` rows are not ports (R04, R17 spec 12.20); a column holds one UTC instant.
+//! `date_time_test.rb`: a column holds one UTC instant. The rows that assign text are in `r04.rs`.
 use loco_orm::raw;
 use loco_orm_conformance::models::Task;
 use loco_orm_conformance::oracle::Dialect;
@@ -71,12 +70,12 @@ async fn date_time__test_assign_in_local_timezone() {
         .and_then(|d| d.and_hms_opt(12, 0, 0))
         .unwrap_or_default()
         .and_utc();
-    let task = LocalTask::new()
-        .set(LocalTask::starting, now)
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
+    let task = LocalTask::new().set(LocalTask::starting, now);
+    check("L79", &task.attribute(LocalTask::starting));
+    // The same instant comes back from the row.
+    let task = task.create().on(&tx).await.unwrap();
     let reloaded = LocalTask::find(task.id).on(&tx).await.unwrap();
-    check("L79", &reloaded.starting);
+    if reloaded.starting != Some(now) {
+        panic!("the row has another instant: {:?}", reloaded.starting);
+    }
 }

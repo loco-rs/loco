@@ -5,7 +5,7 @@ use loco_orm::pg::{Box2D, Circle, LSeg, Line, Path, Point, Polygon};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::reflect::DbColumn;
-use loco_orm_conformance::mig::Sym;
+use loco_orm_conformance::mig::{Mig, Sym};
 use loco_orm_conformance::oracle::{check_held, check_match, rails_skipped};
 use loco_orm_conformance::prelude::*;
 use serde_json::json;
@@ -69,6 +69,18 @@ async fn points() -> Cx {
     cx
 }
 
+/// `PostgresqlPoint.column_defaults[name]`: the column's default in the catalog, as a point.
+async fn column_default(cx: &Cx, name: &str) -> Option<Point> {
+    let column = cx
+        .db()
+        .schema()
+        .column("postgresql_points", name)
+        .await
+        .unwrap()
+        .unwrap();
+    column.default_text().map(|text| text.parse().unwrap())
+}
+
 /// `ActiveRecord::Point`, as the trace holds the struct.
 fn point(point: Option<Point>) -> serde_json::Value {
     point.map_or(
@@ -112,15 +124,12 @@ async fn adapters__postgresql__geometric__test_default() {
         return;
     }
     let cx = points().await;
-    // `column_defaults` and `PostgresqlPoint.new` both carry what a row takes when the column is left out.
-    run(&cx, "INSERT INTO postgresql_points (x) VALUES (NULL)").await;
-    let row = PgPoint::query().sole().on(cx.db()).await.unwrap();
-    for line in ["L49", "L50"] {
-        check(line, &point(row.y));
-    }
-    for line in ["L52", "L53"] {
-        check(line, &point(row.z));
-    }
+    // `column_defaults` is what the catalog says; `PostgresqlPoint.new` is what a new row takes.
+    let row = PgPoint::new().create().on(cx.db()).await.unwrap();
+    check("L49", &point(column_default(&cx, "y").await));
+    check("L50", &point(row.y));
+    check("L52", &point(column_default(&cx, "z").await));
+    check("L53", &point(row.z));
 }
 
 #[tokio::test]
@@ -130,16 +139,16 @@ async fn adapters__postgresql__geometric__test_schema_dumping() {
     }
     let cx = points().await;
     let out = dump_table(&cx, "postgresql_points").await;
-    check_match("L58", &out, r#"t\.point\("x"\)"#);
+    check_match("L58", &out, r#"t\.point\("x"\)\.null\(\);"#);
     check_match(
         "L59",
         &out,
-        r#"t\.point\("y"\)[^\n]*default_sql\("'\(12\.2,13\.3\)'"\)"#,
+        r#"t\.point\("y"\)\.null\(\)\.default_sql\("'\(12\.2,13\.3\)'"\);"#,
     );
     check_match(
         "L60",
         &out,
-        r#"t\.point\("z"\)[^\n]*default_sql\("'\(14\.4,15\.5\)'"\)"#,
+        r#"t\.point\("z"\)\.null\(\)\.default_sql\("'\(14\.4,15\.5\)'"\);"#,
     );
 }
 
@@ -212,8 +221,8 @@ async fn adapters__postgresql__geometric__test_array_assignment() {
         return;
     }
     let _cx = points().await;
-    let p = Point::cast(&json!([1, 2])).unwrap();
-    check("L88", &point(p));
+    let p = PgPoint::new().set(PgPoint::x, Point::cast(&json!([1, 2])).unwrap());
+    check("L88", &point(p.attribute(PgPoint::x)));
 }
 
 #[tokio::test]
@@ -222,10 +231,11 @@ async fn adapters__postgresql__geometric__test_hash_assignment() {
         return;
     }
     let _cx = points().await;
-    let x = Point::cast(&json!({"x": 1, "y": 2})).unwrap();
-    let y = Point::cast(&json!({"x": 3, "y": 4})).unwrap();
-    check("L94", &point(x));
-    check("L95", &point(y));
+    let p = PgPoint::new()
+        .set(PgPoint::x, Point::cast(&json!({"x": 1, "y": 2})).unwrap())
+        .set(PgPoint::y, Point::cast(&json!({"x": 3, "y": 4})).unwrap());
+    check("L94", &point(p.attribute(PgPoint::x)));
+    check("L95", &point(p.attribute(PgPoint::y)));
 }
 
 #[tokio::test]
@@ -234,8 +244,8 @@ async fn adapters__postgresql__geometric__test_string_assignment() {
         return;
     }
     let _cx = points().await;
-    let p = Point::cast(&json!("(1, 2)")).unwrap();
-    check("L101", &point(p));
+    let p = PgPoint::new().set(PgPoint::x, Point::cast(&json!("(1, 2)")).unwrap());
+    check("L101", &point(p.attribute(PgPoint::x)));
 }
 
 #[tokio::test]
@@ -244,10 +254,8 @@ async fn adapters__postgresql__geometric__test_empty_string_assignment() {
         return;
     }
     let _cx = points().await;
-    check(
-        "L106",
-        &Point::cast(&json!("")).unwrap().map(|p| (p.x, p.y)),
-    );
+    let p = PgPoint::new().set(PgPoint::x, Point::cast(&json!("")).unwrap());
+    check("L106", &point(p.attribute(PgPoint::x)));
 }
 
 #[tokio::test]
@@ -262,13 +270,10 @@ async fn adapters__postgresql__geometric__test_array_of_points_round_trip() {
         Point::new(2.0, 3.0),
         Point::new(3.0, 4.0),
     ];
-    let p = PgPoint::new()
-        .set(PgPoint::array_of_points, expected.clone())
-        .create()
-        .on(db)
-        .await
-        .unwrap();
-    check("L117", &points_of(p.array_of_points.as_deref()));
+    let p = PgPoint::new().set(PgPoint::array_of_points, expected);
+    let assigned = p.attribute(PgPoint::array_of_points);
+    check("L117", &points_of(assigned.as_deref()));
+    let p = p.create().on(db).await.unwrap();
     let p = PgPoint::find(p.id).on(db).await.unwrap();
     check("L120", &points_of(p.array_of_points.as_deref()));
 }
@@ -298,15 +303,12 @@ async fn adapters__postgresql__geometric__test_legacy_default() {
         return;
     }
     let cx = points().await;
-    run(&cx, "INSERT INTO postgresql_points (x) VALUES (NULL)").await;
-    let row = PgPoint::query().sole().on(cx.db()).await.unwrap();
+    let row = PgPoint::new().create().on(cx.db()).await.unwrap();
     // The legacy type reads a point as `[x, y]`.
-    for line in ["L134", "L135"] {
-        check(line, &pair(row.legacy_y));
-    }
-    for line in ["L137", "L138"] {
-        check(line, &pair(row.legacy_z));
-    }
+    check("L134", &pair(column_default(&cx, "legacy_y").await));
+    check("L135", &pair(row.legacy_y));
+    check("L137", &pair(column_default(&cx, "legacy_z").await));
+    check("L138", &pair(row.legacy_z));
 }
 
 #[tokio::test]
@@ -316,16 +318,16 @@ async fn adapters__postgresql__geometric__test_legacy_schema_dumping() {
     }
     let cx = points().await;
     let out = dump_table(&cx, "postgresql_points").await;
-    check_match("L143", &out, r#"t\.point\("legacy_x"\)"#);
+    check_match("L143", &out, r#"t\.point\("legacy_x"\)\.null\(\);"#);
     check_match(
         "L144",
         &out,
-        r#"t\.point\("legacy_y"\)[^\n]*default_sql\("'\(12\.2,13\.3\)'"\)"#,
+        r#"t\.point\("legacy_y"\)\.null\(\)\.default_sql\("'\(12\.2,13\.3\)'"\);"#,
     );
     check_match(
         "L145",
         &out,
-        r#"t\.point\("legacy_z"\)[^\n]*default_sql\("'\(14\.4,15\.5\)'"\)"#,
+        r#"t\.point\("legacy_z"\)\.null\(\)\.default_sql\("'\(14\.4,15\.5\)'"\);"#,
     );
 }
 
@@ -555,11 +557,11 @@ async fn adapters__postgresql__geometric__test_schema_dumping_2() {
     }
     let cx = geometrics().await;
     let out = dump_table(&cx, "postgresql_geometrics").await;
-    check_match("L243", &out, r#"t\.lseg\("a_line_segment"\)"#);
-    check_match("L244", &out, r#"t\.box_\("a_box"\)"#);
-    check_match("L245", &out, r#"t\.path\("a_path"\)"#);
-    check_match("L246", &out, r#"t\.polygon\("a_polygon"\)"#);
-    check_match("L247", &out, r#"t\.circle\("a_circle"\)"#);
+    check_match("L243", &out, r#"t\.lseg\("a_line_segment"\)\.null\(\);"#);
+    check_match("L244", &out, r#"t\.box_\("a_box"\)\.null\(\);"#);
+    check_match("L245", &out, r#"t\.path\("a_path"\)\.null\(\);"#);
+    check_match("L246", &out, r#"t\.polygon\("a_polygon"\)\.null\(\);"#);
+    check_match("L247", &out, r#"t\.circle\("a_circle"\)\.null\(\);"#);
 }
 
 // ----- PostgreSQLGeometricLineTest ---------------------------------------------------------------
@@ -622,21 +624,33 @@ async fn adapters__postgresql__geometric__test_schema_dumping_for_line_type() {
     }
     let cx = lines().await;
     let out = dump_table(&cx, "postgresql_lines").await;
-    check_match("L294", &out, r#"t\.line\("a_line"\)"#);
+    check_match("L294", &out, r#"t\.line\("a_line"\)\.null\(\);"#);
 }
 
 // ----- PostgreSQLGeometricTypesTest ---------------------------------------------------------------
 
 /// `connection.create_table(:testings) { |t| t.<kind> :foo_<kind> }`, then `column_exists?` and the column's type.
 async fn creating_column(kind: &'static str) {
-    let cx = Cx::isolated(&[]).await;
+    let mut m = Mig::new().await;
     let name = format!("foo_{kind}");
-    run(
-        &cx,
-        &format!("CREATE TABLE testings (id bigserial PRIMARY KEY, {name} {kind})"),
-    )
-    .await;
-    let column = cx.db().schema().column("testings", &name).await.unwrap();
+    let column = name.clone();
+    m.apply(move |s| {
+        s.create_table("testings", |t| {
+            match kind {
+                "point" => t.point(&column),
+                "line" => t.line(&column),
+                "lseg" => t.lseg(&column),
+                "box" => t.box_(&column),
+                "path" => t.path(&column),
+                "polygon" => t.polygon(&column),
+                "circle" => t.circle(&column),
+                _ => unreachable!("{kind}"),
+            };
+        });
+    })
+    .await
+    .unwrap();
+    let column = m.db().schema().column("testings", &name).await.unwrap();
     check_held("L372", &["assert"], column.is_some());
     check("L377", &kind_of(&column.unwrap()));
 }

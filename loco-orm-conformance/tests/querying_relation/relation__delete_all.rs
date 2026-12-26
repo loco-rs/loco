@@ -87,11 +87,8 @@ async fn relation__delete_all__test_destroy_all() {
     // handle on (D60), each `all` is its own read.
     check("L20", &davids().order(RqAuthor::id).all().on(&tx).await);
     let before = authors(&tx).await.unwrap();
-    // `davids.destroy_all` loads the rows and destroys each through its own `delete`.
-    let destroyed = davids().order(RqAuthor::id).all().on(&tx).await.unwrap();
-    for author in destroyed.clone() {
-        author.destroy().on(&tx).await.unwrap();
-    }
+    // `destroyed.first.frozen?` (L26): the destroyed rows are plain values, with no such state.
+    let destroyed = davids().destroy_all().on(&tx).await.unwrap();
     let after = authors(&tx).await.unwrap();
     check("L23/0:assert_equal", &destroyed);
     check("L23", &(after - before));
