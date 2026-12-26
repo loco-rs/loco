@@ -9,18 +9,13 @@ impl Generator<'_> {
     /// The `#[model(callbacks)]` hooks: the chain the application's `Callbacks` implementation runs on each write.
     pub(crate) fn callback_items(&self) -> Option<Tokens> {
         let p = &self.private;
-        let model = self.model;
         self.callbacks.then(|| {
             quote! {
                 const HOOKED: bool = true;
                 #[inline]
-                fn __chain() -> ::core::option::Option<&'static #p::Chain<Self>> {
-                    static CHAIN: ::std::sync::OnceLock<#p::Chain<#model>> = ::std::sync::OnceLock::new();
-                    ::core::option::Option::Some(CHAIN.get_or_init(|| {
-                        let mut chain = #p::Chain::new();
-                        <Self as #p::Callbacks>::callbacks(&mut chain);
-                        chain
-                    }))
+                fn __chain() -> ::core::option::Option<&'static #p::ChainCore> {
+                    static CHAIN: ::std::sync::OnceLock<#p::ChainCore> = ::std::sync::OnceLock::new();
+                    #p::registered_once(&CHAIN, <Self as #p::Callbacks>::__registered)
                 }
                 #[inline]
                 fn __before_create(new: &mut #p::Draft<'_, Self>) -> #p::Result<()> {

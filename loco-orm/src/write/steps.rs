@@ -5,10 +5,10 @@
 //! without the step gets the shared [`nothing`], and none of the step's own code.
 
 use super::row::{own, Kind, Row};
-use super::{callbacks, settle_deleted as settle_destroyed, settle_with, validation_phase, Op};
-use crate::error::ValidationErrors;
+use super::{callbacks, Op};
+use crate::error::{Result, ValidationErrors};
 use crate::exec::{AsPrimary, Erased, Executor};
-use crate::model::{DraftCore, Model};
+use crate::model::{Bound, DraftCore, DraftSlot, Model};
 use crate::prelude::Draft;
 
 pub(super) type DynFuture<'a, T> =
@@ -27,25 +27,96 @@ pub(super) const fn validates<M: Model>() -> bool {
 pub(super) type Check =
     for<'a> fn(DraftCore<'a>, Option<&'a dyn Row>, Erased<'a>) -> DynFuture<'a, ()>;
 
-/// The checks of a model. Which of them it needs is settled by its constants, so the others are
-/// not compiled for it.
-pub(super) const fn check_of<M: Model>() -> Option<Check> {
-    if M::HOOKED || M::DEFAULTS || M::QUERY_RULES {
-        Some(M::every_phase)
-    } else if M::VALIDATED {
-        Some(M::own_rules)
-    } else {
-        None
+/// How a model takes a draft for the steps that see one.
+pub(super) type Drafts = for<'a> fn(DraftCore<'a>) -> Result<Box<dyn Drafted + 'a>>;
+
+/// Whether a write of the model has a step on a [`Drafted`]: the callbacks, the defaults, and the
+/// rules that ask the database.
+pub(super) const fn drafts<M: Model>() -> bool {
+    M::HOOKED || M::DEFAULTS || M::QUERY_RULES
+}
+
+/// A draft of a model, without its type.
+pub(super) trait Drafted: Send {
+    fn core(&mut self) -> DraftCore<'_>;
+    /// `before_save` and `before_create` or `before_update` of the model's `Callbacks`.
+    fn before(&mut self, op: Op) -> Result<()>;
+    fn before_write_in<'a>(
+        &'a mut self,
+        op: Op,
+        db: &'a AsPrimary<'a, Erased<'a>>,
+    ) -> DynFuture<'a, ()>;
+    fn defaults<'a>(&'a mut self, db: &'a Erased<'a>) -> DynFuture<'a, ()>;
+    fn validate<'a>(
+        &'a mut self,
+        db: &'a Erased<'a>,
+        errors: &'a mut ValidationErrors,
+    ) -> DynFuture<'a, ()>;
+}
+
+/// A method is compiled in the unit of the first type its `Self` names. That is the model's own for
+/// this pair, with an array that is always empty; `Draft` alone would send it to a unit that every
+/// model of the application shares.
+impl<M: Model> Drafted for ([M; 0], Draft<'_, M>) {
+    fn core(&mut self) -> DraftCore<'_> {
+        self.1.__core.lend()
     }
+    fn before(&mut self, op: Op) -> Result<()> {
+        match op {
+            Op::Create => M::__before_create(&mut self.1),
+            _ => M::__before_update(&mut self.1),
+        }
+    }
+    fn before_write_in<'a>(
+        &'a mut self,
+        op: Op,
+        db: &'a AsPrimary<'a, Erased<'a>>,
+    ) -> DynFuture<'a, ()> {
+        Box::pin(M::__before_write_in(&mut self.1, op, db))
+    }
+    fn defaults<'a>(&'a mut self, db: &'a Erased<'a>) -> DynFuture<'a, ()> {
+        Box::pin(M::__defaults(&mut self.1, db))
+    }
+    fn validate<'a>(
+        &'a mut self,
+        db: &'a Erased<'a>,
+        errors: &'a mut ValidationErrors,
+    ) -> DynFuture<'a, ()> {
+        Box::pin(M::__validate_ordered(&self.1, db, errors))
+    }
+}
+
+/// The callbacks before the validation of a create or an update.
+pub(super) fn before<'a>(
+    kind: &'static Kind,
+    slot: DraftSlot<'a>,
+    stored: Option<&'a dyn Bound>,
+    op: Op,
+    db: Erased<'a>,
+) -> DynFuture<'a, ()> {
+    let Some(drafted) = kind.drafted.filter(|_| kind.hooked) else {
+        return nothing();
+    };
+    Box::pin(async move {
+        let mut draft = drafted(DraftCore::new(slot, stored, kind.facts))?;
+        draft.before(op)?;
+        draft.before_write_in(op, &AsPrimary::over(&db)).await
+    })
 }
 
 /// Run the checks of a model over what a write sets.
 pub(super) fn validation<'a>(
-    kind: &Kind,
+    kind: &'static Kind,
     core: DraftCore<'a>,
     record: Option<&'a dyn Row>,
     db: Erased<'a>,
 ) -> DynFuture<'a, ()> {
+    if let Some(drafted) = kind.drafted {
+        return Box::pin(async move {
+            let mut draft = drafted(core)?;
+            super::validation_phase(kind, &mut *draft, &db).await
+        });
+    }
     match kind.check {
         Some(check) => check(core, record, db),
         None => Box::pin(std::future::ready(super::plain_validation(&core))),
@@ -56,16 +127,14 @@ pub(super) fn validation<'a>(
 /// model's own unit: a free function goes to a unit all models of the application share, and one
 /// that is `#[inline]` to every unit that names the table.
 pub(super) trait Steps: Model {
-    /// The callbacks, the defaults, and the rules that ask the database.
-    fn every_phase<'a>(
-        core: DraftCore<'a>,
-        record: Option<&'a dyn Row>,
-        db: Erased<'a>,
-    ) -> DynFuture<'a, ()> {
-        Box::pin(async move {
-            let mut draft = Draft::over(core, record.map(own).transpose()?);
-            validation_phase::<Self, _>(&mut draft, &db).await
-        })
+    fn drafted(core: DraftCore<'_>) -> Result<Box<dyn Drafted + '_>> {
+        // `map` would be compiled for each model, in units that all models share.
+        #[allow(clippy::manual_map)]
+        let record = match core.stored() {
+            Some(record) => Some(callbacks::own::<Self>(record)),
+            None => None,
+        };
+        Ok(Box::new(([], Draft::over(core, record))))
     }
 
     /// Rules that need nothing but the values.
@@ -131,17 +200,6 @@ pub(super) trait Steps: Model {
 
 impl<M: Model> Steps for M {}
 
-pub(super) fn before_write_in<'a, M: Model>(
-    draft: &'a mut Draft<'_, M>,
-    op: Op,
-    db: Erased<'a>,
-) -> DynFuture<'a, ()> {
-    if !M::HOOKED {
-        return nothing();
-    }
-    Box::pin(async move { M::__before_write_in(draft, op, &AsPrimary::over(&db)).await })
-}
-
 /// Move the counters of the parents of a record, which was `was` before an update.
 pub(super) type CountParents =
     for<'a> fn(&'a dyn Row, Option<&'a dyn Row>, i8, bool, Erased<'a>) -> DynFuture<'a, ()>;
@@ -156,26 +214,65 @@ pub(super) fn touch_on<'a, M: Model, E: Executor>(record: &'a M, db: &'a E) -> D
     Box::pin(record.__touch_parents(None, false, db))
 }
 
-/// The after halves of a create or an update, of a model with callbacks.
-pub(super) fn settle<'a, M: Model, K: callbacks::Interleaved<M>>(
-    record: &'a M,
+/// The after halves of a create or an update, with `kids` saved where the chain says.
+pub(super) fn settle<'a, K: callbacks::Interleaved>(
+    record: &'a dyn Row,
     op: Op,
     db: Erased<'a>,
-    pending: callbacks::Staged<M>,
+    pending: callbacks::Staged,
     kids: &'a mut K,
 ) -> DynFuture<'a, ()> {
-    if !M::HOOKED {
+    let kind = record.kind();
+    if !kind.hooked {
         return nothing();
     }
-    Box::pin(async move { settle_with::<M, _, K>(record, op, &db, pending, kids).await })
+    Box::pin(async move {
+        // Queued first: the statement has run, so a failing `after_write` still has the
+        // write undone with the transaction and `after_rollback` reports it.
+        super::defer_written(record, op, None, &db)?;
+        committed_alone(record, op, &db).await?;
+        if let Some(chain) = kind.chain() {
+            chain.finish_with(record, op, pending, kids, &db).await?;
+        }
+        after_write(record, op, &db).await
+    })
 }
 
-/// The after halves of a destroy.
-pub(super) fn settle_deleted<'a, M: Model>(
-    record: &'a M,
+/// The after halves of a destroy. The commit and rollback callbacks are queued here, unless
+/// `delete_body` queued them before the cascade (`deferred`).
+pub(super) fn settle_deleted<'a>(
+    record: &'a dyn Row,
     db: Erased<'a>,
-    pending: callbacks::Staged<M>,
+    pending: callbacks::Staged,
     deferred: bool,
 ) -> DynFuture<'a, ()> {
-    Box::pin(async move { settle_destroyed::<M, _>(record, &db, pending, deferred).await })
+    Box::pin(async move {
+        if !deferred {
+            super::defer_written(record, Op::Delete, None, &db)?;
+        }
+        committed_alone(record, Op::Delete, &db).await?;
+        if let Some(chain) = record.kind().chain() {
+            chain.finish_destroy(record, pending)?;
+        }
+        after_write(record, Op::Delete, &db).await
+    })
+}
+
+/// A write committed on its own: `after_commit_in` has nothing to wait for.
+async fn committed_alone(record: &dyn Row, op: Op, db: &Erased<'_>) -> Result<()> {
+    if !db.__in_transaction()
+        && let Some(pool) = db.__pool()
+        && let Some(hooked) = record.kind().hooked_row(record)?
+    {
+        hooked.after_commit_in(op, pool).await?;
+    }
+    Ok(())
+}
+
+async fn after_write(record: &dyn Row, op: Op, db: &Erased<'_>) -> Result<()> {
+    if let Some(hooked) = record.kind().hooked_row(record)? {
+        hooked.after_write(op, db).await?;
+        hooked.after_write_in(op, &AsPrimary::over(db)).await?;
+    }
+    Ok(())
 }

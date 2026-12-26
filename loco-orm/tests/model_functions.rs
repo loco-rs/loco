@@ -153,12 +153,56 @@ fn the_steps_of_a_write_are_compiled_once() {
         .into_iter()
         .filter(|name| name.contains("Steps") || name.contains("5write5steps"))
         .collect();
-    assert!(steps.iter().any(|name| name.contains("every_phase")));
+    assert!(steps.iter().any(|name| name.contains("drafted")));
     assert!(steps.iter().any(|name| name.contains("dependents")));
     steps.sort();
     let all = steps.len();
     steps.dedup();
     assert_eq!(all, steps.len(), "a step is compiled more than once");
+}
+
+#[model]
+pub struct Plainwritten {
+    pub id: i64,
+    pub title: String,
+}
+
+#[model(callbacks)]
+pub struct Hookwritten {
+    pub id: i64,
+    pub title: String,
+}
+
+impl Callbacks for Hookwritten {}
+
+macro_rules! written {
+    ($model:ident) => {
+        async {
+            let row = $model::new().set($model::title, "t").create().await?;
+            let row = row.change().set($model::title, "u").update().await?;
+            row.destroy().await
+        }
+    };
+}
+
+/// The chain of callbacks and the order it runs in are compiled in the ORM: a model that turns
+/// callbacks on compiles the calls of its own hooks and little else.
+#[test]
+fn callbacks_add_few_functions_to_a_model() {
+    let writes: [Listing; 2] = [
+        Box::pin(written!(Plainwritten)),
+        Box::pin(written!(Hookwritten)),
+    ];
+    let _ = std::hint::black_box(writes);
+    let (plain, hooked) = (
+        functions_naming("Plainwritten"),
+        functions_naming("Hookwritten"),
+    );
+    assert!(plain > 0);
+    assert!(
+        hooked <= plain + 60,
+        "{plain} functions, {hooked} with callbacks"
+    );
 }
 
 #[model]

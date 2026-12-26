@@ -77,8 +77,13 @@ fn learn(id: TypeId, all: u8) {
 }
 
 /// The default body of `hook` ran for `M`: `M` does not override it.
+#[inline(always)]
 pub fn ran<M: 'static>(hook: Hook) {
-    let id = TypeId::of::<M>();
+    reported(TypeId::of::<M>(), hook);
+}
+
+/// [`ran`], compiled once.
+pub fn reported(id: TypeId, hook: Hook) {
     let bit = hook as u8;
     if KNOWN.with_borrow(|known| bits(known, id) & bit != 0) {
         return;
@@ -166,7 +171,7 @@ pub(super) fn bare<'a>(kind: &Kind, db: &'a Erased<'_>, op: Op) -> Option<Bare<'
     let update = op == Op::Update;
     let (skip, carried) = match decided(id, update) {
         Some(known) => known,
-        None if !(kind.only_before)(op) => decide(id, update, false),
+        None if !kind.only_before(op) => decide(id, update, false),
         None if defaults(id) => decide(id, update, true),
         None => return None,
     };

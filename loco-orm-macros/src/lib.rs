@@ -488,6 +488,49 @@ mod tests {
         assert!(default.contains(":: loco_orm"));
     }
 
+    /// The compiled code that drops a value depends on the span of its type. One the macro makes
+    /// moves with every edit of `#[model(..)]`, and everything that drops the value with it.
+    #[test]
+    fn a_struct_with_fields_is_spanned_in_the_source() {
+        let item = format!("\n\n\n#[has_many(comments: Comment)]\n{POST}");
+        let out = model_impl("callbacks".parse().unwrap(), item.parse().unwrap()).unwrap();
+        let mut checked = Vec::new();
+        for item in syn::parse2::<syn::File>(out).unwrap().items {
+            let syn::Item::Struct(item) = item else {
+                continue;
+            };
+            if item.fields.is_empty() {
+                continue;
+            }
+            let end = match &item.fields {
+                syn::Fields::Named(fields) => fields.brace_token.span.close(),
+                syn::Fields::Unnamed(fields) => fields.paren_token.span.close(),
+                syn::Fields::Unit => unreachable!(),
+            };
+            let mut spans = vec![item.struct_token.span, item.ident.span(), end];
+            spans.extend(item.semi_token.map(|semi| semi.span));
+            spans.extend(item.generics.gt_token.map(|gt| gt.span));
+            for span in spans {
+                // A span the macro makes is at the start of the file.
+                assert!(
+                    span.start().line > 3,
+                    "{} is spanned by the macro",
+                    item.ident
+                );
+            }
+            checked.push(item.ident.to_string());
+        }
+        for name in [
+            "Post",
+            "PostChangeset",
+            "LoadedPost",
+            "NewPost",
+            "PostChanges",
+        ] {
+            assert!(checked.iter().any(|have| have == name), "{checked:?}");
+        }
+    }
+
     /// What a relation needs beyond its own facts is written once in the ORM, not per relation.
     #[test]
     fn a_relation_adds_few_impls() {

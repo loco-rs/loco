@@ -461,7 +461,7 @@ pub mod __private {
         ChildCheck, ContextName, ModelValidator, Valid, ValidationContext, ValidationContexts,
         Validator, CONTEXT,
     };
-    pub use crate::write::callbacks::Chain;
+    pub use crate::write::callbacks::{registered_once, Chain, ChainCore};
     pub use crate::write::dirty::ColumnRef;
     pub use crate::write::dirty::{new_record_change_to, new_record_changes};
     pub use crate::write::fields::{put, put_null, DeMap};
