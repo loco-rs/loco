@@ -996,7 +996,7 @@ area = "associations"
 ruby = "test_create_with_bang_on_has_many_when_parent_is_new_raises"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
 
 [[test]]
 id = "associations__has_many_associations__test_regular_create_on_has_many_when_parent_is_new_raises"
@@ -1005,7 +1005,7 @@ area = "associations"
 ruby = "test_regular_create_on_has_many_when_parent_is_new_raises"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
 
 [[test]]
 id = "associations__has_many_associations__test_create_with_bang_on_has_many_raises_when_record_not_saved"
@@ -1024,9 +1024,7 @@ area = "associations"
 ruby = "test_create_with_bang_on_habtm_when_parent_is_new_raises"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "compile-fail"
-decision = "D2000"
-tags = ["h3:was:deferred(habtm)", "spec:type-guaranteed:unsaved-owner-has-no-key"]
+status = "port"
 
 [[test]]
 id = "associations__has_many_associations__test_adding_a_mismatch_class"
@@ -1602,7 +1600,7 @@ area = "associations"
 ruby = "test_delete_all_accepts_limited_parameters"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
 
 [[test]]
 id = "associations__has_many_associations__test_clearing_an_exclusively_dependent_association_collection"
@@ -1704,8 +1702,7 @@ area = "associations"
 ruby = "test_deleting_by_string_id"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "compile-fail"
-tags = ["was:na(R17)", "d212:was:compile-fail"]
+status = "port"
 
 [[test]]
 id = "associations__has_many_associations__test_deleting_self_type_mismatch"

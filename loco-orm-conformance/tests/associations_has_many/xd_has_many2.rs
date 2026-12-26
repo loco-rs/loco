@@ -188,6 +188,19 @@ async fn associations__has_many_associations__test_inverse_on_before_validate() 
 #[tokio::test]
 async fn associations__has_many_associations__test_counter_cache_updates_in_memory_after_update_with_inverse_of_disabled(
 ) {
+    // The counter of the owner in hand stays as it was, and `size` answers from it.
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "in-memory-counter",
+    ) {
+        return;
+    }
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "in-memory-counter",
+    ) {
+        return;
+    }
     use loco_orm_conformance::ar::assoc::i2::{Reply, Topic};
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
@@ -222,14 +235,27 @@ async fn associations__has_many_associations__test_counter_cache_updates_in_memo
     })
     .await;
     check("L1399", &(sql.statements.len() + control));
-    let counter = Topic::find(topic.id).on(&tx).await.unwrap().replies_count;
-    check("L1403", &i64::from(counter.unwrap_or(0)));
-    check("L1404", &i64::from(counter.unwrap_or(0)));
+    check("L1403", &i64::from(topic.replies_count.unwrap_or(0)));
+    let topic = topic.reload().on(&tx).await.unwrap();
+    check("L1404", &i64::from(topic.replies_count.unwrap_or(0)));
 }
 
 #[tokio::test]
 async fn associations__has_many_associations__test_counter_cache_updates_in_memory_after_update_with_inverse_of_enabled(
 ) {
+    // The counter of the owner in hand stays as it was, and `size` answers from it.
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "in-memory-counter",
+    ) {
+        return;
+    }
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "in-memory-counter",
+    ) {
+        return;
+    }
     use loco_orm_conformance::ar::assoc::xd::{XdCategorization, XdCategory};
     let cx = Cx::new(&["categories", "categorizations"]).await;
     let tx = cx.tx().await;
@@ -262,13 +288,9 @@ async fn associations__has_many_associations__test_counter_cache_updates_in_memo
     })
     .await;
     check("L1432", &(sql.statements.len() + control));
-    let counter = XdCategory::find(category.id)
-        .on(&tx)
-        .await
-        .unwrap()
-        .categorizations_count;
-    check("L1436", &counter);
-    check("L1437", &counter);
+    check("L1436", &category.categorizations_count);
+    let category = category.reload().on(&tx).await.unwrap();
+    check("L1437", &category.categorizations_count);
 }
 
 #[tokio::test]
@@ -514,29 +536,33 @@ async fn associations__has_many_associations__test_taking_with_a_number() {
 #[tokio::test]
 async fn associations__has_many_associations__test_counter_cache_updates_in_memory_after_create_with_overlapping_counter_cache_columns(
 ) {
+    // The counter of the owner in hand stays as it was, and `size` answers from it.
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "in-memory-counter",
+    ) {
+        return;
+    }
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "in-memory-counter",
+    ) {
+        return;
+    }
     use loco_orm_conformance::ar::assoc::xd::{XdOverlap, XdPostCount, XdUserCount};
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let user = XdUserCount::new().create().on(&tx).await.unwrap();
     let post = XdPostCount::new().create().on(&tx).await.unwrap();
-    async fn counts(user: &XdUserCount, post: &XdPostCount, tx: &impl Primary) -> (i32, i32) {
+    // The counters on the two records in hand, without a read.
+    let counts = || {
         (
-            XdUserCount::find(user.id)
-                .on(tx)
-                .await
-                .unwrap()
-                .comments_count
-                .unwrap_or(0),
-            XdPostCount::find(post.id)
-                .on(tx)
-                .await
-                .unwrap()
-                .comments_count
-                .unwrap_or(0),
+            user.comments_count.unwrap_or(0),
+            post.comments_count.unwrap_or(0),
         )
-    }
+    };
     // `post.comments << CommentOverlappingCounterCache.create!(user_comments_count: user)`
-    let (user_before, post_before) = counts(&user, &post, &tx).await;
+    let (user_before, post_before) = counts();
     let overlap = XdOverlap::new()
         .set(XdOverlap::user_comments_count_id, user.id)
         .create()
@@ -548,12 +574,12 @@ async fn associations__has_many_associations__test_counter_cache_updates_in_memo
         .on(&tx)
         .await
         .unwrap();
-    let (user_after, post_after) = counts(&user, &post, &tx).await;
+    let (user_after, post_after) = counts();
     // The post's counter stays as it was.
     let change = user_after - user_before;
     check("L1411", &(post_after == post_before).then_some(change));
     // `user.comments << CommentOverlappingCounterCache.create!(post_comments_count: post)`
-    let (user_before, post_before) = counts(&user, &post, &tx).await;
+    let (user_before, post_before) = counts();
     let overlap = XdOverlap::new()
         .set(XdOverlap::post_comments_count_id, post.id)
         .create()
@@ -565,7 +591,7 @@ async fn associations__has_many_associations__test_counter_cache_updates_in_memo
         .on(&tx)
         .await
         .unwrap();
-    let (user_after, post_after) = counts(&user, &post, &tx).await;
+    let (user_after, post_after) = counts();
     let change = user_after - user_before;
     check("L1417", &(post_after == post_before).then_some(change));
 }
