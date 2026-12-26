@@ -225,6 +225,22 @@ impl From<i32> for DecimalInput {
         Self::Number(v.into())
     }
 }
+impl DecimalInput {
+    /// Whether `numericality` reads this value as a float, at 15 significant digits: a float or a text with a
+    /// fraction, as in Rails, which checks the value before its cast. Only a value with more digits needs to
+    /// know.
+    pub(crate) fn floats(&self, cast: &crate::types::Bind) -> bool {
+        let crate::types::Bind::Decimal(d) = cast else {
+            return false;
+        };
+        let as_float = match self {
+            Self::Float(_) => true,
+            Self::Text(text) => !number::integer_text(text),
+            Self::Nil | Self::Number(_) => false,
+        };
+        as_float && round_digits(*d, 15) != *d
+    }
+}
 impl<T: Into<Self>> From<Option<T>> for DecimalInput {
     fn from(v: Option<T>) -> Self {
         v.map_or(Self::Nil, Into::into)
@@ -734,16 +750,28 @@ pub enum Context {
     Create,
     /// An update of a stored row (`on: :update`).
     Update,
+    /// Neither: a rule with `on` does not run. It is Active Model's `valid?`, for a model that checks input and is
+    /// not written.
+    None,
 }
+
+/// The bit of [`Context::None`], which no rule has.
+#[doc(hidden)]
+pub const NO_CONTEXT: u64 = 1 << 62;
 
 impl ValidationContext for Context {
     fn mask(self) -> u64 {
-        1 << (self as u32)
+        match self {
+            Self::Create => 1,
+            Self::Update => 2,
+            Self::None => NO_CONTEXT,
+        }
     }
     fn context_name(self) -> ContextName {
         match self {
             Self::Create => ContextName("create"),
             Self::Update => ContextName("update"),
+            Self::None => ContextName(""),
         }
     }
 }
@@ -780,6 +808,10 @@ impl<C: ValidationContext, const N: usize> ValidationContexts for [C; N] {
 /// The marker a write shape's `context(..)` leaves among its values (never a column).
 #[doc(hidden)]
 pub const CONTEXT: &str = "\0context";
+
+/// The marker beside a decimal that was given as a float ([`DecimalInput::floats`]). It holds the decimal.
+/// The write drops it with the `#[transient]` values.
+pub(crate) const FLOATED: &str = "~\0float";
 
 /// Where a `unique` rule looks: the column, the scope columns and the options.
 #[doc(hidden)]

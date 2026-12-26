@@ -1077,6 +1077,13 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         Vec::new()
     }
 
+    /// What the record holds in the `#[transient]` attribute `~name`; `None` when nothing was assigned: Rails'
+    /// attribute is nil on a loaded record, and a field that is no `Option` then holds its type's default.
+    #[doc(hidden)]
+    fn __transient_held(&self, _name: &str) -> Option<Bind> {
+        None
+    }
+
     /// The column called `name`, looked up at run time (Rails `find_by("name" => ..)`); see
     /// [`DynColumn`].
     #[must_use]
@@ -1579,6 +1586,10 @@ pub trait Bound: std::any::Any + Send + Sync {
     fn bound(&self, at: usize) -> Option<Bind>;
     /// Every column.
     fn binds(&self) -> Vec<Bind>;
+    /// [`Model::__transient_held`].
+    fn transient(&self, name: &str) -> Option<Bind>;
+    /// [`Model::__transient_binds`].
+    fn transients(&self) -> Vec<(&'static str, Bind)>;
 }
 
 impl<M: Model> Bound for M {
@@ -1587,6 +1598,12 @@ impl<M: Model> Bound for M {
     }
     fn binds(&self) -> Vec<Bind> {
         self.__binds()
+    }
+    fn transient(&self, name: &str) -> Option<Bind> {
+        self.__transient_held(name)
+    }
+    fn transients(&self) -> Vec<(&'static str, Bind)> {
+        self.__transient_binds()
     }
 }
 
@@ -1768,9 +1785,11 @@ impl<'a> DraftCore<'a> {
     /// [`effective`](Self::effective), without a copy of a value the write sets.
     pub(crate) fn held(&self, name: &str) -> Option<Cow<'_, Bind>> {
         let Some(at) = crate::model::column_index(self.facts.columns, name) else {
-            // A `#[transient]` attribute has no column and no stored value: only what the write
-            // sets.
-            return self.bind_of(name).map(Cow::Borrowed);
+            // A `#[transient]` attribute has no column: what the write sets, or the record holds.
+            return self
+                .bind_of(name)
+                .map(Cow::Borrowed)
+                .or_else(|| self.stored.and_then(|r| r.transient(name)).map(Cow::Owned));
         };
         match self.given() {
             // A nullable column the write leaves unset is stored as NULL.
@@ -1826,6 +1845,21 @@ impl<'a> DraftCore<'a> {
                 .iter()
                 .any(|(n, node)| *n == name && !matches!(node, Node::Bind(_))),
         }
+    }
+
+    /// Whether the decimal this write gives the column came as a float.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn floated(&self, name: &str) -> bool {
+        let floated = crate::validate::FLOATED;
+        // Few writes hold the marker.
+        self.is_set(floated)
+            && self.bind_of(name).is_some_and(|value| match self.given() {
+                Given::Create(values) => values.iter().any(|(n, b)| *n == floated && b == value),
+                Given::Update(sets) => sets
+                    .iter()
+                    .any(|(n, node)| matches!(node, Node::Bind(b) if *n == floated && b == value)),
+            })
     }
 
     fn is_set(&self, name: &str) -> bool {

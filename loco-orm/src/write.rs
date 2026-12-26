@@ -1622,6 +1622,28 @@ fn insert_steps<'a>(new: &'a mut dyn Create, given: Values, db: Erased<'a>) -> T
     Box::pin(insert_body(new, given, db))
 }
 
+/// `failed` with the record it refuses ([`ValidationErrors::record`](crate::error::ValidationErrors::record)).
+fn refused(
+    model: &crate::facts::Facts,
+    failed: Error,
+    mut given: Values,
+    stamped: &[&'static str],
+) -> Error {
+    let Error::Validation(mut errors) = failed else {
+        return failed;
+    };
+    given.retain(|(name, _)| !stamped.contains(name));
+    errors.refuse(model.type_id, given);
+    Error::Validation(errors)
+}
+
+/// The `#[transient]` values among a write's, by attribute name.
+fn transient_values<'a>(given: impl Iterator<Item = (&'static str, &'a Bind)>) -> Values {
+    given
+        .filter_map(|(name, bind)| Some((name.strip_prefix('~')?, bind.clone())))
+        .collect()
+}
+
 async fn insert_body(new: &mut dyn Create, given: Values, db: Erased<'_>) -> Result<()> {
     let kind = new.kind();
     let model = kind.facts;
@@ -1635,34 +1657,46 @@ async fn insert_body(new: &mut dyn Create, given: Values, db: Erased<'_>) -> Res
         contexts,
         required,
     } = take_marks(&mut given);
+    // What `prestamp` adds is not the caller's: a refused record is handed back without it.
+    let mut stamped: Vec<&'static str> = Vec::new();
     if kind.hooked {
         // Rails stamps `created_at` / `updated_at` before `before_create` runs, so a hook
         // reads them (`self.born_at = created_at`).
+        let own = given.len();
         prestamp(model, &mut given, db.now());
+        stamped.extend(given[own..].iter().map(|(name, _)| *name));
         new.before(&mut given, db).await?;
     }
     if !skip && kind.validates {
         let core = DraftCore::new(DraftSlot::Create(&mut given), None, model);
-        let checked = steps::validation(kind, core.in_contexts(contexts), None, db).await;
+        let mut checked = steps::validation(kind, core.in_contexts(contexts), None, db).await;
         if required {
-            with_missing(kind, &given, checked)?;
-        } else {
-            checked?;
+            checked = with_missing(kind, &given, checked);
+        }
+        if let Err(failed) = checked {
+            return Err(refused(model, failed, given, &stamped));
         }
     }
     if kind.hooked {
         new.begin(&mut given)?;
     }
-    check_filled(model, &given, required)?;
+    if let Err(failed) = check_filled(model, &given, required) {
+        return Err(refused(model, failed, given, &stamped));
+    }
     if let Some(check) = kind.check_generated {
         check(&mut given)?;
     }
+    let transient = transient_values(given.iter().map(|(name, bind)| (*name, bind)));
     let (columns, binds) = stored_row(model, given, db.now(), model.record_timestamps);
     let kept = kept_decimals(&columns, &binds, db.dialect());
     let mut statement = create_statement(model, columns, binds, db.dialect())?;
     statement.single = true;
     let rows = db.__fetch(statement).await?;
     new.decode(&rows)?;
+    // The record keeps what its `#[transient]` attributes were given, as in Rails.
+    if !transient.is_empty() {
+        new.put_back(&transient);
+    }
     if !kept.is_empty() {
         new.put_back(&kept);
     }
@@ -3837,10 +3871,14 @@ impl<C: Column<Type = crate::types::Decimal> + crate::col::Settable>
     ChangeKey<C::Model, DecimalInput, DecimalInput> for C
 {
     fn __change<T>(self, value: DecimalInput, to: Changes<C::Model, T>) -> Changes<C::Model, T> {
-        to.put_node(
-            C::NAME,
-            Node::Bind(C::Model::__cast_decimal(C::NAME, value)),
-        )
+        let cast = C::Model::__cast_decimal(C::NAME, value.clone());
+        let floats = value.floats(&cast);
+        let mut to = to.put_node(C::NAME, Node::Bind(cast.clone()));
+        if floats {
+            to.sets_mut()
+                .push((crate::validate::FLOATED, Node::Bind(cast)));
+        }
+        to
     }
 }
 
@@ -4335,8 +4373,9 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             return None;
         };
         if C::NAME.starts_with('~') {
-            // A `#[transient]` attribute is stored nowhere: it was nil (Rails `attribute :x` of a loaded record).
-            return Some(Bind::Null(<C::Type as SqlType>::LOGICAL));
+            // A `#[transient]` attribute is nil in a loaded record (Rails `attribute :x`).
+            let held = record.__transient_held(C::NAME);
+            return Some(held.unwrap_or(Bind::Null(<C::Type as SqlType>::LOGICAL)));
         }
         let at = M::COLUMNS.iter().position(|c| c.name == C::NAME)?;
         record.__bind_at(at)
@@ -4640,7 +4679,14 @@ async fn update_steps(row: &mut dyn Update, plan: Plan, db: Erased<'_>) -> Resul
         let core = DraftCore::new(DraftSlot::Update(&mut sets), Some(record), model);
         steps::validation(kind, core.in_contexts(contexts).in_full(), Some(record), db).await?;
     }
-    sets.retain(|(name, _)| !name.starts_with('~'));
+    let transient = transient_values(sets.iter().filter_map(|(name, node)| match node {
+        Node::Bind(bind) => Some((*name, bind)),
+        _ => None,
+    }));
+    if !transient.is_empty() {
+        sets.retain(|(name, _)| !name.starts_with('~'));
+        row.keep(&transient);
+    }
     if kind.hooked && row.begin(&mut sets)? {
         return Ok(Vec::new());
     }
@@ -4730,6 +4776,10 @@ async fn update_steps(row: &mut dyn Update, plan: Plan, db: Erased<'_>) -> Resul
             });
         }
         row.decode(&rows)?;
+        let transient = row.record().transients();
+        if !transient.is_empty() {
+            row.put_back(&transient);
+        }
     }
     // A generated column is not refreshed by an update (Rails reads it again only on
     // `reload`): the record keeps the value it was loaded with.

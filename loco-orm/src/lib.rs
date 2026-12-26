@@ -463,7 +463,7 @@ pub mod __private {
     pub use crate::upsert::{Bulk, Single, Upsert};
     pub use crate::validate::{
         ChildCheck, ContextName, ModelValidator, Valid, ValidationContext, ValidationContexts,
-        Validator, CONTEXT,
+        Validator, CONTEXT, NO_CONTEXT,
     };
     pub use crate::write::callbacks::{registered_once, Chain, ChainCore};
     pub use crate::write::dirty::ColumnRef;

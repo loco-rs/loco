@@ -12,7 +12,6 @@ use loco_orm_conformance::ar::rr::{
 use loco_orm_conformance::ar::vi::{
     ViNoPrecision, ViPrecision4Scale2, ViPrecision5, ViScale2, ViVirtual,
 };
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["topics", "warehouse-things"];
@@ -60,11 +59,6 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_alias
 
 #[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute() {
-    if known_gap(OracleDialect::Sqlite, "numericality-decimal-digits")
-        || known_gap(OracleDialect::Postgres, "numericality-decimal-digits")
-    {
-        return;
-    }
     let _cx = Cx::new(&[]).await;
     // `virtual_decimal_number: 1_000_000_000.1234545` against `equal_to: 1_000_000_000.123454`
     let subject = ViVirtual::new().set(
@@ -166,11 +160,6 @@ async fn validations__numericality_validation__test_virtual_attribute_without_pr
 
 #[tokio::test]
 async fn validations__length_validation__test_validates_length_of_virtual_attribute_on_model() {
-    if known_gap(OracleDialect::Sqlite, "virtual-attributes")
-        || known_gap(OracleDialect::Postgres, "virtual-attributes")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Pet.create!(name: "Fancy Pants", nickname: "Fancy")`
@@ -188,11 +177,6 @@ async fn validations__length_validation__test_validates_length_of_virtual_attrib
 
 #[tokio::test]
 async fn validations__presence_validation__test_validates_presence_of_virtual_attribute_on_model() {
-    if known_gap(OracleDialect::Sqlite, "virtual-attributes")
-        || known_gap(OracleDialect::Postgres, "virtual-attributes")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let interest = RrPresentInterest::new()

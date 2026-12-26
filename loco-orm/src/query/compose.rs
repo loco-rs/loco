@@ -912,6 +912,13 @@ impl<M: Model, S, L> Locked<M, S, L> {
         }
     }
 
+    /// The query without its lock (Rails `lock(false)`).
+    pub fn unlocked(self) -> Query<M, S, L> {
+        let mut query = self.query;
+        query.ast.lock = None;
+        query
+    }
+
     /// Whether the query carries a row lock (Rails `locked?`).
     #[must_use]
     pub const fn locked(&self) -> bool {

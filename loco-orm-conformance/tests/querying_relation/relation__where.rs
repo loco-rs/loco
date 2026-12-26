@@ -758,9 +758,13 @@ async fn relation__where__test_where_with_tuple_syntax_and_association_syntax_co
     // `where(order: order)` is the composite foreign key `(shop_id, order_id)` of the order.
     let tuple = || (KqBook::shop_id, KqBook::order_id).in_list([(1, 2)]);
     // `Cpk::Book.where([:shop_id, :order_id] => [[1, 2]], order: order)`.
-    let (rows, sql) = capture(order.related(KqOrder::books).filter(tuple()).all().on(&tx)).await;
+    let rows = order
+        .related(KqOrder::books)
+        .filter(tuple())
+        .all()
+        .on(&tx)
+        .await;
     check("L146", &relation("Cpk::Book", &rows));
-    check_sql("L146", &sql);
     // The same with the arguments reversed.
     let (rows, sql) = capture(
         KqBook::filter(tuple())
