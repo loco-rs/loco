@@ -1,9 +1,8 @@
 ---
 source: loco-gen/tests/templates/deployment.rs
 expression: "fs::read_to_string(tree_fs.root.join(\"Dockerfile\")).expect(\"Dockerfile missing\")"
-snapshot_kind: text
 ---
-FROM rust:[version]-slim AS builder
+FROM rust:[version]-slim-trixie AS builder
 
 WORKDIR /usr/src/
 
@@ -17,9 +16,10 @@ RUN apt-get update && apt-get install -y curl ca-certificates
 RUN curl -fsSL https://deb.nodesource.com/setup_current.x | bash - && \
     apt-get install -y nodejs
 RUN cd frontend && npm install && npm run build
-RUN cargo build --release
+# The linker flag saves 1 MB of memory. It needs glibc 2.36, which this Debian has.
+RUN cargo rustc --release --bin tester-cli -- -C link-arg=-Wl,-z,pack-relative-relocs
 
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 
 WORKDIR /usr/app
 
