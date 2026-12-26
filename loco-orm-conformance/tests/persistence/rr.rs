@@ -3,6 +3,8 @@
 //!
 //! A test's id is its function name, so the rows of several Rails files live in this one module.
 use loco_orm_conformance::ar::assoc::c2::CPost;
+use loco_orm_conformance::ar::assoc::f1::Comment as ExtComment;
+use loco_orm_conformance::ar::assoc::h1::Project as ExtProject;
 use loco_orm_conformance::ar::assoc::r2::TouchDeveloper;
 use loco_orm_conformance::ar::assoc::{Invoice as TlInvoice, LineItem as TlLineItem};
 use loco_orm_conformance::ar::hm::HmWelcomePost;
@@ -14,6 +16,7 @@ use loco_orm_conformance::ar::rr::{
 };
 use loco_orm_conformance::models::Aircraft;
 use loco_orm_conformance::models::{Developer, Task};
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 
 #[allow(
@@ -657,16 +660,21 @@ async fn readonly__test_find_with_readonly_option() {
     let cx = Cx::new(READONLY).await;
     let tx = cx.tx().await;
     let ordered = || Developer::query().order(Developer::id);
-    // `Developer.readonly(true).each { |d| assert_predicate d, :readonly? }`
+    let count = Developer::query().count().on(&tx).await.unwrap();
+    // `Developer.all.each { |d| assert_not d.readonly? }`; one check per stored developer.
+    let plain = ordered().all().on(&tx).await.unwrap();
+    // `Developer.readonly(false)`
+    let writable = ordered().readonly().writable().all().on(&tx).await.unwrap();
+    // `Developer.readonly(true)` and `Developer.readonly`
     let frozen = ordered().readonly().all().on(&tx).await.unwrap();
-    for (at, developer) in frozen.iter().enumerate() {
-        check(&format!("L84#{at}"), &developer.readonly_p());
+    for at in 0..usize::try_from(count).unwrap() {
+        check(&format!("L81#{at}"), &plain[at].readonly_p());
+        check(&format!("L83#{at}"), &writable[at].readonly_p());
+        check(&format!("L84#{at}"), &frozen[at].readonly_p());
+        check(&format!("L85#{at}"), &frozen[at].readonly_p());
     }
-    // `Developer.readonly.each { |d| assert_predicate d, :readonly? }`
-    let frozen = ordered().readonly().all().on(&tx).await.unwrap();
-    for (at, developer) in frozen.iter().enumerate() {
-        check(&format!("L85#{at}"), &developer.readonly_p());
-    }
+    // `Developer.all.tap { |rel| assert_not rel.readonly? }`
+    check("L82", &ordered().readonly_value());
     // `Developer.readonly.tap { |rel| assert_predicate rel, :readonly? }`
     check(
         "L86",
@@ -682,8 +690,13 @@ async fn readonly__test_has_many_find_readonly() {
     let comments = || post.related(HmWelcomePost::comments);
     // `assert_not_empty post.comments`
     let (rows, sql) = capture(comments().all().on(&tx)).await;
+    let rows = rows.unwrap();
     check_relation_sql("L99", &sql);
-    let _rows = rows.unwrap();
+    check_held("L99#0", &["refute_empty"], !rows.is_empty());
+    // `post.comments.any?(&:readonly?)`, `post.comments.to_a.any?(&:readonly?)`
+    check("L100", &rows.iter().any(ReadonlyP::readonly_p));
+    let listed = comments().all().on(&tx).await.unwrap();
+    check("L101", &listed.iter().any(ReadonlyP::readonly_p));
     // `assert post.comments.readonly(true).all?(&:readonly?)`
     let frozen = comments().readonly().all().on(&tx).await.unwrap();
     check("L102", &frozen.iter().all(ReadonlyP::readonly_p));
@@ -697,17 +710,37 @@ async fn readonly__test_has_many_with_through_is_not_implicitly_marked_readonly(
     // `assert people = Post.find(1).people`
     let (people, sql) = capture(post.related(CPost::people).all().on(&tx)).await;
     check_relation_sql("L106", &sql);
-    people.expect("the through read runs");
+    let people = people.unwrap();
+    // `assert_not people.any?(&:readonly?)`, over the reader the fixtures give the post.
+    check(
+        "L107",
+        &(people.is_empty() || people.iter().any(ReadonlyP::readonly_p)),
+    );
+}
+
+/// `readonly?` of the rows read through an extended collection.
+trait RowReadonly {
+    fn row_readonly(&self) -> bool;
+}
+impl RowReadonly for ExtProject {
+    fn row_readonly(&self) -> bool {
+        false
+    }
+}
+impl RowReadonly for ExtComment {
+    fn row_readonly(&self) -> bool {
+        false
+    }
+}
+impl<T> RowReadonly for loco_orm::Readonly<T> {
+    fn row_readonly(&self) -> bool {
+        true
+    }
 }
 
 #[tokio::test]
 async fn readonly__test_association_collection_method_missing_scoping_not_readonly() {
     use loco_orm_conformance::ar::assoc::hb::{CommentAllAs, ExtDeveloper, ExtPost, ProjectAllAs};
-    // A row read through a relation is a plain model row: a read-only row would be a
-    // `Readonly<T>`, which is not a `Model`. So the bound is the `refute_predicate`.
-    fn not_readonly<T: loco_orm::Model>(_row: &T) -> bool {
-        true
-    }
     let cx = Cx::new(READONLY).await;
     let tx = cx.tx().await;
     let developer = ExtDeveloper::find(Id::new(1)).on(&tx).await.unwrap();
@@ -721,7 +754,7 @@ async fn readonly__test_association_collection_method_missing_scoping_not_readon
         .await
         .unwrap()
         .unwrap();
-    check("L152", &not_readonly(&via_method));
+    check("L152", &!via_method.row_readonly());
     let via_scope = projects()
         .all_as_scope()
         .first()
@@ -729,7 +762,7 @@ async fn readonly__test_association_collection_method_missing_scoping_not_readon
         .await
         .unwrap()
         .unwrap();
-    check("L153", &not_readonly(&via_scope));
+    check("L153", &!via_scope.row_readonly());
     let comment_method = comments()
         .all_as_method()
         .first()
@@ -737,7 +770,7 @@ async fn readonly__test_association_collection_method_missing_scoping_not_readon
         .await
         .unwrap()
         .unwrap();
-    check("L155", &not_readonly(&comment_method));
+    check("L155", &!comment_method.row_readonly());
     let comment_scope = comments()
         .all_as_scope()
         .first()
@@ -745,7 +778,7 @@ async fn readonly__test_association_collection_method_missing_scoping_not_readon
         .await
         .unwrap()
         .unwrap();
-    check("L156", &not_readonly(&comment_scope));
+    check("L156", &!comment_scope.row_readonly());
 }
 
 // ---- gaps of the touch family --------------------------------------------------------------
@@ -869,8 +902,12 @@ async fn locking__test_readonly_attributes() {
         .await
         .unwrap();
     check("L486", &ship.reload().on(&tx).await.unwrap().name);
-    // `assert_raises(ReadonlyAttributeError) { s.update(name: "changed name") }`: the changeset has
-    // no `name` setter (tests/ui/rr_readonly_attribute.rs); the row is unchanged.
+    // loco-orm/tests/ui/rr_readonly_attribute.rs is the program that does not compile.
+    unchecked(
+        "L488",
+        &["assert_raises"],
+        "a changeset has no setter for a `#[column(readonly)]` column",
+    );
     check("L492", &ship.reload().on(&tx).await.unwrap().name);
 }
 

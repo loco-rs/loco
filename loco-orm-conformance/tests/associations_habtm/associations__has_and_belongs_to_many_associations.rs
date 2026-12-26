@@ -19,10 +19,12 @@ use loco_orm_conformance::ar::au::{AuCourse, AuProfessor};
 use loco_orm_conformance::ar::js::{JsDeveloper, JsProject, JsSpecialProject};
 use loco_orm_conformance::ar::ms::{MsCategory, MsDeveloper, MsPost, MsProject};
 use loco_orm_conformance::oracle::{
-    check_held, check_holds, check_pair_equal, known_gap, Dialect as TestDialect,
+    check_held, check_holds, check_member, check_pair_equal, known_gap, unchecked,
+    Dialect as TestDialect,
 };
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::t::Tag;
+use loco_orm_conformance::ser::Ser;
 use loco_orm_conformance::sql::capture;
 
 /// `fixtures :accounts, :companies, :categories, :posts, :categories_posts, :developers,
@@ -1707,20 +1709,20 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_respects
     // `select_testing_posts`: `select("posts.*, 1 as correctness_marker")`; Rails asks whether
     // the loaded record responds to `correctness_marker`, here: the selected row carries it.
     let category = MsCategory::find(2).on(&tx).await.unwrap();
-    let rows = category
-        .related(MsCategory::posts)
-        .select((MsPost::id, val(1_i64).as_(Marked::correctness_marker)))
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
+    let testing_posts = || {
+        category
+            .related(MsCategory::posts)
+            .select((MsPost::id, val(1_i64).as_(Marked::correctness_marker)))
+    };
+    let rows = testing_posts().all().on(&tx).await.unwrap();
     check(
         "L679",
         &(!rows.is_empty() && rows.iter().all(|(_, marker)| *marker == 1)),
     );
+    let first = testing_posts().limit(1).all().on(&tx).await.unwrap();
     check(
         "L681",
-        &rows.first().is_some_and(|(_, marker)| *marker == 1),
+        &first.first().is_some_and(|(_, marker)| *marker == 1),
     );
 }
 
@@ -1833,15 +1835,9 @@ async fn associations__has_and_belongs_to_many_associations__test_symbol_join_ta
         .await
         .unwrap()
         .unwrap();
-    let sp = JsSpecialProject::new()
-        .set(JsSpecialProject::name, "omg")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
     developer
         .assoc(NqDeveloper::sym_special_projects)
-        .push(&sp)
+        .create(JsSpecialProject::new().set(JsSpecialProject::name, "omg"))
         .on(&tx)
         .await
         .unwrap();
@@ -1854,9 +1850,10 @@ async fn associations__has_and_belongs_to_many_associations__test_symbol_join_ta
     )
     .await;
     check_relation_sql("L655", &sql);
-    if !projects.unwrap().iter().any(|p| p.id == sp.id) {
-        panic!("`developer.sym_special_projects` lacks the created project");
-    }
+    check_member(
+        "L655#0",
+        &projects.unwrap().iter().map(Ser::ser).collect::<Vec<_>>(),
+    );
 }
 
 /// `assert_includes magazine.articles, article` records the relation SQL text (GAPS-PP `relation-unloaded-sql`).
@@ -1876,9 +1873,10 @@ async fn associations__has_and_belongs_to_many_associations__test_has_and_belong
         .unwrap();
     let (articles, sql) = capture(magazine.related(NqMagazine::articles).all().on(&tx)).await;
     check_relation_sql("L899", &sql);
-    if !articles.unwrap().iter().any(|a| a.id == article.id) {
-        panic!("`magazine.articles` lacks the article");
-    }
+    check_member(
+        "L899#0",
+        &articles.unwrap().iter().map(Ser::ser).collect::<Vec<_>>(),
+    );
 }
 
 /// `assert_includes article.tags, tag` records the relation SQL text (GAPS-PP `relation-unloaded-sql`).
@@ -1898,9 +1896,10 @@ async fn associations__has_and_belongs_to_many_associations__test_has_and_belong
         .unwrap();
     let (tags, sql) = capture(article.related(NqArticle::tags).all().on(&tx)).await;
     check_relation_sql("L908", &sql);
-    if !tags.unwrap().iter().any(|t| t.id == tag.id) {
-        panic!("`article.tags` lacks the tag");
-    }
+    check_member(
+        "L908#0",
+        &tags.unwrap().iter().map(Ser::ser).collect::<Vec<_>>(),
+    );
 }
 
 /// `developers(:david).shared_computers.first`: Rails fills `computers_developers` from the
@@ -1912,6 +1911,16 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_with_ref
     use loco_orm_conformance::ar::assoc::bm_a::{BmComputer, BmDeveloper, BmaComputersDeveloper};
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    unchecked(
+        "L918",
+        &["refute_nil"],
+        "a relation is a constant of the model: one that is not declared does not compile",
+    );
+    unchecked(
+        "L921",
+        &["refute_nil"],
+        "Rails looks for the word in its own fixture file",
+    );
     BmaComputersDeveloper::new()
         .set(BmaComputersDeveloper::developer_id, Some(1))
         .set(BmaComputersDeveloper::computer_id, Some(536_958_526))

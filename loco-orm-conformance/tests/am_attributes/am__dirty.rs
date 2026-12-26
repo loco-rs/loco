@@ -245,7 +245,9 @@ async fn am__dirty__test_changing_the_same_attribute_multiple_times_retains_the_
 async fn am__dirty__test_using_attribute_will_change_with_a_symbol() {
     let _cx = Cx::active_model().await;
     let mut model = new_model();
-    model.size = Some(1);
+    // `def size=(val)` calls `attribute_will_change!(:size)`; the value alone would also be a change, so the
+    // mark is made over the value the model already has.
+    model.will_change(DirtyModel::size);
     check("L193", &model.attribute_changed(DirtyModel::size));
 }
 

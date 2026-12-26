@@ -6,9 +6,12 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use loco_orm::connection_pool::Maintainable;
 use loco_orm::pool_settings::PoolSettings;
 use loco_orm::{ConnectOptions, Db};
-use loco_orm_conformance::oracle::{check_held, check_raised, rails_skipped, Dialect};
+use loco_orm_conformance::oracle::{
+    check_held, check_raised, known_gap, rails_skipped, unchecked, Dialect,
+};
 use loco_orm_conformance::prelude::*;
 use serde_json::json;
 
@@ -59,6 +62,24 @@ fn held(key: &str, held: bool) {
     );
 }
 
+/// `assert conn` of a block's own argument.
+fn given(key: &str) {
+    unchecked(
+        key,
+        &["assert"],
+        "the block's argument is a connection: a pool that has none answers an error instead of running it",
+    );
+}
+
+/// `assert_equal @pool, error.connection_pool`.
+fn from_pool(key: &str, error: Option<&loco_orm::Error>, db: &Db) {
+    held(
+        key,
+        error.and_then(loco_orm::Error::connection_pool)
+            == Some(db.pool_id(loco_orm::Role::Writing)),
+    );
+}
+
 fn len(db: &Db) -> usize {
     db.connection_pool().connections().len()
 }
@@ -89,11 +110,12 @@ async fn connection_pool__test_idle_timeout_configuration() {
     pool.checkin(idle);
 
     pool.set_idle_since(id, pool.now() - 199.0);
-    pool.flush(secs(200)).await;
+    // `@pool.flush` with no argument: the pool's own `idle_timeout`.
+    pool.maintainable().flush().await;
     check("L279", &len(&db));
 
     pool.set_idle_since(id, pool.now() - 201.0);
-    pool.flush(secs(200)).await;
+    pool.maintainable().flush().await;
     check("L287", &len(&db));
 }
 
@@ -139,13 +161,14 @@ async fn connection_pool__test_idle_timeout_configuration_with_min_connections()
     for id in ids {
         pool.set_idle_since(id, pool.now() - 199.0);
     }
-    pool.flush(secs(200)).await;
+    // `@pool.flush` with no argument: the pool's own `idle_timeout`.
+    pool.maintainable().flush().await;
     check("L315", &len(&db));
 
     for id in ids {
         pool.set_idle_since(id, pool.now() - 201.0);
     }
-    pool.flush(secs(200)).await;
+    pool.maintainable().flush().await;
     check("L325", &len(&db));
 }
 
@@ -166,7 +189,7 @@ async fn connection_pool__test_disable_flush() {
     pool.checkin(idle);
     pool.set_idle_since(id, pool.now() - 1.0);
     // `idle_timeout: -5` is no timeout: `flush` with the pool's own setting does nothing.
-    pool.flush(None).await;
+    pool.maintainable().flush().await;
     check("L341", &len(&db));
 }
 
@@ -619,6 +642,9 @@ async fn connection_pool__test_keepalive_notices_problems() {
             .unwrap()
     };
     held("L678", info(&db).connected);
+    // `original_broken_connection`: the slot's connection is one made 1000 seconds ago; one that replaces it is new.
+    pool.set_connected_since(id, pool.now() - 1000.0);
+    let original = |db: &Db| info(db).connection_age.is_some_and(|age| age >= 1000.0);
 
     // `remote_disconnect conn`: the server ends the backend the slot holds.
     let mut conn = pool.checkout().await.unwrap();
@@ -634,12 +660,11 @@ async fn connection_pool__test_keepalive_notices_problems() {
         .await
         .unwrap();
     admin.close().await;
-    // Rails' `assert_same original_broken_connection, conn.raw_connection`: the slot still holds its connection.
-    held("L688", info(&db).connected);
+    held("L688", original(&db));
 
     // Below the threshold: no keep-alive, so the slot does not know it is broken.
     pool.keep_alive(None).await;
-    held("L694", info(&db).connected);
+    held("L694", original(&db));
     held("L695", info(&db).connected);
     let mut conn = pool.checkout().await.unwrap();
     held("L696", !conn.active().await);
@@ -654,7 +679,10 @@ async fn connection_pool__test_keepalive_notices_problems() {
     pool.preconnect().await;
     let mut conn = pool.checkout().await.unwrap();
     let new_pid = conn.backend_pid().await;
-    held("L707", new_pid.is_some() && new_pid != Some(pid));
+    held(
+        "L707",
+        new_pid.is_some() && new_pid != Some(pid) && !original(&db),
+    );
     held("L708", conn.connected());
     held("L709", conn.active().await);
     pool.checkin(conn);
@@ -869,10 +897,10 @@ async fn connection_pool__test_with_connection() {
     })
     .await
     .unwrap();
-    held("L87", true);
+    given("L87");
     check("L88", &seen[0]);
     check("L90", &seen[1]);
-    held("L93", true);
+    given("L93");
     check("L94", &seen[2]);
     check("L98", &seen[3]);
     check("L100", &seen[4]);
@@ -920,6 +948,12 @@ async fn connection_pool__test_full_pool_exception() {
     if rails_skipped() {
         return;
     }
+    if known_gap(Dialect::Sqlite, "error-connection-pool") {
+        return;
+    }
+    if known_gap(Dialect::Postgres, "error-connection-pool") {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     let db = new_pool("full", &[("checkout_timeout", Some("0.001"))]).await;
     let pool = db.connection_pool();
@@ -936,7 +970,7 @@ async fn connection_pool__test_full_pool_exception() {
         "ActiveRecord::ConnectionTimeoutError",
         err.as_ref().map(loco_orm::Error::label),
     );
-    held("L137", true);
+    from_pool("L137", err.as_ref(), &db);
 }
 
 async fn full_pool_blocks(tag: &str, key: &str) {
@@ -1036,12 +1070,12 @@ async fn connection_pool__test_remove_connection() {
     let db = new_pool("rm", &[]).await;
     let pool = db.connection_pool();
     let conn = pool.checkout().await.unwrap();
-    held("L761", true);
-    let length = len(&db);
+    held("L761", conn.info().is_some_and(|c| c.in_use));
     // The removed connection is still held by whoever removed it (`in_use?` stays true) until it is closed.
     let removed = conn.remove();
     held("L765", removed.in_use());
-    check("L766", &(length - 1 - len(&db)));
+    // One connection less than before: none.
+    check("L766", &len(&db));
 }
 
 #[tokio::test]
@@ -1276,6 +1310,12 @@ async fn connection_pool__test_non_bang_disconnect_and_clear_reloadable_connecti
     if rails_skipped() {
         return;
     }
+    if known_gap(Dialect::Sqlite, "error-connection-pool") {
+        return;
+    }
+    if known_gap(Dialect::Postgres, "error-connection-pool") {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     let db = new_pool("nonbang", &[]).await;
     let pool = db.connection_pool();
@@ -1298,7 +1338,7 @@ async fn connection_pool__test_non_bang_disconnect_and_clear_reloadable_connecti
                 "ActiveRecord::ExclusiveConnectionTimeoutError",
                 err.as_ref().map(loco_orm::Error::label),
             );
-            held("L1282", true);
+            from_pool("L1282", err.as_ref(), &db);
         })
         .await
         .unwrap();

@@ -1,7 +1,7 @@
 //! `associations_test.rb` target-merging rows (unit XB, sprint). Rails keeps created records in a
-//! collection's in-memory target and merges them with what the query finds; here every read is a
-//! query, so the rows check what that merge must give: a record the scope does not match is not in
-//! the collection, and one that starts or stops matching is.
+//! collection's in-memory target and merges them with what the query finds; here the collection is a
+//! `Collection`, whose reads must give what that merge gives: a record the scope does not match is
+//! not in the collection, and one that starts or stops matching is.
 #![allow(non_snake_case)]
 
 use loco_orm_conformance::ar::eg::EgMember;
@@ -33,28 +33,13 @@ async fn blarpy(tx: &Transaction<'_>) -> EgMember {
 async fn associations__test_target_merging_ignores_persisted_in_memory_records() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::query()
-        .filter(Author::name.eq("David"))
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    let thinking = david.related(Author::thinking_posts);
-    check(
-        "L689",
-        &thinking
-            .clone()
-            .all()
-            .on(&tx)
-            .await
-            .unwrap()
-            .iter()
-            .any(|p| p.title == "So I was thinking"),
-    );
+    let david = Author::find(1).on(&tx).await.unwrap();
+    let thinking = Post::find(2).on(&tx).await.unwrap();
+    let posts = david.assoc(Author::thinking_posts);
+    let mut target = posts.collection();
+    check("L689", &posts.contains(&thinking).on(&tx).await.unwrap());
     // `david.thinking_posts.create!(title: "Something else entirely", ..)`: the scope does not match it.
-    david
-        .assoc(Author::thinking_posts)
+    posts
         .create(
             Post::new()
                 .set(Post::title, "Something else entirely")
@@ -62,9 +47,9 @@ async fn associations__test_target_merging_ignores_persisted_in_memory_records()
         )
         .on(&tx)
         .await
-        .ok();
-    check("L693", &thinking.clone().count().on(&tx).await.unwrap());
-    check("L694", &thinking.all().on(&tx).await.unwrap().len());
+        .unwrap();
+    check("L693", &target.size().on(&tx).await.unwrap());
+    check("L694", &target.load().on(&tx).await.unwrap().len());
 }
 
 #[tokio::test]
@@ -73,19 +58,15 @@ async fn associations__test_target_merging_ignores_persisted_in_memory_records_w
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let member = blarpy(&tx).await;
-    let favorites = || member.related(EgMember::favorite_memberships);
+    let favorites = member.assoc(EgMember::favorite_memberships);
+    let mut target = favorites.collection();
     check_held(
         "L699",
         &["assert_empty"],
-        favorites().all().on(&tx).await.unwrap().is_empty(),
+        target.empty().on(&tx).await.unwrap(),
     );
     // `member.favorite_memberships.create!` is a favorite; `update!(favorite: false)` is not.
-    let membership = member
-        .assoc(EgMember::favorite_memberships)
-        .create(Membership::new())
-        .on(&tx)
-        .await
-        .unwrap();
+    let membership = favorites.create(Membership::new()).on(&tx).await.unwrap();
     membership
         .change()
         .set(Membership::favorite, false)
@@ -93,7 +74,7 @@ async fn associations__test_target_merging_ignores_persisted_in_memory_records_w
         .on(&tx)
         .await
         .unwrap();
-    check("L704", &favorites().all().on(&tx).await.unwrap());
+    check("L704", &target.load().on(&tx).await.unwrap().to_vec());
 }
 
 #[tokio::test]
@@ -108,11 +89,11 @@ async fn associations__test_target_merging_recognizes_updated_in_memory_records(
         .on(&tx)
         .await
         .unwrap();
-    let favorites = || member.related(EgMember::favorite_memberships);
+    let mut target = member.assoc(EgMember::favorite_memberships).collection();
     check_held(
         "L711",
         &["assert_empty"],
-        favorites().all().on(&tx).await.unwrap().is_empty(),
+        target.empty().on(&tx).await.unwrap(),
     );
     membership
         .change()
@@ -124,7 +105,7 @@ async fn associations__test_target_merging_recognizes_updated_in_memory_records(
     check_held(
         "L715",
         &["refute_empty"],
-        !favorites().all().on(&tx).await.unwrap().is_empty(),
+        !target.load().on(&tx).await.unwrap().is_empty(),
     );
 }
 
@@ -134,18 +115,15 @@ async fn associations__test_size_differentiates_between_new_and_persisted_in_mem
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let member = blarpy(&tx).await;
-    let favorites = || member.related(EgMember::favorite_memberships);
+    let favorites = member.assoc(EgMember::favorite_memberships);
+    let mut target = favorites.collection();
     check_held(
         "L720",
         &["assert_empty"],
-        favorites().all().on(&tx).await.unwrap().is_empty(),
+        target.empty().on(&tx).await.unwrap(),
     );
-    let membership = member
-        .assoc(EgMember::favorite_memberships)
-        .create(Membership::new())
-        .on(&tx)
-        .await
-        .unwrap();
+    // `member.favorite_memberships.create!` is a favorite; `update!(favorite: false)` is not.
+    let membership = favorites.create(Membership::new()).on(&tx).await.unwrap();
     membership
         .change()
         .set(Membership::favorite, false)
@@ -153,9 +131,10 @@ async fn associations__test_size_differentiates_between_new_and_persisted_in_mem
         .on(&tx)
         .await
         .unwrap();
-    // The size is asked twice (loaded and not loaded in Rails): each is a count.
-    check("L728", &favorites().count().on(&tx).await.unwrap());
-    check("L729", &favorites().count().on(&tx).await.unwrap());
+    // The size is asked twice: before the collection is loaded and after.
+    check("L728", &target.size().on(&tx).await.unwrap());
+    target.load().on(&tx).await.unwrap();
+    check("L729", &target.size().on(&tx).await.unwrap());
 }
 
 // ---- built records that a load keeps (Graph::load_target, unit XB, sprint) ------------------------------
@@ -341,30 +320,27 @@ async fn associations__test_preload_with_unpersisted_records_with_composite_fore
 async fn associations__test_preload_loaded_belongs_to_association_with_composite_foreign_key() {
     let cx = Cx::new(&["sharded_blog_posts", "sharded_comments"]).await;
     let tx = cx.tx().await;
-    let comment = CkComment::query().first().on(&tx).await.unwrap().unwrap();
-    let parent = comment
-        .related(CkComment::blog_post)
-        .first()
+    // `comment.blog_post` loads it; a preload over the loaded comment reads nothing.
+    let comment = CkComment::query()
+        .includes(CkComment::blog_post)
+        .find(Id::new(798_232_039))
         .on(&tx)
         .await
         .unwrap();
-    // `comment.blog_post` loaded it; a preload over it reads nothing.
-    let (loaded, sql, control) = Box::pin(capture_counted(async {
-        match &parent {
-            Some(parent) => {
-                let held = Graph::of(&comment).belongs_to(CkComment::blog_post, Graph::of(parent));
-                held.load_target(CkComment::blog_post)
-                    .on(&tx)
-                    .await
-                    .unwrap()
-                    .len()
-            }
-            None => 0,
-        }
+    let held = comment.blog_post().map(|p| p.id);
+    let (rows, sql, control) = Box::pin(capture_counted(async {
+        Preloader::spec(CkComment::blog_post)
+            .over(vec![Row::Loaded(comment)])
+            .run()
+            .on(&tx)
+            .await
+            .unwrap()
     }))
     .await;
-    let _: Option<CkBlogPost> = parent;
-    check("L1507/0:assert", &(loaded == 1));
+    check(
+        "L1507/0:assert",
+        &(held.is_some() && rows[0].blog_post().map(|p| p.id) == held),
+    );
     check(
         "L1507/1:assert_equal",
         &i64::try_from(sql.statements.len() + control).unwrap(),
@@ -394,6 +370,16 @@ async fn associations__test_assign_composite_foreign_key_belongs_to_association(
         CkBlogPost::new()
             .set(CkBlogPost::blog_id, i32::try_from(another).unwrap())
             .set(CkBlogPost::title, "New post"),
+    );
+    // The record the comment holds is the new one, with the two values it was given.
+    let targets = held.targets(CkComment::blog_post);
+    check_held(
+        "L380",
+        &["assert_equal"],
+        targets.len() == 1
+            && targets[0].new_record()
+            && targets[0].get(CkBlogPost::title).as_deref() == Some("New post")
+            && targets[0].get(CkBlogPost::blog_id).map(i64::from) == Some(another),
     );
     let link = held.assigned_link(CkComment::blog_post);
     let blog_id = link

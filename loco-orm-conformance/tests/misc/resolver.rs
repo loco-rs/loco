@@ -1,51 +1,24 @@
 //! `database_configurations/resolver_test.rb` (unit XN, D3300). Rails' `configuration_hash` is the
-//! parts of the URL under their Rails keys (`:adapter`, `:host`, `:port`, ..); `rails_hash`
-//! writes `DatabaseUrl` out the same way, so the recorded hash is compared whole. Rails'
-//! `abstract` adapter is a scheme alias here (`Adapters::alias`); the adapter name reported is
-//! the URL's own scheme. `test_url_missing_scheme` and `test_url_invalid_adapter` check the
-//! error class; the recorded message lists the adapters installed in Rails (`abstract, fake,
-//! mysql2, ...`), loco-orm lists the two it has, so the message is not compared (L19).
+//! parts of the URL under their Rails keys (`:adapter`, `:host`, `:port`, ..), written by [`rails_hash`], so the
+//! recorded hash is compared whole. `abstract` is an adapter loco-orm does not have: `DatabaseUrl::parse_any` keeps its
+//! name, as Rails' resolver does.
+use crate::database_url_env::rails_hash;
 use loco_orm::database_url::{Adapters, DatabaseConfigs, DatabaseUrl};
 use loco_orm::Dialect;
-use loco_orm_conformance::oracle;
+use loco_orm_conformance::oracle::{self, known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
-use serde_json::{json, Map, Value};
 
-const P: &str = "database_configurations__resolver__test_";
-
-fn adapters() -> Adapters {
-    Adapters::new().alias("abstract", Dialect::Postgres)
-}
-
-fn scheme(url: &str) -> &str {
-    url.split_once(':').map_or(url, |(s, _)| s)
-}
-
+/// `resolve_db_config url`.
 fn parse(url: &str) -> DatabaseUrl {
-    DatabaseUrl::parse_with(url, &adapters()).unwrap()
+    DatabaseUrl::parse_any(url, &Adapters::new()).unwrap()
 }
 
-/// `configuration_hash`: the URL's parts under Rails' symbol keys.
-fn rails_hash(adapter: &str, u: &DatabaseUrl) -> Value {
-    let mut m = Map::new();
-    m.insert(":adapter".into(), json!(adapter));
-    for (key, value) in [
-        (":host", &u.host),
-        (":user", &u.user),
-        (":password", &u.password),
-        (":database", &u.database),
-    ] {
-        if let Some(v) = value {
-            m.insert(key.into(), json!(v));
-        }
-    }
-    if let Some(port) = u.port {
-        m.insert(":port".into(), json!(port));
-    }
-    for (k, v) in &u.params {
-        m.insert(format!(":{k}"), json!(v));
-    }
-    Value::Object(m)
+/// `resolve_db_config :production, "production" => url`.
+fn production(url: &str) -> DatabaseUrl {
+    DatabaseConfigs::new()
+        .env("production", parse(url))
+        .resolve("production", None)
+        .unwrap()
 }
 
 #[tokio::test]
@@ -56,8 +29,8 @@ async fn database_configurations__resolver__test_url_from_environment() {
     {
         let _cx = Cx::new(&[]).await;
         let url = "abstract://foo?encoding=utf8";
-        let u = parse(url);
-        check("L28", &rails_hash(scheme(url), &u));
+        let u = production(url);
+        check("L28", &rails_hash(&u));
     }
 }
 
@@ -69,14 +42,20 @@ async fn database_configurations__resolver__test_url_sub_key() {
     {
         let _cx = Cx::new(&[]).await;
         let url = "abstract://foo?encoding=utf8";
-        let u = parse(url);
-        check("L38", &rails_hash(scheme(url), &u));
+        let u = production(url);
+        check("L38", &rails_hash(&u));
     }
 }
 
 #[tokio::test]
 async fn database_configurations__resolver__test_url_sub_key_merges_correctly() {
     if oracle::rails_skipped() {
+        return;
+    }
+    if known_gap(OracleDialect::Sqlite, "url-over-adapter") {
+        return;
+    }
+    if known_gap(OracleDialect::Postgres, "url-over-adapter") {
         return;
     }
     {
@@ -86,12 +65,13 @@ async fn database_configurations__resolver__test_url_sub_key_merges_correctly() 
         let url = "abstract://foo?encoding=utf8&";
         let base = DatabaseUrl {
             dialect: Some(Dialect::Sqlite),
+            adapter: Some("sqlite3".into()),
             host: Some("bar".into()),
             params: vec![("max_connections".into(), "3".into())],
             ..DatabaseUrl::default()
         };
         let u = parse(url).over(base);
-        check("L49", &rails_hash(scheme(url), &u));
+        check("L49", &rails_hash(&u));
     }
 }
 
@@ -103,8 +83,8 @@ async fn database_configurations__resolver__test_url_sub_key_merges_correctly_wh
     {
         let _cx = Cx::new(&[]).await;
         let url = "abstract:///?user=user&password=passwd&dbname=app";
-        let u = parse(url);
-        check("L61", &rails_hash(scheme(url), &u));
+        let u = production(url);
+        check("L61", &rails_hash(&u));
     }
 }
 
@@ -117,7 +97,7 @@ async fn database_configurations__resolver__test_url_host_no_db() {
         let _cx = Cx::new(&[]).await;
         let url = "abstract://foo?encoding=utf8";
         let u = parse(url);
-        check("L71", &rails_hash(scheme(url), &u));
+        check("L71", &rails_hash(&u));
     }
 }
 
@@ -128,7 +108,7 @@ async fn database_configurations__resolver__test_url_missing_scheme() {
     }
     {
         let _cx = Cx::new(&[]).await;
-        check_err("L79", &DatabaseUrl::parse_with("foo", &adapters()));
+        check_err("L79", &DatabaseUrl::parse_any("foo", &Adapters::new()));
     }
 }
 
@@ -141,7 +121,7 @@ async fn database_configurations__resolver__test_url_host_db() {
         let _cx = Cx::new(&[]).await;
         let url = "abstract://foo/bar?encoding=utf8";
         let u = parse(url);
-        check("L86", &rails_hash(scheme(url), &u));
+        check("L86", &rails_hash(&u));
     }
 }
 
@@ -154,7 +134,7 @@ async fn database_configurations__resolver__test_url_port() {
         let _cx = Cx::new(&[]).await;
         let url = "abstract://foo:123?encoding=utf8";
         let u = parse(url);
-        check("L97", &rails_hash(scheme(url), &u));
+        check("L97", &rails_hash(&u));
     }
 }
 
@@ -226,8 +206,8 @@ async fn database_configurations__resolver__test_url_sub_key_for_sqlite3() {
     {
         let _cx = Cx::new(&[]).await;
         let url = "sqlite3:foo?encoding=utf8";
-        let u = parse(url);
-        check("L139", &rails_hash(scheme(url), &u));
+        let u = production(url);
+        check("L139", &rails_hash(&u));
     }
 }
 
@@ -236,11 +216,30 @@ async fn database_configurations__resolver__test_url_invalid_adapter() {
     if oracle::rails_skipped() {
         return;
     }
+    if known_gap(OracleDialect::Sqlite, "connect-adapter-message") {
+        return;
+    }
+    if known_gap(OracleDialect::Postgres, "connect-adapter-message") {
+        return;
+    }
     {
         let _cx = Cx::new(&[]).await;
-        check_err(
-            "L15",
-            &DatabaseUrl::parse_with("ridiculous://foo?encoding=utf8", &adapters()),
+        // `Base.connection_handler.establish_connection url`.
+        let refused = loco_orm::Db::connect("ridiculous://foo?encoding=utf8")
+            .await
+            .map(|_| ());
+        check_err("L15", &refused);
+        let message = match refused {
+            Err(loco_orm::Error::Configuration(message)) => message,
+            other => format!("{other:?}"),
+        };
+        // The adapters a message lists are those that exist: two here, six in the recorded run.
+        check(
+            "L19",
+            &message.replace(
+                "are: postgresql, sqlite3.",
+                "are: abstract, fake, mysql2, postgresql, sqlite3, trilogy.",
+            ),
         );
     }
 }

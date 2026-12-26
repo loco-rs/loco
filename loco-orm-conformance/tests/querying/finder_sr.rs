@@ -1,6 +1,7 @@
 //! `finder_test.rb`, unit SR (D575): rows that were n/a(R03) where the string or array condition
-//! is only the vehicle. Each is ported with the typed column condition it stands for.
+//! is only the vehicle. A text condition is `raw::condition`; a hash is the typed column condition.
 
+use loco_orm::raw::condition;
 use loco_orm_conformance::ar::assoc::e3::AsClass;
 use loco_orm_conformance::ar::assoc::t3::Topic;
 use loco_orm_conformance::ar::assoc::Company;
@@ -40,7 +41,16 @@ async fn approved_found_then_missing(first: &str, second: &str) {
 
 #[tokio::test]
 async fn finder__test_find_on_array_conditions() {
-    approved_found_then_missing("L1375", "L1376").await;
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    // `Topic.where(["approved = ?", approved]).find(1)`
+    let find = |approved: bool| {
+        Topic::filter(condition("approved = ?").bind(approved))
+            .find(Id::new(1))
+            .on(&tx)
+    };
+    check("L1375", &find(false).await);
+    check_err("L1376", &find(true).await);
 }
 
 #[tokio::test]
@@ -74,12 +84,13 @@ async fn finder__test_find_on_combined_explicit_and_hashed_table_names() {
     check_err("L1402", &find(false, "Melanie").await);
 }
 
+/// `where("name = '%s'", value)` and `where(["name = '%s'", value])`: loco-orm has no `sprintf` form, so the
+/// value takes the place of a `?` in the same text.
 async fn interpolation(lines: [&str; 4]) {
     let cx = Cx::new(&["companies", "topics"]).await;
     let tx = cx.tx().await;
     let by_name = |name: &str| {
-        Company::filter(Company::name.eq(name.to_owned()))
-            .order(Company::id)
+        Company::filter(condition("name = ?").bind(name.to_owned()))
             .first()
             .on(&tx)
     };
@@ -94,8 +105,7 @@ async fn interpolation(lines: [&str; 4]) {
     check(lines[1], &bang.as_ref().map(AsClass));
     let injected = by_name("37signals!' OR 1=1").await.unwrap();
     check(lines[2], &injected.as_ref().map(AsClass));
-    let topic = Topic::filter(Topic::id.eq(Id::<Topic>::new(1)))
-        .order(Topic::id)
+    let topic = Topic::filter(condition("id = ?").bind(1_i64))
         .first()
         .on(&tx)
         .await
@@ -123,7 +133,7 @@ async fn finder__test_condition_array_interpolation() {
 async fn finder__test_find_by_empty_in_condition() {
     let cx = Cx::new(POSTS).await;
     let tx = cx.tx().await;
-    let rows = Post::filter(Post::id.in_list(Vec::<Id<Post>>::new()))
+    let rows = Post::filter(condition("id in (?)").bind_list([0_i64; 0]))
         .all()
         .on(&tx)
         .await;
@@ -143,7 +153,7 @@ async fn finder__test_find_by_records() {
         .unwrap();
     let ids: Vec<Id<Post>> = two.iter().map(|p| p.id).collect();
     let rows = || {
-        Post::filter(Post::id.in_list(ids.clone()))
+        Post::filter(condition("id in (?)").bind_list(ids.clone()))
             .order(Post::id)
             .all()
             .on(&tx)
@@ -157,12 +167,9 @@ async fn finder__test_find_by_id_with_conditions_with_or() {
     let cx = Cx::new(POSTS).await;
     let tx = cx.tx().await;
     let ids = [1, 2, 3].map(Id::<Post>::new);
-    let rows = Post::filter(Cond::any_of([
-        Post::id.le(Id::<Post>::new(3)),
-        Post::type_.eq("Post".to_owned()),
-    ]))
-    .find_many(ids)
-    .on(&tx)
-    .await;
+    let rows = Post::filter(condition(r#"posts.id <= 3 OR posts."type" = 'Post'"#))
+        .find_many(ids)
+        .on(&tx)
+        .await;
     check("L1795", &rows);
 }

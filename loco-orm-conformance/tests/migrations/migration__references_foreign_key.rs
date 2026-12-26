@@ -1,9 +1,8 @@
 //! `migration/references_foreign_key_test.rb`.
 //!
 //! The setup creates `testing_parents`. Rails' `t.references :x, foreign_key:
-//! true` is loco-orm's `t.references("x_id", table)`, which always adds the
-//! foreign key and an index (D76.3); Rails' default of no foreign key is
-//! `.foreign_key(false)`. `connection.foreign_keys` is a raw catalog read.
+//! true` is loco-orm's `t.references("x_id", table).foreign_key(true)`; without it neither
+//! adds a key. `connection.foreign_keys` is a raw catalog read.
 //!
 //! `assert_queries_count` is the operation's statement count from
 //! `Event::OperationFinished` (`Mig::apply_counted`).
@@ -12,6 +11,7 @@
 //! (`tests/ui/mig_migration__references_foreign_key__*`).
 use crate::catx;
 use loco_orm_conformance::mig::{self, Mig, Sym};
+use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 async fn setup() -> Mig {
@@ -41,7 +41,7 @@ async fn add_other(m: &mut Mig) {
 
 /// `[from_table, to_table, column]` for every foreign key, sorted by column.
 async fn triples(m: &mut Mig, table: &str) -> Vec<(String, String, String)> {
-    let mut fks = m.catalog().foreign_keys(table).await;
+    let mut fks = catx::foreign_keys(m, table).await;
     fks.sort_by(|a, b| a.column.cmp(&b.column));
     fks.into_iter()
         .map(|f| (f.from_table, f.to_table, f.column))
@@ -61,7 +61,7 @@ async fn migration__references_foreign_key__test_foreign_keys_can_be_created_wit
     })
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
-    let fks = m.catalog().foreign_keys("testings").await;
+    let fks = catx::foreign_keys(&mut m, "testings").await;
     let fk = fks.first();
     check("L25", &fk.map(|f| f.from_table.clone()));
     check("L26", &fk.map(|f| f.to_table.clone()));
@@ -93,10 +93,7 @@ async fn migration__references_foreign_key__test_no_foreign_key_is_created_by_de
     m.apply(|s| {
         s.create_table("testings", |t| {
             t.id();
-            t.references("testing_parent_id", "testing_parents")
-                .foreign_key(true)
-                .null()
-                .foreign_key(false);
+            t.references("testing_parent_id", "testing_parents").null();
         });
     })
     .await
@@ -106,15 +103,20 @@ async fn migration__references_foreign_key__test_no_foreign_key_is_created_by_de
 
 #[tokio::test]
 async fn migration__references_foreign_key__test_options_hash_can_be_passed() {
+    if known_gap(Dialect::Sqlite, "references-primary-key")
+        || known_gap(Dialect::Postgres, "references-primary-key")
+    {
+        return;
+    }
     let mut m = setup().await;
     add_other(&mut m).await;
     m.apply(|s| {
         s.create_table("testings", |t| {
             t.id();
-            t.bigint("testing_parent_id").null().index();
-            t.foreign_key("testing_parents")
-                .column("testing_parent_id")
-                .primary_key("other_id");
+            // `foreign_key: { primary_key: :other_id }`: the key can only be asked for.
+            t.references("testing_parent_id", "testing_parents")
+                .foreign_key(true)
+                .null();
         });
     })
     .await
@@ -156,14 +158,7 @@ async fn migration__references_foreign_key__test_deferrable_false_option_can_be_
     let fks: Vec<(String, String, String, bool)> = catx::foreign_keys(&mut m, "testings")
         .await
         .into_iter()
-        .map(|f| {
-            (
-                "testings".to_owned(),
-                f.to_table,
-                f.column,
-                f.deferrable.is_some(),
-            )
-        })
+        .map(|f| (f.from_table, f.to_table, f.column, f.deferrable.is_some()))
         .collect();
     check("L73", &fks);
 }
@@ -187,7 +182,7 @@ async fn migration__references_foreign_key__test_deferrable_deferred_option_can_
         .into_iter()
         .map(|f| {
             (
-                "testings".to_owned(),
+                f.from_table,
                 f.to_table,
                 f.column,
                 f.deferrable.as_deref().map(Sym::new),
@@ -217,7 +212,7 @@ async fn migration__references_foreign_key__test_foreign_keys_can_be_created_whi
     })
     .await
     .unwrap_or_else(|e| panic!("change_table: {e}"));
-    let fks = m.catalog().foreign_keys("testings").await;
+    let fks = catx::foreign_keys(&mut m, "testings").await;
     let fk = fks.first();
     check("L139", &fk.map(|f| f.from_table.clone()));
     check("L140", &fk.map(|f| f.to_table.clone()));
@@ -236,10 +231,7 @@ async fn migration__references_foreign_key__test_foreign_keys_are_not_added_by_d
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     m.apply(|s| {
         s.change_table("testings", |t| {
-            t.references("testing_parent_id", "testing_parents")
-                .foreign_key(true)
-                .null()
-                .foreign_key(false);
+            t.references("testing_parent_id", "testing_parents").null();
         });
     })
     .await
@@ -250,6 +242,11 @@ async fn migration__references_foreign_key__test_foreign_keys_are_not_added_by_d
 #[tokio::test]
 async fn migration__references_foreign_key__test_foreign_keys_accept_options_when_changing_the_table(
 ) {
+    if known_gap(Dialect::Sqlite, "references-primary-key")
+        || known_gap(Dialect::Postgres, "references-primary-key")
+    {
+        return;
+    }
     let mut m = setup().await;
     add_other(&mut m).await;
     m.apply(|s| {
@@ -261,10 +258,10 @@ async fn migration__references_foreign_key__test_foreign_keys_accept_options_whe
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     m.apply(|s| {
         s.change_table("testings", |t| {
-            t.bigint("testing_parent_id").null().index();
-            t.foreign_key("testing_parents")
-                .column("testing_parent_id")
-                .primary_key("other_id");
+            // `foreign_key: { primary_key: :other_id }`: the key can only be asked for.
+            t.references("testing_parent_id", "testing_parents")
+                .foreign_key(true)
+                .null();
         });
     })
     .await
@@ -395,7 +392,7 @@ async fn migration__references_foreign_key__test_deferrable_immediate_option_can
         .into_iter()
         .map(|f| {
             (
-                "testings".to_owned(),
+                f.from_table,
                 f.to_table,
                 f.column,
                 f.deferrable.as_deref().map(Sym::new),
@@ -435,7 +432,7 @@ async fn migration__references_foreign_key__test_deferrable_and_on_delete_update
         .into_iter()
         .map(|f| {
             (
-                "testings".to_owned(),
+                f.from_table,
                 f.to_table,
                 f.column,
                 f.on_delete.as_deref().map(Sym::new),

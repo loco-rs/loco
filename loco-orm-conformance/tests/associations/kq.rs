@@ -53,7 +53,16 @@ async fn associations__test_has_many_association_from_a_model_with_query_constra
         r#"WHERE .*"sharded_comments"\."blog_id" ="#,
     );
     check_unordered("L264", &comments);
-    check("L265", &comments);
+    // `Sharded::Comment.where(blog_id: .., blog_post_id: ..)`
+    let expected = KqComment::filter(KqComment::blog_id.eq(blog_post.blog_id))
+        .filter(KqComment::blog_post_id.eq(blog_post.id))
+        .order(KqComment::id)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L265#0", &expected);
+    check("L265#0", &comments);
 }
 
 #[tokio::test]
@@ -62,24 +71,25 @@ async fn associations__belongs_to_associations__test_association_with_query_cons
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `Cpk::NonCpkBook.create!(id: 1, author_id: 2, non_cpk_order: Cpk::NonCpkOrder.new)`
-    let order = KqNonCpkOrder::new().create().on(&tx).await.unwrap();
-    let book = KqNonCpkBook::new()
-        .set(KqNonCpkBook::author_id, 2)
-        .set(KqNonCpkBook::id, 1)
-        .set(KqNonCpkBook::order_id, Some(order.id))
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
+    let book = Graph::create(
+        KqNonCpkBook::new()
+            .set(KqNonCpkBook::author_id, 2)
+            .set(KqNonCpkBook::id, 1),
+    )
+    .belongs_to(KqNonCpkBook::non_cpk_order, KqNonCpkOrder::new())
+    .save()
+    .on(&tx)
+    .await
+    .unwrap();
     let other_order = KqNonCpkOrder::new().create().on(&tx).await.unwrap();
-    // `book.non_cpk_order = other_order`
-    let book = book
-        .assoc(KqNonCpkBook::non_cpk_order)
-        .set(&other_order)
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L1917", &book.order_id);
+    // `book.non_cpk_order = other_order`, read before any save.
+    let assigned: loco_orm::write::Changes<KqNonCpkBook, _> = book
+        .change()
+        .set(KqNonCpkBook::order_id, Some(other_order.id))
+        .into();
+    let book = assigned.unsaved().unwrap();
+    check("L1917#0", &other_order.id);
+    check("L1917#0", &book.order_id);
 }
 
 #[tokio::test]

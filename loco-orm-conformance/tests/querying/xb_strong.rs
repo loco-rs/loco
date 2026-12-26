@@ -6,6 +6,7 @@
 
 use loco_orm_conformance::ar::Account;
 use loco_orm_conformance::models::Author;
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -21,12 +22,22 @@ async fn relation__where__test_where_with_strong_parameters() {
         .await
         .unwrap();
     check("L505", &first);
+    unchecked(
+        "L504",
+        &["assert_raises"],
+        "a condition names a column and a value; no call takes a hash of request parameters",
+    );
 }
 
 #[tokio::test]
 async fn calculations__test_having_with_strong_parameters() {
     let cx = Cx::new(&["accounts"]).await;
     let tx = cx.tx().await;
+    unchecked(
+        "L1508",
+        &["assert_raises"],
+        "`having` takes a typed condition: unpermitted parameters are no value it accepts",
+    );
     // `Account.group(:id).having(params.permit!)` with `credit_limit: "50"`
     let limits: Vec<Option<i32>> = Account::query()
         .group(Account::id)
@@ -77,5 +88,10 @@ async fn finder__test_exists_with_strong_parameters() {
             .on(&tx)
             .await
             .unwrap(),
+    );
+    unchecked(
+        "L264",
+        &["assert_raises"],
+        "`exists?` takes a typed condition: unpermitted parameters are no value it accepts",
     );
 }

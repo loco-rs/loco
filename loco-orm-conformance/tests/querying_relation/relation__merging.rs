@@ -4,12 +4,13 @@
 //! `rewhere`, `and`, `or` are `Query` methods too. Rails reads a relation as a value; here
 //! that is the rows it loads.
 
-use loco_orm::sql::abs;
+use loco_orm::sql::{abs, raw_expr};
 use loco_orm_conformance::ar::assoc::ag::{AgDev, AgDevComment, AgDevRating};
 use loco_orm_conformance::ar::assoc::r3::{RComment, RPost};
 use loco_orm_conformance::ar::assoc::{Author, Comment, Developer, Post};
 use loco_orm_conformance::ar::ms::MsPopularPosts;
 use loco_orm_conformance::ar::rq::{RqPost, RqPostsWithComments, RqPostsWithTags};
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 
@@ -101,7 +102,11 @@ macro_rules! clause_checks {
         );
         check(
             l[3],
-            &rel!("Author", dm().rewhere(Author::id.eq(mary.id)), tx),
+            &rel!(
+                "Author",
+                dm().merge(Author::query().rewhere(Author::id.eq(mary.id))),
+                tx
+            ),
         );
 
         check(
@@ -114,7 +119,11 @@ macro_rules! clause_checks {
         );
         check(
             l[5],
-            &rel!("Author", dm().rewhere(Author::id.eq(bob.id)), tx),
+            &rel!(
+                "Author",
+                dm().merge(Author::query().rewhere(Author::id.eq(bob.id))),
+                tx
+            ),
         );
 
         check(
@@ -272,16 +281,26 @@ async fn relation__merging__test_merge_doesnt_duplicate_same_clauses() {
             .await
     }))
     .await;
-    rows.unwrap();
     check_sql("L142", &sql);
+    let david = Author::query().find(1).on(&tx).await.unwrap();
+    // The trace holds no rows for the two relations: each one is `[david]`.
+    let is_david = |rows: Vec<Author>| rows.ser() == vec![david.clone()].ser();
+    check_held(
+        "L142/0:assert_equal",
+        &["assert_equal"],
+        is_david(rows.unwrap()),
+    );
     // `Author.where("authors.id IN (?)", david)` is a raw SQL fragment; the typed equivalent
     // is the same condition without Rails' parentheses around the fragment.
-    let david = Author::query().find(1).on(&tx).await.unwrap();
     // `in_list` of one value is `= ?` (Rails' `ArrayHandler`); the raw fragment's `IN (?)` is this form.
     let only_david = || Author::filter(Author::id.in_list_nullable([Some(david.id)]));
     let (rows, sql) = capture(only_david().merge(only_david()).all().on(&tx)).await;
-    rows.unwrap();
     check_sql("L160", &sql);
+    check_held(
+        "L160/0:assert_equal",
+        &["assert_equal"],
+        is_david(rows.unwrap()),
+    );
 }
 
 #[tokio::test]
@@ -332,23 +351,17 @@ async fn relation__merging__test_relation_merging_with_eager_load() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Post.order("comments.id DESC").merge(Post.eager_load(:last_comment)).merge(Post.all)` and
-    // the other order: the preload is a typed `includes`; the order on the joined `comments` is
-    // carried by whichever side has it, and the has_one's own scope (`id desc`) still picks the
-    // last comment.
-    let by_comment = || {
-        RPost::query()
-            .left_joins(RPost::comments)
-            .order(RComment::id.desc())
-    };
+    // the other order.
+    let by_comment = || RPost::query().order(raw_expr::<String>("comments.id DESC"));
     let first = by_comment()
-        .merge(RPost::query().includes(RPost::last_comment))
+        .merge(RPost::query().eager_load(RPost::last_comment))
         .merge(RPost::query())
         .all()
         .on(&tx)
         .await
         .unwrap();
     let second = RPost::query()
-        .includes(RPost::last_comment)
+        .eager_load(RPost::last_comment)
         .merge(by_comment())
         .merge(RPost::query())
         .all()
@@ -377,13 +390,17 @@ async fn relation__merging__test_relation_merging_with_locks() {
 async fn relation__merging__test_relation_merging_with_preload() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    for posts in [
-        Post::query().merge(Post::query().includes(Post::author)),
-        Post::query().includes(Post::author).merge(Post::query()),
-    ] {
+    for (n, posts) in [
+        Post::query().merge(Post::query().preload(Post::author)),
+        Post::query().preload(Post::author).merge(Post::query()),
+    ]
+    .into_iter()
+    .enumerate()
+    {
         let (first, sql) = capture(posts.first().on(&tx)).await;
-        first.unwrap().unwrap();
-        check("L218", &sql.statements.len());
+        let post = first.unwrap().unwrap();
+        check(&format!("L218#{n}"), &sql.statements.len());
+        check(&format!("L218#{n}/0:assert"), &post.author());
     }
 }
 
@@ -424,16 +441,15 @@ async fn relation__merging__test_relation_merging_with_association() {
             .on(&tx)
             .await?
             .unwrap();
-        // `post.comments` is the comments of the post.
         Comment::filter(Comment::body.eq("Thank you for the welcome"))
-            .merge(Comment::filter(Comment::post_id.eq(post.id)))
+            .merge(post.related(Post::comments))
             .count()
             .on(&tx)
             .await
     }))
     .await;
-    n.unwrap();
     check("L238", &sql.statements.len());
+    check("L238/0:assert_equal", &n.unwrap());
 }
 
 #[tokio::test]
@@ -464,21 +480,64 @@ async fn relation__merging__test_merging_reorders_bind_params() {
     check("L262", &merged.first().on(&tx).await.unwrap().unwrap());
 }
 
+/// `PostThatLoadsCommentsInAnAfterSaveHook`: `after_save { |post| post.comments.load }`.
+#[model(table_name = "posts", callbacks)]
+#[has_many(comments: AlteringComment, foreign_key = post_id)]
+pub struct AfterSavePost {
+    pub id: Id<AfterSavePost>,
+    pub title: String,
+    pub body: String,
+}
+
+impl Callbacks for AfterSavePost {
+    async fn after_write<E: Executor>(&self, _op: Op, db: &E) -> loco_orm::Result<()> {
+        self.related(Self::comments).all().on(db).await?;
+        Ok(())
+    }
+}
+
+/// `CommentThatAutomaticallyAltersPostBody`: `after_save { |comment| comment.post.update(body: ..) }`.
+#[model(table_name = "comments", callbacks)]
+#[belongs_to(post: AfterSavePost)]
+pub struct AlteringComment {
+    pub id: Id<AlteringComment>,
+    pub post_id: Id<AfterSavePost>,
+    pub body: String,
+}
+
+impl Callbacks for AlteringComment {
+    async fn after_write_in<E: Primary + loco_orm::Lockable>(
+        &self,
+        _op: Op,
+        db: &E,
+    ) -> loco_orm::Result<()> {
+        // A hook's executor takes no write that runs callbacks, so the post is written without its
+        // `after_save`, which only loads the comments again.
+        Post::filter(Post::id.eq(Id::new(*self.post_id.get())))
+            .change()
+            .set(Post::body, "Automatically altered")
+            .update_all()
+            .on(db)
+            .await?;
+        Ok(())
+    }
+}
+
 #[tokio::test]
 async fn relation__merging__test_merging_compares_symbols_and_strings_as_equal() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let post = Post::new()
-        .set(Post::title, "First Post")
-        .set(Post::body, "Blah blah blah.")
+    let post = AfterSavePost::new()
+        .set(AfterSavePost::title, "First Post")
+        .set(AfterSavePost::body, "Blah blah blah.")
         .create()
         .on(&tx)
         .await
         .unwrap();
     let (comment, _) = post
-        .related(Post::comments)
-        .filter(Comment::body.eq("First comment!"))
-        .first_or_create(Comment::new().set(Comment::body, "First comment!"))
+        .related(AfterSavePost::comments)
+        .filter(AlteringComment::body.eq("First comment!"))
+        .first_or_create(AlteringComment::new().set(AlteringComment::body, "First comment!"))
         .on(&tx)
         .await
         .unwrap();
@@ -520,7 +579,7 @@ async fn relation__merging__test_merging_with_from_clause_on_different_class() {
     )
     .await;
     check_sql("L278", &sql);
-    drop(comment.unwrap().unwrap());
+    check("L278", &comment.unwrap());
 }
 
 #[tokio::test]
@@ -562,6 +621,7 @@ async fn relation__merging__test_merging_duplicated_annotations() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let posts = || Post::query().annotate("foo");
+    // `posts.merge(posts).uniq!(:annotate)`: a merge keeps an annotation once, no call removes repeats.
     let (_, sql) = capture(posts().merge(posts()).all().on(&tx)).await;
     check_sql("L305", &sql);
     let (_, sql) = capture(posts().merge(posts()).all().on(&tx)).await;
@@ -621,13 +681,17 @@ async fn relation__merging__test_merging_where_relations() {
 async fn relation__merging__test_merging_order_relations() {
     let cx = Cx::new(&["posts", "authors", "author_addresses", "developers"]).await;
     let tx = cx.tx().await;
-    for line in ["L337", "L343"] {
-        // `Author.order(:name)` and `Author.order("name")`.
+    for (line, by_name) in [
+        // `Author.order(:name)`
+        ("L337", Author::query().order(Author::name)),
+        // `Author.order("name")`
+        ("L343", Author::query().order(raw_expr::<String>("name"))),
+    ] {
         let names = Post::query()
             .limit(3)
             .joins(Post::author)
             .filter(Author::name.ne("David"))
-            .merge_joined(Author::query().order(Author::name.asc()))
+            .merge_joined(by_name)
             .select(Author::name)
             .all()
             .on(&tx)

@@ -106,8 +106,10 @@ async fn associations__eager__test_preloading_associations_with_string_joins_and
     .await;
     let author = author.unwrap().unwrap();
     check("L1483/1:assert_equal", &sql.statements.len());
-    // `assert_no_queries { assert_equal 5, author.posts.size }`: the loaded accessor.
-    check("L1486/0:assert_equal", &author.posts().len());
+    // `assert_no_queries { assert_equal 5, author.posts.size }`
+    let (posts, sql) = capture(async { author.posts().len() }).await;
+    check("L1486/0:assert_equal", &posts);
+    check("L1486/3:assert_equal", &sql.statements.len());
 }
 
 #[tokio::test]

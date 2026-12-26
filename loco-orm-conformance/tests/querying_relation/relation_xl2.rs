@@ -4,7 +4,7 @@
 
 use loco_orm::sql::raw_expr;
 use loco_orm_conformance::mig::Sym;
-use loco_orm_conformance::oracle::{check_held, unchecked, Dialect as OracleDialect};
+use loco_orm_conformance::oracle::{check_held, unchecked, use_test, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 
 #[model(table_name = "foo")]
@@ -80,18 +80,75 @@ fn order_term(term: &str) -> (bool, String, String) {
 
 // ---- relation/mutation_test.rb ------------------------------------------------------------------------------------
 
+/// `assert relation.limit!(5).equal?(relation)`: every `!` method answers its receiver.
+fn same_object(key: &str) {
+    unchecked(
+        key,
+        &["assert"],
+        "a query method takes the query by value and gives it back: no second object is left to compare",
+    );
+}
+
+/// `includes_values` and the like: the loads of a query are its type.
+const IN_THE_TYPE: &str = "part of the query's type, not a value it holds";
+
+/// `(MULTI_VALUE_METHODS - [:extending, :order, :unscope, :select]).each { |method| test "##{method}!" }`:
+/// `relation.annotate!(:foo)`; `annotate_values == [:foo]`.
 #[tokio::test]
 async fn relation__mutation__test_method() {
-    // The first of the `MULTI_VALUE_METHODS` the test loops over: `annotate!(:foo)`; `annotate_values == [:foo]`.
     let _cx = Cx::new(&[]).await;
-    let q = FakeKlass::query().annotate("foo");
-    check("L11", &syms(q.values().annotate));
+    let relation = FakeKlass::query;
+    let one_of = |method: &str, values: Vec<Sym>| {
+        use_test(&format!("test_#{method}!"));
+        same_object("L10");
+        check("L11", &values);
+    };
+    one_of(
+        "annotate",
+        syms(relation().annotate("foo").values().annotate),
+    );
+    one_of(
+        "group",
+        syms(relation().group(FakeKlass::foo).group_values()),
+    );
+    one_of(
+        "joins",
+        syms(relation().joins(FakeKlass::rel_foo).values().joins),
+    );
+    one_of(
+        "left_outer_joins",
+        syms(
+            relation()
+                .left_joins(FakeKlass::rel_foo)
+                .values()
+                .left_outer_joins,
+        ),
+    );
+    one_of(
+        "optimizer_hints",
+        syms(relation().optimizer_hints("foo").values().optimizer_hints),
+    );
+    one_of(
+        "references",
+        syms(
+            relation()
+                .references(FakeKlass::rel_foo)
+                .values()
+                .references,
+        ),
+    );
+    for method in ["eager_load", "includes", "preload"] {
+        use_test(&format!("test_#{method}!"));
+        same_object("L10");
+        unchecked("L11", &["assert_equal"], IN_THE_TYPE);
+    }
 }
 
 #[tokio::test]
 async fn relation__mutation__test_select() {
     let _cx = Cx::new(&[]).await;
     let q = FakeKlass::query().select(FakeKlass::foo);
+    same_object("L16");
     check("L17", &syms(q.select_values()));
 }
 
@@ -99,6 +156,7 @@ async fn relation__mutation__test_select() {
 async fn relation__mutation__test_order() {
     let _cx = Cx::new(&[]).await;
     let q = FakeKlass::query().order(raw_expr::<String>("name ASC"));
+    same_object("L21");
     check("L22", &q.order_values(loco_orm::Dialect::Sqlite).unwrap());
 }
 
@@ -108,6 +166,7 @@ async fn relation__mutation__test_order_with_symbol_prepends_the_table_name() {
     let q = FakeKlass::query().order(FakeKlass::name.asc());
     let terms = q.order_values(loco_orm::Dialect::Sqlite).unwrap();
     let (ascending, column, table) = order_term(&terms[0]);
+    same_object("L26");
     check_held("L28", &["assert_predicate"], ascending);
     check("L29", &column);
     check("L30", &table);
@@ -117,6 +176,7 @@ async fn relation__mutation__test_order_with_symbol_prepends_the_table_name() {
 async fn relation__mutation__test_limit() {
     let _cx = Cx::new(&[]).await;
     let q = FakeKlass::query().limit(5);
+    same_object("L56");
     check("L57", &q.limit_value());
 }
 
@@ -124,6 +184,7 @@ async fn relation__mutation__test_limit() {
 async fn relation__mutation__test_from() {
     let _cx = Cx::new(&[]).await;
     let q = FakeKlass::query().from_text("foo");
+    same_object("L68");
     check("L69", &q.source_text().map(str::to_owned));
 }
 
@@ -133,6 +194,7 @@ async fn relation__mutation__test_reorder() {
     let q = FakeKlass::query()
         .order(raw_expr::<String>("foo"))
         .reorder(raw_expr::<String>("bar"));
+    same_object("L80");
     check("L81", &q.order_values(loco_orm::Dialect::Sqlite).unwrap());
     check_held("L82", &["assert"], q.values().reordering == Some(true));
 }
@@ -143,6 +205,7 @@ async fn relation__mutation__test_reorder_with_symbol_prepends_the_table_name() 
     let q = FakeKlass::query().reorder(FakeKlass::name.asc());
     let terms = q.order_values(loco_orm::Dialect::Sqlite).unwrap();
     let (ascending, column, table) = order_term(&terms[0]);
+    same_object("L86");
     check_held("L89", &["assert_predicate"], ascending);
     check("L90", &column);
     check("L91", &table);
@@ -150,9 +213,15 @@ async fn relation__mutation__test_reorder_with_symbol_prepends_the_table_name() 
 
 #[tokio::test]
 async fn relation__mutation__test_none() {
-    let _cx = Cx::new(&[]).await;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
     let q = FakeKlass::query().none();
-    check_held("L124", &["assert_predicate"], q.values().none);
+    same_object("L123");
+    check_held(
+        "L124",
+        &["assert_predicate"],
+        q.clone().has_none().on(&tx).await.unwrap(),
+    );
     check_held("L125", &["assert_predicate"], q.values().none);
 }
 
@@ -302,6 +371,7 @@ async fn relation__mutation__test_regroup() {
     let q = FakeKlass::query()
         .group(FakeKlass::foo)
         .regroup(FakeKlass::bar);
+    same_object("L146");
     check("L147", &q.group_values());
 }
 
@@ -314,5 +384,6 @@ async fn relation__mutation__test_create_with() {
         .into_iter()
         .map(|(name, value)| (format!(":{name}"), loco_orm_conformance::ser::bind(&value)))
         .collect();
+    same_object("L109");
     check("L110", &serde_json::Value::Object(values));
 }

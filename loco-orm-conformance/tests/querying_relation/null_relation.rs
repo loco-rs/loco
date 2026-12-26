@@ -1,6 +1,7 @@
 //! `null_relation_test.rb` (D118).
 
 use loco_orm_conformance::ar::assoc::r1::{Comment, Post};
+use loco_orm_conformance::oracle::use_test;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::c::Comment as RawComment;
 use loco_orm_conformance::schema::d::Developer;
@@ -21,14 +22,14 @@ async fn null_relation__test_null_relation_used_with_constraints() {
         .unwrap();
     // `scope = post.comments.merge(Post.none)`: the `none` of another model empties the scope.
     let (n, sql) = capture(
-        Comment::filter(Comment::post_id.eq(post.id))
+        post.related(Post::comments)
             .merge_none(&Post::query().none())
-            .count()
+            .size()
             .on(&tx),
     )
     .await;
-    n.unwrap();
     check("L64", &sql.statements.len());
+    check("L64/0:assert_equal", &n.unwrap());
 }
 
 /// `Developer.none` and `Developer.all.none` (`assert_no_queries`): loading either sends
@@ -142,19 +143,44 @@ async fn null_relation__test_null_relation_content_size_methods() {
     check("L51/12:assert_equal", &many.unwrap());
 }
 
-/// `test_null_relation_#{method}` for `:count` (the first expansion serves the row).
+/// `test_null_relation_#{method}` for `:count` and `:sum`. A typed `Id` is not a number to add
+/// (SPEC §4.8 `Summable`), so `sum(:id)` is the sum of the integer column `post_id`.
 #[tokio::test]
 async fn null_relation__test_null_relation_method() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    use_test("test_null_relation_count");
     let (out, sql) = Box::pin(capture(async {
         (
+            // A key is never NULL: `count(:id)` counts the rows.
             Comment::query().none().count().on(&tx).await,
             Comment::query()
                 .none()
                 .group(Comment::post_id)
-                .select((Comment::post_id, count()))
+                .select((Comment::post_id, count_of(Comment::id)))
                 .all()
+                .on(&tx)
+                .await,
+        )
+    }))
+    .await;
+    check("L83", &sql.statements.len());
+    let (total, grouped) = out;
+    check("L83/0:assert_equal", &total.unwrap());
+    check("L83/2:assert_equal", &grouped.map(grouped::map));
+
+    use_test("test_null_relation_sum");
+    let (out, sql) = Box::pin(capture(async {
+        (
+            RawComment::query()
+                .none()
+                .sum(RawComment::post_id)
+                .on(&tx)
+                .await,
+            RawComment::query()
+                .none()
+                .group(RawComment::post_id)
+                .sum(RawComment::post_id)
                 .on(&tx)
                 .await,
         )
@@ -166,35 +192,37 @@ async fn null_relation__test_null_relation_method() {
     check("L83/2:assert_equal", &grouped.map(grouped::map));
 }
 
-/// `test_null_relation_#{method}` for `:average` (the first expansion of the second template).
-/// Rails L100 is `Comment.none.average(:id)` (and `.group(:post_id).average(:id)`); a typed `Id`
-/// is not a number to average (SPEC §4.8 `Summable`), so the port averages the integer column
-/// `post_id` of the generated `Comment` instead.
+/// `test_null_relation_#{method}` for `:average`, `:minimum` and `:maximum`. Rails L100 is
+/// `Comment.none.average(:id)`; a typed `Id` is not a number to average (SPEC §4.8 `Summable`), so
+/// the average is of the integer column `post_id`.
 #[tokio::test]
 async fn null_relation__test_null_relation_method_2() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (out, sql) = Box::pin(capture(async {
-        (
-            RawComment::query()
-                .none()
-                .average(RawComment::post_id)
-                .on(&tx)
-                .await,
-            RawComment::query()
-                .none()
-                .group(RawComment::post_id)
-                .select((RawComment::post_id, avg(RawComment::post_id)))
-                .all()
-                .on(&tx)
-                .await,
-        )
-    }))
-    .await;
-    check("L99", &sql.statements.len());
-    let (average, grouped) = out;
-    check("L99/0:assert_nil", &average.unwrap());
-    check("L99/2:assert_equal", &grouped.map(grouped::map));
+    macro_rules! method {
+        ($name:literal, $verb:ident, $column:expr) => {{
+            use_test(concat!("test_null_relation_", $name));
+            let (out, sql) = Box::pin(capture(async {
+                (
+                    RawComment::query().none().$verb($column).on(&tx).await,
+                    RawComment::query()
+                        .none()
+                        .group(RawComment::post_id)
+                        .$verb($column)
+                        .on(&tx)
+                        .await,
+                )
+            }))
+            .await;
+            check("L99", &sql.statements.len());
+            let (value, grouped) = out;
+            check("L99/0:assert_nil", &value.unwrap());
+            check("L99/2:assert_equal", &grouped.map(grouped::map));
+        }};
+    }
+    method!("average", average, RawComment::post_id);
+    method!("minimum", minimum, RawComment::id);
+    method!("maximum", maximum, RawComment::id);
 }
 
 #[tokio::test]

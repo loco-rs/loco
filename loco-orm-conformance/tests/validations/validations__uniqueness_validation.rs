@@ -11,8 +11,9 @@ use loco_orm::raw;
 use loco_orm_conformance::ar::assoc::v1::*;
 use loco_orm_conformance::ar::ql::*;
 use loco_orm_conformance::models::Topic;
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
-use loco_orm_conformance::oracle::{known_gap, rails_skipped, unchecked, Dialect};
+use loco_orm_conformance::oracle::{
+    known_gap, rails_skipped, unchecked, Dialect, Dialect as OracleDialect,
+};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["topics", "warehouse-things"];

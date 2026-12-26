@@ -2,6 +2,7 @@
 
 use loco_orm::cast::{self, DecimalAttr};
 use loco_orm::types::{AttributeInput, AttributeType};
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 
 /// `Decimal.new`, with neither precision nor scale.
@@ -102,6 +103,8 @@ async fn am__type__decimal__test_changed() {
     check("L66", &changed(5, 5, "5.0"));
     check("L67", &changed(-5, -5, "-5.0"));
     check("L68", &changed(5, 5, "0.5e+1"));
+    unchecked("L69", &["refute"], "a `Decimal` is never NaN");
+    unchecked("L70", &["assert"], "a `Decimal` is never NaN");
 }
 
 #[tokio::test]

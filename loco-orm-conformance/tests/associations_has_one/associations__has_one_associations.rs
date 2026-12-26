@@ -12,6 +12,7 @@ use loco_orm_conformance::oracle::{
     check_held, check_sequence_ids, known_gap, Dialect as OracleDialect,
 };
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::sql::capture_counted;
 
 /// `fixtures :accounts, :companies, ... :authors, ...` (`has_one_associations_test.rb:40`).
 const FIXTURES: &[&str] = &[
@@ -28,8 +29,28 @@ const FIXTURES: &[&str] = &[
     "comments",
 ];
 
-/// Rails counts the `SAVEPOINT` / `RELEASE` of a write's transaction; `capture` leaves it out.
+/// The `SAVEPOINT` and `RELEASE` Rails puts around a write.
 const WRAP: usize = 2;
+
+/// `firm = Firm.create(name: "GlobalMegaCorp")`, `firm.create_account(credit_limit: 1000)` and `firm.reload.account`.
+async fn create_account(tx: &Transaction<'_>) -> (EAccount, Option<EAccount>) {
+    let firm = EFirm::new()
+        .set(EFirm::type_, "Firm")
+        .set(EFirm::name, "GlobalMegaCorp")
+        .create()
+        .on(tx)
+        .await
+        .unwrap();
+    let account = firm
+        .assoc(EFirm::account)
+        .create(EAccount::new().set(EAccount::credit_limit, 1000))
+        .on(tx)
+        .await
+        .unwrap();
+    let firm = firm.reload().on(tx).await.unwrap();
+    let read = firm.related(EFirm::account).first().on(tx).await.unwrap();
+    (account, read)
+}
 
 #[tokio::test]
 async fn associations__has_one_associations__test_has_one() {
@@ -65,79 +86,34 @@ async fn associations__has_one_associations__test_has_one_does_not_use_order_by(
 async fn associations__has_one_associations__test_create_association() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = Company::new()
-        .set(Company::type_, "Firm")
-        .set(Company::name, "GlobalMegaCorp")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    Account::new()
-        .set(Account::firm_id, firm.id)
-        .set(Account::credit_limit, 1000)
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let firm = Company::find(firm.id).on(&tx).await.unwrap();
-    let found = firm
-        .related(Company::account)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L371", &found.as_ref().map(AsRails));
+    let (account, read) = create_account(&tx).await;
+    check("L371#0", &AsRails(&account));
+    check("L371#0", &read.as_ref().map(AsRails));
 }
 
 #[tokio::test]
 async fn associations__has_one_associations__test_create_association_with_bang() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = Company::new()
-        .set(Company::type_, "Firm")
-        .set(Company::name, "GlobalMegaCorp")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    Account::new()
-        .set(Account::firm_id, firm.id)
-        .set(Account::credit_limit, 1000)
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let firm = Company::find(firm.id).on(&tx).await.unwrap();
-    let found = firm
-        .related(Company::account)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L390", &found.as_ref().map(AsRails));
+    let (account, read) = create_account(&tx).await;
+    check("L390#0", &AsRails(&account));
+    check("L390#0", &read.as_ref().map(AsRails));
 }
 
 #[tokio::test]
 async fn associations__has_one_associations__test_finding_using_primary_key() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = PkFirm::find(Id::new(1)).on(&tx).await.unwrap();
+    let mut firm = PkFirm::find(Id::new(1)).on(&tx).await.unwrap();
+    let found = Account::query().find_by(Account::firm_id.eq(Id::new(*firm.id.get())));
+    let found = found.on(&tx).await.unwrap();
+    check("L76#0", &found.as_ref().map(AsRails));
     let account = firm.related(PkFirm::account).first().on(&tx).await.unwrap();
-    check("L76", &account.as_ref().map(AsRails));
-    // `firm.firm_id = companies(:rails_core).id`: the link then reads the firm's `firm_id`.
-    let firm = firm
-        .change()
-        .set(PkFirm::firm_id, 6)
-        .update()
-        .on(&tx)
-        .await
-        .unwrap();
-    let account = firm
-        .related(PkFirm::account_using_primary_key)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap();
+    check("L76#0", &account.as_ref().map(AsRails));
+    // `firm.firm_id = companies(:rails_core).id`: nothing is saved, the link reads the record in hand.
+    firm.firm_id = Some(6);
+    let account = firm.related(PkFirm::account_using_primary_key).first();
+    let account = account.on(&tx).await.unwrap();
     check("L78", &account.as_ref().map(AsRails));
 }
 
@@ -146,14 +122,18 @@ async fn associations__has_one_associations__test_update_with_foreign_and_primar
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = PkFirm::find(Id::new(1)).on(&tx).await.unwrap();
+    let found = Account::query().find_by(Account::firm_name.eq(firm.name.clone().unwrap()));
+    let found = found.on(&tx).await.unwrap();
+    check("L84#0", &found.as_ref().map(AsRails));
     let account = firm
         .related(PkFirm::account_using_foreign_and_primary_keys)
         .first()
         .on(&tx)
         .await
         .unwrap();
-    check("L84", &account.as_ref().map(AsRails));
-    let firm = PkFirm::find(Id::new(1)).on(&tx).await.unwrap();
+    check("L84#0", &account.as_ref().map(AsRails));
+    let firm = firm.change().update().on(&tx).await.unwrap();
+    let firm = firm.reload().on(&tx).await.unwrap();
     let again = firm
         .related(PkFirm::account_using_foreign_and_primary_keys)
         .first()
@@ -167,12 +147,17 @@ async fn associations__has_one_associations__test_update_with_foreign_and_primar
 async fn associations__has_one_associations__test_dependence() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    let num_accounts = EAccount::query().count().on(&tx).await.unwrap();
     let firm = EFirm::find(Id::new(1)).on(&tx).await.unwrap();
     let account = firm.related(EFirm::account).first().on(&tx).await.unwrap();
     check("L240", &account.as_ref().map(AsRails));
     check("L242", &e3::destroyed_account_ids(1));
     firm.destroy().on(&tx).await.unwrap();
-    check("L245", &(EAccount::query().count().on(&tx).await.unwrap()));
+    check("L245#0", &(num_accounts - 1));
+    check(
+        "L245#0",
+        &(EAccount::query().count().on(&tx).await.unwrap()),
+    );
     check("L246", &e3::destroyed_account_ids(1));
 }
 
@@ -180,6 +165,7 @@ async fn associations__has_one_associations__test_dependence() {
 async fn associations__has_one_associations__test_exclusive_dependence() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    let num_accounts = EAccount::query().count().on(&tx).await.unwrap();
     let firm = EExclusiveFirm::find(Id::new(9)).on(&tx).await.unwrap();
     let account = firm
         .related(EExclusiveFirm::account)
@@ -190,7 +176,11 @@ async fn associations__has_one_associations__test_exclusive_dependence() {
     check("L253", &account.as_ref().map(AsRails));
     check("L254", &e3::destroyed_account_ids(9));
     firm.destroy().on(&tx).await.unwrap();
-    check("L257", &(EAccount::query().count().on(&tx).await.unwrap()));
+    check("L257#0", &(num_accounts - 1));
+    check(
+        "L257#0",
+        &(EAccount::query().count().on(&tx).await.unwrap()),
+    );
     check("L258", &e3::destroyed_account_ids(9));
 }
 
@@ -220,13 +210,13 @@ async fn associations__has_one_associations__test_restrict_with_exception() {
         .on(&tx)
         .await
         .unwrap();
-    let account = firm
-        .assoc(ERestrictedFirm::account)
+    firm.assoc(ERestrictedFirm::account)
         .create(EAccount::new().set(EAccount::credit_limit, 10))
         .on(&tx)
         .await
         .unwrap();
-    check("L271", &Some(AsRails(&account)));
+    let account = || firm.related(ERestrictedFirm::account).first().on(&tx);
+    check("L271", &account().await.unwrap().as_ref().map(AsRails));
     check_err("L273", &firm.clone().destroy().on(&tx).await);
     check(
         "L274",
@@ -237,15 +227,7 @@ async fn associations__has_one_associations__test_restrict_with_exception() {
             .await
             .unwrap(),
     );
-    check(
-        "L275",
-        &firm
-            .related(ERestrictedFirm::account)
-            .exists()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
+    check("L275", &account().await.unwrap().is_some());
 }
 
 #[tokio::test]
@@ -254,21 +236,13 @@ async fn associations__has_one_associations__test_dependence_with_missing_associ
     let tx = cx.tx().await;
     EAccount::query()
         .all_rows()
-        .delete_all()
+        .destroy_all()
         .on(&tx)
         .await
         .unwrap();
     let firm = EFirm::find(Id::new(1)).on(&tx).await.unwrap();
-    check(
-        "L497",
-        &firm
-            .related(EFirm::account)
-            .first()
-            .on(&tx)
-            .await
-            .unwrap()
-            .map(|a| a.id.get().to_owned()),
-    );
+    let account = firm.related(EFirm::account).first().on(&tx).await.unwrap();
+    check("L497", &account.as_ref().map(AsRails));
     firm.destroy().on(&tx).await.unwrap();
 }
 
@@ -279,64 +253,61 @@ async fn associations__has_one_associations__test_dependence_with_missing_associ
     let tx = cx.tx().await;
     EAccount::query()
         .all_rows()
-        .delete_all()
+        .destroy_all()
         .on(&tx)
         .await
         .unwrap();
+    // `DependentFirm.first`
     let firm = WDependentFirm::query()
-        .order(WDependentFirm::id)
+        .filter(WDependentFirm::type_.eq("DependentFirm"))
         .first()
         .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    check(
-        "L504",
-        &firm
-            .related(WDependentFirm::account)
-            .first()
-            .on(&tx)
-            .await
-            .unwrap()
-            .map(|a| a.id.get().to_owned()),
-    );
+    let account = firm.related(WDependentFirm::account).first();
+    let account = account.on(&tx).await.unwrap();
+    check("L504", &account.as_ref().map(AsRails));
     firm.destroy().on(&tx).await.unwrap();
 }
 
 #[tokio::test]
 async fn associations__has_one_associations__test_has_one_with_touch_option_on_update() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let club = club_with_membership(&tx).await;
-    let (_, sql) = capture(club.change().set(EClub::name, "Effingut").update().on(&tx)).await;
-    check("L835", &(sql.statements.len() + WRAP));
+    // On a pool: the write opens its own transaction, which Rails counts.
+    let cx = Cx::isolated(FIXTURES).await;
+    let club = club_with_membership(cx.db()).await;
+    let update = club.change().set(EClub::name, "Effingut").update();
+    let (updated, sql, control) = capture_counted(update.on(cx.db())).await;
+    updated.unwrap();
+    check("L835", &(sql.statements.len() + control));
 }
 
 #[tokio::test]
 async fn associations__has_one_associations__test_has_one_with_touch_option_on_touch() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let club = club_with_membership(&tx).await;
-    let (_, sql) = capture(club.touch().on(&tx)).await;
-    check("L842", &(sql.statements.len() + WRAP));
+    let cx = Cx::isolated(FIXTURES).await;
+    let club = club_with_membership(cx.db()).await;
+    let (touched, sql, control) = capture_counted(club.touch().on(cx.db())).await;
+    touched.unwrap();
+    // One `UPDATE`, of the membership; no transaction is opened around it (D75), which Rails counts (`WRAP`, D170).
+    check("L842", &(sql.statements.len() + control + WRAP));
 }
 
 #[tokio::test]
 async fn associations__has_one_associations__test_has_one_with_touch_option_on_destroy() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let club = club_with_membership(&tx).await;
-    let (_, sql) = capture(club.destroy().on(&tx)).await;
-    check("L849", &(sql.statements.len() + WRAP));
+    let cx = Cx::isolated(FIXTURES).await;
+    let club = club_with_membership(cx.db()).await;
+    let (destroyed, sql, control) = capture_counted(club.destroy().on(cx.db())).await;
+    destroyed.unwrap();
+    check("L849", &(sql.statements.len() + control));
 }
 
 #[tokio::test]
 async fn associations__has_one_associations__test_has_one_with_touch_option_on_empty_update() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let club = club_with_membership(&tx).await;
-    let (_, sql) = capture(club.change().update().on(&tx)).await;
-    check("L856", &sql.statements.len());
+    let cx = Cx::isolated(FIXTURES).await;
+    let club = club_with_membership(cx.db()).await;
+    let (saved, sql, control) = capture_counted(club.change().update().on(cx.db())).await;
+    saved.unwrap();
+    check("L856", &(sql.statements.len() + control));
 }
 
 // ---- unit W1 (D111): the has_one writers -------------------------------------------------------
@@ -781,7 +752,7 @@ async fn associations__has_one_associations__test_creation_failure_replaces_exis
 }
 
 /// `Club.create(name: "1000 Oaks")` with a membership.
-async fn club_with_membership(tx: &Transaction<'_>) -> EClub {
+async fn club_with_membership(tx: &loco_orm::Db) -> EClub {
     let club = EClub::new()
         .set(EClub::name, "1000 Oaks")
         .create()

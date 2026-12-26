@@ -1,6 +1,7 @@
 //! `type/float_test.rb`.
 
 use loco_orm::types::{AttributeType, FloatAttr};
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 
 fn cast(text: &str) -> Option<f64> {
@@ -43,5 +44,10 @@ async fn am__type__float__test_changing_float() {
     check(
         "L31",
         &FloatAttr::changed_by(Some(&nan), Some(&nan), &nan.into()),
+    );
+    unchecked(
+        "L32",
+        &["assert"],
+        "the new value is a `BigDecimal` NaN; a `Decimal` is never NaN",
     );
 }
