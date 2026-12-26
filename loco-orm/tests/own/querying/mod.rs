@@ -32,6 +32,7 @@ mod scoped;
 mod select;
 mod shown;
 mod text;
+mod unlinked;
 mod wire;
 
 use loco_orm::prelude::*;

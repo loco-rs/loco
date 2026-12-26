@@ -1114,13 +1114,12 @@ where
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
-        let taken = self.take(db, Some(&[child.key()]), R::DEPENDENT).await?;
-        Ok(taken.len() as u64)
+        self.delete_many_in(std::slice::from_ref(child), db).await
     }
 
     /// Take each of `children` out of the collection as `dependent` says (Rails
-    /// `collection.delete(a, b)`), in one transaction. A child that is not a member is left
-    /// alone. Answers how many rows were taken out. For `dependent: :delete_all` (several
+    /// `collection.delete(a, b)`), in one transaction. The row of a child that is not a member is left
+    /// alone, though the remove callbacks run for it, as in Rails. Answers how many rows were taken out. For `dependent: :delete_all` (several
     /// children, no counter cache to move) it is one `DELETE .. WHERE <owner's rows> AND
     /// (<key> OR <key>)`, as Rails writes it, not a statement per child.
     pub async fn delete_many<E>(&self, children: &[R::Target], db: &E) -> Result<u64>
@@ -1136,6 +1135,7 @@ where
             async fn run<R, E>(
                 owner: &R::Source,
                 key: &R::Key,
+                children: &[R::Target],
                 keys: &[<R::Target as Keyed>::Key],
                 db: &E,
             ) -> Result<u64>
@@ -1145,23 +1145,55 @@ where
                 R::Target: Keyed + Writable,
                 E: Executor,
             {
-                let found = members::<R, E>(owner, key, Some(keys), db).await?;
-                for child in &found {
+                for child in children {
                     super::graph::before_remove::<R>(owner, super::graph::Member::Stored(child))?;
                 }
                 let ast = member_query::<R>(owner, key, Some(keys));
                 let deleted =
                     crate::write::delete_matching::<R::Target, E>(ungrouped(ast), db).await?;
-                for child in &found {
+                for child in children {
                     super::graph::after_remove::<R>(owner, super::graph::Member::Stored(child))?;
                 }
                 Ok(deleted)
             }
             let key = self.key();
-            return in_tx!(db, run::<R, _>; self.owner, &key, &keys);
+            return in_tx!(db, run::<R, _>; self.owner, &key, children, &keys);
         }
-        let taken = self.take(db, Some(&keys), R::DEPENDENT).await?;
-        Ok(taken.len() as u64)
+        self.delete_many_in(children, db).await
+    }
+
+    /// Rails' `remove_records`: the callbacks run for every record named, a member or not; only a member's row
+    /// is written.
+    async fn delete_many_in<E: Executor>(&self, children: &[R::Target], db: &E) -> Result<u64> {
+        async fn run<R, E>(
+            owner: &R::Source,
+            key: &R::Key,
+            children: &[R::Target],
+            db: &E,
+        ) -> Result<u64>
+        where
+            R: Owns,
+            R::Source: Keyed + Writable,
+            R::Target: Keyed + Writable,
+            E: Executor,
+        {
+            let keys: Vec<_> = children.iter().map(Keyed::key).collect();
+            let found = members::<R, E>(owner, key, Some(&keys), db).await?;
+            let is_member = |child: &&R::Target| found.iter().any(|f| f.key() == child.key());
+            let others: Vec<_> = children.iter().filter(|child| !is_member(child)).collect();
+            for child in &others {
+                super::graph::before_remove::<R>(owner, super::graph::Member::Stored(*child))?;
+            }
+            leave::<R, E>(owner, &found, R::DEPENDENT, db).await?;
+            let count = i64::try_from(found.len()).unwrap_or(i64::MAX);
+            move_owner_counter::<R, E>(owner, -count, db).await?;
+            for child in &others {
+                super::graph::after_remove::<R>(owner, super::graph::Member::Stored(*child))?;
+            }
+            Ok(found.len() as u64)
+        }
+        let key = self.key();
+        in_tx!(db, run::<R, _>; self.owner, &key, children)
     }
 
     /// Destroy `child` (Rails `collection.destroy(child)`): its row is deleted through its own
@@ -3002,8 +3034,6 @@ where
                 ))
                 .await;
             }
-            let named = named.is_some();
-            let gone = target.clone();
             // `clear` names no target: the join rows of the members go (Rails' `load_target`).
             let links = match target {
                 Some(bind) => Links::Targets(vec![bind]),
@@ -3018,19 +3048,14 @@ where
                 return Ok(n);
             }
             let rows = join_rows::<R, E>(&hops.0, &hops.1, owner, &links, db).await?;
-            // `clear` is Rails' `delete_all`: it fires no remove callbacks.
-            let leaving = match gone {
-                Some(key) if named && !rows.is_empty() => {
-                    leaving_targets::<R, E>(&hops.1, &[key], db).await?
-                }
-                _ => Vec::new(),
-            };
-            for gone in &leaving {
+            // The record named runs its remove callbacks, linked or not. `clear` is Rails' `delete_all`: it fires
+            // none.
+            if let Some(gone) = named {
                 super::graph::before_remove::<R>(owner_row, super::graph::Member::Stored(gone))?;
             }
             remove_join_rows::<R::Join, E>(&rows, &hops.0, &hops.1, how, db).await?;
             move_counter::<R, E>(counted, rows.len(), how, db).await?;
-            for gone in &leaving {
+            if let Some(gone) = named {
                 super::graph::after_remove::<R>(owner_row, super::graph::Member::Stored(gone))?;
             }
             Ok(rows.len() as u64)
