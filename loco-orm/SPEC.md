@@ -2821,7 +2821,7 @@ model it once described has changed or gone. Models are not importable from
 | `add_timestamps(table)` / `remove_timestamps(table)` | each other (`created_at` + `updated_at`, `timestamptz NOT NULL`); `_with(table, \|c\| …)` applies the closure to both columns |
 | `add_check_constraint(table, name, sql)` / `remove_check_constraint(table, name, sql)` | each other; `remove_check_constraint_if_exists(..)` skips a missing one |
 | `create_enum(name, values)` / `drop_enum(name, values)` | each other |
-| `add_enum_value(name, value)` | none (PostgreSQL cannot remove one) |
+| `add_enum_value(name, value)`; `add_enum_value_with(name, value, \|v\| …)` takes `before`, `after` and `if_not_exists` | none (PostgreSQL cannot remove one) |
 | `create_view(name, sql)` / `drop_view(name, sql)` | each other |
 | `execute(sql)` | none; `execute_with_down(up_sql, down_sql)` is reversible |
 | `run(step)` — an async data step given a `&Transaction` | none; `run_with_down(up, down)` — not provided yet (deferred: migration-data-steps); today a data step is `execute` / `execute_with_down` or an `up`/`down` pair |
@@ -3376,7 +3376,7 @@ The methods of the types above that no row of §§11.1–11.3 spells out, groupe
 | `add_reference`, `remove_reference`, `add_foreign_key`, `remove_foreign_key` | same; `polymorphic: true` is `add_morph` / `remove_morph` | shipped |
 | `add_check_constraint` (`validate: false`), `remove_check_constraint`, `validate_check_constraint` | `add_check_constraint` (`add_check_constraint_not_valid`), `remove_check_constraint`, `validate_check_constraint` (PostgreSQL) | shipped |
 | `columns`, `column_exists?`, `table_exists?`, `view_exists?`, `data_source_exists?`, `data_sources`, `primary_keys`, `indexes`, `index_exists?`, `index_name_exists?`, `foreign_keys`, `foreign_key_exists?`, `check_constraints`, `check_constraint_exists?`, `unique_constraints` | `db.schema()` (§10.7): `columns` / `column` / `column_exists`, `table_exists`, `view_exists`, `data_source_exists`, `data_sources`, `primary_key`, `indexes` / `index_named`, `index_exists`, `index_name_exists`, `foreign_keys`, `foreign_key_exists` / `foreign_key_exists_on` / `foreign_key_name_exists`, `check_constraints`, `check_constraint_name_exists`, `unique_constraints`; typed forms `columns_of::<M>()`, `column_of(M::col)` and friends | shipped |
-| `create_enum`, `drop_enum`, `add_enum_value` | same | shipped |
+| `create_enum`, `drop_enum`, `add_enum_value` (`before:`, `after:`, `if_not_exists:`) | same (`add_enum_value_with`) | shipped |
 | `execute`, `reversible`, `up_only`, `revert`, `revert SomeMigration` | `execute`, `execute_with_down`, `reversible`, `up_only`, `revert`, `revert_migration(&SomeMigration)` | shipped |
 | `db:migrate`, `db:rollback`, `db:migrate:status`, `db:migrate:redo`, `db:reset` | `Migrator::up`, `down`, `status`, `redo`, `reset` | shipped |
 | `schema.rb`, `db:schema:dump` | `db.dump_schema(&DumpOptions)`, `dump_schema_versions` | shipped |
