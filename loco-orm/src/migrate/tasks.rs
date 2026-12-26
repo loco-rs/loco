@@ -69,6 +69,10 @@ pub struct DbConfig {
     /// The directory a relative SQLite file is under (Rails' `root` argument to
     /// `create` / `drop`); `None` leaves the path as written.
     pub root: Option<PathBuf>,
+    /// The table that records the migrations, when it is not `schema_migrations`.
+    pub ledger_table: Option<String>,
+    /// The internal metadata table, when it is not `ar_internal_metadata`.
+    pub internal_metadata_table: Option<String>,
 }
 
 /// What a create or drop task reports (the text Rails prints).
@@ -121,6 +125,8 @@ impl DbConfig {
             query_cache: None,
             use_metadata_table: true,
             root: None,
+            ledger_table: None,
+            internal_metadata_table: None,
         }
     }
 
@@ -161,6 +167,35 @@ impl DbConfig {
             }
         }
         config
+    }
+
+    /// The table that records the migrations, affixes included, for the tasks that open this
+    /// database (Rails `schema_migrations_table_name`).
+    #[must_use]
+    pub fn ledger_table(mut self, name: &str) -> Self {
+        self.ledger_table = Some(name.to_owned());
+        self
+    }
+
+    /// The internal metadata table, affixes included (Rails `internal_metadata_table_name`).
+    #[must_use]
+    pub fn internal_metadata_table(mut self, name: &str) -> Self {
+        self.internal_metadata_table = Some(name.to_owned());
+        self
+    }
+
+    /// How a task opens this database.
+    fn connect_options(&self) -> crate::exec::ConnectOptions {
+        let mut metadata = super::InternalMetadata::new().enabled(self.use_metadata_table);
+        if let Some(table) = &self.internal_metadata_table {
+            metadata = metadata.table(table);
+        }
+        let mut options =
+            crate::exec::ConnectOptions::new(self.url.clone()).internal_metadata(metadata);
+        if let Some(ledger) = &self.ledger_table {
+            options = options.ledger_table(ledger);
+        }
+        options
     }
 
     /// Resolve a relative SQLite file under `root` (Rails `File.join(root, database)`).
@@ -582,16 +617,36 @@ impl DatabaseTasks {
     /// `Error::NoEnvironmentInSchema`.
     #[boxed]
     pub async fn check_protected_environments(&self, db: &Db, current: &str) -> Result<()> {
-        let metadata = super::InternalMetadata::new();
-        if !metadata.is_enabled() {
-            return Ok(());
+        let mut migrated = false;
+        for (ledger, metadata) in db.own_tables().all() {
+            if !metadata.is_enabled() {
+                continue;
+            }
+            let applied = Migrator::new(db, Migrations::new())
+                .ledger_table(&ledger)
+                .internal_metadata(metadata.clone())
+                .current_version()
+                .await?;
+            if applied.is_none_or(|v| v == 0) {
+                continue;
+            }
+            migrated = true;
+            self.check_stored(db, &metadata, current).await?;
         }
-        let applied = Migrator::new(db, Migrations::new())
-            .current_version()
-            .await?;
-        if applied.is_none_or(|v| v == 0) {
-            return Ok(());
+        if !migrated && db.internal_metadata().is_enabled() {
+            // No migration, or a ledger under a name nothing told?
+            db.app_tables("its environment is not known").await?;
         }
+        Ok(())
+    }
+
+    /// The environment in `metadata` allows a destructive task in `current`.
+    async fn check_stored(
+        &self,
+        db: &Db,
+        metadata: &super::InternalMetadata,
+        current: &str,
+    ) -> Result<()> {
         if !metadata.table_exists(db).await? {
             return Err(Error::NoEnvironmentInSchema);
         }
@@ -621,11 +676,7 @@ impl DatabaseTasks {
                 return Ok(());
             }
         }
-        let db = match Db::connect_with(
-            crate::exec::ConnectOptions::new(config.url.clone()).max_connections(1),
-        )
-        .await
-        {
+        let db = match Db::connect_with(config.connect_options().max_connections(1)).await {
             Ok(db) => db,
             Err(Error::NoDatabase { .. }) => return Ok(()),
             Err(e) => return Err(e),
@@ -929,18 +980,20 @@ impl DatabaseTasks {
         Ok(out)
     }
 
-    /// Rails `truncate_all`: empty every table except `schema_migrations`. The names of
-    /// the tables emptied, in name order. SQLite runs with foreign keys off for the run
+    /// Rails `truncate_all`: empty every table except the migrator's two (`schema_migrations`
+    /// and `ar_internal_metadata`, or the names `ConnectOptions::ledger_table` and
+    /// `ConnectOptions::internal_metadata` gave, or a migrator on this `Db` used). The names of
+    /// the tables emptied, in name order. A database with a migrator's table under a name nothing
+    /// told is `Error::Configuration`, and nothing is emptied. SQLite runs with foreign keys off for the run
     /// and resets its `AUTOINCREMENT` counters; PostgreSQL does it in one
     /// `TRUNCATE .. RESTART IDENTITY CASCADE`.
     #[boxed]
     pub async fn truncate_all(db: &Db) -> Result<Vec<String>> {
-        let names: Vec<String> = db
-            .table_names()
-            .await?
-            .into_iter()
-            .filter(|n| n != "schema_migrations" && n != "ar_internal_metadata")
-            .collect();
+        let names = db
+            .app_tables(
+                "no table was emptied (`DatabaseTasks::truncate_tables` empties the ones you name)",
+            )
+            .await?;
         Self::truncate_names(db, names).await
     }
 
@@ -1092,7 +1145,7 @@ impl DatabaseTasks {
     ) -> Result<Vec<(String, Vec<String>)>> {
         let mut out = Vec::new();
         for config in configs.for_env(environment, None) {
-            let db = Db::connect(&config.url).await?;
+            let db = Db::connect_with(config.connect_options()).await?;
             let names = Self::truncate_all(&db).await;
             db.close().await;
             out.push((config.name.clone(), names?));
@@ -1103,7 +1156,7 @@ impl DatabaseTasks {
     /// Rails `charset(config)`: the database's character set.
     #[boxed]
     pub async fn charset(config: &DbConfig) -> Result<String> {
-        let db = Db::connect(&config.url).await?;
+        let db = Db::connect_with(config.connect_options()).await?;
         let out = db.charset().await;
         db.close().await;
         out
@@ -1112,7 +1165,7 @@ impl DatabaseTasks {
     /// Rails `collation(config)`: the database's collation (`None` where it has none).
     #[boxed]
     pub async fn collation(config: &DbConfig) -> Result<Option<String>> {
-        let db = Db::connect(&config.url).await?;
+        let db = Db::connect_with(config.connect_options()).await?;
         let out = db.collation().await;
         db.close().await;
         out
@@ -1125,7 +1178,7 @@ impl DatabaseTasks {
     /// `Error::Unsupported` on SQLite; otherwise as [`DatabaseTasks::collation`].
     #[boxed]
     pub async fn adapter_collation(config: &DbConfig) -> Result<Option<String>> {
-        let db = Db::connect(&config.url).await?;
+        let db = Db::connect_with(config.connect_options()).await?;
         let dialect = db.dialect();
         db.close().await;
         if dialect == crate::error::Dialect::Sqlite {

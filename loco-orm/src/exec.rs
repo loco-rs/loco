@@ -194,6 +194,8 @@ pub struct ConnectOptions {
     keepalive_interval: Option<Duration>,
     preconnect: bool,
     advisory_locks: bool,
+    ledger_table: Option<String>,
+    internal_metadata: Option<crate::migrate::InternalMetadata>,
     foreign_keys: bool,
     schema_cache_path: Option<std::path::PathBuf>,
     lazily_load_schema_cache: bool,
@@ -279,6 +281,8 @@ impl ConnectOptions {
             keepalive_interval: None,
             preconnect: false,
             advisory_locks: true,
+            ledger_table: None,
+            internal_metadata: None,
             foreign_keys: true,
             schema_cache_path: None,
             lazily_load_schema_cache: false,
@@ -451,6 +455,24 @@ impl ConnectOptions {
     #[must_use]
     pub const fn advisory_locks(mut self, on: bool) -> Self {
         self.advisory_locks = on;
+        self
+    }
+
+    /// The table that records the migrations, with its prefix and suffix, when it is not
+    /// `schema_migrations` (Rails `schema_migrations_table_name`). Every
+    /// [`Migrator`](crate::migrate::Migrator) on the database starts from it, and
+    /// [`DatabaseTasks`](crate::migrate::DatabaseTasks) and the schema dump leave it alone.
+    #[must_use]
+    pub fn ledger_table(mut self, name: impl Into<String>) -> Self {
+        self.ledger_table = Some(name.into());
+        self
+    }
+
+    /// Where the internal metadata is kept, when that is not `ar_internal_metadata` (Rails
+    /// `internal_metadata_table_name`), or that it is not kept.
+    #[must_use]
+    pub fn internal_metadata(mut self, metadata: crate::migrate::InternalMetadata) -> Self {
+        self.internal_metadata = Some(metadata);
         self
     }
 
@@ -1469,6 +1491,8 @@ struct DbInner {
     eager_transactions: std::sync::atomic::AtomicBool,
     /// `ConnectOptions::advisory_locks`.
     advisory_locks: bool,
+    /// The names of the migrator's tables.
+    own_tables: Arc<crate::migrate::OwnTables>,
     /// `ConnectOptions::foreign_keys`.
     foreign_keys: bool,
     /// `ConnectOptions::schema_cache_path` / `lazily_load_schema_cache`, and whether the cache has been loaded.
@@ -2226,6 +2250,10 @@ impl Db {
         self.inner.advisory_locks && self.inner.dialect == Dialect::Postgres
     }
 
+    pub(crate) fn own_tables(&self) -> &crate::migrate::OwnTables {
+        &self.inner.own_tables
+    }
+
     /// Rails `supports_extensions?`: `enable_extension` has an effect (PostgreSQL only).
     #[must_use]
     pub fn supports_extensions(&self) -> bool {
@@ -2550,6 +2578,10 @@ impl Db {
                 waiting: std::sync::atomic::AtomicUsize::new(0),
                 eager_transactions: std::sync::atomic::AtomicBool::new(false),
                 advisory_locks: options.advisory_locks,
+                own_tables: Arc::new(crate::migrate::OwnTables::new(
+                    options.ledger_table,
+                    options.internal_metadata,
+                )),
                 foreign_keys: options.foreign_keys,
                 schema_cache_path: options.schema_cache_path,
                 schema_cache_lazy: options.lazily_load_schema_cache,

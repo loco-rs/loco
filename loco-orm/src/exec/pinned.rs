@@ -756,6 +756,7 @@ impl Db {
                 waiting: std::sync::atomic::AtomicUsize::new(0),
                 eager_transactions: std::sync::atomic::AtomicBool::new(false),
                 advisory_locks: from.advisory_locks,
+                own_tables: Arc::clone(&from.own_tables),
                 foreign_keys: from.foreign_keys,
                 schema_cache_path: from.schema_cache_path.clone(),
                 schema_cache_lazy: from.schema_cache_lazy,

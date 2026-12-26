@@ -43,25 +43,32 @@ impl Db {
     #[boxed]
     pub async fn schema_cache_version(&self) -> Result<i64> {
         self.load_schema_cache_file();
+        let ledger = self.ledger_in_use().await?;
+        let (name, table) = (
+            crate::render::quote::text(&ledger),
+            crate::render::ddl::quote(&ledger),
+        );
         let (exists, newest) = if self.dialect() == crate::error::Dialect::Postgres {
             (
-                "SELECT count(*)::int8 FROM information_schema.tables WHERE table_name = 'schema_migrations' AND table_schema = ANY (current_schemas(false))",
-                "SELECT MAX(version::int8) FROM schema_migrations",
+                format!("SELECT count(*)::int8 FROM information_schema.tables WHERE table_name = {name} AND table_schema = ANY (current_schemas(false))"),
+                format!("SELECT MAX(version::int8) FROM {table}"),
             )
         } else {
             (
-                "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'",
-                "SELECT MAX(CAST(version AS INTEGER)) FROM schema_migrations",
+                format!(
+                    "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = {name}"
+                ),
+                format!("SELECT MAX(CAST(version AS INTEGER)) FROM {table}"),
             )
         };
-        let has = crate::raw::query::<(i64,)>(exists)
+        let has = crate::raw::query::<(i64,)>(&exists)
             .__in_first(self)
             .await?
             .is_some_and(|(n,)| n > 0);
         if !has {
             return Ok(0);
         }
-        Ok(crate::raw::query::<(Option<i64>,)>(newest)
+        Ok(crate::raw::query::<(Option<i64>,)>(&newest)
             .__in_first(self)
             .await?
             .and_then(|(v,)| v)

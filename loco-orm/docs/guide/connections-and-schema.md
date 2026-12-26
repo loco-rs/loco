@@ -544,7 +544,12 @@ stays. `Migrator::ledger_table("changed")` renames `schema_migrations`. `Migrato
 stores the environment in `ar_internal_metadata` (key `environment`) before any migration runs, so it
 is there when one fails; `InternalMetadata` reads and writes the table (`get`, `set`, `delete_all_entries`,
 `create_table`, `drop_table`), `.enabled(false)` keeps none, and `Migrator::internal_metadata(..)` says
-where it lives.
+where it lives. The tasks that take only the `Db` (`truncate_all`, `dump_schema`, `dump_schema_versions`,
+`check_protected_environments`, `migrate_status`) use the names a migrator on that `Db` used. A process that
+runs no migrator first gives them once, affixes included, and its migrators start from them too:
+`ConnectOptions::new(url).ledger_table("p_schema_migrations").internal_metadata(InternalMetadata::new().table("p_ar_internal_metadata"))`,
+or `DbConfig::ledger_table` and `DbConfig::internal_metadata_table`. `truncate_all` empties nothing and
+returns `Error::Configuration` when it finds such a table under a name nothing gave.
 
 `loco-orm/tests/suite_i/grp_misc_4/mg_features.rs` runs this page on SQLite and PostgreSQL
 (`guide_conditional_ddl`, `guide_constraints`, `guide_comments`, `guide_validate_foreign_key`,

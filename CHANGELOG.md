@@ -263,6 +263,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 
 ### Fixed
 
+- loco-orm: `DatabaseTasks::truncate_all`, the schema dump and the protected-environment check know the migration ledger and `ar_internal_metadata` under another name, prefix or suffix. `truncate_all` emptied them, so the next run applied every migration again. `ConnectOptions::ledger_table` and `internal_metadata` (or the same on `DbConfig`) give the names to a process that runs no migrator; without them `truncate_all` empties nothing and says which table it does not know.
 - Generators find the places they add code to by parsing the file. A `draw(` or `jobs(` signature over several lines, a body on one line, a missing marker comment, or a missing `Hooks` method no longer breaks the app or stops the generator. A generator that fails writes nothing.
 - Generators refuse a name that would not compile or migrate, and say which would: Rust keywords, a leading digit, a field given twice, a type the generated code already uses, an array column on SQLite, a reference to a table the app does not have. `generate model user` in an app that has a `User` is refused too; it wrote a second `create_users` migration.
 - A migration whose name says nothing about its change is written empty, as in Rails. It panicked in `db migrate` until it was edited.
