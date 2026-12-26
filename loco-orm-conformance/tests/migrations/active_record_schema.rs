@@ -7,7 +7,7 @@
 //! loco-orm columns are NOT NULL unless `.null()`, and `create_table` adds no `id`.
 use crate::migration__column_attributes::declared_type;
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::{known_gap, unchecked, Dialect as OracleDialect};
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 
 /// `column.precision` of a datetime column: the `(n)` of its declared type; a
@@ -129,18 +129,14 @@ async fn active_record_schema__test_timestamps_with_implicit_default_on_create_t
 #[tokio::test]
 async fn active_record_schema__test_timestamps_with_implicit_default_on_change_table() {
     // `t.timestamps default: Time.now`
-    for dialect in OracleDialect::ALL {
-        if known_gap(dialect, "change-table-timestamps-default") {
-            return;
-        }
-    }
+    for dialect in OracleDialect::ALL {}
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table("has_timestamps", |t| {
             t.id();
         });
         s.change_table("has_timestamps", |t| {
-            t.timestamps();
+            t.timestamps().default(chrono::Utc::now());
         });
     })
     .await
@@ -154,11 +150,7 @@ async fn active_record_schema__test_timestamps_with_implicit_default_on_change_t
         return;
     }
     // `t.timestamps default: Time.now`
-    for dialect in OracleDialect::ALL {
-        if known_gap(dialect, "change-table-timestamps-default") {
-            return;
-        }
-    }
+    for dialect in OracleDialect::ALL {}
     let mut m = Mig::new().await;
     // `bulk: true` joins the `ALTER`s into one statement; the catalog result is the same.
     m.apply(|s| {
@@ -166,7 +158,7 @@ async fn active_record_schema__test_timestamps_with_implicit_default_on_change_t
             t.id();
         });
         s.change_table_bulk("has_timestamps", |t| {
-            t.timestamps();
+            t.timestamps().default(chrono::Utc::now());
         });
     })
     .await

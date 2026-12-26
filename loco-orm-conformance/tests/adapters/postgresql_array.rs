@@ -3,7 +3,7 @@ use loco_orm::reflect::{DbColumn, DbDefault, Reflect};
 use loco_orm::NewRow;
 use loco_orm_conformance::ar::assoc::s2::rails_type;
 use loco_orm_conformance::mig::{Mig, Sym};
-use loco_orm_conformance::oracle::{known_gap, rails_skipped, Dialect as OracleDialect};
+use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 
 /// `setup`: `create_table "pg_arrays"` with a `tags` string array.
@@ -222,9 +222,6 @@ async fn adapters__postgresql__array__test_default() {
     if rails_skipped() {
         return;
     }
-    if known_gap(OracleDialect::Postgres, "unsaved-default-types") {
-        return;
-    }
     let mut m = with_rails_table().await;
     m.apply(|s| {
         s.add_column("pg_arrays", "score", |c| {
@@ -251,9 +248,6 @@ async fn adapters__postgresql__array__test_default() {
 #[tokio::test]
 async fn adapters__postgresql__array__test_default_strings() {
     if rails_skipped() {
-        return;
-    }
-    if known_gap(OracleDialect::Postgres, "unsaved-default-types") {
         return;
     }
     let mut m = with_rails_table().await;

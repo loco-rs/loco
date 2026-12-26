@@ -5,31 +5,33 @@
 //! `save(validate: false)` is `.skip_validation()` on the create shape.
 
 use loco_orm::error::ValidationErrors;
+use loco_orm::Build;
 use loco_orm_conformance::ar::assoc::v1::{ContextReply, ContextReplyContext};
 use loco_orm_conformance::ar::WrongReply;
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["topics", "developers"];
 
 #[tokio::test]
 async fn validations__test_invalid_record_exception() {
-    if known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "validation-error-record",
-    ) || known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "validation-error-record",
-    ) {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `WrongReply.create!`, `WrongReply.new.save!`, and `r.save!` for a held `r`.
     check_err("L80", &WrongReply::new().create().on(&tx).await);
     check_err("L81", &WrongReply::new().create().on(&tx).await);
-    let result = WrongReply::new().create().on(&tx).await;
+    let r = WrongReply::new().set(WrongReply::author_name, "r");
+    let result = r.clone().create().on(&tx).await;
     check_err("L84", &result);
-    // `assert_equal r, invalid.record` (line 87): the error does not hold the draft.
+    let Err(Error::Validation(invalid)) = result else {
+        panic!("stored");
+    };
+    let same = |record: Build<WrongReply>| {
+        record.attribute(WrongReply::author_name) == r.attribute(WrongReply::author_name)
+            && record.changes() == r.changes()
+    };
+    // The record is the draft that was created: `assert_equal` of a new record asks for the same object.
+    check_held("L87", &["assert_equal"], invalid.record().is_some_and(same));
 }
 
 #[tokio::test]

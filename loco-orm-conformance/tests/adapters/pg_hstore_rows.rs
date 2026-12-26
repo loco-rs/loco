@@ -9,9 +9,7 @@ use loco_orm::raw;
 use loco_orm::write::tracked::Tracked;
 use loco_orm::Key;
 use loco_orm_conformance::mig::{Mig, Sym};
-use loco_orm_conformance::oracle::{
-    check_held, check_match, known_gap, rails_skipped, Dialect as TestDialect,
-};
+use loco_orm_conformance::oracle::{check_held, check_match, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
 /// `PostgresqlHstoreTest::Hstore` over `hstores`.
@@ -367,9 +365,6 @@ pub struct PermissionsRow {
 #[tokio::test]
 async fn adapters__postgresql__hstore__test_default() {
     if rails_skipped() {
-        return;
-    }
-    if known_gap(TestDialect::Postgres, "document-default-of-a-new-record") {
         return;
     }
     let cx = setup().await;
