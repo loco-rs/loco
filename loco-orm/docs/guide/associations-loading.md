@@ -1089,7 +1089,9 @@ column, one statement finds them, `NotFound` when one has no row. `related` writ
 Rails' `Post.includes(:comments).order("comments.id").count` is one statement that counts posts, not joined rows, and
 `Company.eager_load(:contracts).ids` lists each company once. `eager_load` over a `has_many` repeats the parent in the
 join, so `count`, `size`, `many`, `exactly_one`, `ids`, a page's total and `group(..).count()` count and list the
-parent keys once: `COUNT(DISTINCT "t"."id")`, as Rails sends it, and so does a distinct `count`. The rows of a
+parent keys once: `COUNT(DISTINCT "t"."id")`, as Rails sends it, and so does a distinct `count`. `many` and
+`exactly_one` always agree with `count`; in Rails `eager_load(:items).order("items.id").many?` is false when the
+first two joined rows are of one record. The rows of a
 `select(..)` on such a query are one per parent too, and its `limit` is of parents; `pluck` returns the joined rows. `left_joins` without `eager_load` keeps the joined rows:
 
 ```rust
@@ -3114,7 +3116,12 @@ aggregates, `ids`, `find` and `find_by` still run, and so does a query built on 
 `author.related(Author::books).filter(..)`, `.order(..)`, `.limit(..)` or `.select(..)` is a relation of its
 own (Rails `AssociationRelation`), and only the load of the association itself is refused. The same holds
 for a `belongs_to` or `has_one`, whose `related(..)` is a query here and has no counterpart in Rails.
-An association read through a NULL key sends nothing, so it answers no row on a strict record too.
+An association read through a NULL key sends nothing, so it answers no row on a strict record too; a `has_one` or
+`has_many` through a `belongs_to` whose key is NULL is refused, as in Rails.
+`author.assoc(Author::books)` of a strict record follows the same rule. What Rails loads the association for is
+refused: `load`, `reload`, `query()`, `nth`, `take`, `destroy_all`, and every write of a `has_one` (`create`, `set`,
+`clear`), which looks for the row it replaces. What it does not load is allowed: `create` and `push` on a collection,
+`replace`, `size`, `ids`, `contains`, and `set` on a `belongs_to`.
 Rails reads the rows of such a query as not strict when the record is not `n_plus_one_only`, even for a
 target declared `strict_loading_by_default`; here the target's own declaration keeps deciding.
 

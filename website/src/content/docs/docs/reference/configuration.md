@@ -603,6 +603,7 @@ webhooks:
 | `LOCO_DATA` | Data folder path | `src/env_vars.rs:20` |
 | `LOCO_POSTGRES_DB_OPTIONS` | Extra Postgres connection options (only used with the `postgres` feature) | `src/env_vars.rs:8` |
 | `SCHEDULER_CONFIG` | Path to the scheduler config file | `src/env_vars.rs:18` |
+| `DISABLE_DATABASE_ENVIRONMENT_CHECK` | Set to anything, `db drop`, `reset`, `truncate`, `seed --reset`, `schema load` and the `dangerously_*` switches no longer check which environment the database belongs to | `src/env_vars.rs` |
 | `RUST_BACKTRACE` | `1` captures backtraces of errors and panics. `logger.pretty_backtrace: true` does the same for Loco's own, and does not set the variable | Rust's standard library |
 | any name passed to `get_env(name=.., default=..)` in a config YAML file | Injected into the rendered YAML at load time by Loco's own `get_env` Tera function | `src/tera.rs:16-32` |
 

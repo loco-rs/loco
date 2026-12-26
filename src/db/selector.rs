@@ -62,7 +62,6 @@ impl SelectDatabase {
     }
 
     /// `router`, with every request to it on the database it selects.
-    #[must_use]
     pub fn around(self, router: Router, ctx: &AppContext) -> Router {
         let base = Base("app");
         let registry = Registry::new().connect(base, ShardKey::DEFAULT, ctx.db.clone());

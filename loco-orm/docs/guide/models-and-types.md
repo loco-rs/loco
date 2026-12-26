@@ -1278,9 +1278,10 @@ versioned.cache_key_with_version(); // "bm/notes/1-20260108123456"
 ```
 
 A query has the same three, reading the database once (`SELECT COUNT(*), MAX(updated_at) FROM ..`, over a derived
-table when the query has a limit, an offset or `DISTINCT`). `collection_cache_versioning` makes the key stable and
-sends nothing; the version carries the size and the time. `load_keyed` keeps the rows, and then the key is read
-from them:
+table when the query has a limit, an offset or `DISTINCT`; a select list of its own stays in it, so the order may use its names). `collection_cache_versioning` makes the key stable and
+sends nothing; the version carries the size and the time. `load_keyed` keeps the rows, with what the query loads,
+and then the key is read from them. `query.keyed(rows, dialect)` does the same for rows you hold, such as a preloaded
+association: `post.related(Post::comments).keyed(post.comments(), db.dialect())`:
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};

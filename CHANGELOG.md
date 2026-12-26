@@ -173,6 +173,15 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - The generated sign-in stores argon2id digests, takes the same time for every refusal, and mails reset links from a job. Bcrypt and argon2id digests both verify, and are upgraded at sign-in to what the model uses.
 - The memory argon2id fills (19 MiB per digest running at once) goes back to the system 5 seconds after the last password. It was kept until the process ended.
 
+- **`db drop`, `db reset`, `db truncate`, `db seed --reset` and `db schema load` read which environment the database belongs to**, as in Rails, and refuse one that was last migrated in another environment, in production, or that has migrations and does not say. `db migrate` records it, so run it once on a database made by an earlier 2.0 development version. `DISABLE_DATABASE_ENVIRONMENT_CHECK=1` turns the check off. `dangerously_recreate` and `dangerously_truncate` refuse a database of another environment.
+- loco-orm: `size(..)` and `presence` of a `has_many` are checked by every save, as in Rails. `create` of an owner without the children the rule asks for is refused: create them together in a `Graph`. `update` counts the stored rows with one more statement.
+- loco-orm: `uniqueness` on a type of a shared table looks among the rows of that type, as in Rails. `uniqueness(within = Base)` looks among those of the base model.
+- loco-orm: `assoc(..)` of a strict-loading record refuses what loads the association, with `Error::StrictLoading`. A `has_one` or `has_many` through a `belongs_to` without a key is refused too; it answered nothing.
+- loco-orm: `Scope::on(&[Base::ROOT])` with a role or shard is an error, as in Rails; use `Scope::role`. A renamed role that `connect_named` gave a database is `Error::ConnectionNotDefined` on a base where it has none. It read the writing database.
+- loco-orm: `DatabaseTasks::create_current`, `drop_current` and `purge_current` act on a database on another host, as in Rails. They skipped it without a word.
+- loco-orm: a blank raw text in `select` or `group` is an `Error::Configuration`.
+- loco-orm: `Error::UnimportedMigrations` and `Error::UnrecordedDatabase` have a field `ledger`, `KeyLookup` a field `missing`, `CachedColumn` a field `cast_type` and `Hop` a field `model`. Build a `DatabaseError` with `DatabaseError::new`. The trait `CompositeFixtureKey` is gone: every composite key works in fixtures.
+- loco-orm: a prepared statement that a migration made stale inside a transaction fails with `Error::PreparedStatementCacheExpired`, not `Error::Database`.
 - **Rails' default security headers are sent in every environment**, unless `secure_headers` says otherwise: `X-Frame-Options`, `X-Content-Type-Options`, `X-Permitted-Cross-Domain-Policies`, `Referrer-Policy` and `X-XSS-Protection: 0`. They are the new preset `rails`. A `secure_headers` block without `enable` is on, override names match in any case, and the `github` preset has a `Referrer-Policy`.
 - **`forgery_protection` is on when `auth.session` is configured**, and whenever its block is written without `enable: false`.
 - The `static` middleware answers `404` for a missing file, with the `fallback` page. An `index.html` fallback still gives `200` for paths without a file extension.
@@ -180,6 +189,10 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 
 ### Added
 
+- `db::SelectDatabase` runs the `GET` and `HEAD` requests on the read replica and the others on the primary (Rails' `DatabaseSelector` middleware). A browser reads its own write from the primary for a time you choose.
+- loco-orm: `Error::binds()` answers the values sent with a statement that failed. `Display`, `Debug` and the log do not show them.
+- loco-orm: `load_keyed` works on a query that loads associations, and `Query::keyed` gives rows in memory their cache key.
+- loco-orm: `DatabaseTasks::drop_current_checked` and its siblings check the environment of every database before they change one; `ConnectOptions::environment` names it.
 - `dependent = destroy_async` on a `has_many` with `through`, on `belongs_to` and on a polymorphic `belongs_to`; `#[model(destroy_async_batch_size = n)]`; `ensuring_owner_was` on all of them. A job whose owner still exists fails with `orm::Error::OwnerNotDestroyed`, as in Rails. Before, it destroyed nothing and succeeded.
 - `Query::merge` takes a `readonly()` query and gives a readonly one, as in Rails; `ReadonlyQuery::merge`.
 - `AppContext::current()`: the app of the running request, job, task or test scope, for a model callback that queues a job or sends mail. `orm::Error::other(err)` returns that call's error from the callback.
@@ -388,6 +401,17 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - loco-orm: a schema cache dump of another schema version is ignored with a warning, as in Rails. Its old columns and defaults were used. `ConnectOptions::check_schema_cache_dump_version(false)` skips the comparison. `Db::dump_schema_cache` and `Db::load_schema_cache` are now async.
 - loco-orm: `InfinitableZoned` is a time-zone-aware column that can hold PostgreSQL's `infinity`. Casting an infinity to `Zoned` (or to `DateAttr`, `DateTimeAttr`) is an error; it was stored as `NULL`.
 - loco-orm: a blank `annotate` or `optimizer_hints` writes no comment.
+- loco-orm: a row read through an association holds its own owner as the inverse. When the query was widened (`unscope`, `or`) it held the record it was read through.
+- loco-orm: `touch` of a record whose `belongs_to` is about to change touches the new parent too.
+- loco-orm: `Connection::disconnect` closes a SQLite connection. It kept the old one, and a statement after a failed reconnect panicked.
+- loco-orm: `set_ids` with an id that has no row names the missing ids.
+- loco-orm: on PostgreSQL, `select(expr).distinct().order(expr)` and an expression repeated in `group`, `having` or `order` no longer fail when the expression holds a value (`42P10`, `42803`).
+- loco-orm: `from_alias` with the table's own name is no alias, as in Rails.
+- loco-orm: the schema dump names the release it was written for (`s.compat(Compat::V8_1)`), so a later release builds the same schema from it. Dump the schema again to add the line.
+- loco-orm: the cache key of a query that orders by a name its `select` gives works.
+- loco-orm: reads of an association have a name in the log and in events (`Comment Load`), as other reads do.
+- loco-orm: a row of a shared table whose type is blank reads as the base model, and a polymorphic reference with an empty type points at nothing, as in Rails.
+- loco-orm: messages about the migration ledger name the table in use.
 
 ### Changed
 

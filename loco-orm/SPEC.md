@@ -2993,12 +2993,12 @@ pub enum MigrationState { Pending, Applied, Dirty, Missing }   // Missing: recor
 pub struct Applied { pub version: i64, pub name: String, pub direction: Direction, pub elapsed: Duration }
 ```
 
-- **Versions table** `schema_migrations(version bigint primary key, name varchar(255)
+- **Versions table** `schema_migrations` (another name: `ConnectOptions::ledger_table`, `DbConfig::ledger_table` or
+  `Migrator::ledger_table`; locks, messages, dumps and tasks use the name in use): `(version bigint primary key, name varchar(255)
   not null, applied_at timestamp not null, dirty boolean not null default false,
   completed_operations integer not null default 0)`, created on first use.
 - **Lock.** One runner at a time per database: PostgreSQL session advisory lock on a
-  dedicated connection, key `hashtext(current_database() || '.' || current_schema()
-  || '.schema_migrations')` so two schemas of one database migrate independently,
+  dedicated connection, Rails' key (`advisory_lock_id`), so two migrators of one database wait for each other,
   polled every 100 ms. SQLite takes `BEGIN IMMEDIATE` **per migration** on a
   dedicated connection whose `busy_timeout` is `lock_timeout` for the run, and
   re-reads the version's row inside that transaction, skipping it when another runner
@@ -3093,7 +3093,8 @@ constraints and foreign keys, plus PostgreSQL extensions and enum types. `Schema
 writes it as one `pub fn schema(s: &mut Schema)` of migration DSL (columns NOT NULL unless
 `.null()`, `t.id()` for the `id` key, foreign keys last as `s.add_foreign_key(..)`), the same
 text on both dialects for the same schema. `Db::dump_schema_versions()` is the
-`INSERT INTO "schema_migrations" (version) VALUES ..` statement, newest first. The catalog SQL is
+`INSERT INTO "schema_migrations" (version) VALUES ..` statement (the ledger's own name), newest first.
+The function starts with `s.compat(Compat::V8_1)`, the release whose defaults it leaves out (Rails `Schema[8.1]`). The catalog SQL is
 in `render/reflect.rs`, one statement per kind that takes an optional table filter as its first bind. `DumpOptions` has `ignore`, `ignore_where`, `only`, `without_foreign_keys`,
 `table_name(prefix, suffix)` and `fk_ignore_where`. A column whose type the DSL cannot name (`interval`, `oid`, an array of `char` or enum) is
 never dropped: it is added after its table by `s.execute("ALTER TABLE .. ADD COLUMN ..")`, as
@@ -3134,8 +3135,10 @@ migrations of that scope, none selects the unscoped ones), `migrate_status`, `tr
 a `VERSION` too large for a version is `Error::Configuration`; `truncate_all` (SQLite with
 foreign keys off and `sqlite_sequence` cleared, PostgreSQL one `TRUNCATE .. RESTART IDENTITY
 CASCADE`); `schema_dump_path` / `dump_schema` / `dump_all` (one file written once), and `create` / `drop` /
-`purge` / `create_all` / `drop_all` for a SQLite file or a PostgreSQL database, leaving a database
-on a remote host alone with Rails' warning. `Migrator::verbose(true)` collects the banner lines
+`purge` / `create_all` / `drop_all` for a SQLite file or a PostgreSQL database. The `_all` forms leave a database
+on a remote host alone with Rails' warning; the others act on it. `drop_current_checked`, `purge_current_checked`,
+`truncate_current_checked`, `drop_all_checked`, `purge_all_checked` read the stored environment of every database first
+and change none unless all pass. `Migrator::verbose(true)` collects the banner lines
 (`messages`, `take_messages`).
 
 ---
@@ -3271,7 +3274,7 @@ Eloquent (and the Rust framework modelled on it).
 | `reload` / `refresh`, `fresh` | `post.reload(&db)` | shipped | returns a new value |
 | `with` (CTE), `with_recursive` | `#[cte]`, `X::from`, `X::recursive`; `rel.ancestors`, `rel.descendants` | shipped |  |
 | `annotate`, `optimizer_hints` | not provided | not provided | |
-| `strict_loading`, `strict_loading!`, `strict_loading?` | `Query::strict_loading()`, `Record::strict_loading()`, `Record::is_strict_loading()`, `with(rel.strict_loading())`, `Record::strict_loading_n_plus_one()` (Rails `strict_loading!(mode: :n_plus_one_only)`), the query mark propagating into nested includes, those added after the call and the `under` loads of a polymorphic reference; lazy `related*` on a strict row returns `Error::StrictLoading { model, association }` with no statement sent | shipped; the mark is a `StrictMark` / `NPlusOneMark` in the load list; declaration-level `#[has_many(x: T, strict_loading)]` and `#[model(strict_loading_by_default)]`; assoc() writers read nothing, so there is nothing to block | |
+| `strict_loading`, `strict_loading!`, `strict_loading?` | `Query::strict_loading()`, `Record::strict_loading()`, `Record::is_strict_loading()`, `with(rel.strict_loading())`, `Record::strict_loading_n_plus_one()` (Rails `strict_loading!(mode: :n_plus_one_only)`), the query mark propagating into nested includes, those added after the call and the `under` loads of a polymorphic reference; lazy `related*` on a strict row returns `Error::StrictLoading { model, association }` with no statement sent | shipped; the mark is a `StrictMark` / `NPlusOneMark` in the load list; declaration-level `#[has_many(x: T, strict_loading)]` and `#[model(strict_loading_by_default)]`; `assoc(..)` of a strict row refuses what loads the association (D4863) | |
 
 ### 11.2 Writing
 

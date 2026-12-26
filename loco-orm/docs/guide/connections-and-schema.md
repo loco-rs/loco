@@ -58,6 +58,7 @@ Section numbers run across the topic pages; [the index](index.md#numbered-sectio
 - [519. Reflection round trip](#519-reflection-round-trip)
 - [523. A ledger of text versions](#523-a-ledger-of-text-versions)
 - [526. The column cache: `columns_hash`, `reset_column_information`, dump](#526-the-column-cache-columns_hash-reset_column_information-dump)
+- [601. A migration under a running app](#601-a-migration-under-a-running-app)
 
 ## 47. Stamps, quiet writes, returned keys and schema tables
 
@@ -174,6 +175,8 @@ let versions = db.dump_schema_versions().await?;    // INSERT INTO "schema_migra
 
 The file imports the DSL from `loco_orm`; `DumpOptions::crate_path("loco_rs::orm")` names another
 path, and `DumpOptions::versions()` writes the migrations the database has as `s.versions([..])`.
+The first line, `s.compat(Compat::V8_1)`, names the release whose defaults the dump leaves out, as Rails'
+`ActiveRecord::Schema[8.1]` does, so a later loco-orm builds the same schema from it.
 Objects with no word in the DSL (sequences, functions, triggers, composite types, domains, range
 types) are written as `s.execute(..)`; `dump.not_dumped` names what cannot be written at all.
 
@@ -549,7 +552,8 @@ where it lives. The tasks that take only the `Db` (`truncate_all`, `dump_schema`
 runs no migrator first gives them once, affixes included, and its migrators start from them too:
 `ConnectOptions::new(url).ledger_table("p_schema_migrations").internal_metadata(InternalMetadata::new().table("p_ar_internal_metadata"))`,
 or `DbConfig::ledger_table` and `DbConfig::internal_metadata_table`. `truncate_all` empties nothing and
-returns `Error::Configuration` when it finds such a table under a name nothing gave.
+returns `Error::Configuration` when it finds such a table under a name nothing gave. Messages about the ledger name
+the table that is in use.
 
 `loco-orm/tests/suite_i/grp_misc_4/mg_features.rs` runs this page on SQLite and PostgreSQL
 (`guide_conditional_ddl`, `guide_constraints`, `guide_comments`, `guide_validate_foreign_key`,
@@ -847,12 +851,32 @@ A string id is parsed at the caller boundary into the key's Rust type, then hand
 table prefix or suffix is written on the model: `#[model(table_prefix = "global_")]`, `#[model(table_suffix = "_global")]`;
 an explicit `table = ".."` is used as written.
 
-Addendum to [section 153](#153-statement-names-cache-events-and-the-sql-log): `Error::statement()` returns the SQL text of the statement that failed (`Option<&str>`; the binds stay on the statement event). `loco_orm::sql::null::<T>()` is a typed `NULL` for a select list. A raw read that Rails would run through `exec_query` clears the query cache with `raw::select_all(..).dirties_cache()`; plain `raw::select_all` stays cached.
+Addendum to [section 153](#153-statement-names-cache-events-and-the-sql-log): `Error::statement()` returns the SQL text of the statement that failed (`Option<&str>`) and `Error::binds()` the values sent with it (Rails `StatementInvalid#binds`). They are the values as they were, those of filtered columns too: neither `Display`, `Debug` nor the log shows them, so do not print them yourself. `loco_orm::sql::null::<T>()` is a typed `NULL` for a select list. A raw read that Rails would run through `exec_query` clears the query cache with `raw::select_all(..).dirties_cache()`; plain `raw::select_all` stays cached.
 
 ## 155. Protected environments
 
 `DatabaseTasks::protected_environments(&["staging", "production"])` sets the environments a destructive task refuses
 (default `["production"]`); `protected_environment_names()` reads them.
+
+A database remembers which environment it belongs to. `ConnectOptions::environment("staging")` gives the name to
+every `Migrator` of that `Db`, which stores it in `ar_internal_metadata`; `Migrator::environment(..)` gives it to one.
+`EnvConfigs::connect(env)` opens a configured database with its name.
+
+`drop_current`, `purge_current`, `truncate_current`, `drop_all` and `purge_all` do what they are told. The same names
+with `_checked` first read the stored environment of the databases they are about to change, and change none unless
+all pass. A database of the current environment does not pass when
+
+- its stored environment is protected: `Error::ProtectedEnvironment`;
+- its stored environment is another one: `Error::EnvironmentMismatch`;
+- it has migrations and no stored environment: `Error::NoEnvironmentInSchema`. Run `Migrator::up` on it once.
+
+One that does not exist, or has no migrations, passes. A database of another environment that the task takes along
+(`test` beside `development`, every one for `_all`) is refused only when it is protected. Rails does not look at
+those. `check_protected_databases` is the check of the current environment alone.
+
+`create_current`, `drop_current` and `purge_current` act on the configuration they are given wherever its host is, as
+in Rails; only the `_all` forms leave a remote host alone, with a warning. The host is read from the URL's
+`host=` / `hostaddr=` too.
 
 ## 172. Refusing writes, `preventing_writes()`
 
@@ -1466,10 +1490,20 @@ let audit = registry.route(SECONDARY, &scope)?;   // still writing on its defaul
 # Ok(()) }
 ```
 
-`on(&[A, B])` is `connected_to_many`; `role_preventing(role, bool)` is `connected_to(prevent_writes:)`;
+`on(&[A, B])` is `connected_to_many`; it does not take `Base::ROOT`, as in Rails: `route` then answers
+`Error::Configuration`, and `scope.role(..)` is how to switch every base. `role_preventing(role, bool)` is `connected_to(prevent_writes:)`;
 `prohibit_shard_swapping()` makes a later shard swap on those bases `Error::Configuration("cannot swap ..")`.
 Per-model swapping is choosing which `Routed` you pass to a call. `tests/suite_d/grp_st_w4/st_roles.rs` runs the
 `connection_swapping_nested_test` scenarios on SQLite and PostgreSQL.
+
+**Renamed roles.** `Registry::with_default_roles(writing, reading)` names the two roles, and `connect_named` gives a
+database to a role by name. A role that has a database of its own on some base is looked up by name everywhere: on a
+base or shard where nothing is connected to it, `route` answers `Error::ConnectionNotDefined` and does not read from
+the writing database. A renamed reading role that nothing is connected to by name stays the replica of each `Db`.
+
+**Closing a connection.** `Connection::disconnect()` closes the connection on SQLite too, and what was private to it
+(a `TEMP` table, an attached file, an open transaction) is gone. The next statement opens it again; when that fails
+the statement fails, and the one after it tries again.
 
 ## 309. Structure dump: schema selection and per-driver flags
 
@@ -1746,7 +1780,16 @@ turns a typed write into a compile error, `Routed` into a run-time `ReadOnly`.
 `DatabaseSelector::new(delay)` is Rails' `ActiveRecord::Middleware::DatabaseSelector` session as a value you
 keep (Rails keeps it in a cookie): `after_write(now)` after a write request, then `scope(now, read_request)`
 is the `Scope` to route with: a read within `delay` of the last write goes to the primary, any other read to
-the replica, a write request to the primary.
+the replica, a write request to the primary. In a Loco app `loco_rs::db::SelectDatabase` does this for each request
+([connect a second database](https://loco.rs/docs/how-to/multi-database)). `routed.scope(fut)` runs `fut` with the
+routed executor as the one a statement uses when it names none.
+
+## 601. A migration under a running app
+
+PostgreSQL refuses a prepared statement whose table has changed since ("cached plan must not change result type").
+Outside a transaction the statement is prepared and sent again, and nothing is seen of it. Inside one the
+transaction is over: the error is `Error::PreparedStatementCacheExpired` (Rails has the same class), the statements are
+forgotten, and `is_retryable()` is true, so `transaction_with` a `Retry` runs the block again.
 
 ## 536. `default_timezone`: local wall time
 

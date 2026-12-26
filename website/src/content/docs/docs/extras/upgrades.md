@@ -1220,6 +1220,16 @@ Mount a volume on `log/` if the file is to outlive the container. See [Run a wri
 
 `PgQueue`, `SqliteQueue` and the queue config structs have new fields; build the queues with `create_provider`. A `QueueProvider` of your own needs no change: jobs queued in a transaction reach it after the commit. Implement `prepare` to give them their ids beforehand.
 
+## Commands that empty a database check whose it is
+
+`cargo loco db drop`, `reset`, `truncate`, `seed --reset` and `schema load` refuse a database that was last migrated in another environment, a production database, and one that has migrations but does not say where it belongs. `cargo loco db migrate` records the environment, in the table `ar_internal_metadata`; run it once on a database that lacks it. Where a script has to empty a production database, set `DISABLE_DATABASE_ENVIRONMENT_CHECK=1` for that command.
+
+## Rules on associations and shared tables
+
+- `size(min = 1)` and `presence` on a `has_many` are checked when the owner is created and updated. Create the owner and its children together, in a [`Graph`](/docs/how-to/model-associations).
+- `uniqueness` on a type of a shared table (`sti(..)`) looks among the rows of that type. Write `uniqueness(within = Base)` to look among all of them.
+- `post.assoc(Post::comments)` of a strict-loading record is refused where it would load the comments. Preload them with `with(..)`.
+
 ## Values that cannot be stored are refused
 
 A write whose value would come back changed now fails with `Error::UnstorableValue`, before anything is sent. On SQLite that includes decimals with more digits than it holds exactly: keep those as text, or as an integer number of cents. A `decimal(p, s)` field is rounded to its scale on assignment, as in Rails.
