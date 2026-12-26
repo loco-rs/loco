@@ -62,10 +62,15 @@ async fn associations__callbacks__test_dont_add_if_before_callback_raises_except
     check("L18", &take_cb_log());
     let david = CbAuthor::find(1).on(&tx).await.expect("david");
     let authorless = CbPost::find(3).on(&tx).await.expect("authorless");
+    let held = |rows: &[CbPost]| rows.iter().any(|p| p.id == authorless.id);
     let members = || david.related(CbAuthor::unchangeable_posts);
     let (rows, sql) = capture(members().all().on(&tx)).await;
     check_relation_sql("L198", &sql);
-    rows.expect("posts");
+    loco_orm_conformance::oracle::check_held(
+        "L198#0",
+        &["refute_includes"],
+        !held(&rows.expect("posts")),
+    );
     // `before_add` raises: the add is refused and nothing is logged or written.
     let refused = david
         .assoc(CbAuthor::unchangeable_posts)
@@ -79,11 +84,19 @@ async fn associations__callbacks__test_dont_add_if_before_callback_raises_except
     check("L203", &take_cb_log());
     let (rows, sql) = capture(members().all().on(&tx)).await;
     check_relation_sql("L204", &sql);
-    rows.expect("posts");
+    loco_orm_conformance::oracle::check_held(
+        "L204#0",
+        &["refute_includes"],
+        !held(&rows.expect("posts")),
+    );
     let david = CbAuthor::find(1).on(&tx).await.expect("david reloaded");
     let (rows, sql) = capture(david.related(CbAuthor::unchangeable_posts).all().on(&tx)).await;
     check_relation_sql("L206", &sql);
-    rows.expect("posts");
+    loco_orm_conformance::oracle::check_held(
+        "L206#0",
+        &["refute_includes"],
+        !held(&rows.expect("posts")),
+    );
 }
 
 #[tokio::test]

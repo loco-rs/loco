@@ -66,7 +66,8 @@ area = "validations"
 ruby = "test_validates_associated_missing"
 class = "AssociationValidationTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+decision = "D4101"
 
 [[test]]
 id = "validations__association_validation__test_validates_presence_of_belongs_to_association_parent_is_new_record"

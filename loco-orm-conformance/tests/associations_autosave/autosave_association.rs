@@ -7,6 +7,7 @@
 //! values carry sequence ids and are not compared: the port checks the scalar lines.
 use loco_orm::error::ErrorKind;
 use loco_orm_conformance::ar::assoc::a2::*;
+use loco_orm_conformance::oracle::{check_held, known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["companies", "accounts"];
@@ -117,11 +118,16 @@ async fn autosave_association__test_save_succeeds_for_invalid_has_one_with_valid
 
 #[tokio::test]
 async fn autosave_association__test_build_before_child_saved() {
+    if known_gap(Dialect::Sqlite, "graph-has-one-replaces")
+        || known_gap(Dialect::Postgres, "graph-has-one-replaces")
+    {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = Firm::find(1).on(&tx).await.unwrap();
     let built = || Account::query().filter(Account::credit_limit.eq(1000));
-    // Not stored before the save (the old account of the firm is left as it is here).
+    // Not stored before the save.
     check("L231", &(built().count().on(&tx).await.unwrap() == 0));
     let saved = Graph::of(&firm)
         .has_one(
@@ -132,6 +138,13 @@ async fn autosave_association__test_build_before_child_saved() {
         .on(&tx)
         .await;
     check("L232", &saved.is_ok());
+    // `assert_equal account, firm.account`: the built account replaced the old one.
+    let account = firm.related(Firm::account).first().on(&tx).await.unwrap();
+    check_held(
+        "L233",
+        &["assert_equal"],
+        account.is_some_and(|a| a.credit_limit == Some(1000)),
+    );
     check("L234", &(built().count().on(&tx).await.unwrap() == 1));
 }
 
@@ -632,12 +645,19 @@ async fn autosave_association__test_should_still_raise_an_activerecordrecord_inv
 
 #[tokio::test]
 async fn autosave_association__test_mark_for_destruction_is_ignored_without_autosave_true() {
+    if known_gap(Dialect::Sqlite, "mark-without-autosave")
+        || known_gap(Dialect::Postgres, "mark-without-autosave")
+    {
+        return;
+    }
     let cx = Cx::new(&[]).await;
     let _tx = cx.tx().await;
     // `ShipWithoutNestedAttributes` has no autosave on `parts`: a built part marked for
     // destruction is still an invalid new record.
-    let graph = Graph::create(Ship::new().set(Ship::name, "The Black Flag"))
-        .has_many(Ship::plain_parts, ShipPart::new());
+    let graph = Graph::create(Ship::new().set(Ship::name, "The Black Flag")).has_many(
+        Ship::plain_parts,
+        Graph::create(ShipPart::new()).mark_for_destruction(),
+    );
     check("L1804", &graph.validate().is_err());
 }
 

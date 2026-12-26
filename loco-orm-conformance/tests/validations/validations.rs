@@ -341,3 +341,26 @@ async fn validations__test_numericality_validator_wont_be_affected_by_custom_get
     check("L215", &!stored.came_from_user());
     check("L216", &saved.change().validate().is_ok());
 }
+
+/// `Class.new(Topic) { validates_numericality_of :wibble, only_integer: true }`, on the topic's `title`.
+#[model(table_name = "topics")]
+pub struct WibbleTopic {
+    pub id: Id<WibbleTopic>,
+    #[validate(numericality(only_integer))]
+    pub title: Option<String>,
+}
+
+#[tokio::test]
+async fn validations__test_numericality_validation_with_mutation() {
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let first = WibbleTopic::first().on(&tx).await.unwrap().unwrap();
+    let mut topic = WibbleTopic {
+        title: Some("123-4567".to_owned()),
+        ..first
+    };
+    let refused = topic.valid_without_queries().is_err();
+    // `topic.wibble.gsub!("-", "")`: the text changed in place.
+    topic.title.as_mut().unwrap().retain(|c| c != '-');
+    check("L178", &(refused && topic.valid_without_queries().is_ok()));
+}

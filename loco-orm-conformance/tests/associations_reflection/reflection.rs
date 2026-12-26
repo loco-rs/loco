@@ -4,7 +4,7 @@
 use loco_orm::load::RelationInfo;
 use loco_orm_conformance::ar::assoc::z1::*;
 use loco_orm_conformance::ar::dt::DtShComment;
-use loco_orm_conformance::oracle::check_relation_sql;
+use loco_orm_conformance::oracle::{check_passes, check_relation_sql};
 use loco_orm_conformance::prelude::*;
 
 #[allow(
@@ -239,15 +239,12 @@ async fn reflection__test_belongs_to_reflection_with_query_constraints_infers_co
     let _tx = cx.tx().await;
     let blog = RelationInfo::foreign_key_columns(DtShComment::blog);
     let blog_post = RelationInfo::foreign_key_columns(DtShComment::blog_post);
-    check(
-        "L696",
-        &blog
-            .iter()
-            .map(|c| c.name())
-            .collect::<Vec<_>>()
-            .first()
-            .copied(),
-    );
+    // One column, not a key of several.
+    let only = match blog.as_slice() {
+        [column] => Some(column.name()),
+        _ => None,
+    };
+    check("L696", &only);
     check(
         "L697",
         &blog_post.iter().map(|c| c.name()).collect::<Vec<_>>(),
@@ -291,8 +288,8 @@ async fn reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorph
     check(
         "L393",
         &hotel
-            .related(DtHotel::chef_lists)
-            .count()
+            .assoc(DtHotel::chef_lists)
+            .size()
             .on(&tx)
             .await
             .unwrap(),
@@ -333,8 +330,8 @@ async fn reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorph
     check(
         "L400",
         &hotel
-            .related(DtHotel::chef_lists)
-            .count()
+            .assoc(DtHotel::chef_lists)
+            .size()
             .on(&tx)
             .await
             .unwrap(),
@@ -399,8 +396,9 @@ async fn reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorph
         .await;
     check("L414", &relation("BestHardback", &held));
     let author = author.reload().on(&tx).await.unwrap();
-    let (_, sql) = capture(author.related(DtAuthor::best_hardbacks).all().on(&tx)).await;
+    let (rows, sql) = capture(author.related(DtAuthor::best_hardbacks).all().on(&tx)).await;
     check_relation_sql("L415", &sql);
+    check_passes("L415#0", rows.unwrap().is_empty());
 }
 
 // ---- unit HY (D260): the option rules of a reflection ---------------------------------------------

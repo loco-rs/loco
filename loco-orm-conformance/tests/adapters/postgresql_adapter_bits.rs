@@ -4,7 +4,7 @@ use loco_orm::sql::lower;
 use loco_orm::types::Bind;
 use loco_orm::Dialect;
 use loco_orm_conformance::models::Post;
-use loco_orm_conformance::oracle::{check_match, rails_skipped};
+use loco_orm_conformance::oracle::{check_match, rails_skipped, unchecked};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::d::Default as DefaultRow;
 
@@ -92,6 +92,7 @@ async fn adapters__postgresql__case_insensitive__test_case_insensitiveness() {
 #[model(table_name = "ex")]
 pub struct ExDomain {
     pub id: Id<ExDomain>,
+    #[validate(uniqueness(case_insensitive))]
     pub number: Option<i32>,
 }
 
@@ -108,18 +109,34 @@ async fn adapters__postgresql__postgresql_adapter__test_only_check_for_insensiti
     ] {
         raw::execute(s).run().on(cx.db()).await.unwrap();
     }
-    // `case_insensitive_comparison(attribute, "foo")` twice: Rails asks the database once
-    // whether the domain's base type is text, then remembers. A comparison here is typed
-    // (`lower(..)` is written where wanted, an integer column compares as it is), so building
-    // and rendering one never asks the database anything.
-    let ((), sql) = loco_orm_conformance::sql::capture(async {
-        for _ in 0..2 {
-            let _ = ExDomain::filter(ExDomain::number.eq(1))
-                .to_sql_inline(Dialect::Postgres)
-                .unwrap();
-        }
-    })
-    .await;
-    // `assert_no_queries`: the number of statements the block sent.
-    check("L683", &sql.statements.len());
+    // `case_insensitive_comparison(attribute, "foo")` twice: Rails asks the database once whether the domain's base type
+    // is text, then remembers. A case-insensitive uniqueness rule makes the comparison here; the type of the field says
+    // whether to write `LOWER`, so the second time sends no more than the first: the lookup of the value.
+    let mut asked = Vec::new();
+    for _ in 0..2 {
+        let (valid, sql) = loco_orm_conformance::sql::capture(async {
+            ExDomain::new()
+                .set(ExDomain::number, 1)
+                .validate_with()
+                .on(cx.db())
+                .await
+        })
+        .await;
+        valid.unwrap();
+        asked.push(sql.statements);
+    }
+    // L680 counts Rails' own question about the type of the column.
+    unchecked(
+        "L680",
+        &["assert_queries_count"],
+        "the type of the field answers it: no statement is sent",
+    );
+    // `assert_no_queries`: the second comparison asks nothing about the type.
+    let questions = |statements: &[String]| {
+        statements
+            .iter()
+            .filter(|s| !s.contains(r#"FROM "ex" WHERE "ex"."number" ="#))
+            .count()
+    };
+    check("L683", &questions(&asked[1]));
 }

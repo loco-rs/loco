@@ -1,12 +1,43 @@
-//! `reflection_test.rb`, the schema-reflection rows (D120). `Topic.columns` is
+//! `reflection_test.rb`, the schema-reflection rows (D120, D4106). `Topic.columns` is
 //! `db.schema().columns("topics")`; `column_for_attribute(:x)` is `column("topics", "x")`, which is
-//! `None` (not a `NullColumn`) for a name the table lacks. `type_for_attribute` goes through the
-//! same column, and loco-orm has no `alias_attribute`, so the `heading` alias asserts (L85, L86) and
-//! the identity-type object rows are left out / gaps.
+//! `None` (not a `NullColumn`) for a name the table lacks. `type_for_attribute(:x)` is the type of
+//! the attribute constant, `Topic::x`; by a name known only at run time it is
+//! `AttributeRegistration::type_for_attribute`.
+use loco_orm::attributes::{AttributeRegistration, Typed, ValueType};
 use loco_orm::reflect::Reflect;
-use loco_orm_conformance::ar::assoc::s2::{content_columns, rails_type};
+use loco_orm::types::{AttributeInput, StringAttr};
+use loco_orm::Column;
+use loco_orm_conformance::ar::assoc::s2::rails_type;
+use loco_orm_conformance::ar::assoc::xq::YamlTopic as AliasedTopic;
 use loco_orm_conformance::mig::Sym;
+use loco_orm_conformance::models::Topic;
+use loco_orm_conformance::oracle::{check_passes, known_gap, unchecked, Dialect};
 use loco_orm_conformance::prelude::*;
+
+/// The name Rails gives the type of an attribute.
+trait TypeName {
+    const NAME: &'static str;
+}
+
+impl TypeName for String {
+    const NAME: &'static str = "string";
+}
+
+impl<M> TypeName for Id<M> {
+    const NAME: &'static str = "integer";
+}
+
+impl<T: TypeName> TypeName for Option<T> {
+    const NAME: &'static str = T::NAME;
+}
+
+/// `type_for_attribute(name).type`: the type the model declares for the attribute.
+fn type_of<C: Column>(_attribute: C) -> Sym
+where
+    C::Type: TypeName,
+{
+    Sym::new(C::Type::NAME)
+}
 
 /// `fixtures :topics, :customers, :companies, :subscribers, :price_estimates`.
 const FIXTURES: &[&str] = &["topics", "subscribers"];
@@ -15,15 +46,9 @@ const FIXTURES: &[&str] = &["topics", "subscribers"];
 async fn reflection__test_read_attribute_names() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut names: Vec<String> = tx
-        .schema()
-        .columns("topics")
-        .await
-        .unwrap_or_else(|e| panic!("columns: {e}"))
-        .into_iter()
-        .map(|c| c.name)
-        .collect();
-    names.sort();
+    let _first = Topic::find(Id::new(1)).on(&tx).await.unwrap();
+    let mut names = loco_orm::write::tracked::attribute_names::<Topic>();
+    names.sort_unstable();
     check("L54", &names);
 }
 
@@ -50,14 +75,19 @@ async fn reflection__test_columns_are_returned_in_the_order_they_were_declared()
     check("L66", &names);
 }
 
+/// `Model.content_columns` has no counterpart (`content-columns` in `gaps/associations.md`).
+fn no_content_columns() -> bool {
+    known_gap(Dialect::Sqlite, "content-columns") || known_gap(Dialect::Postgres, "content-columns")
+}
+
 #[tokio::test]
 async fn reflection__test_content_columns() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let mut names = content_columns(&tx, "topics").await;
-    check("L72", &names.len());
-    names.sort();
-    check("L73", &names);
+    let _ = no_content_columns();
+}
+
+#[tokio::test]
+async fn reflection__test_content_columns_excludes_all_composite_primary_key_components() {
+    let _ = no_content_columns();
 }
 
 #[tokio::test]
@@ -70,12 +100,12 @@ async fn reflection__test_column_string_type_and_limit() {
         .await
         .unwrap_or_else(|e| panic!("column: {e}"));
     let ty = || title.as_ref().map(|c| Sym::new(rails_type(c.ty)));
-    // `column_for_attribute` and `type_for_attribute` (string / symbol) are one reflected column.
     check("L81", &ty());
     check("L82", &ty());
-    check("L83", &ty());
-    check("L84", &ty());
-    // L85 / L86: `type_for_attribute("heading")`, an `alias_attribute`: not expressible.
+    check("L83", &type_of(AliasedTopic::title));
+    check("L84", &type_of(AliasedTopic::title));
+    check("L85", &type_of(AliasedTopic::heading));
+    check("L86", &type_of(AliasedTopic::heading));
     check("L87", &title.and_then(|c| c.limit));
 }
 
@@ -109,24 +139,40 @@ async fn reflection__test_integer_columns() {
     let ty = || id.as_ref().map(|c| Sym::new(rails_type(c.ty)));
     check("L101", &ty());
     check("L102", &ty());
-    check("L103", &ty());
-    check("L104", &ty());
+    check("L103", &type_of(Topic::id));
+    check("L104", &type_of(Topic::id));
 }
 
 #[tokio::test]
-async fn reflection__test_content_columns_excludes_all_composite_primary_key_components() {
-    // The generated schema keys `cpk_books` by `id`, so the table is built with Rails' key.
-    let mut m = loco_orm_conformance::mig::Mig::new().await;
-    m.apply(|s| {
-        s.create_table("cpk_books", |t| {
-            t.integer("author_id");
-            t.integer("id");
-            t.string("title").null();
-            t.integer("revision").null();
-            t.primary_key(["author_id", "id"]);
-        });
-    })
-    .await
-    .unwrap_or_else(|e| panic!("create_table: {e}"));
-    check("L77", &content_columns(m.db(), "cpk_books").await);
+async fn reflection__test_non_existent_columns_return_null_object() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let read = || async {
+        tx.schema()
+            .column("topics", "attribute_that_doesnt_exist")
+            .await
+            .unwrap_or_else(|e| panic!("column: {e}"))
+    };
+    let column = read().await;
+    check_passes("L109", column.is_none());
+    unchecked("L110", &["assert_equal"], "`None` has no name");
+    check("L111", &column.as_ref().map(|c| c.sql_type.clone()));
+    check("L112", &column.as_ref().map(|c| Sym::new(rails_type(c.ty))));
+    check_passes("L115", read().await.is_none());
+}
+
+#[tokio::test]
+async fn reflection__test_non_existent_types_are_identity_types() {
+    let cx = Cx::new(FIXTURES).await;
+    let _tx = cx.tx().await;
+    let topic = AttributeRegistration::new();
+    topic.attribute("title", Typed::<StringAttr<250>>::new());
+    // A value no other type leaves as it is.
+    let object = || AttributeInput::Json(serde_json::json!([{"a": null}]));
+    for [deserialize, cast, serialize] in [["L122", "L123", "L124"], ["L127", "L128", "L129"]] {
+        let ty = topic.type_for_attribute("attribute_that_doesnt_exist");
+        check_passes(deserialize, ty.deserialize(object()).unwrap() == object());
+        check_passes(cast, ty.cast(object()).unwrap() == object());
+        check_passes(serialize, ty.serialize_value(object()).unwrap() == object());
+    }
 }

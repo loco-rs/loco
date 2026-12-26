@@ -1,4 +1,4 @@
-//! Unit XC (D2227): models of `reflection_test.rb`'s module-nested class names. Rails resolves a `class_name:` string to a
+//! Unit XC (D2227, D4106): models of `reflection_test.rb`'s module-nested class names. Rails resolves a `class_name:` string to a
 //! constant (`MyApplication::Business::Company`, a same-named `User` in `Admin` / `Nested` / the top level); here the target is a
 //! type, and `RelationInfo::target_path` is the module path the compiler resolved.
 #![allow(missing_docs)]
@@ -26,6 +26,48 @@ pub mod my_application {
         pub struct Client {
             pub id: Id<Client>,
             pub name: Option<String>,
+            pub client_of: Option<i64>,
+        }
+
+        /// `has_many :clients_of_firm, foreign_key: "client_of", class_name: "Client"`.
+        #[model(table_name = "companies")]
+        #[has_many(clients_of_firm: Client, foreign_key = client_of)]
+        pub struct Firm {
+            pub id: Id<Firm>,
+            pub name: Option<String>,
+        }
+    }
+
+    pub mod billing {
+        use loco_orm::prelude::*;
+
+        #[model(table_name = "companies")]
+        pub struct Firm {
+            pub id: Id<Firm>,
+            pub name: Option<String>,
+        }
+
+        pub mod nested {
+            use loco_orm::prelude::*;
+
+            #[model(table_name = "companies")]
+            pub struct Firm {
+                pub id: Id<Firm>,
+                pub name: Option<String>,
+            }
+        }
+
+        /// Five `belongs_to` over `firm_id`, to three models called `Firm`: the key is text, which reads as
+        /// the id of any of them.
+        #[model(table_name = "accounts")]
+        #[belongs_to(firm: super::business::Firm, foreign_key = firm_id)]
+        #[belongs_to(qualified_billing_firm: crate::ar::assoc::xc_reflection::my_application::billing::Firm, foreign_key = firm_id)]
+        #[belongs_to(unqualified_billing_firm: Firm, foreign_key = firm_id)]
+        #[belongs_to(nested_qualified_billing_firm: crate::ar::assoc::xc_reflection::my_application::billing::nested::Firm, foreign_key = firm_id)]
+        #[belongs_to(nested_unqualified_billing_firm: nested::Firm, foreign_key = firm_id)]
+        pub struct Account {
+            pub id: Id<Account>,
+            pub firm_id: Option<String>,
         }
     }
 }

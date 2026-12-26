@@ -14,8 +14,22 @@ pub struct Client {
 
 #[model(table_name = "firms")]
 #[has_many(clients: Client, query_constraints = (firm_id, firm_name))]
-pub struct Firm {
-    pub id: Id<Firm>,
+pub struct HasMany {
+    pub id: Id<HasMany>,
+}
+
+#[model(table_name = "firms")]
+#[has_one(account: Client, query_constraints = (firm_id, firm_name))]
+pub struct HasOne {
+    pub id: Id<HasOne>,
+}
+
+#[model(table_name = "firms")]
+#[belongs_to(client: Client, query_constraints = (firm_id, firm_name))]
+pub struct BelongsTo {
+    pub id: Id<BelongsTo>,
+    pub firm_id: Option<i64>,
+    pub firm_name: Option<String>,
 }
 
 fn main() {}
