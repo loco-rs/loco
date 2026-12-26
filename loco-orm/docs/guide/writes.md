@@ -942,7 +942,8 @@ let plain = Widget::query().readonly().writable().first().on(db).await?;        
 
 **`normalizes` is `#[column(normalize = f)]`.** `f` runs on every value a create shape or a changeset
 writes to the column (a nullable column's `f` may return `None`); `Model::normalize_<field>(v)` is the
-value a finder compares with. A row read from the database is not normalized; every write through the model
+value a finder compares with. `attribute(..)` and `changes()` of a create shape or a changeset answer the
+normalized value. A row read from the database is not normalized; every write through the model
 is (`create`, a changeset's `update` and `update_all`, `insert_all`, as Rails' `insert_all` and `update_all` go through the type).
 
 ```rust
