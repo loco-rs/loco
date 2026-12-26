@@ -205,7 +205,14 @@ async fn associations__left_outer_join_association__test_join_conditions_added_t
     // Rails writes the `writer_type` test before the key in the `ON`; the order differs.
     check(
         "L100",
-        &sql.statements.iter().any(|s| s.contains("writer_type")),
+        // `/writer_type.*?=.*?(Author|\?|\$1|:a1)/i`
+        &sql.statements.iter().any(|s| {
+            let test = s.find("writer_type").and_then(|at| {
+                let rest = &s[at..];
+                rest.find('=').map(|eq| &rest[eq..])
+            });
+            test.is_some_and(|t| ["Author", "?", "$1"].iter().any(|v| t.contains(v)))
+        }),
     );
     check(
         "L101",

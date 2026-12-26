@@ -790,8 +790,8 @@ async fn associations__eager__test_with_ordering() {
         .on(&tx)
         .await
         .unwrap();
-    for i in 0..11 {
-        check(&format!("L192#{i}"), &*list[i]);
+    for (i, post) in list[..11].iter().enumerate() {
+        check(&format!("L192#{i}"), &**post);
     }
 }
 
@@ -957,12 +957,12 @@ async fn associations__eager__test_type_cast_in_where_references_association_nam
 
 #[tokio::test]
 async fn associations__eager__test_attribute_alias_in_where_references_association_name() {
-    // `clients.new_name` is `alias_attribute :new_name, :name`: the alias `clients` is the second read of `companies`.
+    // `where("clients.new_name": "Summit")`: the alias `clients` is the second read of `companies`.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = JsFirm::query()
         .eager_load_as::<Clients, _, _>(JsFirm::clients)
-        .filter(Clients::col(JsClient::name).eq("Summit"))
+        .filter(Clients::col(JsClient::new_name).eq("Summit"))
         .last()
         .on(&tx)
         .await
@@ -1046,8 +1046,7 @@ async fn associations__eager__test_including_duplicate_objects_from_belongs_to()
         .on(&tx)
         .await
         .unwrap();
-    for i in 0..2 {
-        let reader = &readers[i];
+    for (i, reader) in readers[..2].iter().enumerate() {
         check(
             &format!("L278#{i}"),
             &relation(
@@ -3215,7 +3214,8 @@ async fn associations__eager__test_preloading_a_through_association_twice_does_n
         members
             .iter()
             .map(|m| m.current_membership().unwrap().club().unwrap())
-            .count()
+            .collect::<Vec<_>>()
+            .len()
     })
     .await;
     check("L1442/0:assert_equal", &clubs);
@@ -3314,7 +3314,8 @@ async fn associations__eager__test_preloading_the_same_association_twice_works()
             .iter()
             .filter_map(|m| m.current_membership())
             .map(|membership| membership.club().unwrap())
-            .count()
+            .collect::<Vec<_>>()
+            .len()
     })
     .await;
     check("L1466/0:assert_equal", &clubs);

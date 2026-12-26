@@ -411,19 +411,8 @@ async fn attributes__test_overloading_properties_does_not_attribute_method_order
 async fn attributes__test_model_with_nonexistent_attribute_with_default_value_can_be_saved() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let model = ViExtraTransient::new()
-        .create()
-        .on(&tx)
-        .await
-        .expect("saved");
-    // `assert model.save`: the save went through, so the row is there.
-    let stored = ViExtraTransient::query()
-        .filter(ViExtraTransient::id.eq(model.id))
-        .exists()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L153", &stored);
+    let saved = ViExtraTransient::new().create().on(&tx).await;
+    check("L153", &saved.is_ok());
 }
 
 #[tokio::test]

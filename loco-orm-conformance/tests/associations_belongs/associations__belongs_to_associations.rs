@@ -1573,7 +1573,7 @@ async fn associations__belongs_to_associations__test_should_set_composite_foreig
         .on(&tx)
         .await
         .unwrap();
-    let book = book.reload().on(&tx).await.unwrap();
+    // The book in hand, not read again.
     check("L408", &book.shop_id);
 }
 

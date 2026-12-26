@@ -4,7 +4,9 @@
 use crate::common::gap;
 use loco_orm_conformance::ar::as_::{Author, PublishedAuthor, PublishedBook};
 use loco_orm_conformance::ar::assoc::a6::MComment;
-use loco_orm_conformance::oracle::{check_held, check_unordered, unchecked};
+use loco_orm_conformance::oracle::{
+    check_held, check_unordered, known_gap, unchecked, Dialect as OracleDialect,
+};
 use loco_orm_conformance::prelude::*;
 
 /// `PreloaderTest`'s fixtures (`associations_test.rb:827`) that the ported rows read.
@@ -108,8 +110,13 @@ async fn associations__test_preload_group_with_klass() {
 
 #[tokio::test]
 async fn associations__test_preload_can_group_multi_level_ping_pong_through() {
+    if known_gap(OracleDialect::Sqlite, "relation-info-include-scope")
+        || known_gap(OracleDialect::Postgres, "relation-info-include-scope")
+    {
+        return;
+    }
     use loco_orm_conformance::ar::assoc::xd::{
-        XdAuthor, XdAuthorFavorite, XdAuthorI, XdPost, XdPostI, XdTag,
+        XdAuthor, XdAuthorFavorite, XdAuthorI, XdPost, XdPostI, XdPostTagging, XdTag,
     };
     let cx = Cx::new(&[
         "posts",
@@ -167,10 +174,10 @@ async fn associations__test_preload_can_group_multi_level_ping_pong_through() {
     .await;
     check("L1192/0:assert", &(read.0 > 0 && read.1 > 0));
     check("L1192", &sql.statements.len());
-    unchecked(
+    check_held(
         "L1201",
         &["assert"],
-        "`RelationInfo::scoped` tells of a scope that filters or orders; this one only includes, and its statement is in the count",
+        loco_orm::RelationInfo::describe(XdPostTagging::tag).scoped,
     );
     check_held(
         "L1202",

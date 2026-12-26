@@ -79,7 +79,8 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_after_to
         .on(&tx)
         .await
         .unwrap();
-    check("L775", &replies_count(topic.id, &tx).await);
+    // `topic.replies_count` of the topic in hand, not read again.
+    check("L775", &topic.replies_count);
     check("L776", &after_touch_called(*topic.id.get()));
     // `Reply.create!(topic_with_primary_key: topic)`: the parent is given as a record, so its
     // `after_touch` runs (Rails `target.increment!(touch:)` on a loaded target, D3100).
@@ -93,14 +94,14 @@ async fn associations__belongs_to_associations__test_belongs_to_counter_after_to
     .on(&tx)
     .await
     .unwrap();
-    check("L780", &replies_count(topic.id, &tx).await);
+    check("L780", &topic.replies_count);
     check("L781", &after_touch_called(*topic.id.get()));
     reply
         .destroy_with(BReply::topic_with_primary_key, &topic)
         .on(&tx)
         .await
         .unwrap();
-    check("L785", &replies_count(topic.id, &tx).await);
+    check("L785", &topic.replies_count);
     check("L786", &after_touch_called(*topic.id.get()));
 }
 

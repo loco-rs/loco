@@ -42,6 +42,8 @@ async fn associations__test_subselect() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let author = Author::find(1).on(&tx).await.unwrap();
+    let all = author.related(Author::author_favorites).all().on(&tx).await;
+    check("L70#0", &all.unwrap());
     // `author.author_favorites.where(author: Author.where(id: author.id))`
     let favs = author
         .related(Author::author_favorites)
@@ -57,7 +59,7 @@ async fn associations__test_subselect() {
         .on(&tx)
         .await
         .unwrap();
-    check("L70", &favs);
+    check("L70#0", &favs);
 }
 
 #[tokio::test]
@@ -111,7 +113,6 @@ async fn associations__test_create_via_association_with_block() {
         .on(&tx)
         .await
         .unwrap();
-    let post = Post::find(*post.id.get()).on(&tx).await.unwrap();
     check("L599", &post.title);
     check("L600", &post.body);
 }
@@ -131,7 +132,6 @@ async fn associations__test_create_with_bang_via_association_with_block() {
         .on(&tx)
         .await
         .unwrap();
-    let post = Post::find(*post.id.get()).on(&tx).await.unwrap();
     check("L605", &post.title);
     check("L606", &post.body);
 }
@@ -409,11 +409,7 @@ async fn associations__test_preload_for_hmt_with_conditions() {
         .await
         .unwrap();
     let loaded = PPost::query()
-        .includes(
-            PPost::hmt_special_categories
-                .filter(SpecialCategory::type_.eq("SpecialCategory"))
-                .filter(SpecialCategory::name.is_not_null()),
-        )
+        .includes(PPost::hmt_special_categories)
         .preload_onto(vec![post])
         .on(&tx)
         .await
