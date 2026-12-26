@@ -3114,3 +3114,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3856 | merge (23 Dec) | scope.py finds ormlib under `python3 -I`, as verify.sh runs it | [D3856](decisions/D3856.md) |
 | D3853 | ActiveModel base (23 Dec) | scope.py writes `loco-orm-conformance/SCOPE.md` from the manifest; verify.sh fails when the file is not current | [D3853](decisions/D3853.md) |
 | D4250 | dirty tracking (26 Dec) | in-place edits (4 rows of dirty_test, was na(R09) by D3607) and the row read with a column list (was compile-fail) are ports, over `Tracked` and `select_partial` | [D4250](decisions/D4250.md) |
+| D4251 | conformance rows (26 Dec) | corrects rows of D163, D262, D392, D395, D3611 and D3631: six exempt rows are ports, three ports check the real behaviour, two gaps are open again | [D4251](decisions/D4251.md) |

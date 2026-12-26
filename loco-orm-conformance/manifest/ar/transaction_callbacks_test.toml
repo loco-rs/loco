@@ -134,7 +134,7 @@ ruby = "test_only_call_after_commit_on_create_and_doesnt_leaky"
 class = "TransactionCallbacksTest"
 kind = "def"
 status = "port"
-decision = "D392"
+decision = "D4251"
 
 [[test]]
 id = "transaction_callbacks__test_only_call_after_commit_on_update_after_transaction_commits_for_existing_record_on_touch"
@@ -218,7 +218,7 @@ ruby = "test_call_after_rollback_when_commit_fails"
 class = "TransactionCallbacksTest"
 kind = "def"
 status = "port"
-decision = "D163"
+decision = "D4251"
 tags = ["spec-gap:12.16", "t1e:was:deferred(transaction-callbacks)", "t1f:was:na(R09)", "d2:was:deferred(transaction-callbacks)"]
 
 [[test]]
@@ -408,7 +408,7 @@ ruby = "test_before_commit_update_in_same_transaction"
 class = "CallbacksOnMultipleActionsTest"
 kind = "def"
 status = "port"
-decision = "D395"
+decision = "D4251"
 tags = []
 
 [[test]]
@@ -457,7 +457,8 @@ area = "callbacks"
 ruby = "test_trigger_once_on_multiple_deletions_in_a_transaction"
 class = "CallbacksOnDestroyUpdateActionRaceTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+decision = "D4251"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -468,7 +469,7 @@ ruby = "test_rollback_on_multiple_deletions"
 class = "CallbacksOnDestroyUpdateActionRaceTest"
 kind = "def"
 status = "port"
-decision = "D163"
+decision = "D4251"
 tags = ["spec-gap:12.16", "d2:was:deferred(transaction-callbacks)"]
 
 [[test]]

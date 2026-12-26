@@ -83,7 +83,7 @@ ruby = "test_proxy_assignment"
 class = "HasOneAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D3611"
+decision = "D4251"
 
 [[test]]
 id = "associations__has_one_associations__test_type_mismatch"
