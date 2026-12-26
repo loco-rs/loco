@@ -2450,8 +2450,8 @@ impl<M: Model, S, L> Query<M, S, L> {
         scope(self)
     }
 
-    /// At most `n` rows for each value of `partition`, the first `n` in `order` (Rails
-    /// `limit_per_parent` of an eager load): the query's rows are numbered
+    /// At most `n` rows for each value of `partition`, the first `n` in `order`
+    /// (Active Record has no counterpart): the query's rows are numbered
     /// `ROW_NUMBER() OVER (PARTITION BY partition ORDER BY order)` in a derived table named for
     /// the model, so the rows keep the model's own columns, and the numbers `<= n` are kept.
     /// The result is ordered by `partition`, then by `order`. Call it after the filters and

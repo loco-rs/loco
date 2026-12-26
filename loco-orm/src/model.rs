@@ -1439,13 +1439,13 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     }
 }
 
-/// The five points where application code joins a write. `#[model(callbacks)]`
+/// The points where application code joins a write, one function each. `#[model(callbacks)]`
 /// on the struct says the application provides `impl Callbacks for Post`; every function
 /// has a default that does nothing.
 ///
-/// Rails has 19 callback points; each extra one is a place where a write does
-/// something its call site does not show. A model with callbacks writes only through a
-/// transaction (its `Write` is `MultiStatement`): `after_write` can fail a write whose
+/// [`callbacks`](Self::callbacks) registers any number per point of Rails' chain. A model with
+/// callbacks writes in a transaction, its own on the pool, else the open one (its `Write` is
+/// `MultiStatement`): `after_write` can fail a write whose
 /// statement has already run, and only a transaction can take that statement back.
 pub trait Callbacks: Record {
     /// Register callbacks: any number per point (`before_validation`, `before_save`,
