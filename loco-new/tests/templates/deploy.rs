@@ -68,6 +68,21 @@ fn deploy_files(
             && dockerfile.contains(" -- -C link-arg=-Wl,-z,pack-relative-relocs\n"),
         "{dockerfile}"
     );
+    // A development build leaves the console out; the image has it.
+    let build = dockerfile
+        .lines()
+        .find(|line| line.starts_with("RUN cargo rustc"))
+        .unwrap();
+    assert_eq!(
+        build.contains("--features console"),
+        db != DBOption::None,
+        "{build}"
+    );
+    assert_eq!(
+        build.contains("loco-rs/embedded-assets"),
+        asset == AssetsOption::Serverside,
+        "{build}"
+    );
     // The audit file goes into log/, and the app does not run as root.
     assert!(dockerfile.contains("chown app:app storage log"));
     let entrypoint = read(&generator, "bin/docker-entrypoint");

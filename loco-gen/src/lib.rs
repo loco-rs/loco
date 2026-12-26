@@ -192,6 +192,20 @@ pub enum Component {
     },
 }
 
+/// Whether the app in `root` has a `console` cargo feature. `cargo build` refuses
+/// a name that the app does not have.
+fn has_console_feature(root: &Path) -> bool {
+    let manifest = std::fs::read_to_string(root.join("Cargo.toml")).unwrap_or_default();
+    manifest
+        .lines()
+        .map(str::trim)
+        .skip_while(|line| *line != "[features]")
+        .skip(1)
+        .take_while(|line| !line.starts_with('['))
+        .filter_map(|line| line.split_once('='))
+        .any(|(name, _)| name.trim() == "console")
+}
+
 pub struct AppInfo {
     pub app_name: String,
 
@@ -301,6 +315,7 @@ fn generate_component(
                     "pkg_name": appinfo.app_name,
                     "copy_paths": copy_paths,
                     "is_client_side_rendering": is_client_side_rendering,
+                    "has_console": has_console_feature(&appinfo.working_dir),
                 });
                 render_template(rrgen, Path::new("deployment/docker"), &vars)?
             }

@@ -104,6 +104,16 @@ fn test_optimised_dependencies_build_without_lto() {
     assertion::toml::assert_path_value_eq_string(&content, &["profile", "dev", "lto"], "off");
 }
 
+/// Everything but `console`, `eval` and `runner` compiles without them.
+#[test]
+fn test_the_console_is_not_a_default_feature() {
+    let generator = with_database();
+    let content = assertion::toml::load(generator.path("Cargo.toml"));
+    let features = content["features"].as_table().unwrap();
+    assert_eq!(features["console"][0].as_str(), Some("loco-rs/console"));
+    assert!(!features.contains_key("default"), "{features:?}");
+}
+
 /// The generators are compiled only with debug assertions, which the other
 /// dependencies build without.
 #[test]

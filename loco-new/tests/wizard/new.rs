@@ -68,6 +68,76 @@ fn test_embedded_assets_serverside_builds() {
     );
 }
 
+/// A development build leaves the console out. The first command that needs it
+/// builds the app with it, and after that neither program is built again.
+#[test]
+#[serial_test::serial]
+fn the_console_is_built_on_first_use() {
+    let _serialized = super::one_at_a_time();
+    let dir = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
+    let selections = wizard::Selections {
+        db: DBOption::Sqlite,
+        background: BackgroundOption::Async,
+        asset: AssetsOption::None,
+    };
+    let mut settings = settings::Settings::from_wizard("first-use", &selections, OS::default());
+    if std::env::var_os("LOCO_DEV_MODE_PATH").is_none() {
+        settings.loco_version_text = format!(
+            r#"version="*", path="{}""#,
+            concat!(env!("CARGO_MANIFEST_DIR"), "/..").replace('\\', "/")
+        );
+    }
+    let files = FileSystem::new(&PathBuf::from("base_template"), &dir.root);
+    Generator::new(Arc::new(files), settings).run().unwrap();
+
+    // `cargo test` describes this package in the environment, and the build
+    // script of `ring` runs again when that changes. A shell does not.
+    let of_this_package = || {
+        std::env::vars_os()
+            .filter_map(|(name, _)| name.into_string().ok())
+            .filter(|name| name.starts_with("CARGO_PKG_") || name.starts_with("CARGO_MANIFEST_"))
+    };
+    let cargo = |args: &[&str]| {
+        let command =
+            of_this_package().fold(cmd("cargo", args), |command, name| command.env_remove(name));
+        let out = command
+            .dir(&dir.root)
+            .env("CARGO_TARGET_DIR", super::shared_target())
+            .env("CARGO_INCREMENTAL", "0")
+            .env("CARGO_PROFILE_DEV_DEBUG", "0")
+            .stdout_capture()
+            .stderr_capture()
+            .unchecked()
+            .run()
+            .unwrap();
+        let said = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(out.status.success(), "{args:?}: {said}");
+        (String::from_utf8_lossy(&out.stdout).into_owned(), said)
+    };
+    // The programs of an earlier run.
+    cargo(&["clean", "--package", "first-use"]);
+    cargo(&["loco", "generate", "model", "post", "title:string"]);
+    cargo(&["loco", "db", "migrate"]);
+    let eval = ["loco", "eval", "Post::count()", "--json"];
+
+    let (first, said) = cargo(&eval);
+    let answer: serde_json::Value = serde_json::from_str(&first).expect("one JSON object");
+    assert_eq!(answer["value"], 0, "{answer}");
+    assert_eq!(said.matches("this first time only").count(), 1, "{said}");
+
+    let (second, said) = cargo(&eval);
+    let answer: serde_json::Value = serde_json::from_str(&second).expect("one JSON object");
+    assert_eq!(answer["value"], 0, "{answer}");
+    assert!(!said.contains("Compiling"), "{said}");
+    assert!(!said.contains("this first time only"), "{said}");
+
+    // Nor does going back and forth.
+    for args in [&["loco", "routes"][..], &eval, &["loco", "routes"]] {
+        let (_, said) = cargo(args);
+        assert!(!said.contains("Compiling"), "{args:?}: {said}");
+    }
+}
+
 /// Cargo warns on every build about a profile that names a package the app does
 /// not have.
 #[rstest::rstest]

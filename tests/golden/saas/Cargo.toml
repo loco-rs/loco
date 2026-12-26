@@ -10,9 +10,9 @@ default-run = "saas-cli"
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [features]
-default = ["console"]
-# `cargo loco console`, `eval` and `runner`. To leave them out of a release:
-# `cargo build --release --no-default-features`.
+# `cargo loco console`, `eval` and `runner`. A development build leaves it out to
+# compile faster, and those commands build it on first use. A release that should
+# have them: `cargo build --release --features console`.
 console = ["loco-rs/console"]
 
 # A statement without `.await` does nothing: an error, not a warning.

@@ -6,7 +6,8 @@ FROM rust:1.98-alpine AS build
 RUN apk add --no-cache gcc musl-dev
 WORKDIR /app
 COPY . .
-RUN cargo build --release --bin rest_api-cli
+# `console` is for `console`, `eval` and `runner` on the server.
+RUN cargo build --release --bin rest_api-cli --features console
 
 FROM alpine:3.22
 RUN apk add --no-cache ca-certificates tzdata && \

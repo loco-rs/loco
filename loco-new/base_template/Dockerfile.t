@@ -15,12 +15,15 @@ RUN npm run build
 FROM rust:1.98-slim-trixie AS build
 WORKDIR /app
 COPY . .
+{%- if settings.db %}
+# `console` is for `console`, `eval` and `runner` on the server.
+{%- endif %}
 # The linker flag saves 1 MB of memory. It needs glibc 2.36, which this Debian has.
 {%- if settings.asset and settings.asset.kind == "server" %}
 # Templates and static files are compiled into the binary.
-RUN cargo rustc --release --bin {{settings.module_name}}-cli --features loco-rs/embedded-assets -- -C link-arg=-Wl,-z,pack-relative-relocs
+RUN cargo rustc --release --bin {{settings.module_name}}-cli --features {% if settings.db %}console,{% endif %}loco-rs/embedded-assets -- -C link-arg=-Wl,-z,pack-relative-relocs
 {%- else %}
-RUN cargo rustc --release --bin {{settings.module_name}}-cli -- -C link-arg=-Wl,-z,pack-relative-relocs
+RUN cargo rustc --release --bin {{settings.module_name}}-cli{% if settings.db %} --features console{% endif %} -- -C link-arg=-Wl,-z,pack-relative-relocs
 {%- endif %}
 
 FROM debian:trixie-slim

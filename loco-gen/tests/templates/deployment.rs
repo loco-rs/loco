@@ -117,6 +117,46 @@ config/credentials/*.key
     );
 }
 
+/// A development build leaves the console out, so the image asks for it. An app
+/// without the feature has nothing to ask for.
+#[rstest::rstest]
+#[case(
+    "[features]\nconsole = [\"loco-rs/console\"]\n\n[dependencies]\n",
+    true
+)]
+#[case(
+    "[features]\nextra = []\n\n[dependencies]\nconsole = \"0.16\"\n",
+    false
+)]
+#[case("[dependencies]\n", false)]
+fn docker_builds_the_console_in(#[case] manifest: &str, #[case] expected: bool) {
+    let tree_fs = tree_fs::TreeBuilder::default()
+        .drop(true)
+        .add("Cargo.toml", manifest)
+        .create()
+        .unwrap();
+    generate(
+        &RRgen::with_working_dir(&tree_fs.root),
+        Component::Deployment {
+            kind: DeploymentKind::Docker {
+                copy_paths: vec![],
+                is_client_side_rendering: false,
+            },
+        },
+        &AppInfo {
+            app_name: "tester".to_string(),
+            working_dir: tree_fs.root.clone(),
+        },
+    )
+    .expect("Generation failed");
+    let dockerfile = fs::read_to_string(tree_fs.root.join("Dockerfile")).unwrap();
+    assert_eq!(
+        dockerfile.contains("RUN cargo rustc --release --bin tester-cli --features console -- "),
+        expected,
+        "{dockerfile}"
+    );
+}
+
 #[test]
 fn can_generate_nginx() {
     let mut settings = insta::Settings::clone_current();

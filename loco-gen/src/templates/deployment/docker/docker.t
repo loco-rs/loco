@@ -19,8 +19,11 @@ RUN curl -fsSL https://deb.nodesource.com/setup_current.x | bash - && \
 RUN cd frontend && npm install && npm run build
 {% endif -%}
 
+{% if has_console -%}
+# `console` is for `console`, `eval` and `runner` on the server.
+{% endif -%}
 # The linker flag saves 1 MB of memory. It needs glibc 2.36, which this Debian has.
-RUN cargo rustc --release --bin {{pkg_name}}-cli -- -C link-arg=-Wl,-z,pack-relative-relocs
+RUN cargo rustc --release --bin {{pkg_name}}-cli{% if has_console %} --features console{% endif %} -- -C link-arg=-Wl,-z,pack-relative-relocs
 
 FROM debian:trixie-slim
 

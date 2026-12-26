@@ -12,7 +12,6 @@ name = "blog"
 path = "src/lib.rs"
 
 [features]
-default = ["console"]
 console = ["loco-rs/console"]
 
 [dependencies]

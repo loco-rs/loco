@@ -535,6 +535,34 @@ Write the generated files of the `loco` agent skill: `cli.md` from this command 
 
 With `--json`: `written` (array)
 
+## `cargo loco console`
+
+Open a prompt over the app's models (Rhai: Rust-like, no compile step)
+
+Alias: `c`
+
+- `-s, --sandbox`: Run in one transaction and roll it back on exit
+- `--read-only`: Run in one read-only transaction. The default in production
+- `--limit <N>`: Rows to print of an array or a query: 100 when not given (10 of a query printed as text), 0 for all
+
+## `cargo loco eval <EXPRESSION>`
+
+Evaluate one console expression and print its value
+
+- `<EXPRESSION>`: The expression
+- `--limit <N>`: Rows to print of an array or a query: 100 when not given (10 of a query printed as text), 0 for all
+
+With `--json`: `value` (any), `more` (number), `sql` (array), `ms` (number)
+
+## `cargo loco runner <SOURCE> [ARGS]...`
+
+Compile a Rust file against the app and run it, with `ctx` and `db` in scope
+
+- `<SOURCE>`: A Rust file, `-` for standard input, or the code itself
+- `[ARGS]...`: Passed to the script as `args`
+
+With `--json`: `output` (array)
+
 ## `cargo loco watch`
 
 Watch and restart the app
