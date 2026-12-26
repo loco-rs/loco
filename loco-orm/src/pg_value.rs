@@ -376,6 +376,10 @@ trait PgLiteral: Sized {
 
 /// The bind of a column of this kind whose literal default is `text`; `None` when the text is no value of the kind.
 /// A time without an offset is a wall time in `zone`.
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "`pg` exports what is `pub` here"
+)]
 pub(crate) fn literal_bind(kind: PgKind, text: &str, zone: DefaultTimezone) -> Option<Bind> {
     /// The text a bind of the same value has, so that the two are equal.
     fn canonical<T: PgLiteral + SqlType>(text: &str) -> Option<String> {

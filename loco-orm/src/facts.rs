@@ -10,6 +10,10 @@ use crate::error::{Error, Result};
 use crate::model::{ColumnInfo, Model, StaticSql};
 
 /// The constants of a model the shared helpers read.
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "one constant of the model each"
+)]
 pub struct Facts {
     pub(crate) name: &'static str,
     pub(crate) table: &'static str,
