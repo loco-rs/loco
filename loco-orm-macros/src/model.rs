@@ -605,7 +605,7 @@ impl<'a> Generator<'a> {
             model,
             model_name: model_name.clone(),
             table,
-            module: Ident::new(&snake, model.span()),
+            module: crate::module_ident(model),
             changes_trait: format_ident!("{}Changeset", model_name, span = model.span()),
             loaded: format_ident!("Loaded{}", model_name, span = model.span()),
             fields,

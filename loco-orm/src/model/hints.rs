@@ -1,6 +1,6 @@
 //! Compile-error hints for Rails methods Loco does not have.
 //!
-//! `post.save(db)`, `post.update(db)` and `query.update_all(db)` are not methods here. Without these shims rustc says only "no method named
+//! `post.save()` and `query.update_all()` are not methods here. Without these shims rustc says only "no method named
 //! `save` found" and offers nothing. Each shim exists so the call resolves, then fails on a trait bound
 //! that nothing implements, and that trait's `on_unimplemented` message says what to write instead.
 //! Nothing here can run: the bound is never satisfied.
@@ -8,6 +8,7 @@
 use std::future::Ready;
 
 use crate::error::Result;
+use crate::exec::Run;
 use crate::model::Model;
 use crate::query::Query;
 
@@ -22,12 +23,12 @@ macro_rules! no {
 no!(
     NoSave,
     "a record has no `save`: it is a value, and a change is a statement",
-    "write `post.change().title(\"x\").update(db).await?` (Rails `post.title = \"x\"; post.save`); `Post::new().title(\"x\").create(db).await?` makes a new row"
+    "write `post.change().set(Post::title, \"x\").update().on(&db).await?` (Rails `post.title = \"x\"; post.save`); `Post::new().set(Post::title, \"x\").create().on(&db).await?` makes a new row"
 );
 no!(
     NoUpdateAll,
-    "a query has no `update_all(db)`: say what to set",
-    "write `Post::filter(..).change().votes(0).update_all(db).await?` (Rails `Post.where(..).update_all(votes: 0)`): `update_all` is on the changeset, after you say what to set"
+    "a query has no `update_all()`: say what to set",
+    "write `Post::filter(..).change().set(Post::votes, 0).update_all().on(&db).await?` (Rails `Post.where(..).update_all(votes: 0)`): `update_all` is on the changeset, after you say what to set"
 );
 
 no!(
@@ -40,7 +41,7 @@ no!(
 #[doc(hidden)]
 pub trait RailsMethods: Sized {
     /// Rails `post.save`.
-    fn save<A>(self, _db: A) -> Ready<Result<()>>
+    fn save(self) -> Run<Ready<Result<()>>>
     where
         Self: NoSave,
     {
@@ -60,7 +61,7 @@ impl<M: Model> RailsMethods for M {}
 #[doc(hidden)]
 pub trait QueryMethods: Sized {
     /// Rails `update_all`.
-    fn update_all<A>(self, _db: A) -> Ready<Result<()>>
+    fn update_all(self) -> Run<Ready<Result<()>>>
     where
         Self: NoUpdateAll,
     {

@@ -741,6 +741,11 @@ pub struct HopScope {
     /// reaches (`related` and a preload), not on a join. Not part of `is_empty`: a join
     /// ignores them.
     pub annotations: Vec<&'static str>,
+    /// Those of `annotations` that a joined read of the relation writes: its own scope's and the
+    /// target's default scope's, not those of the relations a `through` names (Rails).
+    pub own_annotations: Vec<&'static str>,
+    /// Those of the target's default scope.
+    pub default_annotations: Vec<&'static str>,
     /// The `#[soft_delete]` column of the link's target: its `IS NULL` term is in `filter`
     /// and `with_deleted` / `only_deleted` know which term to lift.
     pub soft: Option<&'static str>,
@@ -955,10 +960,26 @@ impl HopScope {
         for note in other.annotations {
             crate::ast::add_note(&mut self.annotations, note);
         }
+        for note in other.own_annotations {
+            crate::ast::add_note(&mut self.own_annotations, note);
+        }
         for name in other.references {
             push_new(&mut self.references, name);
         }
     }
+}
+
+/// The links of a relation a `through` names, as part of the chain that runs over them: their
+/// annotations are no longer the relation's own.
+#[doc(hidden)]
+#[must_use]
+pub fn chained_hops(mut hops: Vec<Hop>) -> Vec<Hop> {
+    for hop in &mut hops {
+        hop.scope
+            .own_annotations
+            .clone_from(&hop.scope.default_annotations);
+    }
+    hops
 }
 
 /// The scope of the link a `through` relation runs over, when it takes the owner (`has_many
@@ -1028,6 +1049,7 @@ pub fn scope_last<M: Model, S, L: LoadSet<M>>(
     let (ast, loads) = f(Query::<M>::raw()).into_ast_and_loads();
     let (clauses, columns) = (ast.unscoped.clone(), ast.unscoped_columns.clone());
     let mut scope = hop_scope_of(ast);
+    scope.own_annotations.clone_from(&scope.annotations);
     scope.loads = ScopeLoads::of::<M, L>(loads, inverse);
     // `unscope(:order)` drops the order of the links before this one.
     scope.unorders = clauses.contains(&crate::ast::Clause::Order);
@@ -1079,6 +1101,8 @@ fn declared_scope(scoped: SelectAst, base: SelectAst) -> HopScope {
     scope.lead = Node::from_terms(added.clone());
     scope.unscopable = added;
     scope.unscopable_joins.clone_from(&scope.joins);
+    scope.own_annotations.clone_from(&scope.annotations);
+    scope.default_annotations.clone_from(&scope.annotations);
     scope
 }
 
@@ -1126,6 +1150,8 @@ fn hop_scope_of(ast: SelectAst) -> HopScope {
         unorders: false,
         first: false,
         annotations: ast.annotations,
+        own_annotations: Vec::new(),
+        default_annotations: Vec::new(),
         soft: None,
         unscopable: Vec::new(),
         unscopable_joins: Vec::new(),
@@ -1147,6 +1173,12 @@ pub const fn first_last(hops: &mut [Hop]) {
 
 /// Order, `DISTINCT` and annotations of the scopes along `hops`, target link first.
 pub(crate) fn apply_scope_shape(ast: &mut SelectAst, hops: &[Hop]) {
+    // One joined statement for all the links: Rails writes the relation's own notes alone.
+    if let Some(last) = hops.last() {
+        for note in &last.scope.own_annotations {
+            ast.annotate(note);
+        }
+    }
     let mut ordered = true;
     for (at, hop) in hops.iter().enumerate().rev() {
         if ordered {
@@ -1166,9 +1198,6 @@ pub(crate) fn apply_scope_shape(ast: &mut SelectAst, hops: &[Hop]) {
         }
         for text in &hop.scope.raw_joins {
             push_new(&mut ast.raw_joins, text.clone());
-        }
-        for note in &hop.scope.annotations {
-            ast.annotate(note);
         }
         // `unscope(:order)` in this link's scope drops the order of the links before it.
         ordered &= !hop.scope.unorders;
@@ -1567,9 +1596,9 @@ pub(crate) fn push_forward_joins<R: Relation>(
         // `ON`, then reads the scope's joins, and the conditions on their tables go to the `ON`
         // of the last of them.
         let (on, tail) = if hop.scope.joins.is_empty() && hop.scope.raw_joins.is_empty() {
-            (None, None)
+            (on_named(hop, from_name, name), None)
         } else {
-            scope_join_on(hop, from_name, name)
+            scope_join_on(hop, from_name, name).map_or((None, None), |(on, tail)| (Some(on), tail))
         };
         // Join text the scope adds follows the link; the conditions that are not on the
         // link's own table go to the statement's `WHERE`, where Rails reads them.
@@ -1584,12 +1613,10 @@ pub(crate) fn push_forward_joins<R: Relation>(
             }
             None
         };
-        let on = on
-            .or_else(|| on_named(hop, from_name, name))
-            .unwrap_or_else(|| {
-                ast.pending = Some(ALIASED_SCOPE);
-                hop.on_as(from_name, name)
-            });
+        let on = on.unwrap_or_else(|| {
+            ast.pending = Some(ALIASED_SCOPE);
+            hop.on_as(from_name, name)
+        });
         ast.joins.push(JoinAst {
             left,
             assoc: (hop_at + 1 == hops.len()).then(|| plural_name::<R>()),
@@ -1603,7 +1630,7 @@ pub(crate) fn push_forward_joins<R: Relation>(
             if let Some(why) = scope_mixed_term(hop) {
                 ast.pending = Some(why);
             }
-            match scope_joins_of(hop, &mut taken, hop_at + 1 < hops.len()) {
+            match scope_joins_of(hop, name, &mut taken, hop_at + 1 < hops.len()) {
                 Ok(joins) => ast.joins.extend(joins),
                 Err(why) => ast.pending = Some(why),
             }
@@ -1624,12 +1651,11 @@ pub(crate) fn push_forward_joins<R: Relation>(
 /// The `ON` of `hop` with its source read as `from` and its target as `name`; a scope on a
 /// target under an alias names the alias. `None` when the scope is not one `retable` rewrites.
 fn hop_join_on(hop: &Hop, from: &'static str, name: &'static str) -> Option<Node> {
-    if !hop.scope.joins.is_empty()
-        && let (Some(on), _) = scope_join_on(hop, from, name)
-    {
-        return Some(on);
+    if hop.scope.joins.is_empty() {
+        on_named(hop, from, name)
+    } else {
+        scope_join_on(hop, from, name).map(|(on, _)| on)
     }
-    on_named(hop, from, name)
 }
 
 /// The `ON` of a link read under `name`: its key and its whole scope condition (no scope joins).
@@ -1646,15 +1672,13 @@ fn on_named(hop: &Hop, from: &'static str, name: &'static str) -> Option<Node> {
 
 /// The `ON` of a link whose scope joins, and the conditions of the scope that name other
 /// tables than the link's target: the first is `key AND <own conditions>`, the second goes to the
-/// `ON` of the scope's last join. `(None, None)` when the link is read under an alias.
+/// `ON` of the scope's last join. Both name the target as `name`, and `None` is a condition that
+/// cannot be written so.
 fn scope_join_on(
     hop: &Hop,
     from: &'static str,
     name: &'static str,
-) -> (Option<Node>, Option<Node>) {
-    if name != hop.to_table || from != hop.from_table {
-        return (None, None);
-    }
+) -> Option<(Node, Option<Node>)> {
     let mut on = hop.on_as(from, name);
     let mut others: Option<Node> = None;
     if let Some(filter) = &hop.scope.filter {
@@ -1666,6 +1690,11 @@ fn scope_join_on(
                 term.columns_of().first(),
                 Some(Node::Column { table, .. }) if *table == hop.to_table
             );
+            let term = if name == hop.to_table {
+                term
+            } else {
+                term.retable(hop.to_table, name)?
+            };
             if own {
                 on = on.and(term);
             } else {
@@ -1673,16 +1702,17 @@ fn scope_join_on(
             }
         }
     }
-    (Some(on), others)
+    Some((on, others))
 }
 
-/// The joins `hop`'s scope adds, each read under a name `taken` does not hold. A table the
+/// The joins `hop`'s scope adds to its table, read as `link`, each under a name `taken` does not hold. A table the
 /// statement already reads is joined under Rails' alias (`alias_tracker.rb`): the second read is
 /// `<plural association name>_<link table>` (`posts_comments`), the third `..._2`, the fourth
 /// `..._3`, cut to 63 bytes; a link in the middle of a `through` chain adds `_join` to the base. The scope's conditions keep naming the table, as Rails leaves them,
 /// and the join's own `ON` follows the alias. `Err` when the join cannot be rewritten.
 fn scope_joins_of(
     hop: &Hop,
+    link: &'static str,
     taken: &mut Vec<&'static str>,
     intermediate: bool,
 ) -> std::result::Result<Vec<JoinAst>, &'static str> {
@@ -1699,6 +1729,10 @@ fn scope_joins_of(
             let alias = rails_alias(&base, taken);
             join.on = join.on.retable(name, alias).ok_or(SCOPE_JOIN_TAKEN)?;
             join.alias = Some(alias);
+        }
+        if link != hop.to_table {
+            // The scope's own joins reach from the link's table.
+            join.on = join.on.retable(hop.to_table, link).ok_or(ALIASED_SCOPE)?;
         }
         taken.push(join.alias.unwrap_or(join.table));
         out.push(join);
@@ -1738,11 +1772,7 @@ pub(crate) fn aliased_link(
     if let Some(why) = scope_mixed_term(hop) {
         return Err(why);
     }
-    let mut joins = scope_joins_of(hop, taken, false)?;
-    for join in &mut joins {
-        // The scope's own joins reach from the link's table, which is now read as `to`.
-        join.on = join.on.retable(hop.to_table, to).ok_or(UNREWRITTEN)?;
-    }
+    let mut joins = scope_joins_of(hop, to, taken, false)?;
     if let (Some(tail), Some(last)) = (tail, joins.last_mut()) {
         last.on = std::mem::replace(&mut last.on, Node::Const(true)).and(tail);
     }
@@ -1892,6 +1922,7 @@ pub(crate) fn disabled_joins(hops: &[Hop], owner: Bind) -> crate::ast::DisabledJ
             filter,
             order: hop.scope.order.clone(),
             distinct: hop.scope.distinct,
+            notes: hop.scope.annotations.clone(),
         });
     }
     let memory_order =
@@ -1900,6 +1931,7 @@ pub(crate) fn disabled_joins(hops: &[Hop], owner: Bind) -> crate::ast::DisabledJ
         links,
         owner,
         memory_order,
+        tail: None,
     }
 }
 
@@ -1999,7 +2031,7 @@ pub(crate) fn chain_select_in(
         if let Some(why) = scope_mixed_term(hop) {
             ast.pending = Some(why);
         }
-        match scope_joins_of(hop, &mut taken, at + 1 < hops.len()) {
+        match scope_joins_of(hop, names[at + 1], &mut taken, at + 1 < hops.len()) {
             Ok(joins) => ast.joins.extend(joins),
             Err(why) => ast.pending = Some(why),
         }
@@ -4880,9 +4912,9 @@ fn stage_select(t: TargetMeta, hops: &[Hop], k: usize, keys: Option<&[Bind]>) ->
     if k + 1 == hops.len() && hop.scope.distinct {
         ast.distinct = true;
     }
-    // The relation's own `annotate` comment rides every stage it reads.
-    if let Some(last) = hops.last() {
-        for note in &last.scope.annotations {
+    // The link's own `annotate` comment, then the relation's, which rides every stage it reads.
+    for hop in [Some(hop), hops.last()].into_iter().flatten() {
+        for note in &hop.scope.annotations {
             ast.annotate(note);
         }
     }
@@ -6608,6 +6640,28 @@ pub const fn morph_id_column<S: Keyed, P: MorphTo<S>>(_field: P) -> &'static str
     P::ID_COLUMN
 }
 
+/// Whether a `#[polymorphic]` field is declared `id_text`: no statement can compare its column with
+/// the keys of its targets.
+#[doc(hidden)]
+pub const fn morph_key_is_text<P: Morph>(_field: P) -> bool {
+    P::TEXT_KEY
+}
+
+/// Whether a `#[polymorphic]` field holds a column of its targets (`primary_key = column`).
+#[doc(hidden)]
+pub const fn morph_is_by_column<P: Morph>(_field: P) -> bool {
+    P::BY_COLUMN
+}
+
+/// Whether a `#[polymorphic]` field holds `column` of `S` when it points at one.
+#[doc(hidden)]
+pub const fn morph_links_by<S: Keyed, P: MorphTo<S>>(_field: P, column: &str) -> bool {
+    match P::LINK_COLUMN {
+        Some(held) => same_str(held, column),
+        None => true,
+    }
+}
+
 /// Whether the column a reference names holds the text `id`. A column that is no `String` has its own compile error.
 #[doc(hidden)]
 #[must_use]
@@ -6657,11 +6711,12 @@ pub fn morph_source_hop<T: Keyed, P: MorphTo<T>>(_field: P) -> Hop {
     let table = <P::Model as Model>::TABLE;
     Hop {
         from_table: table,
-        key: None,
+        // The text of a column of the target, whatever the key of the relation is.
+        key: P::LINK_COLUMN.map(|_| decode_key::<String> as KeyFn),
         from_col: P::ID_COLUMN,
         to_table: T::TABLE,
         model: Some(T::NAME),
-        to_col: T::KEY_COLUMN,
+        to_col: P::LINK_COLUMN.unwrap_or(T::KEY_COLUMN),
         extra: Some((table, P::TYPE_COLUMN, P::STORED)),
         scope: default_hop_scope::<T>(),
         rest: &[],
@@ -7710,19 +7765,20 @@ mod scope_join_tests {
         let other = col("kinds", "name").binary(BinOp::Eq, col("items", "kind"));
         let constant = Node::Bind(Bind::I64(1)).binary(BinOp::Eq, Node::Bind(Bind::I64(1)));
         let filter = own.clone().and(other.clone()).and(constant.clone());
-        let (on, tail) = scope_join_on(&hop(filter), "shops", "items");
-        let on = on.expect("an unaliased link");
+        let (on, tail) = scope_join_on(&hop(filter), "shops", "items").unwrap();
         assert_eq!(on, hop(own.clone()).on_as("shops", "items").and(own));
         assert_eq!(tail, Some(other.and(constant)));
     }
 
     #[test]
-    fn a_link_read_under_an_alias_is_not_split() {
-        let filter = col("items", "name").binary(BinOp::Eq, col("items", "kind"));
-        assert_eq!(
-            scope_join_on(&hop(filter), "shops", "items_1"),
-            (None, None)
-        );
+    fn a_link_read_under_an_alias_is_split_under_that_name() {
+        let own = |table| col(table, "name").binary(BinOp::Eq, col(table, "kind"));
+        let other = |table| col("kinds", "name").binary(BinOp::Eq, col(table, "kind"));
+        let filter = own("items").and(other("items"));
+        let (on, tail) = scope_join_on(&hop(filter), "shops_1", "items_1").unwrap();
+        let bare = hop(own("items"));
+        assert_eq!(on, bare.on_as("shops_1", "items_1").and(own("items_1")));
+        assert_eq!(tail, Some(other("items_1")));
     }
 
     /// Rails' `AliasTracker`: the second read of a name is the base, the third `_2`, the fourth `_3`.
@@ -7793,14 +7849,14 @@ mod scope_join_tests {
             "shops",
         );
         let mut taken = vec!["shops", "items"];
-        let last = scope_joins_of(&hop, &mut taken, false).unwrap();
+        let last = scope_joins_of(&hop, "items", &mut taken, false).unwrap();
         assert_eq!(last[0].alias, Some("shops_items"));
         let mut taken = vec!["shops", "items"];
-        let middle = scope_joins_of(&hop, &mut taken, true).unwrap();
+        let middle = scope_joins_of(&hop, "items", &mut taken, true).unwrap();
         assert_eq!(middle[0].alias, Some("shops_items_join"));
         // The second read of that name counts up from `_2`.
         taken.push("shops_items_join_2");
-        let again = scope_joins_of(&hop, &mut taken, true).unwrap();
+        let again = scope_joins_of(&hop, "items", &mut taken, true).unwrap();
         assert_eq!(again[0].alias, Some("shops_items_join_3"));
     }
 

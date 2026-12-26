@@ -540,7 +540,7 @@ and reads with `decrypt_message`; `NullEncryptor` passes data through, `Encrypti
 returns data to decrypt as it is, and `ReadOnlyNull` returns data as it is and refuses to encrypt. A
 `TextEncryptor` is what `encrypts` calls, with `encrypted(stored)`. A `Message` takes headers with
 `add_header` and `add_headers`; `Header` is one header value, and `Properties` reads them back (`iv`,
-`auth_tag`, `encrypted_data_key_id`, `compressed`, any other with `get(name)`) and merges with `add_all`.
+`auth_tag`, `encrypted_data_key`, `encrypted_data_key_id`, `compressed`, any other with `get(name)`) and merges with `add_all`.
 `EncryptionError` is the error and `Res<T>` the result of the module. In `loco_orm::encryption`, an
 `Encryptor` is a built key set, a `Scheme` says which keys a column uses (`Scheme::encryptor` builds
 its `Encryptor`), `OneOrMany` is one key or several, `Previous` is a scheme data may still be stored

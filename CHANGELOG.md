@@ -443,9 +443,20 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - loco-orm: a row of a shared table whose type is blank reads as the base model, and a polymorphic reference with an empty type points at nothing, as in Rails.
 - loco-orm: messages about the migration ledger name the table in use.
 - loco-orm: `truncate_all` and the schema dump leave out a ledger or metadata table the app keeps itself with `SchemaMigration` or `InternalMetadata` on the same `Db`. `truncate_all` emptied it.
+- loco-orm: `delete` of a record with a `#[lock_version]` that somebody else wrote since it was read leaves the row, without an error, as in Rails. It deleted the newer row. On PostgreSQL, `destroy` of such a record with `dependent` relations holds the row while they go, so nobody can write it in between.
+- loco-orm: `joins`, `eager_load`, `exists` and `any` along a relation whose scope joins read that join from the right table when the relation's own table is already in the query. They answered wrong rows on SQLite and failed on PostgreSQL.
+- loco-orm: a query over a `disable_joins` relation reads and writes the rows of its own record only. `eager_load`, a `last` under a limit, and a filtered `delete_all` or `update_all` went over the rows of every record. Such a query inside another one (`in_query`) is `Error::Unsupported`.
+- loco-orm: `order` and `reorder` on a `disable_joins` relation whose middle link is ordered sort the rows of each link, as in Rails; they did nothing. `last` answers the last row, not the first, and batches miss none. A preload of any `disable_joins` relation comes in the order of its links.
+- loco-orm: the `annotate` comments of the scopes along a `through` are on the statements Rails writes them on.
+- loco-orm: a `through` over a `#[polymorphic(.., primary_key = column)]` source compares that column. It compared the primary key and found nothing.
+- loco-orm: a `uniqueness` rule asks the database nothing when the value set is the one the record holds and a unique index covers it.
+- loco-orm: a model may be called `V`, `T`, `E`, `Match`, `Type` or `Crate`. Its module is `r#match`, and `crate_` for `Crate`.
 
 ### Changed
 
+- loco-orm: statements are named as in Rails: `Book Destroy` for `record.delete()`, `Book Insert` for an `insert_all` of one row, `Book Sum`, `Book Average`, `Book Minimum`, `Book Maximum` and `Book Ids`, `Book Exists?` for the query of a `uniqueness` rule and `TRANSACTION` for transaction control. `StatementKind` has a variant for each.
+- loco-orm: `has_many` or `has_one` with `as` over an `id_text` reference, or over a `primary_key = column` reference without the same `primary_key`, does not compile. Its queries failed or found nothing.
+- loco-orm: `Properties::encrypted_data_key()` answers the header (a nested message), which it could not read before.
 - A release build reads and parses the templates of a mail once, like the views, instead of for every mail: restart it after you edit one. A debug build still reads them for every mail. `mail_template` parses an embedded directory once in every build.
 - An in-memory cache with a `max_capacity` of 16,384 or more, which the default is, has 16 locks instead of one. Each guards the entries of a sixteenth of the keys and evicts within its share, so what is evicted from a full cache is the least recently used of that share.
 - A request's log line longer than 8 KB no longer stays in memory for each thread that wrote one.

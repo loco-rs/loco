@@ -79,8 +79,12 @@ pub fn terminals(args: TokenStream, input: TokenStream) -> TokenStream {
 /// changeset setters and the loaded wrapper for a struct.
 #[proc_macro_attribute]
 pub fn model(args: TokenStream, input: TokenStream) -> TokenStream {
-    match model_impl(args.into(), input.into()) {
-        Ok(tokens) => tokens.into(),
+    let (args, input) = (args.into(), input.into());
+    let mut taken = std::collections::HashSet::new();
+    letters::in_use(&args, &mut taken);
+    letters::in_use(&input, &mut taken);
+    match model_impl(args, input) {
+        Ok(tokens) => letters::apart(tokens, &taken).into(),
         Err(error) => error.to_compile_error().into(),
     }
 }
@@ -220,6 +224,7 @@ pub fn scope(_args: TokenStream, item: TokenStream) -> TokenStream {
     scopes::lone(&item.into()).into()
 }
 
+mod letters;
 mod scopes;
 
 /// `#[cte]` options: `name = ".."` (the common table's name) and `crate = path`.
@@ -284,7 +289,7 @@ fn module_of(model: &Type) -> Option<Tokens> {
     };
     let mut path = path.path.clone();
     let last = path.segments.last_mut()?;
-    last.ident = format_ident!("{}", snake_case(&last.ident.unraw().to_string()));
+    last.ident = module_ident(&last.ident);
     last.arguments = syn::PathArguments::None;
     // The model's own module has the relations as items, so a bare `profile` there would
     // be the relation `post::profile`: reach the target module from the parent scope.
@@ -297,6 +302,20 @@ fn module_of(model: &Type) -> Option<Tokens> {
     } else {
         quote!(super::#path)
     })
+}
+
+/// The module of the model `name`: `Post` has `post`, `Match` has `r#match`. The four path words
+/// have no raw form: `Crate` has `crate_`.
+fn module_ident(name: &syn::Ident) -> syn::Ident {
+    let snake = snake_case(&name.unraw().to_string());
+    if matches!(snake.as_str(), "crate" | "self" | "super") {
+        return format_ident!("{snake}_");
+    }
+    // `gen` is a word of the 2024 edition; a raw name means the same in every one.
+    if snake == "gen" || syn::parse_str::<syn::Ident>(&snake).is_err() {
+        return syn::Ident::new_raw(&snake, proc_macro2::Span::call_site());
+    }
+    format_ident!("{snake}")
 }
 
 fn snake_case(name: &str) -> String {

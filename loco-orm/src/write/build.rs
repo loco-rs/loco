@@ -24,7 +24,7 @@ use crate::write::{NewRow, PartialRow, SKIP_VALIDATION};
 /// row must be given and was not is `Error::Validation` (`Blank`) when it is written.
 ///
 /// A nullable column set to `None` inserts NULL; one left unset is the database default.
-#[must_use = "a new record does nothing until `.create(db)` is awaited"]
+#[must_use = "a new record does nothing until `.create().on(&db)` is awaited"]
 pub struct Build<M> {
     values: Vec<(&'static str, Bind)>,
     /// `values` with the digest of an assigned password, once something has read it.

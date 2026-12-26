@@ -411,6 +411,10 @@ impl<M: Keyed, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L,
         let mut relation = original.clone();
         relation.offset = None;
         relation.limit = Some(batch_limit);
+        // A walk goes by its own order, not by the ids of a `disable_joins` link.
+        if let Some(disabled) = relation.disabled.as_mut() {
+            disabled.memory_order = false;
+        }
         // Every key column in turn: SQLite has no row value in `ORDER BY`.
         relation.order = C::columns()
             .iter()

@@ -832,11 +832,10 @@ came from another scope. Two files with one version or one name are `Error::Conf
 ## 153. Statement names, cache events and the SQL log
 
 A statement a model sends carries a name, as Rails' `payload[:name]` does: `StatementEvent::name()` is
-`Book Load`, `Book Eager Load`, `Book Exists?`, `Book Count` (also a grouped `count`), `Book Pluck`, `Book Create`,
-`Book Update`, `Book Destroy`, `Book Update All`, `Book Delete All`, `Book Bulk Insert`, `Book Upsert` or `Book Bulk Upsert`;
-catalog reads are `SCHEMA` and `EXPLAIN` runs are `EXPLAIN`; raw SQL has no name. Four names differ from Rails: the query of a
-`uniqueness` rule (`Book Exists?`) and `BEGIN`, `COMMIT` and `ROLLBACK` (`TRANSACTION`) have none, `record.delete()` is
-`Book Delete All` (`Book Destroy`), and an `insert_all` of one row is `Book Bulk Insert` (`Book Insert`). `kind()` is the same fact as a `StatementKind`. A read the query cache answers
+`Book Load`, `Book Eager Load`, `Book Exists?`, `Book Count` (also a grouped `count`), `Book Sum`, `Book Average`, `Book Minimum`,
+`Book Maximum`, `Book Pluck`, `Book Ids`, `Book Create`, `Book Update`, `Book Destroy`, `Book Update All`, `Book Delete All`,
+`Book Insert`, `Book Bulk Insert`, `Book Upsert` or `Book Bulk Upsert`; catalog reads are `SCHEMA`, `EXPLAIN` runs are `EXPLAIN` and
+`BEGIN`, `COMMIT`, `ROLLBACK` and savepoints are `TRANSACTION`; raw SQL has no name. `kind()` is the same fact as a `StatementKind`. A read the query cache answers
 (`Cached::new(&db)`) is reported too, with `cached()` true, zero `elapsed()` and the cached row count.
 
 `Db::log_statements()` writes Rails' log line for each statement to the `tracing` target `loco_orm::sql` at `DEBUG`:

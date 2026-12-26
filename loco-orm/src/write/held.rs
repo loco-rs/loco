@@ -28,7 +28,7 @@ impl Doomed {
     /// Rails `delete`, on the executor in scope: no callbacks, no cascade.
     pub(crate) async fn delete(self) -> Result<()> {
         let db = Current::get()?;
-        delete_held(&*self.0, Erased::new(&db)).await
+        delete_held(&*self.0, Erased::new(&db)).await.map(|_| ())
     }
 }
 

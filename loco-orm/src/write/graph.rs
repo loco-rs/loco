@@ -764,7 +764,7 @@ enum Root<M: Keyed + Writable> {
 /// [`Graph::create`] (a new record) or [`Graph::update`] / [`Graph::of`] (a stored one),
 /// attach with `has_many` / `has_one` / `belongs_to`, then `save`.
 #[derive(Clone)]
-#[must_use = "a graph does nothing until `.save(db)` is awaited"]
+#[must_use = "a graph does nothing until `.save().on(&db)` is awaited"]
 pub struct Graph<M: Keyed + Writable, K = ()> {
     root: Root<M>,
     kids: K,

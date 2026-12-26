@@ -198,10 +198,10 @@ impl Properties {
     pub fn auth_tag(&self) -> Option<&[u8]> {
         self.bytes(AUTH_TAG)
     }
-    /// The encrypted data key.
+    /// The encrypted data key of an envelope: a nested [`Message`] ([`Header::Message`]).
     #[must_use]
-    pub fn encrypted_data_key(&self) -> Option<&[u8]> {
-        self.bytes(ENCRYPTED_DATA_KEY)
+    pub fn encrypted_data_key(&self) -> Option<&Header> {
+        self.get(ENCRYPTED_DATA_KEY)
     }
     /// The encrypted data key id.
     #[must_use]

@@ -153,6 +153,14 @@ fn statement_body<D: SqlDialect, S: Sink>(ast: &SelectAst, cleared: bool, out: &
             dialect: D::DIALECT,
         });
     }
+    // Its links are statements of their own: a reader sends them first. Written without them it
+    // would read the rows of every owner.
+    if ast.disabled.is_some() {
+        return Err(Error::Unsupported {
+            feature: "a `disable_joins` relation inside another statement (read its `ids` first)",
+            dialect: D::DIALECT,
+        });
+    }
     if !cleared && !ast.set_ops.is_empty() {
         return compound::<D, S>(ast, out);
     }

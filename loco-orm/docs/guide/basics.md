@@ -577,8 +577,8 @@ pub struct LegacyNote {
 A `#[lock_version]` integer column (`Customer::lock_version` above) makes `update`,
 `destroy` and `touch` conditional on the version the record was read with; `update` and `touch`
 move it up by one. A record somebody else wrote in the meantime is not overwritten: the call
-fails with `Error::Stale`. `delete` does not look at the version: it removes the row (Rails' `delete` leaves a
-row that has moved on in place, without an error).
+fails with `Error::Stale`. `delete` names the version in its `DELETE` too, and says nothing when
+no row matched: a row that has moved on stays, without an error, as in Rails.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -741,8 +741,8 @@ let removed: u64 = Review::filter(Review::state.eq(ReviewState::Hidden)).delete_
 ```
 
 The two differ as in Rails. `destroy` runs the callbacks, the `dependent` relations, the counter caches,
-the touches and the lock check. `delete` is one `DELETE` by key and none of these, and a row already gone is
-`Ok(())`. `delete_all` on a query is one statement without callbacks; `destroy_all` destroys the rows one by one.
+the touches and the lock check. `delete` is one `DELETE` by key (and by the lock version, when the model has one) and none of these, and
+a row already gone, or written by somebody else since, is `Ok(())`. `delete_all` on a query is one statement without callbacks; `destroy_all` destroys the rows one by one.
 
 `update_all` takes no closure: it ends a `change()` chain, `Book::filter(..).change().set(Book::x, ..).update_all().on(db)`.
 A foreign key column is an `Id<Target>`, so `Copy::book_id.eq(..)` takes an `Id<Book>` (`Id::new(7)`),

@@ -1087,13 +1087,12 @@ fn each_once<M: Keyed>(mut rows: Vec<M>) -> Vec<M> {
     rows
 }
 
-async fn delete_row<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<u64> {
-    let ast = DeleteAst {
-        table: M::TABLE,
-        filter: Some(key_filter::<M>(&record.key())),
-    };
-    db.__execute(crate::render::delete(&ast, db.dialect())?)
-        .await
+/// One `DELETE` by key alone: a collection takes a row out with `delete_all` (Rails
+/// `delete_records`), whatever version of it the caller holds.
+async fn delete_by_key<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<u64> {
+    let mut query = SelectAst::new(M::TABLE, Vec::new());
+    query.filter = Some(key_filter::<M>(&record.key()));
+    crate::write::delete_matching::<M, E>(query, db).await
 }
 
 /// Take `children` out of the association the way `dependent` says: `Delete` destroys each
@@ -1168,8 +1167,13 @@ where
                 }
             }
             Some(Dependent::DeleteAll) => {
-                delete_row::<R::Target, E>(child, db).await?;
-                if <R::Target as Model>::COUNTS {
+                // Rails: `target.delete` for a `has_one`, `delete_all` for a collection.
+                let gone = if by_association {
+                    crate::write::delete_row::<R::Target, E>(child, db).await?
+                } else {
+                    delete_by_key::<R::Target, E>(child, db).await?
+                };
+                if <R::Target as Model>::COUNTS && gone > 0 {
                     child.__count_parents(None, -1, false, db).await?;
                 }
             }
@@ -3039,9 +3043,9 @@ async fn remove_keyed_rows<J: Keyed + Writable, E: Executor>(
                 }
             }
             _ => {
-                delete_row::<J, E>(row, db).await?;
+                let gone = delete_by_key::<J, E>(row, db).await?;
                 // Rails' `delete_all` of join rows moves the counter the join keeps on the owner.
-                if J::COUNTS {
+                if J::COUNTS && gone > 0 {
                     row.__count_parents(None, -1, false, db).await?;
                 }
             }

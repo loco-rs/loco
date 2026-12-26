@@ -435,6 +435,27 @@ impl Node {
         }
     }
 
+    /// What a statement that reads this aggregate is called (Rails `Book Sum`).
+    #[must_use]
+    pub fn calculation(&self) -> Option<StatementKind> {
+        match self {
+            Self::CountStar => Some(StatementKind::Count),
+            Self::Func(func, _) => match func {
+                Func::Count | Func::CountDistinct => Some(StatementKind::Count),
+                Func::Sum | Func::SumDistinct => Some(StatementKind::Sum),
+                Func::Avg | Func::AvgDistinct => Some(StatementKind::Average),
+                Func::Min | Func::MinDistinct => Some(StatementKind::Minimum),
+                Func::Max | Func::MaxDistinct => Some(StatementKind::Maximum),
+                _ => None,
+            },
+            Self::Cast(inner, _) | Self::Aliased(inner, _) | Self::Keyed(inner, _) => {
+                inner.calculation()
+            }
+            Self::Filter { aggregate, .. } => aggregate.calculation(),
+            _ => None,
+        }
+    }
+
     /// Whether the value of an expression may be computed over all rows.
     fn may_aggregate(&self) -> bool {
         let any = |nodes: &[Self]| nodes.iter().any(Self::may_aggregate);
@@ -1176,6 +1197,8 @@ pub struct DisabledLink {
     /// The scope's order: applied to the statement that reads this link.
     pub order: Vec<OrderAst>,
     pub distinct: bool,
+    /// The scope's `annotate` notes: written by a preload (Rails' read of one owner has none).
+    pub notes: Vec<&'static str>,
 }
 
 /// The links of a `disable_joins` relation and the owner's key (see [`SelectAst::disabled`]).
@@ -1184,10 +1207,13 @@ pub struct DisabledJoins {
     pub links: Vec<DisabledLink>,
     /// The owner's value of the first link's column.
     pub owner: Bind,
-    /// The link before the last is ordered and the last is not: the last statement has no order,
-    /// limit or offset and the rows are put in the order of the ids in memory (Rails'
-    /// `DisableJoinsAssociationRelation`).
+    /// The link before the last is ordered and the last is not: the last statement has no limit
+    /// or offset, and the rows it reads are put in the order of the ids in memory, those of one id
+    /// in the order the statement gave them (Rails' `DisableJoinsAssociationRelation`).
     pub memory_order: bool,
+    /// `last` of such rows: from the end of the ordered rows, how many to read and how many to
+    /// pass over. They come back last one first.
+    pub tail: Option<(u64, u64)>,
 }
 
 /// A clause of a query that `Query::unscope` can remove.
@@ -1892,7 +1918,7 @@ pub struct Statement {
 }
 
 /// The verb of a statement's name (Rails `payload[:name]` after the model: `Load`, `Exists?`,
-/// `Count`, `Pluck`, `Create`, `Update`, `Destroy`, `Update All`, `Delete All`, `Eager Load`, `Insert`, `Bulk Insert`, `Upsert`, `Bulk Upsert`).
+/// `Count`, `Sum`, `Average`, `Minimum`, `Maximum`, `Pluck`, `Ids`, `Create`, `Update`, `Destroy`, `Update All`, `Delete All`, `Eager Load`, `Insert`, `Bulk Insert`, `Upsert`, `Bulk Upsert`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum StatementKind {
     /// A read of records.
@@ -1901,10 +1927,20 @@ pub enum StatementKind {
     EagerLoad,
     /// `exists?`.
     Exists,
-    /// `count` and the other aggregates.
+    /// `count`.
     Count,
-    /// `pluck` and `ids`.
+    /// `sum`.
+    Sum,
+    /// `average`.
+    Average,
+    /// `minimum`.
+    Minimum,
+    /// `maximum`.
+    Maximum,
+    /// `pluck`.
     Pluck,
+    /// `ids`.
+    Ids,
     /// An insert.
     Create,
     /// `insert` of one row (Rails `Book Insert`).

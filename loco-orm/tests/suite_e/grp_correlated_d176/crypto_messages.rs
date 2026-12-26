@@ -85,7 +85,7 @@ fn properties_have_accessors_for_the_default_properties() {
     p.add(COMPRESSED, true).unwrap();
     assert_eq!(p.iv(), Some(&[1u8, 2][..]));
     assert_eq!(p.auth_tag(), Some(&[3u8][..]));
-    assert_eq!(p.encrypted_data_key(), Some(&[4u8][..]));
+    assert_eq!(p.encrypted_data_key(), Some(&Header::Bytes(vec![4])));
     assert_eq!(p.encrypted_data_key_id(), Some("key-id"));
     assert!(p.compressed());
 }

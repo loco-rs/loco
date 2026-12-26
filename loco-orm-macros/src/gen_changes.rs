@@ -218,7 +218,7 @@ impl Generator<'_> {
             }
         };
         // Spanned at the name for the reason `structure` gives.
-        let item = quote_spanned!(changes.span()=> struct #changes<T>(#p::Changes<#model, T>););
+        let item = quote_spanned!(changes.span()=> struct #changes<__T>(#p::Changes<#model, __T>););
         quote! {
             /// The changeset of this model: one setter per column.
             #[allow(dead_code)]

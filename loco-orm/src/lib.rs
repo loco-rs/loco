@@ -410,22 +410,22 @@ pub mod __private {
     pub use crate::integration::{CacheFormat, CacheStamp, ParamText};
     pub use crate::load::Frozen;
     pub use crate::load::{
-        association_primary_key_of, chain_of, check_inverse, check_single, check_through,
-        check_through_morph, column_name, counter_column, database_of, decode_key,
+        association_primary_key_of, chain_of, chained_hops, check_inverse, check_single,
+        check_through, check_through_morph, column_name, counter_column, database_of, decode_key,
         default_hop_scope, first_last, foreign_key_column, habtm_join_table, hops_of, is_text,
         keyed_hops, link_scope_ast, link_scope_merge, load_by_column, load_by_keys,
-        load_by_keys_scoped, morph_hop, morph_id_column, morph_source_hop, morph_take,
-        morph_type_column, owner_only_last, same_str, scope_last, scope_link, through_owner_scope,
-        uses_inside, uses_of_type, Adopt, AdoptHead, AutoInverse, Cardinality, CollectionMark,
-        CountName, Counted, CountedAs, Declared, DeclaredStrict, Habtm, Here, Holds, HoldsCount,
-        Hop, HopScope, Include, InfoInverseOf, Inverse, InverseOf, KeptMark, KeyComponent,
-        KeyField, KeyProbe, LazyLoads, LinkScope, Load, LoadSet, LoadedRow, LooseMark, Many,
-        MarkHead, MarkSet, MarkUnders, ModeAll, ModeNPlusOne, ModeNPlusOneDeclared, MorphLoaded,
-        MorphProbe, MorphProbeSub, MorphSeed, MorphTarget, MorphVariant, MorphView, MorphWith,
-        NPlusOneMark, NestedUses, NoInverse, One, OptionalOne, OwnerScope, PolymorphicInverse,
-        PolymorphicSeeded, Preload, Reached, Reflected, RelColumn, Relation, RelationInfo, SameSet,
-        Seeded, SeededMorph, SingleCard, Strict, StrictMark, StrictMode, There, ThroughScope,
-        Under, UnderSet, ViaNone, With, WithCount,
+        load_by_keys_scoped, morph_hop, morph_id_column, morph_is_by_column, morph_key_is_text,
+        morph_links_by, morph_source_hop, morph_take, morph_type_column, owner_only_last, same_str,
+        scope_last, scope_link, through_owner_scope, uses_inside, uses_of_type, Adopt, AdoptHead,
+        AutoInverse, Cardinality, CollectionMark, CountName, Counted, CountedAs, Declared,
+        DeclaredStrict, Habtm, Here, Holds, HoldsCount, Hop, HopScope, Include, InfoInverseOf,
+        Inverse, InverseOf, KeptMark, KeyComponent, KeyField, KeyProbe, LazyLoads, LinkScope, Load,
+        LoadSet, LoadedRow, LooseMark, Many, MarkHead, MarkSet, MarkUnders, ModeAll, ModeNPlusOne,
+        ModeNPlusOneDeclared, MorphLoaded, MorphProbe, MorphProbeSub, MorphSeed, MorphTarget,
+        MorphVariant, MorphView, MorphWith, NPlusOneMark, NestedUses, NoInverse, One, OptionalOne,
+        OwnerScope, PolymorphicInverse, PolymorphicSeeded, Preload, Reached, Reflected, RelColumn,
+        Relation, RelationInfo, SameSet, Seeded, SeededMorph, SingleCard, Strict, StrictMark,
+        StrictMode, There, ThroughScope, Under, UnderSet, ViaNone, With, WithCount,
     };
     pub use crate::load::{EagerScope, EagerStep, JoinedNested};
     pub use crate::model::bind_of;

@@ -1840,8 +1840,8 @@ the scope's conditions in the `WHERE`, while `joins`, `eager_load` and an `exist
 `where.associated`, a join too) write the conditions on the
 joined tables into the `ON` of the scope's last join: over a `LEFT JOIN` they narrow the joined
 `kinds`, not the items. A table the scope joins and the statement already reads is joined again under Rails' alias.
-When it is the relation's own target that the statement already reads, use `join_alias`: `joins` and `eager_load`
-give such a relation an alias that its scope's join does not follow.
+When it is the relation's own target that the statement already reads, the relation is read under Rails' alias, and its
+scope's join starts from that alias.
 A write path (`dependent`) over such a relation is `Unsupported`.
 
 ```rust
@@ -2053,8 +2053,8 @@ statement, and the relation's own scope the last one, as it does for a joined re
 - **Order.** When the link before the last is ordered and the relation's scope has no order, the last
   statement carries no `ORDER BY`, `LIMIT` or `OFFSET`: the rows are put in the order of the ids and
   `limit(n)` / `first()` are taken in memory (Rails' `DisableJoinsAssociationRelation`). An `order(..)` or
-  `reorder(..)` you add to such a read has no effect (Rails sends it, and orders the rows of one id by it): give the
-  relation's scope an order instead. A relation scope that orders keeps SQL order, and `reorder` replaces it.
+  `reorder(..)` you add orders the rows of one id, as in Rails. A relation scope that orders keeps SQL order, and `reorder`
+  replaces it. Such a relation cannot be nested in another statement (`in_query`): that is `Error::Unsupported`, read its `ids()` first.
 - **Through a `disable_joins` relation.** A relation declared through another `disable_joins`
   relation reads one statement per link of the whole chain (`no_joins_ratings` is three).
 - **`includes(..)`.** `Author::query().includes(Author::no_joins_comments)` reads the owners, then one statement
@@ -2580,8 +2580,8 @@ foreign key only.
 column). Reads parse the text back into the key (a value that does not parse is `Error::Decode`); filters
 (`eq`, `any_of`) and preloads use the same text form.
 
-Not supported: `has_many(.., as = ..)` or `has_one(.., as = ..)` over an `id_text` morph. It compiles, but its reads
-compare the text column with the key as a number, which PostgreSQL refuses.
+A `has_many(.., as = ..)` or `has_one(.., as = ..)` over an `id_text` morph does not compile: it would compare the text column
+with the key as a number, which PostgreSQL refuses.
 
 ### `primary_key = column` per target
 
@@ -2611,8 +2611,8 @@ primary_key: :name, polymorphic: true`.
 Rules: give it for every target or for none; it does not combine with `id_text` (the column text is already the
 reference); the column must be a `String` field of the target (anything else is a compile error). The column
 must be unique in the target table: on a duplicate a preload takes the first row. The other side names the same
-column, as in Rails: `#[has_many(essays: Essay, as = writer, primary_key = name)]` on `Author` (without it the
-relation compares the primary key and finds nothing). There is no `From` conversion of a target's key into the key
+column, as in Rails: `#[has_many(essays: Essay, as = writer, primary_key = name)]` on `Author` (without it, or
+with another column, it does not compile). There is no `From` conversion of a target's key into the key
 enum.
 
 ## 157. Preloading over rows that already carry the relation (`Row`)
@@ -3026,8 +3026,8 @@ assert!(sent.queries[2].ends_with(r#""qc_treasures"."pirate_id" = ?"#));
 ```
 
 One owner binds `= ?`, several bind `IN (..)`. A polymorphic link tests its type column on the table it reads, and
-the `annotate` comment of the `through` relation's own scope rides every statement of the chain. One in the scope of
-the relation `through` names is not written by a preload, where Rails writes it; `related` writes both. The through
+in a preload, the `annotate` comment of the `through` relation's own scope rides every statement of the chain, and one in the scope
+of the relation `through` names is on that link's statement. `related` writes the relation's own alone, a join none (as Rails). The through
 hop's middle table is read as `t.*` and its keys are found by column name.
 
 ### A client deadline for a silent server (`ConnectOptions::client_timeout`)

@@ -108,7 +108,7 @@ An update through `change()` on a loaded record validates the whole merged recor
 on every `save`: the stored values and the ones the changeset sets, every rule of the update context
 (`on = update` included) over columns the changeset leaves alone too, so a stored row that breaks a
 rule cannot be saved until it is fixed. The one query rule, `uniqueness`, leaves its query out when the
-changeset sets neither the value nor a scope column, none of them is `NULL` and a unique index already covers them; with
+changeset changes neither the value nor a scope column, none of them is `NULL` and a unique index already covers them; with
 `conditions`, `case_sensitive` or `case_insensitive` it always asks (Rails `validation_needed?`). A bulk
 write with no record in hand (`update_all`) validates nothing.
 

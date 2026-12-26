@@ -876,6 +876,7 @@ impl ValidationErrors {
     pub fn add_base(&mut self, name: impl Into<String>, message: impl Into<String>) {
         self.errors
             .push((name.into().into(), ErrorKind::Custom, message.into().into()));
+        self.mark_last_explicit();
     }
 
     /// The messages recorded for a column: `errors.on(Review::rating)`. The result reads as a
