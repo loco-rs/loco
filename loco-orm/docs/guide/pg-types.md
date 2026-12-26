@@ -1148,7 +1148,7 @@ empty ranges, with microseconds and BC years. PostgreSQL canonicalises discrete 
 
 ## 428. Range text and time zones
 
-`PgRange<T>` parses and prints PostgreSQL range text: `"[1,10)".parse::<PgRange<i32>>()`. An empty string is `PgRange::Empty`; malformed text and an excluded lower bound are a typed `ParseError`; quoted bounds follow PostgreSQL. `PgRange<DateTime<FixedOffset>>` is a `tstzrange` and reads back at offset zero (the instant is kept). A typed range default dumps as `default_sql("'[1,10)'")` and round-trips.
+`PgRange<T>` parses and prints PostgreSQL range text: `"[1,10)".parse::<PgRange<i32>>()`. `empty` is the empty range. An empty string, malformed text and an excluded lower bound are a typed `ParseError`; `parse_blank_as_none` reads an empty string as `None` for a nullable column, as Rails does; quoted bounds follow PostgreSQL. `PgRange<DateTime<FixedOffset>>` is a `tstzrange` and reads back at offset zero (the instant is kept). A typed range default dumps as `default_sql("'[1,10)'")` and round-trips.
 
 ## 433. Timestamp, datetime and decimal arrays
 

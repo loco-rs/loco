@@ -1286,6 +1286,9 @@ pub trait Compare: IntoExpr {
     /// Rails `where(col: range)`: any Rust range, as Arel's `between` writes it (`RangeHandler`):
     /// `a..=b` is `BETWEEN`, `a..b` is `>= a AND < b`, `a..` is `>= a`, `..=b` is `<= b`, `..b`
     /// is `< b`, and `..` has no bounds (always true). NULL rows match none of them.
+    ///
+    /// An infinite end (`f64::INFINITY`, `Infinitable::Infinity`) is no bound, as in Rails, so
+    /// `0.0..f64::INFINITY` is `>= 0.0`. A range that starts at `+inf` or ends at `-inf` is empty.
     fn in_range<R, V>(self, range: R) -> Cond<Self::Scope>
     where
         R: std::ops::RangeBounds<V>,
@@ -1298,14 +1301,7 @@ pub trait Compare: IntoExpr {
             // Arel: a range that starts at +Infinity or ends at -Infinity is `attribute.in([])`, `1=0`.
             return Cond::from_node(Node::within(expr, Vec::new(), false));
         }
-        let node = match (start, end) {
-            // Rails `RangeHandler`: a range whose both ends are infinite is every row (`1=1`).
-            (Bound::Included(lo), Bound::Included(hi))
-                if infinite_bind(&lo) && infinite_bind(&hi) =>
-            {
-                // `attribute.not_in([])`, which Arel writes `1=1`.
-                Node::within(expr, Vec::new(), true)
-            }
+        let node = match (unless_infinite(start), unless_infinite(end)) {
             // Rails: a range whose ends are equal is an equality.
             (Bound::Included(lo), Bound::Included(hi)) if lo == hi => {
                 expr.binary(BinOp::Eq, Node::Bind(lo))
@@ -1344,8 +1340,8 @@ pub trait Compare: IntoExpr {
         Cond::from_node(
             compare_bounds(
                 expr,
-                start,
-                end,
+                unless_infinite(start),
+                unless_infinite(end),
                 [BinOp::Lt, BinOp::Le, BinOp::Gt, BinOp::Ge],
                 Node::or,
             )
@@ -3538,10 +3534,20 @@ pub(crate) fn where_attribute<M: Model>(
 
 /// The sign of a float infinity bound: `Some(1)` for `+inf`, `Some(-1)` for `-inf`.
 fn infinity_sign(bind: &crate::types::Bind) -> Option<i8> {
+    use crate::pg_value::PgKind;
     use crate::types::Bind;
+    let of = |v: f64| v.is_infinite().then(|| if v > 0.0 { 1 } else { -1 });
     match bind {
-        Bind::F64(v) if v.is_infinite() => Some(if *v > 0.0 { 1 } else { -1 }),
-        Bind::F32(v) if v.is_infinite() => Some(if *v > 0.0 { 1 } else { -1 }),
+        Bind::F64(v) => of(*v),
+        Bind::F32(v) => of(f64::from(*v)),
+        Bind::Pg(
+            PgKind::Date | PgKind::Timestamp | PgKind::Timestamptz | PgKind::Numeric,
+            held,
+        ) => match held.message() {
+            "infinity" | "Infinity" => Some(1),
+            "-infinity" | "-Infinity" => Some(-1),
+            _ => None,
+        },
         _ => None,
     }
 }
@@ -3570,6 +3576,20 @@ fn bound_binds<E, T, V: Clone + Value<E, T>>(
     (range.start_bound().map(bind), range.end_bound().map(bind))
 }
 
+/// `bound`, or no bound when it is infinite: Arel's `open_ended?`. An excluded infinity is dropped
+/// too, so `0.0..f64::INFINITY` is `>= 0.0`.
+fn unless_infinite(
+    bound: std::ops::Bound<crate::types::Bind>,
+) -> std::ops::Bound<crate::types::Bind> {
+    use std::ops::Bound;
+    match &bound {
+        Bound::Included(bind) | Bound::Excluded(bind) if infinity_sign(bind).is_some() => {
+            Bound::Unbounded
+        }
+        _ => bound,
+    }
+}
+
 /// `expr` compared with the bounds there are, two comparisons put together by `join`; `Err(expr)`
 /// when there is no bound. `ops` are the operators of an included and of an excluded start, then
 /// of an included and of an excluded end.
@@ -3592,16 +3612,5 @@ fn compare_bounds(
         }
         (Some((op, bind)), None) | (None, Some((op, bind))) => Ok(expr.binary(op, bind)),
         (None, None) => Err(expr),
-    }
-}
-
-/// Whether a bound is Ruby's `infinite?`: a float infinity, or `infinity` / `-infinity` in a date column.
-fn infinite_bind(bind: &crate::types::Bind) -> bool {
-    use crate::types::Bind;
-    match bind {
-        Bind::F64(v) => v.is_infinite(),
-        Bind::F32(v) => v.is_infinite(),
-        Bind::Pg(_, held) => matches!(held.message(), "infinity" | "-infinity"),
-        _ => false,
     }
 }

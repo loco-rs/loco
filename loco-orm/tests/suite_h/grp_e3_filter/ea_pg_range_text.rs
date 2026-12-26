@@ -14,7 +14,7 @@ use std::ops::Bound::{self, Excluded, Included, Unbounded};
 
 use chrono::{DateTime, FixedOffset, NaiveDate, NaiveDateTime, TimeZone, Utc};
 use loco_orm::migrate::{Change, DumpOptions, Migrations, Migrator, Schema};
-use loco_orm::pg::{Infinitable, ParseError, PgKind, PgRange, RangeBound};
+use loco_orm::pg::{parse_blank_as_none, Infinitable, ParseError, PgKind, PgRange, RangeBound};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use rust_decimal::Decimal;
@@ -58,14 +58,20 @@ const fn half<T>(a: T, b: T) -> PgRange<T> {
 // ----- string coercion -------------------------------------------------------------------------
 
 #[test]
-fn empty_string_is_the_empty_range() {
-    // test_empty_string_range_values: "" for int4, int8 and numeric ranges is the empty range.
-    assert_eq!("".parse::<PgRange<i32>>(), Ok(PgRange::Empty));
-    assert_eq!("".parse::<PgRange<i64>>(), Ok(PgRange::Empty));
-    assert_eq!("  ".parse::<PgRange<Decimal>>(), Ok(PgRange::Empty));
+fn an_empty_string_is_no_range() {
+    // test_empty_string_range_values: "" for int4, int8 and numeric ranges is nil.
+    assert!("".parse::<PgRange<i32>>().is_err());
+    assert!("".parse::<PgRange<i64>>().is_err());
+    assert!("  ".parse::<PgRange<Decimal>>().is_err());
+    assert_eq!(parse_blank_as_none::<PgRange<i32>>(""), Ok(None));
+    assert_eq!(parse_blank_as_none::<PgRange<Decimal>>("  "), Ok(None));
+    assert_eq!(
+        parse_blank_as_none("empty"),
+        Ok(Some(PgRange::<i32>::Empty))
+    );
     assert_eq!("empty".parse::<PgRange<i32>>(), Ok(PgRange::Empty));
     assert_eq!("EMPTY".parse::<PgRange<Date>>(), Ok(PgRange::Empty));
-    assert_eq!(PgRange::<i32>::try_from(""), Ok(PgRange::Empty));
+    assert!(PgRange::<i32>::try_from("").is_err());
 }
 
 #[test]

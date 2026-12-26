@@ -7,7 +7,7 @@
 use std::ops::Bound::{Excluded, Included, Unbounded};
 
 use loco_orm::migrate::{Change, ColType, Direction, Migrations, Migrator, Schema};
-use loco_orm::pg::{CustomRange, CustomRangeType, PgRange};
+use loco_orm::pg::{parse_blank_as_none, CustomRange, CustomRangeType, PgRange};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::Dialect;
@@ -50,7 +50,8 @@ fn custom_range_text_parses_like_postgres() {
     // FromStr over a user-defined subtype.
     let r: Floats = "[0.5,0.7)".parse().unwrap();
     assert_eq!(r, PgRange::new(Included(f(0.5)), Excluded(f(0.7))));
-    assert_eq!("".parse::<Floats>(), Ok(PgRange::Empty));
+    assert!("".parse::<Floats>().is_err());
+    assert_eq!(parse_blank_as_none::<Floats>(""), Ok(None));
     assert!("[x,1)".parse::<Floats>().is_err());
     assert!("(0.5,1)".parse::<Floats>().is_err());
     let open: Floats = "[0.5,)".parse().unwrap();

@@ -2630,15 +2630,16 @@ fn split_bounds(body: &str) -> Option<(Option<String>, Option<String>)> {
 impl<T: RangeBound> std::str::FromStr for PgRange<T> {
     type Err = ParseError;
 
-    /// Reads PostgreSQL range text: `[1,10)`, `(,5]`, `empty`; an empty string is the empty range
-    /// (Rails `""` casts to no range). Quoted bounds follow PostgreSQL (`["a,b","c")`).
+    /// Reads PostgreSQL range text: `[1,10)`, `(,5]`, `empty`. Quoted bounds follow PostgreSQL
+    /// (`["a,b","c")`).
     ///
     /// # Errors
-    /// The text is not a range of `T`, or its lower bound is excluded (Rails refuses `(1, 10]`
+    /// The text is not a range of `T` (a blank string is none, as on the server; for a nullable
+    /// column [`parse_blank_as_none`] reads it as `None`, as Rails does), or its lower bound is excluded (Rails refuses `(1, 10]`
     /// for the same reason: a range starts at a value it contains).
     fn from_str(s: &str) -> std::result::Result<Self, ParseError> {
         let text = s.trim();
-        if text.is_empty() || text.eq_ignore_ascii_case("empty") {
+        if text.eq_ignore_ascii_case("empty") {
             return Ok(Self::Empty);
         }
         let bad = || refused("range", s);
