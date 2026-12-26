@@ -320,7 +320,10 @@ impl<M: Keyed, S> Query<M, S, ()> {
     /// matches; the record returned holds the new digest. `updated_at` stays, and no callback runs.
     ///
     /// # Errors
-    /// The read failed; `PasswordQueueFull` when too many passwords wait to be hashed already.
+    /// `Error::Configuration`, before any read, for conditions that name no record (Rails
+    /// `ArgumentError`): an `Option` that is `None`, `Cond::always()`, `Cond::all_of([])`, or a
+    /// combination of such. The query's own conditions do not stand in for them. The read failed;
+    /// `PasswordQueueFull` when too many passwords wait to be hashed already.
     pub async fn authenticate_by<C, I, E>(
         self,
         conditions: C,
@@ -332,10 +335,15 @@ impl<M: Keyed, S> Query<M, S, ()> {
         E: Executor,
     {
         let asked = passwords.checks;
+        // Refused before the passwords are looked at, as Rails: a sign-in that named nobody would
+        // compare the password with whichever row the database returns first.
+        let named = self.identified_by(conditions).ok_or_else(|| {
+            crate::Error::Configuration("One or more finder arguments are required".to_owned())
+        })?;
         if asked.iter().any(|asked| asked.secret.is_none()) {
             return Ok(None);
         }
-        let record = self.__in_find_by(conditions, db).await?;
+        let record = named.__in_take(db).await?;
         let checks = checks::<M>(record.as_ref(), &asked);
         let algorithms: Vec<Algorithm> = asked.iter().map(|asked| asked.algorithm).collect();
         let (all, fresh) = hashing::off_the_workers(move || {

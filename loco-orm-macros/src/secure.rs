@@ -342,7 +342,8 @@ impl Generator<'_> {
                 /// wrong password.
                 ///
                 /// # Errors
-                /// The read failed.
+                /// `Error::Configuration` for conditions every record passes (`Cond::always()`,
+                /// `Cond::all_of([])`); the read failed.
                 #[inline]
                 #vis async fn #by<E: #p::Executor>(
                     conditions: #p::Cond<Self>,

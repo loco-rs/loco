@@ -165,6 +165,8 @@ pub struct User {
   one of the other kind when its password is right.
 - `authenticate_by` hashes on the blocking pool and takes the same work for an
   unknown address. Sign in with it, not with a finder and `authenticate`.
+- Its conditions must name a record: `Cond::always()`, `Cond::all_of([])` or an
+  `Option` that is `None` is an `Error::Configuration`, never the first user.
 - Set it like a column: `.set(User::password, "..")`.
 - `user.authenticate("..")`, `User::authenticate_by(User::email.eq(..), "..")`,
   `user.password_reset_token()` and `User::find_by_password_reset_token(token)`.
