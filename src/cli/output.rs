@@ -324,6 +324,7 @@ pub fn say_args(args: fmt::Arguments<'_>) {
 /// stderr so stdout holds the one JSON object and nothing else.
 pub fn set_json_mode(json: bool) {
     crate::say::set_json_mode(json);
+    #[cfg(debug_assertions)]
     loco_gen::set_stdout_to_stderr(json);
 }
 

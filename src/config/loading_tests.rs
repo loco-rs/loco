@@ -671,7 +671,7 @@ mod in_the_repository {
 
     #[test]
     fn the_configs_of_the_examples_load() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let root = &Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let mut configs = Vec::new();
         files(&root.join("examples"), ".yaml", &mut configs);
         files(&root.join("tests/golden"), ".yaml", &mut configs);
@@ -731,7 +731,7 @@ mod in_the_repository {
 
     #[test]
     fn the_snippets_in_the_docs_hold_no_unknown_key() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let root = &Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let mut paths = Vec::new();
         files(&root.join("src"), ".rs", &mut paths);
         files(&root.join("website/src/content/docs"), ".md", &mut paths);

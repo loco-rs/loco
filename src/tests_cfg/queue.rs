@@ -3,7 +3,7 @@ use std::path::PathBuf;
 
 fn queue_jobs_fixture_path() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("tests")
+        .join("../tests")
         .join("fixtures")
         .join("queue")
         .join("jobs.yaml")

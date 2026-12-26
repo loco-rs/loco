@@ -97,7 +97,8 @@ pub struct HandlerTarget {
 }
 
 impl HandlerTarget {
-    pub(crate) fn of<H, T>(handler: H) -> Self
+    #[doc(hidden)]
+    pub fn of<H, T>(handler: H) -> Self
     where
         H: crate::controller::routing::RouteHandler<T>,
         T: 'static,

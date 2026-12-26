@@ -6,6 +6,7 @@ use crate::{
     logger, scheduler,
 };
 
+#[cfg(test)]
 use tree_fs::{Tree, TreeBuilder};
 
 #[must_use]
@@ -102,6 +103,7 @@ pub fn get_database_config() -> config::Database {
 /// # Panics
 ///
 /// Panics if the temporary folder cannot be created.
+#[cfg(test)]
 #[must_use]
 pub fn get_sqlite_test_config(db_filename: &str) -> (config::Database, Tree) {
     let tree_fs = TreeBuilder::default()

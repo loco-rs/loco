@@ -17,16 +17,22 @@ Your binary name matches the `[package] name` in `Cargo.toml` (with a `-cli` suf
 
 ### A smaller binary (optional)
 
-The release build uses Cargo's defaults. Cargo can trade build time for a smaller binary, and a server with less code also keeps less of it in memory. Set one of these in your app's `Cargo.toml`:
+Cargo can trade build time for a smaller binary, and a server with less code also keeps less of it in memory. `loco new` writes the setting that costs no build time. For an older app, add it to `Cargo.toml`:
 
 ```toml
-# Optimise each dependency as one unit.
+# Optimise each dependency as one unit, except the framework.
 [profile.release.package."*"]
 codegen-units = 1
+[profile.release.package.loco-core]
+codegen-units = 16
+[profile.release.package.loco-orm]
+codegen-units = 16
 ```
 
+Without the last four lines the binary is smaller again, and a clean build takes about a fifth longer.
+
 ```toml
-# Optimise the whole program at once. This replaces the setting above.
+# Optimise the whole program at once. This replaces the settings above.
 [profile.release]
 lto = "fat"
 codegen-units = 1
@@ -37,7 +43,8 @@ For a small app with a database, on four cores:
 | Setting | Code | Memory when idle | Clean release build |
 | --- | --- | --- | --- |
 | Cargo's defaults | 37 to 39 MB | 25 MB | the baseline |
-| `codegen-units = 1` for dependencies | 6% less | 1 MB less | about the same |
+| `codegen-units = 1` for every dependency | 6% less | 1 MB less | up to a fifth longer |
+| the same, except the framework | 5% less | not measured | the same |
 | `lto = "fat"` | 27% less | 3 MB less | almost twice as long |
 
 With `lto = "fat"` every later release build is slow too, because the whole program is optimised again. Measure your own app before you choose.

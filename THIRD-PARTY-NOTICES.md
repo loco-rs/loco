@@ -18,15 +18,15 @@ tables that are derived from Ruby on Rails (<https://github.com/rails/rails>):
 | `scripts/orm/`, `research/orm-eval/` | lists and excerpts of Active Record tests and API | no |
 | `loco-inflector/src/lib.rs` | Active Support's inflection rules | `loco-inflector` |
 | `loco-orm/src/`, `loco-orm-macros/src/` | parts ported from Active Record, Arel and Active Support | `loco-orm`, `loco-orm-macros` |
-| `src/controller/views/helpers.rs` | wording and boundaries of Action View's date and number helpers | `loco-rs` |
+| `src/controller/views/helpers.rs` | wording and boundaries of Action View's date and number helpers | `loco-core` |
 | `src/controller/views/helpers/tests.rs` | test cases of those helpers | no |
-| `src/instrumentation/record.rs` | wording of the request log lines of `format: rails` | `loco-rs` |
-| `src/logger/filter.rs`, `src/auth/session.rs` | the default list of filtered parameters | `loco-rs` |
+| `src/instrumentation/record.rs` | wording of the request log lines of `format: rails` | `loco-core` |
+| `src/logger/filter.rs`, `src/auth/session.rs` | the default list of filtered parameters | `loco-core` |
 | `skills/loco/recipes/`, `website/src/content/docs/`, `CHANGELOG.md` | the same list, in the documentation | no |
 | `loco-new/base_template/.claude/skills/loco/recipes/` | the same list, in the documentation of a new app | `loco` |
-| `src/console/repl.rs` | the greeting of the sandbox console | `loco-rs` |
-| `src/controller/middleware/request_id.rs` | how a request id is cleaned (Action Dispatch) | `loco-rs` |
-| `src/attachments/mod.rs`, `src/attachments/routes.rs` | how a filename is cleaned, and the types served as binary (Active Storage) | `loco-rs` |
+| `src/console/repl.rs` | the greeting of the sandbox console | `loco-core` |
+| `src/controller/middleware/request_id.rs` | how a request id is cleaned (Action Dispatch) | `loco-core` |
+| `src/attachments/mod.rs`, `src/attachments/routes.rs` | how a filename is cleaned, and the types served as binary (Active Storage) | `loco-core` |
 | `loco-gen/src/templates/authentication/` | wording and structure of the authentication generator | `loco-gen` |
 | `loco-gen/src/templates/attachments/migration.t` | tables and columns of Active Storage | `loco-gen` |
 | `loco-gen/tests/templates/snapshots/*@authentication.snap` | output of those templates | no |

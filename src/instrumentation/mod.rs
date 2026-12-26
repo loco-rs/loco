@@ -18,7 +18,7 @@ pub mod scrub;
 mod secrets;
 #[cfg(loco_db)]
 pub mod sql;
-#[cfg(all(test, feature = "testing", loco_db))]
+#[cfg(all(test, loco_db))]
 mod tests;
 
 use std::{

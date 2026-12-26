@@ -50,7 +50,7 @@ fn snippet(source: &str) -> Vec<(usize, String)> {
     let Some((file, line)) = source.rsplit_once(':') else {
         return Vec::new();
     };
-    let (Ok(line), Ok(text)) = (line.parse::<usize>(), std::fs::read_to_string(file)) else {
+    let (Ok(line), Some(text)) = (line.parse::<usize>(), read_source(file)) else {
         return Vec::new();
     };
     let first = line.saturating_sub(CONTEXT).max(1);
@@ -60,6 +60,15 @@ fn snippet(source: &str) -> Vec<(usize, String)> {
         .skip(first - 1)
         .take(line + CONTEXT + 1 - first)
         .collect()
+}
+
+/// The source file the compiler calls `file`. It names files from the workspace's folder, which
+/// is a parent of the current one when the app is a member of a workspace.
+fn read_source(file: &str) -> Option<String> {
+    std::env::current_dir()
+        .ok()?
+        .ancestors()
+        .find_map(|dir| std::fs::read_to_string(dir.join(file)).ok())
 }
 
 fn debug_json(record: &RequestRecord) -> Value {

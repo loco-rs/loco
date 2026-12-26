@@ -153,7 +153,8 @@ pub(crate) async fn create_cache_provider_with_clock(
 ///
 /// When the table cannot be created.
 #[cfg(loco_db)]
-pub(crate) async fn converge(ctx: &crate::app::AppContext) -> crate::Result<()> {
+#[doc(hidden)]
+pub async fn converge(ctx: &crate::app::AppContext) -> crate::Result<()> {
     if matches!(ctx.config.cache, config::CacheConfig::Database(_)) {
         ctx.cache.ping().await?;
     }

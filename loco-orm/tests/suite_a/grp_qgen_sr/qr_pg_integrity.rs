@@ -13,12 +13,10 @@ use loco_orm::{raw, Db, Error};
 
 static SERIAL: scratch::Serial = scratch::Serial::new("qr_pg_integrity_SERIAL");
 
+/// A database of this file's own: the check reads every schema, and a table another test
+/// drops meanwhile would fail it.
 async fn pg() -> Option<Db> {
-    let Ok(url) = crate::common::pg_url() else {
-        eprintln!("ORM_PG_URL is not set; skipped");
-        return None;
-    };
-    Some(Db::connect(&url).await.unwrap())
+    Some(crate::common::pg_database("integrity").await?.0)
 }
 
 async fn one(db: &impl loco_orm::exec::Primary) -> i64 {

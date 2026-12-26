@@ -3003,7 +3003,7 @@ mod tests {
     #[cfg(all(feature = "console", loco_db))]
     #[test]
     fn the_skill_describes_this_command_line() {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("skills/loco/cli.md");
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../skills/loco/cli.md");
         let now = skills::cli_reference(Cli::command());
         if std::env::var_os("LOCO_UPDATE_SKILLS").is_some() {
             std::fs::write(&path, &now).expect("writes the reference");
@@ -3022,7 +3022,7 @@ mod tests {
     #[test]
     fn the_skill_of_an_app_without_a_database_describes_this_command_line() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("loco-new/base_template/skills/cli.md.t");
+            .join("../loco-new/base_template/skills/cli.md.t");
         let template = std::fs::read_to_string(&path).expect("reads the template");
         let (from, to) = if cfg!(loco_db) {
             (" -%}\n", "{% else -%}\n")
@@ -3048,7 +3048,7 @@ mod tests {
     /// The hand-written pages of the skill.
     #[cfg(all(feature = "console", loco_db))]
     fn skill_pages() -> Vec<(String, String)> {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let root = &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let generated = ["cli.md", "api-index.md", "orm-index.md"];
         let mut pages: Vec<_> = ["skills/loco", "skills/loco/recipes"]
             .iter()
@@ -3455,6 +3455,7 @@ mod tests {
         assert_eq!(*KEPT.lock().unwrap(), Some(1));
     }
 
+    #[cfg(all(debug_assertions, loco_db))]
     #[test]
     fn a_field_is_a_name_and_a_type() {
         let field = |s: &str| parse_field(s).unwrap();

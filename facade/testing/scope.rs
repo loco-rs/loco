@@ -7,48 +7,10 @@
 use std::{
     future::Future,
     pin::Pin,
-    sync::Arc,
     task::{Context, Poll},
 };
 
-use crate::{app::AppContext, clock::Clock, controller::scope::Scope};
-
-/// What a task of the app runs in (`AppContext::db_scope`), for code polled by hand.
-struct Scopes {
-    clock: Clock,
-    scope: Arc<Scope>,
-    #[cfg(loco_db)]
-    db: loco_orm::exec::TaskScope,
-}
-
-impl Scopes {
-    fn of(ctx: &AppContext) -> Self {
-        let scope = Scope {
-            routes: Some(ctx.routes.clone()),
-            context: Some(Arc::new(ctx.clone())),
-            #[cfg(loco_db)]
-            attachments: Some(crate::attachments::Service::of(ctx).into_arc()),
-            ..Scope::here()
-        };
-        Self {
-            clock: ctx.clock.clone(),
-            scope: Arc::new(scope),
-            #[cfg(loco_db)]
-            db: ctx.db.__task_scope(),
-        }
-    }
-
-    fn enter(&self, f: &mut dyn FnMut()) {
-        self.clock.sync_scope(|| {
-            self.scope.clone().sync_run(|| {
-                #[cfg(loco_db)]
-                self.db.__enter(f);
-                #[cfg(not(loco_db))]
-                f();
-            });
-        });
-    }
-}
+use crate::app::{scopes::Scopes, AppContext};
 
 /// A future run in the scopes of an app, and dropped in them.
 struct Scoped<F> {

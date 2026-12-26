@@ -61,7 +61,7 @@ cli = [
 ]
 
 [dependencies]
-loco-gen = { path = "../loco-gen", version = "2.0.0", features = ["with-db"], optional = true }
+loco-gen = { path = "../loco-gen", version = "2.0.0", features = ["with-db", "release"], optional = true }
 thiserror = { version = "2.0", optional = true }
 clap = { version = "4.4.7", features = ["derive"], optional = true }
 serde = { version = "1", features = ["derive"], optional = true }

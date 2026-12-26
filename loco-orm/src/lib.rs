@@ -90,6 +90,8 @@ mod encryption {
     /// Rails `ActiveRecord::Encryption` declares a model's encrypted attributes on first use; with none possible,
     /// there is nothing to declare.
     pub(crate) fn declare_encrypted_attributes<M: crate::model::Model>() {}
+    #[inline(always)]
+    pub(crate) fn declare_columns(_: &str, _: &[crate::model::ColumnInfo]) {}
 }
 
 /// See `encryption` above: writes are never refused for an encrypted column when none can exist, and

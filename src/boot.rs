@@ -907,7 +907,8 @@ pub async fn create_context<H: Hooks>(
     create_context_of(hooks_of::<H>(), environment, config).await
 }
 
-pub(crate) fn create_context_of(
+#[doc(hidden)]
+pub fn create_context_of(
     hooks: AnyApp,
     environment: &Environment,
     config: Config,
@@ -927,7 +928,8 @@ async fn create_context_in(
 
 /// How the context's database is held.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Pinned {
+#[doc(hidden)]
+pub enum Pinned {
     /// A pool.
     No,
     /// Not at all: the server cannot be reached. For a command that reads the
@@ -936,7 +938,7 @@ pub(crate) enum Pinned {
     Offline,
     /// One transaction that is never committed: a test's database
     /// ([`loco_orm::Db::pinned`]).
-    #[cfg(all(loco_db, feature = "testing"))]
+    #[cfg(loco_db)]
     Yes,
     /// One transaction that also refuses what it cannot undo, or every write: the
     /// console's database ([`loco_orm::Db::pinned_protected`]).
@@ -973,7 +975,6 @@ impl Pinned {
             Self::No => db,
             #[cfg(feature = "cli")]
             Self::Offline => db,
-            #[cfg(feature = "testing")]
             Self::Yes => db.pinned().await?,
             #[cfg(feature = "console")]
             Self::Protected(protection) => db.pinned_protected(protection).await?,
@@ -1008,7 +1009,8 @@ fn check_context(hooks: AnyApp, ctx: &AppContext) -> Result<()> {
 }
 
 /// [`create_context`], with `ctx.db` held as `pinned` says.
-pub(crate) async fn create_context_on(
+#[doc(hidden)]
+pub async fn create_context_on(
     hooks: AnyApp,
     environment: &Environment,
     config: Config,
@@ -1201,7 +1203,8 @@ pub async fn run_app<H: Hooks>(mode: &StartMode, app_context: AppContext) -> Res
     run_app_of(hooks_of::<H>(), mode, app_context).await
 }
 
-pub(crate) fn run_app_of(
+#[doc(hidden)]
+pub fn run_app_of(
     hooks: AnyApp,
     mode: &StartMode,
     app_context: AppContext,
@@ -1351,7 +1354,8 @@ async fn setup_routes_scoped(
     Ok(router)
 }
 
-pub(crate) async fn register_workers(hooks: AnyApp, app_context: &AppContext) -> Result<()> {
+#[doc(hidden)]
+pub async fn register_workers(hooks: AnyApp, app_context: &AppContext) -> Result<()> {
     if app_context.config.workers.mode == WorkerMode::BackgroundQueue {
         if let Some(queue) = &app_context.queue_provider {
             queue.scope_jobs_to(app_context);

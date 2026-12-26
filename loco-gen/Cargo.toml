@@ -18,6 +18,8 @@ include = ["/src/**", "!/src/testutil.rs", "/README.md", "/LICENSE", "/THIRD-PAR
 with-db = []
 # `app update`: renders `loco new`'s templates to compare an app against them.
 app-update = ["with-db", "dep:toml", "dep:tree-fs"]
+# The generators in a release build too. `loco` is installed as one.
+release = []
 
 [lib]
 path = "src/lib.rs"

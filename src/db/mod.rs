@@ -172,15 +172,30 @@ pub(crate) fn install_message_verifiers(
 ///
 /// When the URI is not usable, the pool cannot be opened, or `run_on_start` fails.
 pub async fn connect(config: &config::Database, clock: &crate::clock::Clock) -> Result<Db> {
-    #[cfg(feature = "testing")]
-    if let Some(test) = loco_orm::Current::db().filter(Db::is_pinned) {
-        return crate::testing::app::named_database(&test, config.clone(), clock).await;
+    if let Some(test) = loco_orm::Current::db().filter(Db::is_pinned)
+        && let Some(open) = NAMED.get()
+    {
+        return open(test, config.clone(), clock.clone()).await;
     }
     open(config, clock).await
 }
 
+/// Opens a database besides the app's own for the test that runs on the given one. The test
+/// helpers set it: they know how to keep such a database inside the test.
+#[doc(hidden)]
+pub static NAMED: std::sync::OnceLock<OpenNamed> = std::sync::OnceLock::new();
+
+/// See [`NAMED`].
+#[doc(hidden)]
+pub type OpenNamed = fn(
+    Db,
+    config::Database,
+    crate::clock::Clock,
+) -> std::pin::Pin<Box<dyn Future<Output = Result<Db>> + Send>>;
+
 /// [`connect`], in a test too.
-pub(crate) async fn open(config: &config::Database, clock: &crate::clock::Clock) -> Result<Db> {
+#[doc(hidden)]
+pub async fn open(config: &config::Database, clock: &crate::clock::Clock) -> Result<Db> {
     let mut options = loco_orm::ConnectOptions::new(config.uri.clone())
         .max_connections(config.max_connections)
         .min_connections(config.min_connections)
@@ -311,8 +326,8 @@ pub(crate) async fn refuse_missing_file(db_uri: &str) -> Result<()> {
 /// # Errors
 ///
 /// When the URI has no database name, or the server refuses.
-#[cfg(any(feature = "cli", feature = "testing", test))]
-pub(crate) async fn create_queue_database(config: &config::Config) -> Result<Option<String>> {
+#[doc(hidden)]
+pub async fn create_queue_database(config: &config::Config) -> Result<Option<String>> {
     match queue_database(config) {
         Some(uri) => create_if_missing(uri).await,
         None => Ok(None),
@@ -320,7 +335,6 @@ pub(crate) async fn create_queue_database(config: &config::Config) -> Result<Opt
 }
 
 /// The URI of the queue's database, when it is not the app's own.
-#[cfg(any(feature = "cli", feature = "testing", test))]
 fn queue_database(config: &config::Config) -> Option<&str> {
     config
         .queue
@@ -829,7 +843,8 @@ pub async fn converge<H: Hooks>(ctx: &AppContext, config: &config::Database) -> 
     converge_of(hooks_of::<H>(), ctx, config).await
 }
 
-pub(crate) fn converge_of<'a>(
+#[doc(hidden)]
+pub fn converge_of<'a>(
     hooks: AnyApp,
     ctx: &'a AppContext,
     config: &'a config::Database,

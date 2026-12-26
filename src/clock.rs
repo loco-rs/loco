@@ -146,7 +146,6 @@ impl Clock {
     }
 }
 
-#[cfg(any(test, feature = "testing"))]
 impl Clock {
     /// Stops the clock at the current time (Rails: `freeze_time`). A frozen
     /// clock stays where it is.
@@ -197,7 +196,6 @@ impl Clock {
 
 /// `instant` moved by `by`, or left alone when that is outside what the
 /// platform's `Instant` can hold (before boot, say).
-#[cfg(any(test, feature = "testing"))]
 fn shift(instant: Instant, by: chrono::Duration) -> Instant {
     if by < chrono::Duration::zero() {
         (-by)

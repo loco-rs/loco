@@ -34,7 +34,12 @@
         clippy::redundant_clone
     )
 )]
-#![doc = include_str!("../README.md")]
+//! The Loco framework. Apps use it as [`loco-rs`](https://docs.rs/loco-rs), which
+//! re-exports all of this crate and adds the test helpers.
+//!
+//! What the test helpers need of the framework's internals is public here and hidden from the
+//! documentation: this crate is the same with and without them, so `cargo test` in an app does
+//! not compile it again.
 
 pub use self::errors::Error;
 /// `#[derive(HttpError)]`: implements [`errors::HttpError`] from
@@ -97,14 +102,19 @@ pub mod scheduler;
 mod server;
 mod spawn;
 pub use spawn::spawn;
-pub mod task;
-#[cfg(feature = "testing")]
-pub mod testing;
-#[cfg(feature = "testing")]
-pub use axum_test::TestServer;
 pub mod storage;
-#[cfg(feature = "testing")]
+pub mod task;
+// A context without an app, for tests.
+#[doc(hidden)]
 pub mod tests_cfg;
+// `loco-rs` owns the test helpers; the unit tests of this crate use some of them on this crate.
+#[cfg(test)]
+#[allow(dead_code, unused_imports)]
+#[path = "../facade/testing/mod.rs"]
+mod testing;
+// The macros write paths through `::loco_rs`.
+#[cfg(test)]
+extern crate self as loco_rs;
 pub mod validation;
 /// The [`validator`](https://docs.rs/validator) crate, which checks the
 /// parameters of a request. `#[derive(Validate)]` works here without

@@ -11,7 +11,7 @@ use cargo_metadata::MetadataCommand;
 use regex::Regex;
 
 /// The folder of every crate that is published.
-const PUBLISHED: [&str; 8] = [
+const PUBLISHED: [&str; 9] = [
     ".",
     "loco-gen",
     "loco-inflector",
@@ -20,6 +20,7 @@ const PUBLISHED: [&str; 8] = [
     "loco-orm",
     "loco-orm-macros",
     "loco-orm-sqlite-ffi",
+    "src",
 ];
 
 fn root() -> PathBuf {
@@ -121,7 +122,12 @@ fn a_package_has_no_test_only_file_and_no_note_to_ourselves() {
         let files = packaged(dir);
         for file in &files {
             // A template's TODO is for the reader of the generated file.
-            let source = file.starts_with("src/") && file.ends_with(".rs");
+            let folder = match dir {
+                "." => "facade/",
+                "src" => "",
+                _ => "src/",
+            };
+            let source = file.starts_with(folder) && file.ends_with(".rs");
             if !source {
                 continue;
             }

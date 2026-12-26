@@ -1,6 +1,9 @@
 //! This module contains the core components and traits for building a web
 //! server application.
-pub(crate) mod object;
+#[doc(hidden)]
+pub mod object;
+#[doc(hidden)]
+pub mod scopes;
 
 #[cfg(loco_db)]
 use std::path::Path;
@@ -543,10 +546,8 @@ impl AppContext {
     /// is named (`loco_orm::Current`), and its route table as the one
     /// [`path`](crate::controller::path) reads. Every task and worker job runs inside
     /// it, as every request does. `make` builds the future inside the scope.
-    pub(crate) async fn db_scope<F: std::future::Future>(
-        &self,
-        make: impl FnOnce() -> F,
-    ) -> F::Output {
+    #[doc(hidden)]
+    pub async fn db_scope<F: std::future::Future>(&self, make: impl FnOnce() -> F) -> F::Output {
         // Boxed: each scope below would otherwise hold the whole body again,
         // on the stack of a task, a job or a test.
         let make = || Box::pin(make());

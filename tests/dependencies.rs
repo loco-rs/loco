@@ -8,7 +8,7 @@ use std::{
 fn tree(args: &[&str]) -> Vec<String> {
     let out = Command::new(env!("CARGO"))
         .current_dir(env!("CARGO_MANIFEST_DIR"))
-        .args(["tree", "--offline", "-p", "loco-rs", "--prefix", "none"])
+        .args(["tree", "--offline", "--prefix", "none"])
         .args(["--no-default-features", "--features"])
         .arg("cli,console,sqlite,postgres,auth,mailer")
         .args(args)
@@ -29,15 +29,18 @@ fn tree(args: &[&str]) -> Vec<String> {
 /// costs every clean build the whole engine again.
 #[test]
 fn an_app_compiles_each_template_and_script_engine_once() {
-    let mut all = tree(&["-e", "normal,build"]);
+    let mut all = tree(&["-p", "loco-rs", "-e", "normal,build"]);
     all.sort();
     all.dedup();
     for engine in ["tera ", "rhai "] {
         let found: Vec<_> = all.iter().filter(|line| line.starts_with(engine)).collect();
         assert_eq!(found.len(), 1, "{found:?}");
     }
-    let build = tree(&["-e", "build", "--depth", "1"]);
+    // loco-rs, loco-core below it, and nothing else.
+    let build = tree(&["-p", "loco-rs", "-e", "build", "--depth", "1"]);
     assert_eq!(build.len(), 1, "build dependencies of loco-rs: {build:?}");
+    let build = tree(&["-p", "loco-core", "-e", "build", "--depth", "1"]);
+    assert_eq!(build.len(), 1, "build dependencies: {build:?}");
 }
 
 /// `#[model]` names tables with the inflector, so it starts anew in every build of an app. With
@@ -83,12 +86,21 @@ fn features(app: &str, edges: &str) -> BTreeMap<String, BTreeSet<String>> {
 
 /// A feature that only a test dependency turns on makes the first `cargo test` compile that
 /// crate again, and with it every crate above it: loco-orm, the script engine, the web server.
-/// Turn such a feature on in `loco-rs`, as its `hyper` and `bitflags` dependencies do.
+/// Turn such a feature on in `loco-core`, as its `hyper` and `bitflags` dependencies do.
+///
+/// Only `loco-rs` differs, by its `testing` feature: it holds the test helpers and no more. The
+/// framework is `loco-core`, which that feature must not reach.
 #[test]
 fn cargo_test_builds_the_crates_cargo_build_built() {
     for app in ["rest_api", "saas", "lightweight"] {
         let build = features(app, "normal,build");
         let test = features(app, "normal,build,dev");
+        assert!(
+            build
+                .keys()
+                .any(|package| package.starts_with("loco-core ")),
+            "{app}: {build:#?}"
+        );
         let changed: Vec<_> = build
             .iter()
             .filter(|(package, _)| !package.starts_with("loco-rs "))

@@ -1314,46 +1314,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "loco-gen"
-version = "2.0.0"
-dependencies = [
- "chrono",
- "clap",
- "colored 3.1.1",
- "duct",
- "glob",
- "heck",
- "include_dir",
- "loco-inflector",
- "proc-macro2",
- "rand 0.9.5",
- "regex",
- "serde",
- "serde_json",
- "serde_yaml_ng",
- "syn 2.0.119",
- "tera",
- "thiserror 2.0.24",
- "toml",
- "tracing",
- "tree-fs",
-]
-
-[[package]]
-name = "loco-inflector"
-version = "0.1.0"
-
-[[package]]
-name = "loco-macros"
-version = "2.0.0"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
-name = "loco-rs"
+name = "loco-core"
 version = "2.0.0"
 dependencies = [
  "aes-gcm",
@@ -1361,7 +1322,6 @@ dependencies = [
  "axum",
  "axum-client-ip",
  "axum-extra",
- "axum-test",
  "backtrace_printer",
  "bitflags",
  "bytes",
@@ -1405,10 +1365,67 @@ dependencies = [
  "tracing",
  "tracing-appender",
  "tracing-subscriber",
- "tree-fs",
  "url",
  "uuid",
  "validator",
+]
+
+[[package]]
+name = "loco-gen"
+version = "2.0.0"
+dependencies = [
+ "chrono",
+ "clap",
+ "colored 3.1.1",
+ "duct",
+ "glob",
+ "heck",
+ "include_dir",
+ "loco-inflector",
+ "proc-macro2",
+ "rand 0.9.5",
+ "regex",
+ "serde",
+ "serde_json",
+ "serde_yaml_ng",
+ "syn 2.0.119",
+ "tera",
+ "thiserror 2.0.24",
+ "toml",
+ "tracing",
+ "tree-fs",
+]
+
+[[package]]
+name = "loco-inflector"
+version = "0.1.0"
+
+[[package]]
+name = "loco-macros"
+version = "2.0.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "loco-rs"
+version = "2.0.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "axum-test",
+ "chrono",
+ "http",
+ "loco-core",
+ "rand 0.9.5",
+ "regex",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "tree-fs",
+ "url",
 ]
 
 [[package]]
