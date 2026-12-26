@@ -145,6 +145,7 @@ async fn associations__has_many_associations__test_get_ids_ignores_include_optio
         .unwrap();
     let ids = welcome
         .related(F1Post::readers)
+        .includes(F1Reader::person)
         .order(F1Reader::id)
         .ids()
         .on(&tx)
