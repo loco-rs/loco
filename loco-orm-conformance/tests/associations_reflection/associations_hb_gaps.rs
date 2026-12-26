@@ -295,7 +295,18 @@ async fn associations__join_model__test_set_polymorphic_has_one() {
         .unwrap();
     check("L140", &tagging.ser()["attributes"]["taggable_type"]);
     check("L141", &tagging.ser()["attributes"]["taggable_id"]);
-    // `assert_equal posts(:thinking), tagging.taggable`: the held, counted owner.
+    // `assert_equal posts(:thinking), tagging.taggable`: the stored tagging loads its target.
+    let stored = AhOptTagging::query()
+        .includes(AhOptTagging::taggable)
+        .find(tagging.id)
+        .on(&tx)
+        .await
+        .unwrap();
+    // Rails' `taggable` is the held post, counted in memory: the loaded one has to be the same row.
+    let loaded = stored.taggable().unwrap().ser();
+    if loaded["attributes"]["id"] != held.ser()["attributes"]["id"] {
+        panic!("the tagging loads {loaded}, not the held post");
+    }
     check("L142", &held.ser());
 }
 

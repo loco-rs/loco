@@ -904,7 +904,12 @@ async fn associations__join_model__test_has_many_through_collection_size_uses_co
         .unwrap();
     let general = CountedCategory::find(cat::GENERAL).on(&tx).await.unwrap();
     let proxy = general.assoc(CountedCategory::categorizations);
-    check("L545", &proxy.size().on(&tx).await.unwrap());
+    // The count is the column's: no statement is sent.
+    let (size, sql) = capture(proxy.size().on(&tx)).await;
+    check("L545", &size.unwrap());
+    if !sql.statements.is_empty() {
+        panic!("`size` sent {:?}", sql.statements);
+    }
     // `assert_not_predicate c.categorizations, :loaded?`: `size` read no rows
     check("L546", &!proxy.collection().loaded());
 }

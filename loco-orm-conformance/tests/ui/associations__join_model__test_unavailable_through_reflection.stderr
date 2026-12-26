@@ -1,8 +1,29 @@
-error[E0599]: no associated function or constant named `nothings` found for struct `Author` in the current scope
-  --> tests/ui/associations__join_model__test_unavailable_through_reflection.rs:12:38
-   |
- 7 | pub struct Author {
-   | ----------------- associated function or constant `nothings` not found for this struct
-...
-12 |     Author::query().includes(Author::nothings).all(db).await
-   |                                      ^^^^^^^^ associated function or constant not found in `Author`
+error[E0425]: cannot find type `kateggorizatons` in this scope
+ --> tests/ui/associations__join_model__test_unavailable_through_reflection.rs:8:42
+  |
+6 | #[model(table_name = "authors")]
+  | -------------------------------- similarly named struct `categorizations` defined here
+7 | #[has_many(categorizations: Categorization)]
+8 | #[has_many(nothings: Category, through = kateggorizatons)]
+  |                                          ^^^^^^^^^^^^^^^
+  |
+help: a struct with a similar name exists
+  |
+8 - #[has_many(nothings: Category, through = kateggorizatons)]
+8 + #[has_many(nothings: Category, through = categorizations)]
+  |
+
+error[E0425]: cannot find value `kateggorizatons` in this scope
+ --> tests/ui/associations__join_model__test_unavailable_through_reflection.rs:8:42
+  |
+6 | #[model(table_name = "authors")]
+  | -------------------------------- similarly named unit struct `categorizations` defined here
+7 | #[has_many(categorizations: Categorization)]
+8 | #[has_many(nothings: Category, through = kateggorizatons)]
+  |                                          ^^^^^^^^^^^^^^^
+  |
+help: a unit struct with a similar name exists
+  |
+8 - #[has_many(nothings: Category, through = kateggorizatons)]
+8 + #[has_many(nothings: Category, through = categorizations)]
+  |

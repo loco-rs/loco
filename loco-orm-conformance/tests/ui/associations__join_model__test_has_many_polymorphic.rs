@@ -1,5 +1,6 @@
-// join_model_test.rb:356 `tags(:general).taggables` raises `HasManyThroughAssociationPolymorphicSourceError` (and `taggings(:welcome_general).things` the `...ThroughError`). A `through` relation whose source is
-// a `morph_to` is rejected when the model compiles.
+// join_model_test.rb:356 `tags(:general).taggables` raises `HasManyThroughAssociationPolymorphicSourceError`, `taggings(:welcome_general).things` the `...ThroughError`, and
+// `includes(:taggable)` with a condition on another table `EagerLoadPolymorphicError`. A `through` relation over a polymorphic source or join, and an
+// `eager_load` of a polymorphic field, do not compile.
 
 use loco_orm::prelude::*;
 
@@ -17,11 +18,17 @@ pub struct Tag {
 
 #[model(table_name = "taggings")]
 #[belongs_to(tag: Tag)]
+#[has_many(things: Post, through = taggable)]
 pub struct Tagging {
     pub id: Id<Tagging>,
     pub tag_id: Id<Tag>,
     #[polymorphic(Post)]
     pub taggable: Taggable,
+}
+
+async fn load(tag: &Tag, db: &Db) -> Result<()> {
+    tag.related(Tag::taggings).eager_load(Tagging::taggable).all().on(db).await?;
+    Ok(())
 }
 
 fn main() {}

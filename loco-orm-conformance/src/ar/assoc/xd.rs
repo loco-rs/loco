@@ -51,6 +51,7 @@ crate::ser_model!(XdAuthorFavorite);
 #[has_many(comments: Comment, foreign_key = post_id)]
 #[has_many(taggings: XdPostTagging, as = taggable)]
 #[has_many(tags: XdTag, through = taggings, source = tag)]
+#[has_many(funky_tags: XdTag, through = taggings, source = tag)]
 pub struct XdPost {
     pub id: Id<XdPost>,
     pub author_id: Option<Id<XdAuthor>>,
@@ -77,9 +78,11 @@ pub struct XdPost {
 crate::ser_model!(XdPost);
 
 /// `Tag`: `has_many :taggings`, `has_one :tagging`, `has_many :tagged_posts, through: :taggings`.
+/// `plain_tagging` is `tagging` over the open `taggable_type`: the fixtures hold types with no model.
 #[model(table_name = "tags")]
 #[has_many(taggings: XdPostTagging, foreign_key = tag_id)]
 #[has_one(tagging: XdPostTagging, foreign_key = tag_id)]
+#[has_one(plain_tagging: XdPlainTagging, foreign_key = tag_id)]
 #[has_many(tagged_posts: XdPost, through = taggings, source = taggable, source_type = XdPost)]
 pub struct XdTag {
     pub id: Id<XdTag>,
@@ -103,6 +106,15 @@ pub struct XdPostTagging {
     pub type_: Option<String>,
 }
 crate::ser_model!(XdPostTagging);
+
+/// `Tagging` with `taggable_type` as text: any type the fixtures hold.
+#[model(table_name = "taggings")]
+pub struct XdPlainTagging {
+    pub id: Id<XdPlainTagging>,
+    pub tag_id: Option<Id<XdTag>>,
+    pub taggable_type: Option<String>,
+}
+crate::ser_model!(XdPlainTagging);
 
 /// `AuthorAddress`.
 #[model(table_name = "author_addresses")]
