@@ -3134,3 +3134,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D4842 | stored ciphertext (26 Dec) | `ciphertext_for` of an unchanged value is the stored text; `IgnoreCase::read` of a clear column | [D4842](decisions/D4842.md) |
 | D4843 | conformance rows (26 Dec) | four rows are `compile-fail` again, one is `na(R17)` | [D4843](decisions/D4843.md) |
 | D4844 | building from an unsaved owner (26 Dec) | `built-record-inverse` stays a gap: an unsaved record has no association to build from; `Graph` holds both | [D4844](decisions/D4844.md) |
+| D4845 | ambient state the ORM keeps (26 Dec) | six task-local or thread-local declarations are allowed by file; none holds a connection | [D4845](decisions/D4845.md) |
