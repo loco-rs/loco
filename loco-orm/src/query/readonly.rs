@@ -73,7 +73,7 @@ impl<M: crate::model::Keyed> LazyReads for M {
         self
     }
     fn __strict(&self) -> bool {
-        M::STRICT_BY_DEFAULT || crate::load::strict_loading_by_default()
+        crate::load::strict_by_default::<M>()
     }
 }
 

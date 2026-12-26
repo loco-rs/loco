@@ -382,6 +382,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - loco-orm: `size`, `many`, `exactly_one`, a page's total, `in_batches` and `group(..).count()` count records, as `count` does, when a `has_many` is read with `eager_load`: its join repeats a record, and they counted the joined rows. A `select(..)` on such a query returns one row per record, and its `limit` is of records.
 - loco-orm: `count`, `many` and `exactly_one` of a query that selects one column count that column, as in Rails: a `NULL` is left out. `size` still counts rows. `group(..).count()` does the same for the column of a `narrow_select`, and counts distinct records after `distinct`.
 - loco-orm: strict loading in the `n_plus_one_only` mode goes on through a `belongs_to` or `has_one`, as in Rails: a `has_many` read further down gives strict rows. A single row read from a collection (`first`, `find`) is strict too.
+- loco-orm: `#[model(strict_loading_by_default = false)]` wins over `set_strict_loading_by_default(true)`.
+- loco-orm: a record from a fixture of a model declared `strict_loading_by_default` is not strict, as in Rails. `Model::fixture`, `Fixtures::get` and the generated accessors answer the model's loaded form for such a model.
 
 ### Changed
 

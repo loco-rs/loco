@@ -780,10 +780,19 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const DESTROY_ASYNC_BATCH_SIZE: Option<usize> = None;
 
-    /// `#[model(strict_loading_by_default)]` (Rails `strict_loading_by_default = true`): every
-    /// record of the model is strict, however it was read (`find` answers the plain record).
+    /// `#[model(strict_loading_by_default = ..)]` (Rails `self.strict_loading_by_default = ..`): `true` makes every
+    /// record of the model strict, however it was read (`find` answers the plain record), `false` none of them.
+    /// `None`, the model says nothing: [`set_strict_loading_by_default`](crate::load::set_strict_loading_by_default)
+    /// decides.
     #[doc(hidden)]
-    const STRICT_BY_DEFAULT: bool = false;
+    const STRICT_BY_DEFAULT: Option<bool> = None;
+
+    /// What a record of a fixture is ([`Fixture`](crate::fixtures::Fixture)): the model, or for a model that is
+    /// strict by default the loaded form with strict loading off (Rails `FixtureSet#find`).
+    #[doc(hidden)]
+    type OfFixture: core::borrow::Borrow<Self> + Send;
+    #[doc(hidden)]
+    fn __of_fixture(self) -> Self::OfFixture;
 
     /// The strict-loading mode of a plain record (Rails `self.strict_loading_mode`): what
     /// `#[model(strict_loading_by_default, strict_loading_mode = "n_plus_one_only")]` declares.
@@ -3313,7 +3322,7 @@ pub trait Record: Keyed {
         related_of::<crate::load::ModeAll, _, _>(
             self,
             relation,
-            Self::STRICT_BY_DEFAULT || crate::load::strict_loading_by_default(),
+            crate::load::strict_by_default::<Self>(),
         )
     }
 
@@ -3339,7 +3348,7 @@ pub trait Record: Keyed {
         related_unscoped_of::<crate::load::ModeAll, _, _>(
             self,
             relation,
-            Self::STRICT_BY_DEFAULT || crate::load::strict_loading_by_default(),
+            crate::load::strict_by_default::<Self>(),
         )
     }
 
@@ -3366,7 +3375,7 @@ pub trait Record: Keyed {
     /// Whether the record is strict-loading (Rails `strict_loading?`): never a plain record;
     /// the loaded form answers for the mark it carries.
     fn is_strict_loading(&self) -> bool {
-        Self::STRICT_BY_DEFAULT || crate::load::strict_loading_by_default()
+        crate::load::strict_by_default::<Self>()
     }
 
     /// Rails `strict_loading_all?`: the mode of the record is `:all`, the default, whether or not the record

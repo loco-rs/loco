@@ -27,7 +27,6 @@ impl Generator<'_> {
         let model = self.model;
         let model_name = &self.model_name;
         let table = &self.table;
-        let loaded = &self.loaded;
         let changes = &self.changes_trait;
         let within = &self.sti_within;
 
@@ -1060,9 +1059,15 @@ impl Generator<'_> {
                 ),
             ),
             (
-                self.strict_by_default,
+                self.strict_by_default == Some(true),
                 quote!(
-                    const STRICT_BY_DEFAULT: bool = true;
+                    const STRICT_BY_DEFAULT: ::core::option::Option<bool> = ::core::option::Option::Some(true);
+                ),
+            ),
+            (
+                self.strict_by_default == Some(false),
+                quote!(
+                    const STRICT_BY_DEFAULT: ::core::option::Option<bool> = ::core::option::Option::Some(false);
                 ),
             ),
         ]
@@ -1177,7 +1182,7 @@ impl Generator<'_> {
                 ty = quote!((#p::Include<#module::#name, ()>, #ty));
                 val = quote!((#p::Include::<#module::#name, ()>::new(), #rest));
             }
-            if self.strict_by_default {
+            if self.strict_by_default == Some(true) {
                 ty = quote!((#p::StrictMark, #ty));
                 let rest = if val.is_empty() { quote!(()) } else { val };
                 val = quote!((#p::StrictMark, #rest));
@@ -1201,10 +1206,23 @@ impl Generator<'_> {
         } else {
             quote!(#p::ModeAll)
         };
+        let of_fixture = if self.n_plus_one {
+            Some(quote!(#p::NPlusOneMark))
+        } else {
+            (self.strict_by_default == Some(true)).then(|| quote!(#p::LooseMark))
+        };
+        let loaded = &self.loaded;
+        let (of_fixture_ty, of_fixture_val) = match of_fixture {
+            Some(mark) => (
+                quote!(#loaded<(#mark, ())>),
+                quote!(#loaded { model: self, values: ((), ()) }),
+            ),
+            None => (quote!(Self), quote!(self)),
+        };
         let destroy_async_batch_size = self.destroy_async_batch_size.map(|size| {
             quote!(const DESTROY_ASYNC_BATCH_SIZE: ::core::option::Option<usize> = ::core::option::Option::Some(#size);)
         });
-        let (by_default_ty, by_default_val) = if self.strict_by_default {
+        let (by_default_ty, by_default_val) = if self.strict_by_default == Some(true) {
             (quote!((#p::StrictMark, L)), quote!(((), __values)))
         } else {
             (quote!(L), quote!(__values))
@@ -1359,6 +1377,11 @@ impl Generator<'_> {
                 type __Tag = #tag;
                 type Cols = (#(#spike_groups,)*);
                 type StrictMode = #strict_mode;
+                type OfFixture = #of_fixture_ty;
+                #[inline]
+                fn __of_fixture(self) -> Self::OfFixture {
+                    #of_fixture_val
+                }
                 const COLUMN_NAMES: &'static [&'static str] = &[#(#spike_names),*];
                 const NAME: &'static str = #model_name;
                 const TABLE: &'static str = #table;

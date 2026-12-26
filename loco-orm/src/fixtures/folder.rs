@@ -174,7 +174,7 @@ impl FixtureFolder {
     ///
     /// # Errors
     /// No such label in `M`'s file, or no such row in the database.
-    pub async fn get<M, E>(&self, label: &str, db: &E) -> Result<M>
+    pub async fn get<M, E>(&self, label: &str, db: &E) -> Result<M::OfFixture>
     where
         M: Keyed<Key = Id<M>>,
         E: Executor,
@@ -201,6 +201,7 @@ impl FixtureFolder {
         M::unscoped()
             .__in_find(Id::new(given.unwrap_or_else(|| identify(label))), db)
             .await
+            .map(M::__of_fixture)
     }
 }
 

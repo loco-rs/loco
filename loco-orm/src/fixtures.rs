@@ -1164,8 +1164,10 @@ impl Fixtures {
         Ok(())
     }
 
-    /// The row labelled `label`: `M::find` of the `id` the row gives, else of `identify(label)`.
-    pub async fn get<M, E>(&self, label: &str, db: &E) -> Result<M>
+    /// The row labelled `label`: `M::find` of the `id` the row gives, else of `identify(label)`. Strict loading is
+    /// off for it (Rails `FixtureSet#find`): a model declared `strict_loading_by_default` comes back in its loaded
+    /// form, as from [`strict_loading_off`](crate::model::Record::strict_loading_off); any other is the model itself.
+    pub async fn get<M, E>(&self, label: &str, db: &E) -> Result<M::OfFixture>
     where
         M: Keyed<Key = Id<M>>,
         E: Executor,
@@ -1197,6 +1199,7 @@ impl Fixtures {
         M::unscoped()
             .__in_find(Id::new(given.unwrap_or_else(|| identify(label))), db)
             .await
+            .map(M::__of_fixture)
     }
 
     /// The key tuple of the composite-key row labelled `label`: each key column's value as the
@@ -1255,17 +1258,19 @@ impl Fixtures {
     }
 
     /// The row of a composite-key model labelled `label` (Rails `cpk_orders(:label)`).
-    pub async fn get_composite<M, E>(&self, label: &str, db: &E) -> Result<M>
+    pub async fn get_composite<M, E>(&self, label: &str, db: &E) -> Result<M::OfFixture>
     where
         M: Keyed,
         M::Key: CompositeFixtureKey,
         E: Executor,
     {
-        M::__in_find(self.composite_key::<M>(label)?, db).await
+        M::__in_find(self.composite_key::<M>(label)?, db)
+            .await
+            .map(M::__of_fixture)
     }
 
     /// Several labelled rows, in the order given (`users(:david, :steve)`).
-    pub async fn get_all<M, E>(&self, labels: &[&str], db: &E) -> Result<Vec<M>>
+    pub async fn get_all<M, E>(&self, labels: &[&str], db: &E) -> Result<Vec<M::OfFixture>>
     where
         M: Keyed<Key = Id<M>>,
         E: Executor,
@@ -1278,7 +1283,7 @@ impl Fixtures {
     }
 
     /// Every fixture row of `M`, in the order the fixture file lists them.
-    pub async fn all<M, E>(&self, db: &E) -> Result<Vec<M>>
+    pub async fn all<M, E>(&self, db: &E) -> Result<Vec<M::OfFixture>>
     where
         M: Keyed<Key = Id<M>>,
         E: Executor,
@@ -1457,8 +1462,8 @@ pub trait Fixture: Keyed<Key = Id<Self>> {
         label: &'a str,
     ) -> crate::exec::Run<
         impl core::future::IntoFuture<
-                Output = Result<Self>,
-                IntoFuture = impl core::future::Future<Output = Result<Self>> + Send + 'a,
+                Output = Result<Self::OfFixture>,
+                IntoFuture = impl core::future::Future<Output = Result<Self::OfFixture>> + Send + 'a,
             > + 'a,
         crate::exec::AnyExec,
     > {
@@ -1520,8 +1525,8 @@ macro_rules! fixture_accessors {
                     label: &'a str,
                 ) -> $crate::exec::Run<
                     impl ::core::future::IntoFuture<
-                    Output = $crate::error::Result<$model>,
-                    IntoFuture = impl ::core::future::Future<Output = $crate::error::Result<$model>> + Send + 'a,
+                    Output = $crate::error::Result<<$model as $crate::model::Model>::OfFixture>,
+                    IntoFuture = impl ::core::future::Future<Output = $crate::error::Result<<$model as $crate::model::Model>::OfFixture>> + Send + 'a,
                 > + 'a,
                     $crate::exec::AnyExec,
                 > {

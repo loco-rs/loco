@@ -1,4 +1,6 @@
 //! What a lazily read row says of strict loading, and what its own reads answer.
+use loco_orm::fixtures::{Fixture, Fixtures};
+
 use super::*;
 
 #[model(table_name = "crews")]
@@ -189,5 +191,90 @@ async fn a_strict_row_may_read_a_parent_it_does_not_have() {
         // `HasManyThroughAssociation#find_target` answers the empty list before it looks at the mark.
         refused!(crews[0].related(Crew::parts).all().on(db), "Crew", "parts");
         assert!(crews[1].related(Crew::parts).all().on(db).await.unwrap().is_empty());
+    }
+}
+
+/// `yards`, never strict.
+#[model(table_name = "yards", strict_loading_by_default = false)]
+#[has_many(ships: Ship, foreign_key = yard_id)]
+pub struct Easy {
+    pub id: Id<Easy>,
+}
+
+/// `yards`, always strict.
+#[model(table_name = "yards", strict_loading_by_default = true)]
+#[has_many(ships: Ship, foreign_key = yard_id)]
+pub struct Guarded {
+    pub id: Id<Guarded>,
+}
+
+/// What a model says wins over the process-wide default; a model that says nothing follows it.
+#[tokio::test]
+async fn the_models_own_setting_wins_over_the_default() {
+    if !support::alone("OWN_STRICT_DEFAULT", "1") {
+        return;
+    }
+    for db in fleet("own_st_default").await {
+        let db = &db;
+        assert!(!Yard::find(1).on(db).await.unwrap().is_strict_loading());
+        assert!(!Easy::find(1).on(db).await.unwrap().is_strict_loading());
+        assert!(Guarded::find(1).on(db).await.unwrap().is_strict_loading());
+
+        loco_orm::load::set_strict_loading_by_default(true);
+        let yard = Yard::find(1).on(db).await.unwrap();
+        assert!(yard.is_strict_loading());
+        refused!(yard.related(Yard::ships).all().on(db), "Yard", "ships");
+        let guarded = Guarded::find(1).on(db).await.unwrap();
+        refused!(guarded.related(Guarded::ships).all().on(db), "Guarded", "ships");
+
+        let easy = Easy::find(1).on(db).await.unwrap();
+        assert!(!easy.is_strict_loading());
+        assert_eq!(easy.related(Easy::ships).all().on(db).await.unwrap().len(), 1);
+        assert_eq!(easy.related_unscoped(Easy::ships).all().on(db).await.unwrap().len(), 1);
+        let row = Easy::query().readonly().first().on(db).await.unwrap().unwrap();
+        assert_eq!(row.related(Easy::ships).all().on(db).await.unwrap().len(), 1);
+        let loaded = Easy::query().includes(Easy::ships).first().on(db).await.unwrap().unwrap();
+        assert!(!loaded.is_strict_loading());
+        assert_eq!(loaded.related(Easy::ships).all().on(db).await.unwrap().len(), 1);
+        loco_orm::load::set_strict_loading_by_default(false);
+    }
+}
+
+loco_orm::fixture_accessors! {
+    struct Seeds { guarded: Guarded, watched: Watched, yards: Yard }
+}
+
+/// Rails `FixtureSet#find` turns strict loading off for the record it hands out.
+#[tokio::test]
+async fn a_fixtures_record_is_not_strict() {
+    for db in fleet("own_st_fixture").await {
+        let db = &db;
+        let fixtures = Fixtures::new()
+            .table::<Guarded>("one: { id: 1 }")
+            .unwrap()
+            .table::<Watched>("one: { id: 1, yard_id: 1 }")
+            .unwrap();
+        let yard = Guarded::fixture(&fixtures, "one").on(db).await.unwrap();
+        assert!(!yard.is_strict_loading() && yard.is_strict_loading_all());
+        assert_eq!(yard.related(Guarded::ships).all().on(db).await.unwrap().len(), 1);
+        let yard = yard.reload().on(db).await.unwrap();
+        assert!(!yard.is_strict_loading());
+        assert_eq!(yard.related(Guarded::ships).all().on(db).await.unwrap().len(), 1);
+        assert!(Guarded::find(yard.id).on(db).await.unwrap().is_strict_loading());
+
+        // The other ways to a fixture's record.
+        assert!(!fixtures.get::<Guarded>("one").on(db).await.unwrap().is_strict_loading());
+        assert!(!fixtures.all::<Guarded>().on(db).await.unwrap()[0].is_strict_loading());
+        let seeds = Seeds::new(fixtures);
+        assert!(!seeds.guarded("one").on(db).await.unwrap().is_strict_loading());
+
+        // The mode stays.
+        let ship = seeds.watched("one").on(db).await.unwrap();
+        assert!(!ship.is_strict_loading() && ship.is_strict_loading_n_plus_one_only());
+        assert!(ship.related(Watched::parts).all().on(db).await.unwrap()[0].is_strict_loading());
+
+        // Any other model comes back as itself.
+        let fixtures = Fixtures::new().table::<Yard>("one: { id: 1 }").unwrap();
+        let _: Yard = Yard::fixture(&fixtures, "one").on(db).await.unwrap();
     }
 }

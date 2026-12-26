@@ -3153,7 +3153,9 @@ section 358.
 `db.on_strict_loading_violation(|e| ..)` receives each one (`e.owner()`, `e.association()`: Rails'
 `strict_loading_violation.active_record` with `owner` and `reflection`). `Raise` is the default and is what the
 examples above show. The setting belongs to the pool handle. A model declared `strict_loading_by_default` is
-strict as a plain record too (`Tag::find(id).on(db)?.is_strict_loading()`). Corpus app `nplusone`.
+strict as a plain record too (`Tag::find(id).on(db)?.is_strict_loading()`). What a model declares wins over the
+process-wide `load::set_strict_loading_by_default(true)`: with `#[model(strict_loading_by_default = false)]` its
+records are never strict; a model that declares nothing follows the default. Corpus app `nplusone`.
 
 Declared on the association (Rails `has_many :books, strict_loading: true`) the option guards the association:
 a lazy `related(Author::books)` is `Error::StrictLoading` and sends no statement, a `includes(Author::books)` preload

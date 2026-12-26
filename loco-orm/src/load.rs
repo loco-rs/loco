@@ -2809,7 +2809,8 @@ static STRICT_BY_DEFAULT: std::sync::atomic::AtomicBool = std::sync::atomic::Ato
 
 /// `ActiveRecord::Base.strict_loading_by_default = value`, for every model in the process: a lazy
 /// `related(..)` on a record is `Error::StrictLoading` unless the record says
-/// `strict_loading_off()` or the relation is declared `strict_loading = false`. Off by default.
+/// `strict_loading_off()`, its model says `#[model(strict_loading_by_default = false)]` or the relation is
+/// declared `strict_loading = false`. Off by default.
 pub fn set_strict_loading_by_default(value: bool) {
     STRICT_BY_DEFAULT.store(value, std::sync::atomic::Ordering::Relaxed);
 }
@@ -2818,6 +2819,11 @@ pub fn set_strict_loading_by_default(value: bool) {
 #[must_use]
 pub fn strict_loading_by_default() -> bool {
     STRICT_BY_DEFAULT.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Whether a plain record of `M` is strict: what the model declares, else the process-wide default.
+pub(crate) fn strict_by_default<M: Model>() -> bool {
+    M::STRICT_BY_DEFAULT.unwrap_or_else(strict_loading_by_default)
 }
 
 /// The mark `strict_loading` puts in a load list (Rails `strict_loading!`): it loads nothing,
@@ -2902,6 +2908,7 @@ pub trait KeptMark<M: Model>: Load<M, Value = ()> {}
 impl<M: Model> KeptMark<M> for StrictMark {}
 impl<M: Model> KeptMark<M> for CollectionMark {}
 impl<M: Model> KeptMark<M> for NPlusOneMark {}
+impl<M: Model> KeptMark<M> for LooseMark {}
 
 /// The strict-loading mode of a row (Rails `strict_loading_mode`): what its lazy reads answer.
 #[doc(hidden)]
@@ -3851,7 +3858,7 @@ impl<M: Model> LoadSet<M> for () {
     type Mode = M::StrictMode;
     const STRICT: bool = false;
     fn strict_in(_values: &()) -> bool {
-        strict_loading_by_default()
+        strict_by_default::<M>()
     }
     fn wrap(model: M, _values: ()) -> M {
         model
