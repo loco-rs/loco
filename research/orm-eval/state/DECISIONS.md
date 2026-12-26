@@ -3113,3 +3113,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D3855 | ActiveModel base (23 Dec) | one file per porting group for error mappings (`oracle/mappings.d/`), gaps (`state/gaps/`) and decisions (`state/DECISIONS.d/`); ratchet.py protects mappings.d as it does mappings.toml, ormlib.py reads both decision places | [D3855](decisions/D3855.md) |
 | D3856 | merge (23 Dec) | scope.py finds ormlib under `python3 -I`, as verify.sh runs it | [D3856](decisions/D3856.md) |
 | D3853 | ActiveModel base (23 Dec) | scope.py writes `loco-orm-conformance/SCOPE.md` from the manifest; verify.sh fails when the file is not current | [D3853](decisions/D3853.md) |
+| D4250 | dirty tracking (26 Dec) | in-place edits (4 rows of dirty_test, was na(R09) by D3607) and the row read with a column list (was compile-fail) are ports, over `Tracked` and `select_partial` | [D4250](decisions/D4250.md) |

@@ -5,6 +5,8 @@
 //! (a dirty marker on an unchanged value) has no counterpart.
 
 use loco_orm::raw;
+use loco_orm::types::Attr;
+use loco_orm::zone::{with_zone, TimeZone, ZonedAttr};
 use loco_orm_conformance::ar::{LockedWithCustomColumn, LockedWithoutDefault};
 use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
@@ -201,57 +203,63 @@ use loco_orm_conformance::models::{NumericData, Pirate, Topic};
 
 #[tokio::test]
 async fn dirty__test_nullable_number_not_marked_as_changed_if_new_value_is_blank() {
-    let cx = Cx::new(&[]).await;
-    let tx = cx.tx().await;
-    let pirate = Pirate::new().create().on(&tx).await.unwrap();
+    let _cx = Cx::new(&[]).await;
     for _ in 0..2 {
-        let change = pirate.clone().change().set(Pirate::parrot_id, None);
-        check("L188", &!change.will_save_change_to(Pirate::parrot_id));
-        check("L189", &change.attribute_change(Pirate::parrot_id));
+        let row = Pirate::new().set(Pirate::parrot_id, None);
+        check("L188", &!row.will_save_change_to(Pirate::parrot_id));
+        check("L189", &row.attribute_change(Pirate::parrot_id));
     }
 }
 
 #[tokio::test]
 async fn dirty__test_nullable_decimal_not_marked_as_changed_if_new_value_is_blank() {
-    let cx = Cx::new(&[]).await;
-    let tx = cx.tx().await;
-    let row = NumericData::new().create().on(&tx).await.unwrap();
+    let _cx = Cx::new(&[]).await;
     for _ in 0..2 {
-        let change = row.clone().change().set(NumericData::bank_balance, None);
-        check(
-            "L198",
-            &!change.will_save_change_to(NumericData::bank_balance),
-        );
-        check("L199", &change.attribute_change(NumericData::bank_balance));
+        let row = NumericData::new().set(NumericData::bank_balance, None);
+        check("L198", &!row.will_save_change_to(NumericData::bank_balance));
+        check("L199", &row.attribute_change(NumericData::bank_balance));
     }
 }
 
 #[tokio::test]
 async fn dirty__test_nullable_float_not_marked_as_changed_if_new_value_is_blank() {
-    let cx = Cx::new(&[]).await;
-    let tx = cx.tx().await;
-    let row = NumericData::new().create().on(&tx).await.unwrap();
+    let _cx = Cx::new(&[]).await;
     for _ in 0..2 {
-        let change = row.clone().change().set(NumericData::temperature, None);
-        check(
-            "L208",
-            &!change.will_save_change_to(NumericData::temperature),
-        );
-        check("L209", &change.attribute_change(NumericData::temperature));
+        let row = NumericData::new().set(NumericData::temperature, None);
+        check("L208", &!row.will_save_change_to(NumericData::temperature));
+        check("L209", &row.attribute_change(NumericData::temperature));
     }
+}
+
+/// `topics` with a zone-aware `written_on`.
+#[model(table_name = "topics")]
+struct EdinburghTopic {
+    id: Id<EdinburghTopic>,
+    #[timestamp(none)]
+    written_on: Option<Attr<ZonedAttr>>,
 }
 
 #[tokio::test]
 async fn dirty__test_nullable_datetime_not_marked_as_changed_if_new_value_is_blank() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let topic = Topic::new().create().on(&tx).await.unwrap();
-    check("L219", &topic.written_on);
-    for _ in 0..2 {
-        let change = topic.clone().change().set(Topic::written_on, None);
-        check("L223", &change.attribute(Topic::written_on));
-        check("L224", &!change.will_save_change_to(Topic::written_on));
-    }
+    with_zone(TimeZone::named("Edinburgh").unwrap(), async {
+        let topic = EdinburghTopic::new().create().on(&tx).await.unwrap();
+        check("L219", &topic.written_on.map(|w| w.0.utc()));
+        // `["", nil]`: a blank string casts to nil.
+        for blank in [Some(""), None] {
+            let blank = blank.and_then(|b| Attr::<ZonedAttr>::cast(b).unwrap());
+            let topic = EdinburghTopic::find(topic.id).on(&tx).await.unwrap();
+            let change = topic.change().set(EdinburghTopic::written_on, blank);
+            let written = change.attribute(EdinburghTopic::written_on);
+            check("L223", &written.map(|w| w.0.utc()));
+            check(
+                "L224",
+                &!change.will_save_change_to(EdinburghTopic::written_on),
+            );
+        }
+    })
+    .await;
 }
 
 /// Whether a topic of this title is stored (`persisted?`).
