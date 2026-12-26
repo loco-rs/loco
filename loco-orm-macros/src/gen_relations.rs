@@ -724,6 +724,10 @@ impl Generator<'_> {
                 .scope_with
                 .as_ref()
                 .map(|_| quote! { const OWNER_SCOPED: bool = true; });
+            let has_scope = (relation.scope.is_some()
+                || relation.scope_with.is_some()
+                || relation.scope_on.is_some())
+            .then(|| quote! { const HAS_SCOPE: bool = true; });
             let through_flag = relation.through.is_some();
             let kind_name = match (relation.kind, relation.through.is_some()) {
                 (RelationKind::BelongsTo, _) => "belongs_to",
@@ -1026,6 +1030,7 @@ impl Generator<'_> {
                     fn source_key(__source: &#model) -> ::core::option::Option<Self::Key> {
                         #source_key
                     }
+                    #has_scope
                     #owner_scoped_const
                     #owner_scope
                     #through_merge

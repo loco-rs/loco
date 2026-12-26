@@ -59,6 +59,7 @@ mod qr_pg_unlogged;
 mod qr_pool_runtime;
 mod readonly_columns;
 mod relation_creates;
+mod relation_scope_info;
 mod rollback_callbacks;
 mod rr_features;
 mod runtime_attributes;
