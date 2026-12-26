@@ -197,6 +197,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - loco-orm: `DatabaseTasks::drop_current_checked` and its siblings check the environment of every database before they change one; `ConnectOptions::environment` names it.
 - `post.assoc(Post::comments).size()`, `is_empty()`, `any()` and `has_none()` read an active `counter_cache` without a statement, as in Rails, and count the rows once something was written through that proxy.
 - `delete_ids` on a collection proxy (Rails `post.tags.delete(1, 2)`): on a many-to-many the join rows go without the targets being read.
+- `update_cascading(Order::book, [&mut book])`: `cascade(..)` and `update()`, with the new key set in the children you hold as well.
 - `update_columns_touching(Stamps::now())`, for Rails' `update_columns(.., touch: true)`; `Stamps::at(time)` and `.and(column)` for its other forms.
 - `dependent = destroy_async` on a `has_many` with `through`, on `belongs_to` and on a polymorphic `belongs_to`; `#[model(destroy_async_batch_size = n)]`; `ensuring_owner_was` on all of them. A job whose owner still exists fails with `orm::Error::OwnerNotDestroyed`, as in Rails. Before, it destroyed nothing and succeeded.
 - `Query::merge` takes a `readonly()` query and gives a readonly one, as in Rails; `ReadonlyQuery::merge`.
@@ -282,6 +283,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 ### Fixed
 
 - loco-orm: `DatabaseTasks::truncate_all`, the schema dump and the protected-environment check know the migration ledger and `ar_internal_metadata` under another name, prefix or suffix. `truncate_all` emptied them, so the next run applied every migration again. `ConnectOptions::ledger_table` and `internal_metadata` (or the same on `DbConfig`) give the names to a process that runs no migrator; without them `truncate_all` empties nothing and says which table it does not know.
+- `clear` of a `has_many` sends its one `UPDATE` or `DELETE` and answers how many rows that wrote; it counted them with a statement of its own first.
+- `RelationInfo::scoped` is true for every association declared with a scope, one that only includes among them, and false for one whose target has a default scope (Rails `reflection.scope`).
 - Creating through a many-to-many query (`post.related(Post::tags).create(..)`, `first_or_create`, ..) writes the join row, as `post.tags.create` does in Rails. It inserted a tag linked to nothing. A nested `through` and a bulk write there are refused.
 - Creating through a relation of an unsaved owner returns `orm::Error::OwnerNotSaved`, as Rails refuses it. It stored a child without an owner.
 - `Graph`, as Rails saves a record: a new `has_one` takes the old one out; a stored child joins a stored owner without `autosave`; a nested entry assigns to the record that was built; a `Sibling` under a `has_many` is linked; `belongs_to_morph` follows `primary_key`; `through` runs the add callbacks of its join; two `set_ids` over one table both stay on a new owner; `load_target` sees nested entries and assigned keys; the nested entries inside a `belongs_to` entry are saved; the saved owner has its new `counter_cache` values.

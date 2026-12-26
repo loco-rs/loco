@@ -2192,6 +2192,9 @@ pub trait Relation: Copy + Send + Sync + 'static {
     /// The deprecated relations a `through` chain passes over.
     #[doc(hidden)]
     const NESTED_USES: Option<NestedUses> = None;
+    /// Whether the declaration has a `scope`, `scope_with` or `scope_on`.
+    #[doc(hidden)]
+    const HAS_SCOPE: bool = false;
     /// `autosave` / `autosave = false` on the declaration; `None` when not written.
     #[doc(hidden)]
     const AUTOSAVE: Option<bool> = None;
@@ -3369,7 +3372,8 @@ pub struct RelationInfo {
     /// Whether a save checks the associated records first (Rails `reflection.validate?`): the
     /// declaration's `validate`, else on for `autosave` and for a collection.
     pub validates: bool,
-    /// The scope of the link filters or orders the target (Rails `reflection.scope.present?`).
+    /// Declared with a scope, whatever it does (Rails `reflection.scope.present?`). A default scope
+    /// of the target, or the scope of an association a `through` goes by, is not this one's.
     pub scoped: bool,
     /// [`Relation::INVERTIBLE`].
     #[doc(hidden)]
@@ -3403,6 +3407,7 @@ pub struct RelationFacts {
     association_primary_key: Option<RelColumn>,
     counter_cache: Option<RelColumn>,
     validates: bool,
+    scoped: bool,
 }
 
 impl RelationFacts {
@@ -3427,6 +3432,7 @@ impl RelationFacts {
                 association_primary_key: R::ASSOCIATION_PRIMARY_KEY,
                 counter_cache: R::COUNTER_CACHE,
                 validates: crate::write::graph::validates::<R>(),
+                scoped: R::HAS_SCOPE,
             }
         }
     }
@@ -3493,7 +3499,7 @@ impl RelationFacts {
             counter_cache_active: self.counter_active,
             autosave: self.autosave,
             validates: self.validates,
-            scoped: hops.iter().any(|h| !h.scope.is_empty()),
+            scoped: self.scoped,
             invertible: self.invertible,
             rest: first.filter(|_| direct).map_or(&[], |h| h.rest),
         }

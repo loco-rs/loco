@@ -405,6 +405,7 @@ posts.foreign_key;                 // Some("author_id") (reflection.foreign_key)
 posts.association_primary_key;     // Some("id")
 posts.active_record_primary_key;   // Some("id")
 posts.collection;                  // true              (reflection.collection?)
+posts.scoped;                      // false: declared without a `scope` (reflection.scope)
 
 let comments = RelationInfo::describe(Author::comments);   // has_many :comments, through: :posts
 comments.through;                  // true              (a ThroughReflection)
