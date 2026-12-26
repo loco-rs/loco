@@ -6,33 +6,30 @@ use loco_orm_conformance::ar::au::{
     before_iris, take_log, AuCbPerson, AuComment, AuDestroyByParentAuthor, AuDestroyByParentBook,
     AuEye, AuIris, AuReference, PostWithAfterCreate,
 };
+use loco_orm_conformance::oracle::check_pair_equal;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
 async fn autosave_association__test_autosave_works_even_when_other_callbacks_update_the_parent_model(
 ) {
-    // Rails hands the new person an already stored reference; a `Graph` child is always a new
-    // row, so the person gets a new one. The path under test is the same: the autosaved
-    // `has_many` and the `after_create` that updates the person itself (`Chain::autosave` +
-    // `after_write`, placed in that order).
+    // `person.create!(first_name: "foo", references: [reference_instance])`: a stored reference, an
+    // autosaved `has_many` and an `after_create` that updates the person itself.
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
+    let reference = AuReference::new()
+        .create()
+        .on(&tx)
+        .await
+        .expect("reference");
     let saved = Graph::create(AuCbPerson::new().set(AuCbPerson::first_name, "foo"))
-        .has_many(AuCbPerson::references, AuReference::new())
+        .has_many(AuCbPerson::references, Graph::of(&reference))
         .save()
         .on(&tx)
         .await
         .expect("person");
-    let reference = saved
-        .related(AuCbPerson::references)
-        .first()
-        .on(&tx)
-        .await
-        .expect("read");
-    check(
-        "L68",
-        &reference.and_then(|r| r.person_id).map(|id| *id.get()),
-    );
+    let reference = reference.reload().on(&tx).await.expect("reload");
+    check("L68", &reference.person_id.map(|id| *id.get()));
+    check_pair_equal("L68#0", &reference.person_id, &Some(saved.id));
     let person = AuCbPerson::find(saved.id).on(&tx).await.expect("person");
     check("L69", &person.first_name);
 }

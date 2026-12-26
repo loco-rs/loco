@@ -659,8 +659,8 @@ area = "associations"
 ruby = "test_circular_autosave_does_not_validate_children"
 class = "TestDefaultAutosaveAssociationOnAHasManyAssociation"
 kind = "def"
-status = "compile-fail"
-decision = "D3622"
+status = "port"
+decision = "D4107"
 tags = ["was:na(R18)"]
 
 [[test]]
