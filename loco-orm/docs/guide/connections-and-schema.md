@@ -751,7 +751,7 @@ columns, and a polymorphic one's type, differ); `saved.association_previously_ch
 switches them back. `tx.raw_connection().await?` first sends the `BEGIN` and every `SAVEPOINT`; `.execute(sql)` runs a statement.
 
 **Optimizer hints.** `Post::query().optimizer_hints("NO_INDEX(posts)")` renders `SELECT /*+ NO_INDEX(posts) */ ..`
-right after `SELECT` (before `DISTINCT`), joined by a space, deduplicated across `merge`, and sanitised as `annotate` is
+right after `SELECT` (before `DISTINCT`), joined by a space, deduplicated across `merge` (a blank hint is dropped), and sanitised as `annotate` is
 (`**//X//**` becomes `** //X// **`, a leading `/*+` and trailing `*/` are stripped).
 
 **`LIKE` escapes.** `sanitize_like(text, escape)` puts `escape` before `%`, `_` and itself;

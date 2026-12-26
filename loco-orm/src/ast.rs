@@ -1064,9 +1064,10 @@ pub enum Clause {
     From,
 }
 
-/// Add an `annotate` note to `notes` unless it is there already.
+/// Add an `annotate` note or an optimizer hint to `notes` unless it is there already. A blank one is
+/// dropped (Rails `compact_blank!`), so it never writes an empty comment.
 pub fn add_note(notes: &mut Vec<&'static str>, note: &'static str) {
-    if !notes.contains(&note) {
+    if !note.trim().is_empty() && !notes.contains(&note) {
         notes.push(note);
     }
 }
