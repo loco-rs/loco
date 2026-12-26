@@ -1041,7 +1041,12 @@ async fn tasks__database_tasks__test_migrate_clears_schema_cache_afterward() {
         .load_schema_cache(r#"{"indexes":{"zz_probe":[]},"defaults":{"zz_probe":[]}}"#)
         .await
         .unwrap_or_else(|e| panic!("load_schema_cache: {e}"));
-    let warm = m.db().dump_schema_cache().await.unwrap().contains("zz_probe");
+    let warm = m
+        .db()
+        .dump_schema_cache()
+        .await
+        .unwrap()
+        .contains("zz_probe");
     DatabaseTasks::new("db")
         .migrate(m.db(), &Migrations::new(), &MigrateOptions::default())
         .await
@@ -1049,6 +1054,13 @@ async fn tasks__database_tasks__test_migrate_clears_schema_cache_afterward() {
     // Rails counts the `clear!` calls: one, once the warm cache is empty.
     check(
         "L1254",
-        &usize::from(warm && !m.db().dump_schema_cache().await.unwrap().contains("zz_probe")),
+        &usize::from(
+            warm && !m
+                .db()
+                .dump_schema_cache()
+                .await
+                .unwrap()
+                .contains("zz_probe"),
+        ),
     );
 }

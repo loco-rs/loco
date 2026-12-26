@@ -131,7 +131,8 @@ violations found in your fixture data. ..."), naming the table. `Model::fixture(
 reads a row back by label (`Model::find(identify(label))`); `fx.get::<Model>(label)` is the same read with the model
 named on the call. `labels::<Model>()` lists a table's labels. Strict loading is off for the record, as in Rails: a
 model declared `strict_loading_by_default` comes back in its loaded form, the type `strict_loading_off()` answers, and
-its associations can be read lazily. A model that is strict only through `load::set_strict_loading_by_default(true)`
+its associations can be read lazily. `Model::fixture` gives that form by itself; `get`, `get_all`, `get_composite` and
+`all` take its type, `<Model as loco_orm::Model>::OfFixture`. A model that is strict only through `load::set_strict_loading_by_default(true)`
 comes back as the plain, strict record: call `strict_loading_off()` on it.
 
 ```rust

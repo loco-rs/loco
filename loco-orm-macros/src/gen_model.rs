@@ -1061,13 +1061,15 @@ impl Generator<'_> {
             (
                 self.strict_by_default == Some(true),
                 quote!(
-                    const STRICT_BY_DEFAULT: ::core::option::Option<bool> = ::core::option::Option::Some(true);
+                    const STRICT_BY_DEFAULT: ::core::option::Option<bool> =
+                        ::core::option::Option::Some(true);
                 ),
             ),
             (
                 self.strict_by_default == Some(false),
                 quote!(
-                    const STRICT_BY_DEFAULT: ::core::option::Option<bool> = ::core::option::Option::Some(false);
+                    const STRICT_BY_DEFAULT: ::core::option::Option<bool> =
+                        ::core::option::Option::Some(false);
                 ),
             ),
         ]
@@ -1212,13 +1214,15 @@ impl Generator<'_> {
             (self.strict_by_default == Some(true)).then(|| quote!(#p::LooseMark))
         };
         let loaded = &self.loaded;
-        let (of_fixture_ty, of_fixture_val) = match of_fixture {
-            Some(mark) => (
-                quote!(#loaded<(#mark, ())>),
-                quote!(#loaded { model: self, values: ((), ()) }),
-            ),
-            None => (quote!(Self), quote!(self)),
-        };
+        let (of_fixture_ty, of_fixture_val) = of_fixture.map_or_else(
+            || (quote!(#model), quote!(row)),
+            |mark| {
+                (
+                    quote!(#loaded<(#mark, ())>),
+                    quote!(#loaded { model: row, values: ((), ()) }),
+                )
+            },
+        );
         let destroy_async_batch_size = self.destroy_async_batch_size.map(|size| {
             quote!(const DESTROY_ASYNC_BATCH_SIZE: ::core::option::Option<usize> = ::core::option::Option::Some(#size);)
         });
@@ -1373,15 +1377,19 @@ impl Generator<'_> {
                 type Model = #model;
             }
 
+            impl #p::FixtureRecord for #of_fixture_ty {
+                type Model = #model;
+                #[inline]
+                fn of_fixture(row: #model) -> Self {
+                    #of_fixture_val
+                }
+            }
+
             impl #p::Model for #model {
                 type __Tag = #tag;
                 type Cols = (#(#spike_groups,)*);
                 type StrictMode = #strict_mode;
                 type OfFixture = #of_fixture_ty;
-                #[inline]
-                fn __of_fixture(self) -> Self::OfFixture {
-                    #of_fixture_val
-                }
                 const COLUMN_NAMES: &'static [&'static str] = &[#(#spike_names),*];
                 const NAME: &'static str = #model_name;
                 const TABLE: &'static str = #table;

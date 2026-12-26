@@ -1164,27 +1164,29 @@ impl Fixtures {
         Ok(())
     }
 
-    /// The row labelled `label`: `M::find` of the `id` the row gives, else of `identify(label)`. Strict loading is
-    /// off for it (Rails `FixtureSet#find`): a model declared `strict_loading_by_default` comes back in its loaded
-    /// form, as from [`strict_loading_off`](crate::model::Record::strict_loading_off); any other is the model itself.
-    pub async fn get<M, E>(&self, label: &str, db: &E) -> Result<M::OfFixture>
+    /// The row labelled `label`: `Model::find` of the `id` the row gives, else of `identify(label)`. The record's
+    /// type names the model: `let david: Author = fixtures.get("david")`, or `get::<Author>("david")`. Strict
+    /// loading is off for it (Rails `FixtureSet#find`), so for a model declared `strict_loading_by_default` the type
+    /// is its [`OfFixture`](Model::OfFixture): [`Fixture::fixture`] needs only the model.
+    pub async fn get<R, E>(&self, label: &str, db: &E) -> Result<R>
     where
-        M: Keyed<Key = Id<M>>,
+        R: FixtureRecord,
+        R::Model: Keyed<Key = Id<R::Model>>,
         E: Executor,
     {
         let found = self
             .tables
             .iter()
-            .filter(|t| t.table == M::TABLE)
+            .filter(|t| t.table == <R::Model>::TABLE)
             .find_map(|t| t.rows.iter().find(|r| r.label == label).map(|r| (t, r)));
         let row = found.map(|(_, r)| r);
         let Some(row) = row else {
             // Rails: `StandardError`, "No fixture named 'x' found for fixture set 'topics'".
             return Err(Error::not_found_where(
-                M::NAME,
+                <R::Model>::NAME,
                 Some(format!(
                     "No fixture named '{label}' found for fixture set '{}'",
-                    M::TABLE
+                    <R::Model>::TABLE
                 )),
             ));
         };
@@ -1192,14 +1194,14 @@ impl Fixtures {
         // by it, any other by the label's hash.
         let given = row
             .values
-            .get(M::KEY_COLUMN)
+            .get(<R::Model>::KEY_COLUMN)
             .and_then(scalar_text)
             .and_then(|text| text.parse::<i64>().ok());
         // Rails: `model_class.unscoped { model_class.find(..) }`: a default scope does not hide a fixture.
-        M::unscoped()
+        <R::Model>::unscoped()
             .__in_find(Id::new(given.unwrap_or_else(|| identify(label))), db)
             .await
-            .map(M::__of_fixture)
+            .map(R::of_fixture)
     }
 
     /// The key tuple of the composite-key row labelled `label`: each key column's value as the
@@ -1258,39 +1260,46 @@ impl Fixtures {
     }
 
     /// The row of a composite-key model labelled `label` (Rails `cpk_orders(:label)`).
-    pub async fn get_composite<M, E>(&self, label: &str, db: &E) -> Result<M::OfFixture>
+    pub async fn get_composite<R, E>(&self, label: &str, db: &E) -> Result<R>
     where
-        M: Keyed,
-        M::Key: CompositeFixtureKey,
+        R: FixtureRecord,
+        R::Model: Keyed,
+        <R::Model as Keyed>::Key: CompositeFixtureKey,
         E: Executor,
     {
-        M::__in_find(self.composite_key::<M>(label)?, db)
+        <R::Model>::__in_find(self.composite_key::<R::Model>(label)?, db)
             .await
-            .map(M::__of_fixture)
+            .map(R::of_fixture)
     }
 
     /// Several labelled rows, in the order given (`users(:david, :steve)`).
-    pub async fn get_all<M, E>(&self, labels: &[&str], db: &E) -> Result<Vec<M::OfFixture>>
+    pub async fn get_all<R, E>(&self, labels: &[&str], db: &E) -> Result<Vec<R>>
     where
-        M: Keyed<Key = Id<M>>,
+        R: FixtureRecord,
+        R::Model: Keyed<Key = Id<R::Model>>,
         E: Executor,
     {
         let mut out = Vec::with_capacity(labels.len());
         for label in labels {
-            out.push(self.__in_get::<M, E>(label, db).await?);
+            out.push(self.__in_get::<R, E>(label, db).await?);
         }
         Ok(out)
     }
 
-    /// Every fixture row of `M`, in the order the fixture file lists them.
-    pub async fn all<M, E>(&self, db: &E) -> Result<Vec<M::OfFixture>>
+    /// Every fixture row of the model, in the order the fixture file lists them.
+    pub async fn all<R, E>(&self, db: &E) -> Result<Vec<R>>
     where
-        M: Keyed<Key = Id<M>>,
+        R: FixtureRecord,
+        R::Model: Keyed<Key = Id<R::Model>>,
         E: Executor,
     {
-        let labels: Vec<String> = self.labels::<M>().into_iter().map(String::from).collect();
+        let labels: Vec<String> = self
+            .labels::<R::Model>()
+            .into_iter()
+            .map(String::from)
+            .collect();
         let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
-        self.__in_get_all::<M, E>(&refs, db).await
+        self.__in_get_all::<R, E>(&refs, db).await
     }
 }
 
@@ -1453,6 +1462,21 @@ impl FixtureCache {
     }
 }
 
+/// What [`Fixtures::get`] answers: the model itself, or for a model declared `strict_loading_by_default` its loaded
+/// form with strict loading off. `#[model]` implements it.
+#[diagnostic::on_unimplemented(
+    message = "a fixture of `{Self}` is not read as `{Self}`",
+    note = "strict loading is off for a fixture's record: for a model declared `strict_loading_by_default` use `Model::fixture(&fixtures, label)`, or the type `<Model as loco_orm::Model>::OfFixture`"
+)]
+pub trait FixtureRecord: Send + Sized {
+    /// The model the row is read from.
+    type Model: Model;
+
+    /// The record of a fixture, from the row.
+    #[doc(hidden)]
+    fn of_fixture(row: Self::Model) -> Self;
+}
+
 /// Rails' fixture accessor `authors(:david)`: `Author::fixture(&fx, "david").on(&db)` is
 /// [`Fixtures::get`] with the model taken from the path, so the row's type needs no annotation.
 pub trait Fixture: Keyed<Key = Id<Self>> {
@@ -1467,7 +1491,7 @@ pub trait Fixture: Keyed<Key = Id<Self>> {
             > + 'a,
         crate::exec::AnyExec,
     > {
-        fixtures.get::<Self>(label)
+        fixtures.get::<Self::OfFixture>(label)
     }
 }
 
@@ -1530,7 +1554,7 @@ macro_rules! fixture_accessors {
                 > + 'a,
                     $crate::exec::AnyExec,
                 > {
-                    self.0.get::<$model>(label)
+                    self.0.get::<<$model as $crate::model::Model>::OfFixture>(label)
                 }
             )+
         }

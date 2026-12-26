@@ -739,7 +739,10 @@ impl DatabaseTasks {
     #[boxed]
     pub async fn dump_schema_cache(&self, db: &Db, path: &Path) -> Result<()> {
         use super::reflect::Reflect as _;
-        let mut text = format!("---\nversion: {}\ntables:\n", db.schema_cache_version().await?);
+        let mut text = format!(
+            "---\nversion: {}\ntables:\n",
+            db.schema_cache_version().await?
+        );
         for table in db.schema().all_tables().await? {
             let key: Vec<String> = table.key_order.iter().map(|c| format!("{c:?}")).collect();
             let _ = write!(

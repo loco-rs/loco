@@ -383,7 +383,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - loco-orm: `count`, `many` and `exactly_one` of a query that selects one column count that column, as in Rails: a `NULL` is left out. `size` still counts rows. `group(..).count()` does the same for the column of a `narrow_select`, and counts distinct records after `distinct`.
 - loco-orm: strict loading in the `n_plus_one_only` mode goes on through a `belongs_to` or `has_one`, as in Rails: a `has_many` read further down gives strict rows. A single row read from a collection (`first`, `find`) is strict too.
 - loco-orm: `#[model(strict_loading_by_default = false)]` wins over `set_strict_loading_by_default(true)`.
-- loco-orm: a record from a fixture of a model declared `strict_loading_by_default` is not strict, as in Rails. `Model::fixture`, `Fixtures::get` and the generated accessors answer the model's loaded form for such a model.
+- loco-orm: a record from a fixture of a model declared `strict_loading_by_default` is not strict, as in Rails. `Model::fixture` and the generated accessors answer the model's loaded form for such a model, and `Fixtures::get` takes that type, `<Model as loco_orm::Model>::OfFixture`.
 - loco-orm: a schema cache dump of another schema version is ignored with a warning, as in Rails. Its old columns and defaults were used. `ConnectOptions::check_schema_cache_dump_version(false)` skips the comparison. `Db::dump_schema_cache` and `Db::load_schema_cache` are now async.
 - loco-orm: `InfinitableZoned` is a time-zone-aware column that can hold PostgreSQL's `infinity`. Casting an infinity to `Zoned` (or to `DateAttr`, `DateTimeAttr`) is an error; it was stored as `NULL`.
 - loco-orm: a blank `annotate` or `optimizer_hints` writes no comment.

@@ -545,7 +545,10 @@ async fn a_schema_cache_file_is_loaded() {
     let size = db.schema_cache_size();
     assert!(size > 0);
     let path = file.0.join("schema_cache.json");
-    for (text, entries) in [(db.dump_schema_cache().await.unwrap(), size), (" \n".to_owned(), 0)] {
+    for (text, entries) in [
+        (db.dump_schema_cache().await.unwrap(), size),
+        (" \n".to_owned(), 0),
+    ] {
         std::fs::write(&path, text).unwrap();
         let options = ConnectOptions::new(file.url())
             .schema_cache_path(&path)

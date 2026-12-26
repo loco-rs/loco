@@ -194,7 +194,10 @@ async fn the_version_is_compared_once_on_the_callers_connection() {
         tx.rollback().await.unwrap();
         // The comparison is the framework's own read, not reported to a subscriber.
         let sent = log.all();
-        assert!(sent.len() == 2 && sent[0].starts_with("BEGIN") && sent[1] == "ROLLBACK", "{sent:?}");
+        assert!(
+            sent.len() == 2 && sent[0].starts_with("BEGIN") && sent[1] == "ROLLBACK",
+            "{sent:?}"
+        );
         // Compared when it was loaded, not at each use.
         migrate(&db).await;
         assert_eq!(warm.column_names("parcels").await.unwrap().len(), 3);

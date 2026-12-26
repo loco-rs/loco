@@ -789,10 +789,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
 
     /// What a record of a fixture is ([`Fixture`](crate::fixtures::Fixture)): the model, or for a model that is
     /// strict by default the loaded form with strict loading off (Rails `FixtureSet#find`).
-    #[doc(hidden)]
-    type OfFixture: core::borrow::Borrow<Self> + Send;
-    #[doc(hidden)]
-    fn __of_fixture(self) -> Self::OfFixture;
+    type OfFixture: crate::fixtures::FixtureRecord<Model = Self>;
 
     /// The strict-loading mode of a plain record (Rails `self.strict_loading_mode`): what
     /// `#[model(strict_loading_by_default, strict_loading_mode = "n_plus_one_only")]` declares.

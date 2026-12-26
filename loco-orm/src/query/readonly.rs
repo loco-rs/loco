@@ -89,14 +89,15 @@ impl<T: LazyReads> Readonly<T> {
     }
 
     /// [`Self::related`] without the target's default scope.
-    pub fn related_unscoped<R>(
-        &self,
-        relation: R,
-    ) -> <T::Mode as crate::load::StrictMode>::Rows<R>
+    pub fn related_unscoped<R>(&self, relation: R) -> <T::Mode as crate::load::StrictMode>::Rows<R>
     where
         R: crate::load::Relation<Source = T::Model>,
     {
-        crate::model::related_unscoped_of::<T::Mode, _, _>(self.0.__model(), relation, self.0.__strict())
+        crate::model::related_unscoped_of::<T::Mode, _, _>(
+            self.0.__model(),
+            relation,
+            self.0.__strict(),
+        )
     }
 }
 

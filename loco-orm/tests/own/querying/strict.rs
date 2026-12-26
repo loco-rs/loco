@@ -91,7 +91,14 @@ macro_rules! refused {
     ($read:expr, $model:literal, $association:literal) => {{
         let error = $read.await.unwrap_err();
         assert!(
-            matches!(&error, Error::StrictLoading { model: $model, association: $association, .. }),
+            matches!(
+                &error,
+                Error::StrictLoading {
+                    model: $model,
+                    association: $association,
+                    ..
+                }
+            ),
             "{error:?}"
         );
     }};
@@ -102,12 +109,22 @@ macro_rules! refused {
 async fn the_mode_goes_on_through_a_single_row() {
     for db in fleet("own_st_chain").await {
         let db = &db;
-        let crew = Crew::find(1).on(db).await.unwrap().strict_loading_n_plus_one();
+        let crew = Crew::find(1)
+            .on(db)
+            .await
+            .unwrap()
+            .strict_loading_n_plus_one();
         let ship = crew.related(Crew::ship).sole().on(db).await.unwrap();
         assert!(!ship.is_strict_loading());
         assert!(ship.is_strict_loading_n_plus_one_only());
         assert!(!ship.is_strict_loading_all());
-        let parts = ship.related(Ship::parts).order(Part::id).all().on(db).await.unwrap();
+        let parts = ship
+            .related(Ship::parts)
+            .order(Part::id)
+            .all()
+            .on(db)
+            .await
+            .unwrap();
         assert_eq!(parts.len(), 2);
         assert!(parts.iter().all(LoadedPart::is_strict_loading));
         assert!(parts.iter().all(LoadedPart::is_strict_loading_all));
@@ -118,18 +135,48 @@ async fn the_mode_goes_on_through_a_single_row() {
         assert!(!yard.is_strict_loading() && yard.is_strict_loading_n_plus_one_only());
         let ships = yard.related(Yard::ships).all().on(db).await.unwrap();
         assert!(ships[0].is_strict_loading());
-        let yard = crew.related(Crew::yard).first().on(db).await.unwrap().unwrap();
+        let yard = crew
+            .related(Crew::yard)
+            .first()
+            .on(db)
+            .await
+            .unwrap()
+            .unwrap();
         assert!(!yard.is_strict_loading() && yard.is_strict_loading_n_plus_one_only());
         assert!(yard.related(Yard::ships).all().on(db).await.unwrap()[0].is_strict_loading());
-        let keel = ship.related(Ship::keel).order(Part::id).first().on(db).await.unwrap().unwrap();
+        let keel = ship
+            .related(Ship::keel)
+            .order(Part::id)
+            .first()
+            .on(db)
+            .await
+            .unwrap()
+            .unwrap();
         assert!(!keel.is_strict_loading());
         assert!(keel.related(Part::tools).all().on(db).await.unwrap()[0].is_strict_loading());
 
         // `through` and unscoped reads, and a row read again.
         assert!(crew.related(Crew::parts).all().on(db).await.unwrap()[0].is_strict_loading());
-        assert!(ship.related_through(Ship::tools).all().on(db).await.unwrap()[0].is_strict_loading());
-        let ship = crew.related_unscoped(Crew::ship).sole().on(db).await.unwrap();
-        assert!(ship.related_unscoped(Ship::parts).all().on(db).await.unwrap()[0].is_strict_loading());
+        assert!(ship
+            .related_through(Ship::tools)
+            .all()
+            .on(db)
+            .await
+            .unwrap()[0]
+            .is_strict_loading());
+        let ship = crew
+            .related_unscoped(Crew::ship)
+            .sole()
+            .on(db)
+            .await
+            .unwrap();
+        assert!(ship
+            .related_unscoped(Ship::parts)
+            .all()
+            .on(db)
+            .await
+            .unwrap()[0]
+            .is_strict_loading());
         let ship = ship.reload().on(db).await.unwrap();
         assert!(!ship.is_strict_loading() && ship.is_strict_loading_n_plus_one_only());
         assert!(ship.related(Ship::parts).all().on(db).await.unwrap()[0].is_strict_loading());
@@ -141,13 +188,42 @@ async fn the_mode_goes_on_through_a_single_row() {
 async fn every_read_of_a_collection_is_strict() {
     for db in fleet("own_st_rows").await {
         let db = &db;
-        let ship = Ship::find(1).on(db).await.unwrap().strict_loading_n_plus_one();
+        let ship = Ship::find(1)
+            .on(db)
+            .await
+            .unwrap()
+            .strict_loading_n_plus_one();
         let parts = || ship.related(Ship::parts);
-        assert!(parts().first().on(db).await.unwrap().unwrap().is_strict_loading());
-        assert!(parts().last().on(db).await.unwrap().unwrap().is_strict_loading());
-        assert!(parts().take().on(db).await.unwrap().unwrap().is_strict_loading());
+        assert!(parts()
+            .first()
+            .on(db)
+            .await
+            .unwrap()
+            .unwrap()
+            .is_strict_loading());
+        assert!(parts()
+            .last()
+            .on(db)
+            .await
+            .unwrap()
+            .unwrap()
+            .is_strict_loading());
+        assert!(parts()
+            .take()
+            .on(db)
+            .await
+            .unwrap()
+            .unwrap()
+            .is_strict_loading());
         assert!(parts().find(1).on(db).await.unwrap().is_strict_loading());
-        assert!(parts().filter(Part::name.eq("Mast")).first().on(db).await.unwrap().unwrap().is_strict_loading());
+        assert!(parts()
+            .filter(Part::name.eq("Mast"))
+            .first()
+            .on(db)
+            .await
+            .unwrap()
+            .unwrap()
+            .is_strict_loading());
         let part = parts().first().on(db).await.unwrap().unwrap();
         refused!(part.related(Part::tools).all().on(db), "Part", "tools");
         let part = part.reload().on(db).await.unwrap();
@@ -157,7 +233,13 @@ async fn every_read_of_a_collection_is_strict() {
         let parts = parts().includes(Part::tools).all().on(db).await.unwrap();
         assert!(parts[0].is_strict_loading());
         assert!(!parts[0].tools()[0].is_strict_loading());
-        let loose = ship.related(Ship::parts).strict_loading_off().all().on(db).await.unwrap();
+        let loose = ship
+            .related(Ship::parts)
+            .strict_loading_off()
+            .all()
+            .on(db)
+            .await
+            .unwrap();
         assert!(!loose[0].is_strict_loading());
     }
 }
@@ -172,11 +254,24 @@ async fn a_model_declared_in_the_mode_hands_it_on() {
         let yard = ship.related(Watched::yard).sole().on(db).await.unwrap();
         assert!(!yard.is_strict_loading() && yard.is_strict_loading_n_plus_one_only());
         assert!(yard.related(Yard::ships).all().on(db).await.unwrap()[0].is_strict_loading());
-        assert!(ship.related_unscoped(Watched::parts).all().on(db).await.unwrap()[0].is_strict_loading());
-        let ships = Watched::query().includes(Watched::yard).all().on(db).await.unwrap();
+        assert!(ship
+            .related_unscoped(Watched::parts)
+            .all()
+            .on(db)
+            .await
+            .unwrap()[0]
+            .is_strict_loading());
+        let ships = Watched::query()
+            .includes(Watched::yard)
+            .all()
+            .on(db)
+            .await
+            .unwrap();
         assert!(ships[0].is_strict_loading() && ships[0].is_strict_loading_n_plus_one_only());
         assert!(!ships[0].yard().is_strict_loading_n_plus_one_only());
-        assert!(ships[0].related(Watched::parts).all().on(db).await.unwrap()[0].is_strict_loading());
+        assert!(
+            ships[0].related(Watched::parts).all().on(db).await.unwrap()[0].is_strict_loading()
+        );
     }
 }
 
@@ -185,12 +280,30 @@ async fn a_model_declared_in_the_mode_hands_it_on() {
 async fn a_strict_row_may_read_a_parent_it_does_not_have() {
     for db in fleet("own_st_null").await {
         let db = &db;
-        let crews = Crew::query().strict_loading().order(Crew::id).all().on(db).await.unwrap();
+        let crews = Crew::query()
+            .strict_loading()
+            .order(Crew::id)
+            .all()
+            .on(db)
+            .await
+            .unwrap();
         refused!(crews[0].related(Crew::ship).first().on(db), "Crew", "ship");
-        assert!(crews[1].related(Crew::ship).first().on(db).await.unwrap().is_none());
+        assert!(crews[1]
+            .related(Crew::ship)
+            .first()
+            .on(db)
+            .await
+            .unwrap()
+            .is_none());
         // `HasManyThroughAssociation#find_target` answers the empty list before it looks at the mark.
         refused!(crews[0].related(Crew::parts).all().on(db), "Crew", "parts");
-        assert!(crews[1].related(Crew::parts).all().on(db).await.unwrap().is_empty());
+        assert!(crews[1]
+            .related(Crew::parts)
+            .all()
+            .on(db)
+            .await
+            .unwrap()
+            .is_empty());
     }
 }
 
@@ -225,17 +338,56 @@ async fn the_models_own_setting_wins_over_the_default() {
         assert!(yard.is_strict_loading());
         refused!(yard.related(Yard::ships).all().on(db), "Yard", "ships");
         let guarded = Guarded::find(1).on(db).await.unwrap();
-        refused!(guarded.related(Guarded::ships).all().on(db), "Guarded", "ships");
+        refused!(
+            guarded.related(Guarded::ships).all().on(db),
+            "Guarded",
+            "ships"
+        );
 
         let easy = Easy::find(1).on(db).await.unwrap();
         assert!(!easy.is_strict_loading());
-        assert_eq!(easy.related(Easy::ships).all().on(db).await.unwrap().len(), 1);
-        assert_eq!(easy.related_unscoped(Easy::ships).all().on(db).await.unwrap().len(), 1);
-        let row = Easy::query().readonly().first().on(db).await.unwrap().unwrap();
-        assert_eq!(row.related(Easy::ships).all().on(db).await.unwrap().len(), 1);
-        let loaded = Easy::query().includes(Easy::ships).first().on(db).await.unwrap().unwrap();
+        assert_eq!(
+            easy.related(Easy::ships).all().on(db).await.unwrap().len(),
+            1
+        );
+        assert_eq!(
+            easy.related_unscoped(Easy::ships)
+                .all()
+                .on(db)
+                .await
+                .unwrap()
+                .len(),
+            1
+        );
+        let row = Easy::query()
+            .readonly()
+            .first()
+            .on(db)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            row.related(Easy::ships).all().on(db).await.unwrap().len(),
+            1
+        );
+        let loaded = Easy::query()
+            .includes(Easy::ships)
+            .first()
+            .on(db)
+            .await
+            .unwrap()
+            .unwrap();
         assert!(!loaded.is_strict_loading());
-        assert_eq!(loaded.related(Easy::ships).all().on(db).await.unwrap().len(), 1);
+        assert_eq!(
+            loaded
+                .related(Easy::ships)
+                .all()
+                .on(db)
+                .await
+                .unwrap()
+                .len(),
+            1
+        );
         loco_orm::load::set_strict_loading_by_default(false);
     }
 }
@@ -256,17 +408,52 @@ async fn a_fixtures_record_is_not_strict() {
             .unwrap();
         let yard = Guarded::fixture(&fixtures, "one").on(db).await.unwrap();
         assert!(!yard.is_strict_loading() && yard.is_strict_loading_all());
-        assert_eq!(yard.related(Guarded::ships).all().on(db).await.unwrap().len(), 1);
+        assert_eq!(
+            yard.related(Guarded::ships)
+                .all()
+                .on(db)
+                .await
+                .unwrap()
+                .len(),
+            1
+        );
         let yard = yard.reload().on(db).await.unwrap();
         assert!(!yard.is_strict_loading());
-        assert_eq!(yard.related(Guarded::ships).all().on(db).await.unwrap().len(), 1);
-        assert!(Guarded::find(yard.id).on(db).await.unwrap().is_strict_loading());
+        assert_eq!(
+            yard.related(Guarded::ships)
+                .all()
+                .on(db)
+                .await
+                .unwrap()
+                .len(),
+            1
+        );
+        assert!(Guarded::find(yard.id)
+            .on(db)
+            .await
+            .unwrap()
+            .is_strict_loading());
 
         // The other ways to a fixture's record.
-        assert!(!fixtures.get::<Guarded>("one").on(db).await.unwrap().is_strict_loading());
-        assert!(!fixtures.all::<Guarded>().on(db).await.unwrap()[0].is_strict_loading());
+        assert!(!fixtures
+            .get::<<Guarded as loco_orm::Model>::OfFixture>("one")
+            .on(db)
+            .await
+            .unwrap()
+            .is_strict_loading());
+        assert!(!fixtures
+            .all::<<Guarded as loco_orm::Model>::OfFixture>()
+            .on(db)
+            .await
+            .unwrap()[0]
+            .is_strict_loading());
         let seeds = Seeds::new(fixtures);
-        assert!(!seeds.guarded("one").on(db).await.unwrap().is_strict_loading());
+        assert!(!seeds
+            .guarded("one")
+            .on(db)
+            .await
+            .unwrap()
+            .is_strict_loading());
 
         // The mode stays.
         let ship = seeds.watched("one").on(db).await.unwrap();

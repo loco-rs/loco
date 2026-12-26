@@ -404,6 +404,7 @@ pub mod __private {
         Fragment, IntoExpr, MorphAssign, Operand, Present, Text, Value,
     };
     pub use crate::filter::{Active as ActiveFilters, AttrFilter};
+    pub use crate::fixtures::FixtureRecord;
     pub use crate::inspect::Inspect;
     pub use crate::inspect::{relation_pretty, relation_text, Entry as InspectEntry};
     pub use crate::integration::{CacheFormat, CacheStamp, ParamText};
@@ -417,13 +418,14 @@ pub mod __private {
         owner_only_last, same_str, scope_last, scope_link, through_owner_scope, uses_inside,
         uses_of_type, Adopt, AdoptHead, AutoInverse, Cardinality, CollectionMark, CountName,
         Counted, CountedAs, Declared, DeclaredStrict, Habtm, Here, Holds, HoldsCount, Hop,
-        HopScope, Include, InfoInverseOf, Inverse, InverseOf, KeptMark, KeyComponent, KeyField, KeyProbe, ModeAll, ModeNPlusOne, ModeNPlusOneDeclared, NPlusOneMark, StrictMode,
-        LazyLoads, LinkScope, Load, LoadSet, LoadedRow, LooseMark, Many, MarkHead, MarkSet,
-        MarkUnders, MorphLoaded, MorphProbe, MorphProbeSub, MorphSeed, MorphTarget, MorphVariant,
-        MorphView, MorphWith, NestedUses, NoInverse, One, OptionalOne, OwnerScope,
-        PolymorphicInverse, PolymorphicSeeded, Preload, Reached, Reflected, RelColumn, Relation,
-        RelationInfo, SameSet, Seeded, SeededMorph, SingleCard, Strict, StrictMark, There,
-        ThroughScope, Under, UnderSet, ViaNone, With, WithCount,
+        HopScope, Include, InfoInverseOf, Inverse, InverseOf, KeptMark, KeyComponent, KeyField,
+        KeyProbe, LazyLoads, LinkScope, Load, LoadSet, LoadedRow, LooseMark, Many, MarkHead,
+        MarkSet, MarkUnders, ModeAll, ModeNPlusOne, ModeNPlusOneDeclared, MorphLoaded, MorphProbe,
+        MorphProbeSub, MorphSeed, MorphTarget, MorphVariant, MorphView, MorphWith, NPlusOneMark,
+        NestedUses, NoInverse, One, OptionalOne, OwnerScope, PolymorphicInverse, PolymorphicSeeded,
+        Preload, Reached, Reflected, RelColumn, Relation, RelationInfo, SameSet, Seeded,
+        SeededMorph, SingleCard, Strict, StrictMark, StrictMode, There, ThroughScope, Under,
+        UnderSet, ViaNone, With, WithCount,
     };
     pub use crate::load::{EagerScope, EagerStep, JoinedNested};
     pub use crate::model::StiWithin;

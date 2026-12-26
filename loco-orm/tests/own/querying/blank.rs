@@ -30,15 +30,48 @@ async fn a_blank_note_or_hint_writes_nothing() {
             run(&db, sql).await;
         }
         let log = statements(&db);
-        let blank = || Note::query().annotate("").annotate(" \t").optimizer_hints("").optimizer_hints("\n");
+        let blank = || {
+            Note::query()
+                .annotate("")
+                .annotate(" \t")
+                .optimizer_hints("")
+                .optimizer_hints("\n")
+        };
         assert_eq!(blank().all().on(&db).await.unwrap().len(), 1);
         assert_eq!(blank().count().on(&db).await.unwrap(), 1);
         assert!(blank().exists().on(&db).await.unwrap());
-        assert_eq!(blank().select(Note::body).annotate("").all().on(&db).await.unwrap(), ["a"]);
+        assert_eq!(
+            blank()
+                .select(Note::body)
+                .annotate("")
+                .all()
+                .on(&db)
+                .await
+                .unwrap(),
+            ["a"]
+        );
         let merged = Note::query().merge(blank());
         assert_eq!(merged.count().on(&db).await.unwrap(), 1);
-        assert_eq!(blank().filter(Note::body.eq("a")).change().set(Note::body, "b").update_all().on(&db).await.unwrap(), 1);
-        assert_eq!(blank().filter(Note::body.eq("z")).delete_all().on(&db).await.unwrap(), 0);
+        assert_eq!(
+            blank()
+                .filter(Note::body.eq("a"))
+                .change()
+                .set(Note::body, "b")
+                .update_all()
+                .on(&db)
+                .await
+                .unwrap(),
+            1
+        );
+        assert_eq!(
+            blank()
+                .filter(Note::body.eq("z"))
+                .delete_all()
+                .on(&db)
+                .await
+                .unwrap(),
+            0
+        );
         assert!(!log.all().is_empty());
         for sql in log.all() {
             assert!(!sql.contains("/*"), "{sql}");
@@ -46,7 +79,11 @@ async fn a_blank_note_or_hint_writes_nothing() {
 
         // The one that says something stays.
         let log = statements(&db);
-        let notes = Note::query().annotate("").annotate("x").optimizer_hints("").optimizer_hints("y");
+        let notes = Note::query()
+            .annotate("")
+            .annotate("x")
+            .optimizer_hints("")
+            .optimizer_hints("y");
         notes.all().on(&db).await.unwrap();
         let sql = log.all().remove(0);
         assert!(sql.starts_with("SELECT /*+ y */ "), "{sql}");
@@ -55,9 +92,19 @@ async fn a_blank_note_or_hint_writes_nothing() {
         let log = statements(&db);
         let note = Note::find(1).on(&db).await.unwrap();
         note.related(Note::replies).all().on(&db).await.unwrap();
-        Note::query().includes(Note::replies).all().on(&db).await.unwrap();
+        Note::query()
+            .includes(Note::replies)
+            .all()
+            .on(&db)
+            .await
+            .unwrap();
         let noted: Vec<_> = log.all().into_iter().filter(|s| s.contains("/*")).collect();
         assert_eq!(noted.len(), 2, "{noted:?}");
-        assert!(noted.iter().all(|s| s.contains(" /* kept */") && !s.contains("/*  */")), "{noted:?}");
+        assert!(
+            noted
+                .iter()
+                .all(|s| s.contains(" /* kept */") && !s.contains("/*  */")),
+            "{noted:?}"
+        );
     }
 }
