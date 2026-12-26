@@ -69,8 +69,9 @@ async fn readonly__test_readonly_scoping() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let id = || Id::<Post>::new(1);
-    // `Post.where("1=1").scoping { .. }`: the scope is the query; `Post.find` is `scope.find`.
-    let base = || Post::query();
+    // `Post.where("1=1").scoping { .. }`: the scope is a value, and `Post` inside it is `scope.all()`.
+    let scope = Post::filter(loco_orm::raw::condition("1=1")).scoping();
+    let base = || scope.all();
     check(
         "L124",
         &!base().find(id()).on(&tx).await.unwrap().readonly_p(),
@@ -97,7 +98,8 @@ async fn readonly__test_readonly_scoping() {
             .readonly_p(),
     );
     // `Post.joins("   ").scoping { .. }`
-    let blank = || Post::query().joins_sql("   ");
+    let scope = Post::query().joins_sql("   ").scoping();
+    let blank = || scope.all();
     check(
         "L130",
         &!blank().find(id()).on(&tx).await.unwrap().readonly_p(),
@@ -124,7 +126,8 @@ async fn readonly__test_readonly_scoping() {
             .readonly_p(),
     );
     // `Post.joins(", developers").scoping { .. }`
-    let cross = || Post::query().joins_sql(", developers");
+    let scope = Post::query().joins_sql(", developers").scoping();
+    let cross = || scope.all();
     check(
         "L136",
         &!cross().find(id()).on(&tx).await.unwrap().readonly_p(),
@@ -150,31 +153,19 @@ async fn readonly__test_readonly_scoping() {
             .unwrap()
             .readonly_p(),
     );
-    // `Post.readonly(true).scoping { .. }`
+    // `Post.readonly(true).scoping { .. }`: a readonly query has no `scoping`; it is the scope itself.
+    let frozen = || Post::query().readonly();
     check(
         "L142",
-        &base()
-            .readonly()
-            .find(id())
-            .on(&tx)
-            .await
-            .unwrap()
-            .readonly_p(),
+        &frozen().find(id()).on(&tx).await.unwrap().readonly_p(),
     );
     check(
         "L143",
-        &base()
-            .readonly()
-            .find(id())
-            .on(&tx)
-            .await
-            .unwrap()
-            .readonly_p(),
+        &frozen().find(id()).on(&tx).await.unwrap().readonly_p(),
     );
     check(
         "L144",
-        &!base()
-            .readonly()
+        &!frozen()
             .writable()
             .find(id())
             .on(&tx)
@@ -192,7 +183,7 @@ async fn persistence__test_returns_object_even_if_validations_failed() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Developer.update(salary: 1_000_000)`: every row is tried, a failing validation does not stop
-    // the run, and the rows come back as they were found.
+    // the run, and the rows come back with the refused salary assigned, not saved.
     let all = ValidDeveloper::query()
         .order(ValidDeveloper::id)
         .all()
