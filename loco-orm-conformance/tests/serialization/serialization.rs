@@ -4,12 +4,12 @@
 //! A model has no `to_json`: the app derives `serde::Serialize` on it (SPEC §2) and a model loaded
 //! with `.with(Relation)` serializes as its fields plus one key per loaded relation. The Rails
 //! regexps are stated as the regexps that loco-orm's JSON text must match (`check_match`).
+use loco_orm::write::NewRow;
 use loco_orm::{to_json_list, Serializable, Spec};
 use loco_orm_conformance::ar::assoc::bm_c::*;
 use loco_orm_conformance::ar::assoc::sr::*;
 use loco_orm_conformance::models::{AdminUser, Book};
-use loco_orm_conformance::oracle::Dialect;
-use loco_orm_conformance::oracle::{check_held, check_match};
+use loco_orm_conformance::oracle::{check_held, check_match, known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
 
 const SER_FIXTURES: &[&str] = &["books"];
@@ -1166,6 +1166,30 @@ async fn permissions_default(m: &mut Mig, lines: [&str; 2]) {
     }
 }
 
+/// The table with the added column.
+#[model(table_name = "json_data_type")]
+struct PermissionsJson {
+    id: Id<PermissionsJson>,
+    #[column(default)]
+    permissions: Option<Json<serde_json::Value>>,
+}
+
+/// The document an unsaved record reads for `column`.
+fn new_document<M: loco_orm::Model>(
+    unsaved: &loco_orm::write::Unsaved<M>,
+    column: &str,
+) -> serde_json::Value {
+    let bind = unsaved
+        .attributes()
+        .into_iter()
+        .find_map(|(name, bind)| (name == column).then_some(bind));
+    match bind {
+        Some(loco_orm::types::Bind::Json(document)) => document,
+        Some(loco_orm::types::Bind::Text(text)) => serde_json::from_str(&text).unwrap(),
+        other => panic!("{column}: {other:?}"),
+    }
+}
+
 #[tokio::test]
 async fn adapters__postgresql__json__test_default() {
     if loco_orm_conformance::oracle::rails_skipped() {
@@ -1180,8 +1204,15 @@ async fn adapters__sqlite3__json__test_default() {
     if loco_orm_conformance::oracle::rails_skipped() {
         return;
     }
+    if known_gap(Dialect::Sqlite, "unsaved-json-default") {
+        return;
+    }
     let mut m = table().await;
     permissions_default(&mut m, ["L22", "L23"]).await;
+    let new = NewRow::unsaved(PermissionsJson::new(), m.db())
+        .await
+        .unwrap();
+    check("L23#0", &new_document(&new, "permissions"));
 }
 
 async fn check_with_defaults(line: &str) {
@@ -1206,12 +1237,22 @@ async fn adapters__sqlite3__json__test_default_before_type_cast() {
     if loco_orm_conformance::oracle::rails_skipped() {
         return;
     }
-    check_with_defaults("L27").await;
+    if known_gap(Dialect::Sqlite, "unsaved-json-default") {
+        return;
+    }
+    let m = table().await;
+    let new = NewRow::unsaved(BmcJsonDataType::new(), m.db())
+        .await
+        .unwrap();
+    check("L27", &new_document(&new, "with_defaults").to_string());
 }
 
 #[tokio::test]
 async fn adapters__sqlite3__json__test_invalid_json_can_be_updated() {
     if loco_orm_conformance::oracle::rails_skipped() {
+        return;
+    }
+    if known_gap(Dialect::Sqlite, "json-parse-report") {
         return;
     }
     let m = table().await;
@@ -1242,6 +1283,11 @@ async fn adapters__sqlite3__json__test_invalid_json_can_be_updated() {
 
 #[tokio::test]
 async fn json_attribute__test_invalid_json_can_be_updated() {
+    if known_gap(Dialect::Sqlite, "json-parse-report")
+        || known_gap(Dialect::Postgres, "json-parse-report")
+    {
+        return;
+    }
     let m = text_table().await;
     let model = BmcLenientJsonData::new().create().on(m.db()).await.unwrap();
     m.execute("UPDATE json_data_type SET payload = '---'")

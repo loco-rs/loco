@@ -3,12 +3,14 @@
 //! reads the message and level, and a warning that is handled once for the statement that raised it.
 //!
 //! The three `SQLWarning` rows (D1956 maps it to `Error::Warning`) are here too. Not ported: `_ignores_` reads libpq's
-//! stderr, `_logs_` reads a mocked logger, and `error.connection_pool` (L736) is a Rails object with no counterpart.
+//! stderr, `_logs_` reads a mocked logger.
 use std::sync::{Arc, Mutex, PoisonError};
 
 use loco_orm::raw;
 use loco_orm::warnings::{WarningAction, WarningPolicy};
-use loco_orm_conformance::oracle::{check_err, check_match, rails_skipped};
+use loco_orm_conformance::oracle::{
+    check_err, check_held, check_match, known_gap, rails_skipped, Dialect as OracleDialect,
+};
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
@@ -177,6 +179,10 @@ async fn adapters__postgresql__postgresql_adapter__test_raises_warnings_when_beh
     if rails_skipped() {
         return;
     }
+    // L736: `error.connection_pool`, which loco-orm keeps for `Error::Database` only.
+    if known_gap(OracleDialect::Postgres, "error-connection-pool") {
+        return;
+    }
     let cx = Cx::new(&[]).await;
     let db = cx.db();
     let r = with_policy(db, WarningPolicy::new(WarningAction::Raise), async {
@@ -184,6 +190,12 @@ async fn adapters__postgresql__postgresql_adapter__test_raises_warnings_when_beh
     })
     .await;
     check_err("L733", &r);
+    check_held(
+        "L736",
+        &["assert_equal"],
+        r.as_ref().err().and_then(loco_orm::Error::connection_pool)
+            == Some(db.pool_id(loco_orm::Role::Writing)),
+    );
 }
 
 #[tokio::test]

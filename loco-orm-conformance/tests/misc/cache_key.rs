@@ -5,7 +5,6 @@
 //! compares two keys the port compares the timestamps inside them as instants (`check_instants`),
 //! which still fails when perturbed.
 #![allow(unused_imports)]
-use chrono::Timelike;
 use loco_orm::KeyedRows;
 use loco_orm_conformance::ar::assoc::bm_d::*;
 use loco_orm_conformance::mig::Mig;
@@ -876,14 +875,6 @@ use loco_orm_conformance::fixtures::{companies, developers, owners, pets};
 /// `fixtures :companies, :developers, :owners, :pets`.
 const INTEGRATION_FIXTURES: &[&str] = &["companies", "developers", "owners", "pets"];
 
-/// The seconds-precision timestamp of a `cache_timestamp_format = :number` key.
-fn instant_number(key: &str) -> NaiveDateTime {
-    key.rsplit('-')
-        .next()
-        .and_then(|t| NaiveDateTime::parse_from_str(t, "%Y%m%d%H%M%S").ok())
-        .unwrap_or(chrono::DateTime::UNIX_EPOCH.naive_utc())
-}
-
 async fn first_developer(tx: &Transaction<'_>) -> Developer {
     tx_err("first", Developer::query().first().on(tx).await)
         .unwrap_or_else(|| panic!("no developer"))
@@ -1101,14 +1092,11 @@ async fn integration__test_cache_key_for_existing_record_is_not_timezone_depende
     let cx = Cx::new(INTEGRATION_FIXTURES).await;
     let tx = cx.tx().await;
     let utc_key = first_developer(&tx).await.cache_key();
-    // `with_timezone_config zone: "EST"`: there is no zone to configure, a key is UTC (D205).
-    let est_key = first_developer(&tx).await.cache_key();
-    check_instants(
-        "L125",
-        Instants::Equal,
-        instant(&utc_key),
-        instant(&est_key),
-    );
+    // `with_timezone_config zone: "EST"`.
+    let est = loco_orm::zone::TimeZone::named("EST").unwrap();
+    let est_key =
+        loco_orm::zone::with_zone(est, async { first_developer(&tx).await.cache_key() }).await;
+    loco_orm_conformance::oracle::check_pair_equal("L125", &utc_key, &est_key);
 }
 
 #[tokio::test]
@@ -1116,11 +1104,15 @@ async fn integration__test_cache_key_format_for_existing_record_with_updated_at(
     let cx = Cx::new(INTEGRATION_FIXTURES).await;
     let tx = cx.tx().await;
     let dev = first_developer(&tx).await;
-    check_instants(
+    let stamp = dev.legacy_updated_at.unwrap_or_default();
+    loco_orm_conformance::oracle::check_pair_equal(
         "L131",
-        Instants::Equal,
-        instant(&dev.cache_key()),
-        dev.legacy_updated_at.unwrap_or_default(),
+        &format!(
+            "developers/{}-{}",
+            dev.id.get(),
+            stamp.format("%Y%m%d%H%M%S%6f")
+        ),
+        &dev.cache_key(),
     );
 }
 
@@ -1131,16 +1123,15 @@ async fn integration__test_cache_key_format_for_existing_record_with_updated_at_
     let tx = cx.tx().await;
     let dev = tx_err("first", CachedDeveloper::query().first().on(&tx).await)
         .unwrap_or_else(|| panic!("none"));
-    let seconds = dev
-        .legacy_updated_at
-        .unwrap_or_default()
-        .with_nanosecond(0)
-        .unwrap_or_default();
-    check_instants(
+    let stamp = dev.legacy_updated_at.unwrap_or_default();
+    loco_orm_conformance::oracle::check_pair_equal(
         "L136",
-        Instants::Equal,
-        instant_number(&dev.cache_key()),
-        seconds,
+        &format!(
+            "cached_developers/{}-{}",
+            dev.id.get(),
+            stamp.format("%Y%m%d%H%M%S")
+        ),
+        &dev.cache_key(),
     );
 }
 
@@ -1190,11 +1181,15 @@ async fn integration__test_cache_key_for_updated_on() {
     let tx = cx.tx().await;
     let mut dev = first_developer(&tx).await;
     dev.legacy_updated_at = None;
-    check_instants(
+    let stamp = dev.legacy_updated_on.unwrap_or_default();
+    loco_orm_conformance::oracle::check_pair_equal(
         "L161",
-        Instants::Equal,
-        instant(&dev.cache_key()),
-        dev.legacy_updated_on.unwrap_or_default(),
+        &format!(
+            "developers/{}-{}",
+            dev.id.get(),
+            stamp.format("%Y%m%d%H%M%S%6f")
+        ),
+        &dev.cache_key(),
     );
 }
 
@@ -1206,11 +1201,15 @@ async fn integration__test_cache_key_for_newer_updated_at() {
     dev.legacy_updated_at = dev
         .legacy_updated_at
         .map(|t| t + chrono::Duration::seconds(3600));
-    check_instants(
+    let stamp = dev.legacy_updated_at.unwrap_or_default();
+    loco_orm_conformance::oracle::check_pair_equal(
         "L167",
-        Instants::Equal,
-        instant(&dev.cache_key()),
-        dev.legacy_updated_at.unwrap_or_default(),
+        &format!(
+            "developers/{}-{}",
+            dev.id.get(),
+            stamp.format("%Y%m%d%H%M%S%6f")
+        ),
+        &dev.cache_key(),
     );
 }
 
@@ -1222,22 +1221,26 @@ async fn integration__test_cache_key_for_newer_updated_on() {
     dev.legacy_updated_on = dev
         .legacy_updated_on
         .map(|t| t + chrono::Duration::seconds(3600));
-    check_instants(
+    let stamp = dev.legacy_updated_on.unwrap_or_default();
+    loco_orm_conformance::oracle::check_pair_equal(
         "L173",
-        Instants::Equal,
-        instant(&dev.cache_key()),
-        dev.legacy_updated_on.unwrap_or_default(),
+        &format!(
+            "developers/{}-{}",
+            dev.id.get(),
+            stamp.format("%Y%m%d%H%M%S%6f")
+        ),
+        &dev.cache_key(),
     );
 }
 
 #[tokio::test]
 async fn integration__test_cache_key_format_is_precise_enough() {
-    let cx = Cx::travelling(INTEGRATION_FIXTURES).await;
+    let cx = Cx::frozen_travelling(INTEGRATION_FIXTURES).await;
     let tx = cx.tx().await;
-    let dev = first_developer(&tx).await;
+    let dev = tx_err("touch", first_developer(&tx).await.touch().on(&tx).await);
     let key = dev.cache_key();
     // `travel_to dev.updated_at + 0.000001 { dev.touch }`: a write one microsecond later.
-    cx.travel(chrono::Duration::milliseconds(1));
+    cx.travel(chrono::Duration::microseconds(1));
     let touched = tx_err("touch", dev.touch().on(&tx).await);
     check_instants(
         "L182",
@@ -1254,16 +1257,16 @@ async fn integration__test_cache_key_format_is_not_too_precise() {
     let dev = tx_err("touch", first_developer(&tx).await.touch().on(&tx).await);
     let key = dev.cache_key();
     let reloaded = tx_err("reload", dev.reload().on(&tx).await).cache_key();
-    check_instants("L189", Instants::Equal, instant(&key), instant(&reloaded));
+    loco_orm_conformance::oracle::check_pair_equal("L189", &key, &reloaded);
 }
 
 #[tokio::test]
 async fn integration__test_cache_version_format_is_precise_enough() {
-    let cx = Cx::travelling(INTEGRATION_FIXTURES).await;
+    let cx = Cx::frozen_travelling(INTEGRATION_FIXTURES).await;
     let tx = cx.tx().await;
-    let dev = first_versioned(&tx).await;
+    let dev = tx_err("touch", first_versioned(&tx).await.touch().on(&tx).await);
     let version = dev.cache_version().unwrap_or_default();
-    cx.travel(chrono::Duration::milliseconds(1));
+    cx.travel(chrono::Duration::microseconds(1));
     let touched = tx_err("touch", dev.touch().on(&tx).await);
     check_instants(
         "L199",
@@ -1282,12 +1285,7 @@ async fn integration__test_cache_version_format_is_not_too_precise() {
     let reloaded = tx_err("reload", dev.reload().on(&tx).await)
         .cache_version()
         .unwrap_or_default();
-    check_instants(
-        "L208",
-        Instants::Equal,
-        instant(&format!("-{key}")),
-        instant(&format!("-{reloaded}")),
-    );
+    loco_orm_conformance::oracle::check_pair_equal("L208", &key, &reloaded);
 }
 
 #[tokio::test]

@@ -61,7 +61,7 @@ impl std::fmt::Debug for Cx {
 
 /// A clock `Cx::travel` moves (Rails `travel 2.minutes`): the wall clock plus an offset.
 struct TravelClock {
-    millis: AtomicI64,
+    micros: AtomicI64,
     /// `Some`: the clock stands at this instant until `travel` moves it (Rails `travel_to
     /// Time.now` then `travel`); `None`: it follows the wall clock.
     anchor: Option<Timestamp>,
@@ -73,7 +73,7 @@ struct SharedClock(Arc<TravelClock>);
 impl Clock for SharedClock {
     fn now(&self) -> Timestamp {
         self.0.anchor.unwrap_or_else(chrono::Utc::now)
-            + chrono::Duration::milliseconds(self.0.millis.load(Ordering::SeqCst))
+            + chrono::Duration::microseconds(self.0.micros.load(Ordering::SeqCst))
     }
 }
 
@@ -197,7 +197,7 @@ impl Cx {
     /// When the database cannot be set up or the test has no recorded trace.
     pub async fn travelling(fixtures: &[&str]) -> Self {
         let clock = Arc::new(TravelClock {
-            millis: AtomicI64::new(0),
+            micros: AtomicI64::new(0),
             anchor: None,
         });
         let mut cx = Self::open_with(
@@ -220,7 +220,7 @@ impl Cx {
     /// When the database cannot be set up or the test has no recorded trace.
     pub async fn frozen_travelling(fixtures: &[&str]) -> Self {
         let clock = Arc::new(TravelClock {
-            millis: AtomicI64::new(0),
+            micros: AtomicI64::new(0),
             anchor: Some(
                 Timestamp::from_timestamp(chrono::Utc::now().timestamp(), 0).unwrap_or_default(),
             ),
@@ -247,8 +247,8 @@ impl Cx {
             .as_ref()
             .unwrap_or_else(|| panic!("oracle: `travel` needs `Cx::travelling`"));
         clock
-            .millis
-            .fetch_add(by.num_milliseconds(), Ordering::SeqCst);
+            .micros
+            .fetch_add(by.num_microseconds().unwrap_or(i64::MAX), Ordering::SeqCst);
     }
 
     /// An ActiveRecord-area test whose clock stands at `now` (Rails `travel_to`): every

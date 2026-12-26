@@ -35,6 +35,8 @@ struct Seen {
     pool: u64,
     /// The line the log subscriber writes for this statement; `None` when it ignores it.
     logged: Option<String>,
+    /// `payload[:lock_wait]`: how long a deferred statement waited for a worker; `None` for another statement.
+    lock_wait: Option<Duration>,
 }
 
 type Log = Arc<Mutex<Vec<Seen>>>;
@@ -58,6 +60,7 @@ fn subscribe(db: &Db) -> Log {
                 cached: event.cached(),
                 pool: event.connection_pool(),
                 logged: event.log_line(),
+                lock_wait: event.lock_wait(),
             });
     });
     seen
@@ -728,18 +731,23 @@ async fn structured_event_subscriber__test_basic_query_logging() {
     let seen = drain(&log);
     check("L56", &reported(&seen, Operation::Select, DevH1::TABLE));
     check_sql("L56", &sql);
-    // `assert(event[:payload][:duration_ms] > 0)`.
     let select = first_of(&seen, Operation::Select);
+    // `name: "Developer Load"`.
+    loco_orm_conformance::oracle::check_passes(
+        "L56#0",
+        select.and_then(|s| s.name.as_deref()) == Some("Developer Load"),
+    );
+    // `assert(event[:payload][:duration_ms] > 0)`.
     check("L63", &select.is_some_and(|s| s.elapsed > Duration::ZERO));
 }
 
 #[tokio::test]
 async fn structured_event_subscriber__test_async_query() {
     let cx = Cx::new(&["developers"]).await;
-    let tx = cx.tx().await;
     let log = subscribe(cx.db());
-    // `subscriber.sql(Event.new(.., async: true))`: a statement a `load_async` handle ran.
-    let mut loading = DevH1::query().load_async().on(&tx).await.unwrap();
+    // `subscriber.sql(Event.new(.., async: true))`: a statement a `load_async` handle ran, on a
+    // connection it waited for.
+    let mut loading = DevH1::query().load_async().on(cx.db()).await.unwrap();
     loading
         .get()
         .await
@@ -750,6 +758,12 @@ async fn structured_event_subscriber__test_async_query() {
         &seen
             .iter()
             .any(|s| s.operation == Operation::Select && s.asynchronous),
+    );
+    // `name: "Model Load"`, `lock_wait: 0.01`.
+    let select = first_of(&seen, Operation::Select).unwrap();
+    loco_orm_conformance::oracle::check_passes(
+        "L69#0",
+        select.name.as_deref() == Some("Developer Load") && select.lock_wait.is_some(),
     );
 }
 
@@ -819,6 +833,14 @@ async fn structured_event_subscriber__test_where_in_binds_logging_include_attrib
         .map(|i| loco_orm::types::Value::I64(*i))
         .collect();
     check("L102", &(binds == want));
+    // The pairs `["id", 1]`: each value beside its column's name, as the log line writes them.
+    let line = first_of(&seen, Operation::Select)
+        .and_then(|s| s.logged.clone())
+        .unwrap_or_default();
+    loco_orm_conformance::oracle::check_passes(
+        "L102#0",
+        line.contains(r#"[["id", 1], ["id", 2], ["id", 3], ["id", 4], ["id", 5]]"#),
+    );
     check_sql("L102", &sql);
 }
 

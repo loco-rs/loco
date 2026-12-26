@@ -242,55 +242,83 @@ async fn null_relation__test_async_query_on_null_relation() {
     );
 }
 
-/// `test_null_relation_#{method}_async` for `:count` (the first expansion serves the row).
+/// `test_null_relation_#{method}_async` for `:count` and `:sum`: Rails asserts the same of
+/// both, and the trace of the first serves the row. A grouped calculation has no `_async`
+/// form of its own: its query is the future. `post_id` stands for `:id` in the sum, as in the average below.
 #[tokio::test]
 async fn null_relation__test_null_relation_method_async() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    let none = || RawComment::query().none();
     let (out, sql) = Box::pin(capture(async {
-        (
-            Comment::query().none().count().on(&tx).await,
-            Comment::query()
-                .none()
-                .group(Comment::post_id)
-                .select((Comment::post_id, count()))
-                .all()
-                .on(&tx)
-                .await,
-        )
+        let mut total = none().count_async().on(&tx).await.unwrap();
+        let grouped = none()
+            .group(RawComment::post_id)
+            .select((RawComment::post_id, count()));
+        (*total.get().await.unwrap(), grouped.all().on(&tx).await)
     }))
     .await;
-    check("L90", &sql.statements.len());
+    check("L90#0", &sql.statements.len());
     let (total, grouped) = out;
-    check("L90/2:assert_equal", &total.unwrap());
-    check("L90/6:assert_equal", &grouped.map(grouped::map));
+    check("L90#0/2:assert_equal", &total);
+    check("L90#0/6:assert_equal", &grouped.map(grouped::map));
+
+    let (out, sql) = Box::pin(capture(async {
+        let mut total = none().sum_async(RawComment::post_id).on(&tx).await.unwrap();
+        let grouped = none()
+            .group(RawComment::post_id)
+            .select((RawComment::post_id, sum(RawComment::post_id)));
+        (*total.get().await.unwrap(), grouped.all().on(&tx).await)
+    }))
+    .await;
+    check("L90#0", &sql.statements.len());
+    let (total, grouped) = out;
+    check("L90#0/2:assert_equal", &total);
+    check("L90#0/6:assert_equal", &grouped.map(grouped::map));
 }
 
-/// `test_null_relation_#{method}_async` for `:average`; `post_id` stands for `:id`, as in the
-/// synchronous row above.
+/// `test_null_relation_#{method}_async` for `:average`, `:minimum` and `:maximum`; `post_id` stands for `:id` in the
+/// average (a typed `Id` is not a number), as in the synchronous row above.
 #[tokio::test]
 async fn null_relation__test_null_relation_method_async_2() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    let none = || RawComment::query().none();
+    let by_post = || none().group(RawComment::post_id);
     let (out, sql) = Box::pin(capture(async {
-        (
-            RawComment::query()
-                .none()
-                .average(RawComment::post_id)
-                .on(&tx)
-                .await,
-            RawComment::query()
-                .none()
-                .group(RawComment::post_id)
-                .select((RawComment::post_id, avg(RawComment::post_id)))
-                .all()
-                .on(&tx)
-                .await,
-        )
+        let mut average = none()
+            .average_async(RawComment::post_id)
+            .on(&tx)
+            .await
+            .unwrap();
+        let grouped = by_post().select((RawComment::post_id, avg(RawComment::post_id)));
+        (*average.get().await.unwrap(), grouped.all().on(&tx).await)
     }))
     .await;
-    check("L106", &sql.statements.len());
+    check("L106#0", &sql.statements.len());
     let (average, grouped) = out;
-    check("L106/2:assert_nil", &average.unwrap());
-    check("L106/6:assert_equal", &grouped.map(grouped::map));
+    check("L106#0/2:assert_nil", &average);
+    check("L106#0/6:assert_equal", &grouped.map(grouped::map));
+
+    let (out, sql) = Box::pin(capture(async {
+        let mut least = none().minimum_async(RawComment::id).on(&tx).await.unwrap();
+        let grouped = by_post().select((RawComment::post_id, min(RawComment::id)));
+        (*least.get().await.unwrap(), grouped.all().on(&tx).await)
+    }))
+    .await;
+    check("L106#0", &sql.statements.len());
+    let (least, grouped) = out;
+    check("L106#0/2:assert_nil", &least);
+    check("L106#0/6:assert_equal", &grouped.map(grouped::map));
+
+    let (out, sql) = Box::pin(capture(async {
+        let mut greatest = none().maximum_async(RawComment::id).on(&tx).await.unwrap();
+        let grouped = by_post().select((RawComment::post_id, max(RawComment::id)));
+        (*greatest.get().await.unwrap(), grouped.all().on(&tx).await)
+    }))
+    .await;
+    check("L106#0", &sql.statements.len());
+    let (greatest, grouped) = out;
+    check("L106#0/2:assert_nil", &greatest);
+    check("L106#0/6:assert_equal", &grouped.map(grouped::map));
 }

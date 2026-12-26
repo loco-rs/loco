@@ -395,8 +395,8 @@ area = "querying"
 ruby = "test_scoping_respects_current_class"
 class = "RelationScopingTest"
 kind = "def"
-status = "compile-fail"
-decision = "D3539"
+status = "port"
+decision = "D4105"
 tags = ["was:na(R06)", "d3539:was:na(R17)"]
 
 [[test]]
@@ -577,8 +577,8 @@ area = "querying"
 ruby = "test_forwarding_of_static_methods"
 class = "HasManyScopingTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3611"
+status = "port"
+decision = "D4105"
 tags = ["spec:12:class-method-forwarding", "under:D61", "was:na(R02)", "spec:D724"]
 
 [[test]]
@@ -662,8 +662,8 @@ area = "querying"
 ruby = "test_forwarding_of_static_methods"
 class = "HasAndBelongsToManyScopingTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3611"
+status = "port"
+decision = "D4105"
 tags = ["spec:12:class-method-forwarding", "under:D61", "was:na(R02)", "spec:D724"]
 
 [[test]]

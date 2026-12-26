@@ -259,3 +259,13 @@ async fn arel__insert_manager__test_insert_inserts_false() {
     check_subject_sql(1, &Sql::of(&q, cx.db().dialect()));
     check("L84", &Sql::of(&q, cx.db().dialect()).statements[0]);
 }
+
+#[tokio::test]
+async fn arel__insert_manager__test_insert_inserts_null() {
+    let cx = Cx::arel().await;
+    // `manager.insert [[table[:id], nil]]`
+    let q = loco_orm::raw::insert_values("users")
+        .columns(["id"])
+        .row([loco_orm::raw::InsertValue::literal("NULL")]);
+    check_sql("L93", &compiled(&cx, &q));
+}

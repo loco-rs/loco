@@ -191,7 +191,16 @@ async fn adapters__postgresql__postgresql_adapter__test_connection_error() {
     let _cx = Cx::isolated(&[]).await;
     // `PostgreSQLAdapter.new(host: File::NULL).connect!`: a host that is not a server.
     let r = loco_orm::Db::connect("postgres://orm:orm@%2Fdev%2Fnull/x").await;
-    loco_orm_conformance::oracle::check_err("L22", &r.map(|_| ()));
+    let r = r.map(|_| ());
+    loco_orm_conformance::oracle::check_err("L22", &r);
+    // `assert_kind_of NullPool, error.connection_pool`: the error names no pool.
+    loco_orm_conformance::oracle::check_held(
+        "L25",
+        &["assert_kind_of"],
+        r.as_ref()
+            .err()
+            .is_some_and(|e| e.connection_pool().is_none()),
+    );
 }
 
 #[tokio::test]
