@@ -268,7 +268,7 @@ const fn postgres_constraints(what: Reflect) -> Option<&'static str> {
              ORDER BY t.relname, con.conname"
         }
         Reflect::Checks => {
-            "SELECT t.relname::text, con.conname::text, pg_get_constraintdef(con.oid)::text, \
+            "SELECT t.relname::text, con.conname::text, pg_get_constraintdef(con.oid, true)::text, \
                     con.convalidated::int::int8 \
              FROM pg_constraint con \
              JOIN pg_class t ON t.oid = con.conrelid \

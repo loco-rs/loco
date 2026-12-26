@@ -669,7 +669,10 @@ data, run the query again.
 
 A relation name shares the struct's namespace with column names and model verbs.
 `#[has_many(filter: Filter)]` is rejected by the macro with a message naming the
-collision; rename the relation (`filters`).
+collision; rename the relation (`filters`). So is a name that a record has as a
+method, such as `destroy` or `valid`, where Rails raises `ArgumentError`: on a loaded
+record the association would answer in place of the method. The same holds for an
+attachment and a polymorphic reference.
 
 ### 7.3 The schema is yours
 

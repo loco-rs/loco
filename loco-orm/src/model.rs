@@ -543,12 +543,18 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     fn __found(row: &Row, start: usize) -> Result<Self> {
         let model = Self::__from_row(row, start)?;
+        model.__run_found();
+        Ok(model)
+    }
+    /// Run the chain's `after_find` / `after_initialize` for this loaded row: [`Self::__found`]
+    /// for a reader that decodes a row before it knows whether it keeps it.
+    #[doc(hidden)]
+    fn __run_found(&self) {
         if Self::HOOKED
             && let Some(chain) = Self::__chain()
         {
-            chain.__found(&model);
+            chain.__found(self);
         }
-        Ok(model)
     }
     /// This row with the given columns set to the given values, in memory only (what
     /// `touch_later` hands back before its `UPDATE` is sent).

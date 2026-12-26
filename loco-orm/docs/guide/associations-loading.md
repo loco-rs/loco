@@ -519,8 +519,9 @@ let again = loaded.reload().on(db).await?.len();    // `reload`: read them again
 author.related(Author::books).batch_size(100).find_each(async |book: Book| { let _ = book.title; Ok(()) }).on(db).await?;
 author.related(Author::books).batch_size(100).find_in_batches(async |rows: Vec<Book>| { let _ = rows.len(); Ok(()) }).on(db).await?;
 
-// `delete_all(:destroy)`: the strategy is an argument, whatever `dependent` says.
-books.delete_all(Dependent::Delete).on(db).await?;
+// `delete_all(:nullify)`: the strategy is an argument, whatever `dependent` says. As in Rails it is
+// `Nullify` or `DeleteAll`, anything else an error; `destroy_all` destroys each record.
+books.delete_all(Dependent::DeleteAll).on(db).await?;
 # let _ = (n, any, ids, first, inside, size, again); Ok(()) }
 ```
 

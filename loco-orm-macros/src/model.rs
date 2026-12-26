@@ -4,11 +4,11 @@ use crate::attached::{accessors, framework_path, parse_attached, AttachedDecl};
 use crate::plain_impls::Struct;
 use crate::secure::{apply_encrypts, inject_secure_fields, parse_secure_password, SecureDecl};
 use crate::{
-    crate_tokens, format_ident, inject_implied_fields, parse_delegated, parse_field,
-    parse_model_args, parse_relation, pluralize, quote, replace_self_type, snake_case, static_sql,
-    DelegatedDecl, Error, Expr, Extras, FieldInfo, FieldKind, Fields, Ident, ItemStruct, ModelArgs,
-    RelationDecl, RelationKind, Result, Spanned, Stamp, ToTokens, Tokens, Type, Visibility,
-    RESERVED,
+    crate_tokens, dangerous_name, format_ident, inject_implied_fields, parse_delegated,
+    parse_field, parse_model_args, parse_relation, pluralize, quote, replace_self_type, snake_case,
+    static_sql, DelegatedDecl, Error, Expr, Extras, FieldInfo, FieldKind, Fields, Ident, IdentExt,
+    ItemStruct, ModelArgs, RelationDecl, RelationKind, Result, Spanned, Stamp, ToTokens, Tokens,
+    Type, Visibility,
 };
 
 pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
@@ -304,8 +304,8 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         ));
     }
     for relation in &relations {
-        let name = relation.name.to_string();
-        if RESERVED.contains(&name.as_str()) || fields.iter().any(|f| f.ident == relation.name) {
+        let name = relation.name.unraw().to_string();
+        if dangerous_name(&name) || fields.iter().any(|f| f.ident == relation.name) {
             return Err(Error::new(
                 relation.name.span(),
                 format!("relation `{name}` collides with a field or a model verb"),
@@ -333,8 +333,8 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         None => None,
     };
     for (at, decl) in attached.iter().enumerate() {
-        let name = decl.name.to_string();
-        if RESERVED.contains(&name.as_str())
+        let name = decl.name.unraw().to_string();
+        if dangerous_name(&name)
             || fields.iter().any(|f| f.ident == decl.name)
             || relations.iter().any(|r| r.name == decl.name)
             || attached[..at].iter().any(|other| other.name == decl.name)

@@ -274,6 +274,20 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         "nullify keeps the row"
     );
 
+    // Rails: "Valid values are :nullify or :delete_all"; nothing is written.
+    seen.take();
+    for how in [
+        Dependent::Delete,
+        Dependent::DestroyAsync,
+        Dependent::Restrict,
+        Dependent::RestrictWithError,
+        Dependent::RestrictWithException,
+    ] {
+        let refused = books.delete_all(how).on(db).await;
+        assert!(matches!(refused, Err(Error::Configuration(_))), "{how:?}");
+    }
+    assert_eq!(seen.take().len(), 0);
+
     // `delete_all(db, how)`: the strategy is the argument, whatever the relation says.
     let removed = books.delete_all(Dependent::DeleteAll).on(db).await?;
     assert_eq!(removed, 7);
@@ -315,6 +329,8 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .on(db)
         .await?;
     assert_eq!((through_first.name.as_str(), created), ("red", false));
+    let refused = tags.delete_all(Dependent::Delete).on(db).await;
+    assert!(matches!(refused, Err(Error::Configuration(_))));
     assert_eq!(tags.delete_all(Dependent::DeleteAll).on(db).await?, 2);
     assert_eq!(Tag::query().count().on(db).await?, 2, "the targets stay");
     assert!(!other.related(Book::tags).exists().on(db).await?);
@@ -342,7 +358,7 @@ async fn guide_example(db: &Db) -> Result<()> {
     assert_eq!(loaded.len(), 1); // a snapshot...
     loaded.reload().on(db).await?; // ...until you reload it
     assert_eq!(loaded.len(), 2);
-    assert_eq!(books.delete_all(Dependent::Delete).on(db).await?, 2);
+    assert_eq!(books.delete_all(Dependent::DeleteAll).on(db).await?, 2);
     Ok(())
 }
 

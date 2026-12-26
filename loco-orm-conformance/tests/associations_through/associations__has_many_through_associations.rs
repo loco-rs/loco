@@ -842,7 +842,7 @@ async fn associations__has_many_through_associations__test_destroy_all_on_associ
         .await
         .unwrap();
     post.assoc(WPost::people)
-        .delete_all(Dependent::Delete)
+        .delete_all(Dependent::DeleteAll)
         .on(&tx)
         .await
         .unwrap();

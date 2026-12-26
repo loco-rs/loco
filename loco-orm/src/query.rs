@@ -2662,10 +2662,21 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// The row at `index` (0 is `first`), in primary-key order when the query has no order: Rails'
     /// `second`, `third`, `fourth` and `fifth` are `nth(1)` to `nth(4)`. An existing offset is
     /// counted from, an existing limit is the window the row is counted in.
-    pub async fn nth<E: Executor>(mut self, index: u64, db: &E) -> Result<Option<L::Output>>
+    pub async fn nth<E: Executor>(self, index: u64, db: &E) -> Result<Option<L::Output>>
     where
         L: LoadSet<M>,
         M: Ordered,
+    {
+        self.nth_unchecked(index, db).await
+    }
+
+    pub(crate) async fn nth_unchecked<E: Executor>(
+        mut self,
+        index: u64,
+        db: &E,
+    ) -> Result<Option<L::Output>>
+    where
+        L: LoadSet<M>,
     {
         default_order(crate::facts::facts::<M>(), &mut self.ast);
         // A limit is the window the row is counted in: past its end there is no row.
@@ -3597,13 +3608,14 @@ fn group_parents<M: Model>(rows: &[Row], lead_len: usize) -> Result<(Vec<M>, Vec
     let groups = group_rows(rows, M::COLUMNS, lead_len, &mut |row, step| {
         Ok(match step {
             Step::Read => {
-                let parent = M::__found(row, lead_len)?;
+                let parent = M::__from_row(row, lead_len)?;
                 let key = parent.__key_bind().map(|(_, bind)| bind);
                 unkept = Some(parent);
                 key
             }
             Step::KeepRead => {
-                parents.extend(unkept.take());
+                // The callbacks of a loaded row run for the parent kept, not for each row.
+                parents.extend(unkept.take().inspect(M::__run_found));
                 None
             }
             Step::ReadAndKeep => {
