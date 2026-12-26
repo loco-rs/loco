@@ -946,61 +946,61 @@ na = ""
 [[heading]]
 guide = "association_basics"
 path = "Types of Associations > `belongs_to`"
-anchor = "associations.md#21-belongsto"
+anchor = "associations.md#21-belongs_to"
 na = ""
 
 [[heading]]
 guide = "association_basics"
 path = "Types of Associations > `belongs_to` > Methods Added by `belongs_to`"
-anchor = "associations.md#21-belongsto"
+anchor = "associations.md#21-belongs_to"
 na = ""
 
 [[heading]]
 guide = "association_basics"
 path = "Types of Associations > `has_one`"
-anchor = "associations.md#22-hasone"
+anchor = "associations.md#22-has_one"
 na = ""
 
 [[heading]]
 guide = "association_basics"
 path = "Types of Associations > `has_one` > Methods Added by [`has_one`](#has-one)"
-anchor = "associations.md#22-hasone"
+anchor = "associations.md#22-has_one"
 na = ""
 
 [[heading]]
 guide = "association_basics"
 path = "Types of Associations > `has_many`"
-anchor = "associations.md#23-hasmany"
+anchor = "associations.md#23-has_many"
 na = ""
 
 [[heading]]
 guide = "association_basics"
 path = "Types of Associations > `has_many` > Methods Added by `has_many`"
-anchor = "associations.md#23-hasmany"
+anchor = "associations.md#23-has_many"
 na = ""
 
 [[heading]]
 guide = "association_basics"
 path = "Types of Associations > `has_many :through`"
-anchor = "associations.md#24-hasmany--through"
+anchor = "associations.md#24-has_many--through"
 na = ""
 
 [[heading]]
 guide = "association_basics"
 path = "Types of Associations > `has_one :through`"
-anchor = "associations.md#25-hasone--through"
+anchor = "associations.md#25-has_one--through"
 na = ""
 
 [[heading]]
 guide = "association_basics"
 path = "Types of Associations > `has_and_belongs_to_many`"
-anchor = "associations.md#26-hasandbelongstomany"
+anchor = "associations.md#26-has_and_belongs_to_many"
 na = ""
 
 [[heading]]
 guide = "association_basics"
 path = "Types of Associations > `has_and_belongs_to_many` > Methods Added by `has_and_belongs_to_many`"
-anchor = "associations.md#26-hasandbelongstomany"
+anchor = "associations.md#26-has_and_belongs_to_many"
 na = ""
 
 [[heading]]
@@ -1012,7 +1012,7 @@ na = ""
 [[heading]]
 guide = "association_basics"
 path = "Choosing an Association > `belongs_to` vs `has_one`"
-anchor = "associations.md#31-belongsto-or-hasone"
+anchor = "associations.md#31-belongs_to-or-has_one"
 na = ""
 
 [[heading]]
@@ -1264,7 +1264,7 @@ na = ""
 [[heading]]
 guide = "association_basics"
 path = "Association References > Options > `:strict_loading`"
-anchor = "associations-loading.md#353-strictloading-rows-that-refuse-a-lazy-association-query"
+anchor = "associations-loading.md#353-strict_loading-rows-that-refuse-a-lazy-association-query"
 na = ""
 
 [[heading]]
@@ -1816,19 +1816,19 @@ na = ""
 [[heading]]
 guide = "active_record_querying"
 path = "Eager Loading Associations > `strict_loading`"
-anchor = "associations-loading.md#353-strictloading-rows-that-refuse-a-lazy-association-query"
+anchor = "associations-loading.md#353-strict_loading-rows-that-refuse-a-lazy-association-query"
 na = ""
 
 [[heading]]
 guide = "active_record_querying"
 path = "Eager Loading Associations > `strict_loading!`"
-anchor = "associations-loading.md#353-strictloading-rows-that-refuse-a-lazy-association-query"
+anchor = "associations-loading.md#353-strict_loading-rows-that-refuse-a-lazy-association-query"
 na = ""
 
 [[heading]]
 guide = "active_record_querying"
 path = "Eager Loading Associations > `strict_loading` option on an association"
-anchor = "associations-loading.md#353-strictloading-rows-that-refuse-a-lazy-association-query"
+anchor = "associations-loading.md#353-strict_loading-rows-that-refuse-a-lazy-association-query"
 na = ""
 
 [[heading]]

@@ -7,27 +7,27 @@
 [[feature]]
 id = "belongs_to"
 tests = ["associations__belongs_to_associations__test_belongs_to", "associations__belongs_to_associations__test_create_association", "associations__belongs_to_associations__test_creating_the_belonging_object", "associations__belongs_to_associations__test_natural_assignment_with_primary_key"]
-guide = "associations.md#21-belongsto"
+guide = "associations.md#21-belongs_to"
 
 [[feature]]
 id = "has_one"
 tests = ["associations__has_one_associations__test_create_association", "associations__has_one_associations__test_build", "associations__has_one_associations__test_dependence", "associations__has_one_associations__test_create_before_save"]
-guide = "associations.md#22-hasone"
+guide = "associations.md#22-has_one"
 
 [[feature]]
 id = "has_many"
 tests = ["associations__has_many_associations__test_adding", "associations__has_many_associations__test_adding_using_create", "associations__has_many_associations__test_clearing_an_association_collection", "associations__has_many_associations__test_counting"]
-guide = "associations.md#23-hasmany"
+guide = "associations.md#23-has_many"
 
 [[feature]]
 id = "has_many_through"
 tests = ["associations__has_many_through_associations__test_associate_existing", "associations__has_many_through_associations__test_associate_with_create", "associations__has_many_through_associations__test_concat", "associations__join_model__test_has_many_through_has_many_find_by_id"]
-guide = "associations.md#24-hasmany--through"
+guide = "associations.md#24-has_many--through"
 
 [[feature]]
 id = "many_to_many"
 tests = ["associations__has_and_belongs_to_many_associations__test_adding_single", "associations__has_and_belongs_to_many_associations__test_deleting", "associations__has_and_belongs_to_many_associations__test_destroying", "associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many"]
-guide = "associations.md#26-hasandbelongstomany"
+guide = "associations.md#26-has_and_belongs_to_many"
 
 [[feature]]
 id = "polymorphic"
@@ -147,7 +147,7 @@ guide = "associations.md#82-counter-caches-touch-dependent--and-transactions"
 [[feature]]
 id = "dirty_tracking"
 tests = ["dirty__test_attribute_changes", "dirty__test_saved_changes_returns_a_hash_of_all_the_changes_that_occurred", "dirty__test_attribute_before_last_save_returns_the_original_value_before_saving"]
-guide = "writes.md#59-dirty-tracking-and-createwith"
+guide = "writes.md#59-dirty-tracking-and-create_with"
 
 [[feature]]
 id = "migrations"
