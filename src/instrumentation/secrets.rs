@@ -53,6 +53,10 @@ struct Sources {
     /// Something arrived since `values` was made.
     stale: bool,
     values: Vec<String>,
+    /// A body already read had a value that could not be told.
+    missed_before: bool,
+    /// There may be one that is not in `values`.
+    missed: bool,
 }
 
 /// What a header holds.
@@ -73,12 +77,18 @@ impl Secrets {
     /// a panic hook may ask from inside.
     pub(super) fn with(&self, f: impl FnOnce(&[String])) {
         if let Ok(mut sources) = self.0.try_lock() {
-            if sources.stale {
-                sources.stale = false;
-                sources.values = sources.read();
-            }
+            sources.refresh();
             f(&sources.values);
         }
+    }
+
+    /// Whether the request sent, or may have sent, a value under a filtered
+    /// name that [`with`](Self::with) does not have.
+    pub(super) fn missed(&self) -> bool {
+        self.0.try_lock().is_ok_and(|mut sources| {
+            sources.refresh();
+            sources.missed
+        })
     }
 
     fn change(&self, f: impl FnOnce(&mut Sources)) {
@@ -109,7 +119,9 @@ impl Secrets {
     /// A JSON body already read, of which not every value is in the parameters.
     pub(super) fn keep_json(&self, bytes: &[u8]) {
         let mut found = Vec::new();
-        json(bytes, &mut found);
+        if !json(bytes, &mut found) {
+            self.change(|sources| sources.missed_before = true);
+        }
         self.keep(found);
     }
 
@@ -160,7 +172,17 @@ impl Sources {
         }
     }
 
-    fn read(&self) -> Vec<String> {
+    fn refresh(&mut self) {
+        if self.stale {
+            self.stale = false;
+            let (values, all) = self.read();
+            self.values = values;
+            self.missed = !all || self.missed_before;
+        }
+    }
+
+    /// The values, and whether that is all of them.
+    fn read(&self) -> (Vec<String>, bool) {
         let mut found = self.found.clone();
         for (holds, value) in &self.headers {
             let value = String::from_utf8_lossy(value.as_bytes());
@@ -173,34 +195,46 @@ impl Sources {
         if let Some(query) = self.uri.as_ref().and_then(Uri::query) {
             pairs(query.as_bytes(), &mut found);
         }
-        match &self.body {
-            Some(Kept::Json(bytes)) => {
-                json(&bytes.whole(), &mut found);
+        let all = match &self.body {
+            Some(Kept::Json(bytes)) => json(&bytes.whole(), &mut found),
+            Some(Kept::Form(bytes)) => {
+                pairs(&bytes.whole(), &mut found);
+                true
             }
-            Some(Kept::Form(bytes)) => pairs(&bytes.whole(), &mut found),
             Some(Kept::LongJson(scan)) => scan.values(&mut found),
             Some(Kept::LongForm(scan)) => scan.values(&mut found),
-            Some(Kept::Multipart(parts)) => found.extend(parts.values.iter().cloned()),
+            Some(Kept::Multipart(parts)) => {
+                found.extend(parts.values.iter().cloned());
+                !parts.missed && parts.at != Part::Content { keep: true }
+            }
             // One that ends before it can be told what it is holds no name.
-            Some(Kept::Unnamed(_) | Kept::Other) | None => {}
-        }
-        scrub::longest_first(found)
+            Some(Kept::Unnamed(_) | Kept::Other) | None => true,
+        };
+        (scrub::longest_first(found), all)
     }
 }
 
 /// The values under filtered names in the JSON `bytes`, also one whose name
 /// comes again and those before a syntax error: an extractor stops at the
 /// first value it refuses and quotes it. Several values may follow each other.
-pub(super) fn json(bytes: &[u8], found: &mut Vec<String>) {
+/// Says whether that is all of them.
+pub(super) fn json(bytes: &[u8], found: &mut Vec<String>) -> bool {
+    let before = found.len();
     let mut json = serde_json::Deserializer::from_slice(bytes);
-    // What was found before an error, or before the end, is kept.
-    while (Fields {
-        hidden: false,
-        found: &mut *found,
-    })
-    .deserialize(&mut json)
-    .is_ok()
-    {}
+    while json.end().is_err() {
+        let fields = Fields {
+            hidden: false,
+            found: &mut *found,
+        };
+        if fields.deserialize(&mut json).is_err() {
+            // The scanner goes on after an error.
+            found.truncate(before);
+            let mut scan = long_body::Json::new(MAX_BODY);
+            scan.feed(bytes);
+            return scan.values(found);
+        }
+    }
+    true
 }
 
 struct Fields<'a> {
@@ -511,7 +545,8 @@ fn told(start: &[u8]) -> Told {
     match text.first() {
         Some(b'{' | b'[') => Told::Json,
         None if start.len() <= FIRST_NAME => Told::NotYet,
-        None => Told::Other,
+        // Only JSON may start with blanks.
+        None => Told::Json,
         Some(_) => match text.iter().position(|b| !is_name(b)) {
             Some(end) if end > 0 && end <= FIRST_NAME && text[end] == b'=' => Told::Form,
             None if text.len() <= FIRST_NAME => Told::NotYet,
@@ -587,6 +622,8 @@ struct Parts {
     pending: Vec<u8>,
     at: Part,
     values: Vec<String>,
+    /// A filtered field, or a part's headers, were too long to keep.
+    missed: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -606,6 +643,7 @@ impl Parts {
             pending: b"\r\n".to_vec(),
             at: Part::Content { keep: false },
             values: Vec::new(),
+            missed: false,
         }
     }
 
@@ -618,6 +656,7 @@ impl Parts {
                 Part::Headers => {
                     let Some(end) = find(rest, b"\r\n\r\n") else {
                         if rest.len() > MAX_FIELD {
+                            self.missed = true;
                             self.at = Part::Content { keep: false };
                             continue;
                         }
@@ -631,13 +670,17 @@ impl Parts {
                 Part::Content { keep } => {
                     let Some(end) = find(rest, &self.delimiter) else {
                         if !keep || rest.len() > MAX_FIELD {
+                            self.missed |= keep;
                             self.at = Part::Content { keep: false };
                             from += rest.len().saturating_sub(self.delimiter.len() - 1);
                         }
                         break;
                     };
-                    if keep && let Ok(text) = std::str::from_utf8(&rest[..end]) {
-                        self.values.push(text.to_string());
+                    if keep {
+                        match std::str::from_utf8(&rest[..end]) {
+                            Ok(text) => self.values.push(text.to_string()),
+                            Err(_) => self.missed = true,
+                        }
                     }
                     from += end + self.delimiter.len();
                     self.at = Part::Headers;
@@ -748,7 +791,7 @@ mod tests {
             body: kept,
             ..Sources::default()
         };
-        assert_eq!(sources.read(), ["hunter2-x"]);
+        assert_eq!(sources.read().0, ["hunter2-x"]);
 
         for at in 1..body.len() {
             let mut kept = Kept::of(&headers);
@@ -758,7 +801,7 @@ mod tests {
                 body: Some(kept),
                 ..Sources::default()
             };
-            assert_eq!(sources.read(), ["hunter2-x"], "cut at {at}");
+            assert_eq!(sources.read().0, ["hunter2-x"], "cut at {at}");
         }
     }
 
@@ -836,7 +879,7 @@ mod tests {
                 body: Some(kept),
                 ..Sources::default()
             };
-            sources.read()
+            sources.read().0
         };
         for (body, expected) in [
             ("\r\n {\"password\":\"hunter2-x\"}", &["hunter2-x"][..]),
@@ -876,6 +919,68 @@ mod tests {
         assert!(parts.values.is_empty());
     }
 
+    /// Whether every value was kept, of `body` cut in chunks of `size`.
+    fn all_kept(headers: &HeaderMap, body: &[u8], size: usize) -> bool {
+        let mut kept = Kept::of(headers);
+        for chunk in body.chunks(size) {
+            kept.feed(&Bytes::copy_from_slice(chunk));
+        }
+        let sources = Sources {
+            body: Some(kept),
+            ..Sources::default()
+        };
+        sources.read().1
+    }
+
+    #[test]
+    fn a_part_too_long_to_keep_is_told() {
+        let (short, headers) = multipart();
+        let part = |headers: &str, text: &[u8]| {
+            let start = format!("--b1\r\nContent-Disposition: form-data; {headers}\r\n\r\n");
+            [start.as_bytes(), text, b"\r\n--b1--\r\n"].concat()
+        };
+        let long = vec![b'x'; 3 * MAX_FIELD];
+        let long_name = format!("name=\"password{}\"", "x".repeat(3 * MAX_FIELD));
+        for size in [1, 7, MAX_FIELD - 1, MAX_FIELD, MAX_FIELD + 1, usize::MAX] {
+            let all = |body: &[u8]| all_kept(&headers, body, size);
+            assert!(all(short.as_bytes()), "chunks of {size}");
+            assert!(all(&part("name=title", &long)), "chunks of {size}");
+            assert!(!all(&part("name=token", b"\xff\xfe")), "chunks of {size}");
+            // Whole in one chunk, it needs no room.
+            if size <= MAX_FIELD {
+                assert!(!all(&part("name=token", &long)), "chunks of {size}");
+                assert!(!all(&part(&long_name, b"x")), "chunks of {size}");
+            }
+        }
+        // The handler may show what has come of a field.
+        let cut = b"--b1\r\nContent-Disposition: form-data; name=otp\r\n\r\n1234";
+        assert!(!all_kept(&headers, cut, 5));
+    }
+
+    #[test]
+    fn a_body_that_cannot_be_read_to_its_end_is_told() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            header::CONTENT_TYPE,
+            HeaderValue::from_static("application/json"),
+        );
+        let deep = format!(r#"{}{{"token":"a-1"}}"#, "[".repeat(200));
+        for (body, all) in [
+            (&br#"{"password":"hunter2","title":"#[..], true),
+            (br#"{"title":x,"password":"hunter2"}"#, true),
+            (br#"{"password":"hunter2"#, false),
+            (b"{\"password\":\"hunter2\xff\"}", false),
+            (b"{\"password\":\"hunter2\n\"}", false),
+            (br#"{"password":hunter2}"#, false),
+            (deep.as_bytes(), false),
+        ] {
+            for size in [1, 7, body.len()] {
+                let text = String::from_utf8_lossy(body);
+                assert_eq!(all_kept(&headers, body, size), all, "{text} by {size}");
+            }
+        }
+    }
+
     #[test]
     fn credentials_in_headers_are_found() {
         let mut headers = HeaderMap::new();
@@ -898,7 +1003,7 @@ mod tests {
             "a header without a secret is kept"
         );
         assert_eq!(
-            sources.read(),
+            sources.read().0,
             [
                 "0123456789abcdef",
                 "Bearer t0ken.abc",

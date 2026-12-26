@@ -5,6 +5,10 @@
 //! text, as in a log line (`token: "abc"`). Then the values the running
 //! request or job received under those names are looked for as they are, which
 //! also finds `invalid input syntax for type bigint: "abc"`.
+//!
+//! A value too long to keep, or in a body too broken to read, cannot be looked
+//! for. Then the text of an error is not shown at all, and other text only up
+//! to its first quote.
 
 use std::{
     borrow::Cow,
@@ -21,6 +25,11 @@ use crate::logger::filter::FILTERED;
 const SHORT: usize = 4;
 /// A value shorter than this is only replaced as a whole word.
 const LONG: usize = 8;
+
+/// Stands for the text of an error that may quote a value not known here.
+pub(super) const UNREAD: &str =
+    "[FILTERED] an error, not shown: the request has a filtered value that is too long to look \
+     for, or in a body that cannot be read";
 
 tokio::task_local! {
     /// The values of the filtered arguments of the running job.
@@ -105,15 +114,66 @@ pub fn owned(text: String) -> String {
 
 /// `clean` without the values the running request or job received under
 /// filtered names, and without the credentials the app read.
-pub fn values(mut clean: String) -> String {
+pub fn values(clean: String) -> String {
+    if missed() && !clean.is_empty() {
+        return UNREAD.to_string();
+    }
+    known_in(clean)
+}
+
+fn known_in(mut clean: String) -> String {
     with_secrets(|secrets| replace_all(&mut clean, secrets, false));
     clean
 }
 
 /// [`values`] for a written log line. One that is a JSON object stays one.
-pub fn line(line: Cow<'_, str>) -> Cow<'_, str> {
+/// `ours` is the line of the request, whose parts are clean already.
+pub fn line(line: Cow<'_, str>, ours: bool) -> Cow<'_, str> {
     let json = line.starts_with('{');
-    without(line, json)
+    let line = without(line, json);
+    if ours || line.contains(UNREAD) || !missed() {
+        return line;
+    }
+    let end = if line.ends_with('\n') { "\n" } else { "" };
+    let parsed = json
+        .then(|| serde_json::from_str(&line))
+        .and_then(Result::ok);
+    Cow::Owned(match parsed {
+        Some(value) => format!("{}{end}", up_to_quotes(value)),
+        // The color of what is cut off ends here.
+        None if line.contains('\u{1b}') => format!("{}\u{1b}[0m{end}", up_to_quote(&line)),
+        None => format!("{}{end}", up_to_quote(line.trim_end_matches('\n'))),
+    })
+}
+
+/// Whether the running request sent a value under a filtered name that is not
+/// known here.
+fn missed() -> bool {
+    CURRENT
+        .try_with(|state| state.secrets.missed())
+        .unwrap_or_default()
+}
+
+/// `text` without what it may quote.
+fn up_to_quote(text: &str) -> Cow<'_, str> {
+    match text.find(['"', '\'', '`']) {
+        Some(at) => Cow::Owned(format!("{}{FILTERED}", &text[..at])),
+        None => Cow::Borrowed(text),
+    }
+}
+
+fn up_to_quotes(value: Value) -> Value {
+    match value {
+        Value::String(text) => Value::String(up_to_quote(&text).into_owned()),
+        Value::Array(items) => Value::Array(items.into_iter().map(up_to_quotes).collect()),
+        Value::Object(fields) => Value::Object(
+            fields
+                .into_iter()
+                .map(|(name, value)| (name, up_to_quotes(value)))
+                .collect(),
+        ),
+        other => other,
+    }
 }
 
 fn without(line: Cow<'_, str>, json: bool) -> Cow<'_, str> {
@@ -135,6 +195,14 @@ pub(super) fn written(json: &str) -> Cow<'_, str> {
 
 /// [`values`] in every string and number of `value`.
 pub(super) fn json(value: Value) -> Value {
+    let clean = json_known(value);
+    if missed() {
+        return up_to_quotes(clean);
+    }
+    clean
+}
+
+fn json_known(value: Value) -> Value {
     match value {
         Value::String(text) => {
             let mut known = false;
@@ -142,7 +210,7 @@ pub(super) fn json(value: Value) -> Value {
             Value::String(if known {
                 FILTERED.to_string()
             } else {
-                values(text)
+                known_in(text)
             })
         }
         Value::Number(number) => {
@@ -155,11 +223,11 @@ pub(super) fn json(value: Value) -> Value {
                 Value::Number(number)
             }
         }
-        Value::Array(items) => Value::Array(items.into_iter().map(json).collect()),
+        Value::Array(items) => Value::Array(items.into_iter().map(json_known).collect()),
         Value::Object(fields) => Value::Object(
             fields
                 .into_iter()
-                .map(|(name, value)| (name, json(value)))
+                .map(|(name, value)| (name, json_known(value)))
                 .collect(),
         ),
         other => other,

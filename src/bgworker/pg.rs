@@ -1,5 +1,6 @@
 /// Postgres based background job queue provider
 mod notify;
+mod relay;
 
 use std::time::Duration;
 
@@ -25,7 +26,13 @@ use sqlx::{
     AssertSqlSafe, ConnectOptions, Connection, PgConnection, Postgres, Row,
 };
 use std::fmt::Write;
-use std::sync::Arc;
+use std::{
+    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    task::Poll,
+};
+use tokio::runtime::{Handle, RuntimeFlavor};
+use tokio::task::JoinSet;
+use tokio::time::timeout;
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, error, trace};
 
@@ -144,6 +151,8 @@ pub struct PgQueue {
     wake: process::Wake,
     /// Tells other processes about new jobs, unless turned off.
     notices: Option<notify::Notices>,
+    /// The enqueues that wait for a connection.
+    relay: relay::Relay,
     /// The queue's table, known once the tables exist.
     table: tokio::sync::OnceCell<QueueTable>,
     /// The app's pools whose database the queue is in, or is not.
@@ -241,8 +250,9 @@ impl QueueProvider for PgQueue {
     ) -> Result<Option<String>> {
         self.table().await?;
         Ok(Some(
-            enqueue(
+            add(
                 &self.pool,
+                &self.relay,
                 &class,
                 args,
                 chrono::Utc::now(),
@@ -277,9 +287,18 @@ impl QueueProvider for PgQueue {
     ) -> Result<Option<String>> {
         self.table().await?;
         Ok(Some(
-            enqueue(&self.pool, &class, args, run_at, None, tags, priority)
-                .await
-                .map_err(Box::from)?,
+            add(
+                &self.pool,
+                &self.relay,
+                &class,
+                args,
+                run_at,
+                None,
+                tags,
+                priority,
+            )
+            .await
+            .map_err(Box::from)?,
         ))
     }
 
@@ -492,6 +511,21 @@ fn logins() -> &'static tokio::runtime::Runtime {
     &LOGINS
 }
 
+/// `login`, for [`logins`] to run: its connections stay with the runtime this is called on. That one
+/// hears of what the server answers, so its workers go on with a statement themselves. On the thread
+/// of [`logins`], every answer would first wake that thread, for it to wake a worker. Not so for a
+/// runtime of a single thread: it hears nothing unless somebody waits in it, and the connection can
+/// be in use elsewhere by then.
+fn answering_here<F: Future>(login: F) -> impl Future<Output = F::Output> + use<F> {
+    let here =
+        Some(Handle::current()).filter(|here| here.runtime_flavor() == RuntimeFlavor::MultiThread);
+    let mut login = Box::pin(login);
+    std::future::poll_fn(move |cx| {
+        let _here = here.as_ref().map(Handle::enter);
+        login.as_mut().poll(cx)
+    })
+}
+
 /// Takes a connection from the pool: an idle one that answers, or one opened on [`logins`]. Everything
 /// here takes its connections this way.
 ///
@@ -511,18 +545,46 @@ async fn checkout_within(pool: &PgPool, limit: Duration) -> sqlx::Result<PoolCon
             // Its server is gone; the next one may be newer.
             drop(conn.detach().close_hard().await);
         }
-        let opening = pool.clone();
         // A set, because dropping one ends its task: no caller, no login.
-        let mut login = tokio::task::JoinSet::new();
-        login.spawn_on(async move { opening.acquire().await }, logins().handle());
-        match login.join_next().await {
-            Some(Ok(opened)) => opened,
-            _ => Err(sqlx::Error::PoolClosed),
-        }
+        wait_or_open(pool, &Login::default()).await
     };
     tokio::time::timeout(limit, ready)
         .await
         .unwrap_or(Err(sqlx::Error::PoolTimedOut))
+}
+
+/// The task that opens a connection for a caller.
+type Login = Mutex<JoinSet<sqlx::Result<PoolConnection<Postgres>>>>;
+
+fn lock<T>(shared: &Mutex<T>) -> MutexGuard<'_, T> {
+    shared.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Waits for a connection somebody gives back, or has one opened on [`logins`], by a task in `login`.
+async fn wait_or_open(pool: &PgPool, login: &Login) -> sqlx::Result<PoolConnection<Postgres>> {
+    let mut acquiring = Box::pin({
+        let pool = pool.clone();
+        async move { pool.acquire().await }
+    });
+    if pool.size() >= pool.options().get_max_connections() {
+        // All are in use. The pool wakes this caller with a connection in hand. Only when that one was
+        // lost instead, it still has to open another, and is not done at once.
+        let mut woken = false;
+        let given = std::future::poll_fn(|cx| match acquiring.as_mut().poll(cx) {
+            Poll::Ready(given) => Poll::Ready(Some(given)),
+            Poll::Pending if std::mem::replace(&mut woken, true) => Poll::Ready(None),
+            Poll::Pending => Poll::Pending,
+        })
+        .await;
+        if let Some(given) = given {
+            return given;
+        }
+    }
+    lock(login).spawn_on(answering_here(acquiring), logins().handle());
+    match std::future::poll_fn(|cx| lock(login).poll_join_next(cx)).await {
+        Some(Ok(opened)) => opened,
+        _ => Err(sqlx::Error::PoolClosed),
+    }
 }
 
 /// Whether the statement may have failed only because its connection was lost.
@@ -549,11 +611,14 @@ async fn connect(cfg: &PostgresQueueConfig) -> Result<PgPool> {
     let options = PgPoolOptions::new()
         .min_connections(cfg.min_connections)
         .max_connections(cfg.max_connections)
+        // [`checkout`] asks a connection that was idle itself. One that is waited for has just answered:
+        // the pool asks each when it gets it back.
+        .test_before_acquire(false)
         .idle_timeout(Duration::from_millis(cfg.idle_timeout))
         .acquire_timeout(Duration::from_millis(cfg.connect_timeout));
     // The pool also opens its `min_connections` on the runtime it is made on.
     logins()
-        .spawn(options.connect_with(conn_opts))
+        .spawn(answering_here(options.connect_with(conn_opts)))
         .await
         .unwrap_or(Err(sqlx::Error::PoolClosed))
         .map_err(failed)
@@ -995,6 +1060,22 @@ pub async fn enqueue(
     tags: Option<Vec<String>>,
     priority: Option<i32>,
 ) -> Result<JobId> {
+    let relay = relay::Relay::default();
+    add(pool, &relay, name, data, run_at, interval, tags, priority).await
+}
+
+/// [`enqueue`], with the connections of `pool` going from one call to the next through `relay`.
+#[allow(clippy::too_many_arguments)]
+async fn add(
+    pool: &PgPool,
+    relay: &relay::Relay,
+    name: &str,
+    data: JobData,
+    run_at: DateTime<Utc>,
+    interval: Option<Duration>,
+    tags: Option<Vec<String>>,
+    priority: Option<i32>,
+) -> Result<JobId> {
     let tags_json = match &tags {
         Some(tags) => Some(serde_json::to_value(tags)?),
         None => None,
@@ -1005,36 +1086,46 @@ pub async fn enqueue(
 
     let id = super::new_job_id();
     debug!(job_id = %id, job_name = %name, run_at = %run_at, tags = ?tags, "Enqueueing job");
-    let insert = || {
-        // The id is this call's own, so the row can only be there when this statement put it there.
-        sqlx::query(
-            "INSERT INTO pg_loco_queue (id, task_data, name, run_at, interval, tags, priority, status) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, 'ready') ON CONFLICT DO NOTHING",
-        )
-        .bind(&id)
-        .bind(&data)
-        .bind(name)
-        .bind(timestamp(run_at))
-        .bind(interval_ms)
-        .bind(&tags_json)
-        .bind(priority.unwrap_or(0))
+    let insert = |statement: &'static str| {
+        sqlx::query(statement)
+            .bind(&id)
+            .bind(&data)
+            .bind(name)
+            .bind(timestamp(run_at))
+            .bind(interval_ms)
+            .bind(&tags_json)
+            .bind(priority.unwrap_or(0))
     };
 
-    // The statement can be repeated, so an idle connection need not be asked first whether its server
-    // is still there: the answer to the statement says so.
+    // The statement can be repeated, so a connection need not be asked first whether its server is
+    // still there: the answer to the statement says so.
     let limit = pool.options().get_acquire_timeout();
     let started = std::time::Instant::now();
-    if let Some(mut conn) = pool.try_acquire() {
-        match tokio::time::timeout(limit / 2, insert().execute(&mut *conn)).await {
-            Ok(Ok(_)) => return Ok(id),
-            Ok(Err(err)) if !is_lost(&err) => return Err(err.into()),
-            Ok(Err(_)) | Err(_) => drop(conn.detach().close_hard().await),
+    let mut taken = relay.take(pool, limit).await?;
+    match timeout(limit / 2, insert(INSERT).execute(&mut *taken.conn)).await {
+        Ok(Ok(_)) => {
+            relay.pass(taken);
+            return Ok(id);
         }
+        Ok(Err(err)) if !is_lost(&err) => return Err(err.into()),
+        Ok(Err(_)) | Err(_) => drop(taken.conn.detach().close_hard().await),
     }
-    let mut conn = checkout_within(pool, limit.saturating_sub(started.elapsed())).await?;
-    insert().execute(&mut *conn).await?;
+    let mut conn =
+        checkout_within(pool, limit.saturating_sub(started.elapsed()).max(limit / 2)).await?;
+    insert(INSERT_AGAIN).execute(&mut *conn).await?;
     Ok(id)
 }
+
+/// Adds the job of [`enqueue`].
+const INSERT: &str = "INSERT INTO pg_loco_queue (id, task_data, name, run_at, interval, tags, \
+                      priority, status) VALUES ($1, $2, $3, $4, $5, $6, $7, 'ready')";
+
+/// [`INSERT`], when nobody knows whether it was done. The id is the call's own, so only that statement
+/// can have put it there.
+const INSERT_AGAIN: &str =
+    "INSERT INTO pg_loco_queue (id, task_data, name, run_at, interval, tags, \
+                            priority, status) VALUES ($1, $2, $3, $4, $5, $6, $7, 'ready') ON \
+                            CONFLICT DO NOTHING";
 
 /// Maximum number of jobs per INSERT statement. Each row binds 7 parameters,
 /// so this stays well under Postgres's 65535 bind-parameter cap and bounds the
@@ -1584,6 +1675,7 @@ async fn build_provider(qcfg: &PostgresQueueConfig, shutdown_timeout: Duration) 
             shutdown_timeout,
         },
         token, // Pass the token
+        relay: relay::Relay::default(),
         table: tokio::sync::OnceCell::new(),
         #[cfg(loco_db)]
         apps: SameDatabase::default(),
@@ -1935,6 +2027,307 @@ mod tests {
         assert!(ids.contains(&id));
     }
 
+    /// Queues `count` jobs at the same time and returns how many are there afterwards.
+    async fn add_together(pool: &PgPool, relay: &Arc<relay::Relay>, count: usize) -> i64 {
+        let mut calls = tokio::task::JoinSet::new();
+        for _ in 0..count {
+            let (pool, relay) = (pool.clone(), relay.clone());
+            calls.spawn(async move {
+                let now = Utc::now();
+                add(&pool, &relay, "Job", JobData::Null, now, None, None, None).await
+            });
+        }
+        while let Some(added) = calls.join_next().await {
+            added.unwrap().unwrap();
+        }
+        sqlx::query_scalar("SELECT COUNT(DISTINCT id) FROM pg_loco_queue")
+            .fetch_one(pool)
+            .await
+            .unwrap()
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn jobs_queued_together_share_a_connection_without_a_check_between_them() {
+        use std::sync::atomic::Ordering::SeqCst;
+        let (direct, _container) = setup_pg_test().await;
+        let options = direct.connect_options();
+        let host = (options.get_host(), options.get_port());
+        let database = tokio::net::lookup_host(host).await.unwrap().next().unwrap();
+        let between = Arc::new(Between::default());
+        let port = between.clone().listen(database).await;
+        let options = (*options)
+            .clone()
+            .host("127.0.0.1")
+            .port(port)
+            .ssl_mode(sqlx::postgres::PgSslMode::Disable);
+        let pool = PgPoolOptions::new()
+            .max_connections(1)
+            .test_before_acquire(false)
+            .connect_with(options)
+            .await
+            .unwrap();
+        let relay = Arc::new(relay::Relay::default());
+        // Prepares the statements.
+        assert_eq!(add_together(&pool, &relay, 1).await, 1);
+
+        let held = pool.acquire().await.unwrap();
+        let calls = tokio::spawn({
+            let (pool, relay) = (pool.clone(), relay.clone());
+            async move { add_together(&pool, &relay, 160).await }
+        });
+        while relay.len() < 160 {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+        let before = between.round_trips.load(SeqCst);
+        drop(held);
+        assert_eq!(calls.await.unwrap(), 161);
+        let round_trips = between.round_trips.load(SeqCst) - before;
+        // One for each job, a check after every sixteenth, one for the connection held here, and the
+        // count with its check.
+        assert!((160..=176).contains(&round_trips), "{round_trips}");
+        assert_eq!(relay.len(), 0);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn enqueues_do_not_keep_a_connection_from_others() {
+        let (pool, _container) = setup_pg_test().await;
+        let pool = PgPoolOptions::new()
+            .max_connections(1)
+            .connect_with((*pool.connect_options()).clone())
+            .await
+            .unwrap();
+        let relay = Arc::new(relay::Relay::default());
+        let mut load = tokio::task::JoinSet::new();
+        let done = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        for _ in 0..8 {
+            let (pool, relay, done) = (pool.clone(), relay.clone(), done.clone());
+            load.spawn(async move {
+                loop {
+                    let now = Utc::now();
+                    add(&pool, &relay, "Job", JobData::Null, now, None, None, None)
+                        .await
+                        .unwrap();
+                    done.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                }
+            });
+        }
+        while done.load(std::sync::atomic::Ordering::SeqCst) < 50 {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+        let before = done.load(std::sync::atomic::Ordering::SeqCst);
+        drop(checkout(&pool).await.unwrap());
+        let after = done.load(std::sync::atomic::Ordering::SeqCst);
+        // Those of the eight that waited already may go first, with sixteen turns each.
+        assert!(after - before <= 9 * 16, "{}", after - before);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn an_enqueue_that_gave_up_leaves_its_connection_to_others() {
+        let (pool, _container) = setup_pg_test().await;
+        let pool = PgPoolOptions::new()
+            .max_connections(1)
+            .connect_with((*pool.connect_options()).clone())
+            .await
+            .unwrap();
+        let relay = relay::Relay::default();
+        let limit = Duration::from_millis(50);
+        let held = relay.take(&pool, limit).await.unwrap();
+        for _ in 0..20 {
+            let late = relay.take(&pool, limit).await;
+            assert!(matches!(late, Err(sqlx::Error::PoolTimedOut)));
+        }
+        assert_eq!(relay.len(), 1, "those who gave up are forgotten");
+        relay.pass(held);
+        let limit = Duration::from_secs(5);
+        relay.take(&pool, limit).await.unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn an_enqueue_that_is_passed_a_connection_leaves_the_one_it_had_opened_to_others() {
+        let (pool, _container) = setup_pg_test().await;
+        let pool = PgPoolOptions::new()
+            .max_connections(2)
+            .connect_with((*pool.connect_options()).clone())
+            .await
+            .unwrap();
+        let relay = Arc::new(relay::Relay::default());
+        let limit = Duration::from_secs(5);
+        let held = relay.take(&pool, limit).await.unwrap();
+        let waits = tokio::spawn({
+            let (pool, relay) = (pool.clone(), relay.clone());
+            async move { relay.take(&pool, limit).await }
+        });
+        while pool.size() < 2 {
+            tokio::task::yield_now().await;
+        }
+        relay.pass(held);
+        let _passed = waits.await.unwrap().unwrap();
+        let opened = async {
+            while pool.num_idle() == 0 {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+        };
+        tokio::time::timeout(limit, opened)
+            .await
+            .expect("the pool has its second connection");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_queue_with_its_connections_open_does_not_need_the_thread_that_opens_them() {
+        let (pg_url, _container) = setup_postgres_database().await;
+        let config = serde_json::json!({
+            "uri": pg_url, "min_connections": 2, "max_connections": 2, "connect_timeout": 5000,
+            "enable_listen_notify": false,
+        });
+        let config: PostgresQueueConfig = serde_json::from_value(config).unwrap();
+        let queue = build_provider(&config, Duration::from_secs(5))
+            .await
+            .unwrap();
+        let queue = Arc::new(queue);
+        let add = async |count: usize| {
+            let mut calls = tokio::task::JoinSet::new();
+            for _ in 0..count {
+                let queue = queue.clone();
+                calls.spawn(async move {
+                    queue
+                        .enqueue("Job".to_string(), None, JobData::Null, None, None)
+                        .await
+                        .unwrap();
+                });
+            }
+            calls.join_all().await;
+        };
+        add(10).await;
+
+        let (blocked, is_blocked) = tokio::sync::oneshot::channel();
+        let (release, released) = std::sync::mpsc::channel::<()>();
+        let thread = logins().spawn(async move {
+            let _ = blocked.send(());
+            released.recv_timeout(Duration::from_secs(3)).is_ok()
+        });
+        is_blocked.await.unwrap();
+        add(50).await;
+        let _ = release.send(());
+        assert!(
+            thread.await.unwrap(),
+            "the jobs waited for the thread that opens connections"
+        );
+    }
+
+    /// It cannot give back what it was given. With a single connection the others wait for it, as they
+    /// do with the pool alone.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_caller_that_is_not_polled_has_one_connection_at_most() {
+        let (pg_url, _container) = setup_postgres_database().await;
+        let limit = Duration::from_secs(2);
+        let options = PgPoolOptions::new().test_before_acquire(false);
+
+        let pool = options.clone().max_connections(1);
+        let pool = pool.connect(&pg_url).await.unwrap();
+        let relay = relay::Relay::default();
+        for relayed in [false, true] {
+            let mut stopped = Box::pin(async {
+                if relayed {
+                    relay.take(&pool, limit).await.map(|passed| passed.conn)
+                } else {
+                    pool.acquire().await
+                }
+            });
+            let held = relay.take(&pool, limit).await.unwrap();
+            assert!(futures_util::poll!(&mut stopped).is_pending());
+            relay.pass(held);
+            let short = Duration::from_millis(300);
+            assert!(relay.take(&pool, short).await.is_err(), "{relayed}");
+            drop(stopped);
+            drop(relay.take(&pool, limit).await.unwrap());
+        }
+
+        // From the relay and from the pool: once both are open, once it had the second one opened.
+        for open in [2, 1] {
+            let pool = options.clone().max_connections(2);
+            let pool = pool.connect(&pg_url).await.unwrap();
+            let relay = relay::Relay::default();
+            let held = relay.take(&pool, limit).await.unwrap();
+            let other = if open == 2 {
+                Some(pool.acquire().await.unwrap())
+            } else {
+                None
+            };
+            let mut stopped = Box::pin(relay.take(&pool, limit));
+            assert!(futures_util::poll!(&mut stopped).is_pending());
+            // Time for the login.
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            assert_eq!(pool.size(), 2);
+            relay.pass(held);
+            drop(other);
+            let next = relay.take(&pool, limit).await;
+            assert!(next.is_ok(), "{open} open: it has both");
+            stopped.await.unwrap();
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_queue_outlives_the_runtimes_it_was_used_on() {
+        let (pg_url, _container) = setup_postgres_database().await;
+        let config = serde_json::json!({
+            "uri": pg_url, "min_connections": 1, "max_connections": 4, "connect_timeout": 5000,
+        });
+        let config: PostgresQueueConfig = serde_json::from_value(config).unwrap();
+        async fn add(queue: &PgQueue) {
+            queue
+                .enqueue("Job".to_string(), None, JobData::Null, None, None)
+                .await
+                .unwrap();
+        }
+        for one_thread in [false, true] {
+            // One runtime that ends, and one that is there but that nobody runs.
+            for ends in [true, false] {
+                let (made, queue) = tokio::sync::oneshot::channel();
+                let (end, ended) = std::sync::mpsc::channel::<()>();
+                let config = config.clone();
+                let owner = std::thread::spawn(move || {
+                    let mut builder = if one_thread {
+                        tokio::runtime::Builder::new_current_thread()
+                    } else {
+                        tokio::runtime::Builder::new_multi_thread()
+                    };
+                    let runtime = builder.worker_threads(1).enable_all().build().unwrap();
+                    let queue = runtime.block_on(async {
+                        let queue = build_provider(&config, Duration::from_secs(5)).await;
+                        let queue = Arc::new(queue.unwrap());
+                        add(&queue).await;
+                        while queue.pool.num_idle() == 0 {
+                            tokio::time::sleep(Duration::from_millis(1)).await;
+                        }
+                        queue
+                    });
+                    let runtime = (!ends).then_some(runtime);
+                    let _ = made.send(queue);
+                    let _ = ended.recv();
+                    drop(runtime);
+                });
+                let queue = queue.await.unwrap();
+                let started = std::time::Instant::now();
+                for _ in 0..3 {
+                    add(&queue).await;
+                }
+                let took = started.elapsed();
+                let _ = end.send(());
+                owner.join().unwrap();
+                assert!(
+                    took < Duration::from_secs(2),
+                    "one thread: {one_thread}, ends: {ends}: {took:?}"
+                );
+            }
+        }
+        let pool = PgPool::connect(&pg_url).await.unwrap();
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM pg_loco_queue")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(count, 16);
+    }
+
     #[tokio::test]
     async fn no_caller_waits_longer_than_the_time_limit_for_a_connection() {
         let silent = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -1957,6 +2350,7 @@ mod tests {
                 shutdown_timeout: Duration::from_secs(5),
             },
             token: CancellationToken::new(),
+            relay: relay::Relay::default(),
             table: tokio::sync::OnceCell::new(),
             #[cfg(loco_db)]
             apps: SameDatabase::default(),
@@ -2633,6 +3027,7 @@ mod tests {
         let (pool, _container) = setup_pg_test().await;
 
         let provider = PgQueue {
+            relay: relay::Relay::default(),
             table: tokio::sync::OnceCell::new(),
             apps: SameDatabase::default(),
             pool: pool.clone(),

@@ -20,12 +20,13 @@ use std::{
 use axum::{
     body::{Body, Bytes, HttpBody},
     extract::Request,
+    http::HeaderValue,
     response::Response,
     routing::Route,
     BoxError, Router as AXRouter,
 };
 use futures_util::{
-    future::{BoxFuture, Map},
+    future::{ready, BoxFuture, Map},
     FutureExt as _,
 };
 use tower::{Layer, Service, ServiceExt as _};
@@ -34,12 +35,76 @@ use super::MiddlewareLayer;
 use crate::{app::AppContext, Result};
 
 /// One middleware, borrowed by the requests that pass it.
+///
+/// Most requests need a step only to read or change a head. Such a step does
+/// that in [`enter`](Self::enter) and [`leave`](Self::leave): neighbours share
+/// one future, and the request is not moved into one of each.
 pub trait Step: Send + Sync + 'static {
-    /// Answers `req`, with [`Next::run`] for what is inside this step.
-    ///
-    /// A step that has nothing to do with the response returns that future as
-    /// it is: one of its own costs every request a box and a poll.
-    fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response>;
+    /// Looks at `req` before what is inside this step, and says how to go on.
+    fn enter(&self, req: &mut Request) -> Enter {
+        let _ = req;
+        Enter::Around
+    }
+
+    /// Changes the response, after [`Enter::Leave`] with what it kept.
+    fn leave(&self, kept: Option<HeaderValue>, response: &mut Response) {
+        let _ = (kept, response);
+    }
+
+    /// Answers `req` after [`Enter::Around`], with [`Next::run`] for what is
+    /// inside this step.
+    fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
+        next.run(req)
+    }
+}
+
+/// How a request goes on from a [`Step::enter`].
+pub enum Enter {
+    /// To the next step; this one is done.
+    Pass,
+    /// To the next step; [`Step::leave`] gets the response and this header.
+    Leave(Option<HeaderValue>),
+    /// To [`Step::call`].
+    Around,
+    /// Nowhere: this is the answer.
+    Answer(Box<Response>),
+}
+
+/// The steps of a list whose [`Step::leave`] is due: a bit each, from the
+/// first, and the header one of them kept.
+#[derive(Default)]
+struct Leaving {
+    due: u32,
+    kept: Option<(usize, HeaderValue)>,
+}
+
+impl Leaving {
+    /// Notes the step at `at`, or gives back what it kept when that is one
+    /// too many.
+    fn note(
+        &mut self,
+        at: usize,
+        kept: Option<HeaderValue>,
+    ) -> std::result::Result<(), Option<HeaderValue>> {
+        if at >= u32::BITS as usize || (self.kept.is_some() && kept.is_some()) {
+            return Err(kept);
+        }
+        self.due |= 1 << at;
+        if let Some(kept) = kept {
+            self.kept = Some((at, kept));
+        }
+        Ok(())
+    }
+
+    /// Innermost first.
+    fn leave(&mut self, steps: &[Box<dyn Step>], response: &mut Response) {
+        while let Some(at) = self.due.checked_ilog2() {
+            self.due &= !(1 << at);
+            let at = at as usize;
+            let kept = self.kept.take_if(|kept| kept.0 == at);
+            steps[at].leave(kept.map(|kept| kept.1), response);
+        }
+    }
 }
 
 /// What is inside a step: the steps after it, then the route.
@@ -51,16 +116,47 @@ pub struct Next<'a> {
 
 impl<'a> Next<'a> {
     /// Runs the rest of the request.
-    pub fn run(self, req: Request) -> BoxFuture<'a, Response> {
-        if let Some((step, steps)) = self.steps.split_first() {
-            return step.call(req, Next { steps, ..self });
+    pub fn run(self, mut req: Request) -> BoxFuture<'a, Response> {
+        let mut leaving = Leaving::default();
+        for (at, step) in self.steps.iter().enumerate() {
+            let next = Next {
+                steps: &self.steps[at + 1..],
+                ..self
+            };
+            let inner = match step.enter(&mut req) {
+                Enter::Pass => continue,
+                Enter::Leave(kept) => match leaving.note(at, kept) {
+                    Ok(()) => continue,
+                    Err(kept) => {
+                        let inner = next.run(req);
+                        async move {
+                            let mut response = inner.await;
+                            step.leave(kept, &mut response);
+                            response
+                        }
+                        .boxed()
+                    }
+                },
+                Enter::Around => step.call(req, next),
+                Enter::Answer(response) => ready(*response).boxed(),
+            };
+            if leaving.due == 0 {
+                return inner;
+            }
+            return Box::pin(async move {
+                let mut response = inner.await;
+                leaving.leave(self.steps, &mut response);
+                response
+            });
         }
         let response = self.route.clone().oneshot(req);
         Box::pin(async move {
-            match response.await {
+            let mut response = match response.await {
                 Ok(response) => response,
                 Err(never) => match never {},
-            }
+            };
+            leaving.leave(self.steps, &mut response);
+            response
         })
     }
 }
@@ -316,6 +412,94 @@ mod tests {
         );
         // One around the layers of the app, one inside them.
         assert_eq!(ENTERED.with(std::cell::Cell::get), 2);
+    }
+
+    /// Notes when a request enters and leaves it, and what it kept.
+    struct Heads(usize, bool, Arc<std::sync::Mutex<Vec<String>>>);
+
+    impl Step for Heads {
+        fn enter(&self, _: &mut Request) -> Enter {
+            self.2.lock().unwrap().push(format!("in {}", self.0));
+            Enter::Leave(self.1.then(|| HeaderValue::from(self.0)))
+        }
+
+        fn leave(&self, kept: Option<HeaderValue>, response: &mut Response) {
+            assert_eq!(kept, self.1.then(|| HeaderValue::from(self.0)));
+            self.2.lock().unwrap().push(format!("out {}", self.0));
+            response.headers_mut().insert("last", self.0.into());
+        }
+    }
+
+    #[tokio::test]
+    async fn every_step_leaves_once_innermost_first_with_what_it_kept() {
+        // One keeper, two of them, none; and more steps than one future notes.
+        for (count, keepers) in [
+            (3, vec![1]),
+            (5, vec![0, 2, 4]),
+            (70, vec![]),
+            (70, vec![1, 40]),
+        ] {
+            for answers in [false, true] {
+                let order = Arc::default();
+                let mut steps: Vec<Box<dyn Step>> = Vec::new();
+                for at in 0..count {
+                    let keeps = keepers.contains(&at);
+                    steps.push(Box::new(Heads(at, keeps, Arc::clone(&order))));
+                }
+                if answers {
+                    steps.push(Box::new(Answers));
+                }
+                let app = AXRouter::new().route("/", get(|| async { "ok" }));
+                let app: AXRouter = app.layer(Steps::new(steps));
+                let response = app.oneshot(Request::new(Body::empty())).await.unwrap();
+                assert_eq!(response.status(), if answers { 403 } else { 200 });
+                assert_eq!(response.headers()["last"], "0");
+                let entered = (0..count).map(|at| format!("in {at}"));
+                let left = (0..count).rev().map(|at| format!("out {at}"));
+                let expected: Vec<_> = entered.chain(left).collect();
+                assert_eq!(*order.lock().unwrap(), expected);
+            }
+        }
+    }
+
+    /// Answers every request itself.
+    struct Answers;
+
+    impl Step for Answers {
+        fn enter(&self, _: &mut Request) -> Enter {
+            Enter::Answer(Box::new(
+                Response::builder().status(403).body(Body::empty()).unwrap(),
+            ))
+        }
+    }
+
+    #[tokio::test]
+    async fn an_answer_of_a_later_step_has_the_request_id() {
+        let order = Order::default();
+        for between in [false, true] {
+            for sent in [Some("7b0c-trace_1@edge"), None] {
+                let mut innermost_first: Vec<Box<dyn MiddlewareLayer>> =
+                    vec![Box::new(HostAuthorization::allowing(["example.com"]))];
+                if between {
+                    innermost_first.push(Box::new(Applied("app's own", order.clone())));
+                }
+                innermost_first.push(Box::new(RequestId { enable: true }));
+                let app = AXRouter::new().route("/", get(|| async { "ok" }));
+                let app = mount(app, innermost_first, None, true).unwrap();
+                let app = app.with_state(get_app_context().await);
+                let mut req = Request::builder().header("host", "evil.net");
+                if let Some(sent) = sent {
+                    req = req.header("x-request-id", sent);
+                }
+                let response = app.oneshot(req.body(Body::empty()).unwrap()).await.unwrap();
+                assert_eq!(response.status(), 403);
+                let id = response.headers()["x-request-id"].to_str().unwrap();
+                match sent {
+                    Some(sent) => assert_eq!(id, sent),
+                    None => assert_eq!(id.len(), 36, "{id}"),
+                }
+            }
+        }
     }
 
     /// No middleware, and the default stack.

@@ -14,18 +14,16 @@ use std::net::{IpAddr, SocketAddr};
 use axum::{
     extract::{ConnectInfo, FromRequestParts, Request},
     http::request::Parts,
-    response::Response,
     Router as AXRouter,
 };
 use axum_client_ip::ClientIp;
 pub use axum_client_ip::ClientIpSource;
-use futures_util::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 
 use crate::{
     app::AppContext,
     controller::middleware::{
-        steps::{self, Next, Step},
+        steps::{self, Enter, Step},
         MiddlewareLayer,
     },
     Result,
@@ -140,9 +138,9 @@ impl MiddlewareLayer for RemoteIpMiddleware {
 struct TrustSource(ClientIpSource);
 
 impl Step for TrustSource {
-    fn call<'a>(&'a self, mut req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
+    fn enter(&self, req: &mut Request) -> Enter {
         req.extensions_mut().insert(self.0.clone());
-        next.run(req)
+        Enter::Pass
     }
 }
 

@@ -27,7 +27,6 @@ use axum::{
     response::{IntoResponse, Response},
     Router as AXRouter,
 };
-use futures_util::future::BoxFuture;
 use serde::Serialize;
 
 use crate::{
@@ -35,7 +34,7 @@ use crate::{
     config::Config,
     controller::{
         middleware::{
-            steps::{self, Next, Step},
+            steps::{self, Enter, Step},
             MiddlewareLayer,
         },
         monitoring,
@@ -277,10 +276,10 @@ struct CheckHost {
 }
 
 impl Step for CheckHost {
-    fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
-        match refused_host(&self.permissions, &req) {
-            Some(host) => Box::pin(std::future::ready(refuse(&host, self.verbose))),
-            None => next.run(req),
+    fn enter(&self, req: &mut Request) -> Enter {
+        match refused_host(&self.permissions, req) {
+            Some(host) => Enter::Answer(Box::new(refuse(&host, self.verbose))),
+            None => Enter::Pass,
         }
     }
 }

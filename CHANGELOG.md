@@ -284,6 +284,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `credentials edit` writes the encrypted file with ordinary permissions, not `0600`, so the app's own account can read it. A credentials file that cannot be read is named in the error.
 - Generated encryption keys are random in all of their bits. Six bits of every 16 bytes were fixed.
 - `config show` and `doctor --config` mask a password that holds a `/`, one in a connection string or in SQL, and `notifications.webhook.url`. `server.timeouts.headers` is shown.
+- A response body that breaks off, such as a streamed export whose query fails, is logged as an error (`response failed`) in the request's span. Nothing told of it once the status was sent.
 - `server.hosts` checks every `Host` and `X-Forwarded-Host` header when one is sent more than once.
 - `auth.session.store: redis` without the `redis` feature stops the start, not the first sign-in.
 - Raw SQL given to a SQL function is written as it is, without parentheses, as in Rails: `omg(*)`, `LOWER(a || b)`. A raw subquery there must bring its own.
@@ -341,7 +342,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - PostgreSQL and SQLite job queues: a worker finds the next job through the queue's index whatever the size of the backlog, and finishes a job and takes the next in one statement. An idle SQLite worker no longer reads through the jobs scheduled for later. A Redis worker sends the result of a job together with the claim of the next.
 - Local storage streams a file in chunks of up to 64 KiB, not 4 KiB.
 - A job queued in the process that runs the workers starts at once instead of at the next poll (`queue.poll_interval_sec`), or right after the commit when it was queued in a transaction. On PostgreSQL, workers in other processes are told of it with `NOTIFY` and start it within a few milliseconds. This takes one more connection for each worker process; `queue.enable_listen_notify: false` turns it off. On SQLite and Redis they still find it by polling.
-- PostgreSQL job queue: queueing a job takes one round trip, and queues it once even when the connection was lost.
+- PostgreSQL job queue: queueing a job takes one round trip, and queues it once even when the connection was lost. While every connection of the queue is in use, one that has just queued a job goes straight to the next caller that waits to queue one.
+- SQLite job queue: jobs queued at the same time are written together, one statement after another, in place of each waiting for the lock of the database file.
 - Redis job queue: producers keep their connection, and a worker claims, finishes and queues a job in one round trip each. Workers of a process look through the queue together, at most once a second: a job of a higher priority still goes first at once, jobs of the same priority queued within that second may start in another order.
 - A background job that blocks its thread from the start no longer holds up timers, sockets and tasks of the rest of the process. With another thread free, a Redis call next to such a job could time out. Blocking work still belongs in `tokio::task::spawn_blocking`: the job keeps one thread to itself.
 - The in-memory cache moves an entry to the end of its LRU order in constant time.
@@ -375,6 +377,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `db status` no longer creates a missing SQLite file, and fails when a migration stopped half way.
 - The error of a refused JSON body no longer quotes the value of a filtered field when its name comes twice in the body, when the JSON is broken after it, or when it is a boolean. The value was in the log, in error reports and on the development error page.
 - The value of a filtered field is also hidden when it comes after the first 2 MB of a body (an app that raised the limit), when it is only blanks, and when a handler reads JSON or a form from a body whose content type is missing or names something else. It was in the log, in error reports and on the development error page.
+- When a filtered value is too long to look for (more than 2 MB of them in one body, or 64 KB in one multipart field), or its body is too broken to read, the text of an error is left out of the log, of error reports and of the development error page. It could quote the value.
 - Jobs queued in one batch, or in the same millisecond on SQLite, run in the order they were queued. They ran in random order.
 
 ### Changed

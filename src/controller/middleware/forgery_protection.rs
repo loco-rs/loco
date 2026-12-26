@@ -45,14 +45,13 @@ use axum::{
     response::{IntoResponse, Response},
     Router as AXRouter,
 };
-use futures_util::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 
 use crate::{
     app::AppContext,
     controller::{
         middleware::{
-            steps::{self, Next, Step},
+            steps::{self, Enter, Step},
             MiddlewareLayer,
         },
         ErrorDetail,
@@ -297,11 +296,9 @@ fn refuse_cross_site(config: &ForgeryProtection, req: &Request) -> Option<Respon
 struct CheckHeader(ForgeryProtection);
 
 impl Step for CheckHeader {
-    fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
-        match refuse_cross_site(&self.0, &req) {
-            Some(refused) => Box::pin(std::future::ready(refused)),
-            None => next.run(req),
-        }
+    fn enter(&self, req: &mut Request) -> Enter {
+        refuse_cross_site(&self.0, req)
+            .map_or(Enter::Pass, |refused| Enter::Answer(Box::new(refused)))
     }
 }
 

@@ -1242,6 +1242,44 @@ fn refused_elsewhere() -> Vec<Refused> {
             "hunter2",
         ),
         (
+            "a value longer than 2 MB",
+            "/leak/unlimited",
+            &[JSON],
+            format!(r#"{{"password":"hunter2-leak{filler}"}}"#),
+            "hunter2",
+        ),
+        (
+            "more than 2 MB of values",
+            "/leak/unlimited",
+            &[JSON],
+            format!(r#"{{"token":"{filler}","password":"hunter2-leak"}}"#),
+            "hunter2",
+        ),
+        (
+            "a form value longer than 2 MB",
+            "/leak/unlimited_form",
+            &[FORM],
+            format!("password=hunter2-leak{filler}"),
+            "hunter2",
+        ),
+        (
+            "a value that does not end",
+            "/leak/by_hand",
+            &[JSON],
+            r#"{"password":"hunter2-leak"#.into(),
+            "hunter2",
+        ),
+        (
+            "a long field of a multipart form",
+            "/leak/upload",
+            &[("content-type", "multipart/form-data; boundary=b")],
+            format!(
+                "--b\r\nContent-Disposition: form-data; name=\"password\"\r\n\r\nhunter2-leak{}\r\n--b--\r\n",
+                &filler[..1 << 20]
+            ),
+            "hunter2",
+        ),
+        (
             "only blanks",
             "/leak/typed",
             &[JSON],

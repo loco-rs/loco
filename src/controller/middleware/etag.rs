@@ -24,7 +24,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     app::AppContext,
     controller::middleware::{
-        steps::{self, Next, Step},
+        steps::{self, Enter, Next, Step},
         MiddlewareLayer,
     },
     Result,
@@ -64,6 +64,14 @@ impl MiddlewareLayer for Etag {
 struct AnswerNotModified;
 
 impl Step for AnswerNotModified {
+    fn enter(&self, req: &mut Request) -> Enter {
+        if req.headers().contains_key(IF_NONE_MATCH) {
+            Enter::Around
+        } else {
+            Enter::Pass
+        }
+    }
+
     fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
         let Some(ifnm) = req.headers().get(IF_NONE_MATCH).cloned() else {
             return next.run(req);
