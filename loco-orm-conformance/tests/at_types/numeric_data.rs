@@ -56,9 +56,8 @@ async fn numeric_data__test_big_decimal_conditions() {
             == 1
             && saved.world_population == Some(Decimal::from(6_000_000_000_i64))),
     );
-    // `where("bank_balance > ?", 2000.0).count`: a raw fragment in Rails, a typed
-    // comparison here, so only the value is compared.
-    let n = NumericData::filter(NumericData::bank_balance.gt(Decimal::from(2000)))
+    // `NumericData.where("bank_balance > ?", 2000.0).count`
+    let n = NumericData::filter(loco_orm::raw::condition("bank_balance > ?").bind(2000.0_f64))
         .count()
         .on(&tx)
         .await;
