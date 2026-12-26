@@ -65,7 +65,7 @@ hunting for trait names.
 Not a compile error, but the most common wrong query:
 
 ```rust
-Post::title.contains(&term);         // LIKE %term%, literal, CASE-SENSITIVE on both databases
+Post::title.contains(&term);         // literal, no wildcards, CASE-SENSITIVE on both databases
 Post::title.like("%rust%");          // database LIKE: case-sensitive on PostgreSQL, not on SQLite
 Post::title.ilike("%rust%");         // case-insensitive on both
 

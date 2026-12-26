@@ -111,6 +111,7 @@ authentication the routes of both need a signed-in user unless you pass
 | `user:references?` | nullable foreign key |
 | `user:references:admin_id` | foreign key with a custom column name |
 | `author:references{to_table=users}` | foreign key `author_id` to another table |
+| `attachable:morph{Post,Comment}` | polymorphic reference, always `NOT NULL` |
 | `status:enum:draft,live,archived` | enum, `!`/`^` allowed |
 | `price:decimal_len:10:2` | precision and scale |
 | `tags:array:string` | array; inner is `string`/`int`/`big_int`/`float`/`double`/`bool`; PostgreSQL only |
