@@ -205,7 +205,7 @@ crate::ser_model!(ProjectDeveloper);
 // ---- an unsaved object graph with `strict_loading!` on each object (`strict_loading_test.rb:331`) ---------------
 
 /// `Firm`: `has_one :lead_developer, class_name: "Developer"`.
-#[model(table_name = "companies")]
+#[model(table_name = "companies", strict_loading_by_default)]
 #[has_one(lead_developer: GDeveloper, foreign_key = firm_id)]
 pub struct GFirm {
     pub id: Id<GFirm>,
@@ -224,7 +224,7 @@ pub struct GDeveloper {
 crate::ser_model!(GDeveloper);
 
 /// `Computer`: `belongs_to :developer, foreign_key: "developer"`, `has_one :firm, through: :developer`.
-#[model(table_name = "computers")]
+#[model(table_name = "computers", strict_loading_by_default)]
 pub struct GComputer {
     pub id: Id<GComputer>,
     pub system: Option<String>,

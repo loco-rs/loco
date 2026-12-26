@@ -164,16 +164,23 @@ async fn relation__update_all__test_touch_all_with_custom_timestamp() {
     );
 }
 
-/// `Developer.attribute_aliases.key?("updated_at")` (L297) is Rails reflection; the alias is
-/// the managed `legacy_updated_at` column, which `touch_all` writes.
+/// `Developer.where(name: "David").touch_all(:updated_at)`: `updated_at` is an alias of the
+/// `legacy_updated_at` column.
 #[tokio::test]
 async fn relation__update_all__test_touch_all_with_aliased_for_update_timestamp() {
     let cx = Cx::at(DEVELOPERS, now()).await;
     let tx = cx.tx().await;
+    check_held(
+        "L297",
+        &["assert"],
+        <TouchDeveloper as Model>::ALIASES
+            .iter()
+            .any(|(alias, column)| *alias == "updated_at" && *column == "legacy_updated_at"),
+    );
     let before = david().first().on(&tx).await.unwrap().unwrap();
     david()
         .change()
-        .touch_all_columns(TouchDeveloper::legacy_updated_at, None)
+        .touch_all_columns(TouchDeveloper::updated_at, None)
         .on(&tx)
         .await
         .unwrap();

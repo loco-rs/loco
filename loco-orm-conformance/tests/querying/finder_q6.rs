@@ -150,6 +150,7 @@ async fn finder__test_exists_with_loaded_relation_having_unsaved_records() {
         .await
         .unwrap();
     let posts = david.related(Author::posts).all().on(&tx).await.unwrap();
+    check_held("L310", &["refute_empty"], !posts.is_empty());
     for post in posts {
         post.destroy().on(&tx).await.unwrap();
     }
@@ -168,6 +169,7 @@ async fn finder__test_exists_with_loaded_relation_having_updated_owner_record() 
         .await
         .unwrap();
     let posts = david.related(Author::posts).all().on(&tx).await.unwrap();
+    check_held("L320", &["refute_empty"], !posts.is_empty());
     for post in posts {
         post.change()
             .set(Post::author_id, None)
@@ -865,9 +867,21 @@ async fn finder__test_last_on_loaded_relation_should_not_use_sql() {
     // `Topic.limit(10).load`; `relation.last` and `last(2)` then read the loaded rows (D178).
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
-    let (rows, sql) = capture(Topic::query().limit(10).all().on(&tx)).await;
-    rows.unwrap();
+    let (rows, sql) = capture(async {
+        let rows = Topic::query().limit(10).all().on(&tx).await?;
+        let last = rows.last().cloned();
+        let last_two = rows[rows.len().saturating_sub(2)..].to_vec();
+        Ok::<_, loco_orm::Error>((rows, last, last_two))
+    })
+    .await;
+    // The load is the only statement: reading the last rows sends nothing more.
     check_sql("L1098", &sql);
+    let (rows, last, last_two) = rows.unwrap();
+    let ids: Vec<_> = rows.iter().map(|t| t.id).collect();
+    let two: Vec<_> = last_two.iter().map(|t| t.id).collect();
+    if two.len() != 2 || !ids.ends_with(&two) || last.map(|t| t.id) != two.last().copied() {
+        panic!("the last rows of {ids:?} read as {two:?}");
+    }
 }
 
 /// `assert_queries_match(/ORDER BY .. LIMIT/i)` over `first` / `last` on a keyless `Edge` with
@@ -1171,11 +1185,16 @@ async fn finder__test_exists_with_polymorphic_relation() {
             .on(&tx)
             .await,
     );
-    // `exists?(post.id.to_s)`: the text is cast to the key. (`exists?(false)`, L243, is the
-    // `finder__test_exists_returns_false_with_false_arg` probe: a bool is no condition.)
+    // `exists?(post.id.to_s)`: the text is cast to the key.
     let id = Id::<TPost>::new(cast::integer(&post.id.get().to_string()).unwrap());
     check(
         "L241",
         &relation().filter(TPost::id.eq(id)).exists().on(&tx).await,
+    );
+    loco_orm_conformance::oracle::unchecked(
+        "L243",
+        &["assert_equal"],
+        "`exists?(false)`: a bool is no condition, so the call does not compile (the probe of \
+         `finder__test_exists_returns_false_with_false_arg`)",
     );
 }

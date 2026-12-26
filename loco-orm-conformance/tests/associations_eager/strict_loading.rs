@@ -816,13 +816,24 @@ async fn strict_loading__test_strict_loading_n_plus_one_only_mode_does_not_eager
         .unwrap()
         .unwrap()
         .strict_loading_n_plus_one();
-    let project = developer
-        .related(ProjectDeveloper::projects)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap();
-    check_held("L104", &["refute_predicate"], project.is_some());
+    let (project, sql) = capture(
+        developer
+            .related(ProjectDeveloper::projects)
+            .first()
+            .on(&tx),
+    )
+    .await;
+    let project = project.unwrap();
+    // `first` read one row and left the collection as it was: not loaded.
+    let projects = developer.assoc(ProjectDeveloper::projects).collection();
+    check_held(
+        "L104",
+        &["refute_predicate"],
+        !projects.loaded()
+            && project.is_some()
+            && sql.statements.len() == 1
+            && sql.statements[0].contains("LIMIT"),
+    );
     let read = project
         .unwrap()
         .related(FirmProject::firm)
@@ -848,42 +859,89 @@ async fn strict_loading__test_strict_loading_n_plus_one_only_mode_does_not_eager
 
 // ---- a new record that is strict: the collection it holds is a draft in a graph (`:236`, `:245`, `:254`) --------
 
-/// `Developer.new(id: ..)` with `strict_loading!`, then one of `audit_logs << AuditLog.new`, `audit_logs.build`,
-/// `audit_logs = [AuditLog.new]`: a new owner's collection is a `Graph::create` draft, which reads nothing, so it
-/// sends no statement and there is no lazy read for a strict mark to refuse.
-async fn draft_collection(_cx: &Cx) -> bool {
-    let (graph, sql) = capture(async {
-        Graph::create(StrictDeveloper::new().set(StrictDeveloper::name, "draft")).has_many(
-            StrictDeveloper::audit_logs,
-            AuditLog::new().set(AuditLog::message, "message"),
-        )
-    })
-    .await;
-    sql.statements.is_empty() && graph.attached(StrictDeveloper::audit_logs) == 1
+/// `Developer.new(id: Developer.first.id)`, strict: a draft of a model that is strict by default, with the key of a
+/// stored row (whose own logs cannot be read lazily). An unsaved record takes its children in a `Graph`.
+async fn strict_draft(tx: &Transaction<'_>) -> Graph<SbdDeveloper> {
+    let first = SbdDeveloper::query()
+        .order(SbdDeveloper::id)
+        .first()
+        .on(tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let lazy = first
+        .related(SbdDeveloper::required_audit_logs)
+        .all()
+        .on(tx)
+        .await;
+    if !matches!(lazy, Err(loco_orm::Error::StrictLoading { .. })) {
+        panic!("the model is not strict: {lazy:?}");
+    }
+    Graph::create(SbdDeveloper::new().set(SbdDeveloper::id, first.id))
 }
 
+/// `developer.audit_logs << AuditLog.new(message: "message")`: the record as a node of its own.
 #[tokio::test]
 async fn strict_loading__test_strict_loading_with_new_record_on_concat_is_ignored() {
     let cx = Cx::new(FIXTURES).await;
-    let held = draft_collection(&cx).await;
-    check_held("L240", &["assert_nothing_raised"], held);
+    let tx = cx.tx().await;
+    let draft = strict_draft(&tx).await;
+    let (graph, sql) = capture(async {
+        draft.has_many(
+            SbdDeveloper::required_audit_logs,
+            Graph::create(RequiredLog::new().set(RequiredLog::message, "message")),
+        )
+    })
+    .await;
+    check_held(
+        "L240",
+        &["assert_nothing_raised"],
+        sql.statements.is_empty() && graph.attached(SbdDeveloper::required_audit_logs) == 1,
+    );
 }
 
+/// `developer.audit_logs.build(message: "message")`: the values of a new child.
 #[tokio::test]
 async fn strict_loading__test_strict_loading_with_new_record_on_build_is_ignored() {
     let cx = Cx::new(FIXTURES).await;
-    let held = draft_collection(&cx).await;
-    check_held("L249", &["assert_nothing_raised"], held);
+    let tx = cx.tx().await;
+    let draft = strict_draft(&tx).await;
+    let (graph, sql) = capture(async {
+        draft.has_many(
+            SbdDeveloper::required_audit_logs,
+            RequiredLog::new().set(RequiredLog::message, "message"),
+        )
+    })
+    .await;
+    check_held(
+        "L249",
+        &["assert_nothing_raised"],
+        sql.statements.is_empty() && graph.attached(SbdDeveloper::required_audit_logs) == 1,
+    );
 }
 
+/// `developer.audit_logs = [AuditLog.new(message: "message")]`: a draft has no children to replace, so the list
+/// is what it is given.
 #[tokio::test]
 async fn strict_loading__test_strict_loading_with_new_record_on_writer_is_ignored() {
     let cx = Cx::new(FIXTURES).await;
-    let held = draft_collection(&cx).await;
-    check_held("L258", &["assert_nothing_raised"], held);
+    let tx = cx.tx().await;
+    let draft = strict_draft(&tx).await;
+    let logs =
+        RequiredLog::query().build_many([RequiredLog::new().set(RequiredLog::message, "message")]);
+    let (graph, sql) = capture(async {
+        let [log] = <[_; 1]>::try_from(logs).ok().unwrap();
+        draft.has_many(SbdDeveloper::required_audit_logs, log)
+    })
+    .await;
+    check_held(
+        "L258",
+        &["assert_nothing_raised"],
+        sql.statements.is_empty() && graph.attached(SbdDeveloper::required_audit_logs) == 1,
+    );
 }
 
-/// `Firm.new`, `Computer.new` (both `strict_loading!`), `computer.firm = firm` (a `has_one :firm, through: :developer`:
+/// `Firm.new`, `Computer.new` (both `strict_loading!`: their models are strict by default), `computer.firm = firm` (a `has_one :firm, through: :developer`:
 /// the through developer is built and given the firm), `firm.lead_developer = computer.developer`, `computer.save!`
 /// (`:331`). The through row is a node of the graph: the firm is saved first, then the developer with the firm's key,
 /// then the computer with the developer's.
@@ -906,15 +964,17 @@ async fn strict_loading__test_strict_loading_with_has_one_through_does_not_preve
         .await;
     let linked = match &saved {
         Ok(firm) => {
-            let dev = firm
-                .related(GFirm::lead_developer)
-                .first()
+            let lazy = firm.related(GFirm::lead_developer).first().on(&tx).await;
+            let dev = GDeveloper::query()
+                .find_by(GDeveloper::firm_id.eq(firm.id))
                 .on(&tx)
                 .await
                 .unwrap();
             match dev {
                 Some(dev) => {
-                    dev.name.as_deref() == Some("Joe")
+                    // The saved firm is strict, and that did not stop the save.
+                    matches!(lazy, Err(loco_orm::Error::StrictLoading { .. }))
+                        && dev.name.as_deref() == Some("Joe")
                         && dev
                             .related(GDeveloper::computer)
                             .first()
