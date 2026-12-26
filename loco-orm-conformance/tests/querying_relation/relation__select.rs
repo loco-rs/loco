@@ -204,7 +204,8 @@ async fn relation__select__test_select_with_hash_and_table_alias() {
         .on(&tx)
         .await;
     let row = row.unwrap();
-    check("L90", &row.as_ref().map(|r| r.1.clone()));
+    check("L90#0", &row.as_ref().map(|r| r.0.clone()));
+    check("L90#0", &row.as_ref().map(|r| r.1.clone()));
     check("L91", &row.as_ref().map(|r| r.2.clone()));
     check("L92", &row.as_ref().map(|r| r.3.clone()));
 }

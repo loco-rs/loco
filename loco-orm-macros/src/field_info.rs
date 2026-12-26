@@ -249,6 +249,8 @@ impl Default for SecureDigest {
 
 pub struct FieldInfo {
     pub(crate) ident: Ident,
+    /// The field's visibility, which its column constant has too.
+    pub(crate) vis: syn::Visibility,
     /// The type without `Option`.
     pub(crate) ty: Type,
     /// Marked `#[encrypts]`: the field was declared as text, which is what sets the column.

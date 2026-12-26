@@ -127,6 +127,28 @@ pub struct PlEssay {
 }
 crate::ser_model!(PlEssay);
 
+/// The stored class name of `EssaySpecial`.
+#[db_enum]
+pub enum PlEssayKind {
+    #[stored("EssaySpecial")]
+    Special,
+}
+
+/// `EssaySpecial < Essay` (`essay.rb`).
+#[model(table_name = "essays", sti(column = type_, kinds = [PlEssayKind::Special]))]
+pub struct PlEssaySpecial {
+    pub id: Id<PlEssaySpecial>,
+    #[column(name = "type")]
+    pub type_: PlEssayKind,
+    pub name: Option<String>,
+    pub writer_id: Option<String>,
+    pub writer_type: Option<String>,
+    pub category_id: Option<String>,
+    pub author_id: Option<String>,
+    pub book_id: Option<Id<PlBook>>,
+}
+crate::ser_model!(PlEssaySpecial);
+
 /// `Person` as `PersonWithPolymorphicDependentNullifyComments`: `has_many :comments, as: :author,
 /// dependent: :nullify`.
 #[model(table_name = "people")]

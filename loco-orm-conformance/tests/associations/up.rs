@@ -79,8 +79,7 @@ async fn associations__has_one_associations__test_association_protect_foreign_ke
 
 /// `david.subscribers = [..]`, `subscriber_ids=`, `<<`, `delete`, `clear` and `create` on
 /// `has_many :subscribers, through: :subscriptions` (itself `through: :books`): each raises
-/// `HasManyThroughNestedAssociationsAreReadonly`, `Error::Unsupported` here. `build` (L517) has
-/// no counterpart: the through proxy has no `build`, a create shape needs its join row.
+/// `HasManyThroughNestedAssociationsAreReadonly`, `Error::Unsupported` here.
 #[tokio::test]
 async fn associations__nested_through_associations__test_nested_has_many_through_writers_should_raise_error(
 ) {
@@ -116,6 +115,10 @@ async fn associations__nested_through_associations__test_nested_has_many_through
     check_err("L505", &subscribers.push(&subscriber).on(&tx).await);
     check_err("L509", &subscribers.delete(&subscriber).on(&tx).await);
     check_err("L513", &subscribers.clear().on(&tx).await);
+    // `build` attaches to a collection in memory; its save is refused.
+    let mut built = subscribers.collection();
+    built.build(Subscriber::new().set(Subscriber::nick, "new"));
+    check_err("L517", &built.save_built().on(&tx).await);
     check_err(
         "L521",
         &subscribers

@@ -11,7 +11,9 @@ area = "arel"
 ruby = "test_Case #initialize sets case expression from first argument"
 class = "Arel::Nodes::NodesTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D4401"
+tags = ["d4401:was:na(R12)"]
 
 [[test]]
 id = "arel__nodes__case__test_case_initialize_sets_default_case_from_second_argument"
@@ -20,7 +22,9 @@ area = "arel"
 ruby = "test_Case #initialize sets default case from second argument"
 class = "Arel::Nodes::NodesTest"
 kind = "it"
-status = "na(R12)"
+status = "port"
+decision = "D4401"
+tags = ["d4401:was:na(R12)"]
 
 [[test]]
 id = "arel__nodes__case__test_case_clone_clones_case_conditions_and_default"

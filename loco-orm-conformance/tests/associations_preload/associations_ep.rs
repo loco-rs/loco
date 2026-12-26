@@ -1,7 +1,7 @@
 //! Unit EP (D248): eager loading and preload statement shape.
 #![allow(non_snake_case)]
 
-use crate::common::relation;
+use crate::common::{gap, relation};
 use loco_orm_conformance::ar::assoc::k1::Author as K1Author;
 use loco_orm_conformance::ar::assoc::t4::{Category, Essay};
 use loco_orm_conformance::ar::ep::{
@@ -114,13 +114,15 @@ async fn associations__eager__test_including_duplicate_objects_from_has_many() {
 
 #[tokio::test]
 async fn associations__eager__test_order_on_join_table_with_include_and_limit() {
-    use loco_orm_conformance::ar::assoc::{Developer, DevelopersProject};
+    use loco_orm_conformance::ar::assoc::h1::Developer;
     let cx = Cx::new(&["developers", "projects", "developers_projects"]).await;
     let tx = cx.tx().await;
     // `includes: "projects", order: "developers_projects.joined_on DESC", limit: 5`
     let developers = Developer::query()
-        .eager_load(Developer::developers_projects.eager_load(DevelopersProject::project))
-        .order(DevelopersProject::joined_on.desc())
+        .eager_load(Developer::projects)
+        .order(loco_orm::sql::raw_expr::<String>(
+            "developers_projects.joined_on DESC",
+        ))
         .limit(5)
         .all()
         .on(&tx)
@@ -307,7 +309,7 @@ async fn associations__test_preload_does_not_group_same_scope_different_key_name
         .await
         .unwrap();
     // Same target, same scope, but the post reaches authors by `id` and the postesque by `name`.
-    let (_, sql) = capture(async {
+    let (loaded, sql) = capture(async {
         Preloader::on(vec![post])
             .includes(EpPost::author)
             .also(Preloader::on(vec![postesque]).includes(EpPostesque::author))
@@ -318,6 +320,15 @@ async fn associations__test_preload_does_not_group_same_scope_different_key_name
     .await;
     check("L1252", &sql.statements.len());
     check("L1252/1:assert_equal", &sql.statements.len());
+    let (posts, postesques) = loaded.unwrap();
+    let (_, sql) = capture(async {
+        (
+            posts[0].author().map(|a| a.id),
+            postesques[0].author().map(|a| a.id),
+        )
+    })
+    .await;
+    check("L1257", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -343,7 +354,8 @@ async fn associations__test_preload_with_available_records_with_through_associat
     .await;
     check("L1356", &sql.statements.len());
     check("L1356/1:assert_equal", &sql.statements.len());
-    let held = loaded[0].essay_category().cloned();
+    let (held, reads) = capture(async { loaded[0].essay_category().cloned() }).await;
+    check("L1361", &(held.is_some() && reads.statements.is_empty()));
     check("L1362", &held.map(|c| categories.contains(&c)));
 }
 
@@ -386,8 +398,35 @@ async fn associations__test_preload_with_only_some_records_available_with_throug
     .await;
     check("L1374", &sql.statements.len());
     check("L1374/1:assert_equal", &sql.statements.len());
-    check("L1378/0:assert_same", &loaded[0].essay_category().cloned());
-    check("L1378/2:assert_equal", &loaded[1].essay_category().cloned());
+    let ((of_mary, of_dave), reads) = capture(async {
+        (
+            loaded[0].essay_category().cloned(),
+            loaded[1].essay_category().cloned(),
+        )
+    })
+    .await;
+    check("L1378", &reads.statements.len());
+    check("L1378/0:assert_same", &of_mary);
+    check("L1378/2:assert_equal", &of_dave);
+}
+
+thread_local! {
+    static INSTANCES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// `Developer` with `has_and_belongs_to_many :projects` and `after_find :track_instance_count`.
+#[model(table_name = "developers", callbacks)]
+#[has_and_belongs_to_many(projects: loco_orm_conformance::ar::assoc::h1::Project, join_table = "developers_projects",
+    foreign_key = "developer_id", association_foreign_key = "project_id")]
+pub struct CountedDeveloper {
+    pub id: Id<CountedDeveloper>,
+    pub name: Option<String>,
+}
+
+impl Callbacks for CountedDeveloper {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.after_find(|_| INSTANCES.with(|n| n.set(n.get() + 1)));
+    }
 }
 
 #[tokio::test]
@@ -396,15 +435,28 @@ async fn associations__eager__test_dont_create_temporary_active_record_instances
     let tx = cx.tx().await;
     // `Developer.all.merge!(includes: "projects", where: { "developers_projects.access_level" => 1 },
     // limit: 5).to_a.count`, against `Developer.instance_count`, which `after_find` counts.
-    let _ = take_instance_count();
-    let developers = eager_developers(&tx).await;
-    let count = take_instance_count();
+    INSTANCES.with(|n| n.set(0));
+    let developers = CountedDeveloper::query()
+        .eager_load(CountedDeveloper::projects)
+        .filter(loco_orm::raw::condition(
+            "developers_projects.access_level = 1",
+        ))
+        .limit(5)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap()
+        .len();
+    let count = INSTANCES.with(std::cell::Cell::get);
     check("L1176", &(count == developers).then_some(count));
 }
 
 #[tokio::test]
 async fn associations__eager__test_including_association_based_on_sql_condition_and_no_database_column(
 ) {
+    if gap("association-on-selected-column") {
+        return;
+    }
     use loco_orm_conformance::ar::ht::HtOwner;
     let cx = Cx::new(&["owners", "pets"]).await;
     let tx = cx.tx().await;

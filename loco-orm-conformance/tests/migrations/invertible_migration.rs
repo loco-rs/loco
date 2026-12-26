@@ -4,11 +4,13 @@
 //! step applied and `migrate(:down)` is `revert_last` (the runner inverts what the
 //! step recorded). Each test runs on a scratch database, so `teardown`'s table
 //! drops are not needed.
+use std::sync::{Arc, Mutex, PoisonError};
+
 use loco_orm::migrate::{Change, Migrations, Migrator, Schema};
-use loco_orm::raw;
 use loco_orm::reflect::Reflect;
 use loco_orm_conformance::mig::{Mig, Sym};
 use loco_orm_conformance::mig_rec::Rec;
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 /// `InvertibleMigration#change`.
@@ -20,16 +22,6 @@ fn horses(s: &mut Schema) {
         t.integer("place_id").null();
         t.bigint("parent_id").null();
     });
-}
-
-/// The check constraints a migration wrote, without loco-orm's `loco_range_*` integer
-/// range checks that SQLite columns carry.
-async fn user_checks(m: &mut Mig, table: &str) -> Vec<crate::catx::Check> {
-    crate::catx::check_constraints(m, table)
-        .await
-        .into_iter()
-        .filter(|c| !c.name.starts_with("loco_range_"))
-        .collect()
 }
 
 /// `InvertibleMigration.new.migrate(:up)`.
@@ -98,8 +90,12 @@ async fn invertible_migration__test_exception_on_removing_index_without_column_o
         &m.catalog().index_exists("horses", &["name", "color"]).await,
     );
     m.apply(|s| {
-        s.remove_index("horses", ["name", "color"]);
-        s.remove_index("horses", "color");
+        s.change_table("horses", |t| {
+            t.remove_index(["name", "color"]);
+            if t.index_exists("color") {
+                t.remove_index("color");
+            }
+        });
     })
     .await
     .unwrap_or_else(|e| panic!("remove_index: {e}"));
@@ -160,13 +156,32 @@ async fn invertible_migration__test_migrate_revert() {
 #[tokio::test]
 async fn invertible_migration__test_migrate_revert_transaction() {
     let mut m = Mig::new().await;
-    // `transaction do super end`: the runner already runs a step in a transaction.
-    m.apply(horses).await.unwrap_or_else(|e| panic!("up: {e}"));
+    m.apply(|s| s.transaction(horses))
+        .await
+        .unwrap_or_else(|e| panic!("up: {e}"));
     check("L365", &m.catalog().table_exists("horses").await);
     m.revert_last()
         .await
         .unwrap_or_else(|e| panic!("down: {e}"));
     check("L367", &m.catalog().table_exists("horses").await);
+}
+
+/// `Horse` over the `horses` of `ChangeColumnDefault1`.
+#[model(table_name = "horses")]
+struct NamedHorse {
+    id: Id<NamedHorse>,
+    name: Option<String>,
+}
+
+/// `Horse.new.name`: a record that sets nothing gets the column default, which loco-orm reads
+/// from the stored row.
+async fn new_horse_name(m: &Mig) -> Option<String> {
+    NamedHorse::new()
+        .create()
+        .on(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("Horse: {e}"))
+        .name
 }
 
 #[tokio::test]
@@ -180,30 +195,15 @@ async fn invertible_migration__test_migrate_revert_change_column_default() {
     })
     .await
     .unwrap_or_else(|e| panic!("up: {e}"));
-    let default = m
-        .catalog()
-        .column("horses", "name")
-        .await
-        .map(|c| c.default);
-    check("L374", &default);
+    check("L374", &new_horse_name(&m).await);
     m.apply(|s| s.change_column_default("horses", "name", "Sekitoba", "Diomed"))
         .await
         .unwrap_or_else(|e| panic!("change_default: {e}"));
-    let default = m
-        .catalog()
-        .column("horses", "name")
-        .await
-        .map(|c| c.default);
-    check("L379", &default);
+    check("L379", &new_horse_name(&m).await);
     m.revert_last()
         .await
         .unwrap_or_else(|e| panic!("down: {e}"));
-    let default = m
-        .catalog()
-        .column("horses", "name")
-        .await
-        .map(|c| c.default);
-    check("L383", &default);
+    check("L383", &new_horse_name(&m).await);
 }
 
 #[tokio::test]
@@ -334,8 +334,10 @@ async fn invertible_migration__test_migrate_revert_add_index_with_name() {
 #[tokio::test]
 async fn invertible_migration__test_migrate_revert_add_index_without_name_on_expression() {
     let mut m = with_horses().await;
+    // `add_index :horses, "remind_at, place_id"`: a String is an expression.
     m.apply(|s| {
-        s.add_index("horses", ["remind_at", "place_id"]);
+        s.add_index("horses", [] as [&str; 0])
+            .expression("remind_at, place_id");
     })
     .await
     .unwrap_or_else(|e| panic!("up: {e}"));
@@ -416,15 +418,13 @@ async fn invertible_migration__test_revert_order() {
 #[tokio::test]
 async fn invertible_migration__test_migrate_revert_change_table() {
     let mut m = with_horses().await;
-    // `t.column :name, :string; t.remove :remind_at, type: :datetime` in
-    // `change_table`: `TableBuilder::remove` is irreversible (GAPS-PP), so the typed
-    // `remove_column_with` gives the same reversible step.
+    // `t.remove :remind_at, type: :datetime`
     m.apply(|s| {
-        s.add_column("horses", "name", |c| {
-            c.string().null();
-        });
-        s.remove_column_with("horses", "remind_at", |c| {
-            c.datetime().null();
+        s.change_table("horses", |t| {
+            t.string("name").null();
+            t.remove_columns_with(["remind_at"], |c| {
+                c.datetime().null();
+            });
         });
     })
     .await
@@ -455,7 +455,9 @@ async fn invertible_migration__test_migrations_can_handle_foreign_keys_to_specif
     // `t.references :owner, foreign_key: { to_table: :developers }`.
     m.apply(|s| {
         s.change_table("horses", |t| {
-            t.references("owner_id", "developers").null();
+            t.references("owner_id", "developers")
+                .null()
+                .foreign_key(true);
         });
     })
     .await
@@ -477,18 +479,18 @@ async fn invertible_migration__test_migrations_can_handle_foreign_keys_to_specif
 async fn invertible_migration__test_migrate_revert_add_check_constraint_with_invalid_option() {
     let mut m = with_horses().await;
     // `add_check_constraint :horses, "place_id > 0", invalid: :option`: loco-orm has no
-    // free-form options to be invalid, so the constraint is added as named.
-    m.apply(|s| {
-        s.add_check_constraint("horses", "place_id_positive", "place_id > 0");
-    })
-    .await
-    .unwrap_or_else(|e| panic!("up: {e}"));
-    // SQLite also holds loco-orm's own `loco_range_*` integer-range checks.
-    check("L601", &user_checks(&mut m, "horses").await.len());
+    // free-form options to be invalid. No name is given (`""`).
+    m.apply(|s| s.add_check_constraint("horses", "", "place_id > 0"))
+        .await
+        .unwrap_or_else(|e| panic!("up: {e}"));
+    check(
+        "L601",
+        &crate::catx::check_constraints(&mut m, "horses").await.len(),
+    );
     m.revert_last()
         .await
         .unwrap_or_else(|e| panic!("down: {e}"));
-    let left: Vec<String> = user_checks(&mut m, "horses")
+    let left: Vec<String> = crate::catx::check_constraints(&mut m, "horses")
         .await
         .into_iter()
         .map(|c| c.name)
@@ -505,70 +507,62 @@ impl Change for Invertible {
     }
 }
 
-/// What a callback in `InvertibleByPartsMigration` does: `received << dir`, with
-/// `table_exists?("horses")` / `("new_horses")` read by the same statement (it
-/// fails when either table is missing).
-fn receive(dir: &str) -> String {
-    format!(
-        "INSERT INTO received (dir, horses, new_horses) \
-         SELECT '{dir}', (SELECT COUNT(*) FROM horses), (SELECT COUNT(*) FROM new_horses)"
-    )
-}
+/// One call of the test's lambda: the direction, and whether `horses` and `new_horses` existed.
+type Received = Arc<Mutex<Vec<(&'static str, bool, bool)>>>;
 
-/// `received`, in order: each callback's direction and whether it saw both tables.
-async fn received(m: &Mig) -> Vec<(String, bool)> {
-    raw::query::<(String, i64, i64)>("SELECT dir, horses, new_horses FROM received ORDER BY id")
-        .all()
-        .on(m.db())
-        .await
-        .unwrap_or_else(|e| panic!("received: {e}"))
-        .into_iter()
-        .map(|(dir, horses, new_horses)| (dir, horses >= 0 && new_horses >= 0))
-        .collect()
+/// `@test.yield dir`: ask for both tables on the migration's connection and note `dir`.
+fn receive(s: &mut Schema, received: &Received, dir: &'static str) {
+    let received = received.clone();
+    s.run(move |db| {
+        let received = received.clone();
+        Box::pin(async move {
+            let horses = db.schema().table_exists("horses").await?;
+            let new_horses = db.schema().table_exists("new_horses").await?;
+            received
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push((dir, horses, new_horses));
+            Ok(())
+        })
+    });
 }
 
 /// The `assert migration.connection.table_exists?(..)` pair inside each callback,
 /// for the callbacks from `from` on.
-fn check_callbacks(rows: &[(String, bool)], from: usize) {
-    for (_, seen) in rows.iter().skip(from) {
-        check("L326", seen);
-        check("L327", seen);
+fn check_callbacks(received: &Received, from: usize) {
+    let calls = received.lock().unwrap_or_else(PoisonError::into_inner);
+    for (_, horses, new_horses) in calls.iter().skip(from) {
+        check("L326", horses);
+        check("L327", new_horses);
     }
 }
 
-fn dirs(rows: &[(String, bool)]) -> Vec<Sym> {
-    rows.iter().map(|(dir, _)| Sym::new(dir)).collect()
+/// `received`: the directions, in order.
+fn dirs(received: &Received) -> Vec<Sym> {
+    let calls = received.lock().unwrap_or_else(PoisonError::into_inner);
+    calls.iter().map(|(dir, ..)| Sym::new(dir)).collect()
 }
 
 #[tokio::test]
 async fn invertible_migration__test_migrate_revert_by_part() {
     let mut m = with_horses().await;
-    // The test's `received` array is a table the callbacks append to.
-    m.apply(|s| {
-        s.create_table("received", |t| {
-            t.id();
-            t.string("dir");
-            t.bigint("horses");
-            t.bigint("new_horses");
-        });
-    })
-    .await
-    .unwrap_or_else(|e| panic!("received: {e}"));
+    let received = Received::default();
+    let test = received.clone();
     // `InvertibleByPartsMigration`: `@test.yield :both` runs in both directions, so
-    // it is the first statement of each block.
-    m.apply(|s| {
+    // it is the first step of each block.
+    m.apply(move |s| {
         s.create_table("new_horses", |t| {
             t.id();
             t.string("breed").null();
         });
         s.reversible(|dir| {
             dir.up(|s| {
-                s.execute(&receive("both"));
-                s.execute(&receive("up"));
+                receive(s, &test, "both");
+                receive(s, &test, "up");
             });
             dir.down(|s| {
-                s.execute(&receive("both"));
-                s.execute(&receive("down"));
+                receive(s, &test, "both");
+                receive(s, &test, "down");
             });
         });
         s.revert(|s| {
@@ -581,17 +575,15 @@ async fn invertible_migration__test_migrate_revert_by_part() {
     })
     .await
     .unwrap_or_else(|e| panic!("up: {e}"));
-    let rows = received(&m).await;
-    check_callbacks(&rows, 0);
-    check("L331", &dirs(&rows));
+    check_callbacks(&received, 0);
+    check("L331", &dirs(&received));
     check("L332", &m.catalog().table_exists("horses").await);
     check("L333", &m.catalog().table_exists("new_horses").await);
     m.revert_last()
         .await
         .unwrap_or_else(|e| panic!("down: {e}"));
-    let rows = received(&m).await;
-    check_callbacks(&rows, 2);
-    check("L335", &dirs(&rows));
+    check_callbacks(&received, 2);
+    check("L335", &dirs(&received));
     check("L336", &m.catalog().table_exists("horses").await);
     check("L337", &m.catalog().table_exists("new_horses").await);
 }
@@ -688,33 +680,28 @@ async fn invertible_migration__test_migrate_nested_revert_whole_migration() {
     check("L359", &m.catalog().table_exists("horses").await);
 }
 
-/// A horse's `oldie`, read back (`horse.reload.oldie`).
-async fn oldie(m: &Mig, id: i64) -> i64 {
-    raw::query::<(i64,)>(&format!("SELECT oldie FROM horses WHERE id = {id}"))
-        .one()
-        .on(m.db())
-        .await
-        .unwrap_or_else(|e| panic!("oldie: {e}"))
-        .0
+/// `Horse` before `UpOnlyMigration`.
+#[model(table_name = "horses")]
+struct Horse {
+    id: Id<Horse>,
+    content: Option<String>,
 }
 
-/// `Horse.create`: its id.
-async fn create_horse(m: &Mig) -> i64 {
-    m.execute("INSERT INTO horses (content) VALUES (NULL)")
-        .await
-        .unwrap_or_else(|e| panic!("Horse.create: {e}"));
-    raw::query::<(i64,)>("SELECT MAX(id) FROM horses")
-        .one()
-        .on(m.db())
-        .await
-        .unwrap_or_else(|e| panic!("id: {e}"))
-        .0
+/// `Horse` after it (`Horse.reset_column_information`).
+#[model(table_name = "horses")]
+struct OldHorse {
+    id: Id<OldHorse>,
+    oldie: Option<i32>,
 }
 
 #[tokio::test]
 async fn invertible_migration__test_up_only() {
     let mut m = with_horses().await;
-    let horse1 = create_horse(&m).await;
+    let horse1 = Horse::new()
+        .create()
+        .on(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("Horse.create: {e}"));
     // `UpOnlyMigration`.
     m.apply(|s| {
         s.add_column("horses", "oldie", |c| {
@@ -724,9 +711,17 @@ async fn invertible_migration__test_up_only() {
     })
     .await
     .unwrap_or_else(|e| panic!("up: {e}"));
-    let horse2 = create_horse(&m).await;
-    check("L562", &oldie(&m, horse1).await);
-    check("L563", &oldie(&m, horse2).await);
+    let horse1 = OldHorse::find(horse1.id.into_inner())
+        .on(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("horse1.reload: {e}"));
+    let horse2 = OldHorse::new()
+        .create()
+        .on(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("Horse.create: {e}"));
+    check("L562", &horse1.oldie);
+    check("L563", &horse2.oldie);
     m.revert_last()
         .await
         .unwrap_or_else(|e| panic!("down: {e}"));

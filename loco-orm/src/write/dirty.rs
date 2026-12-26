@@ -393,6 +393,15 @@ impl<M: Model> Saved<M> {
         self
     }
 
+    /// The record with its count columns where the graph's children moved them; no change of the
+    /// write itself (Rails `clear_comments_count_change`).
+    pub(crate) fn __with_counters(mut self, sets: &[(&'static str, crate::types::Bind)]) -> Self {
+        for (column, bind) in sets {
+            self.record.__set_bind(column, bind);
+        }
+        self
+    }
+
     /// The parent a [`Graph`](crate::write::Graph) built and saved through the `belongs_to`
     /// relation `R`, without a query (Rails `client.build_firm(..); client.save!; client.firm`
     /// reads the in-memory target). `None` when the graph attached no parent under `R`.

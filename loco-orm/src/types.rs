@@ -3,6 +3,7 @@
 pub mod cast;
 mod date_parse;
 pub mod registry;
+pub(crate) mod stored_text;
 pub mod type_map;
 use std::fmt;
 use std::hash::{Hash, Hasher};

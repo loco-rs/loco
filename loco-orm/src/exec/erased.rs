@@ -175,6 +175,7 @@ dyn_exec!(for [Erased<'_>, Current]; {
     sync __later dyn_later(key: String, columns: Vec<&'static str>, statement: Statement) -> bool;
     sync __take_later dyn_take_later(key: &str) -> Option<Vec<&'static str>>;
     sync __in_transaction dyn_in_transaction() -> bool;
+    sync __cache dyn_cache() -> Option<super::cache::CacheHandle>;
     sync transaction_uuid dyn_transaction_uuid() -> Option<String>;
     sync transaction_isolation dyn_transaction_isolation() -> Option<Isolation>;
     sync __tx_ref dyn_tx_ref() -> Option<TxRef<'_>>;

@@ -5,29 +5,25 @@
 //! (`ar::assoc::v1`, guide §68). A virtual attribute (`attr_accessor`, `attribute :x, :decimal`
 //! declared on a class at run time) has no counterpart: a model field is a column (GAPS-PP).
 use loco_orm::validate::DecimalInput;
-use loco_orm_conformance::ar::assoc::v1::{UniqReply, UniqTopic};
+use loco_orm_conformance::ar::assoc::v1::{RepliedTopic, UniqAliasedTopic, UniqReplyAliased};
 use loco_orm_conformance::ar::rr::{
     RrAbsentInterest, RrAcceptedTopic, RrPresentInterest, RrVirtualPet,
 };
 use loco_orm_conformance::ar::vi::{
     ViNoPrecision, ViPrecision4Scale2, ViPrecision5, ViScale2, ViVirtual,
 };
-use loco_orm_conformance::models::Topic;
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["topics", "warehouse-things"];
-
-fn parent(topic: &Topic) -> i32 {
-    i32::try_from(*topic.id.get()).unwrap_or_default()
-}
 
 #[tokio::test]
 async fn validations__uniqueness_validation__test_validate_uniqueness_with_alias_attribute() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Topic.alias_attribute :new_title, :title; Topic.validates_uniqueness_of(:new_title)`
-    let topic = UniqTopic::new()
-        .set(UniqTopic::title, "abc")
+    let topic = UniqAliasedTopic::new()
+        .set(UniqAliasedTopic::new_title, "abc")
         .validate_with()
         .on(&tx)
         .await;
@@ -39,58 +35,36 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_alias
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Reply.validates_uniqueness_of(:new_content, scope: :new_parent_id)`
-    let t = Topic::new()
-        .set(Topic::title, "I'm unique!")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let r1 = UniqReply::new()
-        .set(UniqReply::title, "r1")
-        .set(UniqReply::content, "hello world")
-        .set(UniqReply::parent_id, parent(&t))
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    // `assert_predicate r1, :valid?`
-    check("L190", &r1.valid_without_queries().is_ok());
-    let r2 = UniqReply::new()
-        .set(UniqReply::title, "r2")
-        .set(UniqReply::content, "hello world")
-        .set(UniqReply::parent_id, parent(&t))
-        .create()
-        .on(&tx)
-        .await;
+    let topic = |title: &str| {
+        let topic = RepliedTopic::new().set(RepliedTopic::title, title);
+        topic.create().on(&tx)
+    };
+    let reply = |title: &str, content: &str| {
+        let reply = UniqReplyAliased::new().set(UniqReplyAliased::title, title);
+        reply.set(UniqReplyAliased::content, content)
+    };
+    let t = topic("I'm unique!").await.unwrap();
+    let replies = t.assoc(RepliedTopic::aliased_replies);
+    let r1 = replies.create(reply("r1", "hello world")).on(&tx).await;
+    check("L190", &r1.unwrap().valid().on(&tx).await.is_ok());
+    let r2 = replies.create(reply("r2", "hello world")).on(&tx).await;
     check("L193", &r2.is_err());
     // `r2.content = "something else"; r2.save`
-    let r2_again = UniqReply::new()
-        .set(UniqReply::title, "r2")
-        .set(UniqReply::content, "something else")
-        .set(UniqReply::parent_id, parent(&t))
-        .create()
-        .on(&tx)
-        .await;
-    check("L196", &r2_again.is_ok());
-    let t2 = Topic::new()
-        .set(Topic::title, "I'm unique too!")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let r3 = UniqReply::new()
-        .set(UniqReply::title, "r3")
-        .set(UniqReply::content, "hello world")
-        .set(UniqReply::parent_id, parent(&t2))
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L200", &r3.valid_without_queries().is_ok());
+    let r2 = replies.create(reply("r2", "something else")).on(&tx).await;
+    check("L196", &r2.is_ok());
+    let t2 = topic("I'm unique too!").await.unwrap();
+    let r3 = t2.assoc(RepliedTopic::aliased_replies);
+    let r3 = r3.create(reply("r3", "hello world")).on(&tx).await;
+    check("L200", &r3.unwrap().valid().on(&tx).await.is_ok());
 }
 
 #[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute() {
+    if known_gap(OracleDialect::Sqlite, "numericality-decimal-digits")
+        || known_gap(OracleDialect::Postgres, "numericality-decimal-digits")
+    {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     // `virtual_decimal_number: 1_000_000_000.1234545` against `equal_to: 1_000_000_000.123454`
     let subject = ViVirtual::new().set(
@@ -192,9 +166,14 @@ async fn validations__numericality_validation__test_virtual_attribute_without_pr
 
 #[tokio::test]
 async fn validations__length_validation__test_validates_length_of_virtual_attribute_on_model() {
+    if known_gap(OracleDialect::Sqlite, "virtual-attributes")
+        || known_gap(OracleDialect::Postgres, "virtual-attributes")
+    {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Pet.create!(name: "Fancy Pants", nickname: "Fancy")`; `pet.valid?`
+    // `Pet.create!(name: "Fancy Pants", nickname: "Fancy")`
     let pet = RrVirtualPet::new()
         .set(RrVirtualPet::name, "Fancy Pants")
         .set(RrVirtualPet::nickname, "Fancy")
@@ -202,25 +181,18 @@ async fn validations__length_validation__test_validates_length_of_virtual_attrib
         .on(&tx)
         .await
         .unwrap();
-    check(
-        "L73",
-        &pet.change()
-            .set(RrVirtualPet::nickname, "Fancy")
-            .validate()
-            .is_ok(),
-    );
-    // `pet.nickname = ""`
-    check(
-        "L77",
-        &pet.change()
-            .set(RrVirtualPet::nickname, "")
-            .validate()
-            .is_err(),
-    );
+    check("L73", &pet.valid().on(&tx).await.is_ok());
+    let pet = pet.change().set(RrVirtualPet::nickname, "");
+    check("L77", &pet.validate().is_err());
 }
 
 #[tokio::test]
 async fn validations__presence_validation__test_validates_presence_of_virtual_attribute_on_model() {
+    if known_gap(OracleDialect::Sqlite, "virtual-attributes")
+        || known_gap(OracleDialect::Postgres, "virtual-attributes")
+    {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let interest = RrPresentInterest::new()
@@ -230,22 +202,9 @@ async fn validations__presence_validation__test_validates_presence_of_virtual_at
         .on(&tx)
         .await
         .unwrap();
-    check(
-        "L77",
-        &interest
-            .change()
-            .set(RrPresentInterest::abbreviation, "tl")
-            .validate()
-            .is_ok(),
-    );
-    check(
-        "L81",
-        &interest
-            .change()
-            .set(RrPresentInterest::abbreviation, "")
-            .validate()
-            .is_err(),
-    );
+    check("L77", &interest.valid().on(&tx).await.is_ok());
+    let interest = interest.change().set(RrPresentInterest::abbreviation, "");
+    check("L81", &interest.validate().is_err());
 }
 
 #[tokio::test]

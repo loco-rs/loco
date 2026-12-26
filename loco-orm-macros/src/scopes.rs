@@ -37,6 +37,11 @@ pub fn orm_crate(args: Tokens, attribute: &str) -> Result<Tokens> {
     Ok(krate.map_or_else(|| quote!(::loco_orm), |path| quote!(#path)))
 }
 
+/// The methods `Query` has only over the model's own scope type, which the check of a scope's name
+/// does not see (`names_free`).
+const ONLY_ON_THE_MODELS_QUERY: [&str; 5] =
+    ["inspect", "pretty_print", "stream", "for_inspect", "widen"];
+
 /// `#[scopes]` / `#[scopes(crate = loco_rs::orm)]`.
 pub fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
     let krate = orm_crate(args, "scopes")?;
@@ -64,6 +69,7 @@ pub fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
     let trait_name = format_ident!("{}Scopes", model_name);
 
     let mut scope_names = Vec::new();
+    let mut names_free = Vec::new();
     let mut console = Vec::new();
     let mut statics = Vec::new();
     let mut decls = Vec::new();
@@ -98,6 +104,15 @@ pub fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
         }
 
         let name = func.sig.ident.clone();
+        if ONLY_ON_THE_MODELS_QUERY.iter().any(|taken| name == taken) {
+            return Err(Error::new(
+                name.span(),
+                format!(
+                    "`{name}` is a method of `Query`: a chained call would run that method, not \
+                     this scope; name the scope otherwise"
+                ),
+            ));
+        }
         scope_names.push(name.to_string());
         let hidden = format_ident!("__scope_{}", name);
         let vis = func.vis.clone();
@@ -132,6 +147,20 @@ pub fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
             #vis fn #name #generics (#(#names: #tys),*) #output #where_clause {
                 Self::#hidden(<Self as #krate::Model>::query(), #(#names),*)
             }
+        });
+        // A method of `Query` wins over the trait's, so a chained call would drop the scope without a
+        // word. It is looked up on the query of another scope type: `Query` has the same methods
+        // there, and the scope trait none.
+        let free = quote::quote_spanned!(name.span()=> <__Query>::#name);
+        names_free.push(quote! {
+            #[allow(dead_code, non_camel_case_types)]
+            trait #hidden: ::core::marker::Sized {
+                fn #name(self) -> ScopeNameIsTakenByAMethodOfQuery {
+                    ScopeNameIsTakenByAMethodOfQuery
+                }
+            }
+            impl #hidden for __Query {}
+            const _: fn(__Query) -> ScopeNameIsTakenByAMethodOfQuery = #free;
         });
         decls.push(quote! {
             #(#docs)*
@@ -197,6 +226,12 @@ pub fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
         #[allow(dead_code)]
         #trait_vis trait #trait_name { #(#decls)* }
         impl #trait_name for #query_ty { #(#defs)* }
+        const _: () = {
+            type __Query = <#query_ty as #krate::__private::ScopedQuery>::Elsewhere;
+            #[allow(dead_code)]
+            struct ScopeNameIsTakenByAMethodOfQuery;
+            #(#names_free)*
+        };
     }))
 }
 

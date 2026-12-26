@@ -2,7 +2,10 @@
 //! two queries that differ in more than their conditions.
 
 use loco_orm_conformance::ar::assoc::Post;
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
+
+use std::borrow::Borrow;
 
 /// `fixtures :posts` (`or_test.rb:10`).
 const FIXTURES: &[&str] = &["posts"];
@@ -63,17 +66,46 @@ async fn relation__or__test_or_with_incompatible_unscope() {
     check("L104", &message(&result));
 }
 
+/// `assert_nothing_raised` around seven `or`s: a clause given twice on the left and once on the right
+/// is no difference. An `or` that is refused fails when the query runs, so each one runs.
 #[tokio::test]
 async fn relation__or__test_structurally_incompatible_values() {
-    // The first six raise (the rows above); the seventh, `Post.from("posts").or(Post.from("posts"))`
-    // (L168, `assert_nothing_raised`), merges two queries with the same `from`, which is allowed.
-    // The recorded value is the relation's SQL text, which has no typed form: the check is that
-    // the `or` builds and runs.
-    let cx = Cx::new(FIXTURES).await;
+    let cx = Cx::new(&["posts", "authors", "author_addresses"]).await;
     let tx = cx.tx().await;
-    let from_posts = || Post::query().from_query(Post::query());
-    let result = from_posts().or(from_posts()).all().on(&tx).await;
-    check("L168/0:assert", &result.is_ok());
+    let post = Post::query;
+    let author = Post::author;
+    let includes = post()
+        .includes(author)
+        .includes(author)
+        .or(post().includes(author));
+    check("L168/0:assert", &includes.all().on(&tx).await.is_ok());
+    let eager_load = post()
+        .eager_load(author)
+        .eager_load(author)
+        .or(post().eager_load(author));
+    check("L168/0:assert", &eager_load.all().on(&tx).await.is_ok());
+    let preload = post()
+        .preload(author)
+        .preload(author)
+        .or(post().preload(author));
+    check("L168/0:assert", &preload.all().on(&tx).await.is_ok());
+    // `group(:author_id).group(:author_id)`: one `group` takes the list. A grouped query selects.
+    let group = post()
+        .group((Post::author_id, Post::author_id))
+        .or(post().group((Post::author_id, Post::author_id)))
+        .select(Post::author_id);
+    check("L168/0:assert", &group.all().on(&tx).await.is_ok());
+    let joins = post().joins(author).joins(author).or(post().joins(author));
+    check("L168/0:assert", &joins.all().on(&tx).await.is_ok());
+    let left_joins = post()
+        .left_joins(author)
+        .left_joins(author)
+        .or(post().left_joins(author));
+    check("L168/0:assert", &left_joins.all().on(&tx).await.is_ok());
+    // `Post.from("posts").or(Post.from("posts"))`.
+    let from = || post().from_text("posts");
+    let rows = from().or(from()).all().on(&tx).await;
+    check("L168/0:assert", &rows.is_ok());
 }
 
 // ---- the value rows (unit R3, D173) ------------------------------------------------------------
@@ -115,13 +147,12 @@ fn typographically_interesting() -> Query<Post> {
 async fn relation__or__test_or_with_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut rows = Post::filter(Post::id.eq(id_of(1)))
+    let rows = Post::filter(Post::id.eq(id_of(1)))
         .or(Post::filter(Post::id.eq(id_of(2))))
         .all()
         .on(&tx)
         .await
         .unwrap();
-    rows.sort_by_key(|p| p.id.into_inner());
     check("L16", &rows);
 }
 
@@ -129,13 +160,12 @@ async fn relation__or__test_or_with_relation() {
 async fn relation__or__test_or_identity() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut rows = Post::filter(Post::id.eq(id_of(1)))
+    let rows = Post::filter(Post::id.eq(id_of(1)))
         .or(Post::filter(Post::id.eq(id_of(1))))
         .all()
         .on(&tx)
         .await
         .unwrap();
-    rows.sort_by_key(|p| p.id.into_inner());
     check("L21", &rows);
 }
 
@@ -143,14 +173,13 @@ async fn relation__or__test_or_identity() {
 async fn relation__or__test_or_with_null_left() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut rows = Post::query()
+    let rows = Post::query()
         .none()
         .or(Post::filter(Post::id.eq(id_of(1))))
         .all()
         .on(&tx)
         .await
         .unwrap();
-    rows.sort_by_key(|p| p.id.into_inner());
     check("L26", &rows);
 }
 
@@ -158,13 +187,12 @@ async fn relation__or__test_or_with_null_left() {
 async fn relation__or__test_or_with_null_right() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut rows = Post::filter(Post::id.eq(id_of(1)))
+    let rows = Post::filter(Post::id.eq(id_of(1)))
         .or(Post::query().none())
         .all()
         .on(&tx)
         .await
         .unwrap();
-    rows.sort_by_key(|p| p.id.into_inner());
     check("L31", &rows);
 }
 
@@ -186,14 +214,13 @@ async fn relation__or__test_or_with_bind_params() {
 async fn relation__or__test_or_with_null_both() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut rows = Post::query()
+    let rows = Post::query()
         .none()
         .or(Post::query().none())
         .all()
         .on(&tx)
         .await
         .unwrap();
-    rows.sort_by_key(|p| p.id.into_inner());
     check("L45", &rows);
 }
 
@@ -201,13 +228,12 @@ async fn relation__or__test_or_with_null_both() {
 async fn relation__or__test_or_without_left_where() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut rows = Post::query()
+    let rows = Post::query()
         .or(Post::filter(Post::id.eq(id_of(1))))
         .all()
         .on(&tx)
         .await
         .unwrap();
-    rows.sort_by_key(|p| p.id.into_inner());
     check("L50", &rows);
 }
 
@@ -215,13 +241,12 @@ async fn relation__or__test_or_without_left_where() {
 async fn relation__or__test_or_without_right_where() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut rows = Post::filter(Post::id.eq(id_of(1)))
+    let rows = Post::filter(Post::id.eq(id_of(1)))
         .or(Post::query())
         .all()
         .on(&tx)
         .await
         .unwrap();
-    rows.sort_by_key(|p| p.id.into_inner());
     check("L55", &rows);
 }
 
@@ -271,13 +296,12 @@ async fn relation__or__test_or_when_grouping() {
 async fn relation__or__test_or_with_named_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut rows = Post::filter(Post::id.eq(id_of(1)))
+    let rows = Post::filter(Post::id.eq(id_of(1)))
         .or(containing_the_letter_a())
         .all()
         .on(&tx)
         .await
         .unwrap();
-    rows.sort_by_key(|p| p.id.into_inner());
     check("L115", &Rel("Post", &rows));
 }
 
@@ -315,20 +339,24 @@ async fn relation__or__test_or_on_loaded_relation() {
 async fn relation__or__test_or_with_references_inequality() {
     let cx = Cx::new(&["posts", "authors", "author_addresses"]).await;
     let tx = cx.tx().await;
-    // `includes(:author).where(authors: {id: 1}).or(includes(:author).where(title: ..))`: the
-    // filter on the joined table needs the join, so both sides join and compare `authors.id`.
+    // `includes(:author).where(authors: {id: 1}).or(includes(:author).where(title: ..))`: a condition
+    // on the included table makes `includes` an `eager_load`.
     let mut rows = Post::query()
-        .left_joins(Post::author)
+        .eager_load(Post::author)
         .filter(Author::id.eq(Id::<Author>::new(1)))
         .or(Post::query()
-            .left_joins(Post::author)
+            .eager_load(Post::author)
             .filter(Post::title.eq("I don't have any comments")))
         .all()
         .on(&tx)
         .await
         .unwrap();
     rows.sort_by_key(|p| p.id.into_inner());
-    check("L149", &rows);
+    let posts: Vec<Post> = rows
+        .iter()
+        .map(|p| Borrow::<Post>::borrow(p).clone())
+        .collect();
+    check("L149", &posts);
 }
 
 #[tokio::test]
@@ -351,26 +379,12 @@ async fn relation__or__test_too_many_or() {
     }
     let cx = Cx::new(&["paragraphs"]).await;
     let tx = cx.tx().await;
-    let mut level: Vec<Query<Paragraph>> = (0..1001_i64)
-        .map(|i| {
-            Paragraph::filter(
-                Paragraph::id.eq(Id::<Paragraph>::new(i)) & Paragraph::book_id.eq(i * i),
-            )
-        })
-        .collect();
-    // `paragraphs.inject(&:or)`, folded as a balanced tree so that the nesting stays shallow.
-    while level.len() > 1 {
-        let mut next = Vec::with_capacity(level.len() / 2 + 1);
-        let mut it = level.into_iter();
-        while let Some(a) = it.next() {
-            next.push(match it.next() {
-                Some(b) => a.or(b),
-                None => a,
-            });
-        }
-        level = next;
-    }
-    let n = level.pop().unwrap().count().on(&tx).await.unwrap();
+    let paragraphs = (0..1001_i64).map(|i| {
+        Paragraph::filter(Paragraph::id.eq(Id::<Paragraph>::new(i)) & Paragraph::book_id.eq(i * i))
+    });
+    // `paragraphs.inject(&:or).count`
+    let any = paragraphs.reduce(Query::or).unwrap();
+    let n = any.count().on(&tx).await.unwrap();
     check("L191", &n);
 }
 

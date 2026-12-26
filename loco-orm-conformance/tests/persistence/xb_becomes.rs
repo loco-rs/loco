@@ -3,6 +3,8 @@
 //! here a `#[transient]` with `initial = fifty`, which `becomes` applies to the target it builds.
 #![allow(non_snake_case)]
 
+use loco_orm::NewRow as _;
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 #[db_enum]
@@ -42,15 +44,13 @@ loco_orm_conformance::ser_model!(BecomesLargeClient);
 async fn persistence__test_becomes_initializes_missing_attributes() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    // `Company.new(name: "GrowingCompany")`: a saved row stands for the new one, which a
-    // changeset cannot be turned into another model.
+    // `Company.new(name: "GrowingCompany")`
     let company = BecomesCompany::new()
         .set(BecomesCompany::name, "GrowingCompany")
-        .create()
-        .on(&tx)
+        .new_record(&tx)
         .await
         .unwrap();
     // `company.becomes(LargeClient)`: the attribute the company never had starts at 50.
-    let client: BecomesLargeClient = company.becomes_as().unwrap();
-    check("L545", &client.extra_size);
+    let client = company.becomes::<BecomesLargeClient>();
+    check("L545", &client.get(BecomesLargeClient::extra_size));
 }

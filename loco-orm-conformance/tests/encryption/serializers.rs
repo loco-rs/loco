@@ -32,6 +32,24 @@ fn message(nested: bool) -> Message {
     message
 }
 
+/// `message.headers[:other_message].headers[:yet_another_message] = Message.new(..)`: a second level of nesting.
+fn twice_nested() -> Message {
+    let mut innermost = Message::new(Some(b"yet some other secret payload".to_vec()));
+    innermost
+        .add_header("some_header", "yet some other value")
+        .unwrap();
+    let mut other = Message::new(Some(b"some other secret payload".to_vec()));
+    other.add_header("some_header", "some other value").unwrap();
+    other
+        .add_header("yet_another_message", Header::Message(Box::new(innermost)))
+        .unwrap();
+    let mut message = message(false);
+    message
+        .add_header("other_message", Header::Message(Box::new(other)))
+        .unwrap();
+    message
+}
+
 /// A message as Rails recorded it.
 fn message_object(message: &Message) -> serde_json::Value {
     let headers: serde_json::Map<String, serde_json::Value> = message
@@ -124,8 +142,11 @@ async fn encryption__message_serializer__test_detects_json_hashes_with_a_p_key_t
 async fn encryption__message_serializer__test_raises_decryption_when_trying_to_parse_message_with_more_than_one_nested_message(
 ) {
     let _cx = Cx::new(&[]).await;
-    let deep = r#"{"p":"YQ==","h":{"a":{"p":"YQ==","h":{"b":{"p":"YQ=="}}}}}"#;
-    raises("L72", DECRYPTION, JsonSerializer::load(deep));
+    raises(
+        "L72",
+        DECRYPTION,
+        JsonSerializer::load(&JsonSerializer::dump(&twice_nested())),
+    );
 }
 
 #[tokio::test]
@@ -167,18 +188,9 @@ async fn encryption__message_pack_message_serializer__test_detects_random_json_h
 async fn encryption__message_pack_message_serializer__test_raises_decryption_when_trying_to_parse_message_with_more_than_one_nested_message(
 ) {
     let _cx = Cx::new(&[]).await;
-    let mut innermost = Message::new(Some(b"c".to_vec()));
-    innermost.add_header("x", "y").unwrap();
-    let mut mid = Message::new(Some(b"b".to_vec()));
-    mid.add_header("inner", Header::Message(Box::new(innermost)))
-        .unwrap();
-    let mut outer = Message::new(Some(b"a".to_vec()));
-    outer
-        .add_header("mid", Header::Message(Box::new(mid)))
-        .unwrap();
     raises(
         "L55",
         DECRYPTION,
-        MessagePackSerializer::load(&MessagePackSerializer::dump(&outer)),
+        MessagePackSerializer::load(&MessagePackSerializer::dump(&twice_nested())),
     );
 }

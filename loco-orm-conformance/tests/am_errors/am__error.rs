@@ -6,7 +6,7 @@ use crate::support::{details, error, options, sym};
 use loco_orm::error::{ErrorFilter, ErrorKind, ValidationError, ValidationErrors};
 use loco_orm::locale::{with_locale_sync, Locales};
 use loco_orm::messages::Messages;
-use loco_orm_conformance::oracle::check_pair_equal;
+use loco_orm_conformance::oracle::{check_pair_equal, unchecked};
 use loco_orm_conformance::prelude::*;
 
 #[model(primary_key = none)]
@@ -52,6 +52,7 @@ async fn am__error__test_initialize() {
     let _cx = Cx::active_model().await;
     let error =
         ValidationError::new(Person::name, ErrorKind::Named("too_long")).with_option("foo", "bar");
+    unchecked("L42", &["assert_equal"], "an error holds no record");
     check("L43", &Sym::new(error.attribute()));
     check("L44", &Sym::new(error.kind().code()));
     check("L45", &options(error.options(), &["foo"]));
@@ -180,7 +181,11 @@ async fn am__error__test_message_handles_lambda_in_messages_and_option_values_an
 #[tokio::test]
 async fn am__error__test_generate_message_works_without_i18n_scope() {
     let _cx = Cx::active_model().await;
-    // L130: a Rust type has no `respond_to?`; `Person` declares no scope of its own.
+    unchecked(
+        "L130",
+        &["refute_respond_to"],
+        "a Rust type has no `respond_to?`; `Person` declares no scope of its own",
+    );
     check(
         "L131",
         &ValidationError::new(Person::name, ErrorKind::Blank).message(),
@@ -295,7 +300,11 @@ async fn am__error__test_equality_by_base_attribute_type_and_options() {
 #[tokio::test]
 async fn am__error__test_inequality() {
     let _cx = Cx::active_model().await;
-    // An error holds no record: errors of two records (L210) are equal here.
+    unchecked(
+        "L210",
+        &["assert"],
+        "an error holds no record: the errors of two records are equal here",
+    );
     let of = |error: ValidationError, foo: &str| error.with_option("foo", foo);
     let invalid = || ValidationError::new(Person::name, ErrorKind::default());
     let error = of(invalid(), "bar");

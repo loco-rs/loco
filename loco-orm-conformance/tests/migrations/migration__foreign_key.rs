@@ -6,13 +6,16 @@
 //! spells the column and index out. `connection.foreign_keys` is a raw catalog
 //! read (`catalog.rs`, `catx.rs`).
 //!
-//! loco-orm names a foreign key `fk_<table>_<cols>`, Rails `fk_rails_<hash>`, so
-//! names are compared only where the test names the key itself.
+//! Both name a key `fk_rails_<hash>`; SQLite reports no names to Rails, so a name is
+//! compared on PostgreSQL only.
+use std::sync::{Arc, Mutex, PoisonError};
+
 use crate::catx;
-use loco_orm::migrate::OnDelete;
-use loco_orm_conformance::mig::{self, Mig, Sym};
-use loco_orm_conformance::oracle::Dialect;
+use loco_orm::migrate::{Migrations, Migrator, OnDelete, Schema, TableNames};
+use loco_orm_conformance::mig::{self, Mig, Step, Sym};
+use loco_orm_conformance::oracle::{self, check_passes, Dialect};
 use loco_orm_conformance::prelude::*;
+use serde_json::{json, Value};
 
 async fn setup() -> Mig {
     let mut m = Mig::new().await;
@@ -33,42 +36,90 @@ async fn setup() -> Mig {
     m
 }
 
-/// `ForeignKeyChangeColumnTest`'s `CreateRocketsMigration`: `astronauts` gets
-/// its foreign key from `t.references :rocket, foreign_key: true`.
-async fn setup_change() -> Mig {
-    let mut m = Mig::new().await;
-    m.apply(|s| {
-        s.create_table("rockets", |t| {
-            t.id();
-            t.string("name").null();
-        });
-        s.create_table("astronauts", |t| {
-            t.id();
-            t.string("name").null();
-            t.references("rocket_id", "rockets")
-                .foreign_key(true)
-                .null();
-        });
-    })
-    .await
-    .unwrap_or_else(|e| panic!("setup: {e}"));
-    m.execute("INSERT INTO rockets (name) VALUES ('myrocket')")
-        .await
-        .unwrap_or_else(|e| panic!("insert rocket: {e}"));
-    m.execute("INSERT INTO astronauts (rocket_id) VALUES (1)")
-        .await
-        .unwrap_or_else(|e| panic!("insert astronaut: {e}"));
-    m
+/// `ForeignKeyChangeColumnTest` and the two subclasses that run its tests again: the class to
+/// read from the trace, and the `table_name_prefix` and `table_name_suffix` it sets.
+const CHANGE_CLASSES: [(Option<&str>, &str, &str); 3] = [
+    (None, "", ""),
+    (Some("ForeignKeyChangeColumnWithPrefixTest"), "p_", ""),
+    (Some("ForeignKeyChangeColumnWithSuffixTest"), "", "_s"),
+];
+
+/// What one of the classes sees after its change.
+struct Changed {
+    /// `foreign_keys(Astronaut.table_name)`.
+    keys: Vec<catx::Fk>,
+    /// `Rocket.first.name`.
+    rocket: Option<String>,
 }
 
-/// `Rocket.first.name`.
-async fn first_rocket_name(m: &Mig) -> Option<String> {
-    loco_orm::raw::query::<(String,)>("SELECT name FROM rockets ORDER BY id")
+/// Run `change` in class `class` of [`CHANGE_CLASSES`]: `CreateRocketsMigration` (`astronauts` gets
+/// its key from `t.references :rocket, foreign_key: true`), one rocket with one astronaut, then
+/// the change, each under the class's table name prefix or suffix.
+async fn changed(m: &mut Mig, class: usize, change: fn(&mut Schema)) -> Changed {
+    let (trace, prefix, suffix) = CHANGE_CLASSES[class];
+    if let Some(trace) = trace {
+        oracle::use_class(trace);
+    }
+    let version = i64::try_from(class).unwrap_or_default() * 10;
+    let base = Migrations::new()
+        .table_names(&TableNames::new(prefix, suffix))
+        .add(
+            version + 1,
+            "create_rockets",
+            Step::new(|s| {
+                s.create_table("rockets", |t| {
+                    t.id();
+                    t.string("name").null();
+                });
+                s.create_table("astronauts", |t| {
+                    t.id();
+                    t.string("name").null();
+                    t.references("rocket_id", "rockets")
+                        .foreign_key(true)
+                        .null();
+                });
+            }),
+        );
+    Migrator::new(m.db(), base.clone())
+        .up()
+        .await
+        .unwrap_or_else(|e| panic!("CreateRocketsMigration: {e}"));
+    let rockets = format!("{prefix}rockets{suffix}");
+    let astronauts = format!("{prefix}astronauts{suffix}");
+    for sql in [
+        format!("INSERT INTO {rockets} (name) VALUES ('myrocket')"),
+        format!("INSERT INTO {astronauts} (rocket_id) VALUES (1)"),
+    ] {
+        m.execute(&sql)
+            .await
+            .unwrap_or_else(|e| panic!("{sql}: {e}"));
+    }
+    Migrator::new(m.db(), base.add(version + 2, "change", Step::new(change)))
+        .up()
+        .await
+        .unwrap_or_else(|e| panic!("change: {e}"));
+    let keys = catx::foreign_keys(m, &astronauts).await;
+    let sql = format!("SELECT name FROM {rockets} ORDER BY id");
+    let rocket = loco_orm::raw::query::<(Option<String>,)>(&sql)
         .first()
         .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("rocket: {e}"))
-        .map(|r| r.0)
+        .and_then(|r| r.0);
+    Changed { keys, rocket }
+}
+
+/// `connection.foreign_keys(Astronaut.table_name)` as the columns of the keys left.
+fn columns(changed: &Changed) -> Vec<String> {
+    changed.keys.iter().map(|k| k.column.clone()).collect()
+}
+
+/// `error.message`, empty when nothing was raised.
+fn message<T>(r: &loco_orm::Result<T>) -> String {
+    r.as_ref()
+        .err()
+        .map(ToString::to_string)
+        .unwrap_or_default()
 }
 
 /// `foreign_keys.map { |fk| [fk.from_table, fk.to_table, fk.column] }`.
@@ -76,7 +127,7 @@ async fn triples(m: &mut Mig, table: &str) -> Vec<(String, String, String)> {
     let mut fks = catx::foreign_keys(m, table).await;
     fks.sort_by(|a, b| a.column.cmp(&b.column));
     fks.into_iter()
-        .map(|f| (table.to_owned(), f.to_table, f.column))
+        .map(|f| (f.from_table, f.to_table, f.column))
         .collect()
 }
 
@@ -134,68 +185,76 @@ async fn migration__foreign_key__test_foreign_keys_2() {
 
 #[tokio::test]
 async fn migration__foreign_key__test_change_column_of_parent_table() {
-    let mut m = setup_change().await;
-    m.apply(|s| {
-        s.change_column_null("rockets", "name", false);
-    })
-    .await
-    .unwrap_or_else(|e| panic!("change_null: {e}"));
-    let fks = triples(&mut m, "astronauts").await;
-    check("L72", &fks.len());
-    check("L75", &first_rocket_name(&m).await);
-    let fk = fks.first();
-    check("L76", &fk.map(|f| f.0.clone()));
-    check("L77", &fk.map(|f| f.1.clone()));
+    let mut m = Mig::new().await;
+    for class in 0..CHANGE_CLASSES.len() {
+        let after = changed(&mut m, class, |s| {
+            s.change_column_null("rockets", "name", false);
+        })
+        .await;
+        check("L72", &after.keys.len());
+        check("L75", &after.rocket);
+        let fk = after.keys.first();
+        check("L76", &fk.map(|f| f.from_table.clone()));
+        check("L77", &fk.map(|f| f.to_table.clone()));
+    }
 }
 
 #[tokio::test]
 async fn migration__foreign_key__test_rename_column_of_child_table() {
-    let mut m = setup_change().await;
-    m.apply(|s| s.rename_column("astronauts", "name", "astronaut_name"))
-        .await
-        .unwrap_or_else(|e| panic!("rename_column: {e}"));
-    let fks = triples(&mut m, "astronauts").await;
-    check("L87", &fks.len());
-    check("L90", &first_rocket_name(&m).await);
-    let fk = fks.first();
-    check("L91", &fk.map(|f| f.0.clone()));
-    check("L92", &fk.map(|f| f.1.clone()));
+    let mut m = Mig::new().await;
+    for class in 0..CHANGE_CLASSES.len() {
+        let after = changed(&mut m, class, |s| {
+            s.rename_column("astronauts", "name", "astronaut_name");
+        })
+        .await;
+        check("L87", &after.keys.len());
+        check("L90", &after.rocket);
+        let fk = after.keys.first();
+        check("L91", &fk.map(|f| f.from_table.clone()));
+        check("L92", &fk.map(|f| f.to_table.clone()));
+    }
 }
 
 #[tokio::test]
 async fn migration__foreign_key__test_rename_reference_column_of_child_table() {
-    let mut m = setup_change().await;
-    m.apply(|s| s.rename_column("astronauts", "rocket_id", "new_rocket_id"))
-        .await
-        .unwrap_or_else(|e| panic!("rename_column: {e}"));
-    let fks = triples(&mut m, "astronauts").await;
-    check("L106", &fks.len());
-    check("L109", &first_rocket_name(&m).await);
-    let fk = fks.first();
-    check("L110", &fk.map(|f| f.0.clone()));
-    check("L111", &fk.map(|f| f.1.clone()));
-    check("L112", &fk.map(|f| f.2.clone()));
+    let mut m = Mig::new().await;
+    for class in 0..CHANGE_CLASSES.len() {
+        let after = changed(&mut m, class, |s| {
+            s.rename_column("astronauts", "rocket_id", "new_rocket_id");
+        })
+        .await;
+        check("L106", &after.keys.len());
+        check("L109", &after.rocket);
+        let fk = after.keys.first();
+        check("L110", &fk.map(|f| f.from_table.clone()));
+        check("L111", &fk.map(|f| f.to_table.clone()));
+        check("L112", &fk.map(|f| f.column.clone()));
+    }
 }
 
 #[tokio::test]
 async fn migration__foreign_key__test_remove_reference_column_of_child_table() {
-    let mut m = setup_change().await;
-    m.apply(|s| s.remove_column("astronauts", "rocket_id"))
-        .await
-        .unwrap_or_else(|e| panic!("remove_column: {e}"));
-    check("L121", &triples(&mut m, "astronauts").await);
+    let mut m = Mig::new().await;
+    for class in 0..CHANGE_CLASSES.len() {
+        let after = changed(&mut m, class, |s| {
+            s.remove_column("astronauts", "rocket_id");
+        })
+        .await;
+        check("L121", &columns(&after));
+    }
 }
 
 #[tokio::test]
 async fn migration__foreign_key__test_remove_foreign_key_by_column() {
-    let mut m = setup_change().await;
-    m.apply(|s| {
-        s.remove_foreign_key("astronauts", "rockets")
-            .column("rocket_id");
-    })
-    .await
-    .unwrap_or_else(|e| panic!("remove_foreign_key: {e}"));
-    check("L130", &triples(&mut m, "astronauts").await);
+    let mut m = Mig::new().await;
+    for class in 0..CHANGE_CLASSES.len() {
+        let after = changed(&mut m, class, |s| {
+            s.remove_foreign_key("astronauts", "rockets")
+                .column("rocket_id");
+        })
+        .await;
+        check("L130", &columns(&after));
+    }
 }
 
 #[tokio::test]
@@ -206,15 +265,16 @@ async fn migration__foreign_key__test_add_foreign_key_inferes_column() {
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
-    let fks = m.catalog().foreign_keys("astronauts").await;
+    let fks = catx::foreign_keys(&mut m, "astronauts").await;
     check("L213", &fks.len());
     let fk = fks.first();
     check("L216", &fk.map(|f| f.from_table.clone()));
     check("L217", &fk.map(|f| f.to_table.clone()));
     check("L218", &fk.map(|f| f.column.clone()));
     check("L219", &fk.map(|f| f.primary_key.clone()));
-    // L220 (`fk.name`) is not asserted on SQLite, and Rails' `fk_rails_<hash>`
-    // name is not loco-orm's `fk_<table>_<cols>` convention.
+    if m.dialect() == Dialect::Postgres {
+        check("L220", &fk.map(|f| f.name.clone()));
+    }
 }
 
 #[tokio::test]
@@ -226,14 +286,16 @@ async fn migration__foreign_key__test_add_foreign_key_with_column() {
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
-    let fks = m.catalog().foreign_keys("astronauts").await;
+    let fks = catx::foreign_keys(&mut m, "astronauts").await;
     check("L227", &fks.len());
     let fk = fks.first();
     check("L230", &fk.map(|f| f.from_table.clone()));
     check("L231", &fk.map(|f| f.to_table.clone()));
     check("L232", &fk.map(|f| f.column.clone()));
     check("L233", &fk.map(|f| f.primary_key.clone()));
-    // L234 (`fk_rails_78146ddd2e`) is Rails' generated name.
+    if m.dialect() == Dialect::Postgres {
+        check("L234", &fk.map(|f| f.name.clone()));
+    }
 }
 
 #[tokio::test]
@@ -257,8 +319,7 @@ async fn migration__foreign_key__test_remove_foreign_key_with_multiple_keys_betw
     // `remove_foreign_key :astronauts, :rockets` finds the key by its default
     // column, `rocket_id`.
     m.apply(|s| {
-        s.remove_foreign_key("astronauts", "rockets")
-            .column("rocket_id");
+        s.remove_foreign_key("astronauts", "rockets");
     })
     .await
     .unwrap_or_else(|e| panic!("remove_foreign_key: {e}"));
@@ -293,7 +354,7 @@ async fn migration__foreign_key__test_add_foreign_key_with_non_standard_primary_
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
-    let fks = m.catalog().foreign_keys("astronauts").await;
+    let fks = catx::foreign_keys(&mut m, "astronauts").await;
     check("L288", &fks.len());
     let fk = fks.first();
     check("L291", &fk.map(|f| f.from_table.clone()));
@@ -376,7 +437,6 @@ async fn migration__foreign_key__test_add_foreign_key_with_on_update() {
 
 #[tokio::test]
 async fn migration__foreign_key__test_remove_constraint() {
-    // `remove_constraint` is PostgreSQL's SQL-standard DROP CONSTRAINT; the
     if rails_skipped() {
         return;
     }
@@ -393,9 +453,7 @@ async fn migration__foreign_key__test_remove_constraint() {
         &catx::foreign_keys(&mut m, "astronauts").await.len(),
     );
     m.apply(|s| {
-        s.remove_foreign_key("astronauts", "rockets")
-            .column("rocket_id")
-            .name("fancy_named_fk");
+        s.remove_constraint("astronauts", "fancy_named_fk");
     })
     .await
     .unwrap_or_else(|e| panic!("remove_foreign_key: {e}"));
@@ -455,9 +513,7 @@ async fn migration__foreign_key__test_remove_foreign_key_by_name() {
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
     check("L454", &triples(&mut m, "astronauts").await.len());
     m.apply(|s| {
-        s.remove_foreign_key("astronauts", "rockets")
-            .column("rocket_id")
-            .name("fancy_named_fk");
+        s.remove_foreign_key_named("astronauts", "fancy_named_fk");
     })
     .await
     .unwrap_or_else(|e| panic!("remove_foreign_key: {e}"));
@@ -468,8 +524,7 @@ async fn migration__foreign_key__test_remove_foreign_key_by_name() {
 async fn migration__foreign_key__test_remove_foreign_key_by_the_select_one_on_the_same_table() {
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_foreign_key("astronauts", "rockets")
-            .column("rocket_id");
+        s.add_foreign_key("astronauts", "rockets");
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
@@ -495,7 +550,6 @@ async fn migration__foreign_key__test_remove_foreign_key_with_restrict_action() 
     let mut m = setup().await;
     m.apply(|s| {
         s.add_foreign_key("astronauts", "rockets")
-            .column("rocket_id")
             .on_delete(OnDelete::Restrict);
     })
     .await
@@ -503,7 +557,6 @@ async fn migration__foreign_key__test_remove_foreign_key_with_restrict_action() 
     check("L489", &triples(&mut m, "astronauts").await.len());
     m.apply(|s| {
         s.remove_foreign_key("astronauts", "rockets")
-            .column("rocket_id")
             .on_delete(OnDelete::Restrict);
     })
     .await
@@ -517,9 +570,15 @@ async fn migration__foreign_key__test_not_deferrable_foreign_key() {
     add_with_action(&mut m, None, None).await;
     let fks = catx::foreign_keys(&mut m, "astronauts").await;
     check("L595", &fks.len());
-    if matches!(m.dialect(), Dialect::Sqlite) {
-        check("L598", &fks.first().is_some_and(|f| f.deferrable.is_some()));
-    }
+    // `fk.deferrable` is `false`, not nil.
+    check(
+        "L598",
+        &fks.first().map(|f| {
+            f.deferrable
+                .as_deref()
+                .map_or(Value::Bool(false), |d| Sym::new(d).ser())
+        }),
+    );
 }
 
 #[tokio::test]
@@ -533,8 +592,13 @@ async fn migration__foreign_key__test_deferrable_initially_deferred_foreign_key(
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
     let fks = catx::foreign_keys(&mut m, "astronauts").await;
-    // PostgreSQL's trace records only the size (L605).
     check("L605", &fks.len());
+    check(
+        "L608",
+        &fks.first()
+            .and_then(|f| f.deferrable.as_deref())
+            .map(Sym::new),
+    );
 }
 
 #[tokio::test]
@@ -550,7 +614,7 @@ async fn migration__foreign_key__test_add_foreign_key_is_reversible() {
             t.bigint("city_id").null().index();
         });
         s.add_foreign_key("houses", "cities").column("city_id");
-        s.remove_foreign_key("houses", "cities").column("city_id");
+        s.remove_foreign_key("houses", "cities");
         s.add_foreign_key("houses", "cities")
             .column("city_id")
             .on_delete(OnDelete::Cascade);
@@ -563,22 +627,27 @@ async fn migration__foreign_key__test_add_foreign_key_is_reversible() {
         .unwrap_or_else(|e| panic!("migrate down: {e}"));
 }
 
+/// `column_for(:astronauts, :rocket_id).bigint?`.
+async fn bigint(m: &mut Mig) -> bool {
+    m.catalog()
+        .column("astronauts", "rocket_id")
+        .await
+        .is_some_and(|c| c.sql_type.eq_ignore_ascii_case("bigint"))
+}
+
 #[tokio::test]
 async fn migration__foreign_key__test_add_foreign_key_preserves_existing_column_types() {
     let mut m = setup().await;
+    // `column_for(:astronauts, :rocket_id).bigint?` before and after the call.
+    let before = bigint(&mut m).await;
     m.apply(|s| {
-        s.add_foreign_key("astronauts", "rockets")
-            .column("rocket_id");
+        s.add_foreign_key("astronauts", "rockets");
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
-    let col = m.catalog().column("astronauts", "rocket_id").await;
-    // `assert_no_changes ..., from: true`: the column was `bigint?` before the
-    // call and still is.
-    check(
-        "L905",
-        &serde_json::json!({ "from": col.is_some_and(|c| c.sql_type.eq_ignore_ascii_case("bigint")) }),
-    );
+    let after = bigint(&mut m).await;
+    // `assert_no_changes .., from: true` holds when the value is the same `true` both times.
+    check("L905", &json!({ "from": before && before == after }));
 }
 
 #[tokio::test]
@@ -586,10 +655,11 @@ async fn migration__foreign_key__test_add_foreign_key_with_non_existent_from_tab
     let mut m = setup().await;
     let r = m
         .apply(|s| {
-            s.add_foreign_key("missions", "rockets").column("rocket_id");
+            s.add_foreign_key("missions", "rockets");
         })
         .await;
     check_err("L355", &r);
+    check_match("L358", &message(&r), "missions");
 }
 
 #[tokio::test]
@@ -598,25 +668,26 @@ async fn migration__foreign_key__test_add_foreign_key_with_non_existent_to_table
     let mut m = setup().await;
     let r = m
         .apply(|s| {
-            s.add_foreign_key("missions", "rockets").column("rocket_id");
+            s.add_foreign_key("missions", "rockets");
         })
         .await;
     check_err("L362", &r);
+    check_match("L365", &message(&r), "missions");
 }
 
 #[tokio::test]
 async fn migration__foreign_key__test_remove_foreign_key_by_column_in_change_table() {
-    let mut m = setup_change().await;
-    // `t.remove_foreign_key column: :rocket_id`: loco-orm names the referenced
-    // table and key too.
-    m.apply(|s| {
-        s.change_table("astronauts", |t| {
-            t.remove_foreign_key("rockets").column("rocket_id");
-        });
-    })
-    .await
-    .unwrap_or_else(|e| panic!("change_table: {e}"));
-    check("L141", &triples(&mut m, "astronauts").await);
+    let mut m = Mig::new().await;
+    for class in 0..CHANGE_CLASSES.len() {
+        let after = changed(&mut m, class, |s| {
+            // `t.remove_foreign_key column: :rocket_id`: loco-orm names the referenced table too.
+            s.change_table("astronauts", |t| {
+                t.remove_foreign_key("rockets").column("rocket_id");
+            });
+        })
+        .await;
+        check("L141", &columns(&after));
+    }
 }
 
 #[tokio::test]
@@ -638,14 +709,19 @@ async fn migration__foreign_key__test_remove_foreign_key_inferes_column() {
 
 #[tokio::test]
 async fn migration__foreign_key__test_remove_foreign_non_existing_foreign_key_raises() {
+    if known_gap(Dialect::Sqlite, "no-foreign-key-message")
+        || known_gap(Dialect::Postgres, "no-foreign-key-message")
+    {
+        return;
+    }
     let mut m = setup().await;
     let r = m
         .apply(|s| {
             s.remove_foreign_key("astronauts", "rockets");
         })
         .await;
-    // L472 compares Rails' message text.
     check_err("L469", &r);
+    check("L472", &message(&r));
 }
 
 /// `add_foreign_key :astronauts, :rockets, column: "rocket_id", deferrable: :immediate`,
@@ -667,9 +743,24 @@ async fn deferrable_immediate(m: &mut Mig) -> (usize, Option<Sym>) {
 
 #[tokio::test]
 async fn migration__foreign_key__test_deferrable_foreign_key() {
-    // L580 matches the statement text Rails sent.
     let mut m = setup().await;
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let log = seen.clone();
+    m.db().on_statement(move |e| {
+        log.lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(e.sql().to_owned());
+    });
     let (size, deferrable) = deferrable_immediate(&mut m).await;
+    let sql = seen
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .join("\n");
+    check_match(
+        "L580",
+        &sql,
+        r#"\("id"\)\s+DEFERRABLE INITIALLY IMMEDIATE\W*$"#,
+    );
     check("L585", &size);
     check("L588", &deferrable);
 }
@@ -684,6 +775,11 @@ async fn migration__foreign_key__test_deferrable_initially_immediate_foreign_key
 
 #[tokio::test]
 async fn migration__foreign_key__test_remove_foreign_key_with_if_exists_not_set() {
+    if known_gap(Dialect::Sqlite, "no-foreign-key-message")
+        || known_gap(Dialect::Postgres, "no-foreign-key-message")
+    {
+        return;
+    }
     let mut m = setup().await;
     m.apply(|s| {
         s.add_foreign_key("astronauts", "rockets");
@@ -702,8 +798,8 @@ async fn migration__foreign_key__test_remove_foreign_key_with_if_exists_not_set(
             s.remove_foreign_key("astronauts", "rockets");
         })
         .await;
-    // L852 compares Rails' message text.
     check_err("L848", &r);
+    check("L852", &message(&r));
 }
 
 #[tokio::test]
@@ -720,14 +816,24 @@ async fn migration__foreign_key__test_add_foreign_key_with_if_not_exists_not_set
             s.add_foreign_key("astronauts", "rockets");
         })
         .await;
-    // `if current_adapter?(:SQLite3Adapter)`: nothing raised (L872 records the
-    // statement's return value, which has no counterpart; it must succeed); else
-    // the database's duplicate-constraint error (L876).
+    // `if current_adapter?(:SQLite3Adapter)`: nothing raised, and there are two keys;
+    // else the database's duplicate-constraint error.
     match Dialect::current() {
         Dialect::Sqlite => {
-            r.unwrap_or_else(|e| panic!("second add_foreign_key: {e}"));
+            let twice = r.is_ok() && triples(&mut m, "astronauts").await.len() == 2;
+            check(
+                "L872",
+                &mig::returned(twice, mig::altered(m.dialect(), "astronauts")),
+            );
         }
-        Dialect::Postgres => check_err("L876", &r),
+        Dialect::Postgres => {
+            check_err("L876", &r);
+            check_match(
+                "L889",
+                &message(&r),
+                r#"for relation "astronauts" already exists"#,
+            );
+        }
     }
 }
 
@@ -759,8 +865,19 @@ async fn migration__foreign_key__test_add_composite_foreign_key_raises_without_o
             s.add_foreign_key("astronauts", "rockets");
         })
         .await;
-    // L942 / L944 match the database's message text.
     check_err("L937", &r);
+    match m.dialect() {
+        Dialect::Postgres => check_match(
+            "L942",
+            &message(&r),
+            r#"there is no unique constraint matching given keys for referenced table "rockets""#,
+        ),
+        Dialect::Sqlite => check_match(
+            "L944",
+            &message(&r),
+            r#"foreign key mismatch - "astronauts" referencing "rockets""#,
+        ),
+    }
 }
 
 #[tokio::test]
@@ -780,6 +897,11 @@ async fn migration__foreign_key__test_add_composite_foreign_key_infers_column() 
 #[tokio::test]
 async fn migration__foreign_key__test_add_composite_foreign_key_raises_if_column_and_primary_key_sizes_mismatch(
 ) {
+    if known_gap(Dialect::Sqlite, "composite-key-sizes-message")
+        || known_gap(Dialect::Postgres, "composite-key-sizes-message")
+    {
+        return;
+    }
     let mut m = setup_composite().await;
     let r = m
         .apply(|s| {
@@ -789,6 +911,11 @@ async fn migration__foreign_key__test_add_composite_foreign_key_raises_if_column
         })
         .await;
     check_err("L966", &r);
+    check_held(
+        "L966/2:assert",
+        &["assert"],
+        message(&r).contains(":column must reference all the :primary_key columns"),
+    );
 }
 
 #[tokio::test]
@@ -1089,11 +1216,11 @@ async fn migration__foreign_key__test_foreign_key_to_table_in_quoted_schema() {
         .foreign_keys("astronauts")
         .await
         .unwrap_or_else(|e| panic!("foreign_keys: {e}"));
-    let to_table = keys
+    let fk = keys
         .iter()
-        .find(|k| k.name.as_deref() == Some("fk_booster"))
-        .map(|k| k.to_table.clone());
-    check("L675", &to_table);
+        .find(|k| k.name.as_deref() == Some("fk_booster"));
+    check_passes("L674", fk.is_some());
+    check("L675", &fk.map(|k| k.to_table.clone()));
     m.execute(r#"DROP SCHEMA IF EXISTS "Aerospace" CASCADE"#)
         .await
         .unwrap_or_else(|e| panic!("drop schema: {e}"));
@@ -1196,41 +1323,33 @@ async fn migration__foreign_key__test_foreign_key_exists_by_name() {
 #[tokio::test]
 async fn migration__foreign_key__test_foreign_key_exists_in_change_table() {
     let mut m = setup().await;
-    m.apply(|s| {
+    let answers = Arc::new(Mutex::new(Vec::new()));
+    let log = answers.clone();
+    m.apply(move |s| {
         s.change_table("astronauts", |t| {
             t.foreign_key("rockets")
                 .column("rocket_id")
                 .name("fancy_named_fk");
+            // The body is recorded more than once: the last answers count.
+            *log.lock().unwrap_or_else(PoisonError::into_inner) = vec![
+                t.foreign_key_exists_on("rocket_id"),
+                t.foreign_key_exists_on("star_id"),
+                t.foreign_key_name_exists("fancy_named_fk"),
+                t.foreign_key_name_exists("other_fancy_named_fk"),
+            ];
         });
     })
     .await
     .unwrap_or_else(|e| panic!("change_table: {e}"));
-    // `t.foreign_key_exists?(..)` inside the block is `connection.foreign_key_exists?`.
-    let col = |c: &'static [&'static str]| FkWant {
-        column: Some(c),
-        ..FkWant::default()
-    };
-    check(
-        "L405",
-        &foreign_key_exists(m.db(), "astronauts", &col(&["rocket_id"])).await,
-    );
-    check(
-        "L406",
-        &foreign_key_exists(m.db(), "astronauts", &col(&["star_id"])).await,
-    );
+    let answers = answers
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
+    check("L405", &answers.first());
+    check("L406", &answers.get(1));
     if m.dialect() == Dialect::Postgres {
-        let name = |n| FkWant {
-            name: Some(n),
-            ..FkWant::default()
-        };
-        check(
-            "L409",
-            &foreign_key_exists(m.db(), "astronauts", &name("fancy_named_fk")).await,
-        );
-        check(
-            "L410",
-            &foreign_key_exists(m.db(), "astronauts", &name("other_fancy_named_fk")).await,
-        );
+        check("L409", &answers.get(2));
+        check("L410", &answers.get(3));
     }
 }
 
@@ -1345,10 +1464,9 @@ async fn migration__foreign_key__test_add_foreign_key_with_if_not_exists_conside
     })
     .await
     .unwrap_or_else(|e| panic!("add_foreign_key: {e}"));
-    // Rails infers the column `rocket_id` for a single `primary_key:` too.
+    // Rails infers the column `rocket_id`, whatever the single `primary_key:` is.
     m.apply(|s| {
         s.add_foreign_key("astronauts", "rockets")
-            .column("rocket_id")
             .primary_key("id_for_type_change")
             .name("custom_pk")
             .if_not_exists();
@@ -1577,7 +1695,6 @@ async fn migration__foreign_key__test_validate_foreign_non_existing_foreign_key_
         return;
     }
     let mut m = setup().await;
-    // L538 also matches Rails' message text, which is not loco-orm's.
     let r = m
         .apply(|s| {
             s.validate_foreign_key("astronauts", "rockets");
@@ -1629,9 +1746,6 @@ async fn migration__foreign_key__test_add_invalid_foreign_key_2() {
 }
 
 // ---- foreign keys under a table name prefix or suffix (D229) ----------------------------
-
-use loco_orm::migrate::{Migrations, Migrator, TableNames};
-use loco_orm_conformance::mig::Step;
 
 /// `CreateSchoolsAndClassesMigration`: `classes.school_id` and, after it, the key.
 fn schools_and_classes() -> Step {

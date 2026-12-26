@@ -4,13 +4,13 @@
 //! `connection.columns(:testings)` is the raw catalog read in `catalog.rs`.
 //! loco-orm columns are NOT NULL unless `.null()` (Rails' are nullable), and
 //! `create_table` adds no implicit `id` (§10.2): the ports spell out both.
-use crate::migration__column_attributes::declared_type;
-use loco_orm::migrate::DefaultValue;
-use loco_orm::migrate::PrimaryKeyPrefix;
+use crate::migration__column_attributes::db_column;
+use loco_orm::migrate::{DatetimeType, DefaultValue, PrimaryKeyPrefix};
 use loco_orm::raw;
 use loco_orm_conformance::catalog::Column;
 use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::mig::Sym;
+use loco_orm_conformance::oracle::check_holds;
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
@@ -68,15 +68,14 @@ async fn migration__change_schema__test_add_column_not_null_with_default() {
     m.execute("insert into testings (id, foo) values (1, 'hello')")
         .await
         .unwrap_or_else(|e| panic!("insert: {e}"));
-    // L258 `assert_nothing_raised` records add_column's return value, which has
-    // no loco-orm counterpart; the add must simply succeed.
-    m.apply(|s| {
-        s.add_column("testings", "bar", |c| {
-            c.string().default("default");
-        });
-    })
-    .await
-    .unwrap_or_else(|e| panic!("add_column: {e}"));
+    let added = m
+        .apply(|s| {
+            s.add_column("testings", "bar", |c| {
+                c.string().default("default");
+            });
+        })
+        .await;
+    check_holds("L258", added.is_ok());
     let r = m
         .execute("insert into testings (id, foo, bar) values (2, 'hello', NULL)")
         .await;
@@ -239,26 +238,18 @@ async fn migration__change_schema__test_create_table_with_bigint() {
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table("testings", |t| {
+            t.id();
             t.bigint("eight_int").null();
         });
     })
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
-    let eight = declared_type(&mut m, "testings", "eight_int").await;
+    let eight = db_column(&m, "testings", "eight_int").await;
     if m.dialect() == Dialect::Sqlite {
-        // `assert_equal "bigint", eight.sql_type`.
-        check("L110", &eight);
+        check("L110", eight.rails_sql_type());
     } else {
-        // `eight.type` is `:integer` and `eight.limit` its byte width.
-        let (kind, limit) = match eight.as_deref() {
-            Some("bigint") => ("integer", Some(8)),
-            Some("integer") => ("integer", Some(4)),
-            Some("smallint") => ("integer", Some(2)),
-            Some(other) => (other, None),
-            None => ("", None),
-        };
-        check("L112", &loco_orm_conformance::mig::Sym::new(kind));
-        check("L113", &limit);
+        check("L112", &Sym::new(&eight.rails_type()));
+        check("L113", &eight.limit);
     }
 }
 
@@ -285,21 +276,13 @@ async fn migration__change_schema__test_create_table_with_limits() {
             .find(|c| c.name == name)
             .map(|c| c.sql_type.clone())
     };
-    // L132 `foo.limit`: the declared type is `varchar(255)`.
-    let foo = declared_type(&mut m, "testings", "foo").await;
-    check("L132", &foo.and_then(|t| limit_of(&t)));
+    check("L132", &db_column(&m, "testings", "foo").await.limit);
     if m.dialect() == Dialect::Postgres {
         check("L140", &sql_type("default_int"));
         check("L141", &sql_type("one_int"));
         check("L142", &sql_type("four_int"));
         check("L143", &sql_type("eight_int"));
     }
-}
-
-/// The `(n)` of a declared type such as `varchar(255)`.
-fn limit_of(sql_type: &str) -> Option<i64> {
-    let inner = sql_type.split_once('(')?.1.split_once(')')?.0;
-    inner.parse().ok()
 }
 
 #[tokio::test]
@@ -414,8 +397,7 @@ async fn migration__change_schema__test_add_column_with_array() {
     })
     .await
     .unwrap_or_else(|e| panic!("add_column: {e}"));
-    let foo = declared_type(&mut m, "testings", "foo").await;
-    check("L87", &foo.map(|t| t.ends_with("[]")));
+    check("L87", &db_column(&m, "testings", "foo").await.array);
 }
 
 #[tokio::test]
@@ -435,35 +417,17 @@ async fn migration__change_schema__test_create_table_with_array_column() {
     })
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
-    let foo = declared_type(&mut m, "testings", "foo").await;
-    check("L98", &foo.map(|t| t.ends_with("[]")));
+    check("L98", &db_column(&m, "testings", "foo").await.array);
 }
 
 #[tokio::test]
 async fn migration__change_schema__test_add_column_with_postgresql_datetime_type() {
-    let mut m = Mig::new().await;
-    m.apply(|s| {
-        s.create_table("testings", |t| {
-            t.id();
-            t.datetime("foo").null();
-        });
+    let m = testings(|t| {
+        t.id();
+        t.datetime("foo").null();
     })
-    .await
-    .unwrap_or_else(|e| panic!("create_table: {e}"));
-    // `assert_equal :datetime, column.type` (L292), on every adapter.
-    let foo = declared_type(&mut m, "testings", "foo").await;
-    let sql = foo.clone().unwrap_or_default().to_lowercase();
-    let ty = Sym::new(if sql.contains("timestamp") || sql.contains("datetime") {
-        "datetime"
-    } else {
-        "other"
-    });
-    check("L292", &ty);
-    // `if current_adapter?(:PostgreSQLAdapter) .. else ..` (L294-L300).
-    match Dialect::current() {
-        Dialect::Postgres => check("L295", &foo),
-        Dialect::Sqlite => check("L299", &foo),
-    }
+    .await;
+    check_foo_type(&m, "L292", "L295", "L299").await;
 }
 
 #[tokio::test]
@@ -490,13 +454,13 @@ async fn migration__change_schema__test_keeping_default_and_notnull_constraints_
     let wealth = m.catalog().column("testings", "wealth").await;
     check("L359", &default_of(wealth.clone()));
     check("L360", &wealth.map(|c| c.null));
-    // `assert_nothing_raised`: the insert must simply succeed.
-    m.execute("insert into testings (title) values ('tester')")
-        .await
-        .unwrap_or_else(|e| panic!("insert: {e}"));
+    let inserted = m
+        .execute("insert into testings (title) values ('tester')")
+        .await;
+    check_holds("L361", inserted.is_ok());
 
     // Change the default and keep NOT NULL.
-    m.apply(|s| s.change_column_default("testings", "wealth", 99, 100))
+    m.apply(|s| s.change_column_default_to("testings", "wealth", 100))
         .await
         .unwrap_or_else(|e| panic!("change_default: {e}"));
     let wealth = m.catalog().column("testings", "wealth").await;
@@ -568,8 +532,13 @@ async fn migration__change_schema__test_create_table_raises_when_redefining_prim
             });
         })
         .await;
-    // L179 compares Rails' message text.
     check_err("L173", &r);
+    // The advice after the first sentence is Rails' `{ id: false }`, or loco-orm's own calls.
+    check_held(
+        "L179",
+        &["assert_equal"],
+        refusal(r).starts_with("you can't redefine the primary key column 'id' on 'testings'. "),
+    );
 }
 
 #[tokio::test]
@@ -585,8 +554,24 @@ async fn migration__change_schema__test_create_table_raises_when_redefining_cust
             });
         })
         .await;
-    // L189 compares Rails' message text.
     check_err("L183", &r);
+    check_held(
+        "L189",
+        &["assert_equal"],
+        refusal(r)
+            .starts_with("you can't redefine the primary key column 'testing_id' on 'testings'. "),
+    );
+}
+
+/// The text of the `Error::Configuration` (Rails' `ArgumentError`) in `r`, without the
+/// `migration <version> <name>: ` the runner puts before it.
+fn refusal<T: std::fmt::Debug>(r: loco_orm::Result<T>) -> String {
+    match r {
+        Err(loco_orm::Error::Configuration(text)) => text
+            .split_once(": ")
+            .map_or_else(|| text.clone(), |(_, why)| why.to_owned()),
+        other => panic!("not a configuration error: {other:?}"),
+    }
 }
 
 #[tokio::test]
@@ -601,8 +586,8 @@ async fn migration__change_schema__test_create_table_raises_when_defining_existi
             });
         })
         .await;
-    // L200 compares Rails' message text.
     check_err("L193", &r);
+    check("L200", &refusal(r));
 }
 
 #[tokio::test]
@@ -623,63 +608,54 @@ async fn migration__change_schema__test_create_table_with_timestamps_should_crea
     check("L226", &updated.is_some_and(|c| c.null));
 }
 
-/// `column.sql_type` of `testings.foo`, checked on the adapter branch Rails took
-/// (`pg` / `sqlite` are the two branches' lines).
-async fn check_foo_type(m: &mut Mig, pg: &str, sqlite: &str) {
-    let declared = declared_type(m, "testings", "foo").await;
+/// `column.type` (at `ty`) and `column.sql_type` of `testings.foo`, the latter on the adapter
+/// branch Rails took (`pg` / `sqlite` are the two branches' lines).
+async fn check_foo_type(m: &Mig, ty: &str, pg: &str, sqlite: &str) {
+    let column = db_column(m, "testings", "foo").await;
+    check(ty, &Sym::new(&column.rails_type()));
     match Dialect::current() {
-        Dialect::Postgres => check(pg, &declared),
-        Dialect::Sqlite => check(sqlite, &declared),
+        Dialect::Postgres => check(pg, column.rails_sql_type()),
+        Dialect::Sqlite => check(sqlite, column.rails_sql_type()),
     }
 }
 
 #[tokio::test]
 async fn migration__change_schema__test_add_column_with_timestamp_type() {
-    let mut m = Mig::new().await;
     // `t.column :foo, :timestamp`: PostgreSQL's timestamp without a precision, and
     // an alias of `:datetime` elsewhere.
-    m.apply(|s| {
-        s.create_table("testings", |t| {
-            t.id();
-            if Dialect::current() == Dialect::Postgres {
-                t.datetime("foo").null().precision(None);
-            } else {
-                t.datetime("foo").null();
-            }
-        });
+    let m = testings(|t| {
+        t.id();
+        if Dialect::current() == Dialect::Postgres {
+            t.datetime("foo").null().precision(None);
+        } else {
+            t.datetime("foo").null();
+        }
     })
-    .await
-    .unwrap_or_else(|e| panic!("create_table: {e}"));
-    // L274 (`column.type`) is Rails' cast type for the SQL type checked here.
-    check_foo_type(&mut m, "L277", "L281").await;
+    .await;
+    check_foo_type(&m, "L274", "L277", "L281").await;
 }
 
 #[tokio::test]
 async fn migration__change_schema__test_change_column_with_timestamp_type() {
-    let mut m = Mig::new().await;
-    m.apply(|s| {
-        s.create_table("testings", |t| {
-            t.id();
-            t.datetime("foo");
-        });
+    let mut m = testings(|t| {
+        t.id();
+        t.datetime("foo");
     })
-    .await
-    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    .await;
     // `change_column :testings, :foo, :timestamp`: PostgreSQL's timestamp without
     // a precision, and an alias of `:datetime` elsewhere.
     m.apply(|s| {
         s.change_column("testings", "foo", |c| {
             if Dialect::current() == Dialect::Postgres {
-                c.datetime().null().precision(None);
+                c.datetime().precision(None);
             } else {
-                c.datetime().null();
+                c.datetime();
             }
         });
     })
     .await
     .unwrap_or_else(|e| panic!("change_column: {e}"));
-    // L327 (`column.type`) is Rails' cast type for the SQL type checked here.
-    check_foo_type(&mut m, "L330", "L334").await;
+    check_foo_type(&m, "L327", "L330", "L334").await;
 }
 
 // ---- `column_exists?` (D120): `db.schema().column(..)` -------------------------------
@@ -900,28 +876,20 @@ async fn migration__change_schema__test_add_column_with_datetime_in_timestamptz_
     if rails_skipped() {
         return;
     }
-    // `with_postgresql_datetime_type(:timestamptz)`: loco-orm's `timestamp` is the zoned type.
-    let m = testings(|t| {
-        t.id();
-        t.timestamp("foo").null();
+    let mut m = Mig::new().await;
+    // `with_postgresql_datetime_type(:timestamptz)`.
+    m.apply(|s| {
+        s.datetime_type(DatetimeType::Timestamptz);
+        s.create_table("testings", |t| {
+            t.id();
+            t.datetime("foo").null();
+        });
     })
-    .await;
-    use loco_orm::reflect::Reflect;
-    let col = m
-        .db()
-        .schema()
-        .column("testings", "foo")
-        .await
-        .unwrap_or_else(|e| panic!("column: {e}"));
-    check(
-        "L312",
-        &col.as_ref().map(|c| {
-            loco_orm_conformance::mig::Sym::new(loco_orm_conformance::ar::assoc::s2::rails_type(
-                c.ty,
-            ))
-        }),
-    );
-    check("L313", &col.map(|c| c.sql_type));
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let column = db_column(&m, "testings", "foo").await;
+    check("L312", &Sym::new(&column.rails_type()));
+    check("L313", column.rails_sql_type());
 }
 
 // ---- `drop_table(.., if_exists: true)` (D229) ------------------------------------------

@@ -2,6 +2,7 @@
 
 use loco_orm::cast;
 use loco_orm::types::{AttributeInput, AttributeType, IntegerAttr};
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 
 /// `Type::Integer.new` has a limit of 4 bytes.
@@ -38,6 +39,11 @@ async fn am__type__integer__test_random_objects_cast_to_nil() {
     let _cx = Cx::active_model().await;
     check("L25", &cast(serde_json::json!([1, 2])));
     check("L26", &cast(serde_json::json!({ "1": 2 })));
+    unchecked(
+        "L27",
+        &["assert_nil"],
+        "a range is no input of an attribute",
+    );
 }
 
 #[tokio::test]

@@ -469,8 +469,12 @@ pub fn take_iris() -> [u32; 6] {
     std::array::from_fn(|i| IRIS[i].swap(0, Ordering::SeqCst))
 }
 
-fn bump(i: usize) {
-    IRIS[i].fetch_add(1, Ordering::SeqCst);
+/// Count a callback of the iris an eye has. Rails keeps the counters on the record, and the tests read
+/// those of `eye.iris`: the save that lets the iris before it go counts on that one.
+fn bump(i: usize, eye: Option<Id<Eye>>) {
+    if eye.is_some() {
+        IRIS[i].fetch_add(1, Ordering::SeqCst);
+    }
 }
 
 /// `Eye`: `has_one :iris` (autosave through nested attributes).
@@ -494,28 +498,28 @@ crate::ser_model!(Iris);
 impl Callbacks for Iris {
     fn callbacks(chain: &mut Chain<Self>) {
         chain
-            .before_validation(|_| {
-                bump(0);
+            .before_validation(|iris| {
+                bump(0, iris.get(Self::eye_id));
                 Ok(())
             })
-            .before_create(|_| {
-                bump(1);
+            .before_create(|iris| {
+                bump(1, iris.get(Self::eye_id));
                 Ok(())
             })
-            .before_save(|_| {
-                bump(2);
+            .before_save(|iris| {
+                bump(2, iris.get(Self::eye_id));
                 Ok(())
             })
-            .after_validation(|_| {
-                bump(3);
+            .after_validation(|iris| {
+                bump(3, iris.get(Self::eye_id));
                 Ok(())
             })
-            .after_create(|_| {
-                bump(4);
+            .after_create(|iris| {
+                bump(4, iris.eye_id);
                 Ok(())
             })
-            .after_save(|_| {
-                bump(5);
+            .after_save(|iris| {
+                bump(5, iris.eye_id);
                 Ok(())
             });
     }

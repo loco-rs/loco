@@ -82,18 +82,13 @@ async fn scoping__relation_scoping__test_reverse_order_with_arel_attribute_as_ha
     reversed("L50", Developer::query().order(Developer::id.desc()), &tx).await;
 }
 
-/// `node = Developer.arel_table[:id] + 0` is an expression node over the key (a key column has no
-/// `+ 0`; `abs` orders the same over positive keys), ordered descending.
+/// `node = Developer.arel_table[:id] + 0` is an expression node over the key, ordered descending.
 #[tokio::test]
 async fn scoping__relation_scoping__test_reverse_order_with_arel_node_as_hash() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    reversed(
-        "L55",
-        Developer::query().order(abs(Developer::id).desc()),
-        &tx,
-    )
-    .await;
+    let node = Developer::id.raw() + 0_i64;
+    reversed("L55", Developer::query().order(node.desc()), &tx).await;
 }
 
 #[tokio::test]
@@ -604,24 +599,10 @@ async fn scoping__relation_scoping__test_forwarding_to_scoped() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let welcome = ZPost::find(Id::new(1)).on(&tx).await.unwrap();
-    check(
-        "L535",
-        &ZComment::search_by_type("Comment")
-            .count()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
-    check(
-        "L536",
-        &welcome
-            .related(ZPost::comments)
-            .search_by_type("Comment")
-            .count()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
+    let every = ZComment::search_by_type("Comment");
+    check("L535", &every.size().on(&tx).await.unwrap());
+    let own = welcome.related(ZPost::comments).search_by_type("Comment");
+    check("L536", &own.size().on(&tx).await.unwrap());
 }
 
 // ---- STI row (unit T3, D126) -------------------------------------------------------------------

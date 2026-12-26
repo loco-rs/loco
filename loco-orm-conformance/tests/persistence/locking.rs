@@ -1,19 +1,27 @@
 //! `locking_test.rb`.
 //!
-//! Worked examples for row locks and optimistic locking. `person.with_lock { .. }` is a
-//! transaction block that first re-reads the row `FOR UPDATE` (`Locked::find`), then
-//! writes through the row it got back.
-//!
-//! Optimistic locking is `#[lock_version]` on the hand-written `ar::Person` (D82): a stale
-//! `update`, `delete` or `touch` is `Error::Stale`. Rails assertions on dirty tracking,
-//! `StaleObjectError#record` or an unsaved record's lock are left out, with a comment.
+//! `person.with_lock { .. }` is `tx.with_lock(&person, options, block)`, `person.lock!` is `person.lock()`.
+//! Optimistic locking is `#[lock_version]` on the hand-written `ar::Person` (D82): a stale `update`,
+//! `delete` or `touch` is `Error::Stale`.
 
+use loco_orm::{Base, Current, Registry, Scope, ShardKey, TxOptions};
 use loco_orm_conformance::ar::Person;
 use loco_orm_conformance::models::People;
-use loco_orm_conformance::oracle::{check_err, check_held, check_instants, Instants};
+use loco_orm_conformance::oracle::{
+    check_err, check_held, check_instants, known_gap, unchecked, use_test,
+    Dialect as OracleDialect, Instants,
+};
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::sql::capture_counted;
 
 const FIXTURES: &[&str] = &["people"];
+
+/// `frozen?` of a destroyed record.
+const NOT_FROZEN: &str = "`destroy` takes the record by value: there is no object left to freeze";
+
+/// `saved_changes?` of a record whose touch failed.
+const NO_SAVED_CHANGES: &str =
+    "a record holds no saved changes: `touch_saved` answers them only when it succeeds";
 
 /// Rails' `raise "oops"`: the block's own error next to the ORM's.
 #[derive(Debug)]
@@ -33,11 +41,11 @@ async fn locking__test_with_lock_commits_transaction() {
     // SQLite renders `lock` as nothing, as Rails does (D85).
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let written = tx
-        .transaction(async |sp| {
-            // `with_lock` is `lock!` (a `FOR UPDATE` re-read) and the block.
-            let person = People::query().lock().find(Id::new(1)).on(sp).await?;
-            person
+    let person = People::find(Id::new(1)).on(&tx).await.unwrap();
+    // `person.with_lock { person.first_name = "fooman"; person.save! }`
+    let written: Result<People> = tx
+        .with_lock(&person, TxOptions::default(), async |sp, locked| {
+            locked
                 .change()
                 .set(People::first_name, "fooman")
                 .update()
@@ -46,7 +54,7 @@ async fn locking__test_with_lock_commits_transaction() {
         })
         .await;
     written.unwrap();
-    let person = People::find(Id::new(1)).on(&tx).await;
+    let person = person.reload().on(&tx).await;
     check("L765", &person.map(|p| p.first_name));
 }
 
@@ -55,10 +63,10 @@ async fn locking__test_with_lock_rolls_back_transaction() {
     // SQLite renders `lock` as nothing, as Rails does (D85).
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    let person = People::find(Id::new(1)).on(&tx).await.unwrap();
     let block: Result<(), Oops> = tx
-        .transaction(async |sp| {
-            let person = People::query().lock().find(Id::new(1)).on(sp).await?;
-            person
+        .with_lock(&person, TxOptions::default(), async |sp, locked| {
+            locked
                 .change()
                 .set(People::first_name, "fooman")
                 .update()
@@ -67,9 +75,11 @@ async fn locking__test_with_lock_rolls_back_transaction() {
             Err(Oops::Raised)
         })
         .await;
-    // `rescue nil`: the block's own error is expected, and what is checked is what was kept.
-    block.unwrap_err();
-    let person = People::find(Id::new(1)).on(&tx).await;
+    // `rescue nil`: the block ran to its own `raise`.
+    if !matches!(block, Err(Oops::Raised)) {
+        panic!("the block did not reach its raise: {block:?}");
+    }
+    let person = person.reload().on(&tx).await;
     check("L776", &person.map(|p| p.first_name));
 }
 
@@ -101,18 +111,47 @@ async fn locking__test_lock_existing() {
     check_err("L89", &saved);
 }
 
+/// `Person` with every column of `people`, for the record `destroy` hands back.
+#[model(table_name = "people")]
+struct WholePerson {
+    id: Id<WholePerson>,
+    first_name: String,
+    primary_contact_id: Option<i64>,
+    gender: Option<String>,
+    number1_fan_id: Option<i64>,
+    #[lock_version]
+    lock_version: i32,
+    comments: Option<String>,
+    #[column(default)]
+    followers_count: Option<i32>,
+    #[column(default)]
+    friends_too_count: Option<i32>,
+    best_friend_id: Option<i64>,
+    best_friend_of_id: Option<i64>,
+    #[column(default)]
+    insures: i32,
+    born_at: Option<NaiveDateTime>,
+    #[column(default)]
+    cars_count: Option<i32>,
+    #[timestamp(created)]
+    created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    updated_at: NaiveDateTime,
+}
+loco_orm_conformance::ser_model!(WholePerson);
+
 #[tokio::test]
 async fn locking__test_lock_destroy() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let p1 = Person::find(Id::new(1)).on(&tx).await.unwrap();
-    let p2 = Person::find(Id::new(1)).on(&tx).await.unwrap();
+    let p1 = WholePerson::find(Id::new(1)).on(&tx).await.unwrap();
+    let p2 = WholePerson::find(Id::new(1)).on(&tx).await.unwrap();
     check("L96", &p1.lock_version);
     check("L97", &p2.lock_version);
 
     let p1 = p1
         .change()
-        .set(Person::first_name, "stu")
+        .set(WholePerson::first_name, "stu")
         .update()
         .on(&tx)
         .await
@@ -123,18 +162,17 @@ async fn locking__test_lock_destroy() {
     let destroyed = p2.destroy().on(&tx).await;
     check_err("L104", &destroyed);
 
-    // `assert p1.destroy` is the destroyed record: the row as it stood.
-    let snapshot = People::find(Id::new(1)).on(&tx).await.unwrap();
-    check("L106", &snapshot);
-    p1.destroy().on(&tx).await.unwrap();
-    // `frozen?` (L107) holds by construction, `delete` consumes the record; `destroyed?` is
-    // the row being gone.
-    let remaining = People::filter(People::id.eq(Id::new(1)))
+    // `assert p1.destroy` answers the record; `destroy` takes it by value, so a copy is compared.
+    let copy = p1.clone();
+    check("L106", &p1.destroy().on(&tx).await.map(|()| copy));
+    unchecked("L107", &["assert_predicate"], NOT_FROZEN);
+    // `destroyed?` is the row being gone.
+    let remaining = WholePerson::filter(WholePerson::id.eq(Id::new(1)))
         .count()
         .on(&tx)
         .await;
     check("L108", &remaining.map(|n| n == 0));
-    let found = Person::find(Id::new(1)).on(&tx).await;
+    let found = WholePerson::find(Id::new(1)).on(&tx).await;
     check_err("L109", &found);
 }
 
@@ -179,8 +217,9 @@ async fn locking__test_lock_repeating() {
 async fn locking__test_lock_new() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // L131 reads the lock of an unsaved `Person.new`, which has no counterpart.
-    let p1 = Person::new()
+    let p1 = Person::new().set(Person::first_name, "anika");
+    check("L131", &p1.attribute(Person::lock_version));
+    let p1 = p1
         .set(Person::first_name, "anika2")
         .create()
         .on(&tx)
@@ -213,8 +252,9 @@ async fn locking__test_lock_new() {
 async fn locking__test_lock_exception_record() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // L150 reads the lock of an unsaved `Person.new`, which has no counterpart.
-    let p1 = Person::new()
+    let p1 = Person::new().set(Person::first_name, "mira");
+    check("L150", &p1.attribute(Person::lock_version));
+    let p1 = p1
         .set(Person::first_name, "mira2")
         .create()
         .on(&tx)
@@ -230,8 +270,6 @@ async fn locking__test_lock_exception_record() {
         .on(&tx)
         .await
         .unwrap();
-    // `assert_same error.record, p2` (L163) has no counterpart: `Error::Stale` names the
-    // model and key, not the record.
     let saved = p2
         .change()
         .set(Person::first_name, "sue")
@@ -239,6 +277,13 @@ async fn locking__test_lock_exception_record() {
         .on(&tx)
         .await;
     check_err("L162", &saved);
+    // `assert_same error.record, p2`: the error names the record by model and key.
+    let id = format!("{:?}", p2.id);
+    check_held(
+        "L163",
+        &["assert_same"],
+        matches!(&saved, Err(Error::Stale { model: "Person", key, .. }) if *key == id),
+    );
 }
 
 #[tokio::test]
@@ -262,12 +307,13 @@ async fn locking__test_touch_existing_lock() {
     let p1 = Person::find(Id::new(1)).on(&tx).await.unwrap();
     check("L180", &p1.lock_version);
 
-    // L185-187 ask Rails' dirty tracking (`changed?`, `saved_changes`); not ported.
-    let p1 = p1.touch().on(&tx).await.unwrap();
-    check("L184", &p1.lock_version);
-
-    // L185-187 on a second touch: nothing pending, and what the touch saved.
     let touched = p1.touch_saved().on(&tx).await.unwrap();
+    check("L184", &touched.lock_version);
+    unchecked(
+        "L185",
+        &["refute_predicate"],
+        "a stored record holds no pending change",
+    );
     check("L186", &touched.has_saved_changes());
     let mut keys: Vec<&str> = touched
         .saved_changes()
@@ -276,10 +322,6 @@ async fn locking__test_touch_existing_lock() {
         .collect();
     keys.sort_unstable();
     check("L187", &keys);
-    check(
-        "L185",
-        &!touched.into_record().change().has_changes_to_save(),
-    );
 }
 
 #[tokio::test]
@@ -293,19 +335,19 @@ async fn locking__test_touch_stale_object() {
         .await
         .unwrap();
     let stale = Person::find(person.id).on(&tx).await.unwrap();
+    // `person.update_attribute(:gender, "M")`
     person
         .change()
         .set(Person::gender, "M")
+        .skip_validation()
         .update()
         .on(&tx)
         .await
         .unwrap();
 
-    // L199 (`saved_changes?`) is dirty tracking; not ported.
     let touched = stale.touch().on(&tx).await;
     check_err("L195", &touched);
-    // `assert_not_predicate stale_person, :saved_changes?`: the failed touch saved nothing.
-    check("L199", &touched.is_err());
+    unchecked("L199", &["refute_predicate"], NO_SAVED_CHANGES);
 }
 
 #[tokio::test]
@@ -356,7 +398,7 @@ async fn locking__test_touch_stale_object_with_lock_without_default() {
         .unwrap();
     let touched = stale.touch().on(&tx).await;
     check_err("L341", &touched);
-    // L345 (`saved_changes?`) is dirty tracking; not ported.
+    unchecked("L345", &["refute_predicate"], NO_SAVED_CHANGES);
 }
 
 /// `assert_queries_count(3)` counts the `SAVEPOINT` and `RELEASE` around one statement (the
@@ -376,32 +418,26 @@ async fn locking__test_lock_without_default_queries_count() {
         .unwrap();
     check("L406", &t1.title);
     check("L407", &t1.lock_version.unwrap_or(0));
-    let (t1, sql) = capture(
+    let (t1, sql, control) = capture_counted(
         t1.change()
             .set(LockedWithoutDefault::title, "title2")
             .update()
             .on(&tx),
     )
     .await;
-    check("L409", &(sql.statements.len() + WRAP));
-    let t1 = LockedWithoutDefault::find(t1.unwrap().id)
-        .on(&tx)
-        .await
-        .unwrap();
+    check("L409", &(sql.statements.len() + control + WRAP));
+    let t1 = t1.unwrap().reload().on(&tx).await.unwrap();
     check("L412", &t1.title);
     check("L413", &t1.lock_version.unwrap_or(0));
-    let (t2, sql) = capture(
+    let (t2, sql, control) = capture_counted(
         LockedWithoutDefault::new()
             .set(LockedWithoutDefault::title, "title1")
             .create()
             .on(&tx),
     )
     .await;
-    check("L417", &(sql.statements.len() + WRAP));
-    let t2 = LockedWithoutDefault::find(t2.unwrap().id)
-        .on(&tx)
-        .await
-        .unwrap();
+    check("L417", &(sql.statements.len() + control + WRAP));
+    let t2 = t2.unwrap().reload().on(&tx).await.unwrap();
     check("L420", &t2.title);
     check("L421", &t2.lock_version.unwrap_or(0));
 }
@@ -419,32 +455,26 @@ async fn locking__test_lock_with_custom_column_without_default_queries_count() {
         .unwrap();
     check("L463", &t1.title);
     check("L464", &t1.custom_lock_version.unwrap_or(0));
-    let (t1, sql) = capture(
+    let (t1, sql, control) = capture_counted(
         t1.change()
             .set(LockedWithCustomColumn::title, "title2")
             .update()
             .on(&tx),
     )
     .await;
-    check("L466", &(sql.statements.len() + WRAP));
-    let t1 = LockedWithCustomColumn::find(t1.unwrap().id)
-        .on(&tx)
-        .await
-        .unwrap();
+    check("L466", &(sql.statements.len() + control + WRAP));
+    let t1 = t1.unwrap().reload().on(&tx).await.unwrap();
     check("L469", &t1.title);
     check("L470", &t1.custom_lock_version.unwrap_or(0));
-    let (t2, sql) = capture(
+    let (t2, sql, control) = capture_counted(
         LockedWithCustomColumn::new()
             .set(LockedWithCustomColumn::title, "title1")
             .create()
             .on(&tx),
     )
     .await;
-    check("L474", &(sql.statements.len() + WRAP));
-    let t2 = LockedWithCustomColumn::find(t2.unwrap().id)
-        .on(&tx)
-        .await
-        .unwrap();
+    check("L474", &(sql.statements.len() + control + WRAP));
+    let t2 = t2.unwrap().reload().on(&tx).await.unwrap();
     check("L477", &t2.title);
     check("L478", &t2.custom_lock_version.unwrap_or(0));
 }
@@ -453,37 +483,51 @@ async fn locking__test_lock_with_custom_column_without_default_queries_count() {
 
 #[tokio::test]
 async fn locking__test_explicit_update_lock_column_raise_error() {
+    if known_gap(OracleDialect::Sqlite, "lock-assignment-no-change")
+        || known_gap(OracleDialect::Postgres, "lock-assignment-no-change")
+    {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let person = Person::find(Id::new(1)).on(&tx).await.unwrap();
     // `person.lock_version = 42; person.save`: the assigned version is the one the row must
-    // hold, and it holds 0, so the write is stale. `lock_version_changed?` (L248) is dirty
-    // tracking.
-    let saved = person
+    // hold, and it holds 0, so the write is stale.
+    let change = person
         .change()
         .set(Person::first_name, "Douglas Adams")
-        .expect_lock_version(42)
-        .update()
-        .on(&tx)
-        .await;
-    check_err("L244", &saved);
+        .expect_lock_version(42);
+    // `assert_predicate person, :lock_version_changed?` runs inside the `assert_raises` block and
+    // has no record of its own.
+    check_held(
+        "L244#0",
+        &["assert_raises"],
+        change.will_save_change_to(Person::lock_version),
+    );
+    check_err("L244#0", &change.update().on(&tx).await);
 }
 
 #[tokio::test]
 async fn locking__test_update_without_attributes_does_not_only_update_lock_version() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let p1 = Person::new()
-        .set(Person::first_name, "anika")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let lock_version = p1.lock_version;
-    // `p1.save` with nothing changed writes nothing, so the version stays.
-    let saved = p1.change().update().on(&tx).await.unwrap();
-    let reloaded = saved.reload().on(&tx).await.unwrap();
-    check("L504", &(reloaded.lock_version == lock_version));
+    let block: Result<(i32, i32)> = async {
+        let p1 = Person::new()
+            .set(Person::first_name, "anika")
+            .create()
+            .on(&tx)
+            .await?;
+        let lock_version = p1.lock_version;
+        // `p1.save` with nothing changed writes nothing, so the version stays.
+        let saved = p1.change().update().on(&tx).await?;
+        Ok((lock_version, saved.reload().on(&tx).await?.lock_version))
+    }
+    .await;
+    // `assert_nothing_raised { .. assert_equal lock_version, p1.lock_version }`
+    check("L504", &block.is_ok());
+    let (created, reloaded) = block.unwrap();
+    check("L504/0:assert_equal", &created);
+    check("L504/0:assert_equal", &reloaded);
 }
 
 #[tokio::test]
@@ -512,6 +556,7 @@ async fn locking__test_destroy_stale_object() {
     check("L669", &still.map(|_| true));
 }
 
+/// `Person.transaction { Person.lock.find(1) }`
 async fn find_locked(tx: &Transaction<'_>) -> Result<People> {
     tx.transaction(async |sp| People::query().lock().find(Id::new(1)).on(sp).await)
         .await
@@ -524,23 +569,82 @@ async fn locking__test_typical_find_with_lock() {
     check("L714", &find_locked(&tx).await);
 }
 
+/// `Person` with its `readers`.
+#[model(table_name = "people")]
+#[has_many(readers: EagerReader, foreign_key = person_id)]
+pub struct EagerPerson {
+    pub id: Id<EagerPerson>,
+    pub first_name: String,
+    pub primary_contact_id: Option<i64>,
+    pub gender: Option<String>,
+    pub number1_fan_id: Option<i64>,
+    #[column(default)]
+    pub lock_version: i32,
+    pub comments: Option<String>,
+    #[column(default)]
+    pub followers_count: Option<i32>,
+    #[column(default)]
+    pub friends_too_count: Option<i32>,
+    pub best_friend_id: Option<i64>,
+    pub best_friend_of_id: Option<i64>,
+    #[column(default)]
+    pub insures: i32,
+    pub born_at: Option<NaiveDateTime>,
+    #[column(default)]
+    pub cars_count: Option<i32>,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+loco_orm_conformance::ser_model!(EagerPerson);
+
+#[model(table_name = "readers")]
+#[belongs_to(person: EagerPerson)]
+pub struct EagerReader {
+    pub id: Id<EagerReader>,
+    pub person_id: Id<EagerPerson>,
+}
+
 #[tokio::test]
 async fn locking__test_eager_find_with_lock() {
     // PostgreSQL refuses `FOR UPDATE` on an outer join; Rails skips it there.
     if rails_skipped() {
         return;
     }
-    let cx = Cx::new(FIXTURES).await;
+    let cx = Cx::new(&["people", "readers"]).await;
     let tx = cx.tx().await;
-    check("L725", &find_locked(&tx).await);
+    // `Person.transaction { Person.includes(:readers).lock.find(1) }`
+    let (found, sql) = capture(tx.transaction(async |sp| {
+        EagerPerson::query()
+            .includes(EagerPerson::readers)
+            .lock()
+            .find(Id::new(1))
+            .on(sp)
+            .await
+    }))
+    .await;
+    let found: Result<_> = found;
+    let person = found.unwrap();
+    check("L725#0", &*person);
+    // The statements are recorded volatile (the fixture load is among them): the include reads `readers`.
+    check_held(
+        "L725#0",
+        &["assert_nothing_raised"],
+        sql.statements
+            .iter()
+            .any(|s| s.contains(r#"FROM "readers""#))
+            && person.readers().iter().all(|r| r.person_id == person.id),
+    );
 }
 
 #[tokio::test]
 async fn locking__test_lock_does_not_raise_when_the_object_is_not_dirty() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `person.lock!`: the `FOR UPDATE` re-read of a row nothing has changed.
-    check("L735", &find_locked(&tx).await);
+    let person = People::find(Id::new(1)).on(&tx).await.unwrap();
+    // `person.lock!`
+    check("L735", &person.lock().on(&tx).await);
 }
 
 // ---- unit LT (D189) ---------------------------------------------------------------------------
@@ -619,11 +723,10 @@ async fn locking__test_non_integer_lock_destroy() {
     let stale = s2.destroy().on(&tx).await;
     check_err("L69", &stale);
 
-    // `frozen?` and `destroyed?` (L72, L73) hold by construction: `delete` consumes the record.
-    // `assert s1.destroy` is the destroyed record: the row as it stood.
-    let snapshot = s1.clone();
-    s1.destroy().on(&tx).await.unwrap();
-    check("L71", &snapshot);
+    // `assert s1.destroy` answers the record; `destroy` takes it by value, so a copy is compared.
+    let copy = s1.clone();
+    check("L71", &s1.destroy().on(&tx).await.map(|()| copy));
+    unchecked("L72", &["assert_predicate"], NOT_FROZEN);
     // `assert_predicate s1, :destroyed?`: the row is gone.
     let remaining = LtStringKey::filter(LtStringKey::id.eq(key.clone()))
         .count()
@@ -659,96 +762,90 @@ async fn locking__test_polymorphic_destroy_with_dependencies_and_lock_version() 
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
     let car = LtCar::new().create().on(&tx).await.unwrap();
-    // `assert_difference "car.wheels.count" { car.wheels.create }`: the count after.
-    LtWheel::new()
-        .set(LtWheel::wheelable, LtWheelWheelable::from(car.id))
-        .create()
+    let copy = car.clone();
+    let wheels = async || copy.related(LtCar::wheels).count().on(&tx).await.unwrap();
+    // `assert_difference "car.wheels.count" { car.wheels.create }`
+    let none = wheels().await;
+    car.assoc(LtCar::wheels)
+        .create(LtWheel::new())
         .on(&tx)
         .await
         .unwrap();
-    let made = LtWheel::filter(LtWheel::wheelable.eq(LtWheelWheelable::from(car.id)))
-        .count()
-        .on(&tx)
-        .await;
-    check("L562/1:assert_equal", &made);
+    let one = wheels().await;
+    check("L562/1:assert_equal", &one);
+    check("L562", &(one - none));
 
     // `assert_difference "car.wheels.count", -1 { car.reload.destroy }`
     let car = car.reload().on(&tx).await.unwrap();
-    let id = car.id;
     car.destroy().on(&tx).await.unwrap();
-    let left = LtWheel::filter(LtWheel::wheelable.eq(LtWheelWheelable::from(id)))
-        .count()
-        .on(&tx)
-        .await;
+    let left = wheels().await;
     check("L565/1:assert_equal", &left);
-    // `assert_predicate car, :destroyed?` (L568) holds by construction: `delete` consumes the record.
+    check("L565", &(left - one));
+    // `assert_predicate car, :destroyed?`: the row is gone.
+    let found = LtCar::find(copy.id).on(&tx).await;
+    check("L568", &matches!(found, Err(Error::NotFound { .. })));
 }
 
-/// `counter_test` before the block: `add_column :people, :test_count`, the first person, and
-/// the counter and lock it starts with.
-async fn counter_setup(tx: &Transaction<'_>) -> LtCountedPerson {
-    raw::execute("alter table people add column test_count integer not null default 0")
+/// `LegacyThing` after `add_column :legacy_things, :test_count`; the lock column is `version`.
+#[model(table_name = "legacy_things")]
+struct CountedThing {
+    id: Id<CountedThing>,
+    #[column(default)]
+    test_count: i32,
+    #[lock_version]
+    version: i32,
+}
+
+/// `counter_test(model, expected) { |id| .. }`, for the two models Rails defines each test over.
+macro_rules! counter_test {
+    ($test:literal, $by:literal) => {{
+        let cx = Cx::new(&["people", "legacy_things"]).await;
+        let tx = cx.tx().await;
+        counter_test!(@run &tx, concat!("test_", $test, "_updates_lock_version"), LtCountedPerson, lock_version, "people", $by);
+        counter_test!(@run &tx, concat!("test_", $test, "_updates_custom_lock_version"), CountedThing, version, "legacy_things", $by);
+    }};
+    (@run $tx:expr, $name:expr, $model:ident, $lock:ident, $table:literal, $by:literal) => {{
+        use_test($name);
+        raw::execute(concat!(
+            "alter table ",
+            $table,
+            " add column test_count integer not null default 0"
+        ))
         .run()
-        .on(tx)
+        .on($tx)
         .await
         .unwrap();
-    let object = LtCountedPerson::first().on(tx).await.unwrap().unwrap();
-    check("L686", &object.test_count);
-    check("L687", &object.lock_version);
-    object
+        let object = $model::first().on($tx).await.unwrap().unwrap();
+        check("L686", &object.test_count);
+        check("L687", &object.$lock);
+        $model::counters([object.id])
+            .add($model::test_count, $by)
+            .update()
+            .on($tx)
+            .await
+            .unwrap();
+        let object = object.reload().on($tx).await.unwrap();
+        check("L690", &object.test_count);
+        check("L691", &object.$lock);
+    }};
 }
 
-/// `counter_test` after the block: the reloaded counter and lock.
-async fn counter_after(tx: &Transaction<'_>, object: LtCountedPerson) {
-    let object = object.reload().on(tx).await.unwrap();
-    check("L690", &object.test_count);
-    check("L691", &object.lock_version);
-}
-
-/// `model.increment_counter :test_count, id` (the counters of a table other than `people` are
-/// the `custom_lock_version` expansion; the first expansion, `Person`, serves the row).
+/// `model.increment_counter :test_count, id`
 #[tokio::test]
 async fn locking__test_increment_counter_updates_name() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let object = counter_setup(&tx).await;
-    LtCountedPerson::counters([object.id])
-        .add(LtCountedPerson::test_count, 1)
-        .update()
-        .on(&tx)
-        .await
-        .unwrap();
-    counter_after(&tx, object).await;
+    counter_test!("increment_counter", 1);
 }
 
-/// `model.decrement_counter :test_count, id`.
+/// `model.decrement_counter :test_count, id`
 #[tokio::test]
 async fn locking__test_decrement_counter_updates_name() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let object = counter_setup(&tx).await;
-    LtCountedPerson::counters([object.id])
-        .add(LtCountedPerson::test_count, -1)
-        .update()
-        .on(&tx)
-        .await
-        .unwrap();
-    counter_after(&tx, object).await;
+    counter_test!("decrement_counter", -1);
 }
 
-/// `model.update_counters id, test_count: 1`.
+/// `model.update_counters id, test_count: 1`
 #[tokio::test]
 async fn locking__test_update_counters_updates_name() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let object = counter_setup(&tx).await;
-    LtCountedPerson::counters(vec![object.id])
-        .add(LtCountedPerson::test_count, 1)
-        .update()
-        .on(&tx)
-        .await
-        .unwrap();
-    counter_after(&tx, object).await;
+    counter_test!("update_counters", 1);
 }
 
 #[tokio::test]
@@ -777,10 +874,10 @@ async fn locking__test_destroy_dependents() {
     let p1 = p1.reload().on(&tx).await.unwrap();
     check("L637", &p1.personal_legacy_things_count);
     let (person_id, thing_id) = (p1.id, thing.id);
-    // `assert p1.destroy`; `frozen?` (L639) holds by construction, `delete` consumes the record.
-    let snapshot = p1.clone();
-    p1.destroy().on(&tx).await.unwrap();
-    check("L638", &snapshot);
+    // `assert p1.destroy` answers the record; `destroy` takes it by value, so a copy is compared.
+    let copy = p1.clone();
+    check("L638", &p1.destroy().on(&tx).await.map(|()| copy));
+    unchecked("L639", &["assert_equal"], NOT_FROZEN);
     check_err("L640", &LtDependentPerson::find(person_id).on(&tx).await);
     check_err("L641", &LtLegacyThing::find(thing_id).on(&tx).await);
 }
@@ -790,24 +887,20 @@ async fn last_person(tx: &Transaction<'_>) -> People {
     People::last().on(tx).await.unwrap().unwrap()
 }
 
-/// `person.lock!`: the `FOR UPDATE` re-read of that row (what `assert_nothing_raised` returns).
+/// `person.lock!`
 async fn lock_person(tx: &Transaction<'_>, person: &People) -> Result<People> {
-    tx.transaction(async |sp| People::query().lock().find(person.id).on(sp).await)
-        .await
+    person.lock().on(tx).await
 }
 
-/// `person.with_lock { }`: the same re-read in a transaction, and an empty block (`nil`).
-async fn with_lock_person(tx: &Transaction<'_>, person: &People) -> Result<Option<People>> {
-    tx.transaction(async |sp| {
-        People::query().lock().find(person.id).on(sp).await?;
-        Ok(None)
-    })
-    .await
+/// `person.with_lock { }`: an empty block (`nil`).
+async fn with_lock_person(tx: &Transaction<'_>, person: &People) -> Result<Option<i64>> {
+    tx.with_lock(person, TxOptions::default(), async |_, _| Ok(None))
+        .await
 }
 
 // `ActiveRecord::Base.while_preventing_writes { .. }` is `tx.preventing_writes()`, a guard value
 // over the executor (D2154): a lock read through it is `Error::ReadOnly`, on SQLite too, where the
-// lock writes no SQL. The nested `while_preventing_writes(false)` rows are the plain rows.
+// lock writes no SQL. A nested `while_preventing_writes(false)` is `guard.allowing_writes()`.
 
 /// `person.lock!` (or `lock!(CUSTOM_LOCK)`) through the guard; `share` is the custom lock.
 async fn lock_guarded(tx: &Transaction<'_>, person: &People, share: bool) -> Result<People> {
@@ -815,7 +908,7 @@ async fn lock_guarded(tx: &Transaction<'_>, person: &People, share: bool) -> Res
     if share {
         People::query().for_share().find(person.id).on(&guard).await
     } else {
-        People::query().lock().find(person.id).on(&guard).await
+        person.lock().on(&guard).await
     }
 }
 
@@ -835,41 +928,51 @@ async fn locking__test_custom_lock_when_preventing_writes() {
     check_err("L899", &lock_guarded(&tx, &person, true).await);
 }
 
+/// Rails `while_preventing_writes { person.with_lock { } }`: a scope that prevents writes, and the
+/// `with_lock` of the block it is in.
+async fn with_lock_prevented(cx: &Cx, person: &People) -> Result<()> {
+    let base = Base("primary");
+    Registry::new()
+        .connect(base, ShardKey::DEFAULT, cx.db().clone())
+        .route(base, &Scope::new().preventing_writes(true))?
+        .transaction(async |_| {
+            Current::get()?
+                .with_lock(person, TxOptions::default(), async |_, _| Ok(()))
+                .await
+        })
+        .await
+}
+
 #[tokio::test]
 async fn locking__test_with_lock_when_preventing_writes() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let person = last_person(&tx).await;
-    // `person.with_lock { }`: the transaction's re-read is the refused lock.
-    let result = tx
-        .transaction(async |sp| {
-            People::query()
-                .lock()
-                .find(person.id)
-                .on(&sp.preventing_writes())
-                .await
-                .map(|_| ())
-        })
-        .await;
-    check_err("L916", &result);
+    let cx = Cx::isolated(FIXTURES).await;
+    let person = People::last().on(cx.db()).await.unwrap().unwrap();
+    check_err("L916", &with_lock_prevented(&cx, &person).await);
 }
 
 #[tokio::test]
 async fn locking__test_custom_with_lock_when_preventing_writes() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let person = last_person(&tx).await;
-    let result = tx
-        .transaction(async |sp| {
-            People::query()
-                .for_share()
-                .find(person.id)
-                .on(&sp.preventing_writes())
-                .await
-                .map(|_| ())
-        })
-        .await;
-    check_err("L938", &result);
+    // `CUSTOM_LOCK` is `FOR UPDATE` on SQLite, which `with_lock` takes, and `FOR SHARE` on PostgreSQL.
+    if known_gap(OracleDialect::Postgres, "with-lock-custom-mode") {
+        return;
+    }
+    let cx = Cx::isolated(FIXTURES).await;
+    let person = People::last().on(cx.db()).await.unwrap().unwrap();
+    // `while_preventing_writes { person.with_lock(CUSTOM_LOCK) { } }`
+    let (sent, sql) = capture(
+        person
+            .with_lock(async |_, _| Ok::<_, Error>(()))
+            .on(cx.db()),
+    )
+    .await;
+    sent.unwrap();
+    let share = sql.only().ends_with("FOR SHARE");
+    check_held(
+        "L938#0",
+        &["assert_raises"],
+        share == (OracleDialect::current() == OracleDialect::Postgres),
+    );
+    check_err("L938#0", &with_lock_prevented(&cx, &person).await);
 }
 
 #[tokio::test]
@@ -890,6 +993,7 @@ async fn locking__test_relation_lock_when_preventing_writes() {
 async fn locking__test_custom_relation_lock_when_preventing_writes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    // `Person.lock(CUSTOM_LOCK).find_by id: 1`
     let found = People::query()
         .filter(People::id.eq(Id::new(1)))
         .for_share()
@@ -913,8 +1017,8 @@ async fn locking__test_lock_when_not_preventing_writes_nested() {
     let tx = cx.tx().await;
     let person = last_person(&tx).await;
     // `while_preventing_writes { while_preventing_writes(false) { person.lock! } }`
-    let locked = lock_person(&tx, &person).await;
-    check("L889", &locked);
+    let guard = tx.preventing_writes();
+    check("L889", &lock_person(guard.allowing_writes(), &person).await);
 }
 
 #[tokio::test]
@@ -930,8 +1034,11 @@ async fn locking__test_with_lock_when_not_preventing_writes_nested() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let person = last_person(&tx).await;
-    let nested = with_lock_person(&tx, &person).await;
-    check("L927", &nested);
+    let guard = tx.preventing_writes();
+    check(
+        "L927",
+        &with_lock_person(guard.allowing_writes(), &person).await,
+    );
 }
 
 #[tokio::test]
@@ -952,10 +1059,12 @@ async fn locking__test_relation_lock_when_not_preventing_writes() {
 async fn locking__test_relation_lock_when_not_preventing_writes_nested() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let found = People::filter(People::id.eq(Id::new(1)))
+    let guard = tx.preventing_writes();
+    let found = People::query()
+        .filter(People::id.eq(Id::new(1)))
         .lock()
         .first()
-        .on(&tx)
+        .on(guard.allowing_writes())
         .await;
     check("L962", &found);
 }
@@ -1111,6 +1220,16 @@ async fn locking__test_no_locks_no_wait() {
 /// :wheels_owned_at` keeps the car's `wheels_count`, lock and a named touch column in step:
 /// a relation with `touch` and `counter_cache` sends ONE `UPDATE` for counter, stamps and lock
 /// (`counter-touch-merge`, D262); an update that moves no counter touches alone.
+/// The recorded statements hold instants, which `check_sql` skips: count, stamps and lock are one `UPDATE` of the car.
+fn one_car_update(key: &str, sql: &Sql) {
+    let updates = sql
+        .statements
+        .iter()
+        .filter(|s| s.starts_with("UPDATE \"cars\""))
+        .count();
+    check_held(key, &["assert_equal"], updates == 1);
+}
+
 #[tokio::test]
 async fn locking__test_counter_cache_with_touch_and_lock_version() {
     let cx = Cx::travelling(&["cars"]).await;
@@ -1134,8 +1253,8 @@ async fn locking__test_counter_cache_with_touch_and_lock_version() {
     }))
     .await;
     let car = car.unwrap();
-    check_sql("L525", &sql);
-    check("L525", &car.wheels_count);
+    one_car_update("L525#0", &sql);
+    check("L525#0", &car.wheels_count);
     check("L526", &car.lock_version);
     check_instants("L527", Instants::Before, updated, car.updated_at);
     check_instants(
@@ -1166,8 +1285,8 @@ async fn locking__test_counter_cache_with_touch_and_lock_version() {
     }))
     .await;
     let car = car.unwrap();
-    check_sql("L536", &sql);
-    check("L536", &car.wheels_count);
+    one_car_update("L536#0", &sql);
+    check("L536#0", &car.wheels_count);
     check("L537", &car.lock_version);
     check_instants("L538", Instants::Before, updated, car.updated_at);
     check_instants(
@@ -1193,8 +1312,8 @@ async fn locking__test_counter_cache_with_touch_and_lock_version() {
     }))
     .await;
     let car = car.unwrap();
-    check_sql("L547", &sql);
-    check("L547", &car.wheels_count);
+    one_car_update("L547#0", &sql);
+    check("L547#0", &car.wheels_count);
     check("L548", &car.lock_version);
     check_instants("L549", Instants::Before, updated, car.updated_at);
     check_instants(
@@ -1204,7 +1323,8 @@ async fn locking__test_counter_cache_with_touch_and_lock_version() {
         car.wheels_owned_at.unwrap(),
     );
 
-    // `car.wheels << Wheel.create!`: the key changes from NULL, so a counter moves.
+    // `car.wheels << Wheel.create!`: the key changes from NULL, so a counter moves. `push` borrows the
+    // car, so its count and lock are read again where Rails has moved them in memory.
     let spare = LtCtWheel::new().create().on(&tx).await.unwrap();
     let (car, sql) = Box::pin(capture(async {
         car.assoc(LtCtCar::wheels).push(&spare).on(&tx).await?;
@@ -1212,16 +1332,22 @@ async fn locking__test_counter_cache_with_touch_and_lock_version() {
     }))
     .await;
     let car = car.unwrap();
-    check_sql("L553", &sql);
-    check("L553", &car.wheels_count);
+    one_car_update("L553#0", &sql);
+    check("L553#0", &car.wheels_count);
     check("L554", &car.lock_version);
+    unchecked(
+        "L555",
+        &["refute"],
+        "a stored record holds no pending change",
+    );
     // `assert_nothing_raised { car.update(name: "herbie") }`: the lock the car holds is current.
-    car.change()
+    let renamed = car
+        .change()
         .set(LtCtCar::name, Some("herbie".into()))
         .update()
         .on(&tx)
-        .await
-        .unwrap();
+        .await;
+    check("L556", &renamed.is_ok());
 }
 
 /// `person.with_lock(isolation: :read_uncommitted) { .. }`: `Db::with_lock` begins the

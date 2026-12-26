@@ -16,7 +16,7 @@ use super::sql::{Sink, SinkExt, SqlBuf};
 use crate::ast::ddl::CollationDef;
 use crate::ast::{
     BinOp, DatePart, FrameBound, FrameUnit, Func, GroupingKind, Node, Nulls, RoundMode, TruncUnit,
-    WindowAst, DEEPEST,
+    WindowAst, DEEPEST, TALLEST,
 };
 use crate::error::{Dialect, Error, Result};
 use crate::types::{Bind, Element, LogicalType};
@@ -893,7 +893,8 @@ pub fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
         Node::Logic(long) => return logic::long::<D, S>(long, out),
         Node::TooDeep => {
             return Err(Error::Configuration(format!(
-                "conditions are nested more than {DEEPEST} levels deep"
+                "an expression is nested too deep: more than {DEEPEST} levels of conditions, or \
+                 {TALLEST} of arithmetic"
             )))
         }
         Node::BitNot(_)

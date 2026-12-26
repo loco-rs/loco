@@ -62,7 +62,7 @@ async fn suppressor__test_suppresses_update() {
         .on(&quiet)
         .await
         .expect_err("suppressed");
-    check("L24", &user.reload().on(&tx).await.unwrap().token);
+    check("L24", &user.reload().on(&quiet).await.unwrap().token);
     user.clone()
         .change()
         .set(RrUser::token, "zxcvbnm")
@@ -70,7 +70,7 @@ async fn suppressor__test_suppresses_update() {
         .on(&quiet)
         .await
         .expect_err("suppressed");
-    check("L27", &user.reload().on(&tx).await.unwrap().token);
+    check("L27", &user.reload().on(&quiet).await.unwrap().token);
     user.clone()
         .change()
         .set(RrUser::token, "qwerty")
@@ -78,7 +78,7 @@ async fn suppressor__test_suppresses_update() {
         .on(&quiet)
         .await
         .expect_err("suppressed");
-    check("L31", &user.reload().on(&tx).await.unwrap().token);
+    check("L31", &user.reload().on(&quiet).await.unwrap().token);
     user.clone()
         .change()
         .set(RrUser::token, "uiop")
@@ -86,7 +86,7 @@ async fn suppressor__test_suppresses_update() {
         .on(&quiet)
         .await
         .expect_err("suppressed");
-    check("L35", &user.reload().on(&tx).await.unwrap().token);
+    check("L35", &user.reload().on(&quiet).await.unwrap().token);
 }
 
 #[tokio::test]
@@ -126,17 +126,13 @@ async fn suppressor__test_suppresses_create_in_callback() {
 async fn suppressor__test_resumes_saving_after_suppression_complete() {
     let cx = Cx::new(NO_FIXTURES).await;
     let tx = cx.tx().await;
-    {
-        // `Notification.suppress { UserWithNotification.create! }`: the suppressed write is dropped
-        // with the guard.
-        let quiet = tx.suppress::<RrNotification>();
-        RrNotification::new()
-            .set(RrNotification::message, "hidden")
-            .create()
-            .on(&quiet)
-            .await
-            .expect_err("suppressed");
-    }
+    // `Notification.suppress { UserWithNotification.create! }`: the notification of the user's
+    // callback is dropped, and the suppression ends with the guard.
+    RrUserWithNotification::new()
+        .create()
+        .on(&tx.suppress::<RrNotification>())
+        .await
+        .unwrap();
     let before = notifications(&tx).await;
     RrNotification::new()
         .set(RrNotification::message, "New Comment")
@@ -165,22 +161,14 @@ async fn suppressor__test_suppresses_when_nested_multiple_times() {
     let tx = cx.tx().await;
     let before = notifications(&tx).await;
     let outer = tx.suppress::<RrNotification>();
-    let inner = outer.suppress::<RrNotification>();
-    RrNotification::new()
-        .create()
-        .on(&inner)
-        .await
-        .expect_err("suppressed");
-    RrNotification::new()
-        .create()
-        .on(&outer)
-        .await
-        .expect_err("suppressed");
-    RrNotification::new()
-        .set(RrNotification::message, "z")
-        .create()
-        .on(&inner)
-        .await
-        .expect_err("suppressed");
+    // `Notification.suppress { }`: the inner block ends, the outer one still suppresses.
+    drop(outer.suppress::<RrNotification>());
+    for message in [None, Some("x"), None, Some("y")] {
+        let mut draft = RrNotification::new();
+        if let Some(message) = message {
+            draft = draft.set(RrNotification::message, message);
+        }
+        draft.create().on(&outer).await.expect_err("suppressed");
+    }
     check("L67", &(notifications(&tx).await - before));
 }

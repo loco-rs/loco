@@ -15,6 +15,80 @@ use loco_orm_conformance::prelude::*;
 /// `fixtures :developers, :developers_projects, :projects, :ships` (`strict_loading_test.rb:19`).
 const FIXTURES: &[&str] = &["developers", "developers_projects", "projects", "ships"];
 
+/// `Developer` with the associations marked `strict_loading: true`, and `Developer` inside
+/// `with_strict_loading_by_default(Developer)`. A strict record reads a loaded association as any other does;
+/// the checks take the value only from a strict record.
+mod eager {
+    use loco_orm_conformance::prelude::*;
+
+    #[model(table_name = "mentors")]
+    pub struct Mentor {
+        pub id: Id<Mentor>,
+        pub name: Option<String>,
+    }
+    loco_orm_conformance::ser_model!(Mentor);
+
+    #[model(table_name = "ships")]
+    pub struct Ship {
+        pub id: Id<Ship>,
+        pub name: Option<String>,
+        pub developer_id: Option<i64>,
+        #[column(default)]
+        pub treasures_count: Option<i32>,
+        pub pirate_id: Option<i32>,
+        pub update_only_pirate_id: Option<i32>,
+        #[timestamp(none)]
+        pub created_at: Option<NaiveDateTime>,
+        pub created_on: Option<NaiveDateTime>,
+        #[timestamp(none)]
+        pub updated_at: Option<NaiveDateTime>,
+        pub updated_on: Option<NaiveDateTime>,
+    }
+    loco_orm_conformance::ser_model!(Ship);
+
+    #[model(table_name = "audit_logs")]
+    pub struct AuditLog {
+        pub id: Id<AuditLog>,
+        pub message: String,
+        pub developer_id: i64,
+        pub unvalidated_developer_id: Option<i32>,
+    }
+    loco_orm_conformance::ser_model!(AuditLog);
+
+    #[model(table_name = "projects")]
+    pub struct Project {
+        pub id: Id<Project>,
+        pub name: Option<String>,
+        #[column(name = "type")]
+        pub type_: Option<String>,
+        pub firm_id: Option<i64>,
+        pub mentor_id: Option<i32>,
+    }
+    loco_orm_conformance::ser_model!(Project);
+
+    #[model(table_name = "developers")]
+    #[belongs_to(strict_loading_mentor: Mentor, foreign_key = mentor_id, strict_loading)]
+    #[has_one(strict_loading_ship: Ship, foreign_key = developer_id, strict_loading)]
+    #[has_and_belongs_to_many(projects: Project, join_table = "developers_projects", foreign_key = "developer_id", association_foreign_key = "project_id")]
+    #[has_and_belongs_to_many(strict_loading_projects: Project, join_table = "developers_projects", foreign_key = "developer_id", association_foreign_key = "project_id", strict_loading)]
+    pub struct Developer {
+        pub id: Id<Developer>,
+        pub name: Option<String>,
+        pub mentor_id: Option<Id<Mentor>>,
+    }
+
+    #[model(table_name = "developers", strict_loading_by_default)]
+    #[belongs_to(mentor: Mentor)]
+    #[has_one(ship: Ship, foreign_key = developer_id)]
+    #[has_many(audit_logs: AuditLog, foreign_key = developer_id)]
+    #[has_and_belongs_to_many(projects: Project, join_table = "developers_projects", foreign_key = "developer_id", association_foreign_key = "project_id")]
+    pub struct ByDefault {
+        pub id: Id<ByDefault>,
+        pub name: Option<String>,
+        pub mentor_id: Option<Id<Mentor>>,
+    }
+}
+
 async fn first_developer(tx: &Transaction<'_>) -> StrictDeveloper {
     StrictDeveloper::query()
         .order(StrictDeveloper::id)
@@ -35,7 +109,7 @@ async fn mentored(tx: &Transaction<'_>) {
     let dev = first_developer(tx).await;
     dev.change()
         .set(StrictDeveloper::mentor_id, Some(mentor.id))
-        .update()
+        .update_columns()
         .on(tx)
         .await
         .unwrap();
@@ -47,15 +121,15 @@ async fn strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_b
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     mentored(&tx).await;
-    let developer = StrictDeveloper::query()
-        .includes(StrictDeveloper::mentor)
-        .order(StrictDeveloper::id)
+    let developer = eager::Developer::query()
+        .includes(eager::Developer::strict_loading_mentor)
+        .order(eager::Developer::id)
         .first()
         .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    check("L505", &developer.mentor().cloned());
+    check("L505", &developer.strict_loading_mentor().cloned());
 }
 
 #[tokio::test]
@@ -64,15 +138,20 @@ async fn strict_loading__test_does_not_raise_on_eager_loading_a_belongs_to_relat
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     mentored(&tx).await;
-    let developer = StrictDeveloper::query()
-        .includes(StrictDeveloper::mentor)
-        .order(StrictDeveloper::id)
+    let developer = eager::ByDefault::query()
+        .includes(eager::ByDefault::mentor)
+        .order(eager::ByDefault::id)
         .first()
         .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    check("L515", &developer.mentor().cloned());
+    check(
+        "L515",
+        &developer
+            .is_strict_loading()
+            .then(|| developer.mentor().map(|m| eager::Mentor::clone(m))),
+    );
 }
 
 async fn shipped(tx: &Transaction<'_>) {
@@ -86,7 +165,7 @@ async fn shipped(tx: &Transaction<'_>) {
         .unwrap();
     ship.change()
         .set(Ship::developer_id, Some(dev.id))
-        .update()
+        .update_columns()
         .on(tx)
         .await
         .unwrap();
@@ -97,15 +176,15 @@ async fn strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_h
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     shipped(&tx).await;
-    let developer = StrictDeveloper::query()
-        .includes(StrictDeveloper::ship)
-        .order(StrictDeveloper::id)
+    let developer = eager::Developer::query()
+        .includes(eager::Developer::strict_loading_ship)
+        .order(eager::Developer::id)
         .first()
         .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    check("L547", &developer.ship().cloned());
+    check("L547", &developer.strict_loading_ship().cloned());
 }
 
 #[tokio::test]
@@ -114,15 +193,20 @@ async fn strict_loading__test_does_not_raise_on_eager_loading_a_has_one_relation
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     shipped(&tx).await;
-    let developer = StrictDeveloper::query()
-        .includes(StrictDeveloper::ship)
-        .order(StrictDeveloper::id)
+    let developer = eager::ByDefault::query()
+        .includes(eager::ByDefault::ship)
+        .order(eager::ByDefault::id)
         .first()
         .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    check("L555", &developer.ship().cloned());
+    check(
+        "L555",
+        &developer
+            .is_strict_loading()
+            .then(|| developer.ship().map(|s| eager::Ship::clone(s))),
+    );
 }
 
 async fn logged(tx: &Transaction<'_>) {
@@ -160,15 +244,23 @@ async fn strict_loading__test_does_not_raise_on_eager_loading_a_has_many_relatio
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     logged(&tx).await;
-    let developer = StrictDeveloper::query()
-        .includes(StrictDeveloper::audit_logs.order(AuditLog::id))
-        .order(StrictDeveloper::id)
+    let developer = eager::ByDefault::query()
+        .includes(eager::ByDefault::audit_logs.order(eager::AuditLog::id))
+        .order(eager::ByDefault::id)
         .first()
         .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    check("L615", &developer.audit_logs().first().cloned());
+    check(
+        "L615",
+        &developer.is_strict_loading().then(|| {
+            developer
+                .audit_logs()
+                .first()
+                .map(|l| eager::AuditLog::clone(l))
+        }),
+    );
 }
 
 use loco_orm_conformance::ar::assoc::l1::Project;
@@ -190,25 +282,24 @@ async fn joined(tx: &Transaction<'_>) {
         .unwrap();
 }
 
-async fn with_projects(tx: &Transaction<'_>) -> Option<Project> {
-    let developer = StrictDeveloper::query()
-        .includes(StrictDeveloper::projects)
-        .order(StrictDeveloper::id)
-        .first()
-        .on(tx)
-        .await
-        .unwrap()
-        .unwrap();
-    developer.projects().first().cloned()
-}
-
 #[tokio::test]
 async fn strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_habtm_relation() {
     // Rails hands back an eager-loaded habtm in join-table row order (project 2 first).
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     joined(&tx).await;
-    check("L647", &with_projects(&tx).await);
+    let developer = eager::Developer::query()
+        .includes(eager::Developer::strict_loading_projects)
+        .order(eager::Developer::id)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L647",
+        &developer.strict_loading_projects().first().cloned(),
+    );
 }
 
 #[tokio::test]
@@ -218,7 +309,23 @@ async fn strict_loading__test_does_not_raise_on_eager_loading_a_habtm_relation_i
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     joined(&tx).await;
-    check("L655", &with_projects(&tx).await);
+    let developer = eager::ByDefault::query()
+        .includes(eager::ByDefault::projects)
+        .order(eager::ByDefault::id)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check(
+        "L655",
+        &developer.is_strict_loading().then(|| {
+            developer
+                .projects()
+                .first()
+                .map(|p| eager::Project::clone(p))
+        }),
+    );
 }
 
 #[tokio::test]
@@ -227,9 +334,10 @@ async fn strict_loading__test_does_not_raise_when_checking_if_new_record_include
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     joined(&tx).await;
-    let developer = StrictDeveloper::query()
-        .includes(StrictDeveloper::projects)
-        .order(StrictDeveloper::id)
+    let developer = eager::Developer::query()
+        .includes(eager::Developer::projects)
+        .strict_loading()
+        .order(eager::Developer::id)
         .first()
         .on(&tx)
         .await
@@ -238,7 +346,9 @@ async fn strict_loading__test_does_not_raise_when_checking_if_new_record_include
     // `Project.new` has no key: no loaded row is it.
     check(
         "L664",
-        &developer.projects().iter().any(|p| *p.id.get() == 0),
+        &developer
+            .is_strict_loading()
+            .then(|| developer.projects().iter().any(|p| *p.id.get() == 0)),
     );
 }
 
@@ -250,29 +360,39 @@ async fn strict_loading__test_strict_loading_has_one_reload() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let dev = first_developer(&tx).await;
-    let ship = Ship::new()
-        .set(Ship::name, "The Great Ship")
-        .set(Ship::developer_id, Some(dev.id))
+    let ship = eager::Ship::new()
+        .set(eager::Ship::name, "The Great Ship")
+        .set(eager::Ship::developer_id, Some(*dev.id.get()))
         .create()
         .on(&tx)
         .await
         .unwrap();
-    let developer = StrictDeveloper::query()
-        .includes(StrictDeveloper::ship)
-        .order(StrictDeveloper::id)
+    let developer = eager::ByDefault::query()
+        .includes(eager::ByDefault::ship)
+        .order(eager::ByDefault::id)
         .first()
         .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    check("L269", &developer.ship().cloned());
-    let developer = StrictDeveloper::query()
-        .includes(StrictDeveloper::ship)
+    check("L268", &developer.is_strict_loading());
+    check("L269", &developer.ship().map(|s| eager::Ship::clone(s)));
+    let developer = eager::ByDefault::query()
+        .includes(eager::ByDefault::ship)
         .find(developer.id)
         .on(&tx)
         .await
         .unwrap();
-    check("L273", &(developer.ship().cloned() == Some(ship)));
+    let reloaded = developer.ship().map(|s| eager::Ship::clone(s));
+    check("L273/0:assert_equal", &reloaded);
+    check("L273", &(reloaded == Some(ship)));
+}
+
+/// The rows of loaded audit logs, each as strict as its developer.
+fn logs(
+    loaded: &[eager::LoadedAuditLog<(loco_orm::load::StrictMark, ())>],
+) -> Vec<eager::AuditLog> {
+    loaded.iter().map(|l| eager::AuditLog::clone(l)).collect()
 }
 
 /// `Developer.preload(:audit_logs).all`, read, `reload`, read again (`:276`).
@@ -281,9 +401,9 @@ async fn strict_loading__test_strict_loading_with_has_many() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let load = || async {
-        StrictDeveloper::query()
-            .includes(StrictDeveloper::audit_logs)
-            .order(StrictDeveloper::id)
+        eager::ByDefault::query()
+            .includes(eager::ByDefault::audit_logs)
+            .order(eager::ByDefault::id)
             .all()
             .on(&tx)
             .await
@@ -294,15 +414,19 @@ async fn strict_loading__test_strict_loading_with_has_many() {
         "L283",
         &devs
             .iter()
-            .map(|d| Relation("AuditLog", d.audit_logs().to_vec()))
-            .collect::<Vec<_>>(),
+            .all(eager::LoadedByDefault::is_strict_loading)
+            .then(|| {
+                devs.iter()
+                    .map(|d| Relation("AuditLog", logs(d.audit_logs())))
+                    .collect::<Vec<_>>()
+            }),
     );
     let devs = load().await;
     check(
         "L289",
         &devs
             .iter()
-            .map(|d| Relation("AuditLog", d.audit_logs().to_vec()))
+            .map(|d| Relation("AuditLog", logs(d.audit_logs())))
             .collect::<Vec<_>>(),
     );
 }
@@ -312,22 +436,25 @@ async fn strict_loading__test_strict_loading_with_has_many() {
 async fn strict_loading__test_strict_loading_with_has_many_singular_association_and_reload() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let dev = StrictDeveloper::query()
-        .includes(StrictDeveloper::audit_logs)
-        .order(StrictDeveloper::id)
+    let dev = eager::ByDefault::query()
+        .includes(eager::ByDefault::audit_logs)
+        .order(eager::ByDefault::id)
         .first()
         .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    check("L299", &dev.audit_logs().to_vec());
-    let dev = StrictDeveloper::query()
-        .includes(StrictDeveloper::audit_logs)
+    check(
+        "L299",
+        &dev.is_strict_loading().then(|| logs(dev.audit_logs())),
+    );
+    let dev = eager::ByDefault::query()
+        .includes(eager::ByDefault::audit_logs)
         .find(dev.id)
         .on(&tx)
         .await
         .unwrap();
-    check("L305", &dev.audit_logs().to_vec());
+    check("L305", &logs(dev.audit_logs()));
 }
 
 /// `Developer.preload(:audit_logs).first`, then `audit_logs.pluck(:id)` (`:354`): a loaded
@@ -336,9 +463,9 @@ async fn strict_loading__test_strict_loading_with_has_many_singular_association_
 async fn strict_loading__test_preload_audit_logs_are_strict_loading_with_pluck() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let dev = StrictDeveloper::query()
-        .includes(StrictDeveloper::audit_logs)
-        .order(StrictDeveloper::id)
+    let dev = eager::ByDefault::query()
+        .includes(eager::ByDefault::audit_logs)
+        .order(eager::ByDefault::id)
         .first()
         .on(&tx)
         .await
@@ -346,7 +473,8 @@ async fn strict_loading__test_preload_audit_logs_are_strict_loading_with_pluck()
         .unwrap();
     check(
         "L358",
-        &dev.audit_logs().iter().map(|l| l.id).collect::<Vec<_>>(),
+        &dev.is_strict_loading()
+            .then(|| dev.audit_logs().iter().map(|l| l.id).collect::<Vec<_>>()),
     );
 }
 

@@ -1,9 +1,53 @@
 //! `relations_test.rb` rows taken over in the sprint (unit XN, D1970).
-use loco_orm::sql::{avg, count_of};
+use loco_orm::sql::{avg, count_of, raw_expr};
+use loco_orm_conformance::ar::assoc::r3::{RComment, RPost};
 use loco_orm_conformance::ar::ms::{MsComment, MsGroupedComment};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["posts", "comments", "authors", "author_addresses"];
+
+/// The derived tables `subquery` and `a` of `Comment.from(relation)` and `from(relation, :a)`, with
+/// the columns of a comment.
+macro_rules! derived_comments {
+    ($($name:ident = $table:literal),+) => {$(
+        #[model(table_name = $table)]
+        pub struct $name {
+            pub id: Id<RComment>,
+            pub post_id: Option<Id<RPost>>,
+            pub body: String,
+            #[column(name = "type")]
+            pub type_: Option<String>,
+            pub label: Option<i32>,
+            pub tags_count: Option<i32>,
+            pub children_count: Option<i32>,
+            pub parent_id: Option<Id<RComment>>,
+            pub author_type: Option<String>,
+            pub author_id: Option<i64>,
+            pub resource_id: Option<String>,
+            pub resource_type: Option<String>,
+            pub origin_id: Option<i32>,
+            pub origin_type: Option<String>,
+            pub developer_id: Option<i32>,
+            #[timestamp(none)]
+            pub updated_at: Option<NaiveDateTime>,
+            pub deleted_at: Option<NaiveDateTime>,
+            pub comments: Option<i32>,
+            pub company: Option<i32>,
+        }
+        impl Ser for $name {
+            /// `enum :label, [:default, :child]`: Rails records the name, the column holds the index.
+            fn ser(&self) -> serde_json::Value {
+                let mut v = loco_orm_conformance::ser::record(self);
+                if let Some(label) = self.label {
+                    let name = if label == 0 { "default" } else { "child" };
+                    v["attributes"]["label"] = serde_json::json!(name);
+                }
+                v
+            }
+        }
+    )+};
+}
+derived_comments!(Subquery = "subquery", NamedA = "a");
 
 /// `Comment.group(:type).select("COUNT(post_id) AS post_count, type")`.
 macro_rules! counts {
@@ -52,7 +96,6 @@ async fn relations__test_group_with_subquery_string_in_from_does_not_use_origina
 
 #[tokio::test]
 async fn relations__test_reorder_deduplication() {
-    use loco_orm::sql::raw_expr;
     use loco_orm_conformance::models::Topic;
     let cx = Cx::new(FIXTURES).await;
     // `Topic.reorder("id desc", "id desc")`: the same text twice is one order value.
@@ -81,8 +124,6 @@ async fn relations__test_finding_with_subquery_without_select_does_not_change_th
 
 #[tokio::test]
 async fn relations__test_includes_with_select() {
-    use loco_orm::sql::raw_expr;
-    use loco_orm_conformance::ar::assoc::r3::{RComment, RPost};
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Post.select("legacy_comments_count AS ranking").order("ranking").includes(:comments).where(comments: { id: 1 })`
@@ -100,23 +141,23 @@ async fn relations__test_finding_with_subquery_with_eager_loading_in_from() {
     use loco_orm_conformance::ar::assoc::r3::{RComment, RPost};
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `relation = Comment.includes(:post).where("posts.type": "Post").order(:id)`; the same rows read back through `from(relation)`.
+    // `relation = Comment.includes(:post).where("posts.type": "Post").order(:id)`, and the same rows
+    // read back through `from(relation)`.
     let relation = || {
         RComment::query()
             .eager_load(RComment::post)
             .filter(RPost::type_.eq("Post"))
             .order(RComment::id)
     };
-    let expected = relation().all().on(&tx).await.unwrap();
-    for key in ["L257", "L258", "L259"] {
-        let rows = RComment::query()
-            .from_query(relation())
-            .order(RComment::id)
-            .all()
-            .on(&tx)
-            .await
-            .unwrap();
-        check(key, &rows);
-        let _ = &expected;
-    }
+    let whole = RComment::query().from_query(relation());
+    check("L257", &whole.all().on(&tx).await.unwrap());
+    // `select("subquery.*")` and `select("a.*").from(relation, :a)`: the derived table under a name.
+    let inner = relation()
+        .select(raw_expr::<String>("comments.*"))
+        .to_sql_inline(tx.dialect())
+        .unwrap();
+    let subquery = Subquery::query().from_text(format!("({inner}) subquery"));
+    check("L258", &subquery.all().on(&tx).await.unwrap());
+    let named = NamedA::query().from_text(format!("({inner}) a"));
+    check("L259", &named.all().on(&tx).await.unwrap());
 }

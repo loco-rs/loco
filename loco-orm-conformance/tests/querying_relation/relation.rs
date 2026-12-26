@@ -5,10 +5,12 @@
 //! clauses (`tests/querying/where_clause_xp.rs`), and the rows about a wrong argument (`nil`,
 //! `false`, `true`, an unknown key) are compile-fail (`tests/ui/relation__test_merg*.rs`).
 
+use loco_orm::sql::raw_expr;
 use loco_orm_conformance::ar::assoc::r1::{Author, Comment, Post, Rating};
 use loco_orm_conformance::ar::cd::{CdAuthor, CdCategorization, CdPost, CdSpecialComment};
 use loco_orm_conformance::ar::ms::{MsJoined, MsPost};
 use loco_orm_conformance::grouped;
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts, :comments, :authors, :author_addresses, :ratings, :categorizations`
@@ -53,13 +55,14 @@ async fn relation__test_relation_merging_with_merged_joins_as_symbols() {
     let david = CdAuthor::find(Id::new(1)).on(&tx).await.unwrap();
     let special_comments_with_ratings = CdSpecialComment::query().joins(CdSpecialComment::ratings);
     let posts_with_special_comments_with_ratings = CdPost::query()
+        .group(CdPost::id)
+        .records()
         .joins(CdPost::special_comments)
         .merge_joined(special_comments_with_ratings);
-    // `.group("posts.id")` is applied to the merged relation (a `Grouped` is not merged).
+    // The grouping comes with the merge; a grouped `count` is the key and the count selected.
     let counted = david
         .related(CdAuthor::posts)
         .merge(posts_with_special_comments_with_ratings)
-        .group(CdPost::id)
         .select((CdPost::id, count()))
         .all()
         .on(&tx)
@@ -130,18 +133,21 @@ async fn relation__test_relation_merging_with_merged_symbol_joins_has_correct_si
         .await
         .unwrap();
     let comments = Comment::filter(Comment::post_id.in_list(with_author))
-        .count()
+        .ids()
         .on(&tx)
         .await
-        .unwrap();
-    check("L258", &merged().count().on(&tx).await.unwrap());
-    let _ = comments;
-    check("L259", &merged().all().on(&tx).await.unwrap().len());
+        .unwrap()
+        .len();
+    // Both sides of each assertion are the recorded number.
+    check("L258#0", &comments);
+    check("L258#0", &merged().count().on(&tx).await.unwrap());
+    check("L259#0", &comments);
+    check("L259#0", &merged().all().on(&tx).await.unwrap().len());
 }
 
-/// `Post.joins(:author, :categorizations).merge(Categorization.joins(:author))`: `authors` is
-/// joined twice; the second read is aliased `authors_categorizations`. (`.merge(Author.select(:id))`
-/// has no typed spelling: a select is not merged.)
+/// `Post.joins(:author, :categorizations).merge(Author.select(:id)).merge(Categorization
+/// .joins(:author)).to_a`: `authors` is joined twice; the second read is aliased
+/// `authors_categorizations`. A merge takes no select, so the merged one ends the chain.
 #[tokio::test]
 async fn relation__test_relation_merging_with_merged_symbol_joins_is_aliased() {
     let cx = Cx::new(FIXTURES).await;
@@ -150,7 +156,9 @@ async fn relation__test_relation_merging_with_merged_symbol_joins_is_aliased() {
         CdPost::query()
             .joins(CdPost::author)
             .joins(CdPost::categorizations)
+            .merge_joined(CdAuthor::query())
             .merge_joined(CdCategorization::query().joins(CdCategorization::author))
+            .select(CdAuthor::id)
             .all()
             .on(&tx),
     )
@@ -178,7 +186,10 @@ async fn relation__test_relation_with_merged_joins_aliased_works() {
         CdPost::query()
             .joins(CdPost::author)
             .joins(CdPost::categorizations)
+            .merge_joined(CdAuthor::query())
             .merge_joined(CdCategorization::query().joins(CdCategorization::author))
+            // The select of `.merge(Author.select(:id))`: a merge takes none.
+            .select(CdAuthor::id)
     };
     // `Author.joins(:posts).pluck(:id)`, `Categorization.joins(:author).pluck(:id)` and the posts
     // that join a categorization among them.
@@ -282,7 +293,7 @@ async fn relation__test_no_queries_when_using_pick_with_non_aggregate_expression
     let none: [Id<Post>; 0] = [];
     let (picked, sql) = capture(
         Post::filter(Post::id.in_list(none))
-            .select(Post::id)
+            .select(raw_expr::<i64>("id"))
             .first()
             .on(&tx),
     )
@@ -300,7 +311,7 @@ async fn relation__test_no_queries_when_using_pick_with_any_non_aggregate_expres
     let none: [Id<Post>; 0] = [];
     let (picked, sql) = capture(
         Post::filter(Post::id.in_list(none))
-            .select((Post::id, length(Post::title)))
+            .select((raw_expr::<i64>("id"), raw_expr::<i64>("LENGTH(title)")))
             .first()
             .on(&tx),
     )
@@ -318,7 +329,7 @@ async fn relation__test_runs_queries_when_using_pick_with_aggregate_expression_d
     let none: [Id<Post>; 0] = [];
     let (picked, sql) = capture(
         Post::filter(Post::id.in_list(none))
-            .select(count())
+            .select(raw_expr::<i64>("COUNT(*)"))
             .first()
             .on(&tx),
     )

@@ -171,6 +171,7 @@ impl Ambient {
             exec: self.scope,
             begun: super::begun::Begun::default(),
             caller: None,
+            caches: super::cache::ScopeCaches::default(),
             over: None,
         };
         Box::pin(

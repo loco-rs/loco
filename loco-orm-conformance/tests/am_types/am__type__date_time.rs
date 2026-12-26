@@ -5,6 +5,7 @@ use loco_orm::exec::DefaultTimezone;
 use loco_orm::multiparameter::{self, Part, Parts};
 use loco_orm::types::{AttributeType, DateTimeAttr};
 use loco_orm::zone::{with_zone_sync, TimeZone};
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 
 fn cast(text: &str) -> Option<NaiveDateTime> {
@@ -47,8 +48,7 @@ async fn am__type__date_time__test_hash_to_time() {
     check("L31", &value);
 }
 
-/// The parts are keyed by number, so the wrong key is one, and L37 (the message shows the hash) says
-/// `{4=>1}` where Rails' says `{:a=>1}`.
+/// The parts are keyed by number, so the wrong key is one.
 #[tokio::test]
 async fn am__type__date_time__test_hash_with_wrong_keys() {
     let _cx = Cx::active_model().await;
@@ -60,6 +60,8 @@ async fn am__type__date_time__test_hash_with_wrong_keys() {
         &["assert_raises"],
         refused.to_string().contains(message),
     );
+    let why = "the message shows the key, `{4=>1}` here and `{:a=>1}` in Rails";
+    unchecked("L37", &["assert_equal"], why);
 }
 
 #[tokio::test]

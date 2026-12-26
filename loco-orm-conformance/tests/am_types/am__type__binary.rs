@@ -1,8 +1,8 @@
-//! `type/binary_test.rb`. A binary attribute holds bytes, a type of their own: L12 (an integer stays
-//! an integer) and L15 (the encoding) have no counterpart.
+//! `type/binary_test.rb`.
 
 use loco_orm::cast::BinaryAttr;
 use loco_orm::types::{AttributeInput, AttributeType};
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 
 fn cast(input: impl Into<AttributeInput>) -> Option<Vec<u8>> {
@@ -13,7 +13,13 @@ fn cast(input: impl Into<AttributeInput>) -> Option<Vec<u8>> {
 async fn am__type__binary__test_type_cast_binary() {
     let _cx = Cx::active_model().await;
     check("L11", &cast(None::<&str>));
+    unchecked(
+        "L12",
+        &["assert_equal"],
+        "a binary attribute holds bytes, never an integer",
+    );
     check("L14", &cast("1"));
+    unchecked("L15", &["assert_equal"], "bytes have no encoding");
     check("L17", &cast("ƒée"));
     check("L18", &cast("ƒée"));
 }

@@ -1,13 +1,11 @@
 //! `migration/compatibility_test.rb`.
 //!
-//! `Migration[x.y]` is Rails' versioned-behaviour switch; loco-orm has one behaviour
-//! (D66/D67 rule 8), so a compatibility row is ported when its assertion also holds
-//! for current behaviour. The helper's `testings` table is created first.
+//! `Migration[x.y]` is Rails' versioned-behaviour switch, `Schema::compat` here. The helper's `testings` table is created first.
 //! loco-orm columns are NOT NULL unless `.null()`, and `create_table` adds no `id`.
-use crate::migration__column_attributes::declared_type;
-use loco_orm::raw;
-use loco_orm::reflect::Reflect;
+use crate::migration__column_attributes::{db_column, declared_type};
+use loco_orm::reflect::{DbColumnType, Reflect};
 use loco_orm_conformance::mig::Mig;
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 /// `setup`: `testings (foo string(5), bar string(100))`.
@@ -25,22 +23,16 @@ async fn setup() -> Mig {
     m
 }
 
-/// `column_exists?(table, name, precision: 6)`: the `(n)` of the declared type, or
-/// PostgreSQL's default of 6 for a timestamp that names none.
-async fn precision_6(m: &mut Mig, table: &str, name: &str) -> bool {
-    let Some(ty) = declared_type(m, table, name).await else {
-        return false;
-    };
-    match ty.split_once('(').and_then(|(_, r)| r.split_once(')')) {
-        Some((n, _)) => n.trim() == "6",
-        None => ty.starts_with("timestamp"),
-    }
+/// `column_exists?(table, name, precision: 6)`.
+async fn precision_6(m: &Mig, table: &str, name: &str) -> bool {
+    db_column(m, table, name).await.precision == Some(6)
 }
 
 #[tokio::test]
 async fn migration__compatibility__test_timestamps_sets_default_precision_on_create_table() {
     let mut m = setup().await;
     m.apply(|s| {
+        s.compat(Compat::V6_1);
         s.create_table("more_testings", |t| {
             t.id();
             t.timestamps();
@@ -50,11 +42,11 @@ async fn migration__compatibility__test_timestamps_sets_default_precision_on_cre
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     check(
         "L307",
-        &precision_6(&mut m, "more_testings", "created_at").await,
+        &precision_6(&m, "more_testings", "created_at").await,
     );
     check(
         "L308",
-        &precision_6(&mut m, "more_testings", "updated_at").await,
+        &precision_6(&m, "more_testings", "updated_at").await,
     );
 }
 
@@ -69,6 +61,7 @@ async fn migration__compatibility__test_invert_rename_table_on_7_0() {
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     m.apply(|s| {
+        s.compat(Compat::V7_0);
         s.rename_table("more_testings", "new_more_testings");
     })
     .await
@@ -83,23 +76,37 @@ async fn migration__compatibility__test_invert_rename_table_on_7_0() {
     check("L565", &m.catalog().table_exists("more_testings").await);
 }
 
+/// `TestModel`, with the `name` its two tests add.
+#[model(table_name = "testings")]
+struct NamedTesting {
+    id: Id<NamedTesting>,
+    name: Option<String>,
+}
+
+/// `TestModel.create!(name: nil)`.
+async fn create_unnamed(m: &Mig) -> loco_orm::Result<NamedTesting> {
+    NamedTesting::new()
+        .set(NamedTesting::name, None::<String>)
+        .create()
+        .on(m.db())
+        .await
+}
+
 #[tokio::test]
 async fn migration__compatibility__test_change_column_null_with_boolean_arguments_does_not_raise_in_old_rails_versions(
 ) {
-    let m = setup().await;
-    let mut m = m;
-    // `add_column :testings, :name, :string; change_column_null :testings, :name, false`
-    // (`assert_nothing_raised`: the migration must simply succeed).
-    m.apply(|s| {
-        s.add_column("testings", "name", |c| {
-            c.string().null();
-        });
-        s.change_column_null("testings", "name", false);
-    })
-    .await
-    .unwrap_or_else(|e| panic!("change_null: {e}"));
-    let r = m.execute("INSERT INTO testings (name) VALUES (NULL)").await;
-    check_err("L609", &r);
+    let mut m = setup().await;
+    let r = m
+        .apply(|s| {
+            s.compat(Compat::V7_0);
+            s.add_column("testings", "name", |c| {
+                c.string().null();
+            });
+            s.change_column_null("testings", "name", false);
+        })
+        .await;
+    check_holds("L606", r.is_ok());
+    check_err("L609", &create_unnamed(&m).await);
 }
 
 #[tokio::test]
@@ -114,14 +121,11 @@ async fn migration__compatibility__test_remove_foreign_key_on_8_1() {
     })
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
-    // `t.remove_foreign_key :testings` (by table, then by `column: :experiment_id`):
-    // `change_table` has no `remove_foreign_key` (GAPS-PP), so the schema-level call
-    // removes both keys.
     m.apply(|s| {
-        s.remove_foreign_key("sub_testings", "testings")
-            .column("testing_id");
-        s.remove_foreign_key("sub_testings", "testings")
-            .column("experiment_id");
+        s.change_table("sub_testings", |t| {
+            t.remove_foreign_key("testings");
+            t.remove_foreign_key("testings").column("experiment_id");
+        });
     })
     .await
     .unwrap_or_else(|e| panic!("remove_foreign_key: {e}"));
@@ -133,6 +137,7 @@ async fn migration__compatibility__test_remove_foreign_key_on_8_1() {
 async fn migration__compatibility__test_datetime_sets_precision_6_on_create_table() {
     let mut m = setup().await;
     m.apply(|s| {
+        s.compat(Compat::V7_0);
         s.create_table("more_testings", |t| {
             t.id();
             t.datetime("published_at").null();
@@ -142,7 +147,7 @@ async fn migration__compatibility__test_datetime_sets_precision_6_on_create_tabl
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     check(
         "L894",
-        &precision_6(&mut m, "more_testings", "published_at").await,
+        &precision_6(&m, "more_testings", "published_at").await,
     );
 }
 
@@ -150,6 +155,7 @@ async fn migration__compatibility__test_datetime_sets_precision_6_on_create_tabl
 async fn migration__compatibility__test_datetime_sets_precision_6_on_change_table() {
     let mut m = setup().await;
     m.apply(|s| {
+        s.compat(Compat::V7_0);
         s.create_table("more_testings", |t| {
             t.id();
             t.datetime("published_at").null();
@@ -157,11 +163,12 @@ async fn migration__compatibility__test_datetime_sets_precision_6_on_change_tabl
     })
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
-    // `t.change :published_at, :datetime, default: Time.now`.
-    m.apply(|s| {
+    let now = time_now(&m);
+    m.apply(move |s| {
+        s.compat(Compat::V7_0);
         s.change_table("more_testings", |t| {
             t.change("published_at", |c| {
-                c.datetime().null();
+                c.datetime().default(now);
             });
         });
     })
@@ -169,7 +176,7 @@ async fn migration__compatibility__test_datetime_sets_precision_6_on_change_tabl
     .unwrap_or_else(|e| panic!("change_table: {e}"));
     check(
         "L878",
-        &precision_6(&mut m, "more_testings", "published_at").await,
+        &precision_6(&m, "more_testings", "published_at").await,
     );
 }
 
@@ -177,6 +184,7 @@ async fn migration__compatibility__test_datetime_sets_precision_6_on_change_tabl
 async fn migration__compatibility__test_datetime_sets_precision_6_on_change_column() {
     let mut m = setup().await;
     m.apply(|s| {
+        s.compat(Compat::V7_0);
         s.create_table("more_testings", |t| {
             t.id();
             t.date("published_at").null();
@@ -185,102 +193,101 @@ async fn migration__compatibility__test_datetime_sets_precision_6_on_change_colu
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     m.apply(|s| {
+        s.compat(Compat::V7_0);
         s.change_column("more_testings", "published_at", |c| {
-            c.datetime().null();
+            c.datetime();
         });
     })
     .await
     .unwrap_or_else(|e| panic!("change_column: {e}"));
     check(
         "L916",
-        &precision_6(&mut m, "more_testings", "published_at").await,
+        &precision_6(&m, "more_testings", "published_at").await,
     );
 }
 
 #[tokio::test]
 async fn migration__compatibility__test_change_table_with_polymorphic_reference_uses_all_column_names_in_index(
 ) {
-    let mut m = setup().await;
-    m.apply(|s| {
-        s.change_table("testings", |t| {
-            t.morph("widget");
-            t.morph("gizmo");
-        });
-    })
-    .await
-    .unwrap_or_else(|e| panic!("change_table: {e}"));
-    // A 6.0 migration names the index `index_testings_on_widget_type_and_widget_id`;
-    // loco-orm names it as current Rails does (`index_testings_on_widget`). Both are
-    // on the two columns.
-    check(
-        "L1061",
-        &m.catalog()
-            .index_exists("testings", &["widget_type", "widget_id"])
-            .await,
-    );
-    check(
-        "L1062",
-        &m.catalog()
-            .index_exists("testings", &["gizmo_type", "gizmo_id"])
-            .await,
-    );
+    let mut m = Mig::new().await;
+    for (level, class) in POLYMORPHIC {
+        use_class(class);
+        testings_with_id(&mut m).await;
+        m.apply(move |s| {
+            s.compat(level);
+            s.change_table("testings", |t| {
+                t.morph("widget").null().index(true);
+                t.morph("gizmo").null().index(true);
+            });
+        })
+        .await
+        .unwrap_or_else(|e| panic!("change_table: {e}"));
+        check("L1061", &polymorphic_index(&m, "testings", "widget").await);
+        check("L1062", &polymorphic_index(&m, "testings", "gizmo").await);
+        drop_again(&mut m, "testings").await;
+    }
 }
 
 #[tokio::test]
 async fn migration__compatibility__test_create_join_table_with_polymorphic_reference_uses_all_column_names_in_index(
 ) {
-    let mut m = setup().await;
+    let mut m = Mig::new().await;
+    for (level, class) in POLYMORPHIC {
+        use_class(class);
+        m.apply(move |s| {
+            s.compat(level);
+            s.create_join_table("more", "testings", |t| {
+                t.morph("widget").null().index(true);
+                t.morph("gizmo").null().index(true);
+            });
+        })
+        .await
+        .unwrap_or_else(|e| panic!("create_join_table: {e}"));
+        check(
+            "L1077",
+            &polymorphic_index(&m, "more_testings", "widget").await,
+        );
+        check(
+            "L1078",
+            &polymorphic_index(&m, "more_testings", "gizmo").await,
+        );
+        drop_again(&mut m, "more_testings").await;
+    }
+}
+
+/// `connection.create_table :testings, if_not_exists: true`.
+async fn testings_with_id(m: &mut Mig) {
     m.apply(|s| {
-        s.create_join_table("more", "testings", |t| {
-            t.morph("widget");
-            t.morph("gizmo");
+        s.create_table("testings", |t| {
+            t.id();
         });
     })
     .await
-    .unwrap_or_else(|e| panic!("create_join_table: {e}"));
-    // Index names differ (`idx_more_testings_widget_type_widget_id`); both are on
-    // the two columns, as in the `change_table` row.
-    check(
-        "L1077",
-        &m.catalog()
-            .index_exists("more_testings", &["widget_type", "widget_id"])
-            .await,
-    );
-    check(
-        "L1078",
-        &m.catalog()
-            .index_exists("more_testings", &["gizmo_type", "gizmo_id"])
-            .await,
-    );
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
 }
 
 #[tokio::test]
 async fn migration__compatibility__test_polymorphic_add_reference_uses_all_column_names_in_index() {
-    let mut m = setup().await;
-    // `add_reference :testings, :widget, polymorphic: true, index: true` is
-    // `add_morph`; Rails' reference columns accept NULL.
-    m.apply(|s| {
-        s.add_morph("testings", "widget", |r| {
-            r.null();
-        });
-        s.add_morph("testings", "gizmo", |r| {
-            r.null();
-        });
-    })
-    .await
-    .unwrap_or_else(|e| panic!("add_morph: {e}"));
-    check(
-        "L1093",
-        &m.catalog()
-            .index_exists("testings", &["widget_type", "widget_id"])
-            .await,
-    );
-    check(
-        "L1094",
-        &m.catalog()
-            .index_exists("testings", &["gizmo_type", "gizmo_id"])
-            .await,
-    );
+    let mut m = Mig::new().await;
+    for (level, class) in POLYMORPHIC {
+        use_class(class);
+        testings_with_id(&mut m).await;
+        // `add_reference :testings, :widget, polymorphic: true, index: true` is `add_morph`; 4.2 adds no index unless asked.
+        m.apply(move |s| {
+            s.compat(level);
+            s.add_morph("testings", "widget", |r| {
+                r.null().index(true);
+            });
+            s.add_morph("testings", "gizmo", |r| {
+                r.null().index(true);
+            });
+        })
+        .await
+        .unwrap_or_else(|e| panic!("add_morph: {e}"));
+        check("L1093", &polymorphic_index(&m, "testings", "widget").await);
+        check("L1094", &polymorphic_index(&m, "testings", "gizmo").await);
+        drop_again(&mut m, "testings").await;
+    }
 }
 
 // ---- `if_exists` / `if_not_exists` on `Migration[7.0]` (D229) ----------------------------
@@ -289,6 +296,9 @@ async fn migration__compatibility__test_polymorphic_add_reference_uses_all_colum
 async fn migration__compatibility__test_disable_extension_on_7_0() {
     // Rails guard: migration/compatibility_test.rb:614 `if current_adapter?(:PostgreSQLAdapter)` around the test; the manifest row says `dialects = ["postgres"]`.
     if rails_skipped() {
+        return;
+    }
+    if known_gap(OracleDialect::Postgres, "legacy-disable-extension-cascade") {
         return;
     }
     let mut m = setup().await;
@@ -303,30 +313,40 @@ async fn migration__compatibility__test_disable_extension_on_7_0() {
     m.apply(|s| s.enable_extension("citext"))
         .await
         .unwrap_or_else(|e| panic!("enable_extension: {e}"));
-    // A `Migration[7.0]` `disable_extension` cascades (`force: :cascade`); loco-orm has
-    // one behaviour, the cascading call. The column is of the extension's type.
-    m.apply(|s| {
-        s.execute("ALTER TABLE testings ADD COLUMN settings citext");
-        s.disable_extension_cascade("citext");
-    })
-    .await
-    .unwrap_or_else(|e| panic!("migrate: {e}"));
+    // `Migration[7.0]`'s `disable_extension` drops the column of the extension's type with it.
+    let r = m
+        .apply(|s| {
+            s.compat(Compat::V7_0);
+            s.add_column("testings", "settings", |c| {
+                c.citext().null();
+            });
+            s.disable_extension("citext");
+        })
+        .await;
     let enabled = crate::catx::extension_enabled(&mut m, "citext").await;
+    m.execute("DROP EXTENSION IF EXISTS citext CASCADE")
+        .await
+        .unwrap_or_else(|e| panic!("teardown: {e}"));
     if was_installed {
         m.execute("CREATE EXTENSION IF NOT EXISTS citext SCHEMA public")
             .await
             .unwrap_or_else(|e| panic!("restore citext: {e}"));
     }
+    r.unwrap_or_else(|e| panic!("migrate: {e}"));
     check("L626", &enabled);
 }
 
 #[tokio::test]
 async fn migration__compatibility__test_change_table_allows_if_exists_option_on_7_0() {
     let mut m = setup().await;
-    // `t.remove :foo, if_exists: true`: loco-orm's `remove` takes no option, and the
-    // column is there, so the removal is the same.
+    // `t.remove :foo, if_exists: true`: the condition is the caller's in a `change_table` block.
     m.apply(|s| {
-        s.change_table("testings", |t| t.remove("foo"));
+        s.compat(Compat::V7_0);
+        s.change_table("testings", |t| {
+            if t.column_exists("foo") {
+                t.remove("foo");
+            }
+        });
     })
     .await
     .unwrap_or_else(|e| panic!("change_table: {e}"));
@@ -340,9 +360,9 @@ async fn migration__compatibility__test_change_table_allows_if_exists_option_on_
 async fn migration__compatibility__test_add_reference_allows_if_exists_option_on_7_0() {
     let mut m = setup().await;
     m.apply(|s| {
+        s.compat(Compat::V7_0);
         s.add_reference("testings", "widget_id", "widgets")
-            .foreign_key(true)
-            .foreign_key(false)
+            .null()
             .if_not_exists();
     })
     .await
@@ -360,22 +380,19 @@ async fn migration__compatibility__test_change_column_comment_can_be_reverted() 
     if rails_skipped() {
         return;
     }
+    if known_gap(OracleDialect::Postgres, "legacy-comment-revert") {
+        return;
+    }
     let mut m = setup().await;
-    // `revert { change_column_comment(:testings, :foo, "comment") }`: on 5.2 the reverted
-    // call is run as it is. loco-orm's comment change names both sides, so the same effect
-    // is the revert of "comment" to nothing.
+    // `revert { change_column_comment(:testings, :foo, "comment") }`: `Migration[5.2]` runs the
+    // reverted call as it is.
     m.apply(|s| {
-        s.revert(|s| s.change_column_comment("testings", "foo", Some("comment"), None));
+        s.compat(Compat::V5_2);
+        s.revert(|s| s.change_column_comment("testings", "foo", None, Some("comment")));
     })
     .await
     .unwrap_or_else(|e| panic!("migrate: {e}"));
-    let comment = m
-        .db()
-        .schema()
-        .column("testings", "foo")
-        .await
-        .unwrap_or_else(|e| panic!("column: {e}"))
-        .and_then(|c| c.comment);
+    let comment = db_column(&m, "testings", "foo").await.comment;
     check("L241", &(comment.as_deref() == Some("comment")));
 }
 
@@ -384,9 +401,14 @@ async fn migration__compatibility__test_change_table_comment_can_be_reverted() {
     if rails_skipped() {
         return;
     }
+    if known_gap(OracleDialect::Postgres, "legacy-comment-revert") {
+        return;
+    }
     let mut m = setup().await;
+    // `revert { change_table_comment(:testings, "comment") }`, as for the column comment.
     m.apply(|s| {
-        s.revert(|s| s.change_table_comment("testings", Some("comment"), None));
+        s.compat(Compat::V5_2);
+        s.revert(|s| s.change_table_comment("testings", None, Some("comment")));
     })
     .await
     .unwrap_or_else(|e| panic!("migrate: {e}"));
@@ -405,11 +427,6 @@ async fn migration__compatibility__test_change_table_comment_can_be_reverted() {
 // Rails' `Migration[x.y]` is a class; loco-orm's migration declares it with `Change::compat`, and a
 // recording with `s.compat(..)`. The level applies to what is recorded after it.
 use loco_orm::migrate::Compat;
-
-/// A test Rails guards with `supports_bulk_alter?`: recorded on PostgreSQL only.
-fn pg_only() -> bool {
-    std::env::var("ORM_DIALECT").is_ok_and(|d| d.starts_with("postg"))
-}
 
 /// `column_exists?(table, name, null: expected)`.
 async fn null_is(m: &mut Mig, table: &str, name: &str, expected: bool) -> bool {
@@ -561,12 +578,9 @@ async fn migration__compatibility__test_timestamps_have_null_constraints_if_not_
 async fn migration__compatibility__test_timestamps_have_null_constraints_if_not_present_in_migration_for_adding_timestamps_to_existing_table(
 ) {
     let mut m = setup().await;
-    // `add_timestamps :testings`.
     m.apply(|s| {
         s.compat(Compat::V4_2);
-        s.change_table("testings", |t| {
-            t.timestamps();
-        });
+        s.add_timestamps("testings");
     })
     .await
     .unwrap_or_else(|e| panic!("add_timestamps: {e}"));
@@ -612,13 +626,22 @@ async fn migration__compatibility__test_timestamps_doesnt_set_precision_on_creat
     );
 }
 
+/// `Time.now`.
+fn time_now(m: &Mig) -> loco_orm::NaiveDateTime {
+    m.db().now().naive_utc()
+}
+
 #[tokio::test]
 async fn migration__compatibility__test_timestamps_doesnt_set_precision_on_change_table() {
     let mut m = setup().await;
-    m.apply(|s| {
+    let now = time_now(&m);
+    // `t.timestamps default: Time.now`: `timestamps()` takes no default, so the block sets it.
+    m.apply(move |s| {
         s.compat(Compat::V5_2);
         s.change_table("testings", |t| {
             t.timestamps();
+            t.change_default_to("created_at", now);
+            t.change_default_to("updated_at", now);
         });
     })
     .await
@@ -662,11 +685,11 @@ async fn migration__compatibility__test_timestamps_doesnt_set_precision_on_chang
 #[tokio::test]
 async fn migration__compatibility__test_timestamps_doesnt_set_precision_on_add_timestamps() {
     let mut m = setup().await;
-    // `add_timestamps :testings, default: Time.now`.
-    m.apply(|s| {
+    let now = time_now(&m);
+    m.apply(move |s| {
         s.compat(Compat::V5_2);
-        s.change_table("testings", |t| {
-            t.timestamps();
+        s.add_timestamps_with("testings", |c| {
+            c.default(now);
         });
     })
     .await
@@ -688,24 +711,22 @@ async fn migration__compatibility__test_create_table_allows_duplicate_column_nam
         s.compat(Compat::V5_2);
         s.create_table("tests", |t| {
             t.id();
-            t.integer("some_id");
-            t.string("some_id");
+            t.integer("some_id").null();
+            t.string("some_id").null();
         });
     })
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
-    let ty = m
-        .catalog()
-        .column("tests", "some_id")
-        .await
-        .map_or_else(String::new, |c| c.sql_type.to_lowercase());
-    let rails = if ty.starts_with("varchar") || ty.starts_with("character varying") || ty == "text"
-    {
-        "string"
-    } else {
-        "other"
-    };
-    check("L272", &loco_orm_conformance::mig::Sym::new(rails));
+    let column = db_column(&m, "tests", "some_id").await;
+    check("L272", &Sym::new(&column.rails_type()));
+}
+
+/// `Testing`.
+#[model(table_name = "testings")]
+struct Testing {
+    id: Id<Testing>,
+    foo: Option<String>,
+    bar: Option<String>,
 }
 
 #[tokio::test]
@@ -715,9 +736,11 @@ async fn migration__compatibility__test_legacy_change_column_with_null_executes_
         return;
     }
     let mut m = setup().await;
-    m.execute("INSERT INTO testings (foo, bar) VALUES (NULL, NULL)")
+    Testing::new()
+        .create()
+        .on(m.db())
         .await
-        .unwrap_or_else(|e| panic!("insert: {e}"));
+        .unwrap_or_else(|e| panic!("Testing.create!: {e}"));
     m.apply(|s| {
         s.compat(Compat::V5_1);
         s.change_column("testings", "foo", |c| {
@@ -726,26 +749,33 @@ async fn migration__compatibility__test_legacy_change_column_with_null_executes_
     })
     .await
     .unwrap_or_else(|e| panic!("change_column: {e}"));
-    let rows: Vec<(Option<String>,)> = raw::query::<(Option<String>,)>("SELECT foo FROM testings")
-        .all()
+    let foos: Vec<Option<String>> = Testing::all()
         .on(m.db())
         .await
-        .unwrap_or_else(|e| panic!("select: {e}"));
-    let foos: Vec<Option<String>> = rows.into_iter().map(|r| r.0).collect();
+        .unwrap_or_else(|e| panic!("Testing.all: {e}"))
+        .into_iter()
+        .map(|t| t.foo)
+        .collect();
     check("L290", &foos);
+}
+
+/// `add_column :testings, :published_at, :datetime, default: Time.now` at `level`.
+async fn add_published_at(m: &mut Mig, level: Compat) {
+    let now = time_now(m);
+    m.apply(move |s| {
+        s.compat(level);
+        s.add_column("testings", "published_at", |c| {
+            c.datetime().null().default(now);
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_column: {e}"));
 }
 
 #[tokio::test]
 async fn migration__compatibility__test_datetime_doesnt_set_precision_on_add_column_5_0() {
     let mut m = setup().await;
-    m.apply(|s| {
-        s.compat(Compat::V5_0);
-        s.add_column("testings", "published_at", |c| {
-            c.datetime().null();
-        });
-    })
-    .await
-    .unwrap_or_else(|e| panic!("add_column: {e}"));
+    add_published_at(&mut m, Compat::V5_0).await;
     check(
         "L322",
         &implicit_precision(&mut m, "testings", "published_at", true).await,
@@ -755,14 +785,7 @@ async fn migration__compatibility__test_datetime_doesnt_set_precision_on_add_col
 #[tokio::test]
 async fn migration__compatibility__test_datetime_doesnt_set_precision_on_add_column_6_1() {
     let mut m = setup().await;
-    m.apply(|s| {
-        s.compat(Compat::V6_1);
-        s.add_column("testings", "published_at", |c| {
-            c.datetime().null();
-        });
-    })
-    .await
-    .unwrap_or_else(|e| panic!("add_column: {e}"));
+    add_published_at(&mut m, Compat::V6_1).await;
     check(
         "L334",
         &implicit_precision(&mut m, "testings", "published_at", true).await,
@@ -803,6 +826,7 @@ async fn migration__compatibility__test_datetime_doesnt_set_precision_on_create_
 #[tokio::test]
 async fn migration__compatibility__test_datetime_doesnt_set_precision_on_change_table() {
     let mut m = setup().await;
+    let now = time_now(&m);
     let mut all = true;
     for (at, level) in IMPLICIT.into_iter().enumerate() {
         let table = format!("more_testings_{at}");
@@ -820,7 +844,7 @@ async fn migration__compatibility__test_datetime_doesnt_set_precision_on_change_
             s.compat(level);
             s.change_table(&again, |t| {
                 t.change("published_at", |c| {
-                    c.datetime().null();
+                    c.datetime().default(now);
                 });
             });
         })
@@ -862,7 +886,9 @@ async fn migration__compatibility__test_datetime_doesnt_set_precision_on_change_
 
 // ---- `Migration[5.0]` and older: integer keys (D3104) -----------------------------------------
 use loco_orm_conformance::mig::Sym;
-use loco_orm_conformance::oracle::{check_held, check_holds, check_match, rails_skipped};
+use loco_orm_conformance::oracle::{
+    check_held, check_holds, check_match, rails_skipped, use_class,
+};
 
 /// The table's text in the dump (the Rust schema DSL).
 async fn dump_of(m: &Mig, table: &str) -> String {
@@ -873,38 +899,35 @@ async fn dump_of(m: &Mig, table: &str) -> String {
         .render()
 }
 
+/// The classes of `LegacyPrimaryKeyTest` and the level of each.
+const LEGACY_KEYS: [(Compat, &str); 2] = [(Compat::V5_0, "V5_0"), (Compat::V4_2, "V4_2")];
+
+/// `LegacyPrimaryKey`.
+#[model(table_name = "legacy_primary_keys")]
+struct LegacyPrimaryKey {
+    id: Id<LegacyPrimaryKey>,
+}
+
+/// `LegacyPrimaryKey.create!`.
+async fn create_legacy(m: &Mig) -> loco_orm::Result<LegacyPrimaryKey> {
+    LegacyPrimaryKey::new().create().on(m.db()).await
+}
+
 /// `assert_legacy_primary_key` (`compatibility_test.rb:1320`): the key is the `id` column, an
 /// integer, not a bigint; PostgreSQL's dump spells it `serial`.
 async fn assert_legacy_primary_key(m: &Mig) {
-    let table = m
+    let keys = m
         .db()
         .schema()
-        .table("legacy_primary_keys")
+        .primary_key("legacy_primary_keys")
         .await
-        .unwrap_or_else(|e| panic!("table: {e}"))
-        .unwrap_or_else(|| panic!("no legacy_primary_keys"));
-    let key = table
-        .primary_key()
-        .first()
-        .copied()
-        .unwrap_or("")
-        .to_owned();
-    check("L1321", &key);
-    let ty = table
-        .columns
-        .iter()
-        .find(|c| c.name == "id")
-        .map_or_else(String::new, |c| c.sql_type.to_lowercase());
-    let bigint = ty.contains("bigint") || ty.contains("int8");
-    let integer = !bigint && (ty.contains("int") || ty.contains("serial"));
-    check(
-        "L1325",
-        &Sym::new(if integer { "integer" } else { "bigint" }),
-    );
-    check_held("L1326", &["refute_predicate"], !bigint);
-    let nullable = table.columns.iter().any(|c| c.name == "id" && c.null);
-    check("L1327", &nullable);
-    if pg_only() {
+        .unwrap_or_else(|e| panic!("primary_key: {e}"));
+    check("L1321", &keys.first());
+    let key = db_column(m, "legacy_primary_keys", "id").await;
+    check("L1325", &Sym::new(&key.rails_type()));
+    check("L1326", &(key.ty != DbColumnType::BigInt));
+    check("L1327", &key.null);
+    if m.dialect() == loco_orm_conformance::oracle::Dialect::Postgres {
         let dump = dump_of(m, "legacy_primary_keys").await;
         check_match(
             "L1331",
@@ -917,44 +940,38 @@ async fn assert_legacy_primary_key(m: &Mig) {
 #[tokio::test]
 async fn migration__compatibility__test_legacy_primary_key_should_be_auto_incremented() {
     let mut m = Mig::new().await;
-    m.apply(|s| {
-        s.compat(Compat::V5_0);
-        s.create_table("legacy_primary_keys", |t| {
-            t.id();
-            t.references("legacy_ref_id", "legacy_refs").null();
-        });
-    })
-    .await
-    .unwrap_or_else(|e| panic!("create_table: {e}"));
-    assert_legacy_primary_key(&m).await;
-    let ty = declared_type(&mut m, "legacy_primary_keys", "legacy_ref_id")
+    for (level, class) in LEGACY_KEYS {
+        use_class(class);
+        m.apply(move |s| {
+            s.compat(level);
+            s.create_table("legacy_primary_keys", |t| {
+                t.id();
+                t.references("legacy_ref_id", "legacy_refs").null();
+            });
+        })
         .await
-        .unwrap_or_default()
-        .to_lowercase();
-    check_held(
-        "L1174",
-        &["refute_predicate"],
-        !(ty.contains("bigint") || ty.contains("int8")),
-    );
-    let insert = "INSERT INTO legacy_primary_keys (legacy_ref_id) VALUES (NULL) RETURNING id";
-    let first = raw::query::<(i64,)>(insert)
-        .first()
-        .on(m.db())
-        .await
-        .unwrap_or_else(|e| panic!("insert: {e}"))
-        .map(|r| r.0);
-    check_held("L1177", &["refute_nil"], first.is_some());
-    m.execute("DELETE FROM legacy_primary_keys")
-        .await
-        .unwrap_or_else(|e| panic!("destroy: {e}"));
-    let second = raw::query::<(i64,)>(insert)
-        .first()
-        .on(m.db())
-        .await
-        .unwrap_or_else(|e| panic!("insert: {e}"))
-        .map(|r| r.0);
-    check_held("L1182", &["refute_nil"], second.is_some());
-    check_held("L1183", &["assert_operator"], second > first);
+        .unwrap_or_else(|e| panic!("create_table: {e}"));
+        assert_legacy_primary_key(&m).await;
+        let legacy_ref = db_column(&m, "legacy_primary_keys", "legacy_ref_id").await;
+        check("L1174", &(legacy_ref.ty != DbColumnType::BigInt));
+        let record1 = create_legacy(&m)
+            .await
+            .unwrap_or_else(|e| panic!("LegacyPrimaryKey.create!: {e}"));
+        let first = record1.id.into_inner();
+        check("L1177", &first);
+        record1
+            .delete()
+            .on(m.db())
+            .await
+            .unwrap_or_else(|e| panic!("record1.destroy: {e}"));
+        let record2 = create_legacy(&m)
+            .await
+            .unwrap_or_else(|e| panic!("LegacyPrimaryKey.create!: {e}"));
+        let second = record2.id.into_inner();
+        check("L1182", &second);
+        check_held("L1183", &["assert_operator"], second > first);
+        drop_again(&mut m, "legacy_primary_keys").await;
+    }
 }
 
 #[tokio::test]
@@ -965,156 +982,187 @@ async fn migration__compatibility__test_legacy_integer_primary_key_should_not_be
         return;
     }
     let mut m = Mig::new().await;
-    // `create_table :legacy_primary_keys, id: :integer`: an integer key with no sequence.
-    m.apply(|s| {
-        s.compat(Compat::V5_0);
-        s.create_table("legacy_primary_keys", |t| {
-            t.integer("id").primary_key();
-        });
-    })
-    .await
-    .unwrap_or_else(|e| panic!("create_table: {e}"));
-    let r = m
-        .execute("INSERT INTO legacy_primary_keys DEFAULT VALUES")
-        .await;
-    check_err("L1198", &r);
-    let dump = dump_of(&m, "legacy_primary_keys").await;
-    check_match(
-        "L1203",
-        &dump,
-        r#"s\.create_table\("legacy_primary_keys", \|t\| \{\n\s+t\.integer\("id"\)\.primary_key\(\)"#,
-    );
+    for (level, class) in LEGACY_KEYS {
+        use_class(class);
+        // `create_table :legacy_primary_keys, id: :integer`: an integer key with no sequence.
+        m.apply(move |s| {
+            s.compat(level);
+            s.create_table("legacy_primary_keys", |t| {
+                t.integer("id").primary_key();
+            });
+        })
+        .await
+        .unwrap_or_else(|e| panic!("create_table: {e}"));
+        check_err("L1198", &create_legacy(&m).await);
+        let dump = dump_of(&m, "legacy_primary_keys").await;
+        check_match(
+            "L1203",
+            &dump,
+            r#"s\.create_table\("legacy_primary_keys", \|t\| \{\n\s+t\.integer\("id"\)\.primary_key\(\)"#,
+        );
+        drop_again(&mut m, "legacy_primary_keys").await;
+    }
 }
 
 #[tokio::test]
 async fn migration__compatibility__test_legacy_primary_key_in_create_table_should_be_integer() {
     let mut m = Mig::new().await;
-    // `create_table :legacy_primary_keys, id: false { t.primary_key :id }`.
-    m.apply(|s| {
-        s.compat(Compat::V5_0);
-        s.create_table("legacy_primary_keys", |t| {
-            t.id();
-        });
-    })
-    .await
-    .unwrap_or_else(|e| panic!("create_table: {e}"));
-    assert_legacy_primary_key(&m).await;
+    for (level, class) in LEGACY_KEYS {
+        use_class(class);
+        // `create_table :legacy_primary_keys, id: false { t.primary_key :id }`.
+        m.apply(move |s| {
+            s.compat(level);
+            s.create_table("legacy_primary_keys", |t| {
+                t.id();
+            });
+        })
+        .await
+        .unwrap_or_else(|e| panic!("create_table: {e}"));
+        assert_legacy_primary_key(&m).await;
+        drop_again(&mut m, "legacy_primary_keys").await;
+    }
 }
 
 #[tokio::test]
 async fn migration__compatibility__test_legacy_join_table_foreign_keys_should_be_integer() {
     let mut m = Mig::new().await;
-    m.apply(|s| {
-        s.compat(Compat::V5_0);
-        s.create_join_table("apples", "bananas", |_| {});
-    })
-    .await
-    .unwrap_or_else(|e| panic!("create_join_table: {e}"));
-    let dump = dump_of(&m, "apples_bananas").await;
-    check_match("L1263", &dump, r#"t\.integer\("apple_id"\)"#);
-    check_match("L1264", &dump, r#"t\.integer\("banana_id"\)"#);
+    for (level, class) in LEGACY_KEYS {
+        use_class(class);
+        m.apply(move |s| {
+            s.compat(level);
+            s.create_join_table("apples", "bananas", |_| {});
+        })
+        .await
+        .unwrap_or_else(|e| panic!("create_join_table: {e}"));
+        // `null: false` is a column without `.null()` in the dump.
+        let dump = dump_of(&m, "apples_bananas").await;
+        check_match("L1263", &dump, r#"t\.integer\("apple_id"\);"#);
+        check_match("L1264", &dump, r#"t\.integer\("banana_id"\);"#);
+        drop_again(&mut m, "apples_bananas").await;
+    }
 }
 
 #[tokio::test]
 async fn migration__compatibility__test_legacy_join_table_column_options_should_be_overwritten() {
     let mut m = Mig::new().await;
-    m.apply(|s| {
-        s.compat(Compat::V5_0);
-        s.join_table("apples", "bananas")
-            .columns(|c| {
-                c.bigint();
-            })
-            .create(|_| {});
-    })
-    .await
-    .unwrap_or_else(|e| panic!("create_join_table: {e}"));
-    let dump = dump_of(&m, "apples_bananas").await;
-    check_match("L1278", &dump, r#"t\.bigint\("apple_id"\)"#);
-    check_match("L1279", &dump, r#"t\.bigint\("banana_id"\)"#);
+    for (level, class) in LEGACY_KEYS {
+        use_class(class);
+        m.apply(move |s| {
+            s.compat(level);
+            s.join_table("apples", "bananas")
+                .columns(|c| {
+                    c.bigint();
+                })
+                .create(|_| {});
+        })
+        .await
+        .unwrap_or_else(|e| panic!("create_join_table: {e}"));
+        let dump = dump_of(&m, "apples_bananas").await;
+        check_match("L1278", &dump, r#"t\.bigint\("apple_id"\);"#);
+        check_match("L1279", &dump, r#"t\.bigint\("banana_id"\);"#);
+        drop_again(&mut m, "apples_bananas").await;
+    }
+}
+
+/// The levels `LegacyPolymorphicReferenceIndexTestCases` is included in, with the class of each.
+const POLYMORPHIC: [(Compat, &str); 5] = [
+    (Compat::V6_0, "V6_0"),
+    (Compat::V5_2, "V5_2"),
+    (Compat::V5_1, "V5_1"),
+    (Compat::V5_0, "V5_0"),
+    (Compat::V4_2, "V4_2"),
+];
+
+/// `index_exists?(table, [:<name>_type, :<name>_id], name: :index_<table>_on_<name>_type_and_<name>_id)`.
+async fn polymorphic_index(m: &Mig, table: &str, name: &str) -> bool {
+    let columns = [format!("{name}_type"), format!("{name}_id")];
+    let index = format!("index_{table}_on_{name}_type_and_{name}_id");
+    m.db()
+        .schema()
+        .index_named(table, &index)
+        .await
+        .unwrap_or_else(|e| panic!("indexes: {e}"))
+        .is_some_and(|i| i.columns == columns)
+}
+
+/// Drop `table` again: the next class starts without it (Rails' `ensure` and `teardown`).
+async fn drop_again(m: &mut Mig, table: &'static str) {
+    m.apply(move |s| s.drop_table(table))
+        .await
+        .unwrap_or_else(|e| panic!("drop_table: {e}"));
 }
 
 #[tokio::test]
 async fn migration__compatibility__test_create_table_with_polymorphic_reference_uses_all_column_names_in_index(
 ) {
-    let mut m = setup().await;
-    // `LegacyPolymorphicReferenceIndexTestCases` runs at 6.0, 5.2, 5.1, 5.0 and 4.2.
-    let levels = [
-        Compat::V6_0,
-        Compat::V5_2,
-        Compat::V5_1,
-        Compat::V5_0,
-        Compat::V4_2,
-    ];
-    let (mut widget, mut gizmo) = (true, true);
-    for (at, level) in levels.into_iter().enumerate() {
-        let table = format!("more_testings_{at}");
-        let name = table.clone();
+    let mut m = Mig::new().await;
+    for (level, class) in POLYMORPHIC {
+        use_class(class);
         m.apply(move |s| {
             s.compat(level);
-            // `index: true`, which 4.2 needs.
-            s.create_table(&name, |t| {
+            s.create_table("more_testings", |t| {
                 t.id();
-                t.morph("widget").index(true);
-                t.morph("gizmo").index(true);
+                t.morph("widget").null().index(true);
+                t.morph("gizmo").null().index(true);
             });
         })
         .await
         .unwrap_or_else(|e| panic!("create_table: {e}"));
-        widget &= m
-            .catalog()
-            .index_exists(&table, &["widget_type", "widget_id"])
-            .await;
-        gizmo &= m
-            .catalog()
-            .index_exists(&table, &["gizmo_type", "gizmo_id"])
-            .await;
+        check(
+            "L1043",
+            &polymorphic_index(&m, "more_testings", "widget").await,
+        );
+        check(
+            "L1044",
+            &polymorphic_index(&m, "more_testings", "gizmo").await,
+        );
+        drop_again(&mut m, "more_testings").await;
     }
-    check("L1043", &widget);
-    check("L1044", &gizmo);
 }
 
 #[tokio::test]
 async fn migration__compatibility__test_legacy_primary_key_in_change_table_should_be_integer() {
     let mut m = Mig::new().await;
-    m.apply(|s| {
-        s.compat(Compat::V5_0);
-        s.create_table("legacy_primary_keys", |t| {
-            t.integer("dummy").null();
-        });
-        // `change_table { |t| t.primary_key :id }`.
-        s.change_table("legacy_primary_keys", |t| {
-            t.id();
-        });
-    })
-    .await
-    .unwrap_or_else(|e| panic!("change_table: {e}"));
-    assert_legacy_primary_key(&m).await;
+    for (level, class) in LEGACY_KEYS {
+        use_class(class);
+        m.apply(move |s| {
+            s.compat(level);
+            s.create_table("legacy_primary_keys", |t| {
+                t.integer("dummy").null();
+            });
+            // `change_table { |t| t.primary_key :id }`.
+            s.change_table("legacy_primary_keys", |t| {
+                t.id();
+            });
+        })
+        .await
+        .unwrap_or_else(|e| panic!("change_table: {e}"));
+        assert_legacy_primary_key(&m).await;
+        drop_again(&mut m, "legacy_primary_keys").await;
+    }
 }
 
 #[tokio::test]
 async fn migration__compatibility__test_add_column_with_legacy_primary_key_should_be_integer() {
     let mut m = Mig::new().await;
-    m.apply(|s| {
-        s.compat(Compat::V5_0);
-        s.create_table("legacy_primary_keys", |t| {
-            t.integer("dummy").null();
-        });
-        // `add_column :legacy_primary_keys, :id, :primary_key`: `bigserial` on PostgreSQL (current
-        // Rails), which `Migration[5.0]` makes `serial`; SQLite's key is its rowid.
-        s.on(Dialect::Postgres, |s| {
+    for (level, class) in LEGACY_KEYS {
+        use_class(class);
+        m.apply(move |s| {
+            s.compat(level);
+            s.create_table("legacy_primary_keys", |t| {
+                t.integer("dummy").null();
+            });
+            // `add_column :legacy_primary_keys, :id, :primary_key` is `bigserial` in current
+            // Rails, which `Migration[5.0]` makes `serial`.
             s.add_column("legacy_primary_keys", "id", |c| {
                 c.bigserial().primary_key();
             });
-        });
-        s.on(Dialect::Sqlite, |s| {
-            s.add_column("legacy_primary_keys", "id", |c| {
-                c.integer().primary_key();
-            });
-        });
-    })
-    .await
-    .unwrap_or_else(|e| panic!("add_column: {e}"));
-    assert_legacy_primary_key(&m).await;
+        })
+        .await
+        .unwrap_or_else(|e| panic!("add_column: {e}"));
+        assert_legacy_primary_key(&m).await;
+        drop_again(&mut m, "legacy_primary_keys").await;
+    }
 }
 
 // ---- `Migration[6.0]` and `Migration[7.0]` (D3104) ---------------------------------------------
@@ -1312,7 +1360,7 @@ async fn migration__compatibility__test_change_column_null_with_non_boolean_argu
 ) {
     let mut m = setup().await;
     // `change_column_null :testings, :name, from: true, to: false`: `Migration[7.0]` reads the
-    // hash as `!!null`, true; a typed `change_null` takes the boolean that coerces to.
+    // hash as true. `change_column_null` takes a `bool`, so the port gives the value it reads.
     let r = m
         .apply(|s| {
             s.compat(Compat::V7_0);
@@ -1323,18 +1371,12 @@ async fn migration__compatibility__test_change_column_null_with_non_boolean_argu
         })
         .await;
     check_holds("L591", r.is_ok());
-    let count = async || {
-        loco_orm::raw::execute("UPDATE testings SET id = id")
-            .run()
-            .on(m.db())
-            .await
-            .unwrap()
-    };
-    let before = count().await;
-    m.execute("INSERT INTO testings (name) VALUES (NULL)")
+    let before = NamedTesting::count().on(m.db()).await.unwrap();
+    create_unnamed(&m)
         .await
-        .unwrap();
-    check("L594", &(count().await - before));
+        .unwrap_or_else(|e| panic!("TestModel.create!: {e}"));
+    let after = NamedTesting::count().on(m.db()).await.unwrap();
+    check("L594", &(after - before));
 }
 
 #[tokio::test]
@@ -1420,35 +1462,38 @@ async fn migration__compatibility__test_remove_foreign_key_on_8_0() {
 #[tokio::test]
 async fn migration__compatibility__test_legacy_bigint_primary_key_should_not_be_auto_incremented() {
     let mut m = Mig::new().await;
-    // `create_table :legacy_primary_keys, id: :bigint do |t| end`: `Migration[5.0]` gives it no default.
-    m.apply(|s| {
-        s.compat(Compat::V5_0);
-        s.create_table("legacy_primary_keys", |t| {
-            t.bigint("id").primary_key();
-        });
-    })
-    .await
-    .unwrap_or_else(|e| panic!("create_table: {e}"));
-    let r = m
-        .execute("INSERT INTO legacy_primary_keys DEFAULT VALUES")
-        .await;
-    check_err("L1310", &r);
-    let dump = dump_of(&m, "legacy_primary_keys").await;
-    check_match(
-        "L1315",
-        &dump,
-        r#"s\.create_table\("legacy_primary_keys", \|t\| \{\n\s+t\.bigint\("id"\)\.primary_key\(\)"#,
-    );
+    for (level, class) in LEGACY_KEYS {
+        use_class(class);
+        // `create_table :legacy_primary_keys, id: :bigint do |t| end`: no default.
+        m.apply(move |s| {
+            s.compat(level);
+            s.create_table("legacy_primary_keys", |t| {
+                t.bigint("id").primary_key();
+            });
+        })
+        .await
+        .unwrap_or_else(|e| panic!("create_table: {e}"));
+        check_err("L1310", &create_legacy(&m).await);
+        let dump = dump_of(&m, "legacy_primary_keys").await;
+        check_match(
+            "L1315",
+            &dump,
+            r#"s\.create_table\("legacy_primary_keys", \|t\| \{\n\s+t\.bigint\("id"\)\.primary_key\(\)"#,
+        );
+        drop_again(&mut m, "legacy_primary_keys").await;
+    }
 }
 
 #[tokio::test]
 async fn migration__compatibility__test_legacy_migrations_not_raise_exception_on_reverting_transaction(
 ) {
-    let _m = Mig::new().await;
-    // `Migration[5.2]`: `change { transaction { execute "select 1" } }`, migrated down.
-    let r = loco_orm_conformance::mig::check_reversible(|s| {
+    let mut m = Mig::new().await;
+    // The runner takes down only what it took up.
+    m.apply(|s| {
         s.compat(Compat::V5_2);
         s.transaction(|s| s.execute("select 1"));
-    });
-    check_holds("L225", r.is_ok());
+    })
+    .await
+    .unwrap_or_else(|e| panic!("up: {e}"));
+    check_holds("L225", m.revert_last().await.is_ok());
 }

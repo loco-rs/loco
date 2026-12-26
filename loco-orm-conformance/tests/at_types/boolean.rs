@@ -8,6 +8,7 @@ async fn boolean__test_boolean() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let b_nil = Boolean::new()
+        .set(Boolean::value, None)
         .create()
         .on(&tx)
         .await
@@ -69,13 +70,11 @@ async fn boolean__test_boolean_without_questionmark() {
         .await
         .unwrap();
     let superclass = Boolean::find(b_true.id).on(&tx).await.unwrap();
-    let of_super = read_attribute(&superclass, "has_fun").unwrap();
-    let of_sub = read_attribute(&subclass, "has_fun").unwrap();
-    if of_super != of_sub {
-        panic!("L23: {of_super:?} from the model, {of_sub:?} from the subclass");
+    // `assert_equal`: both sides are the recorded value.
+    for record in [
+        read_attribute(&superclass, "has_fun"),
+        read_attribute(&subclass, "has_fun"),
+    ] {
+        check("L23#0", &loco_orm_conformance::ser::bind(&record.unwrap()));
     }
-    let loco_orm::types::Bind::Bool(has_fun) = of_sub else {
-        panic!("L23: {of_sub:?} is not a boolean");
-    };
-    check("L23", &has_fun);
 }

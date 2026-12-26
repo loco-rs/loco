@@ -142,3 +142,24 @@ async fn a_long_condition_reads_as_a_short_one() {
         }
     }
 }
+
+/// Arithmetic made in a loop: it runs to a depth, and is an error past it.
+#[test]
+fn arithmetic_nested_too_deep_is_an_error() {
+    on_a_worker(async {
+        let sum = |terms: i64| (0..terms).fold(Shop::rank + 0, |sum, _| sum + 1);
+        let cond = |terms: i64| sum(terms).eq(terms + 1);
+        for db in shops("own_qb_long_sum").await {
+            let both = cond(200) & cond(200).clone();
+            assert_eq!(names(&db, both).await, ["North"], "{:?}", db.dialect());
+            assert!(cond(200).to_dot().len() > 200);
+            for deep in [cond(100_000), !cond(100_000)] {
+                let failed = Shop::filter(deep).all().on(&db).await.unwrap_err();
+                assert!(
+                    matches!(&failed, loco_orm::Error::Configuration(m) if m.contains("nested")),
+                    "{failed}"
+                );
+            }
+        }
+    });
+}

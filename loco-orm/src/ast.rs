@@ -9,7 +9,7 @@ pub mod ddl;
 mod logic;
 
 pub use logic::Logic;
-pub(crate) use logic::DEEPEST;
+pub(crate) use logic::{DEEPEST, TALLEST};
 
 /// A binary operator.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -285,7 +285,7 @@ pub enum Node {
     Binary(Box<Self>, BinOp, Box<Self>),
     /// A long chain of `AND` or `OR`, which [`Node::and`] and [`Node::or`] make of many conditions.
     Logic(Box<Logic>),
-    /// Conditions nested deeper than a statement can be; an error when it is written.
+    /// Conditions or arithmetic nested deeper than a statement can be; an error when it is written.
     TooDeep,
     Not(Box<Self>),
     /// Bitwise complement, `~expr`.
@@ -892,6 +892,12 @@ impl Node {
     /// A binary comparison or arithmetic node.
     #[must_use]
     pub fn binary(self, op: BinOp, other: Self) -> Self {
+        if matches!(self, Self::TooDeep) || matches!(other, Self::TooDeep) {
+            return Self::TooDeep;
+        }
+        if !matches!(op, BinOp::And | BinOp::Or) && self.height().max(other.height()) >= TALLEST {
+            return Self::TooDeep;
+        }
         Self::Binary(Box::new(self), op, Box::new(other))
     }
 
@@ -1113,6 +1119,8 @@ pub struct SelectAst {
     /// last are read one statement each when the query runs, and the last becomes this
     /// query's `WHERE <key> IN (<ids>)`.
     pub disabled: Option<Box<DisabledJoins>>,
+    /// What a row created through this query needs besides its own columns.
+    pub create_via: crate::write::CreateVia,
 }
 
 /// One link of a `disable_joins` chain: the rows of `table` whose `key_cols` are among the ids
@@ -1246,6 +1254,7 @@ impl SelectAst {
             unscoped: Vec::new(),
             unscoped_columns: Vec::new(),
             disabled: None,
+            create_via: crate::write::CreateVia::Values,
             pending: None,
             irreversible: None,
             irreversible_text: None,

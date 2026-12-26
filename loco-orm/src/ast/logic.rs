@@ -21,6 +21,10 @@ const NESTED: usize = 16;
 /// The deepest nesting of `AND`, `OR` and `NOT` that is written; also what SQLite reads.
 pub(crate) const DEEPEST: usize = 1000;
 
+/// The deepest arithmetic (`a + b + ..`) that is written. Unlike a chain of conditions it is read
+/// with a call per level.
+pub(crate) const TALLEST: usize = 250;
+
 /// `items[0] op items[1] op ..`, `op` being `And` or `Or`. A first item is written as a left operand
 /// is, the others as right ones. One item alone is that item.
 #[derive(SharedClone, Debug, PartialEq)]
@@ -220,9 +224,22 @@ impl Node {
         )
     }
 
-    /// The levels of `AND`, `OR` and `NOT` in a condition.
+    /// The levels of operators and calls in an expression, conditions aside.
+    pub(crate) fn height(&self) -> usize {
+        match self {
+            Self::Binary(_, BinOp::And | BinOp::Or, _) => 0,
+            Self::Binary(a, _, b) => 1 + a.height().max(b.height()),
+            Self::BitNot(a) | Self::Cast(a, _) | Self::Collate(a, _) => 1 + a.height(),
+            Self::Func(_, args) | Self::Call(_, args) => {
+                1 + args.iter().map(Self::height).max().unwrap_or(0)
+            }
+            _ => 0,
+        }
+    }
+
+    /// The levels of `AND`, `OR` and `NOT` in a condition, or of arithmetic.
     pub(crate) fn levels(&self) -> usize {
-        depth_of(self)
+        depth_of(self) + self.height()
     }
 
     /// Whether the node is an `op` of several conditions.

@@ -3,20 +3,33 @@ use loco_orm::fixtures::Fixtures;
 use loco_orm::{Encrypted, EncryptedDocument};
 use loco_orm_conformance::prelude::*;
 
+use super::common::*;
 use super::models::*;
 
 #[model(table_name = "encrypted_books")]
 pub struct FxBook {
     pub id: Id<FxBook, i32>,
+    pub author_id: Option<i64>,
+    pub format: Option<String>,
     pub name: Option<Encrypted<DetDown>>,
     pub original_name: Option<Encrypted<Plain>>,
+}
+
+/// `EncryptedBook`: `encrypts :name, deterministic: true`.
+#[model(table_name = "encrypted_books")]
+pub struct FxPlainBook {
+    pub id: Id<FxPlainBook, i32>,
+    pub author_id: Option<i64>,
+    pub format: Option<String>,
+    pub name: Option<Encrypted<Det>>,
 }
 
 /// `encrypted_books` with its `json` column: `encrypts :metadata` stores the encrypted message as a JSON value.
 #[model(table_name = "encrypted_books")]
 pub struct FxJsonBook {
     pub id: Id<FxJsonBook, i32>,
-    pub name: Option<Encrypted<DetDown>>,
+    pub author_id: Option<i64>,
+    pub name: Option<String>,
     pub metadata: Option<EncryptedDocument<serde_json::Value, Plain>>,
 }
 
@@ -28,6 +41,7 @@ pub struct FxJsonRaw {
 
 const JSON_FIXTURES: &str = "
 pickaxe:
+  author_id: 1
   name: Programming Ruby
   metadata:
     pages: 448
@@ -41,40 +55,42 @@ pub struct FxRaw {
     pub original_name: Option<String>,
 }
 
-const FIXTURES: &str = "
+/// `encrypted_books.yml`.
+const BOOKS: &str = "
 awdr:
+  author_id: 1
   name: Agile Web Development with Rails
-rfr:
-  name: Ruby for Rails
-  original_name: Ruby for Rails
+  format: paperback
 ";
 
-fn fixtures() -> Fixtures {
-    Fixtures::new()
-        .table::<FxBook>(FIXTURES)
-        .unwrap()
-        .encrypted::<DetDown>(FxBook::name)
-        .encrypted::<Plain>(FxBook::original_name)
-}
+/// `encrypted_book_that_ignores_cases.yml`. The preserved column (`original_name`), which Rails fills from `name`,
+/// is given.
+const IGNORES_CASES: &str = "
+rfr:
+  author_id: 1
+  name: Ruby for Rails
+  original_name: Ruby for Rails
+  format: ebook
+";
 
-async fn loaded(tx: &Transaction<'_>, label: &str) -> (FxBook, FxRaw) {
-    let fx = fixtures();
-    fx.load().on(tx).await.unwrap();
-    // A fixture's id is the hash of its label (`ActiveRecord::FixtureSet.identify`); `encrypted_books.id` is an `integer`.
-    let id = i32::try_from(loco_orm::fixtures::identify(label)).unwrap();
-    let book = FxBook::find(Id::new(id)).on(tx).await.unwrap();
-    let raw = FxRaw::find(Id::new(id)).on(tx).await.unwrap();
-    (book, raw)
+/// A fixture's id is the hash of its label (`ActiveRecord::FixtureSet.identify`); `encrypted_books.id` is an `integer`.
+fn identify(label: &str) -> i32 {
+    i32::try_from(loco_orm::fixtures::identify(label)).unwrap()
 }
 
 #[tokio::test]
 async fn encryption__encrypted_fixtures__test_fixtures_get_encrypted_automatically() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let (_, raw) = loaded(&tx, "awdr").await;
+    let fx = Fixtures::new()
+        .table::<FxPlainBook>(BOOKS)
+        .unwrap()
+        .encrypted::<Det>(FxPlainBook::name);
+    fx.load().on(&tx).await.unwrap();
+    let raw = FxRaw::find(identify("awdr")).on(&tx).await.unwrap();
     check(
         "L12",
-        &Encrypted::<DetDown>::encrypted(raw.name.as_deref().unwrap()),
+        &Encrypted::<Det>::encrypted(raw.name.as_deref().unwrap()),
     );
 }
 
@@ -83,35 +99,30 @@ async fn encryption__encrypted_fixtures__test_preserved_columns_due_to_ignore_ca
 ) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let (book, raw) = loaded(&tx, "rfr").await;
-    let name = IcName::read(book.name.as_ref(), book.original_name.as_ref()).unwrap();
-    check("L17", &name);
-    let stored = raw.name.as_deref().unwrap();
-    for round in 0..2 {
-        let base = 4 * round;
-        check_held(
-            &format!("L18#{base}"),
-            &["refute_equal"],
-            stored != "Ruby for Rails",
-        );
-        check_held(
-            &format!("L18#{}", base + 1),
-            &["refute_equal"],
-            stored != "Ruby for Rails",
-        );
-        check(
-            &format!("L18#{}", base + 2),
-            &Encrypted::<DetDown>::decrypt_text(stored).unwrap(),
-        );
-        check(&format!("L18#{}", base + 3), &name);
-    }
-    let hit =
-        FxBook::filter(FxBook::name.in_list(Encrypted::<DetDown>::candidates("Ruby for Rails")))
-            .first()
-            .on(&tx)
-            .await
-            .unwrap();
-    check_held("L20", &["assert"], hit.is_some());
+    let fx = Fixtures::new()
+        .table::<FxBook>(IGNORES_CASES)
+        .unwrap()
+        .encrypted::<DetDown>(FxBook::name)
+        .encrypted::<Plain>(FxBook::original_name);
+    fx.load().on(&tx).await.unwrap();
+    let book = FxBook::find(identify("rfr")).on(&tx).await.unwrap();
+    let name = |b: &FxBook| IcName::read(b.name.as_ref(), b.original_name.as_ref());
+    check("L17", &name(&book));
+    assert_encrypted_attribute!(
+        "L18",
+        &tx,
+        book,
+        FxRaw,
+        name,
+        |b: &FxBook| b.name.as_ref().map(|n| n.0.clone()),
+        |d: &FxRaw| d.name.clone().unwrap(),
+        |s: &String| Encrypted::<DetDown>::decrypt_text(s).unwrap()
+    );
+    let hit = FxBook::find_by(FxBook::name.eq(IcName::query("Ruby for Rails")))
+        .on(&tx)
+        .await
+        .unwrap();
+    check_held("L20", &["assert"], hit.is_some_and(|b| b.id == book.id));
 }
 
 #[tokio::test]
@@ -122,32 +133,25 @@ async fn encryption__encrypted_fixtures__test_fixtures_for_json_columns_get_encr
     let fx = Fixtures::new()
         .table::<FxJsonBook>(JSON_FIXTURES)
         .unwrap()
-        .encrypted::<DetDown>(FxJsonBook::name)
         .encrypted_document::<Plain>(FxJsonBook::metadata);
     fx.load().on(&tx).await.unwrap();
-    let id = i32::try_from(loco_orm::fixtures::identify("pickaxe")).unwrap();
-    let book = FxJsonBook::find(Id::new(id)).on(&tx).await.unwrap();
-    let stored = FxJsonRaw::find(Id::new(id))
-        .on(&tx)
-        .await
-        .unwrap()
-        .metadata
-        .unwrap()
-        .0;
-    let stored_text = stored.to_string();
-    check("L27", &Encrypted::<Plain>::encrypted(&stored_text));
-    let json = book.metadata.unwrap().0;
-    let decrypted: serde_json::Value =
-        serde_json::from_str(&Encrypted::<Plain>::decrypt_text(&stored_text).unwrap()).unwrap();
-    for round in 0..2 {
-        let base = 4 * round;
-        check_held(&format!("L28#{base}"), &["refute_equal"], stored != json);
-        check_held(
-            &format!("L28#{}", base + 1),
-            &["refute_equal"],
-            stored != json,
-        );
-        check(&format!("L28#{}", base + 2), &decrypted);
-        check(&format!("L28#{}", base + 3), &json);
-    }
+    let id = identify("pickaxe");
+    let book = FxJsonBook::find(id).on(&tx).await.unwrap();
+    let raw = FxJsonRaw::find(id).on(&tx).await.unwrap();
+    let stored = raw.metadata.unwrap().0.to_string();
+    check("L27", &Encrypted::<Plain>::encrypted(&stored));
+    // The stored value is the encrypted message as a JSON object; what it encrypts is the document's JSON text.
+    let deserialize = |message: &serde_json::Value| -> serde_json::Value {
+        let text = Encrypted::<Plain>::decrypt_text(&message.to_string()).unwrap();
+        serde_json::from_str(&text).unwrap()
+    };
+    assert_encrypted_attribute!(
+        "L28",
+        &tx,
+        book,
+        FxJsonRaw,
+        |b: &FxJsonBook| b.metadata.as_ref().map(|m| m.0.clone()),
+        |d: &FxJsonRaw| d.metadata.clone().unwrap().0,
+        deserialize
+    );
 }
