@@ -429,7 +429,7 @@ async fn redis_indexes_are_scored_by_expiry_and_hold_no_dead_members() {
 
     // A short-lived session is indexed under its expiry ...
     let mut short = store.record(data("gina"));
-    short.expires_at = now() + 1;
+    short.expires_at = now() + 2;
     insert(&store, "short", short.clone()).await;
     let score: f64 = ::redis::cmd("ZSCORE")
         .arg("loco:session:u:gina")
@@ -441,7 +441,7 @@ async fn redis_indexes_are_scored_by_expiry_and_hold_no_dead_members() {
 
     // ... and the next write for the user sweeps it once it is dead, so the
     // index cannot grow without bound.
-    tokio::time::sleep(std::time::Duration::from_millis(2100)).await;
+    tokio::time::sleep(std::time::Duration::from_millis(3100)).await;
     put(&store, "long", "gina").await;
     let n: i64 = ::redis::cmd("ZCARD")
         .arg("loco:session:u:gina")
