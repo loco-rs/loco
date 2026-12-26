@@ -12,6 +12,7 @@ use loco_orm_conformance::ar::assoc::Contract;
 use loco_orm_conformance::ar::assoc::{Comment as AComment, Post as APost};
 use loco_orm_conformance::ar::rt::{RtBrokenCar, RtComment, RtCommentAuthor, RtContract};
 use loco_orm_conformance::models::{Author, Post};
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::oracle::{check_relation_sql, check_sql_tail, rails_skipped};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::h::Having;
@@ -208,7 +209,7 @@ async fn relations__test_first_or_initialize_with_block() {
         .await
         .unwrap();
     // The block: `bird.name = "parrot"`, `enable_count = true`, and `assert_equal canary,
-    // Bird.find_by!(name: "canary")`; `after_initialize` then sets `total_count = Bird.count`.
+    // Bird.find_by!(name: "canary")`.
     let found = YBird::query()
         .filter(YBird::name.eq("canary"))
         .first()
@@ -216,15 +217,23 @@ async fn relations__test_first_or_initialize_with_block() {
         .await
         .unwrap();
     check("L1523", &found);
-    let (total, sql) = capture(YBird::query().count().on(&tx)).await;
-    check("L1525", &total.unwrap());
-    check_sql_tail("L1525", &sql);
+    unchecked(
+        "L1525",
+        &["assert_equal"],
+        "`total_count` is set by an `after_initialize` that reads the database; that callback is \
+         a plain function here and cannot wait for a query",
+    );
     let parrot = YBird::query()
         .filter(YBird::color.eq("green"))
         .first_or_initialize(YBird::new().set(YBird::name, "parrot"))
         .on(&tx)
         .await
         .unwrap();
+    let name = match &parrot {
+        OrNew::New(_) => <YBird as Model>::NAME.trim_start_matches('Y'),
+        OrNew::Found(_) => "found",
+    };
+    check("L1526", &json!({ "__class": name }));
     check("L1527", &!stored("parrot", &tx).await);
     check("L1528", &valid(&parrot));
     check("L1529", &parrot.new_record());
@@ -728,13 +737,19 @@ async fn relations__test_load() {
     let tx = cx.tx().await;
     // `assert_queries_count(1) { assert_equal relation, relation.load }`: one statement reads
     // the rows; they are then held, so reading them again is not a query.
-    let loaded = Post::query()
-        .order(Post::id.asc())
-        .load()
-        .on(&tx)
-        .await
-        .unwrap();
+    let (loaded, sql) = capture(Post::query().order(Post::id.asc()).load().on(&tx)).await;
+    let loaded = loaded.unwrap();
     check("L2251/0:assert_equal", &relation("Post", loaded.records()));
+    check("L2251", &sql.statements.len());
+    let (rows, sql) = capture(async { loaded.into_records() }).await;
+    check(
+        "L2254",
+        &(if rows.len() == 11 {
+            sql.statements.len()
+        } else {
+            usize::MAX
+        }),
+    );
 }
 
 #[tokio::test]

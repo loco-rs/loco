@@ -141,6 +141,7 @@ async fn relations__test_presence() {
             usize::MAX
         }),
     );
+    check_held("L2052", &["assert_predicate"], rows.loaded());
 }
 
 #[tokio::test]

@@ -1441,19 +1441,32 @@ async fn calculations__test_pluck_with_type_cast_does_not_corrupt_the_query_cach
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
-    let written = || {
-        Topic::filter(Topic::id.eq(Id::new(1)))
+    let relation = || Topic::filter(Topic::id.eq(Id::new(1)));
+    // `select(:written_on).load`, `pluck(:written_on)`, `select(:written_on).load`: one statement.
+    // The two loads are partial rows, the pluck casts: the value the cache gives back is the same.
+    let ((before, plucked, after), sql) = capture(async {
+        let load = || {
+            relation()
+                .select_partial((Topic::written_on,))
+                .all()
+                .on(&cache)
+        };
+        let before = load().await.unwrap()[0].get(Topic::written_on).unwrap();
+        let plucked = relation()
             .select(Topic::written_on)
             .all()
             .on(&cache)
-    };
-    // `select(:written_on).load`, `pluck(:written_on)`, `select(:written_on).load`: one statement.
-    let (_, sql) = capture(async {
-        let _ = written().await;
-        let _ = written().await;
-        written().await
+            .await
+            .unwrap();
+        let after = load().await.unwrap()[0].get(Topic::written_on).unwrap();
+        (before, plucked, after)
     })
     .await;
+    check_held(
+        "L987/0:assert",
+        &["assert"],
+        before.is_some() && before == after && plucked == [before],
+    );
     check("L987", &sql.statements.len());
 }
 
@@ -1813,19 +1826,21 @@ async fn calculations__test_should_return_type_casted_values_with_group_and_expr
 async fn calculations__test_distinct_count_all_with_custom_select_and_order() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `select("credit_limit % 10").distinct.order("credit_limit % 10")`: the remainder is
-    // the typed `%` operator.
+    // `select("credit_limit % 10").distinct.order("credit_limit % 10")`, as text like Rails: the typed
+    // `Account::credit_limit % 10` binds the 10 twice, and PostgreSQL then sees two expressions
+    // (`for SELECT DISTINCT, ORDER BY expressions must appear in select list`).
+    let remainder = || loco_orm::sql::raw_expr::<i64>("credit_limit % 10");
     let q = Account::query()
-        .select(Account::credit_limit % 10)
+        .select(remainder())
         .distinct()
-        .order((Account::credit_limit % 10).asc());
-    // Both lines are `assert_queries_count(1) { count }`: the keyed value is the number of
-    // statements the count sent (loco counts with `COUNT(DISTINCT expr)`, not Rails' derived
-    // table, so the SQL text is not compared), and the first inner `assert_equal` is the count (3).
-    let (n, sql, control) = capture_counted(q.clone().count_values().on(&tx)).await;
+        .order(remainder().asc());
+    // `count(:all)`, then `load.size`, each in `assert_queries_count(1)`: the keyed value is the number of
+    // statements the count sent (the SQL text is not compared), and the first inner `assert_equal`
+    // is the count (3).
+    let (n, sql, control) = capture_counted(q.clone().count().on(&tx)).await;
     check("L404", &(sql.statements.len() + control));
     check("L404/0:assert_equal", &n);
-    let (m, sql, control) = capture_counted(q.count_values().on(&tx)).await;
+    let (m, sql, control) = capture_counted(q.all().on(&tx)).await;
     check("L405", &(sql.statements.len() + control));
-    check("L405/0:assert_equal", &m);
+    check("L405/0:assert_equal", &m.unwrap().len());
 }

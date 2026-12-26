@@ -417,7 +417,7 @@ ruby = "test_count_on_invalid_columns_raises"
 class = "CalculationsTest"
 kind = "def"
 status = "port"
-decision = "D3504"
+decision = "D4156"
 tags = ["d3504:was:na(R03)", "t1e:was:compile-fail"]
 
 [[test]]
@@ -2095,8 +2095,8 @@ area = "querying"
 ruby = "test_sum_uses_enumerable_version_when_block_is_given"
 class = "CalculationsTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3606"
+status = "port"
+decision = "D4154"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -2175,7 +2175,7 @@ ruby = "test_minimum_and_maximum_on_tz_aware_attributes"
 class = "CalculationsTest"
 kind = "def"
 status = "port"
-decision = "D2520"
+decision = "D4153"
 tags = ["spec-gap:12.20", "spec:12.20"]
 
 [[test]]

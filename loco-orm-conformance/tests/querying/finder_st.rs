@@ -10,6 +10,21 @@ use loco_orm_conformance::ar::assoc::r1::Post;
 use loco_orm_conformance::ar::assoc::t3::Topic;
 use loco_orm_conformance::prelude::*;
 
+/// `Topic` with its `scope :by_lifo, -> { where(author_name: "lifo") }`.
+#[model(table_name = "topics")]
+pub struct LifoTopic {
+    pub id: Id<LifoTopic>,
+    pub author_name: Option<String>,
+}
+
+#[scopes]
+impl LifoTopic {
+    #[scope]
+    pub fn by_lifo(q: Query<Self>) -> Query<Self> {
+        q.filter(Self::author_name.eq("lifo"))
+    }
+}
+
 #[tokio::test]
 async fn finder_respond_to__test_should_respond_to_find_by_one_attribute_before_caching() {
     let cx = Cx::new(&["topics"]).await;
@@ -97,12 +112,14 @@ async fn relations__test_respond_to_class_methods_and_scopes() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
     // `Topic.all.by_lifo`: a scope called on a relation.
-    let by_lifo = Topic::query()
-        .filter(Topic::author_name.eq("Lifo"))
-        .all()
+    LifoTopic::new()
+        .set(LifoTopic::author_name, "lifo")
+        .create()
         .on(&tx)
-        .await;
-    check("L614", &by_lifo.is_ok());
+        .await
+        .unwrap();
+    let by_lifo = LifoTopic::query().by_lifo().all().on(&tx).await.unwrap();
+    check("L614", &(by_lifo.len() == 1));
 }
 
 #[tokio::test]

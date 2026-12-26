@@ -36,23 +36,29 @@ async fn adapters__postgresql__schema__test_schema_dumps_index_included_columns(
         return;
     }
     let cx = Cx::new(&["companies"]).await;
-    let index = cx
+    let dump = cx
         .db()
-        .schema()
-        .indexes("companies")
+        .dump_schema(&loco_orm::migrate::DumpOptions::new().only(&["companies"]))
         .await
         .unwrap()
-        .into_iter()
-        .find(|i| i.name == "company_include_index")
+        .render();
+    // The dump's own statement for the index, as one line.
+    let start = dump
+        .match_indices("t.index(")
+        .map(|(at, _)| &dump[at..])
+        .find(|rest| rest[..rest.find(';').unwrap()].contains("company_include_index"))
         .expect("company_include_index");
-    // Rails' dump line: `t.index [..], name: "..", include: [..]`, built from what the catalog reports.
-    let line = format!(
-        "t.index {}, name: {:?}, include: {}",
-        list(&index.columns),
-        index.name,
-        list(&index.include)
-    );
-    check("L876", &line);
+    let line: String = start[..start.find(';').unwrap()]
+        .lines()
+        .map(str::trim)
+        .collect();
+    // `t.index([..]).name("..").include([..])` is Rails' `t.index [..], name: "..", include: [..]`.
+    let rails = line
+        .replace("t.index([", "t.index [")
+        .replace("]).name(", "], name: ")
+        .replace(").include([", ", include: [")
+        .replace("])", "]");
+    check("L876", &rails);
 }
 
 async fn trains_with_name() -> Mig {

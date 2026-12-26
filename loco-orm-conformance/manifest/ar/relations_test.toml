@@ -1261,7 +1261,7 @@ ruby = "test_size_with_eager_loading_and_custom_select_and_order"
 class = "RelationTest"
 kind = "def"
 status = "port"
-decision = "D2221"
+decision = "D4156"
 tags = ["was:na(R03)", "t1e:was:port"]
 
 [[test]]
@@ -1294,7 +1294,7 @@ ruby = "test_count_explicit_columns"
 class = "RelationTest"
 kind = "def"
 status = "port"
-decision = "D3502"
+decision = "D4156"
 tags = ["d3502:was:na(R03)", "t1e:was:port"]
 
 [[test]]
@@ -2876,7 +2876,8 @@ area = "querying"
 ruby = "test_#{method}_with_blank_value"
 class = "RelationTest"
 kind = "test"
-status = "compile-fail"
+status = "port"
+decision = "D4150"
 
 [[test]]
 id = "relations__test_multiple_find_or_create_by_within_transactions"

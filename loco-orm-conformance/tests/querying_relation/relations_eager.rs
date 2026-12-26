@@ -91,10 +91,15 @@ async fn relations__test_references_triggers_eager_loading() {
         "L1896",
         &!joined(&EPost::query().includes(EPost::comments), &cx),
     );
-    // `.references(:comments)` joins it: loco-orm says so with `eager_load`.
+    // `.references(:comments)` joins it.
     check(
         "L1897",
-        &joined(&EPost::query().eager_load(EPost::comments), &cx),
+        &joined(
+            &EPost::query()
+                .includes(EPost::comments)
+                .references(EPost::comments),
+            &cx,
+        ),
     );
 }
 
@@ -111,9 +116,9 @@ async fn relations__test_references_doesnt_trigger_eager_loading_if_reference_no
 async fn relations__test_order_triggers_eager_loading() {
     let cx = Cx::new(FIXTURES).await;
     let query = EPost::query()
-        .eager_load(EPost::comments)
+        .includes(EPost::comments)
         .order(loco_orm::sql::raw_expr::<i64>("comments.label ASC"));
-    check("L1907", &joined(&query, &cx));
+    check("L1907", &(query.eager_loading() && joined(&query, &cx)));
 }
 
 #[tokio::test]
@@ -122,16 +127,16 @@ async fn relations__test_order_doesnt_trigger_eager_loading_when_ordering_using_
     let query = EPost::query()
         .includes(EPost::comments)
         .order(loco_orm::sql::raw_expr::<i64>("posts.title ASC"));
-    check("L1912", &!joined(&query, &cx));
+    check("L1912", &!(query.eager_loading() || joined(&query, &cx)));
 }
 
 #[tokio::test]
 async fn relations__test_order_triggers_eager_loading_when_ordering_using_symbols() {
     let cx = Cx::new(FIXTURES).await;
     let query = EPost::query()
-        .eager_load(EPost::comments)
-        .order(EComment::label.asc());
-    check("L1917", &joined(&query, &cx));
+        .includes(EPost::comments)
+        .order(loco_orm::sql::raw_expr::<i64>("comments.label"));
+    check("L1917", &(query.eager_loading() && joined(&query, &cx)));
 }
 
 #[tokio::test]
@@ -141,16 +146,16 @@ async fn relations__test_order_doesnt_trigger_eager_loading_when_ordering_using_
     let query = EPost::query()
         .includes(EPost::comments)
         .order(EPost::title.asc());
-    check("L1922", &!joined(&query, &cx));
+    check("L1922", &!(query.eager_loading() || joined(&query, &cx)));
 }
 
 #[tokio::test]
 async fn relations__test_order_triggers_eager_loading_when_ordering_using_hash_syntax() {
     let cx = Cx::new(FIXTURES).await;
     let query = EPost::query()
-        .eager_load(EPost::comments)
-        .order(EComment::label.asc());
-    check("L1927", &joined(&query, &cx));
+        .includes(EPost::comments)
+        .order(loco_orm::sql::raw_expr::<i64>("comments.label ASC"));
+    check("L1927", &(query.eager_loading() && joined(&query, &cx)));
 }
 
 #[tokio::test]
@@ -160,5 +165,5 @@ async fn relations__test_order_doesnt_trigger_eager_loading_when_ordering_using_
     let query = EPost::query()
         .includes(EPost::comments)
         .order(EPost::title.asc());
-    check("L1932", &!joined(&query, &cx));
+    check("L1932", &!(query.eager_loading() || joined(&query, &cx)));
 }
