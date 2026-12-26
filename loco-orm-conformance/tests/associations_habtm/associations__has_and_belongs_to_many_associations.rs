@@ -798,11 +798,6 @@ async fn associations__has_and_belongs_to_many_associations__test_associations_w
             .unwrap(),
     );
     // `clear` through the scoped collection takes the join rows of every developer, not of David alone.
-    if known_gap(TestDialect::Sqlite, "scoped-habtm-clear")
-        || known_gap(TestDialect::Postgres, "scoped-habtm-clear")
-    {
-        return;
-    }
     active_record
         .assoc(Project::developers_named_david)
         .clear()

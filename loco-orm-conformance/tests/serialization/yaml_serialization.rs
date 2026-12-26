@@ -2,8 +2,10 @@
 //! `Serialize` / `Deserialize` on it and the YAML is serde's. Rails' own `!ruby/object` wire format is Ruby-only.
 use loco_orm::msgpack::wire::RailsYaml;
 use loco_orm::types::Attr;
+use loco_orm::write::tracked::Tracked;
 use loco_orm::zone::{with_zone, TimeZone, ZonedAttr};
 use loco_orm::Coded;
+use loco_orm::NewRow;
 use loco_orm_conformance::ar::assoc::xg::round_trip::Topic as RoundTripTopic;
 use loco_orm_conformance::ar::assoc::xg::RoundTripContentTopic;
 use loco_orm_conformance::oracle::check_held;
@@ -132,38 +134,72 @@ async fn yaml_serialization__test_yaml_encoding_keeps_false_values() {
     check("L149", &dumped.approved);
 }
 
-// Rails dumps an unsaved record to YAML and loads it as an unsaved record. A draft has no YAML form here.
-#[tokio::test]
-async fn yaml_serialization__test_new_records_remain_new_after_round_trip() {
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "yaml-of-unsaved-changes",
-    ) {
-        return;
-    }
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "yaml-of-unsaved-changes",
-    ) {
-        return;
-    }
-    unreachable!("the gap is built: check it here, or make the row `compile-fail` again (D4001)");
+/// `Author` in Rails' YAML.
+#[model(table_name = "authors", wire)]
+struct WireAuthor {
+    id: Id<WireAuthor>,
+    name: String,
 }
 
-// Rails dumps a changed record to YAML with its old values and its changes. `Tracked` has no YAML form here.
+/// A new record is `Unsaved`, a stored one the model: each document loads as what it was, and as nothing else.
+#[tokio::test]
+async fn yaml_serialization__test_new_records_remain_new_after_round_trip() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let still_new = |text: &str| RailsYaml::load_unsaved::<RoundTripTopic>(text).is_ok();
+    let stored = |text: &str| RailsYaml::load::<RoundTripTopic>(text).is_ok();
+    let rows = async || RoundTripTopic::query().count().on(&tx).await.unwrap();
+    let before = rows().await;
+
+    let new = RoundTripTopic::new().set(RoundTripTopic::content, Coded(String::new()));
+    let topic = new.clone().unsaved(&tx).await.unwrap();
+    check_held("L68", &["assert_predicate"], rows().await == before);
+    let text = RailsYaml::dump_unsaved(&topic).unwrap();
+    check_held("L69", &["assert_predicate"], still_new(&text));
+
+    let topic = new.create().on(&tx).await.unwrap();
+    let text = RailsYaml::dump(&topic).unwrap();
+    check("L73", &(rows().await == before));
+    check("L74", &(still_new(&text) || !stored(&text)));
+
+    let topic = RoundTripTopic::query()
+        .order(RoundTripTopic::id.desc())
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let text = RailsYaml::dump(&topic).unwrap();
+    let found = RoundTripTopic::filter(RoundTripTopic::id.eq(topic.id))
+        .exists()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L78", &!found);
+    check("L79", &(still_new(&text) || !stored(&text)));
+}
+
+/// `author.name = "Sean"` on a tracked record: the change goes through the document.
 #[tokio::test]
 async fn yaml_serialization__test_yaml_encoding_keeps_mutations() {
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "yaml-of-unsaved-changes",
-    ) {
-        return;
-    }
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "yaml-of-unsaved-changes",
-    ) {
-        return;
-    }
-    unreachable!("the gap is built: check it here, or make the row `compile-fail` again (D4001)");
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let author = WireAuthor::query()
+        .order(WireAuthor::id.asc())
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let mut author = Tracked::new(author);
+    author.name = "Sean".to_owned();
+    let dumped =
+        RailsYaml::load_tracked::<WireAuthor>(&RailsYaml::dump_tracked(&author).unwrap()).unwrap();
+    check("L139", &dumped.name);
+    check("L140", &dumped.original().name);
+    assert_eq!(dumped.changes(), author.changes());
+    check(
+        "L141",
+        &serde_json::json!({ "name": [dumped.original().name, dumped.name] }),
+    );
 }

@@ -1118,20 +1118,15 @@ async fn quoting__test_quoted_time_local() {
 #[tokio::test]
 async fn quoting__test_quoted_time_dst_local() {
     // Rails puts the instant on 2000-01-01 before it asks the zone, so a July time is shown at the winter offset
-    // (14:30, not 15:30). A `time` value here is a time of day already; nothing takes an instant.
-    if known_gap(TestDialect::Sqlite, "quoted-time-of-an-instant")
-        || known_gap(TestDialect::Postgres, "quoted-time-of-an-instant")
-    {
-        return;
-    }
-    let cx = Cx::in_zone(&[], "America/New_York").await;
+    // (14:30, not 15:30).
+    let _cx = Cx::in_zone(&[], "America/New_York").await;
     let offset = chrono::FixedOffset::east_opt(4 * 3600 + 1800).unwrap_or_else(|| panic!("offset"));
     let t = chrono::TimeZone::with_ymd_and_hms(&offset, 2000, 7, 1, 0, 0, 0)
         .single()
         .unwrap_or_else(|| panic!("time"));
     check(
         "L116",
-        &quoted_time(cx.db(), t.with_timezone(&chrono::Local).time()),
+        &loco_orm::raw::quoting::quoted_time(&t, loco_orm::exec::DefaultTimezone::Local),
     );
 }
 

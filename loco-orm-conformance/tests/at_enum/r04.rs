@@ -4,7 +4,9 @@
 use super::enum_test::{is_first, is_not_first};
 use super::models::*;
 use loco_orm::types::cast::{self, Casted};
+use loco_orm::types::DbBoolEnum;
 use loco_orm::types::DbIntEnum;
+use loco_orm::write::tracked::Tracked;
 use loco_orm_conformance::fixtures::books;
 use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::oracle::{known_gap, Dialect};
@@ -106,6 +108,21 @@ async fn enum__test_find_via_where_with_values_to_s() {
     is_first("L112", books::AWDR, q(EBook::cover.eq(Cover::Soft)), &tx).await;
 }
 
+/// `enum :boolean_status, { enabled: true, disabled: false }`.
+#[db_enum(bool, on(BooleanBook::boolean_status))]
+enum BooleanStatus {
+    #[stored(true)]
+    Enabled,
+    #[stored(false)]
+    Disabled,
+}
+
+#[model(table_name = "books")]
+struct BooleanBook {
+    id: Id<BooleanBook, i32>,
+    boolean_status: Option<BooleanStatus>,
+}
+
 #[allow(
     clippy::unused_async,
     reason = "the port keeps the async signature its call sites await; test code"
@@ -149,13 +166,19 @@ async fn enum__test_assign_false_value_to_a_field_defined_as_not_boolean() {
 
 #[tokio::test]
 async fn enum__test_assign_false_value_to_a_field_defined_as_boolean() {
-    if known_gap(Dialect::Sqlite, "enum-boolean") || known_gap(Dialect::Postgres, "enum-boolean") {
-        return;
-    }
-    let _cx = Cx::new(FIXTURES).await;
-    // `enum :boolean_status, { enabled: true, disabled: false }`: `#[db_enum]` stores an integer,
-    // a text or a float, so the column stays a `bool` and `false` has no label.
-    check("L385", &cast::boolean("false"));
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `@book.boolean_status = false`: the stored value names the label.
+    let mut book = Tracked::new(
+        BooleanBook::new()
+            .set(BooleanBook::boolean_status, BooleanStatus::Enabled)
+            .create()
+            .on(&tx)
+            .await
+            .unwrap(),
+    );
+    book.boolean_status = BooleanStatus::from_bool(false);
+    check("L385", &book.is_disabled().then_some("disabled"));
 }
 
 #[tokio::test]
@@ -181,19 +204,16 @@ async fn enum__test_attribute_before_type_cast() {
 
 #[tokio::test]
 async fn enum__test_find_via_where_should_be_type_casted() {
-    if known_gap(Dialect::Sqlite, "enum-boolean") || known_gap(Dialect::Postgres, "enum-boolean") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Book.enabled.create!`: the `enabled` boolean status.
-    let book = EBook::new()
-        .set(EBook::boolean_status, true)
+    let book = BooleanBook::new()
+        .set(BooleanBook::boolean_status, BooleanStatus::Enabled)
         .create()
         .on(&tx)
         .await
         .unwrap();
-    check("L148", &(book.boolean_status == Some(true)));
+    check("L148", &book.is_enabled());
     // `where(boolean_status: "true")`: the text is cast to the boolean.
     let enabled = cast::boolean(&true.to_string()).unwrap();
     check(

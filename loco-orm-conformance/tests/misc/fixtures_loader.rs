@@ -225,9 +225,6 @@ async fn reset_then_save(tx: &loco_orm::Transaction<'_>, which: usize) -> i64 {
 #[tokio::test]
 async fn fixtures__test_resets_to_min_pk_with_specified_pk_and_sequence() {
     // `reset_pk_sequence!(table, primary_key, sequence_name)`: `reset_pk_sequence` takes the table only.
-    if known_gap(TestDialect::Postgres, "reset-named-sequence") {
-        return;
-    }
     let cx = Cx::new(&[]).await;
     if oracle::rails_skipped() {
         return;

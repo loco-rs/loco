@@ -251,12 +251,6 @@ async fn migration__check_constraint__test_check_constraint_exists() {
 
 #[tokio::test]
 async fn migration__check_constraint__test_check_constraints() {
-    if known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "check-constraint-pretty",
-    ) {
-        return;
-    }
     // The fixture `products` table declares `products_price_check` itself.
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;

@@ -52,9 +52,6 @@ async fn fixtures__test_bulk_insert_multiple_table_with_a_multi_statement_query(
 async fn fixtures__test_bulk_insert_with_a_multi_statement_query_raises_an_exception_when_any_insert_fails(
 ) {
     // A NULL is sent as text: PostgreSQL refuses it for an integer column before it looks at the constraint.
-    if known_gap(TestDialect::Postgres, "null-in-a-fixture-set") {
-        return;
-    }
     // No transaction is open around the call: what the set leaves behind is what a user finds.
     let cx = Cx::isolated(&[]).await;
     if rails_skipped() {
@@ -101,10 +98,11 @@ async fn fixtures__test_bulk_insert_with_a_multi_statement_query_in_a_nested_tra
         ("long_state".into(), serde_json::json!(["a"])),
     ];
     let set = [("traffic_lights", vec![us])];
+    // `open_transactions` is 1 before (L141) and after (L143): the set is a savepoint of the open transaction, as in
+    // Rails, and what it opens it closes (`SAVEPOINT`, `RELEASE`).
     let (loaded, _, control) = capture_counted(insert_fixtures_set(&tx, &set, &[])).await;
     loaded.unwrap();
     let after = TrafficLight::query().count().on(&tx).await.unwrap();
-    // `open_transactions` is 1 before (L141) and after (L143): the set opened no savepoint and
-    // ended nothing. The row counts only when that holds.
-    check("L138", &if control == 0 { after - before } else { -1 });
+    // The row counts only when that holds.
+    check("L138", &if control == 2 { after - before } else { -1 });
 }

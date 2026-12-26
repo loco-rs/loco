@@ -1028,9 +1028,6 @@ async fn adapters__postgresql__range__test_ranges_correctly_escape_input() {
 
 #[tokio::test]
 async fn adapters__postgresql__range__test_empty_string_range_values() {
-    if known_gap(OracleDialect::Postgres, "range-empty-text-is-empty") {
-        return;
-    }
     if rails_skipped() {
         return;
     }
@@ -1038,15 +1035,15 @@ async fn adapters__postgresql__range__test_empty_string_range_values() {
     let made = PostgresqlRange::new()
         .set(
             PostgresqlRange::int4_range,
-            "".parse::<PgRange<i32>>().unwrap(),
+            loco_orm::pg::parse_blank_as_none::<PgRange<i32>>("").unwrap(),
         )
         .set(
             PostgresqlRange::int8_range,
-            "".parse::<PgRange<i64>>().unwrap(),
+            loco_orm::pg::parse_blank_as_none::<PgRange<i64>>("").unwrap(),
         )
         .set(
             PostgresqlRange::float_range,
-            "".parse::<PgRange<CustomRange<FloatRange>>>().unwrap(),
+            loco_orm::pg::parse_blank_as_none::<PgRange<CustomRange<FloatRange>>>("").unwrap(),
         )
         .create()
         .on(m.db())
