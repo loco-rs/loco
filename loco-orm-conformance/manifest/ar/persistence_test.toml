@@ -1106,6 +1106,7 @@ ruby = "test_update_column_touch_option"
 class = "PersistenceTest"
 kind = "def"
 status = "port"
+decision = "D4158"
 
 [[test]]
 id = "persistence__test_update_column_touch_option_with_specific_time"
@@ -1115,6 +1116,7 @@ ruby = "test_update_column_touch_option_with_specific_time"
 class = "PersistenceTest"
 kind = "def"
 status = "port"
+decision = "D4158"
 
 [[test]]
 id = "persistence__test_update_column_should_not_use_setter_method"
@@ -1209,6 +1211,7 @@ ruby = "test_update_columns_touch_option_updates_timestamps"
 class = "PersistenceTest"
 kind = "def"
 status = "port"
+decision = "D4158"
 
 [[test]]
 id = "persistence__test_update_columns_touch_option_explicit_column_names"
@@ -1218,6 +1221,7 @@ ruby = "test_update_columns_touch_option_explicit_column_names"
 class = "PersistenceTest"
 kind = "def"
 status = "port"
+decision = "D4158"
 
 [[test]]
 id = "persistence__test_update_columns_touch_option_not_overwrite_explicit_attribute"
@@ -1227,6 +1231,7 @@ ruby = "test_update_columns_touch_option_not_overwrite_explicit_attribute"
 class = "PersistenceTest"
 kind = "def"
 status = "port"
+decision = "D4158"
 
 [[test]]
 id = "persistence__test_update_columns_touch_option_not_overwrite_explicit_attribute_with_string_key"
@@ -1236,7 +1241,7 @@ ruby = "test_update_columns_touch_option_not_overwrite_explicit_attribute_with_s
 class = "PersistenceTest"
 kind = "def"
 status = "port"
-decision = "D3506"
+decision = "D4158"
 tags = ["d3506:was:na(R03)", "spec:11:string-column"]
 
 [[test]]
@@ -1247,6 +1252,7 @@ ruby = "test_update_columns_touch_option_with_specific_time"
 class = "PersistenceTest"
 kind = "def"
 status = "port"
+decision = "D4158"
 
 [[test]]
 id = "persistence__test_update_columns_should_not_use_setter_method"
