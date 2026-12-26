@@ -9,7 +9,7 @@
 use loco_orm_conformance::ar::assoc::DevelopersProject;
 use loco_orm_conformance::fixtures;
 use loco_orm_conformance::models::{BookIdentifier, Computer};
-use loco_orm_conformance::oracle::{check_instants, Instants};
+use loco_orm_conformance::oracle::{self, check_instants, check_passes, Instants};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser;
 use serde_json::Value;
@@ -38,18 +38,25 @@ fn read_doc<T: serde::de::DeserializeOwned>(text: Option<String>) -> Option<T> {
 
 #[tokio::test]
 async fn attribute_methods__test_aliasing_id_attribute_allows_reading_the_column_value() {
+    use loco_orm_conformance::ar::assoc::xq::{shouting, TitlePrimaryKeyTopic};
+
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Topic.create(id: 123_456, title: "title")`, then read through `alias_attribute :id_value, :id`
-    // (`becomes(TitlePrimaryKeyTopic)` only re-keys the object; the column read is the same).
-    let topic = AtTopic::new()
-        .set(AtTopic::id, Id::new(123_456))
-        .set(AtTopic::title, "title")
+    // `Topic.create(id: 123_456, title: "title").becomes(TitlePrimaryKeyTopic).id_value`: the
+    // `id` column of a model keyed by its title.
+    let topic: TitlePrimaryKeyTopic = shouting::Topic::new()
+        .set(shouting::Topic::id, Id::new(123_456))
+        .set(shouting::Topic::title, "title")
         .create()
         .on(&tx)
         .await
+        .unwrap()
+        .becomes()
         .unwrap();
-    check("L87", &topic.change().attribute(AtTopic::id_value));
+    check(
+        "L87",
+        &topic.change().attribute(TitlePrimaryKeyTopic::topic_id),
+    );
 }
 
 #[tokio::test]
@@ -367,7 +374,7 @@ async fn attribute_methods__test_create_through_factory() {
         .await
         .unwrap();
     let reloaded = AtTopic::find(topic.id).on(&tx).await.unwrap();
-    check("L409", &reloaded);
+    check("L409", &(topic == reloaded).then_some(reloaded));
 }
 
 #[tokio::test]
@@ -388,11 +395,10 @@ async fn attribute_methods__test_write_attribute() {
 #[tokio::test]
 async fn attribute_methods__test_write_attribute_can_write_aliased_attributes_as_well() {
     let cx = Cx::new(FIXTURES).await;
-    // `Topic.new(title: "Don't change the topic")`, then `write_attribute :heading, "New topic"`
-    // (the setter of the aliased column is `title`).
+    // `Topic.new(title: "Don't change the topic")`, then `write_attribute :heading, "New topic"`.
     let topic = AtTopic::new()
         .set(AtTopic::title, "Don't change the topic")
-        .set(AtTopic::title, "New topic");
+        .set(AtTopic::heading, "New topic");
     check("L431", &topic.attribute(AtTopic::title));
     drop(cx);
 }
@@ -408,25 +414,23 @@ async fn attribute_methods__test_write_attribute_allows_writing_to_aliased_attri
         .await
         .unwrap()
         .expect("a topic");
-    // `topic.update_columns(heading: "Hello!")` and `topic.update(heading: "Hello!")`.
+    // `topic.update_columns(heading: "Hello!")`, then `topic.update(heading: "Hello!")`.
     let first = topic
-        .clone()
         .change()
-        .set(AtTopic::title, "Hello!")
+        .set(AtTopic::heading, "Hello!")
+        .update_columns()
+        .on(&tx)
+        .await;
+    let hello = |topic: &AtTopic| topic.title.as_deref() == Some("Hello!");
+    check("L448", &first.as_ref().is_ok_and(hello));
+    let second = first
+        .unwrap()
+        .change()
+        .set(AtTopic::heading, "Hello!")
         .update()
         .on(&tx)
         .await;
-    check("L448", &(first.unwrap().title.as_deref() == Some("Hello!")));
-    let second = topic
-        .change()
-        .set(AtTopic::title, "Hello!")
-        .update()
-        .on(&tx)
-        .await;
-    check(
-        "L449",
-        &(second.unwrap().title.as_deref() == Some("Hello!")),
-    );
+    check("L449", &second.as_ref().is_ok_and(hello));
 }
 
 #[tokio::test]
@@ -453,13 +457,50 @@ async fn attribute_methods__test_read_attribute_can_read_aliased_attributes_as_w
     drop(cx);
 }
 
+/// `Computer.select(:id, :extendedWarranty).first`: only the selected columns are there.
+#[tokio::test]
+async fn attribute_methods__test_read_attribute_raises_activemodel_missingattributeerror_when_the_attribute_isn_t_selected(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let computer = Computer::query()
+        .select_partial((Computer::id, Computer::extended_warranty))
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check_err("L474", &computer.get(Computer::developer));
+    check("L477", &computer.get(Computer::extended_warranty).unwrap());
+    // A name that is no column reads as nil in Rails: `Computer::no_column_exists` does not compile.
+    oracle::unchecked(
+        "L478",
+        &["assert_nothing_raised"],
+        "a column the model does not have cannot be named",
+    );
+}
+
 #[tokio::test]
 async fn attribute_methods__test_write_nil_to_time_attribute() {
-    let cx = Cx::new(FIXTURES).await;
-    // `record.written_on = nil` on a time zone aware topic (zones are always UTC here, SPEC 12.20).
-    let record = AtTopic::new().set(AtTopic::written_on, None::<NaiveDateTime>);
-    check("L781", &record.attribute(AtTopic::written_on));
-    drop(cx);
+    use crate::zone::ZoneTopic;
+    use loco_orm::zone::{with_zone, TimeZone};
+
+    let _cx = Cx::new(FIXTURES).await;
+    let pacific = TimeZone::named("Pacific Time (US & Canada)").unwrap();
+    // `record.written_on = nil` on a zone-aware attribute that held a time.
+    with_zone(pacific, async {
+        let record = ZoneTopic::new()
+            .set(
+                ZoneTopic::written_on,
+                loco_orm::types::Attr::cast("2008-01-01").unwrap(),
+            )
+            .set(ZoneTopic::written_on, None);
+        check(
+            "L781",
+            &record.attribute(ZoneTopic::written_on).map(|t| t.0.utc()),
+        );
+    })
+    .await;
 }
 
 #[tokio::test]
@@ -559,63 +600,79 @@ async fn attribute_methods__test_aliases_to_the_same_attribute_name_do_not_confl
     drop(cx);
 }
 
-/// `Time.current.utc.to_i` is the clock, so the trace's epoch values are volatile: the port compares
-/// each read-back against the timestamp it wrote. Zones are UTC only (SPEC 12.20), so the
-/// `in_time_zone "Pacific Time"` half of the Rails test is the same steps; the converter wrapper
-/// of L1013 has no equivalent, and the value is `NaiveDateTime` throughout.
+/// `Time.current.utc.to_i` is the clock, so the recorded epochs are volatile: each value read back
+/// is compared with the one written. In a zone the attribute is the zone-aware type over the same
+/// column (`ZonedEpoch`), Rails' `TimeZoneConverter` around `EpochTimestamp`.
 #[tokio::test]
 async fn attribute_methods__test_time_zone_aware_custom_attributes() {
-    use crate::models::AtEpoch;
-    use loco_orm::types::Attr;
+    use crate::models::{AtEpoch, AtZonedEpoch, EpochTimestamp, ZonedEpoch};
+    use loco_orm::types::{Attr, AttributeType};
+    use loco_orm::zone::{with_zone, TimeZone};
+    use loco_orm_conformance::oracle::check_held;
+
+    /// Whether the attribute's declared type is `T`.
+    fn typed<T: 'static, A: AttributeType + 'static>(_: &Option<Attr<A>>) -> bool {
+        std::any::TypeId::of::<T>() == std::any::TypeId::of::<A>()
+    }
 
     let cx = Cx::new(&["minimalistics"]).await;
     let tx = cx.tx().await;
     let timestamp = chrono::Utc::now().timestamp();
+    let cast = || Attr::cast(timestamp).unwrap().unwrap();
+
+    let record_1 = AtEpoch::new()
+        .set(AtEpoch::expires_at, cast())
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
     let epoch = |row: &AtEpoch| row.expires_at.as_ref().map(|a| a.0.and_utc().timestamp());
-    let instant = |secs: i64| {
-        chrono::DateTime::from_timestamp(secs, 0)
-            .unwrap()
-            .naive_utc()
-    };
-    // L1002/L1006/L1007, then L1016/L1020/L1021 inside `in_time_zone`.
-    for keys in [["L1002", "L1006", "L1007"], ["L1016", "L1020", "L1021"]] {
-        // `create!(expires_at: timestamp)`
-        let record_1 = AtEpoch::new()
-            .set(AtEpoch::expires_at, Attr::cast(timestamp).unwrap().unwrap())
+    check_held(
+        "L999",
+        &["assert_kind_of"],
+        typed::<EpochTimestamp, _>(&record_1.expires_at),
+    );
+    check_passes("L1002", epoch(&record_1) == Some(timestamp));
+    AtEpoch::insert_all([AtEpoch::new().set(AtEpoch::expires_at, cast())])
+        .run()
+        .on(&tx)
+        .await
+        .unwrap();
+    let record_2 = AtEpoch::last().on(&tx).await.unwrap().unwrap();
+    check_held("L1006", &["refute_equal"], record_1.id != record_2.id);
+    check_passes("L1007", epoch(&record_2) == Some(timestamp));
+
+    let pacific = TimeZone::named("Pacific Time (US & Canada)").unwrap();
+    with_zone(pacific, async {
+        let cast = || Attr::cast(timestamp).unwrap().unwrap();
+        let epoch = |row: &AtZonedEpoch| {
+            row.expires_at
+                .as_ref()
+                .filter(|a| a.0.time_zone() == pacific)
+                .map(|a| a.0.utc().timestamp())
+        };
+        let record_1 = AtZonedEpoch::new()
+            .set(AtZonedEpoch::expires_at, cast())
             .create()
             .on(&tx)
             .await
             .unwrap();
-        let read_1 = epoch(&record_1).unwrap();
-        check_instants(
-            keys[0],
-            Instants::Equal,
-            instant(read_1),
-            instant(timestamp),
+        check_held(
+            "L1013",
+            &["assert_kind_of"],
+            typed::<ZonedEpoch, _>(&record_1.expires_at),
         );
-        // `insert!({ expires_at: timestamp })` then `model.last`.
-        AtEpoch::new()
-            .set(AtEpoch::expires_at, Attr::cast(timestamp).unwrap().unwrap())
-            .create()
+        check_passes("L1016", epoch(&record_1) == Some(timestamp));
+        AtZonedEpoch::insert_all([AtZonedEpoch::new().set(AtZonedEpoch::expires_at, cast())])
+            .run()
             .on(&tx)
             .await
             .unwrap();
-        let record_2 = AtEpoch::last().on(&tx).await.unwrap().unwrap();
-        // `refute_equal record_1, record_2`: distinct records, compared by id.
-        check_instants(
-            keys[1],
-            Instants::NotEqual,
-            instant(*record_1.id.get()),
-            instant(*record_2.id.get()),
-        );
-        let read_2 = epoch(&record_2).unwrap();
-        check_instants(
-            keys[2],
-            Instants::Equal,
-            instant(read_2),
-            instant(timestamp),
-        );
-    }
+        let record_2 = AtZonedEpoch::last().on(&tx).await.unwrap().unwrap();
+        check_held("L1020", &["refute_equal"], record_1.id != record_2.id);
+        check_passes("L1021", epoch(&record_2) == Some(timestamp));
+    })
+    .await;
 }
 
 // ---- the attribute names and aliases of a model (D2621) -----------------------------------------
@@ -675,14 +732,12 @@ async fn attribute_methods__test_id_value_alias_is_not_defined_if_id_column_does
     check("L116", &aliases::<loco_orm_conformance::models::Keyboard>());
 }
 
-/// `attribute_method?(:title)`, `(:title=)`, `(:wibble)`: a name is an attribute method when it
-/// (without its writer's `=`) names an attribute.
+/// `attribute_method?(:title)`, `(:title=)`, `(:wibble)`, asked of the model's `AttributeMethods`.
 #[tokio::test]
 async fn attribute_methods__test_attribute_method() {
     let _cx = Cx::new(&[]).await;
-    let method = |name: &str| {
-        <AtTopic as loco_orm::__private::Model>::has_attribute(name.trim_end_matches('='))
-    };
+    let methods = loco_orm::write::tracked::AttributeMethods::<AtTopic>::new();
+    let method = |name: &str| methods.responds_to(name);
     check("L1330", &method("title"));
     check("L1331", &method("title="));
     check("L1332", &method("wibble"));

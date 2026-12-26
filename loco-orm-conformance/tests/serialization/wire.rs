@@ -192,24 +192,29 @@ async fn attribute_methods__test_should_unserialize_attributes_for_frozen_record
 
 #[tokio::test]
 async fn attribute_methods__test_yaml_dumping_a_record_with_time_zone_aware_attribute() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let record = Topic::new()
-        .set(Topic::content, Coded(String::new()))
-        .set(
-            Topic::written_on,
-            chrono::NaiveDate::from_ymd_opt(2014, 1, 1)
-                .unwrap()
-                .and_hms_opt(0, 0, 0)
-                .unwrap(),
-        )
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let payload = RailsYaml::dump(&record).unwrap();
-    let loaded = RailsYaml::load::<Topic>(&payload).unwrap();
-    check_sequence_ids("L901", &(loaded == record).then_some(loaded), "id");
+    let _cx = Cx::new(FIXTURES).await;
+    let pacific = loco_orm::zone::TimeZone::named("Pacific Time (US & Canada)").unwrap();
+    loco_orm::zone::with_zone(pacific, async {
+        // `Topic.new(id: 1)`: an unsaved record is its column values.
+        let record = Topic::new()
+            .set(Topic::id, Id::new(1))
+            .set(
+                Topic::written_on,
+                chrono::NaiveDate::from_ymd_opt(2014, 1, 1)
+                    .unwrap()
+                    .and_hms_opt(0, 0, 0)
+                    .unwrap(),
+            )
+            .attribute_binds();
+        let payload = RailsYaml::dump_binds::<Topic>(&record, true).unwrap();
+        let loaded = RailsYaml::load_binds::<Topic>(&payload).unwrap();
+        let of = loco_orm_conformance::ser::record_of::<Topic>;
+        check(
+            "L901",
+            &(of(loaded.clone()) == of(record)).then(|| of(loaded)),
+        );
+    })
+    .await;
 }
 
 #[tokio::test]
