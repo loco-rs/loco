@@ -41,8 +41,8 @@ area = "attributes"
 ruby = "test_immutable_value_objects"
 class = "AggregationsTest"
 kind = "def"
-status = "compile-fail"
-decision = "D2406"
+status = "port"
+decision = "D4204"
 
 [[test]]
 id = "aggregations__test_inferred_mapping"
@@ -174,7 +174,7 @@ ruby = "test_nil_return_from_converter_results_in_failure_when_allow_nil_is_fals
 class = "AggregationsTest"
 kind = "def"
 status = "compile-fail"
-decision = "D2406"
+decision = "D4204"
 
 [[test]]
 id = "aggregations__test_do_not_run_the_converter_when_nil_was_set"

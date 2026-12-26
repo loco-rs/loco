@@ -430,18 +430,9 @@ use loco_orm::types::{
 };
 use std::sync::atomic::{AtomicI64, Ordering};
 
-/// The column default 500.0, read through the integer type.
-#[must_use]
-pub const fn five_hundred() -> Attr<IntegerAttr<f64>> {
-    Attr(500)
-}
 #[must_use]
 pub fn overloaded_default() -> String {
     "the overloaded default".to_owned()
-}
-#[must_use]
-pub fn original_default() -> String {
-    "the original default".to_owned()
 }
 #[must_use]
 #[allow(
@@ -465,7 +456,6 @@ pub fn now_time() -> Attr<DateTimeAttr<3, 2, 1>> {
 #[model(table_name = "overloaded_types")]
 pub struct ViOverloaded {
     pub id: Id<ViOverloaded>,
-    #[column(initial = five_hundred)]
     pub overloaded_float: Option<Attr<IntegerAttr<f64>>>,
     pub unoverloaded_float: Option<Attr<FloatAttr>>,
     pub overloaded_string_with_limit: Option<Attr<StringAttr<50>>>,
@@ -486,7 +476,6 @@ pub struct ViUnoverloaded {
     pub id: Id<ViUnoverloaded>,
     pub overloaded_float: Option<Attr<FloatAttr>>,
     pub overloaded_string_with_limit: Option<String>,
-    #[column(initial = original_default)]
     pub string_with_default: Option<String>,
 }
 

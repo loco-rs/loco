@@ -7,6 +7,7 @@
 use loco_orm::model::{Column, Model};
 use loco_orm::reflect::Reflect;
 use loco_orm::types::{Attr, AttributeType, DateTimeAttr};
+use loco_orm::write::NewRow as _;
 use loco_orm_conformance::ar::vi::*;
 use loco_orm_conformance::prelude::*;
 
@@ -92,19 +93,15 @@ where
 
 #[tokio::test]
 async fn attributes__test_overloading_types() {
-    let _cx = Cx::new(&[]).await;
-    let data = ViOverloaded::new();
-    check(
-        "L29",
-        &data.attribute(ViOverloaded::overloaded_float).map(|a| a.0),
-    );
+    let cx = Cx::new(&[]).await;
+    // The new record holds the column's own default, 500.0, read through the integer type.
+    let new = ViOverloaded::new().unsaved(cx.db()).await.expect("unsaved");
+    check("L29", &new.get(ViOverloaded::overloaded_float).map(|a| a.0));
     check(
         "L30",
-        &data
-            .attribute(ViOverloaded::unoverloaded_float)
-            .map(|a| a.0),
+        &new.get(ViOverloaded::unoverloaded_float).map(|a| a.0),
     );
-    let data = data
+    let data = ViOverloaded::new()
         .set(
             ViOverloaded::overloaded_float,
             Attr::cast("1.1").expect("cast").expect("not nil"),
@@ -241,14 +238,19 @@ async fn attributes__test_extra_options_are_forwarded_to_the_type_caster_constru
 
 #[tokio::test]
 async fn attributes__test_changing_defaults() {
-    let _cx = Cx::new(&[]).await;
+    let cx = Cx::new(&[]).await;
     check(
         "L160",
         &ViOverloaded::new().attribute(ViOverloaded::string_with_default),
     );
+    // The model declares no default: this one is the column's.
+    let unoverloaded = ViUnoverloaded::new()
+        .unsaved(cx.db())
+        .await
+        .expect("unsaved");
     check(
         "L161",
-        &ViUnoverloaded::new().attribute(ViUnoverloaded::string_with_default),
+        &unoverloaded.get(ViUnoverloaded::string_with_default),
     );
 }
 
@@ -435,9 +437,10 @@ async fn attributes__test_user_provided_defaults_are_persisted_even_if_unchanged
 #[tokio::test]
 async fn attributes__test_immutable_strings_by_default_retains_limit_information() {
     let cx = Cx::new(&[]).await;
+    // There is no immutable string type to switch to; the plain string column has its limit.
     check(
         "L400",
-        &column_limit(&cx, ViUnoverloaded::overloaded_string_with_limit).await,
+        &column_limit(&cx, ViOverloaded::inferred_string).await,
     );
 }
 
