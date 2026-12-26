@@ -4,6 +4,7 @@
 //! coroutine keeps every state it was built with. A step here is a plain function, so a model
 //! without the step gets the shared [`nothing`], and none of the step's own code.
 
+use super::probe::{Hook, Idle};
 use super::row::{own, Kind, Row};
 use super::{callbacks, Op};
 use crate::error::{Result, ValidationErrors};
@@ -100,6 +101,9 @@ pub(super) fn before<'a>(
     Box::pin(async move {
         let mut draft = drafted(DraftCore::new(slot, stored, kind.facts))?;
         draft.before(op)?;
+        if Idle::of(kind).has(Hook::BeforeWriteIn) {
+            return Ok(());
+        }
         draft.before_write_in(op, &AsPrimary::over(&db)).await
     })
 }
@@ -262,6 +266,7 @@ pub(super) fn settle_deleted<'a>(
 async fn committed_alone(record: &dyn Row, op: Op, db: &Erased<'_>) -> Result<()> {
     if !db.__in_transaction()
         && let Some(pool) = db.__pool()
+        && !Idle::of(record.kind()).has(Hook::AfterCommitIn)
         && let Some(hooked) = record.kind().hooked_row(record)?
     {
         hooked.after_commit_in(op, pool).await?;
@@ -270,9 +275,17 @@ async fn committed_alone(record: &dyn Row, op: Op, db: &Erased<'_>) -> Result<()
 }
 
 async fn after_write(record: &dyn Row, op: Op, db: &Erased<'_>) -> Result<()> {
+    let idle = Idle::of(record.kind());
+    if idle.has(Hook::AfterWrite) && idle.has(Hook::AfterWriteIn) {
+        return Ok(());
+    }
     if let Some(hooked) = record.kind().hooked_row(record)? {
-        hooked.after_write(op, db).await?;
-        hooked.after_write_in(op, &AsPrimary::over(db)).await?;
+        if !idle.has(Hook::AfterWrite) {
+            hooked.after_write(op, db).await?;
+        }
+        if !idle.has(Hook::AfterWriteIn) {
+            hooked.after_write_in(op, &AsPrimary::over(db)).await?;
+        }
     }
     Ok(())
 }

@@ -101,6 +101,20 @@ pub fn reported(id: TypeId, hook: Hook) {
     learn(id, all);
 }
 
+/// The hooks of a model known to be the default, which does nothing: a write need not call them.
+#[derive(Clone, Copy)]
+pub(super) struct Idle(u8);
+
+impl Idle {
+    pub(super) fn of(kind: &Kind) -> Self {
+        Self(KNOWN.with_borrow(|known| bits(known, kind.facts.type_id)))
+    }
+
+    pub(super) const fn has(self, hook: Hook) -> bool {
+        self.0 & hook as u8 != 0
+    }
+}
+
 /// Every executor-taking hook of a write has run its default for the model `id`.
 fn defaults(id: TypeId) -> bool {
     if KNOWN.with_borrow(|known| bits(known, id) & WRITE == WRITE) {

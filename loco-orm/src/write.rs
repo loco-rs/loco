@@ -2592,9 +2592,6 @@ impl Written {
         op: Op,
         tx: &'a crate::exec::Transaction<'_>,
     ) -> TxFuture<'a> {
-        if !self.kind.hooked {
-            return steps::nothing();
-        }
         Box::pin(async move {
             match self.hooked()? {
                 Some(row) => row.before_commit_in(op, tx).await,
@@ -2603,9 +2600,6 @@ impl Written {
         })
     }
     fn after_commit_in(self: std::sync::Arc<Self>, op: Op, pool: &crate::exec::Db) -> TxFuture<'_> {
-        if !self.kind.hooked {
-            return steps::nothing();
-        }
         Box::pin(async move {
             match self.hooked()? {
                 Some(row) => row.after_commit_in(op, pool).await,
@@ -2667,12 +2661,17 @@ fn defer_written(
         deferred = deferred.once(written);
     }
     deferred = deferred.first(db.__hooks().is_some_and(|h| h.commit_first()));
-    let (writing_before, writing_after) = (shared.clone(), shared.clone());
     if before_commit {
+        let shared = shared.clone();
         deferred = deferred.before(move |op| shared.before_commit(op));
     }
+    let idle = probe::Idle::of(kind);
     // `before_commit_in` / `after_commit_in`: only a transaction can hold them.
-    if db.__in_transaction() {
+    if kind.hooked
+        && !(idle.has(probe::Hook::BeforeCommitIn) && idle.has(probe::Hook::AfterCommitIn))
+        && db.__in_transaction()
+    {
+        let (writing_before, writing_after) = (shared.clone(), shared);
         deferred = deferred.writing(
             move |op, tx| writing_before.before_commit_in(op, tx),
             move |op, pool| writing_after.after_commit_in(op, pool),
@@ -5136,11 +5135,13 @@ async fn delete_body(
     let mut deferred: Option<crate::exec::Written> = None;
     if let Some(hooked) = kind.hooked_row(record)? {
         hooked.before_delete().map_err(not_destroyed)?;
-        let primary = AsPrimary::over(db);
-        hooked
-            .before_delete_in(&primary)
-            .await
-            .map_err(not_destroyed)?;
+        if !probe::Idle::of(kind).has(probe::Hook::BeforeDeleteIn) {
+            let primary = AsPrimary::over(db);
+            hooked
+                .before_delete_in(&primary)
+                .await
+                .map_err(not_destroyed)?;
+        }
     }
     let mut callbacks = kind
         .hooked
