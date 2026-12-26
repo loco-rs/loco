@@ -2,14 +2,16 @@
 //!
 //! `serialize :content, type: Hash` is a `Json<Hash>` field of a model over `topics.content`
 //! (`models.rs`); each `Topic.serialize(..)` redeclaration is its own model. A Rails assertion on
-//! an unsaved `Topic.new` reads the row `create` returns (a builder has no readers); `topic.save`
+//! an unsaved `Topic.new` reads `unsaved(..)`; `topic.save`
 //! after an in-place mutation is `change().content(..).update(..)`. Ruby shows symbols and the
 //! class-constrained `NULL` as `{}`; the helpers of `models.rs` render the Rust value that way.
 //! Rows where Rails recorded the opaque `MyObject` Struct can only skip.
 use loco_orm::raw;
 use loco_orm::types::Attr;
+use loco_orm::NewRow;
 use loco_orm_conformance::fixtures;
 use loco_orm_conformance::models::{Post, Topic};
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
@@ -74,16 +76,19 @@ async fn serialized_attribute__test_serialized_attribute() {
 async fn serialized_attribute__test_serialized_attribute_with_default() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = DefaultedTopic::new().create().on(&tx).await.unwrap();
-    check("L75", &sym_hash(&topic.content, false));
+    let topic = DefaultedTopic::new().unsaved(&tx).await.unwrap();
+    check("L75", &sym_hash(&topic.get(DefaultedTopic::content), false));
 }
 
 #[tokio::test]
 async fn serialized_attribute__test_serialized_attribute_on_custom_attribute_with_default() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = CustomDefaultTopic::new().create().on(&tx).await.unwrap();
-    check("L86", &sym_hash(&topic.content, false));
+    let topic = CustomDefaultTopic::new().unsaved(&tx).await.unwrap();
+    check(
+        "L86",
+        &sym_hash(&topic.get(CustomDefaultTopic::content), false),
+    );
 }
 
 #[tokio::test]
@@ -107,15 +112,13 @@ async fn serialized_attribute__test_serialized_attributes_from_database_on_subcl
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let hash = hash_of([("foo", json!("bar"))]);
-    // `ImportantTopic.new(content: ..)` reads the unsaved record; the builder is read through
-    // the row `create` returns.
-    let t = ImportantTopic::new()
-        .set(ImportantTopic::content, Json(hash))
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L104", &sym_hash(&t.content, true));
+    let t = ImportantTopic::new().set(ImportantTopic::content, Json(hash));
+    let unsaved = t.clone().unsaved(&tx).await.unwrap();
+    check(
+        "L104",
+        &sym_hash(&unsaved.get(ImportantTopic::content), true),
+    );
+    t.create().on(&tx).await.unwrap();
     let t = ImportantTopic::last().on(&tx).await.unwrap().unwrap();
     check("L107", &sym_hash(&t.content, true));
 }
@@ -184,8 +187,8 @@ async fn serialized_attribute__test_json_read_db_null() {
 async fn serialized_attribute__test_json_type_hash_default_value() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let t = EmptyHashTopic::new().create().on(&tx).await.unwrap();
-    check("L155", &t.content);
+    let t = EmptyHashTopic::new().unsaved(&tx).await.unwrap();
+    check("L155", &t.get(EmptyHashTopic::content));
 }
 
 #[tokio::test]
@@ -246,8 +249,8 @@ async fn serialized_attribute__test_serialized_string_attribute() {
 async fn serialized_attribute__test_nil_serialized_attribute_without_class_constraint() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = AnyTopic::new().create().on(&tx).await.unwrap();
-    check("L210", &topic.content);
+    let topic = AnyTopic::new().unsaved(&tx).await.unwrap();
+    check("L210", &topic.get(AnyTopic::content));
 }
 
 #[tokio::test]
@@ -419,24 +422,23 @@ async fn serialized_attribute__test_where_by_serialized_attribute_with_hash_in_a
 async fn serialized_attribute__test_serialized_default_class() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = EmptyHashTopic::new().create().on(&tx).await.unwrap();
-    check("L271", &ruby_class(&topic.content.ser()));
-    check(
-        "L272",
-        &ruby_class(
-            &topic
-                .clone()
-                .change()
-                .attribute(EmptyHashTopic::content)
-                .ser(),
-        ),
-    );
-    let mut content = topic.content.clone().map(|j| j.0).unwrap_or_default();
+    let topic = EmptyHashTopic::new().unsaved(&tx).await.unwrap();
+    let content = topic.get(EmptyHashTopic::content);
+    check("L271", &ruby_class(&content.ser()));
+    // `read_attribute(:content)` is the value by the column's name.
+    let read = topic
+        .attributes()
+        .into_iter()
+        .find_map(|(name, bind)| match bind {
+            loco_orm::types::Bind::Json(doc) if name == "content" => Some(doc),
+            _ => None,
+        });
+    check("L272", &ruby_class(&read.ser()));
+    let mut content = content.unwrap().0;
     content.insert("beer".to_owned(), json!("MadridRb"));
-    let saved = topic
-        .change()
+    let saved = EmptyHashTopic::new()
         .set(EmptyHashTopic::content, Json(content))
-        .update()
+        .create()
         .on(&tx)
         .await
         .unwrap();
@@ -460,8 +462,8 @@ async fn serialized_attribute__test_serialized_default_class() {
 async fn serialized_attribute__test_serialized_no_default_class_for_object() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = AnyTopic::new().create().on(&tx).await.unwrap();
-    check("L282", &topic.content);
+    let topic = AnyTopic::new().unsaved(&tx).await.unwrap();
+    check("L282", &topic.get(AnyTopic::content));
 }
 
 #[tokio::test]
@@ -528,17 +530,23 @@ async fn serialized_attribute__test_serialize_attribute_via_select_method_when_t
         .await
         .unwrap();
     check("L325", &members(&selected));
-    // L326 (`Topic.select(:id).find(id).content` raises MissingAttributeError) does not compile:
-    // a projection of `id` has no `content`.
+    let without = MyTopic::query()
+        .select_partial(MyTopic::id)
+        .filter(MyTopic::id.eq(topic.id))
+        .one()
+        .on(&tx)
+        .await
+        .unwrap();
+    check_err("L326", &without.get(MyTopic::content));
 }
 
 #[tokio::test]
 async fn serialized_attribute__test_regression_serialized_default_on_text_column_with_null_false() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let light = LightTopic::new().create().on(&tx).await.unwrap();
-    check("L340", &light.state);
-    check("L341", &light.long_state);
+    let light = LightTopic::new().unsaved(&tx).await.unwrap();
+    check("L340", &light.get(LightTopic::state));
+    check("L341", &light.get(LightTopic::long_state));
 }
 
 #[tokio::test]
@@ -552,10 +560,16 @@ async fn serialized_attribute__test_unexpected_serialized_type() {
         .on(&tx)
         .await
         .unwrap();
-    // `Topic.serialize :content, type: Array`: the stored Hash is not an Array. The message text
-    // (L355, Ruby's `inspect` of the hash) is Rails' own and is not compared.
+    // `Topic.serialize :content, type: Array`: the stored Hash is not an Array.
     let loaded = ArrayTopic::find(rekey(&topic.id)).on(&tx).await;
     check_err("L351", &loaded);
+    let message = loaded.err().map(|e| e.to_string()).unwrap_or_default();
+    assert!(message.contains("ArrayTopic.content"), "{message}");
+    unchecked(
+        "L355",
+        &["assert_equal"],
+        "Rails' sentence holds Ruby's `inspect` of the hash; the error's text is loco-orm's own",
+    );
 }
 
 #[tokio::test]
@@ -572,7 +586,7 @@ async fn serialized_attribute__test_serialized_column_should_unserialize_after_u
     let t = t
         .change()
         .set(AnyTopic::content, Json(json!(["second"])))
-        .update()
+        .update_columns()
         .on(&tx)
         .await
         .unwrap();
@@ -608,9 +622,15 @@ async fn serialized_attribute__test_serialized_column_should_unserialize_after_u
 async fn serialized_attribute__test_nil_is_not_changed_when_serialized_with_a_class() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = ArrayTopic::new().create().on(&tx).await.unwrap();
-    let change = topic.change().set(ArrayTopic::content, None::<Json<Array>>);
-    check("L381", &!change.will_save_change_to(ArrayTopic::content));
+    let topic = ArrayTopic::new()
+        .set(ArrayTopic::content, None::<Json<Array>>)
+        .unsaved(&tx)
+        .await
+        .unwrap();
+    check(
+        "L381",
+        &!topic.changed().iter().any(|c| c.name() == "content"),
+    );
 }
 
 #[tokio::test]
@@ -742,8 +762,8 @@ async fn serialized_attribute__test_serialized_attribute_2() {
 async fn serialized_attribute__test_serialized_attribute_on_custom_attribute_with_default_2() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let t = CustomDefaultTopic::new().create().on(&tx).await.unwrap();
-    check("L628", &t.content);
+    let t = CustomDefaultTopic::new().unsaved(&tx).await.unwrap();
+    check("L628", &t.get(CustomDefaultTopic::content));
 }
 
 #[tokio::test]
@@ -780,8 +800,8 @@ async fn serialized_attribute__test_nil_is_always_persisted_as_null_2() {
 async fn serialized_attribute__test_serialized_attribute_with_default_2() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let t = DefaultedTopic::new().create().on(&tx).await.unwrap();
-    check("L646", &t.content);
+    let t = DefaultedTopic::new().unsaved(&tx).await.unwrap();
+    check("L646", &t.get(DefaultedTopic::content));
 }
 
 #[tokio::test]
@@ -789,13 +809,10 @@ async fn serialized_attribute__test_serialized_attributes_from_database_on_subcl
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let hash = hash_of([("foo", json!("bar"))]);
-    let t = ImportantTopic::new()
-        .set(ImportantTopic::content, Json(hash))
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L653", &t.content);
+    let t = ImportantTopic::new().set(ImportantTopic::content, Json(hash));
+    let unsaved = t.clone().unsaved(&tx).await.unwrap();
+    check("L653", &unsaved.get(ImportantTopic::content));
+    t.create().on(&tx).await.unwrap();
     let t = ImportantTopic::last().on(&tx).await.unwrap().unwrap();
     check("L656", &t.content);
 }
@@ -827,9 +844,15 @@ async fn serialized_attribute__test_unexpected_serialized_type_2() {
         .on(&tx)
         .await
         .unwrap();
-    // The message text (L685, Ruby's `inspect` of the hash) is Rails' own and is not compared.
     let loaded = ArrayTopic::find(rekey(&topic.id)).on(&tx).await;
     check_err("L681", &loaded);
+    let message = loaded.err().map(|e| e.to_string()).unwrap_or_default();
+    assert!(message.contains("ArrayTopic.content"), "{message}");
+    unchecked(
+        "L685",
+        &["assert_equal"],
+        "Rails' sentence holds Ruby's `inspect` of the hash; the error's text is loco-orm's own",
+    );
 }
 
 #[tokio::test]
@@ -852,8 +875,14 @@ async fn serialized_attribute__test_serialize_attribute_via_select_method_when_t
         .await
         .unwrap();
     check("L695", &selected);
-    // L696 (`Topic.select(:id).find(id).content` raises MissingAttributeError) does not compile:
-    // a projection of `id` has no `content`.
+    let without = HashTopic::query()
+        .select_partial(HashTopic::id)
+        .filter(HashTopic::id.eq(topic.id))
+        .one()
+        .on(&tx)
+        .await
+        .unwrap();
+    check_err("L696", &without.get(HashTopic::content));
 }
 
 #[tokio::test]
@@ -1134,11 +1163,16 @@ async fn serialized_attribute__test_serialize_attribute_can_be_serialized_in_an_
 
 #[tokio::test]
 async fn serialized_attribute__test_serialized_attribute_calling_dup_method() {
-    let _cx = Cx::new(FIXTURES).await;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
     // `Topic.serialize :content, coder: JSON`; `orig = Topic.new(content: { foo: :bar })`; `clone = orig.dup`.
-    let orig = AnyTopic::new().set(AnyTopic::content, Json(json!({"foo": "bar"})));
-    let clone = orig;
-    check("L115", &clone.attribute(AnyTopic::content).map(|j| j.0));
+    let orig = AnyTopic::new()
+        .set(AnyTopic::content, Json(json!({"foo": "bar"})))
+        .unsaved(&tx)
+        .await
+        .unwrap();
+    let clone = orig.clone();
+    check("L115", &clone.get(AnyTopic::content));
 }
 
 #[tokio::test]
@@ -1157,15 +1191,31 @@ async fn serialized_attribute__test_serialize_does_not_eagerly_load_columns() {
 async fn serialized_attribute__test_serialized_attribute_on_alias_attribute() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `alias_attribute :object, :content; serialize :object, type: MyObject`: the alias is another
-    // name for the same column, so the field is `content` itself.
-    let topic = MyTopic::new()
-        .set(MyTopic::content, Json(mine()))
+    // `alias_attribute :object, :content; serialize :object, type: MyObject`: a field with another
+    // name than its column.
+    let topic = AliasObjectTopic::new()
+        .set(AliasObjectTopic::object, Json(mine()))
         .create()
         .on(&tx)
         .await
         .unwrap();
-    check("L62", &as_struct(&topic.content));
+    check("L62", &as_struct(&Some(topic.object.clone())));
     let topic = topic.reload().on(&tx).await.unwrap();
-    check("L65", &as_struct(&topic.content));
+    check("L65", &as_struct(&Some(topic.object.clone())));
+}
+
+#[tokio::test]
+async fn serialized_attribute__test_supports_permitted_classes_for_default_column_serializer() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Topic.serialize(:content, yaml: { permitted_classes: [Time] })`: the field's type permits the time.
+    let now = chrono::Utc::now().naive_utc();
+    let saved = TimeTopic::new()
+        .set(TimeTopic::content, Json(now))
+        .create()
+        .on(&tx)
+        .await;
+    check("L715", &saved.is_ok());
+    let found = TimeTopic::find(saved.unwrap().id).on(&tx).await.unwrap();
+    assert_eq!(found.content.map(|j| j.0), Some(now));
 }
