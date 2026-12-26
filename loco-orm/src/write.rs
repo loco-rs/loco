@@ -634,6 +634,11 @@ fn insert_boxed(
         let Some(pool) = pool.filter(|_| alone.is_none()) else {
             let on = alone.unwrap_or(db);
             declared(&new, &on)?;
+            if let Some(savepoint) = own_savepoint(kind, &on).await? {
+                let outcome = insert_body(&mut new, given, Erased::new(&savepoint)).await;
+                settled(savepoint, outcome).await?;
+                return Ok(new);
+            }
             insert_body(&mut new, given, on).await?;
             return Ok(new);
         };
@@ -652,6 +657,36 @@ async fn insert_carried(mut new: New, given: Values, pool: &crate::exec::Db) -> 
         Ok(new)
     })
     .await
+}
+
+/// Whether `db` is a transaction no write joins: a test harness's own.
+fn joins_nothing(db: &Erased<'_>) -> bool {
+    db.__tx_ref().is_some_and(|tx| !tx.is_joinable())
+}
+
+/// The savepoint a write with hooks runs in where it does not join the open transaction (Rails'
+/// `save` under a non-joinable one), so that what a hook wrote goes back with a refused write.
+/// In a transaction it joins, that stays until the transaction is rolled back, as in Rails.
+async fn own_savepoint<'e>(
+    kind: &Kind,
+    db: &'e Erased<'_>,
+) -> Result<Option<crate::exec::Savepoint<'e>>> {
+    if kind.hooked && joins_nothing(db) {
+        db.__savepoint().await
+    } else {
+        Ok(None)
+    }
+}
+
+/// `outcome`, its savepoint released, or rolled back when it is an error: its own error is the
+/// one to report.
+async fn settled<T>(savepoint: crate::exec::Savepoint<'_>, outcome: Result<T>) -> Result<T> {
+    if outcome.is_ok() {
+        savepoint.commit().await?;
+    } else {
+        savepoint.rollback().await.ok();
+    }
+    outcome
 }
 
 /// The future of a [`TxBody`] and of [`in_transaction`].
@@ -4575,22 +4610,9 @@ fn update_boxed(
             probe::probed(kind, Op::Update);
             return Ok((body.0, body.2));
         }
-        // A hooked update inside an open transaction runs in a savepoint, so a
-        // `before_save_in` that wrote a row and then aborted takes that row back
-        // (Rails' `save` is its own savepoint under a non-joinable transaction).
-        if kind.hooked {
-            let changes = match db.__savepoint().await? {
-                Some(savepoint) => {
-                    let outcome = update_row(&mut row, plan, Erased::new(&savepoint)).await;
-                    if outcome.is_ok() {
-                        savepoint.commit().await?;
-                    } else {
-                        savepoint.rollback().await.ok();
-                    }
-                    outcome?
-                }
-                None => update_row(&mut row, plan, db).await?,
-            };
+        if let Some(savepoint) = own_savepoint(kind, &db).await? {
+            let outcome = update_row(&mut row, plan, Erased::new(&savepoint)).await;
+            let changes = settled(savepoint, outcome).await?;
             return Ok((row, changes));
         }
         if let Some(pool) = probe::listened(kind, &db) {
@@ -5343,21 +5365,17 @@ async fn delete_erased(
         Some(pool) => in_transaction(pool, &mut (record, force, assoc)).await,
         // A delete that runs dependents is several statements: inside an open transaction it
         // runs in a savepoint, so a dependent that halts or fails takes the owner's row back
-        // (Rails' `destroy` returns false and leaves every row as it was).
-        None if kind.dependents || kind.dependents_after => match db.__savepoint().await? {
-            Some(savepoint) => {
-                let outcome =
-                    Box::pin(delete_in(record, &Erased::new(&savepoint), force, assoc)).await;
-                if outcome.is_ok() {
-                    savepoint.commit().await?;
-                } else {
-                    // The delete's own error is the one to report.
-                    savepoint.rollback().await.ok();
+        // (Rails joins the transaction and leaves what the dependents did).
+        None if kind.dependents || kind.dependents_after || (kind.hooked && joins_nothing(db)) => {
+            match db.__savepoint().await? {
+                Some(savepoint) => {
+                    let outcome =
+                        Box::pin(delete_in(record, &Erased::new(&savepoint), force, assoc)).await;
+                    settled(savepoint, outcome).await
                 }
-                outcome
+                None => Box::pin(delete_in(record, db, force, assoc)).await,
             }
-            None => Box::pin(delete_in(record, db, force, assoc)).await,
-        },
+        }
         None => match probe::listened(kind, db) {
             Some(pool) => {
                 let (record, db) = (record.held(), pool.clone());
