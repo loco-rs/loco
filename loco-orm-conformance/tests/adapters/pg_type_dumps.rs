@@ -286,28 +286,3 @@ async fn adapters__postgresql__virtual_column__test_schema_dumping() {
         r#"t\.integer\("column2"\)[^\n]*\.generated\("\(column1 \+ 1\)"\)"#,
     );
 }
-
-#[tokio::test]
-async fn adapters__postgresql__create_unlogged_tables__test_not_included_in_schema_dump() {
-    if rails_skipped() {
-        return;
-    }
-    let mut m = Mig::new().await;
-    m.execute("DROP TABLE IF EXISTS things").await.unwrap();
-    m.apply(|s| {
-        s.create_table("things", |t| {
-            t.id();
-            t.unlogged();
-        });
-    })
-    .await
-    .unwrap_or_else(|e| panic!("things: {e}"));
-    let out = m
-        .db()
-        .dump_schema(&loco_orm::migrate::DumpOptions::new().only(&["things"]))
-        .await
-        .unwrap()
-        .render();
-    check_match("L50", &out, "unlogged");
-    m.execute("DROP TABLE IF EXISTS things").await.unwrap();
-}

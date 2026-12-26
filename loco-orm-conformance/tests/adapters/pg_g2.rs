@@ -237,3 +237,28 @@ async fn adapters__postgresql__rename_table__test_renaming_a_table_with_uuid_pri
     })
     .await;
 }
+
+#[tokio::test]
+async fn adapters__postgresql__create_unlogged_tables__test_not_included_in_schema_dump() {
+    if rails_skipped() {
+        return;
+    }
+    let _g = UNLOGGED.lock().await;
+    set_create_unlogged_tables(true);
+    let mut m = Mig::new().await;
+    let made = m
+        .apply(|s| {
+            s.create_table("things", |t| {
+                t.id();
+            });
+        })
+        .await;
+    set_create_unlogged_tables(false);
+    made.unwrap();
+    let dump = m
+        .db()
+        .dump_schema(&loco_orm::migrate::DumpOptions::new().only(&["things"]))
+        .await
+        .unwrap();
+    check_match("L50", &dump.render(), "(?i)unlogged");
+}
