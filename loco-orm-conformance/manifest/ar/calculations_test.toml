@@ -417,7 +417,7 @@ ruby = "test_count_on_invalid_columns_raises"
 class = "CalculationsTest"
 kind = "def"
 status = "port"
-decision = "D3504"
+decision = "D4156"
 tags = ["d3504:was:na(R03)", "t1e:was:compile-fail"]
 
 [[test]]

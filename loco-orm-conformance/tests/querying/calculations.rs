@@ -1835,9 +1835,9 @@ async fn calculations__test_distinct_count_all_with_custom_select_and_order() {
         .distinct()
         .order(remainder().asc());
     // `count(:all)`, then `load.size`, each in `assert_queries_count(1)`: the keyed value is the number of
-    // statements the count sent (loco counts with `COUNT(DISTINCT expr)`, not Rails' derived
-    // table, so the SQL text is not compared), and the first inner `assert_equal` is the count (3).
-    let (n, sql, control) = capture_counted(q.clone().count_values().on(&tx)).await;
+    // statements the count sent (the SQL text is not compared), and the first inner `assert_equal`
+    // is the count (3).
+    let (n, sql, control) = capture_counted(q.clone().count().on(&tx)).await;
     check("L404", &(sql.statements.len() + control));
     check("L404/0:assert_equal", &n);
     let (m, sql, control) = capture_counted(q.all().on(&tx)).await;

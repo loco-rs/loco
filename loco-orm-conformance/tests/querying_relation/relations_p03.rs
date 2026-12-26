@@ -73,14 +73,13 @@ async fn relations__test_count_complex_chained_relations() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Post.select("comments_count").where("id is not null").group("author_id")
-    // .where("legacy_comments_count > 0").count`: `comments_count` is `legacy_comments_count`,
-    // and `count` counts the selected column.
+    // .where("legacy_comments_count > 0").count` (`comments_count` is `legacy_comments_count`).
     let counts = Post::query()
+        .narrow_select(Post::legacy_comments_count)
         .filter(Post::id.is_not_null())
         .filter(Post::legacy_comments_count.gt(0))
         .group(Post::author_id)
-        .select((Post::author_id, count_of(Post::legacy_comments_count)))
-        .all()
+        .count()
         .on(&tx)
         .await
         .unwrap();

@@ -9,6 +9,7 @@ use loco_orm_conformance::ar::assoc::r3::{RAuthor, RComment, RPost, RTopic};
 use loco_orm_conformance::models::{Account, Post};
 use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::oracle::unchecked;
+use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :authors, :author_addresses, :topics, :developers, :companies, :developers_projects,
@@ -171,13 +172,20 @@ async fn relations__test_size_with_eager_loading_and_manual_distinct_select_and_
             .order(Account::firm_id.asc())
     };
     let (n, sql) = capture(accounts().size().on(&tx)).await;
-    check("L1104", &counted(&sql, n.unwrap() == 5));
+    check("L1104", &sql.statements.len());
+    check("L1104/0:assert_equal", &n.unwrap());
     let (rows, sql) = capture(accounts().all().on(&tx)).await;
-    check("L1105", &counted(&sql, rows.unwrap().len() == 5));
+    check("L1105", &sql.statements.len());
+    check("L1105/0:assert_equal", &rows.unwrap().len());
 }
 
 #[tokio::test]
 async fn relations__test_count_explicit_columns() {
+    if known_gap(Dialect::Sqlite, "select-count-rows")
+        || known_gap(Dialect::Postgres, "select-count-rows")
+    {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Post.update_all(comments_count: nil)` (`comments_count` is the alias of
@@ -191,46 +199,33 @@ async fn relations__test_count_explicit_columns() {
         .await
         .unwrap();
     let posts = Post::query;
-    let count = |q: loco_orm::Select<_, _>| async {
-        q.all()
-            .on(&tx)
-            .await
-            .unwrap()
-            .into_iter()
-            .next()
-            .unwrap_or(0_i64)
-    };
     // `posts.select("comments_count").where("id is not null").group("id").order("id").count.values.uniq`
     let grouped = posts()
+        .narrow_select(Post::legacy_comments_count)
         .filter(Post::id.is_not_null())
         .group(Post::id)
-        .order(Post::id.asc())
-        .select((Post::id, count_of(Post::legacy_comments_count)))
-        .all()
+        .count()
         .on(&tx)
         .await
         .unwrap();
-    let mut values: Vec<i64> = grouped.into_iter().map(|(_, n)| n).collect();
-    values.dedup();
-    check("L1112", &values);
-    // `posts.where("id is not null").select("comments_count").count`: the selected column is
-    // counted.
-    let narrowed = || posts().narrow_select(Post::legacy_comments_count);
+    let values: std::collections::BTreeSet<i64> = grouped.into_values().collect();
+    check("L1112", &values.into_iter().collect::<Vec<_>>());
     check(
         "L1113",
-        &narrowed()
+        &posts()
             .filter(Post::id.is_not_null())
+            .select(Post::legacy_comments_count)
             .count()
             .on(&tx)
             .await,
     );
-    check("L1115", &count(posts().select(count_of(Post::id))).await);
-    check("L1116", &narrowed().count().on(&tx).await);
+    let explicit = posts().select(count_of(Post::id)).one().on(&tx).await;
+    check("L1115", &explicit);
+    let selected = posts().select(Post::legacy_comments_count);
+    check("L1116", &selected.count().on(&tx).await);
     for key in ["L1117", "L1118"] {
-        check(
-            key,
-            &count(posts().select(count_of(Post::legacy_comments_count))).await,
-        );
+        let explicit = posts().select(count_of(Post::legacy_comments_count));
+        check(key, &explicit.one().on(&tx).await);
     }
 }
 

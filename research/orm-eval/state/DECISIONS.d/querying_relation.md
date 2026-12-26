@@ -8,3 +8,5 @@
 | D4153 | zoned minimum and maximum (26 Dec) | `min`/`max` of an `Attr<ZonedAttr>` column are `TimeWithZone` values of the ambient zone | [D4153](../decisions/D4153.md) |
 | D4154 | sum with a block (26 Dec) | `relation.sum { .. }` on loaded rows is `Loaded::records` and Rust's `sum`: a port | [D4154](../decisions/D4154.md) |
 | D4155 | am serialize_cast_value (26 Dec) | the default `serialize_cast_value` calls `serialize_value`; Rails' returns the value as it is: na(R17), not na(R09) | [D4155](../decisions/D4155.md) |
+| D4156 | count of a select (26 Dec) | three rows whose ordinary call gives another number than Rails, with no error, are known gaps (`select-count-rows`, `eager-select-rows`) | [D4156](../decisions/D4156.md) |
+| D4157 | filter attributes (26 Dec) | `Debug` of an unsaved record has no column names and no filters: a known gap (`unsaved-debug`), four rows | [D4157](../decisions/D4157.md) |
