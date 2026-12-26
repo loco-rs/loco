@@ -14,6 +14,7 @@
 mod support;
 
 mod binds;
+mod bool_enum;
 mod catalog;
 mod events;
 mod functions;
@@ -21,6 +22,7 @@ mod held;
 mod inspected;
 mod keyed;
 mod listed;
+mod ranges;
 mod removed;
 mod retry;
 mod scoped;

@@ -202,3 +202,19 @@ async fn a_moment_is_stored_as_the_server_reads_its_text() {
         db.close().await;
     }
 }
+
+/// A NULL given to a raw condition fits a column of any type.
+#[tokio::test]
+async fn a_null_in_a_raw_condition_has_no_type() {
+    for db in shops("own_qb_raw_null").await {
+        for column in ["id", "name", "rank"] {
+            let same = format!("{column} = ? OR rank = ?");
+            let found = Shop::filter(raw::condition(&same).bind_null().bind(1_i64));
+            assert_eq!(found.all().on(&db).await.unwrap().len(), 1, "{column}");
+            let named = format!("COALESCE(:none, {column}) = {column}");
+            let found = Shop::filter(raw::condition(&named).bind_named_null("none"));
+            assert_eq!(found.all().on(&db).await.unwrap().len(), 2, "{column}");
+        }
+        db.close().await;
+    }
+}

@@ -1524,7 +1524,7 @@ impl<E: PartialEq> EnumHolds<E> for Option<E> {
 
 /// The Rails keys of an enum (`Post.states.keys`): every `#[db_enum]` names its variants by
 /// label, whatever the column stores. A text or native enum's label is its stored text; an
-/// integer or float enum's is the variant's `snake_case` name (`Archived` is `"archived"`).
+/// integer, float or boolean enum's is the variant's `snake_case` name (`Archived` is `"archived"`).
 pub trait EnumLabels: Sized + 'static {
     /// Every label, in declaration order.
     const LABELS: &'static [&'static str];
@@ -1545,6 +1545,27 @@ pub trait DbFloatEnum: Sized + Clone + Send + Sync + 'static {
     fn as_float(&self) -> f64;
     /// The variant for a stored float; `None` when no variant has exactly it.
     fn from_float(value: f64) -> Option<Self>;
+}
+
+/// An enum stored as a boolean (`#[db_enum(bool)]`): each variant names its stored value with
+/// `#[stored(true)]`, as in Rails' `enum :status, { enabled: true, disabled: false }`.
+pub trait DbBoolEnum: Sized + Clone + Send + Sync + 'static {
+    /// The stored boolean of every variant, in declaration order.
+    const VALUES: &'static [bool];
+    /// The stored boolean of this variant.
+    fn as_bool(&self) -> bool;
+    /// The variant for a stored boolean; `None` when no variant has it.
+    fn from_bool(value: bool) -> Option<Self>;
+}
+
+impl DbBoolEnum for bool {
+    const VALUES: &'static [Self] = &[true, false];
+    fn as_bool(&self) -> bool {
+        *self
+    }
+    fn from_bool(value: bool) -> Option<Self> {
+        Some(value)
+    }
 }
 
 /// Whether an expression can be NULL.

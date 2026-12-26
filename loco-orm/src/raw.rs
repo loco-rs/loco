@@ -1966,8 +1966,8 @@ impl RawCond {
     /// Bind the next `?` to NULL (Rails `where("a = ?", nil)`, written `NULL`).
     #[must_use]
     pub fn bind_null(mut self) -> Self {
-        self.pieces
-            .push(Piece::One(Bind::Null(crate::types::LogicalType::Text)));
+        // As text: a parameter needs a type, and nothing here says which.
+        self.pieces.push(Piece::Sql("NULL".to_owned()));
         self
     }
 
@@ -2027,10 +2027,8 @@ impl RawCond {
     /// Bind the marker `:name` to NULL.
     #[must_use]
     pub fn bind_named_null(mut self, name: &str) -> Self {
-        self.named.push((
-            name.to_owned(),
-            Piece::One(Bind::Null(crate::types::LogicalType::Text)),
-        ));
+        self.named
+            .push((name.to_owned(), Piece::Sql("NULL".to_owned())));
         self
     }
 

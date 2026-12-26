@@ -64,7 +64,9 @@ use crate::exec::{atomically, Dialect, Erased, Executor, Primary};
 use crate::load::{foreign_key_columns, Relation};
 use crate::model::{ColumnInfo, Keyed, Model, Morph};
 use crate::render::quote::{ident, ident_list, text};
-use crate::types::{Bind, CompositeKey, DbIntEnum, Element, Id, LogicalType, SqlType, Timestamp};
+use crate::types::{
+    Bind, CompositeKey, DbBoolEnum, DbIntEnum, Element, Id, LogicalType, SqlType, Timestamp,
+};
 
 /// Encrypts one fixture value into the bind the column stores.
 type EncryptFn = fn(&str) -> Bind;
@@ -769,19 +771,20 @@ impl Fixtures {
     }
 
     /// [`enum_names`](Self::enum_names) for a boolean enum (Rails'
-    /// `enum :boolean_status, { enabled: true, disabled: false }`).
+    /// `enum :boolean_status, { enabled: true, disabled: false }`): the values are the variants of a
+    /// `#[db_enum(bool)]`, or `true` and `false`.
     #[must_use]
-    pub fn enum_names_bool<C: crate::model::Column>(
+    pub fn enum_names_bool<C: crate::model::Column, E: DbBoolEnum>(
         mut self,
         _column: C,
-        names: &[(&'static str, bool)],
+        names: &[(&'static str, E)],
     ) -> Self {
         let (set, column) = self.column_set::<C>("enum_names_bool");
         set.enums.push((
             column,
             names
                 .iter()
-                .map(|(n, v)| (*n, EnumStored::Bool(*v)))
+                .map(|(n, v)| (*n, EnumStored::Bool(v.as_bool())))
                 .collect(),
         ));
         self
@@ -1814,18 +1817,26 @@ impl JoinSet {
             }
         }
         let cols = ident_list(&names);
-        let marks = (1..=binds.len())
-            .map(|n| match dialect {
-                Dialect::Postgres => format!("${n}"),
-                _ => "?".to_string(),
-            })
-            .collect::<Vec<_>>()
-            .join(", ");
+        let mut marks = Vec::with_capacity(binds.len());
+        let mut sent = Vec::with_capacity(binds.len());
+        for bind in binds {
+            // As in `render_insert`.
+            if matches!(bind, Bind::Null(_)) {
+                marks.push("NULL".to_owned());
+                continue;
+            }
+            sent.push(bind);
+            marks.push(match dialect {
+                Dialect::Postgres => format!("${}", sent.len()),
+                Dialect::Sqlite => "?".to_owned(),
+            });
+        }
+        let marks = marks.join(", ");
         let sql = format!(
             "INSERT INTO {} ({cols}) VALUES ({marks})",
             ident(self.table)
         );
-        Ok(Statement::new(sql, binds))
+        Ok(Statement::new(sql, sent))
     }
 }
 
@@ -2471,6 +2482,11 @@ fn render_insert(rows: &[Insert], dialect: Dialect) -> Statement {
         for (i, bind) in row.binds.iter().enumerate() {
             if i > 0 {
                 sql.push_str(", ");
+            }
+            // Written out: a parameter needs the type of its column, which is not known here.
+            if matches!(bind, Bind::Null(_)) {
+                sql.push_str("NULL");
+                continue;
             }
             match dialect {
                 Dialect::Sqlite => sql.push('?'),

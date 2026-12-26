@@ -323,7 +323,7 @@ pub mod prelude {
     pub use crate::types::{
         CompositeKey, Date, Decimal, Id, Json, LenientJson, NaiveDateTime, Time, Timestamp, Uuid,
     };
-    pub use crate::types::{DbEnum, DbFloatEnum, DbIntEnum, EnumLabels};
+    pub use crate::types::{DbBoolEnum, DbEnum, DbFloatEnum, DbIntEnum, EnumLabels};
     pub use crate::validate::{EachValidator, ModelValidator, Validator};
     pub use crate::write::callbacks::Chain;
     pub use crate::write::Dependent;
@@ -453,8 +453,8 @@ pub mod __private {
     pub use crate::types::{
         decode_key_at, decode_nullable, decode_nullable_lenient, decode_nullable_strict,
         decode_required, named_nullable, named_required, unknown_enum_is_null, ArrayItem, Bind,
-        CompositeKey, DbEnum, DbFloatEnum, DbIntEnum, Element, EnumHolds, EnumLabels, LogicalType,
-        NotNull, Nullability, Nullable, SqlType,
+        CompositeKey, DbBoolEnum, DbEnum, DbFloatEnum, DbIntEnum, Element, EnumHolds, EnumLabels,
+        LogicalType, NotNull, Nullability, Nullable, SqlType,
     };
     pub use crate::upsert::{Bulk, Single, Upsert};
     pub use crate::validate::{
