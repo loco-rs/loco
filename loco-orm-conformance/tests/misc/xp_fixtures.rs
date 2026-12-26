@@ -112,14 +112,19 @@ async fn clean_one<M: Inline>(tx: &Transaction<'_>, name: &str, _: &mut Vec<(boo
     }
 }
 
-/// One name of `create_fixtures(*FIXTURES)`: `(loaded, is the set of that table)`.
-async fn multiple_one<M: Inline>(tx: &Transaction<'_>, name: &str, out: &mut Vec<(bool, bool)>) {
-    let Ok(fx) = fixtures_set::<M>(name) else {
-        out.push((false, false));
-        return;
-    };
-    let loaded = fx.load().on(tx).await.is_ok();
-    out.push((loaded, fx.table_name::<M>() == Some(M::TABLE)));
+/// One more name of `create_fixtures(*FIXTURES)`: its table joins the set the one load writes.
+async fn multiple_one<M: Inline>(_: &Transaction<'_>, name: &str, all: &mut Many) {
+    let fx = std::mem::take(&mut all.fixtures);
+    all.fixtures = M::inline(fx.table_named::<M>(root(), name).unwrap());
+    all.is_set.push(|fx: &Fixtures| {
+        fx.table_name::<M>() == Some(M::TABLE) && !fx.labels::<M>().is_empty()
+    });
+}
+
+/// The twelve sets as one [`Fixtures`], and for each the question whether it is there.
+struct Many {
+    fixtures: Fixtures,
+    is_set: Vec<fn(&Fixtures) -> bool>,
 }
 
 /// `FIXTURES = %w( accounts binaries companies customers developers developers_projects
@@ -157,12 +162,16 @@ async fn fixtures__test_clean_fixtures() {
 async fn fixtures__test_multiple_clean_fixtures() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let mut sets = Vec::new();
-    fixtures!(multiple_one, &tx, &mut sets);
-    check_holds("L371", sets.iter().all(|(loaded, _)| *loaded));
-    check_held("L372", &["assert_kind_of"], sets.len() == 12);
-    for (_, is_set) in sets {
-        check_held("L373", &["assert_kind_of"], is_set);
+    let mut all = Many {
+        fixtures: Fixtures::new().with_template(erb),
+        is_set: Vec::new(),
+    };
+    fixtures!(multiple_one, &tx, &mut all);
+    let loaded = all.fixtures.load().on(&tx).await;
+    check_holds("L371", loaded.is_ok_and(|rows| rows > 0));
+    check_held("L372", &["assert_kind_of"], all.is_set.len() == 12);
+    for is_set in all.is_set {
+        check_held("L373", &["assert_kind_of"], is_set(&all.fixtures));
     }
 }
 
@@ -524,6 +533,8 @@ async fn fixtures__test_supports_inline_habtm_2() {
         .unwrap()
         .habtm(Post::tags);
     fx.load().on(&tx).await.unwrap();
+    // `cpk_posts(:welcome)`: `Fixtures::get_composite` reads integer keys only, so the row of a text key is looked up by
+    // the two columns its fixture gives.
     let post = |label: &'static str| {
         let tx = &tx;
         let fx = &fx;

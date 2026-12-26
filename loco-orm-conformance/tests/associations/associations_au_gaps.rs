@@ -107,12 +107,32 @@ async fn associations__has_and_belongs_to_many_associations__test_destroy_associ
     let cx = Cx::new(&["parrots", "pirates", "parrots_pirates", "treasures"]).await;
     let tx = cx.tx().await;
     let george = CbParrot::find(380_982_691).on(&tx).await.expect("george");
+    // `parrots.yml` gives george `treasures: diamond, sapphire`; the recorded fixture sets leave those join rows out.
+    for name in ["diamond", "sapphire"] {
+        let treasure = CbTreasure::query()
+            .filter(CbTreasure::name.eq(name))
+            .first()
+            .on(&tx)
+            .await
+            .expect("treasure")
+            .expect("a treasure of the fixtures");
+        george
+            .assoc(CbParrot::treasures)
+            .push(&treasure)
+            .on(&tx)
+            .await
+            .expect("join row");
+    }
     let (pirates, sql) = capture(george.related(CbParrot::pirates).all().on(&tx)).await;
     check_relation_sql("L495", &sql);
-    pirates.expect("pirates");
+    if pirates.expect("pirates").is_empty() {
+        panic!("L495: george has no pirates before the clear");
+    }
     let (treasures, sql) = capture(george.related(CbParrot::treasures).all().on(&tx)).await;
     check_relation_sql("L496", &sql);
-    treasures.expect("treasures");
+    if treasures.expect("treasures").is_empty() {
+        panic!("L496: george has no treasures before the clear");
+    }
     let before = (
         CbPirate::query().count().on(&tx).await.expect("count"),
         CbTreasure::query().count().on(&tx).await.expect("count"),
@@ -133,10 +153,10 @@ async fn associations__has_and_belongs_to_many_associations__test_destroy_associ
         CbPirate::query().count().on(&tx).await.expect("count"),
         CbTreasure::query().count().on(&tx).await.expect("count"),
     );
-    // `assert_no_difference` of both counts, asserted without an oracle key (D180).
-    if before != after {
-        panic!("clear deleted rows: {before:?} -> {after:?}");
-    }
+    // `assert_no_difference` of `Pirate.count` around the one of `Treasure.count`.
+    check("L498", &(after.0 - before.0));
+    check("L498/1:assert_equal", &after.1);
+    check("L498/4:assert_equal", &after.0);
     let id = george.id.into_inner();
     async fn join(tx: &Transaction<'_>, id: i64, table: &str, other: &str) -> Vec<(i64, i64)> {
         raw::query::<(i64, i64)>(&format!(
@@ -210,6 +230,10 @@ async fn associations__has_and_belongs_to_many_associations__test_association_wi
     let graph = Graph::create(AuTreasure::new()).habtm(AuTreasure::rich_people, Graph::of(&person));
     graph.validate().expect("valid");
     check("L885", &graph.targets(AuTreasure::rich_people).len());
+    let person = AuRichPerson::find(person.id)
+        .on(&tx)
+        .await
+        .expect("read again");
     check("L886", &person.first_name);
 }
 

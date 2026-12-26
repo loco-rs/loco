@@ -5,10 +5,12 @@
 
 use loco_orm::raw::condition;
 use loco_orm::sql::raw_expr;
+use loco_orm::write::tracked::{attribute_names, read_attribute};
 use loco_orm_conformance::ar::assoc::f1::Edge;
 use loco_orm_conformance::ar::assoc::t3::{Reply, Topic as T3Topic};
 use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::models::{Post, Topic};
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -75,51 +77,130 @@ pub struct FieldAlias {
     pub field_alias: Option<i64>,
 }
 
-async fn aliased_keys(key: &str) {
-    let cx = Cx::new(&["posts", "comments"]).await;
-    let tx = cx.tx().await;
-    // `.joins(:comments).includes(:comments).first.attributes.keys`
-    let first = RPost::query()
-        .joins(RPost::comments)
-        .select_as::<FieldAlias>()
-        .first()
-        .on(&tx)
-        .await
-        .unwrap();
-    let keys: Vec<&str> = if first.is_some() {
-        FieldAlias::ATTRIBUTE_NAMES.to_vec()
-    } else {
-        Vec::new()
+/// `.joins(:comments).includes(:comments).first.attributes.keys`: the names of the row's fields, when the alias holds
+/// the post's id.
+macro_rules! aliased_keys {
+    ($key:literal, $row:ident) => {
+        let cx = Cx::new(&["posts", "comments"]).await;
+        let tx = cx.tx().await;
+        let first = RPost::query()
+            .joins(RPost::comments)
+            .select_as::<$row>()
+            .first()
+            .on(&tx)
+            .await
+            .unwrap()
+            .unwrap();
+        let read = first.field_alias == Some(*first.id.get());
+        let keys: &[&str] = if read { $row::ATTRIBUTE_NAMES } else { &[] };
+        check($key, &keys);
     };
-    check(key, &keys);
 }
 
 #[tokio::test]
 async fn relation__select__test_aliased_select_using_as_with_joins_and_includes() {
-    aliased_keys("L179").await;
+    aliased_keys!("L179", FieldAlias);
 }
 
 #[tokio::test]
 async fn relation__select__test_aliased_select_not_using_as_with_joins_and_includes() {
-    // `select("posts.id field_alias")`: the alias without `AS` is the same projection.
-    aliased_keys("L184").await;
+    // `"posts.id field_alias"`: the field is the alias, so both spellings of it are this row.
+    aliased_keys!("L184", FieldAlias);
 }
 
 #[tokio::test]
 async fn relation__select__test_star_select_with_joins_and_includes() {
     let cx = Cx::new(&["posts", "comments"]).await;
     let tx = cx.tx().await;
-    // `select("posts.*").joins(:comments).includes(:comments).first.attributes.keys`: every
-    // column of posts, which is the model itself.
-    let first = RPost::query().joins(RPost::comments).first().on(&tx).await;
-    let keys: Vec<&str> = match first {
-        Ok(Some(_)) => <RPost as loco_orm::model::Model>::COLUMNS
-            .iter()
-            .map(|c| c.name)
-            .collect(),
-        _ => Vec::new(),
-    };
-    check("L189", &keys);
+    // `select("posts.*").joins(:comments).includes(:comments).first.attributes.keys`: every column of posts and none of
+    // comments, with the comments loaded beside the record.
+    let first = RPost::query()
+        .joins(RPost::comments)
+        .includes(RPost::comments)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let keys: Vec<&str> = attribute_names::<RPost>()
+        .into_iter()
+        .filter(|name| read_attribute::<RPost>(&first, name).is_some())
+        .collect();
+    let loaded = !first.comments().is_empty();
+    check("L189", if loaded { keys.as_slice() } else { &[] });
+}
+
+/// `Post.select("1", "foo()", :bar)`: what is not a column of the model is a typed expression.
+#[tokio::test]
+async fn relation__select__test_select_with_non_field_values() {
+    let cx = Cx::new(&[]).await;
+    let sql = Post::query()
+        .select((
+            raw_expr::<i32>("1"),
+            raw_expr::<String>("foo()"),
+            raw_expr::<String>("\"bar\""),
+        ))
+        .to_sql_inline(cx.db().dialect())
+        .unwrap();
+    check("L18", &sql);
+}
+
+/// `Post.select("1" => :a, "foo()" => :b, :bar => :c)`.
+#[loco_orm::projection(Post)]
+pub struct NonFields {
+    #[select(raw_expr::<i32>("1"))]
+    pub a: Option<i32>,
+    #[select(raw_expr::<String>("foo()"))]
+    pub b: Option<String>,
+    #[select(raw_expr::<String>("\"bar\""))]
+    pub c: Option<String>,
+}
+
+#[tokio::test]
+async fn relation__select__test_select_with_non_field_hash_values() {
+    let cx = Cx::new(&[]).await;
+    let sql = Post::query()
+        .select_as::<NonFields>()
+        .to_sql_inline(cx.db().dialect())
+        .unwrap();
+    check("L24", &sql);
+}
+
+/// `Post.select("UPPER(title) AS title")`: a row with this one field.
+#[loco_orm::projection(RPost)]
+pub struct UpperTitle {
+    #[select(raw_expr::<String>("UPPER(title)"))]
+    pub title: Option<String>,
+}
+
+#[tokio::test]
+async fn relation__select__test_non_select_columns_wont_be_loaded() {
+    let cx = Cx::new(&["posts", "comments"]).await;
+    let tx = cx.tx().await;
+    let posts = || RPost::query().order(RPost::id.asc());
+    let plain = posts().select_as::<UpperTitle>().first().on(&tx).await;
+    let preload = posts()
+        .preload(RPost::comments)
+        .select_as::<UpperTitle>()
+        .first()
+        .on(&tx)
+        .await;
+    let eager = posts()
+        .eager_load(RPost::comments)
+        .select_as::<UpperTitle>()
+        .first()
+        .on(&tx)
+        .await;
+    for post in [plain, preload, eager] {
+        let UpperTitle { title } = post.unwrap().unwrap();
+        check("L151", &title);
+        // `post.body` raises `MissingAttributeError`: the pattern above names every field the row has.
+        unchecked(
+            "L152",
+            &["assert_raises"],
+            "a field the select leaves out is not in the row's type, so reading it does not compile",
+        );
+    }
 }
 
 // ---- relation/mutation_test.rb, relation/predicate_builder_test.rb (D3507) ----

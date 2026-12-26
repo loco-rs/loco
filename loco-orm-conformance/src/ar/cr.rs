@@ -28,7 +28,7 @@ crate::ser_model!(CrAuthor);
 /// :order_id], counter_cache: true, touch: true`; `has_many :chapters, foreign_key:
 /// [:author_id, :book_id]`.
 #[model(table_name = "cpk_books", primary_key = (author_id, id))]
-#[belongs_to(order: CrOrder, foreign_key = (shop_id, order_id), counter_cache = books_count, touch, autosave)]
+#[belongs_to(order: CrOrder, foreign_key = (shop_id, order_id), counter_cache = books_count, touch, autosave, inverse_of = books)]
 #[belongs_to(author: CrAuthor)]
 #[has_many(chapters: CrChapter, foreign_key = (author_id, book_id), nested)]
 pub struct CrBook {
@@ -56,7 +56,7 @@ crate::ser_model!(CrChapter);
 /// `Cpk::Order`: keyed by `(shop_id, id)`; `has_many :books` / `has_one :book` over
 /// `[:shop_id, :order_id]`, and the agreements that name the order by `id` alone.
 #[model(table_name = "cpk_orders", primary_key = (shop_id, id))]
-#[has_many(books: CrBook, foreign_key = (shop_id, order_id), counter_cache = books_count)]
+#[has_many(books: CrBook, foreign_key = (shop_id, order_id), counter_cache = books_count, inverse_of = order)]
 #[has_one(book: CrBook, foreign_key = (shop_id, order_id))]
 #[has_one(book_by_id: CrBook, foreign_key = order_id, primary_key = id)]
 #[has_many(order_agreements: CrOrderAgreement, foreign_key = order_id, primary_key = id)]

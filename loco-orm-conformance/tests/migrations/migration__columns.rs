@@ -8,6 +8,7 @@ use loco_orm::raw;
 use loco_orm::reflect::Reflect;
 use loco_orm_conformance::catalog::{Catalog, Column};
 use loco_orm_conformance::mig::{rails_column, Mig};
+use loco_orm_conformance::oracle::{unchecked, Dialect as TestDialect};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -820,11 +821,21 @@ async fn migration__columns__test_change_column_with_long_index_name() {
 
 // ---- one statement for several columns (D229) -------------------------------------------
 
+/// `assert_queries_count` around one change of a table. SQLite copies the table, and Rails counts the statements of
+/// its own copy; loco-orm's copy is another algorithm on purpose (D560), so its count is left out there.
+fn check_statement_count(key: &str, counts: &[u32]) {
+    match TestDialect::current() {
+        TestDialect::Sqlite => unchecked(
+            key,
+            &["assert_queries_count"],
+            "the count is that of Rails' own SQLite table copy (D560)",
+        ),
+        _ => check(key, &counts.iter().sum::<u32>()),
+    }
+}
+
 #[tokio::test]
 async fn migration__columns__test_remove_columns_single_statement() {
-    // SQLite rebuilds the table; Rails counts the 14 statements of its own copy. loco-orm's
-    // rebuild is a different, intentional algorithm (D560), so the statement count (L425) is
-    // not compared; the resulting columns (L430) are.
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table("my_table", |t| {
@@ -836,20 +847,21 @@ async fn migration__columns__test_remove_columns_single_statement() {
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     // `remove_columns("my_table", "col_one", "col_two")`: one block, one statement.
-    m.apply(|s| {
-        s.change_table_bulk("my_table", |t| {
-            t.remove("col_one");
-            t.remove("col_two");
-        });
-    })
-    .await
-    .unwrap_or_else(|e| panic!("remove_columns: {e}"));
+    let counts = m
+        .apply_counted(|s| {
+            s.change_table_bulk("my_table", |t| {
+                t.remove("col_one");
+                t.remove("col_two");
+            });
+        })
+        .await
+        .unwrap_or_else(|e| panic!("remove_columns: {e}"));
+    check_statement_count("L425", &counts);
     check("L430", &m.catalog().column_names("my_table").await);
 }
 
 #[tokio::test]
 async fn migration__columns__test_add_timestamps_single_statement() {
-    // The statement count (L442) is Rails' own SQLite table copy (D560): not compared.
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table("my_table", |t| {
@@ -858,8 +870,10 @@ async fn migration__columns__test_add_timestamps_single_statement() {
     })
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
-    m.apply(|s| s.add_timestamps("my_table"))
+    let counts = m
+        .apply_counted(|s| s.add_timestamps("my_table"))
         .await
         .unwrap_or_else(|e| panic!("add_timestamps: {e}"));
+    check_statement_count("L442", &counts);
     check("L447", &m.catalog().column_names("my_table").await);
 }

@@ -24,35 +24,41 @@ async fn fixtures__test_logger_level_invariant() {
 }
 
 /// `ENV["DATABASE_URL"] = "sqlite3::memory:"` with no configurations: the URL alone is the configuration (a value here),
-/// and the `accounts` set loaded under it holds `signals37`.
+/// and the `accounts` set loaded in the database it names holds `signals37`.
 #[tokio::test]
 async fn fixtures__test_fixtures_are_set_up_with_database_env_variable() {
     use loco_orm::database_url::DatabaseConfigs;
     use loco_orm_conformance::ar::assoc::xp::Account;
-    let cx = Cx::new(&[]).await;
-    let resolved = DatabaseConfigs::new().resolve("test", Some("sqlite3::memory:"));
-    let tx = cx.tx().await;
+    let _cx = Cx::new(&[]).await;
+    let resolved = DatabaseConfigs::new()
+        .resolve("test", Some("sqlite3::memory:"))
+        .unwrap();
+    let name = resolved.database_name().unwrap();
+    let db = Db::connect(&format!("sqlite:{name}")).await.unwrap();
+    // The table of Rails' schema that `accounts.yml` fills.
+    loco_orm::raw::execute(
+        "CREATE TABLE accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, firm_id INTEGER, firm_name TEXT, \
+         credit_limit INTEGER, status TEXT, \
+         aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa INTEGER, updated_at TEXT)",
+    )
+    .run()
+    .on(&db)
+    .await
+    .unwrap();
     let root: PathBuf = oracle::root().join("tests/fixture_files");
     let fx = Fixtures::new()
         .table_named::<Account>(root, "accounts")
         .unwrap();
-    fx.load().on(&tx).await.unwrap();
-    // `accounts(:signals37)` is the row with the `id: 1` its fixture gives (the model's long column stays out of the SELECT).
-    let rows = loco_orm::raw::select_all(
-        "SELECT id FROM accounts WHERE id = 1 AND firm_name = '37signals'",
-    )
-    .run()
-    .on(&tx)
-    .await
-    .unwrap();
-    let found = !rows.rows().is_empty();
+    let loaded = fx.load_atomic().on(&db).await;
     // `assert accounts(:signals37)`
-    check_held("L612", &["assert"], found);
+    let found = fx.get::<Account>("signals37").on(&db).await;
+    let is_it = found.is_ok_and(|a| a.firm_name.as_deref() == Some("37signals"));
+    check_held("L612", &["assert"], is_it);
     // `assert_predicate result, :passed?`: the test case ran on the configuration the URL gave.
     check_held(
         "L618",
         &["assert_predicate"],
-        resolved.is_ok_and(|c| c.database_name() == Some(":memory:")),
+        loaded.is_ok() && name == ":memory:",
     );
 }
 
@@ -202,7 +208,21 @@ async fn fixtures__test_no_rollback_in_teardown_unless_transaction_active() {
         .map(|_| ());
     loco_orm_conformance::oracle::check_err("L1246", &setup);
     check("L1247", &open().await);
-    // The teardown has nothing to roll back: the connection is as before.
-    check_holds("L1248", open().await == 0);
+    // The teardown has nothing to roll back: a set that fails on the database (one key twice) has rolled back its own
+    // transaction, and the connection still answers.
+    let twice = Fixtures::new()
+        .table::<Topic>("one:\n  id: 990001\n  title: a\ntwo:\n  id: 990001\n  title: b\n")
+        .unwrap()
+        .load_atomic()
+        .on(cx.db())
+        .await;
+    let left = Topic::filter(Topic::id.eq(Id::new(990_001)))
+        .count()
+        .on(cx.db())
+        .await;
+    check_holds(
+        "L1248",
+        twice.is_err() && open().await == 0 && left.is_ok_and(|n| n == 0),
+    );
     check("L1249", &open().await);
 }
