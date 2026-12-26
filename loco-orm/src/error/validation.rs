@@ -95,7 +95,9 @@ impl ValidationErrors {
     ///
     /// ```no_run
     /// # use loco_orm::prelude::*;
-    /// # #[model] struct Post { id: Id<Post>, #[validate(presence)] title: String }
+    /// # #[model]
+    /// # pub struct Post { pub id: Id<Post>, #[validate(presence)] pub title: String }
+    /// # fn main() {}
     /// # async fn f(db: &Db) -> loco_orm::Result<()> {
     /// let created = Post::new().set(Post::title, "").create().on(db).await;
     /// if let Err(Error::Validation(invalid)) = created
