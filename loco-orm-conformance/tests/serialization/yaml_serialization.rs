@@ -206,5 +206,5 @@ async fn yaml_serialization__test_yaml_encoding_keeps_mutations() {
             ((*column).to_owned(), names)
         })
         .collect();
-    check("L141", &changes);
+    check("L141", &serde_json::Value::Object(changes));
 }
