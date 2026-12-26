@@ -58,7 +58,7 @@ queue:
   uri: "<%= get_env(name='PGQ_URL', default='postgres://localhost:5432/mydb') %>"
   dangerously_flush: false
   enable_logging: false
-  max_connections: 20
+  max_connections: 10
   min_connections: 1
   connect_timeout: 5000 # ms
   idle_timeout: 300000 # ms
@@ -73,7 +73,7 @@ A job queued in the process that runs the workers, as in `cargo loco start --ser
 
 A process that queues jobs sends a `NOTIFY` after they are stored, never inside your transaction, and at most every 10 milliseconds. Worker processes `LISTEN`, so a job need not wait for the next poll, and only workers whose tags match are told. Workers still look at the queue every `poll_interval_sec`, so a lost notice delays a job and never loses it.
 
-- **Connections:** each worker process opens one more connection to the server, outside `max_connections`, and closes it at shutdown. Its heartbeat has another one. Count both in when you set the server's limit.
+- **Connections:** each worker process opens one more connection to the server, outside `max_connections`, and closes it at shutdown. Its heartbeat has another one. Count both in when you set the server's limit. `max_connections` is for the queue alone, on top of `database.max_connections`, in every process that queues or runs jobs. More workers than that share the connections, as a job holds none while it runs.
 - **PgBouncer in transaction mode** passes no notices on. A worker finds that out when it starts, logs one warning, and relies on `poll_interval_sec`. Set `enable_listen_notify: false` to turn notices off, or give the workers a `uri` that goes to the server directly.
 
 In the `status` column a waiting job is `ready` and a running one `running` (Loco 1.x wrote `queued` and `processing`, which are still read); `cargo loco jobs` calls them `queued` and `processing`. The SQLite queue stores the same.

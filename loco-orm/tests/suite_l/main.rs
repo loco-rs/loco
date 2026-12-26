@@ -36,6 +36,7 @@ mod cascade_in_memory;
 mod check_text;
 mod clear_statement;
 mod collection_reads;
+mod column_names;
 mod connect_errors;
 mod counter_reads;
 mod current_db;

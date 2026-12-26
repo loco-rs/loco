@@ -1271,3 +1271,28 @@ fn the_request_test_of_a_wide_table_gives_no_macro_the_whole_body() {
         assert!(test.contains(&format!("(\"{name}\", json!(")), "{test}");
     }
 }
+
+/// `generate authentication` refuses an app that has a `User` model, so it is not the advice there.
+#[test]
+fn an_app_with_its_own_users_is_not_sent_to_generate_authentication() {
+    let (tree, _) = scaffold_inertia(false, true);
+    fs::write(tree.root.join("src/models/user.rs"), "pub struct User {}\n").unwrap();
+    let err = generate(
+        &RRgen::with_working_dir(&tree.root),
+        Component::Scaffold {
+            name: "post".to_string(),
+            with_tz: true,
+            fields: vec![("title".to_string(), "string!".to_string())],
+            frontend: false,
+            auth: true,
+        },
+        &AppInfo {
+            app_name: "tester".to_string(),
+            working_dir: tree.root.clone(),
+        },
+    )
+    .unwrap_err()
+    .to_string();
+    assert!(err.contains("--no-auth"), "{err}");
+    assert!(!err.contains("generate authentication"), "{err}");
+}

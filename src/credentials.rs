@@ -246,6 +246,19 @@ fn mask_sourced(
     }
 }
 
+/// `Debug` of a section of the configuration, with its secrets masked as [`mask`] does.
+pub(crate) fn masked_debug<T: serde::Serialize>(
+    f: &mut std::fmt::Formatter<'_>,
+    name: &str,
+    section: &T,
+) -> std::fmt::Result {
+    let Ok(mut value) = serde_json::to_value(section) else {
+        return write!(f, "{name} {{ .. }}");
+    };
+    walk(&mut value, false, None, &[]);
+    write!(f, "{name} {value}")
+}
+
 /// Whether a key or a variable is named like a secret.
 pub fn secret_key(key: &str) -> bool {
     // `apiKey` reads as `api_key`.
@@ -343,7 +356,7 @@ fn walk(value: &mut serde_json::Value, secret_parent: bool, key: Option<&str>, k
 
 /// Masks the passwords written inside `s`: in a URI, a connection string or
 /// SQL.
-fn mask_passwords(s: &str) -> String {
+pub(crate) fn mask_passwords(s: &str) -> String {
     let masked = mask_uri(s).unwrap_or_else(|| s.to_string());
     let is_uri = s.split_once("://").is_some_and(|(scheme, _)| {
         scheme
@@ -1015,6 +1028,30 @@ mod tests {
         let err = files.load().unwrap_err().to_string();
         assert!(err.contains("credtest_env_93.yml.enc"), "{err}");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn no_section_of_the_configuration_shows_a_secret() {
+        fn shown<T: serde::de::DeserializeOwned + std::fmt::Debug>(yaml: &str) -> String {
+            let section: T = serde_yaml::from_str(yaml).unwrap();
+            format!("{section:?}")
+        }
+        use crate::config;
+        let sections = [
+            shown::<config::Database>(
+                "{ uri: 'postgres://me:hunter2@db/app', replica_uri: 'postgres://me:hunter2@r/app', enable_logging: false, min_connections: 1, max_connections: 1, connect_timeout: 1, idle_timeout: 1 }",
+            ),
+            shown::<config::RedisCacheConfig>("{ uri: 'redis://:hunter2@cache', max_size: 1 }"),
+            shown::<config::RedisQueueConfig>("{ uri: 'redis://:hunter2@queue' }"),
+            shown::<config::SessionConfig>("{ secret: hunter2, redis_uri: 'redis://:hunter2@s' }"),
+            shown::<config::JWT>("{ secret: hunter2, expiration: 1 }"),
+            shown::<config::OAuthProviderConfig>("{ client_id: me, client_secret: hunter2 }"),
+            shown::<config::MailerAuth>("{ user: me, password: hunter2 }"),
+        ];
+        for shown in sections {
+            assert!(!shown.contains("hunter2"), "{shown}");
+            assert!(shown.contains(MASKED), "{shown}");
+        }
     }
 
     #[test]

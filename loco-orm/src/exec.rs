@@ -235,61 +235,78 @@ pub struct ConnectOptions {
     query_cache: QueryCacheSetting,
 }
 
-/// The URL with the password of its authority replaced by `***` (Rails `HashConfig#inspect` does not
-/// show secrets).
+/// The URL with its passwords replaced by `***` (Rails `HashConfig#inspect` does not show secrets): the one before the
+/// `@`, and the query keys named like one. A password may hold a character it should have encoded, so in doubt more is
+/// hidden.
 #[must_use]
 pub(crate) fn redact_url(url: &str) -> String {
-    let (main, query) = url
-        .split_once('?')
-        .map_or((url, None), |(main, query)| (main, Some(query)));
-    let mut shown = redact_authority(main);
-    // `?password=..`, `sslpassword=..`.
-    for (at, pair) in query.iter().flat_map(|query| query.split('&')).enumerate() {
-        shown.push(if at == 0 { '?' } else { '&' });
-        match pair.split_once('=') {
-            Some((name, _)) if is_password(name) => {
-                shown.push_str(name);
-                shown.push_str("=***");
+    let (scheme, rest) = url
+        .split_once("://")
+        .map_or((None, url), |(scheme, rest)| (Some(scheme), rest));
+    let (address, query) = split_query(rest);
+    let mut out = scheme.map_or_else(String::new, |scheme| format!("{scheme}://"));
+    if let Some((credentials, host)) = address.rsplit_once('@') {
+        match credentials.split_once(':') {
+            Some((user, _)) => out.push_str(&format!("{user}:***@{host}")),
+            None if scheme.is_some() => out.push_str(address),
+            None => out.push_str(&format!("***@{host}")),
+        }
+    } else {
+        let host = address.split('/').next().unwrap_or(address);
+        match host.split_once(':') {
+            // No port, so the start of a password.
+            Some((user, after))
+                if scheme.is_some()
+                    && !host.starts_with('[')
+                    && !after.bytes().all(|b| b.is_ascii_digit()) =>
+            {
+                out.push_str(&format!("{user}:***"));
             }
-            _ => shown.push_str(pair),
+            _ => out.push_str(address),
         }
     }
-    shown
+    for (i, pair) in query.into_iter().flat_map(|q| q.split('&')).enumerate() {
+        out.push(if i == 0 { '?' } else { '&' });
+        match pair.split_once('=') {
+            Some((key, _)) if names_secret(key) => out.push_str(&format!("{key}=***")),
+            _ => out.push_str(pair),
+        }
+    }
+    out
 }
 
-/// Whether a setting of this name (`password`, `sslpassword`, `PGPASSWORD`) holds a password.
-pub(crate) fn is_password(name: &str) -> bool {
-    name.to_ascii_lowercase().contains("password")
-}
-
-/// Settings by name for a `Debug`, without passwords.
-pub(crate) fn without_passwords(settings: &[(String, String)]) -> Vec<(&str, &str)> {
-    settings
-        .iter()
-        .map(|(name, value)| {
-            let value = if is_password(name) { "***" } else { value };
-            (name.as_str(), value)
+/// What is before the query of a URL, and the query: from the first `?` that a `key=` follows.
+fn split_query(rest: &str) -> (&str, Option<&str>) {
+    let named = |query: &str| {
+        let key = query.split_once('=').map(|(key, _)| key);
+        key.is_some_and(|key| {
+            !key.is_empty()
+                && key
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b))
         })
-        .collect()
+    };
+    rest.match_indices('?')
+        .map(|(at, _)| (&rest[..at], &rest[at + 1..]))
+        .find(|(_, query)| named(query))
+        .map_or((rest, None), |(address, query)| (address, Some(query)))
 }
 
-/// The part of a URL before its query, without its password.
-fn redact_authority(url: &str) -> String {
-    let Some((scheme, rest)) = url.split_once("://") else {
-        return url.to_owned();
-    };
-    let (authority, tail) = rest
-        .split_once('/')
-        .map_or((rest, None), |(a, t)| (a, Some(t)));
-    let Some((credentials, host)) = authority.rsplit_once('@') else {
-        return url.to_owned();
-    };
-    let redacted = credentials
-        .split_once(':')
-        .map_or_else(|| credentials.to_owned(), |(user, _)| format!("{user}:***"));
-    match tail {
-        Some(t) => format!("{scheme}://{redacted}@{host}/{t}"),
-        None => format!("{scheme}://{redacted}@{host}"),
+/// Whether a setting of this name holds a password (`password`, `sslpassword`, `PGPASSWORD`).
+pub(crate) fn names_secret(key: &str) -> bool {
+    key.to_ascii_lowercase().contains("password")
+}
+
+/// Settings as `Debug` shows them: no password.
+pub(crate) struct Settings<'a>(pub(crate) &'a [(String, String)]);
+
+impl std::fmt::Debug for Settings<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let shown = self.0.iter().map(|(key, value)| {
+            let value = if names_secret(key) { "***" } else { value };
+            (key, value)
+        });
+        f.debug_list().entries(shown).finish()
     }
 }
 
@@ -6699,4 +6716,36 @@ fn end_savepoint(savepoint: Savepoint<'_>, ok: bool) -> BoxFuture<'_> {
             savepoint.commit().await
         }
     })
+}
+
+#[cfg(test)]
+mod redacted {
+    use super::redact_url;
+
+    #[test]
+    fn no_password_of_a_url_shows() {
+        for (url, shown) in [
+            ("postgres://me:s3cret@db/app", "postgres://me:***@db/app"),
+            ("postgres://me@db/app", "postgres://me@db/app"),
+            ("postgres://db:5432/app", "postgres://db:5432/app"),
+            ("postgres://[::1]:5432/app", "postgres://[::1]:5432/app"),
+            ("postgres://me:s3/cr?e@t@db/app", "postgres://me:***@db/app"),
+            ("postgres://me:s3cret", "postgres://me:***"),
+            (
+                "postgres://me:s3?a=t@db/app",
+                "postgres://me:***?a=t@db/app",
+            ),
+            (
+                "postgres://db/app?user=me&password=s3@cret&sslmode=require",
+                "postgres://db/app?user=me&password=***&sslmode=require",
+            ),
+            ("me:s3cret@db/app", "me:***@db/app"),
+            ("s3cret@db/app", "***@db/app"),
+            ("sqlite://app.db?mode=rwc", "sqlite://app.db?mode=rwc"),
+            ("sqlite::memory:", "sqlite::memory:"),
+            ("app", "app"),
+        ] {
+            assert_eq!(redact_url(url), shown, "{url}");
+        }
+    }
 }

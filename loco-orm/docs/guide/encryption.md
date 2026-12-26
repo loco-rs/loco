@@ -218,13 +218,13 @@ assert_eq!(attribute.0, every_byte);
 
 ## 4. Uniqueness and `DOWNCASE`
 
-Every other rule of an `#[encrypts]` field (`presence`, `length`, `format`, `inclusion`, `custom` ..) reads its clear
-text, as in Rails.
-
 `#[validate(uniqueness)]` compares the *deterministic ciphertext*, so uniqueness holds on an
 encrypted column. `const DOWNCASE: bool = true` folds case before encrypting, so `"Al"` and
 `"al"` collide (and equality queries are case-insensitive). `SUPPORT_UNENCRYPTED:
 Option<bool>` overrides the config per attribute (`Some(false)` rejects plaintext rows).
+
+Every other rule of an `#[encrypts]` field (`presence`, `length`, `format`, `inclusion`, `custom` ..) reads its clear
+text, as in Rails.
 
 ```rust
 # use loco_orm::crypto::Key;

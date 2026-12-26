@@ -411,7 +411,7 @@ queue:
   uri: postgres://...                   # required
   dangerously_flush: false              # optional, default false
   enable_logging: false                 # optional, default false
-  max_connections: 20                   # optional, default 20
+  max_connections: 10                   # optional, default 10 — the queue's own pool, on top of the database's
   min_connections: 1                    # optional, default 1
   connect_timeout: 5000                 # optional, default 5000 (ms)
   idle_timeout: 300000                     # optional, default 300000 (ms)
@@ -436,7 +436,7 @@ queue:
   kind: Sqlite
   uri: sqlite://...
   poll_interval_sec: 1                  # optional, default 1 (own default fn)
-  # ...remaining keys identical to Postgres except `enable_listen_notify`, including the optional `process`, `reaper` and `retention`
+  # ...remaining keys identical to Postgres except `enable_listen_notify` and the default `max_connections` of 20, including the optional `process`, `reaper` and `retention`
 ```
 
 | Key | Type | Required? | Notes |
@@ -453,7 +453,7 @@ queue:
 | `queue.uri` | `String` | required | |
 | `queue.dangerously_flush` | `bool` | optional, default `false` | |
 | `queue.enable_logging` | `bool` | optional, default `false` | |
-| `queue.max_connections` | `u32` | optional, default `20` (`db_max_conn()`) | |
+| `queue.max_connections` | `u32` | optional, default `10` (`pg_queue_max_conn()`) | The queue's own pool, on top of `database.max_connections`. Workers share it: a connection is in use while a statement runs, not while a job does |
 | `queue.min_connections` | `u32` | optional, default `1` (`db_min_conn()`) | |
 | `queue.connect_timeout` | `u64` (ms) | optional, default `5000` (`db_connect_timeout()`) | |
 | `queue.idle_timeout` | `u64` (ms) | optional, default `300000` (`db_idle_timeout()`) | |

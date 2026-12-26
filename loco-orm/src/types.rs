@@ -1638,8 +1638,27 @@ pub fn decode_required<T: SqlType>(
             column: column.to_string(),
             message: "NULL in a column declared NOT NULL".to_string(),
         }),
-        Err(e) => Err(e.in_column(model, column)),
+        Err(e) => Err(unread(row, index, e, model, column)),
     }
+}
+
+/// Why the column at `index` could not be read: the statement did not return it, or `error`.
+#[cold]
+fn unread(
+    row: &Row,
+    index: usize,
+    error: Error,
+    model: &'static str,
+    column: &'static str,
+) -> Error {
+    if row.lacks(index) {
+        return Error::Decode {
+            model,
+            column: column.to_owned(),
+            message: "the statement returned no column of that name".to_owned(),
+        };
+    }
+    error.in_column(model, column)
 }
 
 /// Decode a nullable column, naming the model and column on failure.
@@ -1651,7 +1670,7 @@ pub fn decode_nullable<T: SqlType>(
     model: &'static str,
     column: &'static str,
 ) -> Result<Option<T>> {
-    T::decode_optional(row, index).map_err(|e| e.in_column(model, column))
+    T::decode_optional(row, index).map_err(|e| unread(row, index, e, model, column))
 }
 
 /// [`decode_nullable`] for a `select_star` model: a column the result no longer has (it was removed after
@@ -1663,7 +1682,7 @@ pub fn decode_nullable_lenient<T: SqlType>(
     model: &'static str,
     column: &'static str,
 ) -> Result<Option<T>> {
-    if index >= row.len() {
+    if row.lacks(index) {
         return Ok(None);
     }
     decode_nullable::<T>(row, index, model, column)
@@ -1680,7 +1699,7 @@ pub fn decode_nullable_strict<T: SqlType>(
 ) -> Result<Option<T>> {
     T::decode(row, index).or_else(|e| match String::decode(row, index) {
         Ok(Some(text)) if text.trim().is_empty() => Ok(None),
-        _ => Err(e.in_column(model, column)),
+        _ => Err(unread(row, index, e, model, column)),
     })
 }
 

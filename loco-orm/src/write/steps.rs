@@ -25,8 +25,7 @@ pub(super) const fn validates<M: Model>() -> bool {
 }
 
 /// How a write is checked: what it sets, and the record it updates.
-pub(super) type Check =
-    for<'a> fn(DraftCore<'a>, Option<&'a dyn Row>, Erased<'a>) -> DynFuture<'a, ()>;
+pub(super) type Check = for<'a> fn(DraftCore<'a>, Option<&'a dyn Row>) -> Result<()>;
 
 /// How a model takes a draft for the steps that see one.
 pub(super) type Drafts = for<'a> fn(DraftCore<'a>) -> Result<Box<dyn Drafted + 'a>>;
@@ -108,23 +107,31 @@ pub(super) fn before<'a>(
     })
 }
 
-/// Run the checks of a model over what a write sets.
-pub(super) fn validation<'a>(
+/// Run the checks of a model over what a write sets. Rules that need nothing but the values wait for nothing, so
+/// they have no boxed future.
+pub(super) async fn validation<'a>(
     kind: &'static Kind,
     core: DraftCore<'a>,
     record: Option<&'a dyn Row>,
     db: Erased<'a>,
+) -> Result<()> {
+    match (kind.drafted, kind.check) {
+        (Some(drafted), _) => drafted_validation(kind, drafted, core, db).await,
+        (None, Some(check)) => check(core, record),
+        (None, None) => super::plain_validation(&core),
+    }
+}
+
+fn drafted_validation<'a>(
+    kind: &'static Kind,
+    drafted: Drafts,
+    core: DraftCore<'a>,
+    db: Erased<'a>,
 ) -> DynFuture<'a, ()> {
-    if let Some(drafted) = kind.drafted {
-        return Box::pin(async move {
-            let mut draft = drafted(core)?;
-            super::validation_phase(kind, &mut *draft, &db).await
-        });
-    }
-    match kind.check {
-        Some(check) => check(core, record, db),
-        None => Box::pin(std::future::ready(super::plain_validation(&core))),
-    }
+    Box::pin(async move {
+        let mut draft = drafted(core)?;
+        super::validation_phase(kind, &mut *draft, &db).await
+    })
 }
 
 /// The steps a [`Kind`] names. They are methods of the model, so that each is compiled in the
@@ -142,16 +149,9 @@ pub(super) trait Steps: Model {
     }
 
     /// Rules that need nothing but the values.
-    fn own_rules<'a>(
-        core: DraftCore<'a>,
-        record: Option<&'a dyn Row>,
-        _db: Erased<'a>,
-    ) -> DynFuture<'a, ()> {
+    fn own_rules<'a>(core: DraftCore<'a>, record: Option<&'a dyn Row>) -> Result<()> {
         let record = match record {
-            Some(record) => match own(record) {
-                Ok(record) => Some(record),
-                Err(other) => return Box::pin(std::future::ready(Err(other))),
-            },
+            Some(record) => Some(own(record)?),
             None => None,
         };
         let draft = Draft::<Self> {

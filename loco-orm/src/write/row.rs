@@ -98,7 +98,7 @@ trait RowSteps: Model {
         }
     }
 
-    fn decode(rows: &[crate::driver::Row]) -> Result<Box<dyn Row>> {
+    fn decode(rows: Vec<crate::driver::Row>) -> Result<Box<dyn Row>> {
         match super::decode_returned::<Self>(rows) {
             Ok(record) => Ok(Box::new(record)),
             Err(failed) => Err(failed),
@@ -451,7 +451,7 @@ pub(super) trait Create: Send {
     fn before<'a>(&'a self, values: &'a mut Values, db: Erased<'a>) -> DynFuture<'a, ()>;
     /// The chain up to the statement.
     fn begin(&mut self, values: &mut Values) -> Result<()>;
-    fn decode(&mut self, rows: &[crate::driver::Row]) -> Result<()>;
+    fn decode(&mut self, rows: Vec<crate::driver::Row>) -> Result<()>;
     fn put_back(&mut self, values: &[(&'static str, Bind)]);
     /// The stored record. Only after [`Create::decode`].
     fn stored(&self) -> Result<&dyn Row>;
@@ -471,7 +471,7 @@ impl New {
 /// A row to insert. It names its model by [`Kind`] only, so every model shares its steps.
 pub(super) struct Creating<K> {
     kind: &'static Kind,
-    decode: fn(&[crate::driver::Row]) -> Result<Box<dyn Row>>,
+    decode: fn(Vec<crate::driver::Row>) -> Result<Box<dyn Row>>,
     stored: Option<Box<dyn Row>>,
     /// What the chain began. In a box: most models have no chain.
     pending: Option<Box<callbacks::Staged>>,
@@ -548,7 +548,7 @@ impl<K: callbacks::Interleaved> Create for Creating<K> {
         }
         Ok(())
     }
-    fn decode(&mut self, rows: &[crate::driver::Row]) -> Result<()> {
+    fn decode(&mut self, rows: Vec<crate::driver::Row>) -> Result<()> {
         self.stored = Some((self.decode)(rows)?);
         Ok(())
     }
@@ -580,7 +580,7 @@ pub(super) trait Update: Send {
     fn apply(&mut self, sets: &[(&'static str, Node)], bump: Option<(&'static str, Bind)>) -> bool;
     /// [`apply`](Self::apply) on the record itself: what it was is gone afterwards, its key is not.
     fn apply_in_place(&mut self, sets: &[(&'static str, Node)]) -> bool;
-    fn decode(&mut self, rows: &[crate::driver::Row]) -> Result<()>;
+    fn decode(&mut self, rows: Vec<crate::driver::Row>) -> Result<()>;
     fn put_back(&mut self, values: &[(&'static str, Bind)]);
     /// [`put_back`](Self::put_back), into the record itself when nothing was stored.
     fn refresh(&mut self, values: &[(&'static str, Bind)]);
@@ -604,7 +604,7 @@ impl Edit {
 /// An update and its record, without their model as [`Creating`] is.
 pub(super) struct Updating<K> {
     record: Box<dyn KeyedRow>,
-    decode: fn(&[crate::driver::Row]) -> Result<Box<dyn Row>>,
+    decode: fn(Vec<crate::driver::Row>) -> Result<Box<dyn Row>>,
     stored: Option<Box<dyn Row>>,
     pending: Option<Box<callbacks::Staged>>,
     kids: K,
@@ -690,7 +690,7 @@ impl<K: callbacks::Interleaved> Update for Updating<K> {
     fn apply_in_place(&mut self, sets: &[(&'static str, Node)]) -> bool {
         super::updated_in_place(&mut *self.record, sets)
     }
-    fn decode(&mut self, rows: &[crate::driver::Row]) -> Result<()> {
+    fn decode(&mut self, rows: Vec<crate::driver::Row>) -> Result<()> {
         self.stored = Some((self.decode)(rows)?);
         Ok(())
     }

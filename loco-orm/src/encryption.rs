@@ -60,9 +60,10 @@ pub enum OneOrMany {
     Many(Vec<String>),
 }
 
+/// How many keys, never one of them.
 impl std::fmt::Debug for OneOrMany {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{} key(s)", self.list().len())
+        write!(f, "{} keys", self.list().len())
     }
 }
 
@@ -102,6 +103,7 @@ pub struct EncryptionConfig {
     pub hash_digest_class: crate::crypto::Digest,
 }
 
+/// Without the keys and the salt.
 impl std::fmt::Debug for EncryptionConfig {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("EncryptionConfig")

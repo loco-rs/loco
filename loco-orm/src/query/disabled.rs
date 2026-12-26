@@ -475,7 +475,7 @@ async fn read_preload<E: Executor>(
         return none();
     }
     let width = t.columns.len();
-    let mut columns = t.columns_nodes();
+    let mut columns = t.named_nodes();
     columns.extend(last.key_cols.iter().map(|c| Node::column(last.table, c)));
     let mut ast = SelectAst::new(t.table, columns);
     ast.model = hops.last().and_then(|hop| hop.model);

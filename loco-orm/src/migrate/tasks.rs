@@ -75,8 +75,8 @@ pub struct DbConfig {
     pub internal_metadata_table: Option<String>,
 }
 
+/// Without the password of the URL.
 impl std::fmt::Debug for DbConfig {
-    /// Without the password of the URL.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("DbConfig")
             .field("name", &self.name)
@@ -89,6 +89,8 @@ impl std::fmt::Debug for DbConfig {
             .field("query_cache", &self.query_cache)
             .field("use_metadata_table", &self.use_metadata_table)
             .field("root", &self.root)
+            .field("ledger_table", &self.ledger_table)
+            .field("internal_metadata_table", &self.internal_metadata_table)
             .finish()
     }
 }
@@ -320,7 +322,9 @@ impl DbConfig {
         }
         let url = self.url.split('?').next().unwrap_or(&self.url);
         let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
-        crate::exec::percent_decode(rest.rsplit('/').next().unwrap_or(rest))
+        // A URL without a path names none: what is left would be the credentials and the host.
+        let name = rest.rsplit_once('/').map_or("", |(_, name)| name);
+        crate::exec::percent_decode(name)
     }
 
     /// The task may change it: SQLite files and servers on this machine.

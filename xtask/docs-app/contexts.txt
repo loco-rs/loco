@@ -195,6 +195,9 @@ use crate::inertia::AppInertia;
 #[derive(FilteredDebug, Deserialize, Validate)]
 pub struct GreetingParams { pub name: String }
 {{snippet}}
+=== docs/how-to/build-an-inertia-app.md: inertia.render("Home"
+use crate::inertia::AppInertia;
+{{snippet}}
 === docs/tutorials/the-tour.md: controllers::posts::comments_for_post
 mod controllers {
     pub mod comments {

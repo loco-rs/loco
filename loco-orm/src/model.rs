@@ -201,6 +201,13 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// columns after `remove_column`, `hot_compatibility_test`).
     #[doc(hidden)]
     const SELECT_STAR: bool = false;
+    /// The columns of a `select_star` model: what is read by name from its `"table".*`.
+    #[doc(hidden)]
+    const STAR_COLUMNS: Option<&'static [ColumnInfo]> = if Self::SELECT_STAR {
+        Some(Self::COLUMNS)
+    } else {
+        None
+    };
     /// The columns of a composite key in key order, when that is not the struct's field order
     /// (empty otherwise): the implicit order follows it.
     #[doc(hidden)]
@@ -2200,7 +2207,7 @@ pub trait Keyed: Ordered {
         async move {
             if let Some(statement) = find_statement::<Self>(&key, db.dialect())? {
                 return match db.__fetch_first(statement).await? {
-                    Some(row) => Self::__found(&row, 0),
+                    Some(row) => Self::__found(&crate::names::Names::whole::<Self>().row(row)?, 0),
                     None => Err(key_not_found::<Self>(&[&key], 0)),
                 };
             }

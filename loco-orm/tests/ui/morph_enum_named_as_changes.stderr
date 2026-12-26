@@ -1,0 +1,5 @@
+error: `#[model]` writes a type named `AuditChanges` for `Audit`: give the key enum another name, such as `AuditChangesKey`
+  --> tests/ui/morph_enum_named_as_changes.rs:13:25
+   |
+13 |     pub changes: Option<AuditChanges>,
+   |                         ^^^^^^^^^^^^

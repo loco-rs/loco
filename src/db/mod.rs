@@ -286,7 +286,7 @@ pub async fn create(db_uri: &str) -> Result<()> {
     let options = std::env::var(env_vars::POSTGRES_DB_OPTIONS).ok();
     let created = Db::create_database(db_uri, options.as_deref()).await?;
     if !created && !db_uri.starts_with("sqlite:") {
-        tracing::info!(db_uri = %redact(db_uri), "database already exists");
+        tracing::info!(db_uri = %crate::credentials::mask_passwords(db_uri), "database already exists");
         return Err(Error::string("database already exists"));
     }
     Ok(())
@@ -491,16 +491,6 @@ pub async fn load_fixtures(db: &Db, dir: &Path) -> Result<usize> {
     Ok(db
         .transaction(async |tx| fixtures.load().on(tx).await)
         .await?)
-}
-
-/// The URI without its credentials, for logs.
-fn redact(uri: &str) -> String {
-    match (uri.find("://"), uri.rfind('@')) {
-        (Some(scheme), Some(at)) if at > scheme => {
-            format!("{}://***{}", &uri[..scheme], &uri[at..])
-        }
-        _ => uri.to_string(),
-    }
 }
 
 /// The app's migrator: `Migrator::new(db, H::migrations())`, logging each migration at INFO.

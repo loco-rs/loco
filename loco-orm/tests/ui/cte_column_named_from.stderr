@@ -1,0 +1,5 @@
+error: field `from` collides with `Hop::from`; rename the field and keep the column with `#[column(name = "from")]`
+ --> tests/ui/cte_column_named_from.rs:6:9
+  |
+6 |     pub from: i64,
+  |         ^^^^

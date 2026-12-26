@@ -295,7 +295,7 @@ fn client() -> &'static reqwest::Client {
 }
 
 /// The token endpoint's answer.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Tokens {
     /// Access token.
     pub access_token: String,
@@ -305,6 +305,15 @@ pub struct Tokens {
     pub expires_in: Option<i64>,
     /// Granted scopes.
     pub scope: Option<String>,
+}
+
+/// What signs in or proves who asks does not show.
+impl std::fmt::Debug for Tokens {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Tokens")
+            .field("expires_in", &self.expires_in)
+            .finish_non_exhaustive()
+    }
 }
 
 /// Reads a token response body. GitHub answers form-encoded unless asked for
@@ -769,5 +778,28 @@ mod tests {
         let id = normalize(&p, json!({"sub": "1"}), None, tokens(), now()).unwrap();
         let shown = format!("{id:?}");
         assert!(!shown.contains("gho_token") && !shown.contains("\"refresh\""));
+        let shown = format!("{:?}", tokens());
+        assert!(!shown.contains("gho_token") && !shown.contains("\"refresh\""));
+        let flow = super::super::state::FlowState {
+            state: "state-1".to_string(),
+            verifier: Some("verifier-1".to_string()),
+            return_to: Some("/home".to_string()),
+            referer: None,
+            remember: false,
+        };
+        let shown = format!("{flow:?}");
+        assert!(shown.contains("/home") && !shown.contains("state-1"));
+        assert!(!shown.contains("verifier-1"), "{shown}");
+        let back = super::super::CallbackParams {
+            code: Some("code-1".to_string()),
+            state: Some("state-1".to_string()),
+            error: Some("denied".to_string()),
+            error_description: None,
+        };
+        let shown = format!("{back:?}");
+        assert!(
+            shown.contains("denied") && !shown.contains("-1\""),
+            "{shown}"
+        );
     }
 }

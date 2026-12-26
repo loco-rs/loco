@@ -57,18 +57,20 @@ use crate::expr::{
 };
 use crate::load::{LoadSet, Preload, Relation};
 use crate::model::{Keyed, Model, Ordered, Writable};
+use crate::names::Names;
 use crate::scope::{InAgg, NoScope, Opt, Scope, Within};
 use crate::types::{Bind, Nullability, SqlType};
 use crate::write::{Changes, ManyRows, PartialRow};
 
 /// The model's columns as select expressions, in `COLUMNS` order.
 pub(crate) fn model_columns(model: &crate::facts::Facts) -> Vec<Node> {
-    TargetMeta {
-        table: model.table,
-        columns: model.columns,
-        select_star: model.select_star,
-    }
-    .columns_nodes()
+    TargetMeta::of_facts(model).columns_nodes()
+}
+
+/// [`model_columns`] as part of a wider list: each named, also for a `select_star` model, so that
+/// every column of the list has a position.
+pub(crate) fn named_columns(model: &crate::facts::Facts) -> Vec<Node> {
+    TargetMeta::of_facts(model).named_nodes()
 }
 
 /// What the preload statements read of a model, as plain data: one copy of the statement code
@@ -99,8 +101,13 @@ impl TargetMeta {
 
     pub(crate) fn columns_nodes(self) -> Vec<Node> {
         if self.select_star {
-            return vec![Node::TableStar(self.table)];
+            return vec![Node::TableStar(self.table, Some(self.columns))];
         }
+        self.named_nodes()
+    }
+
+    /// The columns, each named: what a list with other columns beside them needs.
+    pub(crate) fn named_nodes(self) -> Vec<Node> {
         self.columns
             .iter()
             .map(|c| crate::pg_func::read_node(Node::column(self.table, c.name), c.logical))
@@ -290,7 +297,8 @@ pub(crate) async fn fetch_as<T, E: Executor>(
     let listed = listed::in_table_order(&mut ast, db);
     let statement = render_shaped(&mut ast, db)?;
     let rows = listed.rows(db.__fetch(statement).await?);
-    let out = rows
+    let out = Names::of_list(&ast.columns)
+        .rows(rows)?
         .into_iter()
         .map(|row| found(&row))
         .collect::<Result<Vec<T>>>()?;
@@ -343,12 +351,13 @@ pub(crate) async fn load<M: Model, E: Executor>(
     mut listed: listed::Listed,
     db: &E,
 ) -> Result<Vec<M>> {
+    let names = Names::whole::<M>();
     if M::HOOKED {
         // A callback is the application's code: it runs once the statement is over.
-        let rows = listed.rows(db.__fetch(statement).await?);
+        let rows = names.rows(listed.rows(db.__fetch(statement).await?))?;
         return rows.into_iter().map(|row| M::__found(&row, 0)).collect();
     }
-    records(statement, limit, db, move |row| {
+    records(statement, limit, names, db, move |row| {
         M::__found(&listed.row(row), 0)
     })
     .await
@@ -361,7 +370,7 @@ pub struct RowStream<M: Model> {
 }
 
 enum StreamSource<M> {
-    Rows(crate::driver::RowCursor, listed::Listed),
+    Rows(crate::driver::RowCursor, listed::Listed, Names),
     Models(std::vec::IntoIter<M>),
 }
 
@@ -370,8 +379,8 @@ impl<M: Model> RowStream<M> {
     pub async fn next(&mut self) -> Result<Option<M>> {
         match &mut self.source {
             StreamSource::Models(models) => Ok(models.next()),
-            StreamSource::Rows(cursor, listed) => match cursor.next().await? {
-                Some(row) => M::__found(&listed.row(row), 0).map(Some),
+            StreamSource::Rows(cursor, listed, names) => match cursor.next().await? {
+                Some(row) => M::__found(&names.row(listed.row(row))?, 0).map(Some),
                 None => Ok(None),
             },
         }
@@ -420,7 +429,7 @@ impl<M: Model> Query<M, M, ()> {
             let listed = listed::in_table_order(&mut ast, db);
             let statement =
                 crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
-            StreamSource::Rows(db.__stream(statement).await?, listed)
+            StreamSource::Rows(db.__stream(statement).await?, listed, Names::whole::<M>())
         };
         Ok(RowStream {
             source,
@@ -618,7 +627,7 @@ fn counts_values(ast: &SelectAst, what: Counting) -> bool {
     what == Counting::Values
         && ast.narrowed
         && match ast.columns.last() {
-            Some(Node::Star | Node::TableStar(_) | Node::Row(_)) | None => false,
+            Some(Node::Star | Node::TableStar(..) | Node::Row(_)) | None => false,
             Some(Node::Fragment { text, .. }) => text.trim() != "*",
             Some(last) => !last.is_aggregate(),
         }
@@ -4150,7 +4159,7 @@ async fn fetch_joined<E: Executor>(
 ) -> Result<Vec<Row>> {
     ast.eager_lead = lead.len();
     let mut columns = lead;
-    columns.extend(t.columns_nodes());
+    columns.extend(t.named_nodes());
     columns.extend(extra);
     ast.columns = columns;
     ast.kind = crate::ast::StatementKind::EagerLoad;
@@ -4999,7 +5008,7 @@ impl<S, T: Send + 'static> Select<S, T> {
                 decode(row, &mut 0)
             });
         }
-        records(statement, self.ast.limit, db, move |row| {
+        records(statement, self.ast.limit, Names::listed(), db, move |row| {
             decode(&row, &mut 0)
         })
         .await

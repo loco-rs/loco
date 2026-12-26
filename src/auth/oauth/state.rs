@@ -10,7 +10,7 @@ use sha2::{Digest, Sha256};
 pub const STATE_TTL_SECONDS: u64 = 600;
 
 /// What the start of the flow leaves for the callback.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FlowState {
     /// The `state` sent to the provider.
     pub state: String,
@@ -26,6 +26,17 @@ pub struct FlowState {
     /// The sign-in link asked to be remembered.
     #[serde(default)]
     pub remember: bool,
+}
+
+/// What signs in or proves who asks does not show.
+impl std::fmt::Debug for FlowState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FlowState")
+            .field("return_to", &self.return_to)
+            .field("referer", &self.referer)
+            .field("remember", &self.remember)
+            .finish_non_exhaustive()
+    }
 }
 
 impl FlowState {
