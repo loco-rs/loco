@@ -153,7 +153,7 @@ pub fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
         // there, and the scope trait none.
         let free = quote::quote_spanned!(name.span()=> <__Query>::#name);
         names_free.push(quote! {
-            #[allow(dead_code)]
+            #[allow(dead_code, non_camel_case_types)]
             trait #hidden: ::core::marker::Sized {
                 fn #name(self) -> ScopeNameIsTakenByAMethodOfQuery {
                     ScopeNameIsTakenByAMethodOfQuery

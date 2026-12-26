@@ -310,10 +310,16 @@ async fn an_unsaved_owner_creates_nothing() {
             .on(db)
             .await
             .is_err());
+        let bulk = keyed().insert_all([Comment::new()]).run().on(db).await;
+        assert!(matches!(bulk, Err(Error::OwnerNotSaved { .. })), "{bulk:?}");
         assert_eq!(Comment::query().count().on(db).await.unwrap(), 0);
         assert_eq!(Tag::query().count().on(db).await.unwrap(), 0);
         // reading is what it was
         assert_eq!(keyed().count().on(db).await.unwrap(), 0);
+        // how a row is created is no part of what a query is
+        let post = post(db, "a").await;
+        let same = Post::new().set(Post::id, post.id).related(Post::comments);
+        assert!(same == post.related(Post::comments).unloaded());
     }
 }
 

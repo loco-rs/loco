@@ -243,6 +243,8 @@ impl<M: Model> PartialRow<M> for Built<M> {
 #[doc(hidden)]
 #[derive(Clone)]
 pub enum CreateVia {
+    /// Nothing.
+    Values,
     /// The query is of a relation of an owner that is not saved.
     Unsaved {
         /// The owner's model.
@@ -268,6 +270,7 @@ pub struct JoinVia {
 impl std::fmt::Debug for CreateVia {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::Values => f.write_str("Values"),
             Self::Unsaved { .. } => f.write_str("Unsaved"),
             Self::Readonly => f.write_str("Readonly"),
             Self::Join(via) => write!(f, "Join({:?})", via.key),
@@ -399,17 +402,16 @@ where
     })
 }
 
-/// How a row is created through the relation `R` of `owner`; `None` when the values of the query
-/// are all it takes.
-pub(crate) fn create_via<R: Relation>(owner: &R::Source, key: &R::Key) -> Option<CreateVia> {
+/// How a row is created through the relation `R` of `owner`.
+pub(crate) fn create_via<R: Relation>(owner: &R::Source, key: &R::Key) -> CreateVia {
     match R::LINKS {
-        Some(link) => Some(CreateVia::Join(JoinVia {
+        Some(link) => CreateVia::Join(JoinVia {
             key: key.to_bind(),
             owner: Arc::new(owner.clone()),
             link,
-        })),
-        None if R::THROUGH => Some(CreateVia::Readonly),
-        None => None,
+        }),
+        None if R::THROUGH => CreateVia::Readonly,
+        None => CreateVia::Values,
     }
 }
 
@@ -424,7 +426,27 @@ impl CreateVia {
                     "a write through a nested `through`, or one whose source is not a `belongs_to`",
                 dialect: db,
             }),
-            Self::Join(_) => None,
+            Self::Values | Self::Join(_) => None,
+        }
+    }
+
+    /// Whether the values of the query are all a new row takes.
+    pub(crate) const fn values_do(&self) -> bool {
+        matches!(self, Self::Values)
+    }
+
+    /// Why a bulk write through the query is refused: it runs no callbacks and links nothing, so its
+    /// rows would belong to no one (Rails raises `ArgumentError` for a `has_many through`).
+    pub(crate) fn bulk_refusal(&self) -> Option<Error> {
+        match self {
+            Self::Values => None,
+            Self::Unsaved { model, association } => {
+                Some(Error::OwnerNotSaved { model, association })
+            }
+            Self::Readonly | Self::Join(_) => Some(Error::Configuration(
+                "Bulk insert or upsert is currently not supported for has_many through association"
+                    .into(),
+            )),
         }
     }
 

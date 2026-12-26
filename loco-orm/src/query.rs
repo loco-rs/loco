@@ -1386,7 +1386,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     }
 
     /// The query with what a row created through it needs.
-    pub(crate) fn created_via(mut self, via: Option<crate::write::CreateVia>) -> Self {
+    pub(crate) fn created_via(mut self, via: crate::write::CreateVia) -> Self {
         self.ast.create_via = via;
         self
     }
@@ -3474,10 +3474,10 @@ pub(crate) fn related_query_of_values<R: Relation>(
         return query;
     }
     // Rails refuses to create through an owner that is not saved, whatever key it was given.
-    query.created_via(Some(crate::write::CreateVia::Unsaved {
+    query.created_via(crate::write::CreateVia::Unsaved {
         model: <R::Source as Model>::NAME,
         association: R::NAME,
-    }))
+    })
 }
 
 fn unsaved_related_query<R: Relation>(owner: &[(&'static str, Bind)]) -> Query<R::Target> {
@@ -4842,7 +4842,8 @@ impl<M: Writable, S> Query<M, S, ()> {
         crate::write::apply_scope::<M>(&mut given, &self.scope_for_create().values);
         // A subtype writes its own discriminator unless the row or the query set one.
         crate::write::sti_default::<M>(&mut given);
-        if let Some(via) = self.ast.create_via {
+        let via = self.ast.create_via;
+        if !via.values_do() {
             // Boxed: a rare path would size every `create` future.
             return Box::pin(via.create::<M, E>(given, db)).await;
         }
@@ -4872,7 +4873,7 @@ impl<M: Writable, S> Query<M, S, ()> {
         N: PartialRow<M>,
         I: IntoIterator<Item = N>,
     {
-        let refused = self.ast.create_via.is_some();
+        let refused = self.ast.create_via.bulk_refusal();
         crate::write::InsertMany::new(self.scoped_rows(rows)).__refused(refused)
     }
 
@@ -4882,7 +4883,7 @@ impl<M: Writable, S> Query<M, S, ()> {
         N: PartialRow<M>,
         I: IntoIterator<Item = N>,
     {
-        let refused = self.ast.create_via.is_some();
+        let refused = self.ast.create_via.bulk_refusal();
         crate::upsert::Upsert::__new(self.scoped_rows(rows)).__refused(refused)
     }
 

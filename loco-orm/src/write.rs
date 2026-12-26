@@ -3323,21 +3323,9 @@ pub struct InsertMany<M> {
     ignore_conflicts: bool,
     record_timestamps: Option<bool>,
     single: bool,
-    /// The rows are for a many-to-many, or for an owner that is not saved: see [`refuse_bulk`].
-    refused: bool,
+    /// Why nothing is written ([`CreateVia::bulk_refusal`]).
+    refused: Option<Error>,
     _model: PhantomData<fn() -> M>,
-}
-
-/// A bulk write runs no callbacks and links nothing, so its rows would belong to no one (Rails
-/// raises `ArgumentError` for a `has_many through`).
-pub(crate) fn refuse_bulk(refused: bool) -> Result<()> {
-    if refused {
-        return Err(Error::Configuration(
-            "Bulk insert or upsert is currently not supported for has_many through association"
-                .into(),
-        ));
-    }
-    Ok(())
 }
 
 impl<M> InsertMany<M> {
@@ -3370,7 +3358,7 @@ impl<M: Writable> InsertMany<M> {
             ignore_conflicts: false,
             record_timestamps: None,
             single: false,
-            refused: false,
+            refused: None,
             _model: PhantomData,
         }
     }
@@ -3407,14 +3395,16 @@ impl<M: Writable> InsertMany<M> {
 
     #[doc(hidden)]
     #[must_use]
-    pub(crate) const fn __refused(mut self, refused: bool) -> Self {
+    pub(crate) fn __refused(mut self, refused: Option<Error>) -> Self {
         self.refused = refused;
         self
     }
 
     /// Hash the passwords of the rows, before a transaction holds a connection.
     async fn hashed(mut self) -> Result<Self> {
-        refuse_bulk(self.refused)?;
+        if let Some(refused) = self.refused.take() {
+            return Err(refused);
+        }
         self.rows = crate::password::settled_rows::<M, _>(self.rows).await?;
         Ok(self)
     }

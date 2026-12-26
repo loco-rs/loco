@@ -144,7 +144,7 @@ impl Ready for Ignoring {}
 pub struct Upsert<M, R> {
     rows: Vec<Vec<(&'static str, Bind)>>,
     record: Option<bool>,
-    refused: bool,
+    refused: Option<crate::error::Error>,
     _marker: Tag<(M, R)>,
 }
 
@@ -165,12 +165,12 @@ impl<M: Writable, R> Upsert<M, R> {
                 })
                 .collect(),
             record: None,
-            refused: false,
+            refused: None,
             _marker: PhantomData,
         }
     }
 
-    pub(crate) const fn __refused(mut self, refused: bool) -> Self {
+    pub(crate) fn __refused(mut self, refused: Option<crate::error::Error>) -> Self {
         self.refused = refused;
         self
     }
@@ -232,7 +232,7 @@ impl<M: Writable, R> Upsert<M, R> {
 pub struct UpsertOn<M, S, R> {
     rows: Vec<Vec<(&'static str, Bind)>>,
     record: Option<bool>,
-    refused: bool,
+    refused: Option<crate::error::Error>,
     target: Vec<&'static str>,
     target_exprs: Vec<Node>,
     target_where: Option<Node>,
@@ -582,7 +582,9 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
 
     /// Hash the passwords of the rows, before a transaction holds a connection.
     async fn hashed(mut self) -> Result<Self> {
-        crate::write::refuse_bulk(self.refused)?;
+        if let Some(refused) = self.refused.take() {
+            return Err(refused);
+        }
         self.rows = crate::password::settled_rows::<M, _>(self.rows).await?;
         Ok(self)
     }
