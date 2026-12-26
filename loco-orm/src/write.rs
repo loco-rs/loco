@@ -764,6 +764,9 @@ pub(crate) fn equalities<M: Model>(filter: Node) -> Vec<(&'static str, Bind)> {
                 terms.push(*right);
                 terms.push(*left);
             }
+            Node::Logic(long) if long.op == BinOp::And => {
+                terms.extend(long.items.into_iter().rev())
+            }
             other => flat.push(other),
         }
     }
@@ -805,6 +808,9 @@ pub(crate) fn in_lists<M: Model>(filter: Node) -> Vec<(&'static str, Vec<Bind>)>
             Node::Binary(left, BinOp::And, right) => {
                 terms.push(*right);
                 terms.push(*left);
+            }
+            Node::Logic(long) if long.op == BinOp::And => {
+                terms.extend(long.items.into_iter().rev())
             }
             Node::In {
                 expr,
@@ -3159,7 +3165,7 @@ pub(crate) fn pinned<M: Model>(given: &[(&'static str, Bind)]) -> Option<Node> {
                 bind => Node::Binary(Box::new(col), BinOp::Eq, Box::new(Node::Bind(bind))),
             }
         })
-        .reduce(|a, b| Node::Binary(Box::new(a), BinOp::And, Box::new(b)))
+        .reduce(|a, b| a.joined(BinOp::And, b))
 }
 
 pub trait NewRow<M: Model> {

@@ -1435,10 +1435,12 @@ pub(crate) fn push_forward_joins<R: Relation>(
                 .zip(&hops)
                 .all(|(_, hop)| !hop.scope.joins.is_empty());
         if !hops.is_empty() && !found.is_empty() && shared {
-            if !left {
-                for &at in &found {
-                    ast.joins[at].left = false;
-                }
+            for &at in &found {
+                let join = &mut ast.joins[at];
+                join.left &= left;
+                // Only `joins` and `left_joins` alias their target.
+                join.asked |= alias_target;
+                join.eager |= !alias_target;
             }
             if found.len() == hops.len() {
                 return ast.joins[found[found.len() - 1]]
@@ -1499,6 +1501,7 @@ pub(crate) fn push_forward_joins<R: Relation>(
         }
         used.push(names[at]);
     }
+    let added = ast.joins.len();
     let mut from_name = resume;
     if target_taken {
         // The target is the table the query reads (or one it already joined) and cannot be
@@ -1561,6 +1564,11 @@ pub(crate) fn push_forward_joins<R: Relation>(
             }
         }
         from_name = name;
+    }
+    if !alias_target {
+        for join in &mut ast.joins[added..] {
+            (join.asked, join.eager) = (false, true);
+        }
     }
     from_name
 }
@@ -6252,7 +6260,7 @@ fn missing_node(hops: &[Hop], target: &'static str) -> Node {
         query: Box::new(inner),
         negated: false,
     };
-    Node::Binary(Box::new(none), BinOp::Or, Box::new(some_dead_end))
+    none.joined(BinOp::Or, some_dead_end)
 }
 
 /// `where.associated` / `where.missing` as a join of `R`'s chain and a test of its last link's column
