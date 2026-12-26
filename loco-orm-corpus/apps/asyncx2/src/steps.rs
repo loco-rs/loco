@@ -112,19 +112,13 @@ async fn b02(db: &Db) -> Value {
     json!({"rows": rows, "pluck": pluck.wait().await.unwrap(), "sum": sum.wait().await.unwrap(), "count": count.wait().await.unwrap()})
 }
 
-/// B03 promises chained with `then`.
+/// B03 promises chained with `then`. Whether one is still pending before the read depends on the clock; after it, none is.
 async fn b03(db: &Db) -> Value {
-    let count = Post::query().count_async().on(db).await.unwrap();
+    let doubled = Post::query().count_async().on(db).await.unwrap();
+    let doubled = doubled.then(|n| n * 2).then(|n| n + 1);
+    let mut count = Post::query().count_async().on(db).await.unwrap();
+    let plain = *count.get().await.unwrap();
     let pending = count.is_scheduled();
-    let doubled = count.then(|n| n * 2).then(|n| n + 1);
-    let plain = Post::query()
-        .count_async()
-        .on(db)
-        .await
-        .unwrap()
-        .wait()
-        .await
-        .unwrap();
     let pluck = Post::filter(Post::author_id.eq(Id::new(2)))
         .order(Post::id)
         .select(Post::title)
@@ -133,7 +127,7 @@ async fn b03(db: &Db) -> Value {
         .await
         .unwrap()
         .then(|t| t.into_iter().map(|s| s.to_uppercase()).collect::<Vec<_>>());
-    json!({"doubled": doubled.wait().await.unwrap(), "count": plain, "pending_before": pending, "pluck": pluck.wait().await.unwrap()})
+    json!({"doubled": doubled.wait().await.unwrap(), "count": plain, "pending_after": pending, "pluck": pluck.wait().await.unwrap()})
 }
 
 /// B04 a failed promise: the error shows at the read, the `then` never runs.

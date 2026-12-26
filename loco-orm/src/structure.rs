@@ -53,8 +53,8 @@ pub struct StructureDump {
     pub env: Vec<(String, String)>,
 }
 
+/// Without a password in `env`.
 impl std::fmt::Debug for StructureDump {
-    /// Without the passwords of the environment.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("StructureDump")
             .field("ignore_tables", &self.ignore_tables)
@@ -63,7 +63,7 @@ impl std::fmt::Debug for StructureDump {
             .field("all_schemas", &self.all_schemas)
             .field("extra_flags", &self.extra_flags)
             .field("driver_flags", &self.driver_flags)
-            .field("env", &crate::exec::without_passwords(&self.env))
+            .field("env", &crate::exec::Settings(&self.env))
             .finish()
     }
 }
@@ -139,13 +139,13 @@ pub struct StructureLoad {
     pub env: Vec<(String, String)>,
 }
 
+/// Without a password in `env`.
 impl std::fmt::Debug for StructureLoad {
-    /// Without the passwords of the environment.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("StructureLoad")
             .field("extra_flags", &self.extra_flags)
             .field("driver_flags", &self.driver_flags)
-            .field("env", &crate::exec::without_passwords(&self.env))
+            .field("env", &crate::exec::Settings(&self.env))
             .finish()
     }
 }

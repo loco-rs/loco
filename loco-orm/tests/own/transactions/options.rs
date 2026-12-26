@@ -566,3 +566,66 @@ async fn a_nested_block_takes_no_session_option() {
         }
     }
 }
+
+/// Rails `HashConfig#inspect` shows no secret: neither do these, nor what is said of a URL that does not parse.
+#[test]
+fn no_debug_and_no_error_shows_a_password() {
+    use loco_orm::crypto::{Digest, Key};
+    use loco_orm::database_url::{DatabaseConfigs, DatabaseUrl, DbConsoleOptions};
+    use loco_orm::migrate::DbConfig;
+    use loco_orm::structure::{StructureDump, StructureLoad};
+
+    let secret = "s3cret";
+    let url = "postgres://me:s3cret@db/app?sslpassword=s3cret&sslmode=require";
+    let env = vec![("PGPASSWORD".to_owned(), secret.to_owned())];
+    let configs = DatabaseConfigs::new().env_url("production", url).unwrap();
+    let config = configs.configurations().remove(0);
+    let console = config
+        .dbconsole(&DbConsoleOptions {
+            include_password: true,
+            ..DbConsoleOptions::default()
+        })
+        .unwrap();
+    assert_eq!(console.env("PGPASSWORD"), Some(secret));
+    let shown = [
+        format!("{:?}", DatabaseUrl::parse(url).unwrap()),
+        format!("{configs:?}"),
+        format!("{console:?}"),
+        format!("{:?}", DbConfig::primary(url)),
+        format!(
+            "{:?}",
+            StructureDump {
+                env: env.clone(),
+                ..StructureDump::default()
+            }
+        ),
+        format!(
+            "{:?}",
+            StructureLoad {
+                env,
+                ..StructureLoad::default()
+            }
+        ),
+        format!(
+            "{:?}",
+            Key::derive_from_with(secret, secret, Digest::Sha256)
+        ),
+        format!("{:?}", Key::new(b"s3cret".to_vec())),
+    ];
+    for shown in shown {
+        assert!(!shown.contains(secret), "{shown}");
+        assert!(!shown.contains("115, 51, 99"), "{shown}");
+    }
+    for wrong in [
+        "me:s3cret@db/app",
+        "postgres://me:s3cret/more@db/app",
+        "postgres://me:x@db:s3cret/app",
+        "postgres://me:x@[s3cret",
+    ] {
+        let said = DatabaseUrl::parse(wrong).unwrap_err().to_string();
+        assert!(!said.contains(secret), "{wrong}: {said}");
+    }
+    // A URL without a path names no database: what is left is the credentials.
+    assert_eq!(DbConfig::primary("postgres://me:s3cret@db").database(), "");
+    assert_eq!(DbConfig::primary(url).database(), "app");
+}

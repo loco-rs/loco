@@ -277,7 +277,7 @@ impl std::fmt::Debug for ConfigureHook {
 }
 
 /// What the driver needs to open a pool.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 // Each backend reads only its own settings; a single-backend build leaves the others unread.
 #[cfg_attr(not(all(feature = "sqlite", feature = "postgres")), allow(dead_code))]
 #[allow(clippy::struct_excessive_bools, reason = "independent on/off switches")]

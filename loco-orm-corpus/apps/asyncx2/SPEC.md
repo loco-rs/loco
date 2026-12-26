@@ -6,7 +6,7 @@
 |---|---|
 | B01 | `load_async` over a preload (`includes` / `with`): the association rides with the load; reading it sends nothing; a has_many preload |
 | B02 | a count, a sum, a pluck and a row load started together, read in the opposite order Cov: C.conc.2 |
-| B03 | promises chained: `async_count.then { n * 2 }.then { n + 1 }`, a pluck mapped; `pending?` before the read |
+| B03 | promises chained: `async_count.then { n * 2 }.then { n + 1 }`, a pluck mapped; `pending?` after the read (before it the answer depends on the clock) |
 | B04 | a failed promise (no table): the error shows at the read, the `then` block never runs |
 | B05 | empty results (count 0, sum 0, min / max / average nil), multi-column pluck and pick, pick of nothing Cov: S.rows.empty, S.null.all |
 | B06 | a joined relation's async count, a distinct count, async ids Cov: S.dup.values |

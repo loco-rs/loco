@@ -385,6 +385,7 @@ pub struct Key {
     pub public_tags: Properties,
 }
 
+/// Without the secret.
 impl std::fmt::Debug for Key {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Key")

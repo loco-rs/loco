@@ -30,3 +30,4 @@
 | D4885 | orm-c | The URLs of several databases | decisions/D4885.md |
 | D4886 | orm-c | The connection of `psql` and `pg_dump` is in the environment | decisions/D4886.md |
 | D4887 | orm-c | A fraction of a second in `max_age` | decisions/D4887.md |
+| D4888 | orm-c | What is hidden of a URL | decisions/D4888.md |

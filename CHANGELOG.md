@@ -260,6 +260,8 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 
 ### Fixed
 
+- `{:?}` of a section of the configuration (`ctx.config.database`, `queue`, `cache`, `mailer`, `auth`) hides its passwords and secrets, as `{:?}` of the whole does. So does that of a task's `Vars`, and of what OAuth sign-in keeps between its two requests.
+- `cargo loco task user:create .. password:-` reads the password from standard input: an argument is in the shell's history, and any user of the machine can list it. Your own tasks read a secret the same way with `vars.secret_arg("password")`.
 - Generators find the places they add code to by parsing the file. A `draw(` or `jobs(` signature over several lines, a body on one line, a missing marker comment, or a missing `Hooks` method no longer breaks the app or stops the generator. A generator that fails writes nothing.
 - Generators refuse a name that would not compile or migrate, and say which would: Rust keywords, a leading digit, a field given twice, a type the generated code already uses, an array column on SQLite, a reference to a table the app does not have. `generate model user` in an app that has a `User` is refused too; it wrote a second `create_users` migration.
 - A migration whose name says nothing about its change is written empty, as in Rails. It panicked in `db migrate` until it was edited.
