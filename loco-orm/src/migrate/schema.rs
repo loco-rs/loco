@@ -4,7 +4,7 @@
 
 use crate::ast::ddl::{
     CheckDef, ColType, CollationDef, ColumnDef, DdlOp, DefaultDef, Deferral, ExclusionDef,
-    FkAction, ForeignKeyDef, IndexDef, Precision, Presence, TableDef, UniqueDef,
+    FkAction, ForeignKeyDef, ForeignKeyGiven, IndexDef, Precision, Presence, TableDef, UniqueDef,
 };
 use crate::error::Dialect;
 use crate::exec::Connection;
@@ -558,6 +558,13 @@ impl ColumnBuilder {
         self
     }
 
+    /// The type a reference column has unless one is given.
+    pub(super) fn reference(&mut self, ty: ColType) -> &mut Self {
+        self.typed = true;
+        self.def.ty = ty;
+        self
+    }
+
     /// The column's collation.
     pub fn collation(&mut self, collation: Collation) -> &mut Self {
         self.def.collation = Some(match collation {
@@ -646,6 +653,7 @@ pub struct IndexBuilder {
     named: bool,
     /// `Migration[7.0]` and older: the default name is not shortened (`legacy_index_name`).
     legacy_name: bool,
+    default_name: Option<String>,
 }
 
 impl IndexBuilder {
@@ -659,6 +667,7 @@ impl IndexBuilder {
             },
             named: false,
             legacy_name: false,
+            default_name: None,
         }
     }
 
@@ -680,6 +689,11 @@ impl IndexBuilder {
     pub const fn unique(&mut self) -> &mut Self {
         self.def.unique = true;
         self
+    }
+
+    /// The name the index gets when none is given, where it is not the one its columns make.
+    pub(super) fn default_name(&mut self, name: String) {
+        self.default_name = Some(name);
     }
 
     /// The index name instead of the default.
@@ -782,8 +796,11 @@ impl IndexBuilder {
                 ));
             }
         }
+        def.named = self.named;
         if !self.named {
-            def.name = if self.legacy_name {
+            def.name = if let Some(name) = &self.default_name {
+                name.clone()
+            } else if self.legacy_name {
                 super::catalog::legacy_index_name(
                     &def.table,
                     &def.columns,
@@ -839,6 +856,7 @@ impl ForeignKeyBuilder {
                 if_exists: false,
                 undo: false,
                 any_column: false,
+                given: ForeignKeyGiven::default(),
             },
             named: false,
             inferred: false,
@@ -861,10 +879,12 @@ impl ForeignKeyBuilder {
         self
     }
 
-    /// The referenced column(s) instead of `id` (Rails `primary_key:`). With no
-    /// `column`, each referencing column is `<ref_table, singular>_<key column>`.
+    /// The referenced column(s) instead of `id` (Rails `primary_key:`). With no `column`, one key
+    /// is referenced from `<ref_table, singular>_id` whatever its own name; several are each
+    /// referenced from `<ref_table, singular>_<key column>`.
     pub fn primary_key(&mut self, columns: impl Columns) -> &mut Self {
         self.def.ref_columns = columns.__columns();
+        self.def.given.primary_key = true;
         self
     }
 
@@ -880,6 +900,7 @@ impl ForeignKeyBuilder {
     /// not checked. SQLite has no such state and ignores it, as Rails does.
     pub const fn validate(&mut self, validate: bool) -> &mut Self {
         self.def.validate = validate;
+        self.def.given.validate = true;
         self
     }
 
@@ -927,6 +948,7 @@ impl ForeignKeyBuilder {
     fn finish(&self, errors: &mut Vec<String>) -> ForeignKeyDef {
         let mut def = self.def.clone();
         def.any_column = self.inferred;
+        def.given.name = self.named;
         if self.skip_column_match && self.inferred {
             errors.push(format!(
                 "Table '{}' has no foreign key for {}",
@@ -939,11 +961,10 @@ impl ForeignKeyBuilder {
             let stem = loco_inflector::singularize(
                 &crate::render::ddl::split_table_name(&def.ref_table).1,
             );
-            def.columns = def
-                .ref_columns
-                .iter()
-                .map(|key| format!("{stem}_{key}"))
-                .collect();
+            def.columns = match &def.ref_columns[..] {
+                [_] => vec![format!("{stem}_id")],
+                keys => keys.iter().map(|key| format!("{stem}_{key}")).collect(),
+            };
         }
         if def.columns.len() != def.ref_columns.len() {
             errors.push(format!(
@@ -1431,16 +1452,37 @@ pub struct MorphBuilder {
     kind: ColumnBuilder,
     id: ColumnBuilder,
     index: bool,
+    /// `Migration[6.0]` and older: the index is named after its columns.
+    legacy_name: bool,
+}
+
+/// What a polymorphic reference of `Migration[compat]` starts as: the type of its `_id`, whether
+/// it has an index, and whether that index is named after its columns (6.0 and older).
+pub(super) fn morph_defaults(compat: Compat) -> (ColType, bool, bool) {
+    let key = if compat <= Compat::V5_0 {
+        ColType::Integer
+    } else {
+        ColType::JoinKey
+    };
+    (key, compat > Compat::V4_2, compat <= Compat::V6_0)
+}
+
+/// `index_<table>_on_<name>`: the index of a polymorphic reference (Rails
+/// `polymorphic_index_name`).
+pub(super) fn morph_index_name(table: &str, name: &str) -> String {
+    index_name(table, &[name.to_owned()], None)
 }
 
 impl MorphBuilder {
-    pub(super) fn new(table: &str, name: &str) -> Self {
+    pub(super) fn new(table: &str, name: &str, compat: Compat) -> Self {
+        let (key, index, legacy_name) = morph_defaults(compat);
         Self {
             table: table.to_owned(),
             name: name.to_owned(),
             kind: ColumnBuilder::new(&format!("{name}_type"), ColType::String(None)),
-            id: ColumnBuilder::new(&format!("{name}_id"), ColType::JoinKey),
-            index: true,
+            id: ColumnBuilder::new(&format!("{name}_id"), key),
+            index,
+            legacy_name,
         }
     }
 
@@ -1486,11 +1528,9 @@ impl MorphBuilder {
         let index = self.index.then(|| {
             let mut index =
                 IndexBuilder::new(&self.table, vec![kind.name.clone(), id.name.clone()]);
-            index.name(&index_name(
-                &self.table,
-                std::slice::from_ref(&self.name),
-                None,
-            ));
+            if !self.legacy_name {
+                index.default_name(morph_index_name(&self.table, &self.name));
+            }
             index.finish(errors)
         });
         (kind, id, index)
@@ -1766,7 +1806,7 @@ impl TableBuilder {
     pub fn foreign_key_exists(&self, to_table: &str) -> bool {
         self.foreign_keys_now()
             .iter()
-            .any(|k| self.is_table(&k.to_table, to_table))
+            .any(|k| self.is_table(&k.ref_table, to_table))
     }
 
     /// `change_table` only: Rails `t.foreign_key_exists?(column: ..)`, a key on exactly
@@ -1803,34 +1843,27 @@ impl TableBuilder {
         stored == asked || *stored == self.probe.real(asked)
     }
 
-    fn foreign_keys_now(&self) -> Vec<super::probe::FkState> {
+    fn foreign_keys_now(&self) -> Vec<ForeignKeyDef> {
         let mut list = self.base().map(|b| b.foreign_keys).unwrap_or_default();
         let mut errors = Vec::new();
         for item in &self.items {
             match item {
                 TableItem::ForeignKey(i) => {
-                    let d = self.foreign_keys[*i].finish(&mut errors);
-                    list.push(super::probe::FkState {
-                        name: (!d.name.is_empty()).then_some(d.name),
-                        to_table: d.ref_table,
-                        columns: d.columns,
-                    });
+                    list.push(self.foreign_keys[*i].finish(&mut errors));
                 }
                 TableItem::Reference(i) => {
                     let (_, _, fk) = self.references[*i].finish(&mut errors);
-                    list.extend(fk.map(|d| super::probe::FkState {
-                        name: (!d.name.is_empty()).then_some(d.name),
-                        to_table: d.ref_table,
-                        columns: d.columns,
-                    }));
+                    list.extend(fk);
                 }
                 TableItem::RemoveForeignKey(i) => {
-                    let d = self.foreign_keys[*i].finish(&mut errors);
-                    if let Some(at) = list.iter().position(|k| {
-                        (!d.name.is_empty() && k.name.as_deref() == Some(d.name.as_str()))
-                            || (self.is_table(&k.to_table, &d.ref_table)
-                                && (d.columns.is_empty() || k.columns == d.columns))
-                    }) {
+                    let gone = self.foreign_keys[*i].finish(&mut errors);
+                    // The database has the table under its affixed name.
+                    let real = ForeignKeyDef {
+                        ref_table: self.probe.real(&gone.ref_table),
+                        ..gone.clone()
+                    };
+                    let find = |k| super::catalog::find_foreign_key(&list, k);
+                    if let Some(at) = find(&gone).or_else(|| find(&real)) {
                         list.remove(at);
                     }
                 }
@@ -2107,7 +2140,8 @@ impl TableBuilder {
 
     fn push_morph(&mut self, name: &str, remove: bool) -> &mut MorphBuilder {
         let at = self.morphs.len();
-        self.morphs.push(MorphBuilder::new(&self.name, name));
+        self.morphs
+            .push(MorphBuilder::new(&self.name, name, self.compat));
         self.items.push(if remove {
             TableItem::RemoveMorph(at)
         } else {
@@ -2610,6 +2644,7 @@ fn add_column_op(table: &str, column: ColumnDef, index: Option<IndexDef>, skip: 
         inverse.push(DdlOp::RemoveIndex(IndexDef {
             if_exists: false,
             undo: skip,
+            made: true,
             ..index
         }));
     }
@@ -2722,7 +2757,7 @@ fn reference_op(
         down.push(DdlOp::RemoveForeignKey(ForeignKeyDef {
             if_exists: false,
             undo: skip,
-            ..fk.clone()
+            ..added_key(fk)
         }));
     }
     if let Some(index) = index {
@@ -2735,6 +2770,7 @@ fn reference_op(
         down.push(DdlOp::RemoveIndex(IndexDef {
             if_exists: false,
             undo: skip,
+            made: true,
             ..index
         }));
     }
@@ -2771,6 +2807,7 @@ fn index_op(def: IndexDef, add: bool) -> Op {
     // The inverse of a conditional operation undoes only what it did (`undo`).
     let undone = IndexDef {
         undo: def.if_exists,
+        made: add,
         ..def.clone()
     };
     let (to_add, to_remove) = if add { (def, undone) } else { (undone, def) };
@@ -2785,12 +2822,25 @@ fn index_op(def: IndexDef, add: bool) -> Op {
     toggled(target, add, added, removed)
 }
 
+/// The key an `add_foreign_key` made, to remove: on its own columns, and validated since or not
+/// (Rails `invert_add_foreign_key` drops `validate`).
+fn added_key(def: &ForeignKeyDef) -> ForeignKeyDef {
+    let mut key = def.clone();
+    key.any_column = false;
+    key.given.validate = false;
+    key
+}
+
 fn fk_op(def: ForeignKeyDef, add: bool) -> Op {
     let target = format!("{}.{}", def.table, def.name);
     let spec = ForeignKeySpec::of(&def);
     let undone = ForeignKeyDef {
         undo: def.if_exists,
-        ..def.clone()
+        ..if add {
+            added_key(&def)
+        } else {
+            def.clone()
+        }
     };
     let (to_add, to_remove) = if add { (def, undone) } else { (undone, def) };
     let added = (

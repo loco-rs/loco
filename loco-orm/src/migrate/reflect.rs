@@ -1098,20 +1098,23 @@ fn sqlite_foreign_keys(rows: &[Row]) -> Result<Vec<DbForeignKey>> {
             texts.insert(table.clone(), parsed);
         }
         let columns: Vec<String> = key.iter().map(|k| k.1.clone()).collect();
-        let text = texts
-            .get(&table)
-            .and_then(|x| x.foreign.iter().find(|f| f.0 == columns));
-        let deferrable = text.is_some_and(|f| f.2);
+        // The list starts at the table's last key, so of the clauses on these columns this is the
+        // last one not taken yet.
+        let text = texts.get_mut(&table).and_then(|x| {
+            let at = x.foreign.iter().rposition(|f| f.0 == columns)?;
+            Some(x.foreign.remove(at))
+        });
+        let deferrable = text.as_ref().is_some_and(|f| f.2);
         out.push(DbForeignKey {
-            name: text.and_then(|f| f.1.clone()),
+            // `f.3` is "immediate": deferrable and not `INITIALLY DEFERRED`.
+            initially_deferred: deferrable && text.as_ref().is_some_and(|f| !f.3),
+            name: text.and_then(|f| f.1),
             from_table: table,
             to_table: key[0].0.clone(),
             primary_keys: key.iter().map(|k| k.2.clone()).collect(),
             on_update: sqlite_action(&key[0].3),
             on_delete: sqlite_action(&key[0].4),
             deferrable,
-            // `f.3` is "immediate": deferrable and not `INITIALLY DEFERRED`.
-            initially_deferred: deferrable && text.is_some_and(|f| !f.3),
             validated: true,
             columns,
         });

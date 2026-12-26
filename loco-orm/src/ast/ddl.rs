@@ -210,6 +210,19 @@ pub struct IndexDef {
     /// Set on the inverse of a conditional operation: it does nothing when the
     /// operation it reverses did nothing.
     pub undo: bool,
+    /// Removing: the name was given, so only the index of that name is meant.
+    pub named: bool,
+    /// Removing what an add made: of several indexes on the columns, the one of this name.
+    pub made: bool,
+}
+
+/// What a foreign key to remove or validate was given beside its tables and columns: the key
+/// meant has all of it. The actions and `deferrable` say so themselves.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ForeignKeyGiven {
+    pub name: bool,
+    pub primary_key: bool,
+    pub validate: bool,
 }
 
 /// A foreign key.
@@ -238,6 +251,7 @@ pub struct ForeignKeyDef {
     /// Removing: the columns were inferred, so when no key has them, the table's
     /// first key to `ref_table` is the one meant (Rails `remove_foreign_key :a, :b`).
     pub any_column: bool,
+    pub given: ForeignKeyGiven,
 }
 
 /// A named table check.

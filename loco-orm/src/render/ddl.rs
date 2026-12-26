@@ -959,7 +959,7 @@ fn index_ref(table: &str, name: &str) -> String {
     }
 }
 
-fn drop_index(index: &IndexDef, dialect: Dialect) -> String {
+pub(crate) fn drop_index(index: &IndexDef, dialect: Dialect) -> String {
     let name = index_ref(&index.table, &index.name);
     let concurrently = if index.concurrently && dialect == Dialect::Postgres {
         "CONCURRENTLY "
@@ -1810,6 +1810,7 @@ mod tests {
             if_exists: false,
             undo: false,
             any_column: false,
+            given: crate::ast::ddl::ForeignKeyGiven::default(),
         }
     }
 
@@ -2123,6 +2124,7 @@ mod golden {
             if_exists: false,
             undo: false,
             any_column: false,
+            given: crate::ast::ddl::ForeignKeyGiven::default(),
         }
     }
 

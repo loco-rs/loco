@@ -234,7 +234,7 @@ END $function$
         t.bigint("review_id").null();
         t.string("owner_type").null();
         t.bigint("owner_id").null();
-        t.index(["owner_type", "owner_id"]).name("index_scratch_on_owner_type_and_owner_id");
+        t.index(["owner_type", "owner_id"]).name("index_scratch_on_owner");
         t.index("review_id").name("index_scratch_on_review_id");
     });
 

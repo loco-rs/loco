@@ -41,7 +41,7 @@ mod tasks;
 
 use std::sync::Arc;
 
-use crate::ast::ddl::{DdlOp, ForeignKeyDef};
+use crate::ast::ddl::{DdlOp, ForeignKeyDef, IndexDef};
 use crate::error::{Dialect, Error, Result};
 
 pub use crate::ast::ddl::{ColType, Precision};
@@ -222,7 +222,7 @@ impl Entry {
             return first;
         }
         let reader = SchemaReader::internal(crate::exec::Erased::new(conn));
-        let mut live = std::collections::BTreeMap::new();
+        let mut states = std::collections::BTreeMap::new();
         for table in wanted {
             let columns = reader.columns_if_exists(&table).await?;
             if columns.is_empty() {
@@ -231,18 +231,14 @@ impl Entry {
             let indexes = reader.indexes(&table).await?;
             let foreign_keys = reader.foreign_keys(&table).await?;
             let checks = reader.check_constraints(&table).await?;
-            live.insert(
+            states.insert(
                 table,
                 TableState {
                     columns: columns.into_iter().map(|c| c.name).collect(),
                     indexes: indexes.into_iter().map(|i| i.columns).collect(),
                     foreign_keys: foreign_keys
-                        .into_iter()
-                        .map(|k| probe::FkState {
-                            name: k.name,
-                            to_table: k.to_table,
-                            columns: k.columns,
-                        })
+                        .iter()
+                        .map(|k| live::foreign_key(&k.from_table, k))
                         .collect(),
                     checks: checks.into_iter().filter_map(|c| c.name).collect(),
                 },
@@ -251,7 +247,7 @@ impl Entry {
         self.ops_with(
             direction,
             Some(dialect),
-            Probe::answering(&self.names, live),
+            Probe::answering(&self.names, states),
         )
     }
 
@@ -509,6 +505,8 @@ struct Planned {
     /// The foreign keys it removes or validates on PostgreSQL, each with the index of its
     /// statement: the database may hold the key under another name.
     named_keys: Vec<(usize, ForeignKeyDef)>,
+    /// The indexes it drops, the same way, on both databases.
+    dropped_indexes: Vec<(usize, IndexDef)>,
 }
 
 /// The foreign keys `step` removes or validates.
@@ -516,6 +514,15 @@ fn named_keys(step: &DdlOp) -> Vec<&ForeignKeyDef> {
     match step {
         DdlOp::RemoveForeignKey(fk) | DdlOp::ValidateForeignKey(fk) => vec![fk],
         DdlOp::Bulk { ops, .. } => ops.iter().flat_map(named_keys).collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// The indexes `step` drops.
+fn dropped_indexes(step: &DdlOp) -> Vec<&IndexDef> {
+    match step {
+        DdlOp::RemoveIndex(index) => vec![index],
+        DdlOp::Bulk { ops, .. } => ops.iter().flat_map(dropped_indexes).collect(),
         _ => Vec::new(),
     }
 }
@@ -587,6 +594,7 @@ fn plan_entry(
         let mut data = Vec::new();
         let mut concurrent_indexes = Vec::new();
         let mut keys = Vec::new();
+        let mut indexes = Vec::new();
         for step in &op.steps {
             if let DdlOp::Data { id } = step {
                 let found = op.data.iter().find(|d| d.id == *id).ok_or_else(|| {
@@ -620,6 +628,9 @@ fn plan_entry(
                         keys.extend((first..statements.len()).map(|at| (at, fk.clone())));
                     }
                 }
+                for index in dropped_indexes(step) {
+                    indexes.extend((first..statements.len()).map(|at| (at, index.clone())));
+                }
                 if let DdlOp::AddIndex(index) | DdlOp::RemoveIndex(index) = step
                     && index.concurrently
                 {
@@ -641,6 +652,7 @@ fn plan_entry(
             data,
             concurrent_indexes,
             named_keys: keys,
+            dropped_indexes: indexes,
         });
     }
     Ok(out)
