@@ -1438,7 +1438,8 @@ impl SelectAst {
         many: bool,
     ) {
         let added = self.join_count() - before;
-        if added == 0 {
+        // An eager load that reads a join already asked for adds none, and still reads records.
+        if added == 0 && !many {
             return;
         }
         let single = self.eager_parent.map_or(0, |parent| parent.single);
