@@ -60,6 +60,10 @@ impl Models {
 
     /// Adds the model `M`. Registering the same model twice is a no-op.
     #[cfg(all(feature = "console", loco_db))]
+    #[allow(
+        clippy::inline_always,
+        reason = "what only passes a model on belongs in the model's own unit"
+    )]
     #[inline(always)]
     pub fn register<M>(&mut self) -> &mut Self
     where
@@ -79,6 +83,10 @@ impl Models {
     }
 
     #[cfg(loco_db)]
+    #[allow(
+        clippy::inline_always,
+        reason = "what only passes a model on belongs in the model's own unit"
+    )]
     #[inline(always)]
     fn add<M: loco_orm::Model>(&mut self) -> bool {
         self.add_model(&ModelTable {

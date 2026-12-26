@@ -46,6 +46,10 @@ use crate::{
 ///     notify(&post).await
 /// });
 /// ```
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "the scopes run the future to its end"
+)]
 pub fn spawn<F>(fut: F) -> tokio::task::JoinHandle<F::Output>
 where
     F: Future + Send + 'static,

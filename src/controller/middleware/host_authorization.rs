@@ -277,10 +277,9 @@ struct CheckHost {
 
 impl Step for CheckHost {
     fn enter(&self, req: &mut Request) -> Enter {
-        match refused_host(&self.permissions, req) {
-            Some(host) => Enter::Answer(Box::new(refuse(&host, self.verbose))),
-            None => Enter::Pass,
-        }
+        refused_host(&self.permissions, req).map_or(Enter::Pass, |host| {
+            Enter::Answer(Box::new(refuse(&host, self.verbose)))
+        })
     }
 }
 

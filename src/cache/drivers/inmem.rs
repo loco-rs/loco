@@ -269,7 +269,7 @@ impl CacheDriver for Inmem {
     /// Returns a `CacheError` if there is an error during the operation.
     async fn insert(&self, key: &str, value: &str) -> CacheResult<()> {
         self.with_store(key, |store, now| {
-            store.insert(key, value, None, self.part_capacity, now)
+            store.insert(key, value, None, self.part_capacity, now);
         });
         Ok(())
     }

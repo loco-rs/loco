@@ -33,7 +33,9 @@ impl Found {
         if let Ok(value) = serde_json::from_slice::<Value>(token) {
             let mut values = Vec::new();
             scrub::collect(&value, true, &mut values);
-            values.into_iter().for_each(|value| self.add(value));
+            for value in values {
+                self.add(value);
+            }
         } else {
             self.missed = true;
         }
@@ -217,13 +219,11 @@ impl Json {
         if self.hidden.is_none() || self.at == At::Between {
             return true;
         }
-        match serde_json::from_slice(&self.token) {
-            Ok(value) => {
-                scrub::collect(&value, true, found);
-                true
-            }
-            Err(_) => false,
-        }
+        let Ok(value) = serde_json::from_slice(&self.token) else {
+            return false;
+        };
+        scrub::collect(&value, true, found);
+        true
     }
 }
 

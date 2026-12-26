@@ -49,7 +49,7 @@ use record::Millis;
 pub use record::RequestRecord;
 #[cfg(loco_db)]
 pub use record::SqlEntry;
-pub(crate) use record::FIELDS as RECORD_FIELDS;
+pub use record::FIELDS as RECORD_FIELDS;
 
 use crate::{
     config::Config,
@@ -273,9 +273,9 @@ pub fn describe_job(name: &'static str, args: &Value) -> Option<Cow<'static, str
     // (a mail job's argument is the whole message).
     let subject = match args {
         Value::Number(id) => Some(id.to_string()),
-        Value::Object(fields) => match fields.get("_aj_globalid") {
+        Value::Object(fields) => match (fields.get("_aj_globalid"), fields.get("id")) {
             // A record, queued as `gid://<app>/<Model>/<key>`.
-            Some(gid) => {
+            (Some(gid), _) => {
                 let mut parts = gid.as_str().unwrap_or_default().rsplit('/');
                 let key = parts.next();
                 parts
@@ -283,11 +283,9 @@ pub fn describe_job(name: &'static str, args: &Value) -> Option<Cow<'static, str
                     .zip(key)
                     .map(|(model, key)| format!("{} {key}", model.to_ascii_lowercase()))
             }
-            None => match fields.get("id") {
-                Some(Value::Number(id)) => Some(id.to_string()),
-                Some(Value::String(id)) => Some(id.clone()),
-                _ => None,
-            },
+            (None, Some(Value::Number(id))) => Some(id.to_string()),
+            (None, Some(Value::String(id))) => Some(id.clone()),
+            _ => None,
         },
         _ => None,
     };
@@ -426,6 +424,7 @@ pub fn request_context() -> Option<Map<String, Value>> {
 
 /// What the outermost layer needs to observe requests.
 #[derive(Clone)]
+#[allow(clippy::struct_excessive_bools, reason = "independent on/off switches")]
 pub struct Observe {
     pub(crate) collect: bool,
     in_every_log: bool,

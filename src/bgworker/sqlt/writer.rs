@@ -134,7 +134,9 @@ impl Task {
         // Under the lock: the next to come starts a task.
         state.writing = count > 0;
         self.done = count == 0;
-        (count > 0).then(|| state.waiting.drain(..count).collect())
+        let next = (count > 0).then(|| state.waiting.drain(..count).collect());
+        drop(state);
+        next
     }
 }
 

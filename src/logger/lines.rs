@@ -164,6 +164,10 @@ impl<W: Write> Lines<W> {
     }
 
     /// What the thread of a [`Batch`] does.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "each wait takes the guard and gives it back"
+    )]
     fn write_batches(&self) {
         let mut state = lock(&self.state);
         while state.batching {

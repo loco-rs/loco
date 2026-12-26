@@ -243,6 +243,7 @@ struct Fields<'a> {
 }
 
 impl Fields<'_> {
+    #[allow(clippy::unnecessary_wraps, reason = "what each `visit_*` returns")]
     fn scalar<E>(self, value: impl Into<Value>) -> Result<(), E> {
         scrub::collect(&value.into(), self.hidden, self.found);
         Ok(())
@@ -294,8 +295,8 @@ impl<'de> Visitor<'de> for Fields<'_> {
     fn visit_seq<A: SeqAccess<'de>>(self, mut items: A) -> Result<(), A::Error> {
         while items
             .next_element_seed(Fields {
-                hidden: self.hidden,
-                found: self.found,
+                found: &mut *self.found,
+                ..self
             })?
             .is_some()
         {}
@@ -543,10 +544,9 @@ fn told(start: &[u8]) -> Told {
         b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.' | b'[' | b']' | b'%' | b'+')
     };
     match text.first() {
-        Some(b'{' | b'[') => Told::Json,
         None if start.len() <= FIRST_NAME => Told::NotYet,
         // Only JSON may start with blanks.
-        None => Told::Json,
+        Some(b'{' | b'[') | None => Told::Json,
         Some(_) => match text.iter().position(|b| !is_name(b)) {
             Some(end) if end > 0 && end <= FIRST_NAME && text[end] == b'=' => Told::Form,
             None if text.len() <= FIRST_NAME => Told::NotYet,

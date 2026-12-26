@@ -371,7 +371,7 @@ impl<H: Hooks> BootTest<H> {
     /// Run without the wrapping transaction (Rails
     /// `self.use_transactional_tests = false`): the test's writes are
     /// committed, to a database of its own that is dropped when the test ends.
-    pub fn isolated(mut self) -> Self {
+    pub const fn isolated(mut self) -> Self {
         self.with.isolated = true;
         self
     }

@@ -63,6 +63,7 @@ impl Caller {
             }
         };
         *state = State::Gone;
+        drop(state);
         Poll::Ready(taken)
     }
 

@@ -627,9 +627,11 @@ fn lock_file(dir: &std::path::Path) -> std::path::PathBuf {
 
 /// Checks "blessed" / major dependencies in a Loco app Cargo.toml, and
 /// recommend to update.
+///
 /// Only if a dep exists, we check it against a min version. In a cargo
 /// workspace the `Cargo.lock` is in a folder above the app's. One that is
 /// missing or cannot be read is a failed check.
+///
 /// # Errors
 /// Returns error if fails
 pub fn check_deps() -> Result<Check> {

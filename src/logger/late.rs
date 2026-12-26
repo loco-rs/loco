@@ -89,7 +89,7 @@ impl Kept {
             method: req.method().clone(),
             uri: ext
                 .get::<OriginalUri>()
-                .map_or(req.uri(), |original| &original.0)
+                .map_or_else(|| req.uri(), |original| &original.0)
                 .clone(),
             pattern: ext.get().cloned(),
             version: req.version(),
@@ -179,7 +179,7 @@ pub fn job_span(job: &'static str, job_id: &str, request_id: Option<&Arc<str>>) 
 const CONSUMER: &str = "consumer";
 
 fn is_late() -> bool {
-    get_default(|to| to.is::<LateFields>())
+    get_default(tracing::Dispatch::is::<LateFields>)
 }
 
 fn keep<T: Send + Sync + 'static>(span: &Span, kept: T) {

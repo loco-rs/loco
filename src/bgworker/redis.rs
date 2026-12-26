@@ -564,7 +564,9 @@ impl Producer {
             .as_mut()
             .filter(|(_, at)| at.elapsed() < PRODUCER_IDLE)?;
         *used = Instant::now();
-        Some(conn.clone())
+        let conn = conn.clone();
+        drop(slot);
+        Some(conn)
     }
 
     async fn push(&self, client: &RedisPool, job: &Job, queue: &str) -> Result<()> {
@@ -1230,6 +1232,7 @@ async fn claim_next(
                 if Arc::ptr_eq(&next.in_hand, &of) {
                     next.jobs.clear();
                 }
+                drop(next);
                 continue;
             }
             json => redis::from_redis_value::<String>(json).map_err(redis::RedisError::from)?,
@@ -1914,9 +1917,9 @@ impl QueueProvider for RedisQueue {
         self.wake.jobs(count);
     }
 
-    async fn enqueue_deferred(&self, mut jobs: Vec<NewJob>) -> Result<()> {
+    async fn enqueue_deferred(&self, jobs: Vec<NewJob>) -> Result<()> {
         if jobs.len() == 1 {
-            for job in jobs.drain(..) {
+            for job in jobs {
                 self.push(job).await?;
             }
             return Ok(());

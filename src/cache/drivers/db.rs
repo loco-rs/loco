@@ -281,7 +281,7 @@ impl CacheDriver for Database {
 
 /// The bodies of the methods above.
 impl Database {
-    fn ping_boxed<'a>(&'a self) -> BoxFuture<'a, CacheResult<()>> {
+    fn ping_boxed(&self) -> BoxFuture<'_, CacheResult<()>> {
         Box::pin(async move {
             // Not `Db::ping`, which always takes a pooled connection: inside a
             // block on a one-connection pool there is none to take.
@@ -357,7 +357,7 @@ impl Database {
         })
     }
 
-    fn clear_boxed<'a>(&'a self) -> BoxFuture<'a, CacheResult<()>> {
+    fn clear_boxed(&self) -> BoxFuture<'_, CacheResult<()>> {
         Box::pin(async move {
             self.ensure_table().await?;
             self.exec(&format!("DELETE FROM {TABLE}"), vec![]).await?;
