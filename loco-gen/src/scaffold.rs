@@ -60,10 +60,17 @@ pub fn generate(
     };
     let protected = crate::has_authentication(rrgen);
     if auth && !protected {
+        // `generate authentication` refuses an app that has users of its own.
         return Err(crate::Error::Message(
-            "this app has no sign-in to put the scaffold behind: run `cargo loco generate \
-             authentication` first, or pass `--no-auth` for one anyone can open"
-                .to_string(),
+            if crate::has_model(rrgen, "user", "users") {
+                "this app signs users in its own way, and a scaffold is put behind the sessions of \
+                 a new app: pass `--no-auth`, and draw the new routes where your own sign-in \
+                 protects them"
+            } else {
+                "this app has no sign-in to put the scaffold behind: run `cargo loco generate \
+                 authentication` first, or pass `--no-auth` for one anyone can open"
+            }
+            .to_string(),
         ));
     }
     let exports = frontend || flavor == Flavor::Inertia;
