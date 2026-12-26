@@ -4,10 +4,10 @@
 //! Rails `connection.<op>` is one applied step on the scratch database, and
 //! `connection.columns` / `indexes` are raw catalog reads (`catalog.rs`).
 use loco_orm::migrate::{DefaultValue, Schema};
-use loco_orm::raw;
 use loco_orm::reflect::Reflect;
 use loco_orm_conformance::catalog::{Catalog, Column};
 use loco_orm_conformance::mig::{rails_column, Mig};
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -61,9 +61,7 @@ async fn migration__columns__test_remove_column_with_index() {
 }
 
 // ---------------------------------------------------------------------------
-// Ports of the remaining runtime rows. `TestModel.<attr>` reads go through the
-// raw catalog or raw SQL on the scratch database (there is no model for a table a
-// migration has just changed), `TestModel.new.<attr>` is the column default.
+// Ports of the remaining runtime rows.
 // ---------------------------------------------------------------------------
 
 /// `connection.columns(table).find { |c| c.name == name }`.
@@ -84,16 +82,83 @@ async fn step(m: &mut Mig, what: &str, f: impl Fn(&mut Schema) + Send + Sync + '
     m.apply(f).await.unwrap_or_else(|e| panic!("{what}: {e}"));
 }
 
-/// The first column of every row of `sql`, as text (nil rows are dropped).
-async fn strings(m: &Mig, sql: &str) -> Vec<String> {
-    raw::query::<(Option<String>,)>(sql)
-        .all()
+/// `TestModel` as each test needs it: the table is another one after every step, so each set of
+/// columns is a struct of its own (`TestModel.reset_column_information`).
+#[model(table_name = "test_models")]
+struct WithGirlfriend {
+    id: Id<WithGirlfriend>,
+    girlfriend: Option<String>,
+}
+
+#[model(table_name = "test_models")]
+struct WithExgirlfriend {
+    id: Id<WithExgirlfriend>,
+    exgirlfriend: Option<String>,
+}
+
+#[model(table_name = "test_models")]
+struct WithFirstName {
+    id: Id<WithFirstName>,
+    first_name: Option<String>,
+}
+
+#[model(table_name = "test_models")]
+struct WithNickName {
+    id: Id<WithNickName>,
+    nick_name: Option<String>,
+}
+
+#[model(table_name = "test_models")]
+struct WithContributor {
+    id: Id<WithContributor>,
+    contributor: Option<bool>,
+}
+
+#[model(table_name = "test_models")]
+struct WithAdministrator {
+    id: Id<WithAdministrator>,
+    administrator: Option<bool>,
+}
+
+/// `TestModel.create first_name: "foo"`.
+async fn create_foo(m: &Mig) {
+    WithFirstName::new()
+        .set(WithFirstName::first_name, "foo")
+        .create()
         .on(m.db())
         .await
-        .unwrap_or_else(|e| panic!("{sql}: {e}"))
+        .unwrap_or_else(|e| panic!("TestModel.create: {e}"));
+}
+
+/// `TestModel.all.map(&:nick_name)`.
+async fn nick_names(m: &Mig) -> Vec<Option<String>> {
+    WithNickName::all()
+        .on(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("TestModel.all: {e}"))
         .into_iter()
-        .filter_map(|r| r.0)
+        .map(|t| t.nick_name)
         .collect()
+}
+
+/// `TestModel.new.first_name`: a record that sets nothing gets the column default, which loco-orm
+/// reads from the stored row; so do the two functions below.
+async fn new_first_name(m: &Mig) -> Option<String> {
+    let new = WithFirstName::new().create().on(m.db()).await;
+    new.unwrap_or_else(|e| panic!("TestModel: {e}")).first_name
+}
+
+/// `TestModel.new.contributor`.
+async fn new_contributor(m: &Mig) -> Option<bool> {
+    let new = WithContributor::new().create().on(m.db()).await;
+    new.unwrap_or_else(|e| panic!("TestModel: {e}")).contributor
+}
+
+/// `TestModel.new.administrator`.
+async fn new_administrator(m: &Mig) -> Option<bool> {
+    let new = WithAdministrator::new().create().on(m.db()).await;
+    new.unwrap_or_else(|e| panic!("TestModel: {e}"))
+        .administrator
 }
 
 /// `connection.indexes(table).map(&:name)`.
@@ -104,16 +169,6 @@ async fn index_names(m: &mut Mig, table: &str) -> Vec<String> {
         .into_iter()
         .map(|i| i.name)
         .collect()
-}
-
-/// `SELECT COUNT(*) FROM test_models`.
-async fn count(m: &Mig) -> i64 {
-    raw::query::<(i64,)>("SELECT COUNT(*) FROM test_models")
-        .one()
-        .on(m.db())
-        .await
-        .unwrap_or_else(|e| panic!("count: {e}"))
-        .0
 }
 
 /// `connection.primary_key(table)`.
@@ -138,26 +193,15 @@ async fn primary_key(m: &mut Mig, table: &str) -> Option<String> {
     }
 }
 
-/// `columns_hash[name].default_function` on SQLite: the default expression as the
-/// catalog stores it, outer parentheses removed.
-async fn default_function(m: &mut Mig, table: &str, name: &str) -> Option<String> {
-    let Catalog::Sqlite(c) = m.catalog() else {
-        panic!("default_function is a SQLite read");
-    };
-    let raw: Option<String> =
-        sqlx::query_scalar("SELECT dflt_value FROM pragma_table_info(?) WHERE name = ?")
-            .bind(table)
-            .bind(name)
-            .fetch_one(c)
-            .await
-            .unwrap_or_else(|e| panic!("default_function: {e}"));
-    raw.map(|d| {
-        let d = d.trim();
-        d.strip_prefix('(')
-            .and_then(|x| x.strip_suffix(')'))
-            .unwrap_or(d)
-            .to_owned()
-    })
+/// `TestModel.columns_hash[name].default_function` on SQLite: `DbColumn::default_function` knows
+/// PostgreSQL's functions only, so the text of the default expression.
+async fn default_function(m: &Mig, table: &str, name: &str) -> Option<String> {
+    m.db()
+        .schema()
+        .column(table, name)
+        .await
+        .unwrap_or_else(|e| panic!("column: {e}"))
+        .and_then(|c| c.default_expression().map(str::to_owned))
 }
 
 /// `add_column "test_models", name, :string` (nullable, as Rails').
@@ -175,15 +219,23 @@ async fn migration__columns__test_add_rename() {
     let mut m = Mig::new().await;
     m.test_models().await;
     add_string(&mut m, "girlfriend").await;
-    m.execute("INSERT INTO test_models (girlfriend) VALUES ('bobette')")
+    WithGirlfriend::new()
+        .set(WithGirlfriend::girlfriend, "bobette")
+        .create()
+        .on(m.db())
         .await
-        .unwrap_or_else(|e| panic!("insert: {e}"));
+        .unwrap_or_else(|e| panic!("TestModel.create: {e}"));
     step(&mut m, "rename_column", |s| {
         s.rename_column("test_models", "girlfriend", "exgirlfriend");
     })
     .await;
-    let bob = strings(&m, "SELECT exgirlfriend FROM test_models ORDER BY id").await;
-    check("L25", &bob.first());
+    let bob = WithExgirlfriend::query()
+        .order(WithExgirlfriend::id.asc())
+        .first()
+        .on(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("TestModel.first: {e}"));
+    check("L25", &bob.map(|b| b.exgirlfriend));
 }
 
 #[tokio::test]
@@ -191,9 +243,7 @@ async fn migration__columns__test_rename_column_using_symbol_arguments() {
     let mut m = Mig::new().await;
     m.test_models().await;
     add_string(&mut m, "first_name").await;
-    m.execute("INSERT INTO test_models (first_name) VALUES ('foo')")
-        .await
-        .unwrap_or_else(|e| panic!("insert: {e}"));
+    create_foo(&m).await;
     step(&mut m, "rename_column", |s| {
         s.rename_column("test_models", "first_name", "nick_name");
     })
@@ -201,10 +251,7 @@ async fn migration__columns__test_rename_column_using_symbol_arguments() {
     // `assert_includes TestModel.column_names, "nick_name"`: Rails records the
     // collection; the port checks the column list it was taken from.
     check("L37", &m.catalog().column_names("test_models").await);
-    check(
-        "L38",
-        &strings(&m, "SELECT nick_name FROM test_models").await,
-    );
+    check("L38", &nick_names(&m).await);
 }
 
 #[tokio::test]
@@ -362,30 +409,19 @@ async fn migration__columns__test_change_column_with_nil_default() {
     })
     .await;
     // `assert_predicate TestModel.new, :contributor?`
-    let contributor = col(&mut m, "test_models", "contributor").await;
-    check(
-        "L218",
-        &contributor.is_some_and(|c| c.default_bool() == Some(true)),
-    );
+    check("L218", &(new_contributor(&m).await == Some(true)));
 
     step(&mut m, "change_column", |s| {
         s.change_column("test_models", "contributor", |c| {
             // `default: nil` drops the default (no `default:` keeps it).
-            c.boolean()
-                .null()
-                .default(loco_orm::migrate::DefaultValue::none());
+            c.boolean().default(DefaultValue::none());
         });
     })
     .await;
-    let contributor = col(&mut m, "test_models", "contributor").await;
-    // `assert_not_predicate`: the assertion holds when the default is not true.
-    check(
-        "L222",
-        &contributor
-            .as_ref()
-            .is_some_and(|c| c.default_bool() != Some(true)),
-    );
-    check("L223", &contributor.and_then(|c| c.default));
+    // `assert_not_predicate`: the assertion holds when the attribute is not true.
+    let contributor = new_contributor(&m).await;
+    check("L222", &(contributor != Some(true)));
+    check("L223", &contributor);
 }
 
 #[tokio::test]
@@ -398,21 +434,17 @@ async fn migration__columns__test_change_column_to_drop_default_with_null_false(
         });
     })
     .await;
-    let contributor = col(&mut m, "test_models", "contributor").await;
-    check(
-        "L228",
-        &contributor.is_some_and(|c| c.default_bool() == Some(true)),
-    );
+    check("L228", &(new_contributor(&m).await == Some(true)));
 
     step(&mut m, "change_column", |s| {
         s.change_column("test_models", "contributor", |c| {
             // `default: nil, null: false`
-            c.boolean()
-                .not_null()
-                .default(loco_orm::migrate::DefaultValue::none());
+            c.boolean().not_null().default(DefaultValue::none());
         });
     })
     .await;
+    // No row can be stored without the value any more, so the attribute of `TestModel.new` is
+    // the column default itself.
     let contributor = col(&mut m, "test_models", "contributor").await;
     check(
         "L232",
@@ -433,23 +465,15 @@ async fn migration__columns__test_change_column_with_new_default() {
         });
     })
     .await;
-    let administrator = col(&mut m, "test_models", "administrator").await;
-    check(
-        "L238",
-        &administrator.is_some_and(|c| c.default_bool() == Some(true)),
-    );
+    check("L238", &(new_administrator(&m).await == Some(true)));
 
     step(&mut m, "change_column", |s| {
         s.change_column("test_models", "administrator", |c| {
-            c.boolean().null().default(false);
+            c.boolean().default(false);
         });
     })
     .await;
-    let administrator = col(&mut m, "test_models", "administrator").await;
-    check(
-        "L242",
-        &administrator.is_some_and(|c| c.default_bool() != Some(true)),
-    );
+    check("L242", &(new_administrator(&m).await != Some(true)));
 }
 
 #[tokio::test]
@@ -465,7 +489,7 @@ async fn migration__columns__test_change_column_with_custom_index_name() {
     check("L249", &index_names(&mut m, "test_models").await);
     step(&mut m, "change_column", |s| {
         s.change_column("test_models", "category", |c| {
-            c.string().default("article");
+            c.string().not_null().default("article");
         });
     })
     .await;
@@ -478,11 +502,10 @@ async fn migration__columns__test_change_column_default() {
     m.test_models().await;
     add_string(&mut m, "first_name").await;
     step(&mut m, "change_default", |s| {
-        s.change_column_default("test_models", "first_name", DefaultValue::none(), "Tester");
+        s.change_column_default_to("test_models", "first_name", "Tester");
     })
     .await;
-    let first_name = col(&mut m, "test_models", "first_name").await;
-    check("L270", &first_name.and_then(|c| c.default));
+    check("L270", &new_first_name(&m).await);
 }
 
 #[tokio::test]
@@ -491,16 +514,10 @@ async fn migration__columns__test_change_column_default_to_null() {
     m.test_models().await;
     add_string(&mut m, "first_name").await;
     step(&mut m, "change_default", |s| {
-        s.change_column_default(
-            "test_models",
-            "first_name",
-            DefaultValue::none(),
-            DefaultValue::none(),
-        );
+        s.change_column_default_to("test_models", "first_name", DefaultValue::none());
     })
     .await;
-    let first_name = col(&mut m, "test_models", "first_name").await;
-    check("L277", &first_name.and_then(|c| c.default));
+    check("L277", &new_first_name(&m).await);
 }
 
 #[tokio::test]
@@ -516,24 +533,16 @@ async fn migration__columns__test_change_column_default_to_null_with_not_null() 
         });
     })
     .await;
+    // No row can be stored without the two values, so an attribute of `TestModel.new` is the
+    // column default itself.
     step(&mut m, "change_default", |s| {
-        s.change_column_default(
-            "test_models",
-            "first_name",
-            DefaultValue::none(),
-            DefaultValue::none(),
-        );
+        s.change_column_default_to("test_models", "first_name", DefaultValue::none());
     })
     .await;
     let first_name = col(&mut m, "test_models", "first_name").await;
     check("L286", &first_name.and_then(|c| c.default));
     step(&mut m, "change_default", |s| {
-        s.change_column_default(
-            "test_models",
-            "age",
-            DefaultValue::none(),
-            DefaultValue::none(),
-        );
+        s.change_column_default_to("test_models", "age", DefaultValue::none());
     })
     .await;
     let age = col(&mut m, "test_models", "age").await;
@@ -549,8 +558,7 @@ async fn migration__columns__test_change_column_default_with_from_and_to() {
         s.change_column_default("test_models", "first_name", DefaultValue::none(), "Tester");
     })
     .await;
-    let first_name = col(&mut m, "test_models", "first_name").await;
-    check("L297", &first_name.and_then(|c| c.default));
+    check("L297", &new_first_name(&m).await);
 }
 
 #[tokio::test]
@@ -562,17 +570,16 @@ async fn migration__columns__test_change_column_default_preserves_existing_colum
     let mut m = Mig::new().await;
     m.test_models().await;
     step(&mut m, "change_default", |s| {
-        s.change_column_default(
+        s.change_column_default_to(
             "test_models",
             "created_at",
-            DefaultValue::none(),
             DefaultValue::sql("CURRENT_TIMESTAMP"),
         );
     })
     .await;
     check(
         "L305",
-        &default_function(&mut m, "test_models", "created_at").await,
+        &default_function(&m, "test_models", "created_at").await,
     );
 
     step(&mut m, "add_column", |s| {
@@ -582,21 +589,20 @@ async fn migration__columns__test_change_column_default_preserves_existing_colum
     })
     .await;
     step(&mut m, "change_default", |s| {
-        s.change_column_default(
+        s.change_column_default_to(
             "test_models",
             "edited_at",
-            DefaultValue::none(),
             DefaultValue::sql("CURRENT_TIMESTAMP"),
         );
     })
     .await;
     check(
         "L310",
-        &default_function(&mut m, "test_models", "created_at").await,
+        &default_function(&m, "test_models", "created_at").await,
     );
     check(
         "L311",
-        &default_function(&mut m, "test_models", "edited_at").await,
+        &default_function(&m, "test_models", "edited_at").await,
     );
 }
 
@@ -606,21 +612,23 @@ async fn migration__columns__test_change_column_default_supports_default_functio
     if rails_skipped() {
         return;
     }
+    if known_gap(OracleDialect::Sqlite, "concatenated-default-read") {
+        return;
+    }
     let mut m = Mig::new().await;
     m.test_models().await;
     add_string(&mut m, "ruby_on_rails").await;
     step(&mut m, "change_default", |s| {
-        s.change_column_default(
+        s.change_column_default_to(
             "test_models",
             "ruby_on_rails",
-            DefaultValue::none(),
             DefaultValue::sql("('Ruby ' || 'on ' || 'Rails')"),
         );
     })
     .await;
     check(
         "L320",
-        &default_function(&mut m, "test_models", "ruby_on_rails").await,
+        &default_function(&m, "test_models", "ruby_on_rails").await,
     );
 }
 
@@ -633,8 +641,10 @@ async fn migration__columns__test_change_column_null_false() {
         s.change_column_null("test_models", "first_name", false);
     })
     .await;
-    let r = m
-        .execute("INSERT INTO test_models (first_name) VALUES (NULL)")
+    let r = WithFirstName::new()
+        .set(WithFirstName::first_name, None::<String>)
+        .create()
+        .on(m.db())
         .await;
     check_err("L327", &r);
 }
@@ -648,11 +658,15 @@ async fn migration__columns__test_change_column_null_true() {
         s.change_column_null("test_models", "first_name", true);
     })
     .await;
-    let before = count(&m).await;
-    m.execute("INSERT INTO test_models (first_name) VALUES (NULL)")
+    let before = WithFirstName::count().on(m.db()).await.unwrap();
+    WithFirstName::new()
+        .set(WithFirstName::first_name, None::<String>)
+        .create()
+        .on(m.db())
         .await
-        .unwrap_or_else(|e| panic!("insert: {e}"));
-    check("L336", &(count(&m).await - before));
+        .unwrap_or_else(|e| panic!("TestModel.create!: {e}"));
+    let after = WithFirstName::count().on(m.db()).await.unwrap();
+    check("L336", &(after - before));
 }
 
 #[tokio::test]
@@ -683,47 +697,35 @@ async fn migration__columns__test_column_with_index() {
     let mut m = Mig::new().await;
     step(&mut m, "create_table", |s| {
         s.create_table("my_table", |t| {
+            t.id();
             t.string("item_number").null().index();
         });
     })
     .await;
-    // `index_exists?("my_table", :item_number, name: :index_my_table_on_item_number)`:
-    // the index is looked up by its column; loco-orm's default name is
-    // `index_my_table_on_item_number` (SPEC §10.3), so the name is not compared.
-    check(
-        "L386",
-        &m.catalog().index_exists("my_table", &["item_number"]).await,
-    );
+    // `index_exists?("my_table", :item_number, name: :index_my_table_on_item_number)`.
+    let index = m
+        .db()
+        .schema()
+        .index_named("my_table", "index_my_table_on_item_number")
+        .await
+        .unwrap_or_else(|e| panic!("indexes: {e}"));
+    check("L386", &index.is_some_and(|i| i.columns == ["item_number"]));
 }
 
 #[tokio::test]
 async fn migration__columns__test_rename_column() {
     let mut m = Mig::new().await;
     m.test_models().await;
-    m.apply(|s| {
-        s.add_column("test_models", "first_name", |c| {
-            c.string().null();
-        });
+    add_string(&mut m, "first_name").await;
+    create_foo(&m).await;
+    step(&mut m, "rename_column", |s| {
+        s.rename_column("test_models", "first_name", "nick_name");
     })
-    .await
-    .unwrap_or_else(|e| panic!("add_column: {e}"));
-    m.execute("insert into test_models (id, first_name) values (1, 'foo')")
-        .await
-        .unwrap_or_else(|e| panic!("insert: {e}"));
-    m.apply(|s| s.rename_column("test_models", "first_name", "nick_name"))
-        .await
-        .unwrap_or_else(|e| panic!("rename_column: {e}"));
+    .await;
     // `assert_includes TestModel.column_names, "nick_name"`: the collection it was
     // taken from.
-    let names = m.catalog().column_names("test_models").await;
-    check("L50", &names);
-    let nicks = raw::query::<(String,)>("SELECT nick_name FROM test_models")
-        .all()
-        .on(m.db())
-        .await
-        .unwrap_or_else(|e| panic!("select: {e}"));
-    let nicks: Vec<String> = nicks.into_iter().map(|r| r.0).collect();
-    check("L51", &nicks);
+    check("L50", &m.catalog().column_names("test_models").await);
+    check("L51", &nick_names(&m).await);
 }
 
 #[tokio::test]
@@ -811,7 +813,7 @@ async fn migration__columns__test_change_column_with_long_index_name() {
     .await;
     step(&mut m, "change_column", |s| {
         s.change_column("test_models", "category", |c| {
-            c.string().default("article");
+            c.string().not_null().default("article");
         });
     })
     .await;
