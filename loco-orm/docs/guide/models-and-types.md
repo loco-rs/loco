@@ -9,24 +9,38 @@ Section numbers run across the topic pages; [the index](index.md#numbered-sectio
 - [17. Enums](#17-enums)
 - [27. Keys as integers](#27-keys-as-integers)
 - [53. Single-table inheritance](#53-single-table-inheritance)
-- [68. `composed_of`, `implicit_order_column` and `alias_attribute`](#68-composedof-implicitordercolumn-and-aliasattribute)
+- [68. `composed_of`, `implicit_order_column` and `alias_attribute`](#68-composed_of-implicit_order_column-and-alias_attribute)
 - [89. Composite primary keys](#89-composite-primary-keys)
 - [93. Integer-backed enums](#93-integer-backed-enums)
 - [108. Relations over a composite key](#108-relations-over-a-composite-key)
 - [128. Delegated types, typed events, and what Rails reads from strings](#128-delegated-types-typed-events-and-what-rails-reads-from-strings)
-- [132. Signed ids and `generates_token_for`](#132-signed-ids-and-generatestokenfor)
-- [139. `query_constraints`, and a composite key with a NULL component](#139-queryconstraints-and-a-composite-key-with-a-null-component)
-- [141. Attribute predicates and `composed_of` assignment](#141-attribute-predicates-and-composedof-assignment)
-- [142. Cache keys, `to_param` and secure passwords](#142-cache-keys-toparam-and-secure-passwords)
+- [132. Signed ids and `generates_token_for`](#132-signed-ids-and-generates_token_for)
+- [139. `query_constraints`, and a composite key with a NULL component](#139-query_constraints-and-a-composite-key-with-a-null-component)
+- [141. Attribute predicates and `composed_of` assignment](#141-attribute-predicates-and-composed_of-assignment)
+- [142. Cache keys, `to_param` and secure passwords](#142-cache-keys-to_param-and-secure-passwords)
 - [143. Serialized documents: `serialize :content, type: Hash`](#143-serialized-documents-serialize-content-type-hash)
 - [146. Precision and the attributes API](#146-precision-and-the-attributes-api)
-- [151. Trimming a model's JSON (serializable_hash)](#151-trimming-a-models-json-serializablehash)
-- [165. `alias_attribute`, `has_attribute` and a table alias for `from`](#165-aliasattribute-hasattribute-and-a-table-alias-for-from)
-- [354. Named rows: `#[derive(Row)]` for raw SQL and `#[projection]` with `select_as`](#354-named-rows-deriverow-for-raw-sql-and-projection-with-selectas)
+- [151. Trimming a model's JSON (serializable_hash)](#151-trimming-a-models-json-serializable_hash)
+- [165. `alias_attribute`, `has_attribute` and a table alias for `from`](#165-alias_attribute-has_attribute-and-a-table-alias-for-from)
+- [354. Named rows: `#[derive(Row)]` for raw SQL and `#[projection]` with `select_as`](#354-named-rows-deriverow-for-raw-sql-and-projection-with-select_as)
 - [431. Lenient `UuidAttr` and `ArrayAttr<T>` casts](#431-lenient-uuidattr-and-arrayattrt-casts)
-- [432. `quoting`: `quote`, `quote_string`, `type_cast`, the wide-integer guard](#432-quoting-quote-quotestring-typecast-the-wide-integer-guard)
+- [432. `quoting`: `quote`, `quote_string`, `type_cast`, the wide-integer guard](#432-quoting-quote-quote_string-type_cast-the-wide-integer-guard)
 - [455. Named types you meet in signatures](#455-named-types-you-meet-in-signatures)
+- [521. Another stored text for a variant: `#[also("..")]`](#521-another-stored-text-for-a-variant-also)
 - [525. Time-zone-aware attributes](#525-time-zone-aware-attributes)
+- [530. Blank secure tokens](#530-blank-secure-tokens)
+- [534. `store` over a text column and a NULL `serialize`](#534-store-over-a-text-column-and-a-null-serialize)
+- [540. Function and sequence defaults: `default_function`](#540-function-and-sequence-defaults-default_function)
+- [543. `decimal(p, s)` rounds on assignment](#543-decimalp-s-rounds-on-assignment)
+- [545. The password reset token](#545-the-password-reset-token)
+- [554. A text enum whose key is not its stored text: `#[label]`](#554-a-text-enum-whose-key-is-not-its-stored-text-label)
+- [558. A store that clears to NULL: `AsText<Serialized<T>>`](#558-a-store-that-clears-to-null-astextserializedt)
+- [561. `stored_attributes` and reading a store by key](#561-stored_attributes-and-reading-a-store-by-key)
+- [564. `DecimalAttr`, `BooleanAttr`, `DateAttr`, `JsonAttr`: the types Rails names](#564-decimalattr-booleanattr-dateattr-jsonattr-the-types-rails-names)
+- [566. A coded column writes NULL for its default](#566-a-coded-column-writes-null-for-its-default)
+- [568. Decimals: projections take the column's scale, `numericality` takes a `Decimal`](#568-decimals-projections-take-the-columns-scale-numericality-takes-a-decimal)
+- [586. Asking a model about its family: `sti_name`, `base_class_name`](#586-asking-a-model-about-its-family-sti_name-base_class_name)
+- [591. Reference: the remaining public names](#591-reference-the-remaining-public-names)
 - [600. What a column can hold](#600-what-a-column-can-hold)
 
 ## 17. Enums
@@ -47,10 +61,11 @@ if let Some(order) = shipped.into_iter().next() {
 
 A Rails `enum` generates `shipped?`, `shipped!`, `Order.shipped` and
 `Order.not_shipped`. A Rust enum already has `match`, so a plain `#[db_enum]` generates only the
-mapping to the stored value (`text`, `int`, or a native PostgreSQL enum type); add
+mapping to the stored value (`text`, `int`, `float`, or a native PostgreSQL enum type); add
 `on(Order::status)` and it also generates `Order::shipped()`, `Order::not_shipped()`,
 `order.is_shipped()` and `order.set_shipped()`. A stored value that is not a
-variant is `Error::Decode`, never a silent default. The mapping is the `DbEnum`
+variant is `Error::Decode` in a required field; an `Option` field reads it as `None`, as
+Rails reads `nil`, and logs a warning. The mapping is the `DbEnum`
 trait, should you need it outside a query: `status.as_db()` is the stored text and
 `OrderStatus::from_db("shipped")` the way back.
 
@@ -88,7 +103,6 @@ over the same table that names its own kind and its descendants'. A subtype's ev
 `unscoped()` and association load included, adds `WHERE kind IN (..)`; its create writes its own
 kind. `becomes` reads a row as a sibling, and a `#[sti_enum]` family says what a base row is.
 
-<!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -111,24 +125,31 @@ pub struct Cat { pub id: Id<Cat>, pub kind: Kind, pub name: String }
 
 #[sti_enum(base = Animal, kind = Kind, column = kind)]
 pub enum AnyAnimal { #[base] Animal(Animal), Dog(Dog), Puppy(Puppy), Cat(Cat) }
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Animal>(&db).await?; run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
+# Cat::new().set(Cat::name, "Tom").create().on(db).await?;
+# Puppy::new().set(Puppy::name, "Bit").create().on(db).await?;
 let rex = Dog::new().set(Dog::name, "Rex").create().on(db).await?;          // kind = 'Dog'
 let dogs = Dog::query().count().on(db).await?;                    // WHERE kind IN ('Dog', 'Puppy')
-let all = AnyAnimal::all(Animal::query()).on(db).await?;        // each row as its subtype
-let cat: Cat = rex.becomes()?;                               // keeps kind = 'Dog' (Rails becomes)
-let cat: Cat = rex.becomes_as()?;                            // kind = 'Cat' (becomes!)
+assert_eq!((rex.kind, dogs), (Kind::Dog, 2));
+let all = AnyAnimal::all(Animal::query().order(Animal::id)).on(db).await?;   // each row as its subtype
+assert!(matches!(&all[..], [AnyAnimal::Cat(_), AnyAnimal::Puppy(_), AnyAnimal::Dog(_)]));
+let cat: Cat = rex.becomes()?;                               // Rails becomes
+assert_eq!(cat.kind, Kind::Dog);
+let cat: Cat = rex.becomes_as()?;                            // becomes!
+assert_eq!(cat.kind, Kind::Cat);
+assert_eq!(Animal::find(Id::new(*rex.id.get())).on(db).await?.kind, Some(Kind::Dog));   // nothing was written
 # Ok(()) }
 ```
 
-As in Rails, `becomes` and a plain `becomes!`-shaped read do not write the type column: the sibling a `becomes_as` answers has the new kind in memory only, and `.change()..update().on(db)` on it saves the other columns. Save the new kind with the changeset of `becomes_as_changes::<Cat>()` (Rails `becomes!` followed by `save`).
+Neither `becomes` nor `becomes_as` writes to the database. Unlike Rails' `becomes!`, the new kind of a `becomes_as` sibling is not a pending change: `.change()..update().on(db)` on it saves the other columns. Save the new kind with the changeset of `becomes_as_changes::<Cat>()` (Rails `becomes!` followed by `save`).
 
 `rex.becomes_as_changes::<Cat>()?` is `becomes!` with its change tracking: the `Cat` still holds
 `kind = 'Dog'` as the stored value and `kind = 'Cat'` is pending, so `attribute_change(Cat::kind)` reads
 `(Dog, Cat)` (Rails `cat.kind_change`).
 
 A base with `sti(column = kind, default = Kind::Dog)` starts a create that names no kind as a `Dog`
-(Rails' `inheritance_column` default); an explicit kind, `kind(None)` included, wins.
+(Rails' `inheritance_column` default); an explicit kind, `.set(Animal::kind, None)` included, wins.
 
 A discriminator the family does not know is `Error::Decode`, not a panic; `Dog::query()` never
 selects it. The tested version is `guide_sti` in `loco-orm/tests/suite_d/grp_st_w4/t2_features.rs`.
@@ -147,12 +168,10 @@ is the tested version of the first two.
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Note>(&db).await?; run(&db).await }
 # use loco_orm::AggregateInfo;
 # async fn run(db: &Db) -> Result<()> {
-# let home: Address = any();
-# let elm: Address = any();
-# let row: Note = any();
+#[derive(Debug, PartialEq)]
 struct Address { street: String, city: String }
 
 impl Composed<Note> for Address {
@@ -169,10 +188,14 @@ impl Composed<Note> for Address {
     }
 }
 
-Note::query().filter(home.matches()).all().on(db).await?;            // street = ? AND city = ?
+# let address = |street: &str, city: &str| Address { street: street.into(), city: city.into() };
+# let (home, elm) = (address("Home Rd", "Oslo"), address("Elm St", "Bath"));
+# let row = Note::new().set(Note::title, "a").set(Note::archived, false).set(Note::score, 1).set(Note::street, "Home Rd").set(Note::city, "Oslo").create().on(db).await?;
+let found = Note::query().filter(home.matches()).all().on(db).await?;            // street = ? AND city = ?
 Note::query().filter(Address::matches_any([&home, &elm])).all().on(db).await?; // (.. AND ..) OR (.. AND ..); [] matches nothing
 Note::query().filter(Address::blank()).all().on(db).await?; // both columns IS NULL
-let home = Address::compose(&row);                             // `note.address`
+assert_eq!(found, [row.clone()]);
+assert_eq!(Address::compose(&row), Some(home));                // `note.address`
 # Ok(()) }
 ```
 
@@ -181,8 +204,8 @@ let home = Address::compose(&row);                             // `note.address`
 **`implicit_order_column` is a model option.** `first`, `last`, `nth`, `nth_last` and `paginate`
 order a query that has no order by these columns, then by the key, as Rails does. A trailing `none`
 leaves the key out (Rails' `["author_name", nil]`), which is also how a composite
-`query_constraints` list orders: name its columns. The same order is what `find_by`, `reverse_order`,
-`nth` and `paginate` use when the query has none. A keyless table (`key = none`) can order by one.
+`query_constraints` list orders: name its columns (Rails takes them from the list itself). `reverse_order`
+turns the same order round when the query has none; `find_by` has no order, as in Rails. A keyless table (`primary_key = none`) can order by one.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -204,7 +227,7 @@ pub struct Plain { /* .. */
 ```
 
 **`alias_attribute` is a second const.** A column is a typed const, so a second name for it is one
-more const of the same type; the SQL names the real column. `#[model(alias_attribute(heading = "title"))]` ([section 165](#165-alias_attribute-has_attribute-and-a-table-alias-for-from)) writes the const for you, and a setter of the same name on the create shape and the changeset; the example below is the hand-written form of the const alone.
+more const of the same type; the SQL names the real column. `#[model(alias_attribute(heading = "title"))]` ([section 165](#165-alias_attribute-has_attribute-and-a-table-alias-for-from)) writes the const for you, and `has_attribute` then knows the name; the example below is the hand-written form.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -244,22 +267,28 @@ pub struct Book {
     pub title: String,
 }
 
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; raw::execute("CREATE TABLE books (author_id INTEGER NOT NULL, id INTEGER NOT NULL, title TEXT NOT NULL, PRIMARY KEY (author_id, id))").run().on(&db).await?; run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
 let book = Book::new().set(Book::author_id, 1).set(Book::id, 2).set(Book::title, "Beta").create().on(db).await?; // components are required columns
 let found = Book::find((1, 2)).on(db).await?;                     // WHERE author_id = 1 AND id = 2
+# Book::new().set(Book::author_id, 2).set(Book::id, 1).set(Book::title, "Gamma").create().on(db).await?;
+assert_eq!(found, book);
 let some = Book::find_many([(1, 2), (2, 1)]).on(db).await?;       // WHERE (author_id = 1 AND id = 2) OR (author_id = 2 AND id = 1)
+assert_eq!(some.len(), 2);
 let has = Book::query().contains((1, 2)).on(db).await?;           // Rails `include?` / `member?`
+assert!(has);
 let keys = Book::query().ids().on(db).await?;                       // Vec<CompositeKey<(i64, i64)>>
 let renamed = found.change().set(Book::title, "Beta 2").update().on(db).await?; // WHERE author_id = 1 AND id = 2
-renamed.reload().on(db).await?;
+assert_eq!(keys.len(), 2);
+assert_eq!(renamed.reload().on(db).await?.title, "Beta 2");
 renamed.destroy().on(db).await?;
+assert_eq!(Book::query().count().on(db).await?, 1);
 # Ok(()) }
 ```
 
 `first`, `last` and `find_each` order by every key column. Relations over a composite key
-(`has_many`, `has_one`, `belongs_to`, `through`) are built ([section 108](#108-relations-over-a-composite-key)) and so is `query_constraints`;
-`reset_pk_sequence` as a call is not (fixtures reset a sequence after loading).
+(`has_many`, `has_one`, `belongs_to`, `through`) are built ([section 108](#108-relations-over-a-composite-key)) and so is `query_constraints`.
+`db.schema().reset_pk_sequence("books")` sets a PostgreSQL key's sequence past the highest key (fixtures do it after loading).
 `tests/suite_f/grp_d1838_dy/d187_features.rs` runs this page on SQLite and Postgres (`guide_composite_keys`).
 
 ## 93. Integer-backed enums
@@ -288,28 +317,36 @@ pub struct Book {
     pub before: Option<LastRead>,        // Rails' `forgotten: nil` is NULL
 }
 
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Book>(&db).await?; run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
 Book::new().set(Book::title, "A").set(Book::last_read, LastRead::Reading).create().on(db).await?;   // INSERT .. last_read = 2
-Book::filter(Book::last_read.eq(LastRead::Reading)).count().on(db).await?;    // WHERE last_read = ?  [2]
+let reading = Book::filter(Book::last_read.eq(LastRead::Reading)).count().on(db).await?;    // WHERE last_read = ?  [2]
+assert_eq!(reading, 1);
 Book::filter(Book::last_read.in_list([LastRead::Unread, LastRead::Read])); // IN (?, ?)  [0, 3]
 let states: Vec<LastRead> = Book::query()
     .select(Book::last_read)
     .order(Book::last_read.desc())                                    // ORDER BY last_read DESC (by integer)
     .all().on(db)
     .await?;
+assert_eq!(states, [LastRead::Reading]);
+
+raw::execute("UPDATE books SET last_read = 7, before = 7").run().on(db).await?;
+let before = Book::query().select(Book::before).all().on(db).await?;
+assert_eq!(before, [None]);                                   // no variant has 7: `None` in an `Option` field
+let unknown = Book::query().all().on(db).await;               // and an error in a required one
+assert!(matches!(unknown, Err(Error::Decode { .. })));
 # Ok(()) }
 ```
 
 Comparing the column to a string (`Book::last_read.eq("read")`) does not compile, and neither does
 a name Rails would have cast: the enum is the only value the column accepts. A stored integer no
 variant has is `Error::Decode` naming it (`` `7` is not a value of `LastRead` ``), on `find`, on
-`select` and on a join's `pluck`; it is never a panic and never a default. The enum's
+`select` and on a join's `pluck`; in an `Option` field such as `before` it reads as `None` and logs a warning. The enum's
 `DbIntEnum::VALUES`, `as_int` and `from_int` give the mapping to code that needs it.
 
 An integer enum is also an STI discriminator (`sti(column = kind)` on the base and
 `kinds = [Kind::Special]` on a subtype): the subtype's `WHERE kind = ?` binds the integer, its
-`create` writes it, and an integer outside the enum is `Error::Decode`.
+`create` writes it, and an integer outside the enum is `Error::Decode`, in an `Option` field too.
 `tests/suite_f/grp_d1838_dy/d191_features.rs` runs this page on SQLite and Postgres (`guide_int_enum`, `guide_int_sti`).
 
 ## 108. Relations over a composite key
@@ -335,17 +372,20 @@ pub struct Order { pub shop_id: i32, pub id: i32, pub status: Option<String> }
 #[model(table_name = "items")]
 #[belongs_to(order: Order, foreign_key = (shop_id, order_id))]   // nullable fields: an optional relation
 pub struct Item { pub id: Id<Item>, pub shop_id: Option<i32>, pub order_id: Option<i32>, pub name: String }
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Item>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<Receipt>(&db).await?; raw::execute("CREATE TABLE orders (shop_id INTEGER NOT NULL, id INTEGER NOT NULL, status TEXT, PRIMARY KEY (shop_id, id))").run().on(&db).await?; run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
-# let order: Order = any();
-# let item: Item = any();
-# let other: Order = any();
+# let order = Order::new().set(Order::shop_id, 1).set(Order::id, 1).create().on(db).await?;
+# let other = Order::new().set(Order::shop_id, 1).set(Order::id, 2).create().on(db).await?;
+# let item = Item::new().set(Item::shop_id, 1).set(Item::order_id, 1).set(Item::name, "pen").create().on(db).await?;
 Order::query().includes(Order::items).all().on(db).await?;          // WHERE (shop_id = ? AND order_id = ?) OR (..): one statement
 Item::query().joins(Item::order).all().on(db).await?;            // ON orders.shop_id = items.shop_id AND orders.id = items.order_id
-Order::query().filter(Order::items.missing()).all().on(db).await?;
-order.related(Order::items).all().on(db).await?;                // WHERE shop_id = ? AND order_id = ?
+let empty = Order::query().filter(Order::items.missing()).all().on(db).await?;
+assert_eq!(empty, [other.clone()]);
+let items = order.related(Order::items).all().on(db).await?;
+assert_eq!(items, [item.clone()]);                // WHERE shop_id = ? AND order_id = ?
 item.assoc(Item::order).set(&other).on(db).await?;            // sets both columns; `.clear().on(db)` nulls both
 order.assoc(Order::items).create(Item::new().set(Item::name, "x")).on(db).await?;
+assert_eq!(other.related(Order::items).count().on(db).await?, 1);
 # Ok(()) }
 ```
 
@@ -354,7 +394,7 @@ reads instead of the key (Rails `primary_key: [..]`): `#[has_many(tags: Tag, for
 primary_key = (shop, code))]`. `touch` and `counter_cache` on the `belongs_to` move the parent addressed by both
 columns, and `clear` on a `belongs_to` keeps a column the owner's own key shares with the link (Rails keeps the shared
 primary-key column when the target is nil). A writer on a `through` relation over a composite link
-writes every column of both links ([associations-loading, section 133](associations-loading.md#133-composite-keys-end-to-end-key-order-and-through-writers), [associations-loading, section 350](associations-loading.md#350-composite-through-dependent--nullify-and-a-singular-set)); `query_constraints` stays the model's `key = (..)` declaration.
+writes every column of both links ([associations-loading, section 133](associations-loading.md#133-composite-keys-end-to-end-key-order-and-through-writers), [associations-loading, section 350](associations-loading.md#350-composite-through-dependent--nullify-and-a-singular-set)); a model's own `query_constraints` are [section 139](#139-query_constraints-and-a-composite-key-with-a-null-component).
 `tests/suite_e/grp_correlated_d176/cr_features.rs` runs this page on SQLite and Postgres (`guide_composite_relations`).
 
 ## 128. Delegated types, typed events, and what Rails reads from strings
@@ -412,8 +452,8 @@ take `scope:`; the loaded accessor is an explicit `entry.message().on(db)`, neve
 `Transaction`, `Other`), `is_async()` (the statement ran for a `load_async` handle) and `lock_wait()` (the
 time spent taking a pooled connection, `None` on a connection you hold). `Db::on_instantiation` is Rails'
 `instantiation.active_record`: `model()` and `record_count()` per result set, an eager-load JOIN
-counting every joined row. A query is already a future, so Rails' `async_*` promises are the
-`Future` itself; `load_async` is the handle that starts the query early.
+counting every joined row. Rails' `async_*` promises are `load_async`, `count_async`, `sum_async` and the others
+of that shape: each starts the query early and answers a handle.
 
 **Rows Rails reads through strings.** `includes` + `joins` that Rails turns into one JOIN is
 `.joins(Post::comments).eager_load(Post::comments)` (the INNER JOIN is reused). `#[polymorphic(A = "polymorphic_a", touch = col)]`
@@ -438,10 +478,9 @@ those instead while it is in scope. With none anywhere, signing answers `Error::
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
-# let url: &str = any();
-# let secret: &str = any();
+# let (url, secret) = ("sqlite::memory:", "a long random secret");
 MessageVerifiers::new(secret)?.install();                 // once, at boot (or in a test)
 // a database of its own, overriding the process-wide set while it is in scope:
 let db = Db::connect_with(
@@ -460,26 +499,29 @@ record" and `UnknownPrimaryKey` do not compile.
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<User>(&db).await?; MessageVerifiers::new("a long random secret")?.install(); run(&db).await }
 # use loco_orm::purpose;
 # #[model(table_name = "sg_users")]
 # pub struct User { pub id: Id<User>, pub name: Option<String>, pub digest: Option<String>, pub active: bool }
 # async fn run(db: &Db) -> Result<()> {
-# let user: User = any();
+# let user = User::new().set(User::digest, "d1").set(User::active, true).create().on(db).await?;
 purpose!(pub Invite = "invite");                          // a purpose is a type
 
 let token = user.signed_id()?;
-User::find_signed(&token).on(db).await?;                     // Option<User>: None for a bad, expired or deleted one
+let found = User::find_signed(&token).on(db).await?;
+assert_eq!(found, Some(user.clone()));                     // Option<User>: None for a bad, expired or deleted one
 User::find_signed_or_fail(&token).on(db).await?;             // find_signed!: InvalidSignature / NotFound
 
 let invite = user.signed_id_with(Signing::new().purpose::<Invite>().expires_in(Duration::from_secs(3600)))?;
+assert_eq!(User::find_signed(&invite).on(db).await?, None);     // another purpose
 User::find_signed_with(&invite, Signing::new().purpose::<Invite>()).on(db).await?;
 User::query().filter(User::active.eq(true)).find_signed(&token).on(db).await?;   // the relation form
 # Ok(()) }
 ```
 
 The purpose a token carries is the model's name plus yours, so a token for one model never opens
-another. `expires_in` is measured on the clock of the database in scope (`ConnectOptions::clock`,
+another. That holds inside a single-table family too, where Rails signs with the base class: a signed id
+of a `Dog` is not found through `Animal`, nor the other way round. A generated token (below) does open for the family. `expires_in` is measured on the clock of the database in scope (`ConnectOptions::clock`,
 the one that stamps `updated_at`), else the system clock; checking a token uses the clock of the
 database it runs `.on`. `expires_at` takes an instant. A verifier can
 rotate: `MessageVerifier::new(new)?.rotate(old)?.on_rotation(|| ..)`; `Signing::on_rotation` is
@@ -494,20 +536,24 @@ is embedded and checked again on use, so a changed password digest ends a passwo
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<User>(&db).await?; MessageVerifiers::new("a long random secret")?.install(); run(&db).await }
 # use loco_orm::token_for;
 # #[model(table_name = "sg_users")]
 # pub struct User { pub id: Id<User>, pub name: Option<String>, pub digest: Option<String>, pub active: bool }
 # async fn run(db: &Db) -> Result<()> {
-# let user: User = any();
+# let user = User::new().set(User::digest, "d1").set(User::active, true).create().on(db).await?;
 token_for!(pub Login for User = "login");
 token_for!(pub PasswordReset for User = "password_reset", expires_in = Duration::from_secs(900),
     data = |user| -> Option<String> { user.digest.clone() });
 
 let token = user.generate_token_for::<PasswordReset>()?;
-User::find_by_token_for::<PasswordReset>(&token).on(db).await?;          // Option<User>
+let found = User::find_by_token_for::<PasswordReset>(&token).on(db).await?;          // Option<User>
+assert_eq!(found, Some(user.clone()));
 User::find_by_token_for_or_fail::<PasswordReset>(&token).on(db).await?;  // find_by_token_for!
 User::query().filter(User::active.eq(true)).find_by_token_for::<Login>(&token).on(db).await?;
+
+user.change().set(User::digest, "d2").update().on(db).await?;
+assert_eq!(User::find_by_token_for::<PasswordReset>(&token).on(db).await?, None);   // the digest changed
 # Ok(()) }
 ```
 
@@ -546,7 +592,7 @@ associations use. `#[model(query_constraints = (a, b))]` is that declaration:
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Clothing>(&db).await?; run(&db).await }
 # #[model(table_name = "kq_clothing", query_constraints = (clothing_type, color))]
 # pub struct Clothing {
 #     pub id: i64,
@@ -555,14 +601,15 @@ associations use. `#[model(query_constraints = (a, b))]` is that declaration:
 #     pub description: Option<String>,
 # }
 # async fn run(db: &Db) -> Result<()> {
-# let shirt: Clothing = any();
+# Clothing::new().set(Clothing::id, 1).set(Clothing::clothing_type, "shirt").set(Clothing::color, "green").create().on(db).await?;
 // #[model(table_name = "clothing_items", query_constraints = (clothing_type, color))]
 let shirt = Clothing::find(1).on(db).await?;                         // WHERE id = 1  (the key)
 shirt.clone().reload().on(db).await?;                                  // WHERE clothing_type = ? AND color = ?
 shirt.clone().change().set(Clothing::description, "Lovely").update().on(db).await?;   // UPDATE .. WHERE clothing_type = ? AND color = ?
-shirt.clone().change().set(Clothing::color, "blue").update().on(db).await?;           // SET color = 'blue' WHERE .. color = 'green'
-shirt.clone().destroy().on(db).await?;                                  // DELETE .. WHERE clothing_type = ? AND color = ?
-Clothing::query_constraints_list();                               // Some(["clothing_type", "color"])
+let shirt = shirt.change().set(Clothing::color, "blue").update().on(db).await?;           // SET color = 'blue' WHERE .. color = 'green'
+shirt.destroy().on(db).await?;                                  // DELETE .. WHERE clothing_type = ? AND color = ?
+assert_eq!(Clothing::query().count().on(db).await?, 0);
+assert_eq!(Clothing::query_constraints_list(), Some(&["clothing_type", "color"][..]));
 # Ok(()) }
 ```
 
@@ -595,7 +642,7 @@ comment.reload().on(db).await?;      // WHERE blog_id IS NULL AND id = ?   once 
 ```
 
 A composite *key* may have a nullable component too (`Cpk::Order` is created with a NULL
-`shop_id`): `key = (shop_id, id)` over `shop_id: Option<i32>` is `CompositeKey<(Option<i32>, i64)>`,
+`shop_id`): `primary_key = (shop_id, id)` over `shop_id: Option<i32>` is `CompositeKey<(Option<i32>, i64)>`,
 and `Order::find((None, 5)).on(db)` is `WHERE shop_id IS NULL AND id = 5`. A link row is absent only
 when a non-nullable component of its key is NULL; a foreign key field has to be `Option<T>`
 where the key component is.
@@ -651,7 +698,7 @@ column of the link moved.
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<CrOrder>(&db).await?; loco_orm::guide::bookstore::worlds::create_table::<CrBook>(&db).await?; run(&db).await }
 # #[model(table_name = "kq_cr_orders", query_constraints = (shop_id, id))]
 # #[has_many(book: CrBook)]
 # pub struct CrOrder {
@@ -663,11 +710,14 @@ column of the link moved.
 # #[model(table_name = "kq_cr_books")]
 # pub struct CrBook { pub id: Id<CrBook>, pub shop_id: i32, pub cr_order_id: i64 }
 # async fn run(db: &Db) -> Result<()> {
-# let order: CrOrder = any();
-order.change().set(CrOrder::shop_id, 3).cascade(CrOrder::book).update().on(db).await?;
-# let (order, mut book): (CrOrder, CrBook) = any();
+# let order = CrOrder::new().set(CrOrder::shop_id, 1).create().on(db).await?;
+# CrBook::new().set(CrBook::shop_id, 1).set(CrBook::cr_order_id, order.id).create().on(db).await?;
+let order = order.change().set(CrOrder::shop_id, 3).cascade(CrOrder::book).update().on(db).await?;
+# let mut book = CrBook::query().sole().on(db).await?;
+assert_eq!(book.shop_id, 3);
 // The book you hold has the new key too, as Rails' loaded child has:
 order.change().set(CrOrder::shop_id, 4).update_cascading(CrOrder::book, [&mut book]).on(db).await?;
+assert_eq!(book.shop_id, 4);
 # Ok(()) }
 ```
 
@@ -715,8 +765,8 @@ shape or any value. The column is its typed marker, never a string.
 
 - `row.present(Topic::title)` is `attribute_present?`: `false` for NULL and for an empty string, an empty JSON
   document (`{}`, `[]`) or an empty byte string; `0` and `false` are present, and so is `"  "`.
-- `row.predicate(Topic::title)` is `title?`: `false` for NULL, `false`, a zero number and a blank string; `true`
-  for anything else (so `"false"` and `"0"` in a text column are `true`: the column is text).
+- `row.predicate(Topic::title)` is `title?`: `false` for NULL, `false`, a zero number, a blank string and an empty
+  document, array or byte string; `true` for anything else (so `"false"` and `"0"` in a text column are `true`: the column is text).
 - `use loco_orm::Attribute;` gives the same two methods on a value: `value.present()`, `value.predicate()`, for
   every column type and for `Option` of one. A typed projection of a computed column (`1 = 2`) is a value,
   so `select((Topic::id, val(1).eq(val(2))))` answers `is_test?` as `.predicate()` on the second field.
@@ -832,7 +882,7 @@ and the `UPDATE` see them, and `query.change().compose(&v).update_all().on(db)` 
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Customer>(&db).await?; run(&db).await }
 # use loco_orm::{ComposedNil, ComposedWrite, Convert, ConvertNil, Part};
 # #[model(table_name = "at_customers")]
 # pub struct Customer {
@@ -876,8 +926,8 @@ and the `UPDATE` see them, and `query.change().compose(&v).update_all().on(db)` 
 #     }
 # }
 # async fn run(db: &Db) -> Result<()> {
-# let row: Customer = any();
-# let elm: Address = any();
+# let row = Customer::new().create().on(db).await?;
+# let elm = Address { street: "Elm St".into(), city: "Bath".into(), country: "UK".into() };
 impl ComposedWrite<Customer> for Address {
     fn decompose(&self) -> Vec<Part<Customer>> {
         vec![
@@ -901,6 +951,7 @@ let change = row.change().compose(&elm);
 assert_eq!(change.composed::<Address>(), Some(elm));   // in memory, before the write
 let saved = change.update().on(db).await?;
 let cleared = saved.change().compose_none::<Address>().update().on(db).await?;
+assert_eq!(cleared.address_street, None);
 # Ok(()) }
 ```
 
@@ -909,7 +960,7 @@ let cleared = saved.change().compose_none::<Address>().update().on(db).await?;
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Customer>(&db).await?; run(&db).await }
 # use loco_orm::{ComposedNil, ComposedWrite, Convert, ConvertNil, Part};
 # #[model(table_name = "at_customers")]
 # pub struct Customer {
@@ -974,16 +1025,18 @@ let cleared = saved.change().compose_none::<Address>().update().on(db).await?;
 #     }
 # }
 # async fn run(db: &Db) -> Result<()> {
-# let row: Customer = any();
+# let row = Customer::new().create().on(db).await?;
 // impl Convert<Customer, &str> for Fullname {
 //     fn convert(input: &str) -> Self { /* split at the first space */ }
 // }
-let change = row.clone().change().compose_from::<Fullname, _>("Barnoit Gumbleau");   // name = "Barnoit GUMBLEAU"
+let change = row.clone().change().compose_from::<Fullname, _>("Barnoit Gumbleau");
+assert_eq!(change.attribute(Customer::name).as_deref(), Some("Barnoit GUMBLEAU"));
 let gps = row.change().compose_from_nil::<Gps, _>("");                       // "" is nil: gps_location = NULL
+assert_eq!(gps.attribute(Customer::gps_location), None);
 # Ok(()) }
 ```
 
-Not covered: the create shape (`Customer::new().compose(..)`); `Composed`/`ComposedWrite` are written by hand, as `Composed` is.
+Not covered: the create shape (`Customer::new().compose(..)`). `Composed` and `ComposedWrite` are written by hand.
 
 `loco-orm/tests/suite_b/grp_a1_au/at_features.rs` runs this page on SQLite and PostgreSQL (`guide_present_on_a_create_shape`,
 `guide_present_with_booleans_and_after_a_round_trip`, `guide_predicates_by_type`, `guide_predicate_of_a_computed_column`,
@@ -1035,8 +1088,9 @@ let _ = (Member::COLOR, Member::HOMEPAGE, Member::PARTNER_NAME);
 ```
 
 `Key::new` takes the column constant and a non-capturing accessor: a column that is not a `Json<T>` column of the
-model does not compile, and a key of one model does not fit another model's changeset. A changeset (and the
-create shape) answers the six dirty methods Rails generates per accessor:
+model does not compile, and a key of one model does not fit another model's changeset. The dirty methods Rails
+generates per accessor are asked of a changeset (or the create shape) before the write, and of what `update_saved`
+returns after it:
 
 | Rails | loco-orm |
 |---|---|
@@ -1052,7 +1106,7 @@ create shape) answers the six dirty methods Rails generates per accessor:
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Member>(&db).await?; run(&db).await }
 # use loco_orm::Key;
 # use serde::{Deserialize, Serialize};
 # #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -1080,7 +1134,7 @@ create shape) answers the six dirty methods Rails generates per accessor:
 #     pub const PARTNER_NAME: Key<Self, Spouse, Option<String>> = Key::new(Self::spouse, |s| s.name.clone());
 # }
 # async fn run(db: &Db) -> Result<()> {
-# let john: Member = any();
+# let john = Member::new().set(Member::settings, Json(Settings { color: Some("black".into()), homepage: None })).create().on(db).await?;
 let change = john.change().set(Member::settings, Json(Settings { color: Some("red".into()), homepage: None }));
 assert!(change.will_save_change_to(Member::settings));            // the column
 assert!(change.will_save_change_to_key(Member::COLOR));           // the key
@@ -1102,7 +1156,7 @@ assigning the stored value back changes neither. A NULL document reads as `T::de
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Member>(&db).await?; run(&db).await }
 # use loco_orm::Key;
 # use serde::{Deserialize, Serialize};
 # #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -1130,7 +1184,7 @@ assigning the stored value back changes neither. A NULL document reads as `T::de
 #     pub const PARTNER_NAME: Key<Self, Spouse, Option<String>> = Key::new(Self::spouse, |s| s.name.clone());
 # }
 # async fn run(db: &Db) -> Result<()> {
-# let john: Member = any();
+# let john = Member::new().set(Member::settings, Json(Settings { color: Some("black".into()), homepage: None })).create().on(db).await?;
 # let red = Settings { color: Some("red".into()), homepage: None };
 let saved = john.change().set(Member::settings, Json(red)).update_saved().on(db).await?;
 assert!(saved.saved_change_to_key(Member::COLOR));
@@ -1150,7 +1204,7 @@ default; `filter_attributes = []` filters nothing.
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Login>(&db).await?; run(&db).await }
 # #[model(
 #     table_name = "at_logins",
 #     filter_attributes = [AttrFilter::column(Login::password), AttrFilter::name_contains("token")]
@@ -1162,9 +1216,10 @@ default; `filter_attributes = []` filters nothing.
 #     pub auth_token: Option<String>,
 # }
 # async fn run(db: &Db) -> Result<()> {
-# let login: Login = any();
+# let login = Login::new().set(Login::name, "David").set(Login::password, "secret").set(Login::auth_token, "t").create().on(db).await?;
 // #[model(table_name = "logins", filter_attributes = [AttrFilter::column(Login::password), AttrFilter::name_contains("token")])]
 let shown = format!("{login:?}");   // Login { id: .., name: Some("David"), password: [FILTERED], auth_token: [FILTERED] }
+assert!(shown.contains("password: [FILTERED], auth_token: [FILTERED]"));
 assert_eq!(login.attribute_for_inspect(Login::password), "[FILTERED]");
 # Ok(()) }
 ```
@@ -1172,7 +1227,7 @@ assert_eq!(login.attribute_for_inspect(Login::password), "[FILTERED]");
 | Rails pattern | loco-orm |
 |---|---|
 | a symbol or string (partial match on the name) | `AttrFilter::name_contains("auth")`, ignoring case; or exactly one column, `AttrFilter::column(Login::password)` |
-| a regexp | `AttrFilter::name_where(\|name\| re.is_match(name))` (loco-orm has no regex dependency) |
+| a regexp | `AttrFilter::name_where(\|name\| re.is_match(name))` (any predicate on the name) |
 | a proc | `AttrFilter::rewrite::<M>(\|column, text\| ..)`: the typed `ColumnRef<M>` and the value's `Debug` text; the result is printed as is |
 | `ActiveRecord::Base.filter_attributes = [..]` | `filter::set_default([..])`, a guard that restores the previous default when dropped (`.keep()` leaves it set) |
 
@@ -1181,17 +1236,18 @@ assert_eq!(login.attribute_for_inspect(Login::password), "[FILTERED]");
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Plain>(&db).await?; run(&db).await }
 # use loco_orm::filter;
 # #[model(table_name = "at_plain", filter_attributes)]
 # pub struct Plain { pub id: Id<Plain>, pub name: Option<String> }
 # async fn run(db: &Db) -> Result<()> {
-# let plain: Plain = any();
+# let plain = Plain::new().set(Plain::name, "ab").create().on(db).await?;
 let _default = filter::set_default([AttrFilter::column(Plain::name)]);
 assert!(format!("{plain:?}").contains("name: [FILTERED]"));
 let _default = filter::set_default([AttrFilter::rewrite::<Plain>(|column, text| {
     if column.is(Plain::name) { text.chars().rev().collect() } else { text }
 })]);
+assert!(format!("{plain:?}").contains(r#""ba""#));
 # Ok(()) }
 ```
 
@@ -1206,8 +1262,8 @@ must take turns. A real value that spells `"[FILTERED]"` prints quoted, so it is
 
 Rails' `enum :rating, { low: 0.0, medium: 0.5, high: 1.0 }` over a float column is `#[db_enum(float)]`: every
 variant names its stored value with `#[stored(0.5)]` (a float literal, optionally negative; a missing, integer
-or repeated value is a compile error). The column is `Option<Rating>` when it can be NULL; an unknown stored
-float is `Error::Decode`, and a value is found by exact equality as Rails' hash lookup does.
+or repeated value is a compile error). The column is `Option<Rating>` when it can be NULL, where an unknown stored
+float reads as `None`; in a required field it is `Error::Decode`. A value is found by exact equality as Rails' hash lookup does.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -1267,23 +1323,24 @@ setting). The timestamp a key reads is the largest non-NULL `#[timestamp(updated
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Note>(&db).await?; run(&db).await }
 # #[model(table_name = "bm_notes")]
 # pub struct Note { pub id: Id<Note>, pub title: String, pub created_at: Timestamp, pub updated_at: Timestamp }
 # #[model(table_name = "bm_notes", cache_versioning, cache_timestamp_format = number, cache_key = "bm/notes")]
 # pub struct VersionedNote { pub id: Id<VersionedNote>, pub title: String, pub created_at: Timestamp, pub updated_at: Timestamp }
 # async fn run(db: &Db) -> Result<()> {
-# let note: Note = any();
-# let versioned: VersionedNote = any();
-note.cache_key();                  // "notes/1-20260108123456123456"
-versioned.cache_key();             // "bm/notes/1": stable
-versioned.cache_version();         // Some("20260108123456")
-versioned.cache_key_with_version(); // "bm/notes/1-20260108123456"
+# let at: Timestamp = "2026-01-08T12:34:56.123456Z".parse().unwrap();
+# let note = Note::new().set(Note::title, "a").set(Note::updated_at, at).create().on(db).await?;
+# let versioned = VersionedNote::find(Id::new(1)).on(db).await?;
+assert_eq!(note.cache_key(), "notes/1-20260108123456123456");
+assert_eq!(versioned.cache_key(), "bm/notes/1");   // stable
+assert_eq!(versioned.cache_version().as_deref(), Some("20260108123456"));
+assert_eq!(versioned.cache_key_with_version(), "bm/notes/1-20260108123456");
 # Ok(()) }
 ```
 
 A query has the same three, reading the database once (`SELECT COUNT(*), MAX(updated_at) FROM ..`, over a derived
-table when the query has a limit, an offset or `DISTINCT`; a select list of its own stays in it, so the order may use its names). `collection_cache_versioning` makes the key stable and
+table when the query has a limit, an offset, `DISTINCT`, a `GROUP BY` or a set operation; a select list of its own stays in it, so the order may use its names). `collection_cache_versioning` makes the key stable and
 sends nothing; the version carries the size and the time. `load_keyed` keeps the rows, with what the query loads,
 and then the key is read from them. `query.keyed(rows, dialect)` does the same for rows you hold, such as a preloaded
 association: `post.related(Post::comments).keyed(post.comments(), db.dialect())`:
@@ -1295,12 +1352,12 @@ association: `post.related(Post::comments).keyed(post.comments(), db.dialect())`
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[model(table_name = "bm_notes")]
 # pub struct Note { pub id: Id<Note>, pub title: String, pub created_at: Timestamp, pub updated_at: Timestamp }
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Note>(&db).await?; run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
-Note::query().cache_key().on(db).await?;              // "notes/query-<md5 of the SQL>-2-20260108123456123456"
+let key = Note::query().cache_key().on(db).await?;    // "notes/query-<md5 of the SQL>-2-20260108123456123456"
 Note::query().cache_key_with(Note::created_at).on(db).await?;   // another timestamp column of this model
 let rows = Note::query().load_keyed().on(db).await?;
-rows.cache_key();                                      // no statement
+assert_eq!(rows.cache_key(), key);                     // no statement
 # Ok(()) }
 ```
 
@@ -1312,7 +1369,7 @@ characters on a hyphen, and a composite key joins its parts with `param_delimite
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Firm>(&db).await?; run(&db).await }
 # #[model(table_name = "bm_firms", to_param = name)]
 # pub struct Firm { pub id: Id<Firm>, pub name: Option<String> }
 # #[model(table_name = "bm_orders", primary_key = (shop_id, id))]
@@ -1322,9 +1379,10 @@ characters on a hyphen, and a composite key joins its parts with `param_delimite
 #     pub id: i64,
 # }
 # async fn run(db: &Db) -> Result<()> {
-# let firm: Firm = any();
-firm.to_param();                                      // "4-flamboyant-software"
-Order::query().build(Order::new().set(Order::shop_id, 1).set(Order::id, 123)).to_param();   // Some("1_123"); None until the key is set
+# let firm = Firm::new().set(Firm::id, Id::new(4)).set(Firm::name, "Flamboyant Software").create().on(db).await?;
+assert_eq!(firm.to_param(), "4-flamboyant-software");
+let order = Order::query().build(Order::new().set(Order::shop_id, 1).set(Order::id, 123));
+assert_eq!(order.to_param().as_deref(), Some("1_123"));   // None until the key is set
 # Ok(()) }
 ```
 
@@ -1350,7 +1408,7 @@ post.slice((Post::title, Post::id));                  // name and value pairs
 
 `#[column(secure_password)]` marks the digest column (bcrypt, cost 12; `secure_password(cost = 4)` in tests; `secure_password(algorithm = argon2id)` for Argon2id). `digest` writes it and refuses a password over 72 bytes (1024 with Argon2id) with a `PasswordTooLong` validation error, `authenticate` is Rails'
 `authenticate(password)`, and `authenticate_by` finds by the conditions and checks every password. Every password is checked; a stored digest costing more than 16 never matches.
-Digests of both kinds match whatever the setting, and `authenticate_by` replaces one of another kind or cost. Every refusal does the same hashing, whatever the record, the password or the digest. A missing or
+Digests of both kinds match whatever the setting. On an Argon2id column `authenticate_by` replaces a bcrypt digest that matched, and an Argon2id one made with less work; a bcrypt column keeps the digest it has. Every refusal does the same hashing, whatever the record, the password or the digest. A missing or
 empty password answers `None` without a statement. The conditions and a password are arguments, so neither can be left out, and conditions that name no
 record (an `Option` that is `None`, `Cond::always()`, `Cond::all_of([])`) are an `Error::Configuration` before anything is read, as Rails raises `ArgumentError`:
 
@@ -1367,13 +1425,14 @@ pub struct User {
     #[column(secure_password(cost = 4))] pub recovery_password_digest: Option<String>,
 }
 
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<User>(&db).await?; run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
 let user = User::new().set(User::token, "t").set(User::password_digest, User::password_digest.digest("abc123").expect("72 bytes at most")).create().on(db).await?;
-User::password_digest.authenticate(&user, "abc123");            // Some(&user)
-User::query()
+assert_eq!(User::password_digest.authenticate(&user, "abc123"), Some(&user));
+let found = User::query()
     .authenticate_by(User::token.eq("t"), password(User::password_digest, "abc123")).on(db)
-    .await?;                                                     // Some(user)
+    .await?;
+assert_eq!(found, Some(user));
 # Ok(()) }
 ```
 
@@ -1448,8 +1507,9 @@ assert_eq!(topic.plain, None);
 The JSON text `null` an old writer stored and an empty blob read the same way. Only absence defaults: a document of
 another type is `Error::Decode`, and so is a blob that is not JSON.
 
-A document is written as the document, and `None` and the empty document (`{}`, `[]`) are both written as NULL, as
-in Rails, so `where(settings: nil)` finds both.
+A document is written as the document. In a `Serialized<T>` column `None` and the default document (`{}`, `[]`) are both
+written as NULL, as in Rails, so `where(settings: nil)` finds both. A `SerializedBlob<T>` column writes the empty document
+as its bytes (`[]`), where Rails writes NULL.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -1473,13 +1533,15 @@ in Rails, so `where(settings: nil)` finds both.
 let topic = Topic::new().set(Topic::settings, Serialized(hash(&[("color", "blue")]))).create().on(db).await?;
 let cleared = topic.change().set(Topic::settings, None::<Serialized<Hash>>).update().on(db).await?;
 assert_eq!(cleared.settings, Some(Serialized(Hash::new())));       // NULL in the table, `{}` when read
+let same = cleared.clone().change().set(Topic::settings, None::<Serialized<Hash>>);
+assert!(same.changes().is_empty());                                // NULL over NULL
 let nulls = Topic::query().filter(Topic::settings.is_null()).all().on(db).await?;
+assert_eq!(nulls, [cleared]);
 # Ok(()) }
 ```
 
-A record that reads NULL as `Some(default)` compares that value, not the NULL, so assigning `None` to it is a change;
-keep a column on `Json<T>` when that must stay unchanged. The document type needs `Default`; one without does not
-compile.
+Assigning `None` or the default document to a `Serialized<T>` read from NULL is no change, as in Rails. For a
+`SerializedBlob<T>`, `None` is a change. The document type needs `Default`; one without does not compile.
 
 ## 146. Precision and the attributes API
 
@@ -1566,8 +1628,10 @@ assert!(!changed("0.0"));
 assert!(changed("free")); // casts to 0, and is not a number
 ```
 
-Not built (known gap): array and range type objects. Not ported (deliberately): in-place mutation of an attribute (`<<`),
-subclasses overriding a parent's attribute (`Class.new(Model)`), and time-zone-aware attributes (all times are UTC).
+An array attribute is `Attr<ArrayAttr<T>>` ([section 431](#431-lenient-uuidattr-and-arrayattrt-casts)); a type object for a range is
+not built (known gap), except the zone-aware ones. A time-zone-aware attribute is a `zone::Zoned` field
+([section 525](#525-time-zone-aware-attributes)). `write::tracked::Tracked` follows a record changed in place (`<<`).
+Not ported (deliberately): subclasses overriding a parent's attribute (`Class.new(Model)`).
 
 ## 151. Trimming a model's JSON (serializable_hash)
 
@@ -1609,16 +1673,12 @@ A `Serializable` is itself `Serialize`, so a hand-written `Serialize` can hand o
 `loco_orm::serializable::from_json::<Author>(text, include_root)` reads a record back, from inside the outer object when
 `include_root` is true. `ValidationErrors` serializes as Rails' `errors.to_json`: `{"name":["can't be blank"]}`.
 
-`only` beats `except`; an STI subtype's inheritance column is left out unless you ask for it; an included
+`only` beats `except`; an STI model's inheritance column is left out unless you ask for it; an included
 relation is filtered by its own `Spec`, never the parent's. `.root("author")` wraps the object under a key and
-`to_json_list(&authors, &spec, root)` renders a list. Key order is serde's. A relation that is nil has no key (an empty
+`to_json_list(&authors, &spec, root)` renders a list. A relation that is nil has no key (an empty
 collection stays `[]`), as in Rails. A `Json<T>` column embeds its document; for Rails' time and decimal shapes mark the
 field `#[serde(serialize_with = "loco_orm::serializable::timestamp")]` (`.000Z`) or `decimal_opt` (`"12.5"`). A `Serialized<T>` column writes the
 empty document (`{}`, `[]`) as NULL and reads NULL back as the empty value.
-
-Dirty tracking compares binds: a record read from NULL holds `Some(Serialized(default))`, so assigning `None` to it
-counts as a change (NULL against `{}`), where Rails sees none. A model that needs Rails' "nil stays unchanged" keeps
-`Json<T>` for that column.
 
 ### Composite keys from strings, readonly relations, module table names
 
@@ -1626,7 +1686,7 @@ A string id is parsed at the caller boundary into the key's Rust type, then hand
 `author.assoc(CrAuthor::books).set_ids(parsed).on(&tx)` and `CrOrder::counters([parsed]).reset(CrOrder::books)` take
 `(Id<CrAuthor>, i32)`, not `["1", "2"]`. A `readonly` relation yields `Readonly<T>` rows with no write API. A module's
 table prefix or suffix is written on the model: `#[model(table_prefix = "global_")]`, `#[model(table_suffix = "_global")]`;
-an explicit `table = ".."` is used as written.
+an explicit `table_name = ".."` is used as written.
 
 ## 165. `alias_attribute`, `has_attribute` and a table alias for `from`
 
@@ -1652,14 +1712,14 @@ assert!(!Company::has_attribute("nope"));
 ```
 
 An alias is the column under a second name: `Topic::heading` in a condition, `order`, `group`, `select`
-or a changeset's `will_save_change_to` / `attribute_was` / `attribute_change` is `Topic::title`, `.heading("x")` on
+or a changeset's `will_save_change_to` / `attribute_was` / `attribute_change` is `Topic::title`, `.set(Topic::heading, "x")` on
 `Topic::new()` and on `topic.change()` sets `title`, and an alias in a `Serializable` `only` names the column.
 A record is read through its field (`topic.title`): a method `heading()` would clash with the const, which is
 Rust-forced. Errors are keyed by the column the rule is on (`#[validate]` sits on the field), and
 `errors.on(Topic::heading)` reads the same list; Rails keys them by the name the rule was written with.
 Corpus app `aliases`; `tests/suite_k/grp_xf_z1/xj_trial.rs`.
 
-`Query::from_alias::<A>()` reads the model's rows under a declared table alias (`FROM "t" "a"`), so a `from_query`
+`Query::from_alias::<A>()` reads the model's rows under a declared table alias (`FROM "t" AS "a"`), so a `from_query`
 subselect or a self-join can name its own table.
 
 Rails: `alias_attribute`, `has_attribute?`, `Model.from("t", :a)`.
@@ -1758,8 +1818,8 @@ let stats: Vec<YearStat> = Book::query()
 ```
 
 Not built: `select_as` over a column of a joined model (a projection names the columns of the
-one model it is declared for; select a tuple across a join), a `#[cte]` struct (`derive(Row)`
-does not make one), `stream` for a named row, and `#[derive(Row)]` on a tuple struct or enum.
+one model it is declared for; select a tuple across a join), `stream` for a named row, and
+`#[derive(Row)]` on a tuple struct or enum. A common table expression as a struct is `#[cte]`, not `derive(Row)`.
 
 ## 431. Lenient `UuidAttr` and `ArrayAttr<T>` casts
 
@@ -1773,7 +1833,7 @@ digits, any case and no hyphens all give the same `Uuid`; a blank or invalid str
 
 `loco_orm::raw::quoting` is Rails' adapter `Quoting`: `quote(&Bind, dialect)` writes a value as a SQL literal
 (`'NaN'`, `'Infinity'` and `'-Infinity'` for non-finite floats; a bare decimal; a time of day pinned to
-`'2000-01-01 12:30:00.999999'`; a boolean as `1`/`0` on SQLite and `TRUE`/`FALSE` on PostgreSQL),
+`'2000-01-01 12:30:00.999999'`; a boolean as `TRUE`/`FALSE` on both databases),
 `quote_string` doubles `'`, `quote_column_name` / `quote_table_name` quote identifiers, `quote_rational(3, 4)`
 is `3/4`, and `type_cast` hands SQLite a boolean as `1`/`0` and a decimal as its float.
 `quote_integer(n, dialect, raise_wider_than_64bit)` raises `ValueOutOfRange` for a PostgreSQL integer beyond
@@ -1784,19 +1844,20 @@ is `3/4`, and `type_cast` hands SQLite a boolean as `1`/`0` and a decimal as its
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
 # use loco_orm::types::Bind;
 # use loco_orm::error::Dialect;
 # async fn run(db: &Db) -> Result<()> {
 use loco_orm::raw::quoting::{quote, quote_integer};
 assert_eq!(quote(&Bind::F64(f64::NAN), Dialect::Postgres)?, "'NaN'");
+assert_eq!(quote(&Bind::Bool(true), Dialect::Sqlite)?, "TRUE");
 assert!(quote_integer(i128::from(i64::MAX) + 1, Dialect::Postgres, true).is_err());
 # Ok(()) }
 ```
 
 ## 455. Named types you meet in signatures
 
-Thirteen public names turn up in compiler messages and rustdoc before they turn up in an example. Each is a value you
+Twelve public names turn up in compiler messages and rustdoc before they turn up in an example. Each is a value you
 already hold; naming it lets you store it, pass it on or write it in a signature.
 
 **`KeysetQuery` and `KeysetTerm`.** `Query::keyset(&k)` returns a `KeysetQuery`; `.after(cursor)` and `.limit(n)` keep it one,
@@ -1935,7 +1996,7 @@ name of the const. A NULL `serialize :prefs, type: Hash` column (`Option<AsText<
 
 ## 540. Function and sequence defaults: `default_function`
 
-A column the database fills with a function or a sequence (`DEFAULT CURRENT_DATE`, `nextval(..)`) is `#[column(default_function)]`: `new()` holds nil, `create` leaves it out of the `INSERT` and reads the value back through `RETURNING` (not on SQLite for a generated column). Assigning nil is no change, as in Rails (partial inserts), so `.code(None)` does not override the default. A static default is `#[column(default, initial = f)]` (an explicit nil is then NULL). `loco-orm-corpus/apps/dbdefaults` matches ActiveRecord on SQLite and PostgreSQL.
+A column the database fills with a function or a sequence (`DEFAULT CURRENT_DATE`, `nextval(..)`) is `#[column(default_function)]`: `new()` holds nil, `create` leaves it out of the `INSERT` and reads the value back through `RETURNING` (not on SQLite for a generated column). Assigning nil is no change, as in Rails (partial inserts), so `.set(Widget::code, None)` does not override the default. A static default is `#[column(default, initial = f)]` (an explicit nil is then NULL). `loco-orm-corpus/apps/dbdefaults` matches ActiveRecord on SQLite and PostgreSQL.
 
 ## 543. `decimal(p, s)` rounds on assignment
 
@@ -1979,8 +2040,11 @@ assert_eq!(pacific.local(stored).to_rfc3339(), "2016-07-01T10:15:00-07:00"); // 
 # Ok(()) }
 ```
 
+A field that converts by itself is `zone::Zoned` (`Attr<ZonedAttr>`): it is read and assigned in the zone set with
+`zone::with_zone(zone, future)`, Rails' `Time.use_zone`, and in UTC outside one. `zone::TimeZone::named` also takes Rails' names.
+
 `parse` follows `Time.zone.parse`: a string with its own offset keeps it; a wall time that happens twice is the
-earlier one and one that never happens moves on by the gap. Names are IANA. Tested on SQLite and PostgreSQL (scalar and
+earlier one and one that never happens moves on by the gap. A `Zone`'s name is an IANA one. Tested on SQLite and PostgreSQL (scalar and
 `timestamptz[]`) in `tests/suite_f/grp_d1838_dy/d1838_time_zone.rs`.
 
 ## 554. A text enum whose key is not its stored text: `#[label]`
@@ -2001,14 +2065,14 @@ pub enum Tag {
 # #[model(table_name = "items")]
 # pub struct Item { pub id: Id<Item>, pub tag: Tag }
 # fn main() {
-Tag::from_label("red");   // Some(Tag::Red)
-Tag::Red.as_db();         // "r": what the column holds (`DbEnum`)
+assert_eq!(Tag::from_label("red"), Some(Tag::Red));
+assert_eq!(Tag::Red.as_db(), "r");      // what the column holds (`DbEnum`)
 Item::filter(Item::tag.eq(Tag::Red));   // WHERE tag = 'r'
 # }
 ```
 
 An integer enum's key is the snake_case variant name, as before. Rails' generated names (`level_high?`, `Post.level_high`, `paid_tier`, `phase_late!`,
-`blue_tag`) are generated for the columns named in `#[db_enum(.., on(Post::level))]`; without it the typed form is `Post::level.eq(Level::High)` and an assignment `.level(Level::High)`.
+`blue_tag`) are generated for the columns named in `#[db_enum(.., on(Post::level))]`; without it the typed form is `Post::level.eq(Level::High)` and an assignment `.set(Post::level, Level::High)`.
 `loco-orm/tests/suite_k/grp_xf_z1/xi_enum_label.rs` runs this on SQLite and Postgres; the corpus app `enumprefix` (16 steps) diffs prefixes, suffixes, shared labels, the array form,
 `default:`, `validate:` and `scopes: false` against ActiveRecord.
 
@@ -2026,7 +2090,7 @@ Rails' `store :settings, coder: JSON` dumps an empty store as NULL. A typed stor
 
 | Rails | loco-orm | casts |
 |---|---|---|
-| `:decimal, precision: P, scale: S` | `Attr<DecimalAttr<P, S>>` | an integer or text is exact; a float first to `P` significant digits (at most 16); then half up to the scale (`"12.345"` is `12.35`, `"abc"` is `0`, `""` is nil) |
+| `:decimal, precision: P, scale: S` | `Attr<DecimalAttr<P, S>>` | an integer or text is exact; a float is first rounded to the scale, then to `P` significant digits (at most 16); then half up to the scale (`"12.345"` is `12.35`, `"abc"` is `0`, `""` is nil) |
 | `:decimal` | `Attr<ExactDecimalAttr>` | as above, but nothing is rounded: the float `12.3` is `12.3` |
 | `:boolean` | `Attr<BooleanAttr>` | `0 f F false FALSE off OFF` and the integer 0 are false, `""` is nil, anything else true (`0.0` and `BigDecimal(0)` are true: Rails tests a Set) |
 | `:date` | `Attr<DateAttr>` | `cast::date` (ISO, `YYYY/MM/DD`, `DD/MM/YYYY`, `YYYYMMDD`, `D Mon YYYY`), a time keeps its day, an impossible date is nil |
@@ -2082,7 +2146,7 @@ assert!(answers.write_from_user("color", "red").is_err());    // Error::UnknownA
 
 ## 566. A coded column writes NULL for its default
 
-Rails' `serialize` writes NULL for a value equal to what the coder loads from NULL (`Type::Serialized#serialize`: `return if default_value?(value)`): an empty `Hash` for a JSON coder, and for a custom coder whatever `load(nil)` answers (`[]` for a CSV coder is NULL, not `""`). `Coded<C>` follows: a value whose `dump` equals the dump of `C::load(None)` is bound as NULL, so a cleared column and a never-set one are the same row. A stored document of the wrong type fails the read, a plain model over the table reads the stored text, `update_all` and `select(col)` go through the coder. `loco-orm-corpus/apps/serializex2` matches ActiveRecord on SQLite and PostgreSQL.
+Rails' `serialize` writes NULL for a value equal to what the coder loads from NULL (`Type::Serialized#serialize`: `return if default_value?(value)`): an empty `Hash` for a JSON coder, and for a custom coder whatever `load(nil)` answers (`[]` for a CSV coder is NULL, not `""`). `Coded<C>` follows: a value whose `dump` equals the dump of `C::load(None)` is bound as NULL, so a cleared column and a never-set one are the same row; a codec with `NULL_FOR_DEFAULT = false` (`JsonText`, `JsonEscaped`) writes its text instead. A stored document of the wrong type fails the read, a plain model over the table reads the stored text, `update_all` and `select(col)` go through the coder. `loco-orm-corpus/apps/serializex2` matches ActiveRecord on SQLite and PostgreSQL.
 
 ## 568. Decimals: projections take the column's scale, `numericality` takes a `Decimal`
 
@@ -2092,15 +2156,14 @@ A `#[column(decimal(p, s))]` column casts what a projection reads to its scale, 
 does a plain `greater_than = 0`; the message names the bound (`must be greater than 0`; a `Decimal` bound shows its fraction, `0.0`). `serializable::decimal_opt` is the `serialize_with` that
 writes a decimal as Rails' `as_json` does (`"20.0"`).
 
-`sum` of a decimal column is a `Decimal` (0 over no rows with `unwrap_or`), `avg_decimal(col)` an exact `Decimal`, `average` of a float column
-an `f64`; a raw SQL expression sum (`sum(price * qty)`) is a `Decimal` here on both dialects, where Rails answers a `Float` on SQLite and a `BigDecimal` on PostgreSQL.
+`sum` of a decimal column is a `Decimal` (`Some(0)` over no rows), `avg_decimal(col)` a `Decimal` (SQLite averages in floating point), `average` an `f64`; a raw SQL expression sum (`sum(price * qty)`) is a `Decimal` here on both dialects, where Rails answers a `Float` on SQLite and a `BigDecimal` on PostgreSQL.
 Text that is not a number (`"abc"`) is never a `Decimal`: `cast::decimal` reads it as `0`. Keep the text in a `String` field with `numericality` for Rails' `is not a number`.
 `loco-orm/tests/suite_k/grp_xf_z1/xi_decimal_read.rs` runs this on SQLite and Postgres; the corpus app `decimalx` (10 steps) diffs rounding on write, reads, aggregates, `where`
 with text / decimals / floats, numericality, expressions in `update_all`, ordering and grouping, and JSON against ActiveRecord.
 
 ## 586. Asking a model about its family: `sti_name`, `base_class_name`
 
-`Dog::sti_name()` is what a `Dog` writes in the inheritance column: the kind's `#[stored("..")]` text (`"Namespaced::Company"` if the kind says so, which is Rails' `store_full_sti_class` as a declaration), or the model's name for a model that is not a subtype. `Puppy::base_class_name()` is the root of the family (`"Animal"`, from `within = [Animal]`); `Dog::base_class()` and `Dog::descends_from_base()` are `false` for a subtype and `true` for a base model (Rails `base_class?`, `descends_from_active_record?`). Rails' abstract classes, `compute_type` and string-named class lookups have no counterpart: the family is the set of declared models.
+`Dog::sti_name()` is what a `Dog` writes in the inheritance column: the kind's `#[stored("..")]` text (`"Namespaced::Company"` if the kind says so, which is Rails' `store_full_sti_class` as a declaration), or the model's name for a model that is not a subtype. `Puppy::base_class_name()` is the root of the family (`"Animal"`, from `within = [Animal]`); `Dog::base_class()` and `Dog::descends_from_base()` are `false` for a subtype and `true` for a base model (Rails `base_class?`, `descends_from_active_record?`). An abstract class is a type that implements `model::AbstractModel` ([section 591](#591-reference-the-remaining-public-names)). `types::compute_type::<Kind>("Company", "Firm")` reads a stored class name as its kind, and a name no kind has is `Error::Configuration` with Rails' `uninitialized constant` message; it does not look up a model by a string.
 
 ## 591. Reference: the remaining public names
 
@@ -2110,7 +2173,7 @@ Public names the topics of this page use that no earlier section names. Each is 
 
 | Name | What it is |
 |---|---|
-| `JsonEscaped` | JsonText with `encode_options: &#123; escape: true }`: `&lt;`, `>`, `&` and the line separators are written as `\uXXXX` escapes, as ActiveSupport's JSON encoder |
+| `JsonEscaped` | `JsonText` with `encode_options: { escape: true }`: `<`, `>`, `&` and the line separators are written as `\uXXXX` escapes, as ActiveSupport's JSON encoder does. |
 | `JsonText` | Rails' `ActiveRecord::Coders::JSON` over a `text` column: the document is compact JSON text and a blank text reads as nil (JSON `null`). |
 | `Yaml` | Rails' `serialize :content` with its YAML coder (the `Psych` document form: `--- text` for a scalar, `---\n- a\n- b` for a list). |
 
@@ -2118,7 +2181,7 @@ Public names the topics of this page use that no earlier section names. Each is 
 
 | Name | What it is |
 |---|---|
-| `disable_referential_integrity_pinned` | disable_referential_integrity on one connection taken from `db`: the block gets that connection and runs every statement on it, so SQLite's per-connection `PRAG |
+| `disable_referential_integrity_pinned` | disable_referential_integrity on one connection taken from `db`: the block gets that connection and runs every statement on it, so SQLite's per-connection `PRAGMA foreign_keys` switch covers them. |
 
 **Model traits and columns**
 
@@ -2126,28 +2189,28 @@ Public names the topics of this page use that no earlier section names. Each is 
 |---|---|
 | `AbstractModel` | Rails `self.abstract_class = true`: a parent that maps no table. |
 | `ByKey` | A model with a single-column primary key. |
-| `Instantiable` | A class that can be instantiated (Rails `new`): every writable `#model`. |
+| `Instantiable` | A class that can be instantiated (Rails `new`): every writable `#[model]`. |
 | `NPlusOneRecord` | A record in Rails' `strict_loading!(mode: :n_plus_one_only)`. |
-| `attribute_inspect` | Rails' `attribute_for_inspect(:name)`: the column's value as `inspect` writes it (a string over 50 characters is cut and ends in `...`, a NULL is `nil`, a filte |
+| `attribute_inspect` | Rails' `attribute_for_inspect(:name)`: the column's value as `inspect` writes it (a string over 50 characters is cut and ends in `...`, a NULL is `nil`, a filtered column `[FILTERED]`). |
 | `attributes_for_inspect` | Rails `Model.attributes_for_inspect`: the columns `inspect` and `pretty_print` list, in order; `None` is Rails' `:all` (every column, the default). |
-| `bind_is_blank` | Whether a bound value is a blank string (Rails `blank?`: empty or only whitespace): a secure token column given one is generated, as `query_attribute` is false  |
-| `declared_query_constraints` | Rails `query_constraints_list` for a model that may have no primary key: the declared `#model(query_constraints = (..))` columns, else `None`. |
+| `bind_is_blank` | Whether a bound value is a blank string (Rails `blank?`: empty or only whitespace): a secure token column given one is generated, as Rails' `query_attribute` is false for it. |
+| `declared_query_constraints` | Rails `query_constraints_list` for a model that may have no primary key: the declared `#[model(query_constraints = (..))]` columns, else `None`. |
 | `decrement_now` | Rails `decrement!(:views, by)`: increment_now by `-by`. |
 | `delete_by` | One `DELETE` of the rows matching a condition, no hooks (Rails `Post.delete_by(..)`). |
 | `destroy_by` | destroy_all of the rows matching a condition (Rails `Post.destroy_by(..)`). |
-| `destroy_with` | destroy with the parent record in hand (Rails `reply.destroy` of a reply whose `belongs_to :topic, counter_cache: true, touch: true` target is loaded): the coun |
+| `destroy_with` | destroy with the parent record in hand (Rails `reply.destroy` of a reply whose `belongs_to :topic, counter_cache: true, touch: true` target is loaded): the counter goes down silently, and the given parent runs its touch callbacks. |
 | `find_present` | The rows with these keys that exist (Rails `where(id: ids)`): a missing key is no row, not an error, and a repeated key is one. |
 | `fourth` | The fourth row in primary-key order (Rails `Post.fourth`). |
 | `full_inspect` | Rails' `full_inspect`: every column, whatever `attributes_for_inspect` lists. |
-| `increment_now` | Rails `increment!(:views, by)`: one `UPDATE .. |
-| `inspect_class` | Rails' `Model.inspect` (the class): `Topic(id: integer, title: string, ..)`, each column of the live table with Rails' type name, or `Topic(Table doesn't exist) |
+| `increment_now` | Rails `increment!(:views, by)`: one `UPDATE .. SET views = COALESCE(views, 0) + by` of this row, without validation, hooks or `updated_at`. |
+| `inspect_class` | Rails' `Model.inspect` (the class): `Topic(id: integer, title: string, ..)`, each column of the live table with Rails' type name, or `Topic(Table doesn't exist)`. |
 | `instantiate` | `Model.new` (the same as the model's own `new()`). |
 | `into_change` | change for a record you own and no longer need: starts the changeset without cloning it (the record becomes the baseline). |
-| `set_attributes_for_inspect` | Rails `Model.attributes_for_inspect = :id, :title`: `inspect` and `pretty_print` list only these columns, in this order (`full_inspect` still lists every one). |
+| `set_attributes_for_inspect` | Rails `Model.attributes_for_inspect = [:id, :title]`: `inspect` and `pretty_print` list only these columns, in this order (`full_inspect` still lists every one). |
 | `set_attributes_for_inspect_all` | Rails `Model.attributes_for_inspect = :all`: every column (the default). |
 | `take_n` | Any `n` rows, no order added (Rails `Post.take(n)`). |
 | `toggle_now` | Rails `toggle!(:published)`: toggle written at once the way `update_attribute` writes it, hooks and `updated_at` included and validation skipped. |
-| `where_attribute` | Rails `Model.where("name" => value)` / `find_by("name" => value)`: a condition on the column a *string* attribute name resolves to at run time (an `alias_attrib |
+| `where_attribute` | Rails `Model.where("name" => value)` / `find_by("name" => value)`: a condition on the column a *string* attribute name resolves to at run time (an `alias_attribute` name included). A name no column answers to is `Error::UnknownAttribute`. |
 
 **MessagePack columns**
 
@@ -2164,33 +2227,33 @@ Public names the topics of this page use that no earlier section names. Each is 
 
 | Name | What it is |
 |---|---|
-| `include_root` | Rails `ActiveRecord::Base.include_root_in_json = true`: the root key is the model's `model_name.element`, its underscored name without the module (`Admin::Names |
+| `include_root` | Rails `ActiveRecord::Base.include_root_in_json = true`: the root key is the model's `model_name.element`, its underscored name without the module (`Admin::NamespacedContact` is `namespaced_contact`). |
 | `timestamp_opt` | timestamp for an optional column (`None` is `null`). |
 
 **Value types**
 
 | Name | What it is |
 |---|---|
-| `Casted` | A value together with the text it came from (Rails `&lt;attr>_before_type_cast` and `&lt;attr>_came_from_user?`): the text a user typed, the typed value it cast |
+| `Casted` | A value together with the text it came from (Rails `<attr>_before_type_cast` and `<attr>_came_from_user?`): the text, the typed value it casts to, and whether the text is a user's or the database's. |
 | `HashLookupTypeMap` | Registrations by exact key; a lookup carries extra arguments for the registration. |
 | `Matcher` | What a registration matches (Rails' `key === lookup_key`: a string, a case-insensitive pattern, a number, a range, or a predicate). |
 | `RangeError` | A number out of range for the column's size (Rails `ActiveModel::RangeError`). |
 | `TypeMap` | Registrations matched against a lookup key, with an optional parent. |
 | `TypeRegistry` | A set of named, optionally adapter-specific, constructors of `T`. |
-| `add_modifier` | `add_modifier(&#123; key: value }, wrap, adapter:)`: lookups that carry these keywords build the type without them and pass it through `wrap`. |
-| `assembled` | A value assembled from several parameters (Rails `written_on(1i)` ..): the text is the value's own, and the user typed no single piece of it, so `came_from_user |
-| `before_type_cast` | Rails `&lt;attr>_before_type_cast`. |
-| `came_from_user` | Rails `&lt;attr>_came_from_user?`. |
-| `fetch` | `fetch(key, *args) &#123; default }`: memoised per key and arguments. |
+| `add_modifier` | `add_modifier({ key: value }, wrap, adapter:)`: lookups that carry these keywords build the type without them and pass it through `wrap`. |
+| `assembled` | A value assembled from several parameters (Rails `written_on(1i)` ..): the text is the value's own, and the user typed no single piece of it, so `came_from_user` is false. |
+| `before_type_cast` | Rails `<attr>_before_type_cast`. |
+| `came_from_user` | Rails `<attr>_came_from_user?`. |
+| `fetch` | `fetch(key, *args) { default }`: memoised per key and arguments. |
 | `force_override` | `override: true`: this registration wins over an adapter-specific one of the same name. |
 | `from_database` | A value read from the database: its text, and no user. |
 | `from_user` | Text from a user (a request parameter) cast by `cast`. |
-| `integer_for_write` | The value an assignment writes: the cast value (`"abc"` is 0, as `Post.new(views: "abc")` holds 0) checked against the column's size (Rails `serialize_cast_valu |
-| `integer_serialize` | `ActiveModel::Type::Integer#serialize` of text itself (a value in a `where`, not an assignment: `"abc"` is NULL) for a column of `bytes` bytes (4 for `integer`) |
+| `integer_for_write` | The value an assignment writes: the cast value (`"abc"` is 0, as `Post.new(views: "abc")` holds 0) checked against the column's size (Rails `serialize_cast_value`). |
+| `integer_serialize` | `ActiveModel::Type::Integer#serialize` of text itself (a value in a `where`, not an assignment: `"abc"` is NULL) for a column of `bytes` bytes (4 for `integer`). |
 | `lookup_for` | lookup for a connection's dialect (Rails' default `adapter:`). |
-| `lookup_kw` | lookup with keyword arguments: modifiers whose keywords are all present (and whose adapter applies) wrap the result, the first registered outermost; the keyword |
+| `lookup_kw` | lookup with keyword arguments: modifiers whose keywords are all present (and whose adapter applies) wrap the result, the first registered outermost; the keywords they consume are not passed on. |
 | `no_override` | `override: false`: a more specific registration of the same name wins over this one. |
-| `register_with` | `register_type(key) &#123; \|key, *args\| .. |
+| `register_with` | `register_type(key) { \|key, *args\| .. }`. |
 | `unsigned_integer_serialize` | `ActiveRecord::Type::UnsignedInteger#serialize` of a number for a column of `bytes` bytes (4 for `int unsigned`): the value written to the database. |
 | `with_parent` | An empty map that asks `parent` for what it does not know. |
 
@@ -2200,15 +2263,15 @@ Public names the topics of this page use that no earlier section names. Each is 
 |---|---|
 | `Zoned` | A zone-aware `datetime` field. |
 | `InfinitableZoned` | A zone-aware `datetime` field that may be PostgreSQL's `infinity` or `-infinity`. |
-| `ZonedRange` | A range of zone-aware times (`self.time_zone_aware_types += :tsrange, :tstzrange`): each bound is a TimeWithZone in current, and an open end stays open. |
-| `ZonedTimeOfDayAttr` | A time-zone-aware attribute over a database `time` column (no date): the column holds the UTC time of day, read as that time on `2000-01-01` in the current zone |
+| `ZonedRange` | A range of zone-aware times (`self.time_zone_aware_types += [:tsrange, :tstzrange]`): each bound is a TimeWithZone in current, and an open end stays open. |
+| `ZonedTimeOfDayAttr` | A time-zone-aware attribute over a database `time` column (no date): the column holds the UTC time of day, read as that time on `2000-01-01` in the current zone. |
 | `ZonedTsRangeAttr` | A zone-aware `tsrange` column: the column holds UTC wall times. |
 | `ZonedTsRangesAttr` | A zone-aware `tsrange[]` column. |
 | `ZonedTstzRangeAttr` | A zone-aware `tstzrange` column. |
 | `ZonedTstzRangesAttr` | A zone-aware `tstzrange[]` column. |
 | `in_time_zone` | The same instant in another zone (`in_time_zone`). |
 | `offset_hours` | The zone's UTC offset in whole hours at this instant (`utc_offset / 3600`). |
-| `parse_range` | `Time.zone`-aware cast of a range assigned from strings (`"2017-09-26 07:30:59 -0700"..`): each bound is read with TimeZone::parse; a bound that is not a time i |
+| `parse_range` | `Time.zone`-aware cast of a range assigned from strings (`"2017-09-26 07:30:59 -0700"..`): each bound is read with `TimeZone::parse`; a bound that is not a time is an open end, as in Rails. |
 | `parse_time_of_day` | A time of day (`"10:00:00"`) on `2000-01-01`, read in the zone (a Rails `time` column). |
 | `with_zone_sync` | `Time.use_zone` for synchronous code. |
 

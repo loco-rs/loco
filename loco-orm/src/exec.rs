@@ -526,7 +526,7 @@ impl ConnectOptions {
 
     /// Shorten `max_lifetime` by a random share of up to `fraction` (clamped to `0..=1`),
     /// drawn once per pool, so pools started together do not retire their connections in
-    /// the same instant (Rails `max_age` jitter). Default `0`: no jitter.
+    /// the same instant (Rails `pool_jitter`). Default `0.2`; `0` is no jitter.
     #[must_use]
     pub const fn max_age_jitter(mut self, fraction: f64) -> Self {
         self.max_age_jitter = fraction;
