@@ -387,6 +387,11 @@ pub enum Node {
 }
 
 impl Node {
+    /// A text with nothing in it (`raw_expr("")`), which Rails' `compact_blank` drops from a list.
+    pub fn is_blank(&self) -> bool {
+        matches!(self, Self::Fragment { text, .. } if text.trim().is_empty())
+    }
+
     /// `expr IN (list)`, or `NOT IN` when `negated`.
     pub(crate) fn within(expr: Self, list: Vec<Self>, negated: bool) -> Self {
         Self::In {

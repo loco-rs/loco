@@ -729,10 +729,40 @@ where
 /// `collection_singular_ids=` maps every id to its record: `ids.map { |id| records[id] }`);
 /// `NotFound` when one is missing.
 async fn rows_for_ids<M: Keyed, E: Executor>(ids: Vec<M::Key>, db: &E) -> Result<Vec<M>> {
-    let found = M::__in_find_many(ids.clone(), db).await?;
+    let found = M::__in_find_present(ids.clone(), db).await?;
     let by_key: std::collections::HashMap<M::Key, M> =
         found.into_iter().map(|r| (r.key(), r)).collect();
+    let missing: Vec<Bind> = absent(&ids, |id| by_key.contains_key(id));
+    if !missing.is_empty() {
+        let mut asked: Vec<Bind> = Vec::new();
+        for id in &ids {
+            let id = id.to_bind();
+            if !asked.contains(&id) {
+                asked.push(id);
+            }
+        }
+        return Err(crate::model::values_missing(
+            M::NAME,
+            M::KEY_COLUMNS.to_vec(),
+            &asked,
+            by_key.len(),
+            &missing,
+            None,
+        ));
+    }
     Ok(ids.iter().filter_map(|k| by_key.get(k).cloned()).collect())
+}
+
+/// The values of `ids` that are not `there`, each once.
+fn absent<K: SqlType>(ids: &[K], there: impl Fn(&K) -> bool) -> Vec<Bind> {
+    let mut missing: Vec<Bind> = Vec::new();
+    for id in ids.iter().filter(|id| !there(id)) {
+        let id = id.to_bind();
+        if !missing.contains(&id) {
+            missing.push(id);
+        }
+    }
+    missing
 }
 
 async fn delete_row<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<u64> {
@@ -1419,8 +1449,11 @@ where
         K: Into<<R::Target as Keyed>::Key>,
     {
         report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
-        let rows =
-            <R::Target as Keyed>::__in_find_many(ids.into_iter().map(Into::into), db).await?;
+        let rows = rows_for_ids::<R::Target, E>(
+            crate::model::without_repeats(ids.into_iter().map(Into::into).collect()),
+            db,
+        )
+        .await?;
         Ok(self.replace_counting(&rows, false, db).await?.0)
     }
 
@@ -1431,7 +1464,7 @@ where
         db: &E,
     ) -> Result<u64> {
         report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
-        let rows = <R::Target as Keyed>::__in_find_many(ids, db).await?;
+        let rows = rows_for_ids::<R::Target, E>(crate::model::without_repeats(ids), db).await?;
         Ok(self.replace_counting(&rows, false, db).await?.0)
     }
 }
@@ -2866,7 +2899,7 @@ where
         db: &E,
     ) -> Result<u64> {
         report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
-        let rows = <R::Target as Keyed>::__in_find_many(ids, db).await?;
+        let rows = rows_for_ids::<R::Target, E>(crate::model::without_repeats(ids), db).await?;
         self.replace_in(None, &rows, db).await
     }
 
@@ -3111,11 +3144,21 @@ where
         });
         let rows = fetch_models::<R::Target, E>(ast, db).await?;
         if rows.len() != binds.len() {
-            return Err(crate::model::values_not_found(
+            let found: Vec<Bind> = rows
+                .iter()
+                .filter_map(|row| crate::model::bind_of(row, C::NAME))
+                .collect();
+            let missing: Vec<Bind> = binds
+                .iter()
+                .filter(|bind| !found.contains(bind))
+                .cloned()
+                .collect();
+            return Err(crate::model::values_missing(
                 <R::Target as Model>::NAME,
                 vec![C::NAME],
                 &binds,
                 rows.len(),
+                &missing,
                 None,
             ));
         }
@@ -3134,8 +3177,11 @@ where
         K: Into<<R::Target as Keyed>::Key>,
     {
         report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
-        let rows =
-            <R::Target as Keyed>::__in_find_many(ids.into_iter().map(Into::into), db).await?;
+        let rows = rows_for_ids::<R::Target, E>(
+            crate::model::without_repeats(ids.into_iter().map(Into::into).collect()),
+            db,
+        )
+        .await?;
         self.__in_replace(&rows, db).await
     }
 }
@@ -4274,7 +4320,7 @@ where
         db: &E,
     ) -> Result<u64> {
         report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
-        let rows = rows_for_ids::<R::Target, E>(ids, db).await?;
+        let rows = rows_for_ids::<R::Target, E>(crate::model::without_repeats(ids), db).await?;
         self.replace_in(&rows, db).await
     }
 
@@ -4315,7 +4361,7 @@ where
                 .filter(|k| !seen.contains(*k))
                 .cloned()
                 .collect();
-            <R::Target as Keyed>::__in_find_many(keys, db).await
+            rows_for_ids::<R::Target, E>(crate::model::without_repeats(keys), db).await
         }
         /// The wanted targets the existing links do not cover (a target listed twice needs two
         /// links): their key binds, and the targets themselves.
@@ -4401,8 +4447,11 @@ where
         K: Into<<R::Target as Keyed>::Key>,
     {
         report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
-        let rows =
-            rows_for_ids::<R::Target, E>(ids.into_iter().map(Into::into).collect(), db).await?;
+        let rows = rows_for_ids::<R::Target, E>(
+            crate::model::without_repeats(ids.into_iter().map(Into::into).collect()),
+            db,
+        )
+        .await?;
         self.__in_replace(&rows, db).await
     }
 }

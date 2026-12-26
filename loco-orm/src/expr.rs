@@ -1058,7 +1058,7 @@ where
     fn into_orders(self, out: &mut Vec<OrderAst>) {
         let expr = self.into_node();
         // Rails `order_values.compact_blank`: blank order text adds nothing.
-        if matches!(&expr, Node::Fragment { text, .. } if text.trim().is_empty()) {
+        if expr.is_blank() {
             return;
         }
         let bare = matches!(&expr, Node::Fragment { binds, .. } if binds.is_empty());

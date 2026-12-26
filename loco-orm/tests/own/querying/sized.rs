@@ -153,3 +153,32 @@ async fn children_checked_in_the_context_of_a_save() {
         stored.valid_with(held(Context::Create)).unwrap();
     }
 }
+
+/// Rails `collection_singular_ids=`: the message says which of the ids have no row.
+#[tokio::test]
+async fn setting_ids_names_the_ones_that_are_missing() {
+    for db in teams("own_qz_ids").await {
+        let db = &db;
+        let team = Team::find(1).on(db).await.unwrap();
+        let set = async |ids: &[i64]| {
+            let ids: Vec<Id<Player>> = ids.iter().copied().map(Id::new).collect();
+            let refused = team.assoc(Team::players).set_ids(ids).on(db).await;
+            refused.unwrap_err().to_string()
+        };
+        assert_eq!(
+            set(&[1, 90]).await,
+            "Couldn't find all Players with 'id': (1, 90) (found 1 results, but was looking for 2). \
+             Couldn't find Player with id 90."
+        );
+        assert_eq!(
+            set(&[1, 90, 2, 80, 90]).await,
+            "Couldn't find all Players with 'id': (1, 90, 2, 80) (found 2 results, but was looking for 4). \
+             Couldn't find Players with ids 90, 80."
+        );
+        assert_eq!(set(&[90]).await, "Couldn't find Player with 'id'=90");
+        assert_eq!(
+            team.assoc(Team::players).ids().on(db).await.unwrap().len(),
+            2
+        );
+    }
+}

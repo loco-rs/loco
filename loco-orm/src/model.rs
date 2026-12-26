@@ -2174,6 +2174,18 @@ pub(crate) fn values_not_found(
     found: usize,
     conditions: Option<String>,
 ) -> Error {
+    values_missing(model, columns, asked, found, &[], conditions)
+}
+
+/// [`values_not_found`], naming the `missing` ones (Rails' `not_found_ids`).
+pub(crate) fn values_missing(
+    model: &'static str,
+    columns: Vec<&'static str>,
+    asked: &[Bind],
+    found: usize,
+    missing: &[Bind],
+    conditions: Option<String>,
+) -> Error {
     fn inspect(bind: &Bind) -> String {
         match bind {
             Bind::Text(t) => format!("{t:?}"),
@@ -2194,6 +2206,7 @@ pub(crate) fn values_not_found(
             columns,
             ids: asked.iter().map(inspect).collect(),
             found,
+            missing: missing.iter().map(inspect).collect(),
             conditions,
         })),
     }
@@ -2466,7 +2479,7 @@ fn static_find<M: Keyed>(
 }
 
 /// `keys` with each one once, in the order given.
-fn without_repeats<K: Hash + Eq + Clone>(keys: Vec<K>) -> Vec<K> {
+pub(crate) fn without_repeats<K: Hash + Eq + Clone>(keys: Vec<K>) -> Vec<K> {
     let mut seen = std::collections::HashSet::with_capacity(keys.len());
     let first: Vec<&K> = keys.iter().filter(|key| seen.insert(*key)).collect();
     if first.len() < keys.len() {

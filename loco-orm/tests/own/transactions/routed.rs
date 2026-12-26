@@ -490,6 +490,10 @@ async fn a_scope_cannot_name_the_root_among_its_bases() {
             );
         }
     }
+    // Rails `ActiveRecord::Base.prohibit_shard_swapping` holds for every class.
+    let locked = Scope::new().on(&[Base::ROOT]).prohibit_shard_swapping();
+    registry.route(animals, &locked).unwrap();
+    registry.route(animals, &locked.shard(ONE)).err().unwrap();
     // The selector's `class_name: "ActiveRecord::Base"` is Rails' default: every base.
     let selector = ShardSelector::new(|| ShardKey::DEFAULT).on(&[Base::ROOT]);
     assert!(selector.scope().shard_swapping_prohibited(animals));

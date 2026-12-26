@@ -612,7 +612,7 @@ impl Scope {
     }
 
     /// Only `bases` swap (Rails `PrimaryBase.connected_to` and `connected_to_many([..])`).
-    /// [`Base::ROOT`] is not one of them: [`Registry::route`] refuses the scope.
+    /// [`Base::ROOT`] is not one of them: [`Registry::route`] refuses a scope that swaps it.
     #[must_use]
     pub fn on(&self, bases: &[Base]) -> On<'_> {
         On {
@@ -641,11 +641,14 @@ impl On<'_> {
 
     /// From here on a shard swap on these bases is `Error::Configuration` when the scope is
     /// routed (Rails `prohibit_shard_swapping` + `ArgumentError: cannot swap`). The outer scope
-    /// is untouched, so there is nothing to recover.
+    /// is untouched, so there is nothing to recover. On [`Base::ROOT`] it holds for every base.
     #[must_use]
     pub fn prohibit_shard_swapping(&self) -> Scope {
         self.scope.with(Layer {
-            bases: self.bases.clone(),
+            bases: self
+                .bases
+                .clone()
+                .filter(|bases| !bases.contains(&Base::ROOT)),
             role: None,
             shard: None,
             prevent: None,

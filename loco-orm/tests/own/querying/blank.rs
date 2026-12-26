@@ -1,5 +1,6 @@
 //! A blank `annotate` note or optimizer hint writes nothing (Rails `compact_blank!`).
 use loco_orm::prelude::*;
+use loco_orm::Error;
 
 use super::support::{run, statements, targets};
 
@@ -106,5 +107,50 @@ async fn a_blank_note_or_hint_writes_nothing() {
                 .all(|s| s.contains(" /* kept */") && !s.contains("/*  */")),
             "{noted:?}"
         );
+    }
+}
+
+/// Rails `select("")`, `group("")`: `compact_blank` drops the text. Where the caller is promised a value for it, it
+/// is refused, not sent.
+#[tokio::test]
+async fn a_blank_text_selects_and_groups_nothing() {
+    use loco_orm::sql::raw_expr;
+    for options in targets("own_blank_text").await {
+        let db = Db::connect_with(options).await.unwrap();
+        let dialect = db.dialect();
+        let blank = || raw_expr::<String>(" ");
+        let plain = Note::query().to_sql(dialect).unwrap();
+        for query in [
+            Note::query().narrow_select(blank()),
+            Note::query().group_records(blank()),
+        ] {
+            assert_eq!(query.to_sql(dialect).unwrap(), plain);
+        }
+        let narrowed = Note::query().narrow_select((Note::id, blank()));
+        assert_eq!(
+            narrowed.to_sql(dialect).unwrap(),
+            Note::query()
+                .narrow_select(Note::id)
+                .to_sql(dialect)
+                .unwrap()
+        );
+        let sent = statements(&db);
+        let refused = [
+            Note::query().select(blank()).all().on(&db).await.err(),
+            Note::query()
+                .select((Note::body, blank()))
+                .all()
+                .on(&db)
+                .await
+                .err(),
+            Note::query().group(blank()).count().on(&db).await.err(),
+        ];
+        for error in refused {
+            assert!(
+                matches!(&error, Some(Error::Configuration(text)) if text.contains("blank")),
+                "{error:?}"
+            );
+        }
+        assert_eq!(sent.all(), [""; 0]);
     }
 }

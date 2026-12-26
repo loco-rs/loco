@@ -2203,6 +2203,11 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.ast.refined();
         let mut nodes = Vec::new();
         projection.nodes(&mut nodes);
+        // Rails `select_values.compact_blank`: a blank text selects nothing.
+        nodes.retain(|node| !node.is_blank());
+        if nodes.is_empty() {
+            return self;
+        }
         if !self.ast.narrowed {
             self.ast.columns.clear();
         }
@@ -2316,6 +2321,8 @@ impl<M: Model, S, L> Query<M, S, L> {
         self.ast.refined();
         let mut nodes = Vec::new();
         keys.nodes(&mut nodes);
+        // Rails `group_values.compact_blank`.
+        nodes.retain(|node| !node.is_blank());
         self.ast.group_by.extend(nodes);
         self
     }

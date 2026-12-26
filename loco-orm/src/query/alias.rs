@@ -76,11 +76,12 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// Read the model's table under the alias's name (Rails
     /// `Relation.create(Model, table: Model.arel_table.alias("omg"))`): `FROM "developers" AS
     /// "omg_developers"`, and every column of the statement, whatever the order the calls were
-    /// made in, is read through it. The alias must name this model's own table.
+    /// made in, is read through it. The alias must name this model's own table; one with the table's
+    /// own name is none (Rails `Table.new(:users, as: "users")`).
     #[must_use]
-    pub const fn from_alias<A: TableAlias<Model = M>>(mut self) -> Self {
+    pub fn from_alias<A: TableAlias<Model = M>>(mut self) -> Self {
         self.ast.refined();
-        self.ast.alias = Some(A::NAME);
+        self.ast.alias = Some(A::NAME).filter(|name| *name != M::TABLE);
         self
     }
 
