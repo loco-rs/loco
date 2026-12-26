@@ -501,7 +501,12 @@ async fn dump(db: &Db) -> String {
 /// PostgreSQL rewrites `status IN ('draft', 'published')` of a varchar once more when it reads its
 /// own text back: it casts each value, not the array. The meaning is the same.
 fn casts_each(text: &str) -> String {
+    // The catalog lines have the plain text, the dump the pretty one.
     text.replace(
+        "(ARRAY['draft'::character varying, 'published'::character varying])::text[]",
+        "ARRAY[('draft'::character varying)::text, ('published'::character varying)::text]",
+    )
+    .replace(
         "ARRAY['draft'::character varying, 'published'::character varying]::text[]",
         "ARRAY['draft'::character varying::text, 'published'::character varying::text]",
     )

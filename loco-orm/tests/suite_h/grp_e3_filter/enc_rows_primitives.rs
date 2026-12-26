@@ -608,14 +608,20 @@ fn encryption__message_serializer__test_raises_a_typeerror_when_trying_to_deseri
         r#"{"p":["a"]}"#,
         r#"{"p":"YQ==","h":[1]}"#,
         r#"{"p":"YQ==","h":{"x":[1]}}"#,
-        r#"{"p":"YQ==","h":{"x":1.5}}"#,
-        r#"{"p":"YQ==","h":{"x":null}}"#,
     ] {
         assert_eq!(
             JsonSerializer::load(text).unwrap_err().kind(),
             ErrorKind::Decryption,
             "{text}"
         );
+    }
+    // Rails' `ALLOWED_VALUE_CLASSES` has `Float` and `NilClass`.
+    for (text, header) in [
+        (r#"{"p":"YQ==","h":{"x":1.5}}"#, Header::Float(1.5)),
+        (r#"{"p":"YQ==","h":{"x":null}}"#, Header::Null),
+    ] {
+        let message = JsonSerializer::load(text).unwrap();
+        assert_eq!(message.headers.get("x"), Some(&header), "{text}");
     }
 }
 
