@@ -649,7 +649,7 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
             &ident,
             &names,
             krate,
-            is_string(&field.ty),
+            is_string(&field.ty) || crate::field_info::is_encrypted_text(&field.ty),
             &field.ty,
         )?);
     }

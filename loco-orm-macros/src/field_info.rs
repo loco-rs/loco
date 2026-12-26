@@ -573,6 +573,20 @@ pub fn is_string(ty: &Type) -> bool {
     last_ident(inner).is_some_and(|name| name == "String")
 }
 
+/// The type `#[encrypts]` gives a field written as text: its rules read the clear text.
+pub fn is_encrypted_text(ty: &Type) -> bool {
+    let Type::Path(path) = option_inner(ty).unwrap_or(ty) else {
+        return false;
+    };
+    let last = path.path.segments.last();
+    let Some(syn::PathArguments::AngleBracketed(args)) = last.map(|s| &s.arguments) else {
+        return false;
+    };
+    last.is_some_and(|s| s.ident == "Encrypted")
+        && matches!(args.args.first(), Some(syn::GenericArgument::Type(scheme))
+            if last_ident(scheme).is_some_and(|name| name == "Configured"))
+}
+
 /// `inclusion([..], message = "..")` as `inclusion(list = [..], message = "..")`; `exclusion` too.
 fn list_first(meta: Meta) -> Result<Meta> {
     let Meta::List(mut list) = meta else {
@@ -860,6 +874,7 @@ pub fn parse_validate(
                 let raw = ident.unraw().to_string();
                 let other = Ident::new(&format!("{raw}_confirmation"), ident.span());
                 let other_col = quote!(Self::#other);
+                let clear = is_encrypted_text(ty).then(|| quote!(.map(|__x| &__x.0)));
                 let other_key = quote!(#p::error::ErrorKey::error_key(#other_col));
                 let add = add_with(
                     &other_key,
@@ -869,7 +884,7 @@ pub fn parse_validate(
                 also = Some(other);
                 quote! {
                     let __given = __d.get(#other_col);
-                    let __r = #p::validate::confirmation(#raw, __d.__core.current::<#inner>(#column).as_ref(), __given.as_ref(), #sensitive);
+                    let __r = #p::validate::confirmation(#raw, __d.__core.current::<#inner>(#column).as_ref()#clear, __given.as_ref(), #sensitive);
                     #add
                 }
             }

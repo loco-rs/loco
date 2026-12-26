@@ -41,6 +41,7 @@ mod db_error_classes;
 mod default_values;
 mod disabled_joins_order;
 mod drafts_and_attributes;
+mod encrypted_rules;
 mod features_pool_config;
 mod gone_record;
 mod graph_assignment;

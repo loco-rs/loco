@@ -4,6 +4,7 @@
 
 use super::common::{pg, sqlite};
 use loco_orm::prelude::*;
+use loco_orm::query_assertions::capture_queries;
 use loco_orm::{raw, Dialect};
 
 #[model(table_name = "djo_xes")]
@@ -82,6 +83,10 @@ async fn the_order_of_the_query_is_kept_within_an_id() {
             zs().first().on(db).await.unwrap().unwrap().id.into_inner(),
             4
         );
+        // The order is made in memory, so the statement asks for none.
+        let (_, sent) = capture_queries(zs().first()).on(db).await;
+        let last = sent.queries.last().unwrap();
+        assert!(!format!("{last:?}").contains("ORDER BY"), "{last:?}");
         // Where Rails raises: the end of the same rows.
         assert_eq!(
             by_n().last().on(db).await.unwrap().unwrap().id.into_inner(),

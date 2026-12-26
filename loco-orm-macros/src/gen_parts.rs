@@ -5,6 +5,11 @@ use crate::{
     IdentExt, RelationKind, Spanned, Tokens,
 };
 
+/// Rules read an `#[encrypts]` field as the text it was declared as.
+fn clear_text(field: &FieldInfo) -> Option<Tokens> {
+    crate::field_info::is_encrypted_text(&field.ty).then(|| quote!(.map(|__x| &__x.0)))
+}
+
 impl Generator<'_> {
     /// The `#[model(callbacks)]` hooks: the chain the application's `Callbacks` implementation runs on each write.
     pub(crate) fn callback_items(&self) -> Option<Tokens> {
@@ -192,6 +197,7 @@ impl Generator<'_> {
                 .filter(|f| f.rules.iter().any(|r| !r.query))
                 .map(|f| {
                     let (column, ty) = (f.draft_name(), &f.ty);
+                    let clear = clear_text(f);
                     // `confirmation` also runs when the write sets only the confirmation: its block
                     // is entered for either, and each other rule keeps its own gate.
                     let also: Vec<&Ident> =
@@ -207,7 +213,7 @@ impl Generator<'_> {
                     quote! {
                         if __d.__core.applies(#column) #(|| __d.__core.applies(const { #krate::validate::column_name(Self::#also) }))* {
                             let __value = __d.__core.read::<#ty>(#column);
-                            let __v = __value.as_ref();
+                            let __v = __value.as_ref()#clear;
                             let _ = __v;
                             #(#rules)*
                         }
@@ -227,6 +233,7 @@ impl Generator<'_> {
                         return quote!(#morph);
                     }
                     let (column, ty) = (f.draft_name(), &f.ty);
+                    let clear = clear_text(f);
                     let rules = f.rules.iter().map(|r| {
                         let body = r.in_context(p, &ctx_enum);
                         if r.query {
@@ -240,7 +247,7 @@ impl Generator<'_> {
                         #morph
                         {
                             let __value = __d.__core.read::<#ty>(#column);
-                            let __v = __value.as_ref();
+                            let __v = __value.as_ref()#clear;
                             let _ = __v;
                             #(#rules)*
                         }

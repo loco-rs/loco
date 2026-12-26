@@ -1301,7 +1301,14 @@ pub fn unique_value(
     column: &'static str,
 ) -> Option<serde_json::Value> {
     Some(match draft.effective(column)? {
-        Bind::Text(t) | Bind::Numeric(t) | Bind::Enum(_, t) => serde_json::Value::String(t),
+        // The clear text of an encrypted column.
+        Bind::Text(t) => serde_json::Value::String(
+            crate::model::column_info(draft.facts.columns, column)
+                .and_then(|info| info.encryption.as_ref())
+                .and_then(|encryption| (encryption.open)(&t))
+                .unwrap_or(t),
+        ),
+        Bind::Numeric(t) | Bind::Enum(_, t) => serde_json::Value::String(t),
         Bind::I16(n) => n.into(),
         Bind::I32(n) => n.into(),
         Bind::I64(n) => n.into(),

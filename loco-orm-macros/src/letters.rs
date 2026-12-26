@@ -8,6 +8,22 @@ use std::collections::HashSet;
 
 use proc_macro2::{Group, Ident, Span, TokenStream, TokenTree};
 
+/// Runs a macro, and keeps the letters of its input apart from those it writes.
+pub fn kept(
+    args: proc_macro::TokenStream,
+    input: proc_macro::TokenStream,
+    expand: impl FnOnce(TokenStream, TokenStream) -> syn::Result<TokenStream>,
+) -> proc_macro::TokenStream {
+    let (args, input) = (args.into(), input.into());
+    let mut taken = HashSet::new();
+    in_use(&args, &mut taken);
+    in_use(&input, &mut taken);
+    match expand(args, input) {
+        Ok(tokens) => apart(tokens, &taken).into(),
+        Err(error) => error.to_compile_error().into(),
+    }
+}
+
 /// Whether `name` could be one of ours: a capital letter, and maybe a digit.
 fn is_letter(name: &str) -> bool {
     let mut chars = name.chars();
@@ -17,7 +33,7 @@ fn is_letter(name: &str) -> bool {
 }
 
 /// Adds the letters the application writes in `tokens` to `taken`.
-pub fn in_use(tokens: &TokenStream, taken: &mut HashSet<String>) {
+fn in_use(tokens: &TokenStream, taken: &mut HashSet<String>) {
     for token in tokens.clone() {
         match token {
             TokenTree::Group(group) => in_use(&group.stream(), taken),
@@ -33,7 +49,7 @@ pub fn in_use(tokens: &TokenStream, taken: &mut HashSet<String>) {
 }
 
 /// `tokens` with each letter in `taken` that the macro wrote, not the application, as `__V`.
-pub fn apart(tokens: TokenStream, taken: &HashSet<String>) -> TokenStream {
+fn apart(tokens: TokenStream, taken: &HashSet<String>) -> TokenStream {
     if taken.is_empty() {
         return tokens;
     }
@@ -42,16 +58,28 @@ pub fn apart(tokens: TokenStream, taken: &HashSet<String>) -> TokenStream {
 }
 
 fn renamed(tokens: TokenStream, taken: &HashSet<String>, ours: &str) -> TokenStream {
+    // After `::` a letter is an item of the path before it, as in `__private::H`.
+    let mut colons = 0;
     tokens
         .into_iter()
-        .map(|token| match token {
+        .map(|token| {
+            let item = colons == 2;
+            colons = match &token {
+                TokenTree::Punct(punct) if punct.as_char() == ':' => (colons % 2) + 1,
+                _ => 0,
+            };
+            (token, item)
+        })
+        .map(|(token, item)| match token {
             TokenTree::Group(group) => {
                 let mut inner = Group::new(group.delimiter(), renamed(group.stream(), taken, ours));
                 inner.set_span(group.span());
                 TokenTree::Group(inner)
             }
             TokenTree::Ident(ident)
-                if taken.contains(&ident.to_string()) && format!("{:?}", ident.span()) == ours =>
+                if !item
+                    && taken.contains(&ident.to_string())
+                    && format!("{:?}", ident.span()) == ours =>
             {
                 TokenTree::Ident(Ident::new(&format!("__{ident}"), ident.span()))
             }

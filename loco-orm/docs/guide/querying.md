@@ -1134,6 +1134,10 @@ the scope. Code in
 another module imports `BookScopes` to chain (`Book::available()` alone needs nothing).
 Apps write `#[scopes(crate = loco_rs::orm)]`, as with `#[model]`.
 
+`Query<Book>` is a query that loads nothing. A model with `default_load`, or one that is
+`strict_loading_by_default`, starts its queries from its own load list, and its scopes take and return
+`Query<Book, Book, <Book as Model>::DefaultLoads>`; a type alias keeps that short.
+
 `default_scope` and `unscoped`: see [associations-loading, section 48](associations-loading.md#48-reading-the-other-side-without-a-query-inverse_of).
 
 ## 16. Dynamic finders

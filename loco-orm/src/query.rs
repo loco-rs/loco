@@ -108,8 +108,6 @@ impl TargetMeta {
     }
 }
 
-/// Order by the primary key when the query has no order of its own, so that
-/// `first`, `last` and `paginate` are deterministic.
 /// Keep the model's implicit order on a query that is about to stop being one: `Select::reverse_order`
 /// reverses it when the select has no order (Rails reverses `implicit_order_column`, then the key).
 fn stash_reverse_fallback(model: &crate::facts::Facts, ast: &mut SelectAst) {
@@ -118,8 +116,11 @@ fn stash_reverse_fallback(model: &crate::facts::Facts, ast: &mut SelectAst) {
     ast.reverse_fallback = Some((model.name, probe.order));
 }
 
+/// Order by the primary key when the query has no order of its own, so that
+/// `first`, `last` and `paginate` are deterministic. The rows of an ordered `disable_joins` link
+/// have one: that of the ids, made in memory.
 pub(crate) fn default_order(model: &crate::facts::Facts, ast: &mut SelectAst) {
-    if ast.order.is_empty() {
+    if ast.order.is_empty() && !ast.disabled.as_ref().is_some_and(|d| d.memory_order) {
         // `implicit_order_column` terms first, then the key's columns not already named.
         for name in model.implicit_order {
             ast.order.push(crate::ast::OrderAst {

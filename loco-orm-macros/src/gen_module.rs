@@ -201,8 +201,8 @@ impl Generator<'_> {
                                 false
                             }
                             #[inline]
-                            fn __inverse_of(&self) -> Option<#p::RelationInfo> {
-                                None
+                            fn __inverse_of(&self) -> ::core::option::Option<#p::RelationInfo> {
+                                ::core::option::Option::None
                             }
                             #[inline]
                             fn __klass(&self) -> #p::Result<&'static str> {
