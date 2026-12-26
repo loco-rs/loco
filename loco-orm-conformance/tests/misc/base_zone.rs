@@ -26,12 +26,6 @@ pub struct ZonedDefault {
     pub fixed_time_with_time_zone: Option<Timestamp>,
 }
 
-/// A new record does not hold the date or time that the table has as default.
-fn no_default_instants() -> bool {
-    known_gap(OracleDialect::Sqlite, "unsaved-instant-default")
-        || known_gap(OracleDialect::Postgres, "unsaved-instant-default")
-}
-
 /// `Default.new.fixed_time`.
 async fn fixed_time(tx: &Transaction<'_>) -> Option<Timestamp> {
     let default = Default::new().unsaved(tx).await.unwrap();
@@ -53,9 +47,6 @@ async fn all_three(tx: &Transaction<'_>, keys: [&str; 3]) {
 
 #[tokio::test]
 async fn base__test_default_in_local_time() {
-    if no_default_instants() {
-        return;
-    }
     let cx = Cx::in_zone(FIXTURES, "America/New_York").await;
     let tx = cx.tx().await;
     all_three(&tx, ["L1128", "L1129", "L1132"]).await;
@@ -63,9 +54,6 @@ async fn base__test_default_in_local_time() {
 
 #[tokio::test]
 async fn base__test_default_in_utc() {
-    if no_default_instants() {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     all_three(&tx, ["L1142", "L1143", "L1146"]).await;
@@ -73,9 +61,6 @@ async fn base__test_default_in_utc() {
 
 #[tokio::test]
 async fn base__test_default_in_utc_with_time_zone() {
-    if no_default_instants() {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let central = TimeZone::named("Central Time (US & Canada)").unwrap();
@@ -87,9 +72,6 @@ async fn base__test_default_in_utc_with_time_zone() {
 
 #[tokio::test]
 async fn base__test_switching_default_time_zone() {
-    if no_default_instants() {
-        return;
-    }
     // `default_timezone` belongs to a pool: the two settings are two pools.
     let cx = Cx::isolated_file(FIXTURES).await;
     let local = cx.local_pool("America/New_York").await;
@@ -101,9 +83,6 @@ async fn base__test_switching_default_time_zone() {
 
 #[tokio::test]
 async fn base__test_mutating_time_objects() {
-    if no_default_instants() {
-        return;
-    }
     let cx = Cx::in_zone(FIXTURES, "America/New_York").await;
     let tx = cx.tx().await;
     check("L1182", &fixed_time(&tx).await);
@@ -116,9 +95,6 @@ async fn base__test_mutating_time_objects() {
 
 #[tokio::test]
 async fn base__test_connection_in_local_time() {
-    if no_default_instants() {
-        return;
-    }
     // Rails runs this test with the process zone at UTC, so the local time of the connection is UTC.
     let cx = Cx::in_zone(FIXTURES, "UTC").await;
     let tx = cx.tx().await;
@@ -127,9 +103,6 @@ async fn base__test_connection_in_local_time() {
 
 #[tokio::test]
 async fn base__test_connection_in_utc_time() {
-    if no_default_instants() {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     all_three(&tx, ["L1218", "L1219", "L1222"]).await;

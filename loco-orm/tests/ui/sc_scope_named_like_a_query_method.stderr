@@ -1,0 +1,23 @@
+error[E0308]: mismatched types
+  --> tests/ui/sc_scope_named_like_a_query_method.rs:18:12
+   |
+ 9 | #[scopes]
+   | --------- expected because of the type of the constant
+...
+18 |     pub fn distinct(q: Query<Post>) -> Query<Post> {
+   |            ^^^^^^^^ expected fn pointer, found fn item
+   |
+   = note: expected fn pointer `fn(loco_orm::Query<Post, query::scoping::Elsewhere<Post>>) -> ScopeNameIsTakenByAMethodOfQuery`
+                 found fn item `fn(loco_orm::Query<Post, query::scoping::Elsewhere<Post>>) -> loco_orm::Query<Post, query::scoping::Elsewhere<Post>> {loco_orm::Query::<Post, query::scoping::Elsewhere<Post>>::distinct}`
+
+error[E0308]: mismatched types
+  --> tests/ui/sc_scope_named_like_a_query_method.rs:24:12
+   |
+ 9 | #[scopes]
+   | --------- expected because of the type of the constant
+...
+24 |     pub fn limit(q: Query<Post>, hidden: bool) -> Query<Post> {
+   |            ^^^^^ incorrect number of function parameters
+   |
+   = note: expected fn pointer `fn(loco_orm::Query<Post, query::scoping::Elsewhere<Post>>) -> ScopeNameIsTakenByAMethodOfQuery`
+                 found fn item `fn(loco_orm::Query<Post, query::scoping::Elsewhere<Post>>, u64) -> loco_orm::Query<Post, query::scoping::Elsewhere<Post>> {loco_orm::Query::<Post, query::scoping::Elsewhere<Post>>::limit}`

@@ -217,12 +217,6 @@ async fn defaults__test_default_texts_containing_single_quotes() {
     check("L137", &new.get(DefaultText::text_col_with_quotes));
 }
 
-/// `.unsaved` leaves a binary column with a default empty.
-fn no_binary_defaults() -> bool {
-    let missing = |dialect| known_gap(dialect, "unsaved-binary-default");
-    missing(Dialect::Sqlite) || missing(Dialect::Postgres)
-}
-
 /// `default_binaries` with a `varbinary_col` and a hex-looking one, as Rails creates it
 /// (`default:` on a binary column is printed in hex by the database).
 async fn binaries() -> Mig {
@@ -247,9 +241,6 @@ async fn binaries() -> Mig {
 
 #[tokio::test]
 async fn defaults__test_default_varbinary_string() {
-    if no_binary_defaults() {
-        return;
-    }
     let m = binaries().await;
     let new = DefaultBinary::new()
         .unsaved(m.db())
@@ -261,9 +252,6 @@ async fn defaults__test_default_varbinary_string() {
 
 #[tokio::test]
 async fn defaults__test_default_varbinary_string_that_looks_like_hex() {
-    if no_binary_defaults() {
-        return;
-    }
     let m = binaries().await;
     let new = DefaultBinary::new()
         .unsaved(m.db())

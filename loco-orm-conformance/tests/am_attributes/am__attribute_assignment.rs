@@ -113,30 +113,8 @@ async fn am__attribute_assignment__test_assign_non_existing_attribute() {
     check("L86", &name);
 }
 
-/// `metadata=` is private in `class Model`.
-mod private_writer {
-    use super::*;
-
-    #[model(primary_key = none)]
-    pub struct Model {
-        pub name: Option<String>,
-        metadata: Option<String>,
-    }
-}
-
-/// `model.assign_attributes(metadata: { a: 1 })`, from outside the class.
-#[tokio::test]
-async fn am__attribute_assignment__test_assign_private_attribute() {
-    use private_writer::Model;
-    if known_gap(Dialect::Sqlite, "private-field-constant")
-        || known_gap(Dialect::Postgres, "private-field-constant")
-    {
-        return;
-    }
-    let _cx = Cx::active_model().await;
-    let model = Model::new().set(Model::metadata, "a");
-    check_err("L104", &Ok(model.attribute(Model::metadata)));
-}
+// `test_assign_private_attribute` is the compile-fail row
+// `tests/ui/am__attribute_assignment__test_assign_private_attribute.rs`.
 
 /// `model.assign_attributes(ProtectedParams.new({}))`: nothing to assign is not an error, whatever
 /// holds the nothing.
