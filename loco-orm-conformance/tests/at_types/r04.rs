@@ -2,7 +2,8 @@
 //! "runtime coercion" (unit XN, D3302): Rails casts the value assigned to an attribute; loco-orm's
 //! setters are typed, so the cast (`loco_orm::types::cast`, Rails' rules for text) comes first and
 //! the typed value is what is assigned, stored and found.
-use loco_orm::types::cast;
+use loco_orm::types::{cast, Attr};
+use loco_orm::zone::{with_zone, TimeZone, ZonedAttr};
 use loco_orm_conformance::models::{Boolean, Task, Topic};
 use loco_orm_conformance::prelude::*;
 
@@ -104,15 +105,14 @@ async fn date__test_date_with_time_value() {
         .on(&tx)
         .await
         .unwrap();
-    check(
-        "L10",
-        &Topic::find_by(Topic::last_read.eq(day))
-            .on(&tx)
-            .await
-            .unwrap()
-            .map(|t| (t.id == topic.id, t))
-            .map(|(_, t)| t),
-    );
+    let found = Topic::find_by(Topic::last_read.eq(day))
+        .on(&tx)
+        .await
+        .unwrap();
+    if found.as_ref().map(|t| t.id) != Some(topic.id) {
+        panic!("another topic was found: {found:?}");
+    }
+    check("L10", &found);
 }
 
 #[tokio::test]
@@ -128,15 +128,14 @@ async fn date__test_date_with_string_value() {
         .on(&tx)
         .await
         .unwrap();
-    check(
-        "L16",
-        &Topic::find_by(Topic::last_read.eq(day))
-            .on(&tx)
-            .await
-            .unwrap()
-            .map(|t| (t.id == topic.id, t))
-            .map(|(_, t)| t),
-    );
+    let found = Topic::find_by(Topic::last_read.eq(day))
+        .on(&tx)
+        .await
+        .unwrap();
+    if found.as_ref().map(|t| t.id) != Some(topic.id) {
+        panic!("another topic was found: {found:?}");
+    }
+    check("L16", &found);
 }
 
 #[tokio::test]
@@ -146,32 +145,53 @@ async fn date_time__test_assign_empty_date_time() {
     let task = Task::new()
         .set(Task::starting, cast::datetime("").map(|t| t.naive_utc()))
         .set(Task::ending, None);
-    let _ = task;
-    check("L51", &cast::datetime("").map(|t| t.naive_utc()));
-    check("L52", &cast::datetime("").map(|t| t.naive_utc()));
+    check("L51", &task.attribute(Task::starting));
+    check("L52", &task.attribute(Task::ending));
+}
+
+/// `tasks` with `starting` time-zone aware (`time_zone_aware_attributes`).
+#[model(table_name = "tasks")]
+pub struct ZonedTask {
+    pub id: Id<ZonedTask>,
+    pub starting: Option<Attr<ZonedAttr>>,
 }
 
 #[tokio::test]
 async fn date_time__test_assign_bad_date_time_with_timezone() {
     let _cx = Cx::new(&[]).await;
-    // `"2014-07-01T24:59:59GMT"`: hour 24 is not a time.
-    check(
-        "L59",
-        &cast::datetime("2014-07-01T24:59:59GMT").map(|t| t.naive_utc()),
-    );
+    let pacific = TimeZone::named("Pacific Time (US & Canada)").unwrap();
+    with_zone(pacific, async {
+        // `"2014-07-01T24:59:59GMT"`: hour 24 is not a time.
+        let task = ZonedTask::new().set(
+            ZonedTask::starting,
+            Attr::cast("2014-07-01T24:59:59GMT").unwrap(),
+        );
+        let starting = task.attribute(ZonedTask::starting);
+        check("L59", &starting.map(|t| t.0.to_rails_string()));
+        // The type's own cast of the same text, for a column that is not zone-aware.
+        if cast::datetime("2014-07-01T24:59:59GMT").is_some() {
+            panic!("hour 24 was cast to a time");
+        }
+        if cast::datetime("2014-07-01T23:59:59GMT").is_none() {
+            panic!("hour 23 was not cast to a time");
+        }
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn date_time__test_assign_empty_date() {
     let _cx = Cx::new(&[]).await;
-    check("L66", &cast::date(""));
+    let topic = Topic::new().set(Topic::last_read, cast::date(""));
+    check("L66", &topic.attribute(Topic::last_read));
 }
 
 #[tokio::test]
 async fn date_time__test_assign_empty_time() {
     let _cx = Cx::new(&[]).await;
     // `topic.bonus_time = ""`: a blank string is nil for a time too.
-    check("L72", &cast::datetime("").map(|t| t.time().to_string()));
+    let topic = Topic::new().set(Topic::bonus_time, cast::time(""));
+    check("L72", &topic.attribute(Topic::bonus_time));
 }
 
 #[tokio::test]
@@ -186,15 +206,14 @@ async fn date_time__test_date_time_with_string_value_with_subsecond_precision() 
         .on(&tx)
         .await
         .unwrap();
-    check(
-        "L86",
-        &Topic::find_by(Topic::written_on.eq(at))
-            .on(&tx)
-            .await
-            .unwrap()
-            .map(|t| (t.id == topic.id, t))
-            .map(|(_, t)| t),
-    );
+    let found = Topic::find_by(Topic::written_on.eq(at))
+        .on(&tx)
+        .await
+        .unwrap();
+    if found.as_ref().map(|t| t.id) != Some(topic.id) {
+        panic!("another topic was found: {found:?}");
+    }
+    check("L86", &found);
 }
 
 #[tokio::test]
@@ -209,15 +228,14 @@ async fn date_time__test_date_time_with_string_value_with_non_iso_format() {
         .on(&tx)
         .await
         .unwrap();
-    check(
-        "L92",
-        &Topic::find_by(Topic::written_on.eq(at))
-            .on(&tx)
-            .await
-            .unwrap()
-            .map(|t| (t.id == topic.id, t))
-            .map(|(_, t)| t),
-    );
+    let found = Topic::find_by(Topic::written_on.eq(at))
+        .on(&tx)
+        .await
+        .unwrap();
+    if found.as_ref().map(|t| t.id) != Some(topic.id) {
+        panic!("another topic was found: {found:?}");
+    }
+    check("L92", &found);
 }
 
 #[tokio::test]
@@ -234,7 +252,7 @@ async fn date__test_assign_valid_dates() {
     };
     for valid in [[2007, 11, 30], [1993, 2, 28], [2008, 2, 29]] {
         let last_read = loco_orm::multiparameter::assign_date("last_read", parts(valid));
-        check("L26", &last_read.ok().flatten());
+        check("L26", &last_read.ok());
     }
     // An impossible day rolls over as Ruby's `Time.local` does (2007-11-31 is 2007-12-01): no
     // error.

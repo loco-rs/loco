@@ -5,7 +5,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::types::DbEnum;
 use loco_orm_conformance::mig::Sym;
-use loco_orm_conformance::oracle::{check_passes, rails_skipped};
+use loco_orm_conformance::oracle::{check_held, check_passes, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
 /// Rails `enum :current_mood, { sad: "sad", okay: "ok", happy: "happy" }` on the type `mood`.
@@ -23,6 +23,13 @@ pub enum Mood {
 pub struct PostgresqlEnum {
     pub id: Id<PostgresqlEnum>,
     pub current_mood: Option<Mood>,
+}
+
+/// `PostgresqlEnum` once `good_mood` is added.
+#[model(table_name = "postgresql_enums")]
+pub struct PostgresqlGoodEnum {
+    pub id: Id<PostgresqlGoodEnum>,
+    pub good_mood: Option<Mood>,
 }
 
 /// `setup`: `create_enum("mood", ..)` and the table.
@@ -54,7 +61,8 @@ async fn adapters__postgresql__enum__test_column() {
     setup(&cx).await;
     let cols = cx.db().schema().columns("postgresql_enums").await.unwrap();
     let c = cols.iter().find(|c| c.name == "current_mood").unwrap();
-    let logical = if c.sql_type == "mood" {
+    let enums = cx.db().schema().enums().await.unwrap();
+    let logical = if enums.iter().any(|e| e.name == c.sql_type) {
         "enum"
     } else {
         "other"
@@ -62,8 +70,16 @@ async fn adapters__postgresql__enum__test_column() {
     check("L41", &Sym::new(logical));
     check("L42", &c.sql_type);
     check("L43", &!c.array);
-    // An enum attribute casts labels, it is not a binary type.
-    check("L46", &Mood::from_db("sad").is_some());
+    check_held(
+        "L46",
+        &["refute_predicate"],
+        <PostgresqlEnum as loco_orm::Model>::COLUMNS
+            .iter()
+            .find(|c| c.name == "current_mood")
+            .unwrap()
+            .logical
+            != loco_orm::types::LogicalType::Bytes,
+    );
 }
 
 #[tokio::test]
@@ -85,8 +101,13 @@ async fn adapters__postgresql__enum__test_enum_defaults() {
         _ => None,
     };
     check("L53", &default);
-    // `PostgresqlEnum.new.good_mood` is the column default too.
-    check("L54", &default);
+    // `PostgresqlEnum.new.good_mood`: what a new row takes.
+    let row = PostgresqlGoodEnum::new()
+        .create()
+        .on(cx.db())
+        .await
+        .unwrap();
+    check("L54", &key(&row.good_mood));
 }
 
 #[tokio::test]
@@ -149,8 +170,9 @@ async fn adapters__postgresql__enum__test_enum_type_cast() {
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
     // Assigning `:happy` reads back the label the type stores.
-    let _draft = PostgresqlEnum::new().set(PostgresqlEnum::current_mood, Some(Mood::Happy));
-    check("L90", &Mood::Happy.as_db().to_owned());
+    let draft = PostgresqlEnum::new().set(PostgresqlEnum::current_mood, Some(Mood::Happy));
+    let read = draft.attribute(PostgresqlEnum::current_mood);
+    check("L90", &read.map(|m| m.as_db().to_owned()));
 }
 
 #[tokio::test]
@@ -161,8 +183,8 @@ async fn adapters__postgresql__enum__test_assigning_enum_to_nil() {
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
     let model = PostgresqlEnum::new().set(PostgresqlEnum::current_mood, None::<Mood>);
+    check("L96", &key(&model.attribute(PostgresqlEnum::current_mood)));
     let saved = model.create().on(cx.db()).await;
-    check("L96", &key(&None));
     check_passes("L97", saved.is_ok());
     let id = saved.unwrap().id;
     let reloaded = PostgresqlEnum::find(id).on(cx.db()).await.unwrap();

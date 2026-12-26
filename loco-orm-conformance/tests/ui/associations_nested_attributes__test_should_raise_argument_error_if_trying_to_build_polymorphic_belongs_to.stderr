@@ -30,7 +30,7 @@ error[E0599]: the method `save` exists for struct `loco_orm_conformance::prelude
    |
  8 | /     Graph::create(Treasure::new().set(Treasure::name, "pearl"))
  9 | |         .nested(Treasure::looter, PirateParams::default())
-10 | |         .save(db)
+10 | |         .save()
    | |         -^^^^ method cannot be called due to unsatisfied trait bounds
    | |_________|
    |

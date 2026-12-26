@@ -1,10 +1,11 @@
 //! `primary_keys_test.rb`, unit PK (D190): key reads, custom and string keys, quoted key
 //! columns, auto-incremented keys, composite-key reads; `Model.primary_key` is `schema().primary_key(table)`.
+use loco_orm::NewRow as _;
 use loco_orm_conformance::ar::pk::{AutoIncrement, PkSubscriber, Widget};
 use loco_orm_conformance::fixtures::{mixed_case_monkeys, subscribers, topics};
 use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::models::{CpkBook, Keyboard, MixedCaseMonkey, Topic};
-use loco_orm_conformance::oracle::Dialect;
+use loco_orm_conformance::oracle::{check_held, Dialect};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :topics, :subscribers, :movies, :mixed_case_monkeys`.
@@ -435,4 +436,40 @@ async fn primary_keys__test_to_key_with_composite_primary_key() {
         .unwrap();
     let stored = book.reload().on(&tx).await.unwrap();
     check("L36", &vec![stored.author_id, stored.id]);
+}
+
+#[tokio::test]
+async fn primary_keys__test_customized_primary_key_can_be_get_before_saving() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `Keyboard.new.id` and `.key_number`: a new record is read through `unsaved`.
+    let keyboard = Keyboard::new().unsaved(&tx).await.unwrap();
+    check_held(
+        "L113",
+        &["assert_nil"],
+        !keyboard.primary_key_values_present(),
+    );
+    check("L114", &keyboard.get(Keyboard::key_number));
+}
+
+#[tokio::test]
+async fn primary_keys__test_reading_composite_primary_key_after_partial_select_returns_nil() {
+    let cx = Cx::new(&["cpk_books"]).await;
+    let tx = cx.tx().await;
+    // `Cpk::Book.select(:title).first`: the key columns the select left out read as nil.
+    let books = CpkBook::query()
+        .select_partial(CpkBook::title)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
+    let book = &books[0];
+    if book.read(CpkBook::title).is_none() {
+        panic!("the selected title is read");
+    }
+    check("L429", &book.read(CpkBook::author_id));
+    check(
+        "L430",
+        &vec![book.read(CpkBook::author_id), book.read(CpkBook::id)],
+    );
 }
