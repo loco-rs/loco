@@ -20,7 +20,7 @@ mod partial;
 pub use partial::{Partial, ReadAs, ReadAsAttribute};
 mod readonly;
 pub(crate) use merge::merge_terms;
-pub use merge::MergedInto;
+pub use merge::{MergedInto, MergedIntoGroup};
 pub use readonly::{LazyReads, Readonly, ReadonlyQuery};
 mod scoping;
 mod values;
@@ -1084,25 +1084,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// The relation's `WHERE` as Rails prints it in a `RecordNotFound` message
     /// (`[WHERE "books"."title" = ?]`), `None` when it has none.
     pub(crate) fn conditions_text<E: Executor>(&self, db: &E) -> Option<String> {
-        let mut ast = self.ast.clone();
-        ast.order.clear();
-        ast.limit = None;
-        ast.offset = None;
-        let statement = crate::render::select(&ast, db.dialect()).ok()?;
-        let sql = statement.sql.as_str();
-        let rest = &sql[sql.find(" WHERE ")? + 1..];
-        let end = [
-            " GROUP BY ",
-            " HAVING ",
-            " ORDER BY ",
-            " LIMIT ",
-            " OFFSET ",
-        ]
-        .iter()
-        .filter_map(|k| rest.find(k))
-        .min()
-        .unwrap_or(rest.len());
-        Some(format!("[{}]", &rest[..end]))
+        conditions_text_of(&self.ast, db)
     }
 
     /// The query without the terms `M`'s `default_scope` adds (the `type IN (..)` of a
@@ -2188,8 +2170,9 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// their counts (Rails `Model.group(:association).count`): one grouped `COUNT(*)`, then
     /// the records the keys name, in the order of the groups. A composite foreign key groups
     /// by each of its columns. The relation's key must be the target's key (a `belongs_to`
-    /// with `primary_key = ..` pointing elsewhere is not supported); a group whose key is
-    /// NULL or names no record is left out.
+    /// with `primary_key = ..` pointing elsewhere is not supported). A group whose key is NULL
+    /// or names no record is under `None`, as Rails answers it under `nil`; keys that name no
+    /// record are a group each, where Rails' hash keeps the count of the last one only.
     #[allow(
         clippy::no_effect_underscore_binding,
         clippy::used_underscore_binding,
@@ -2199,7 +2182,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self,
         _relation: R,
         db: &E,
-    ) -> Result<Vec<(R::Target, i64)>>
+    ) -> Result<Vec<(Option<R::Target>, i64)>>
     where
         R: Relation<Source = M>,
         R::Target: Keyed + Clone,
@@ -2233,7 +2216,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         hop: &crate::load::Hop,
         width: usize,
         db: &E,
-    ) -> Result<Vec<(R::Target, i64)>>
+    ) -> Result<Vec<(Option<R::Target>, i64)>>
     where
         R: Relation<Source = M>,
         R::Target: Keyed + Clone,
@@ -2245,32 +2228,30 @@ impl<M: Model, S, L> Query<M, S, L> {
         let statement =
             crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
         let rows = db.__fetch(statement).await?;
-        let mut groups: Vec<(Bind, i64)> = Vec::new();
+        let mut groups: Vec<(Option<Bind>, i64)> = Vec::new();
         for row in &rows {
-            let Some(key) = hop.key.map(|read| read(row, 0)).transpose()?.flatten() else {
-                continue;
-            };
+            let key = hop.key.map(|read| read(row, 0)).transpose()?.flatten();
             let n = <i64 as SqlType>::decode(row, width)?.unwrap_or(0);
             groups.push((key, n));
         }
-        if groups.is_empty() {
-            return Ok(Vec::new());
-        }
-        let filter = crate::load::in_keys(
-            hop.to_node(<R::Target as Model>::TABLE),
-            groups.iter().map(|(key, _)| key.clone()),
-        );
-        let targets = Query::<R::Target>::new()
-            .filter_node(filter)
-            .__in_all(db)
-            .await?;
-        let mut out = Vec::with_capacity(groups.len());
-        for (key, n) in groups {
-            if let Some(found) = targets.iter().find(|t| t.key().to_bind() == key) {
-                out.push((found.clone(), n));
-            }
-        }
-        Ok(out)
+        let keys: Vec<Bind> = groups.iter().filter_map(|(key, _)| key.clone()).collect();
+        let targets = if keys.is_empty() {
+            Vec::new()
+        } else {
+            let filter =
+                crate::load::in_keys(hop.to_node(<R::Target as Model>::TABLE), keys.into_iter());
+            Query::<R::Target>::new()
+                .filter_node(filter)
+                .__in_all(db)
+                .await?
+        };
+        Ok(groups
+            .into_iter()
+            .map(|(key, n)| {
+                let target = key.and_then(|key| targets.iter().find(|t| t.key().to_bind() == key));
+                (target.cloned(), n)
+            })
+            .collect())
     }
 
     /// Apply a query scope, a function from a query to a query (Rails `relation.scope_name`):
@@ -4033,6 +4014,29 @@ fn decoder<S, I, P: Projection<S, I>>() -> DecodeFn<P::Output> {
 
 fn decode_row<S, I, P: Projection<S, I>>(row: &Row, index: &mut usize) -> Result<P::Output> {
     P::decode(row, index)
+}
+
+/// The `WHERE` of a query, as the text a "not found" error quotes.
+fn conditions_text_of<E: Executor>(ast: &SelectAst, db: &E) -> Option<String> {
+    let mut ast = ast.clone();
+    ast.order.clear();
+    ast.limit = None;
+    ast.offset = None;
+    let statement = crate::render::select(&ast, db.dialect()).ok()?;
+    let sql = statement.sql.as_str();
+    let rest = &sql[sql.find(" WHERE ")? + 1..];
+    let end = [
+        " GROUP BY ",
+        " HAVING ",
+        " ORDER BY ",
+        " LIMIT ",
+        " OFFSET ",
+    ]
+    .iter()
+    .filter_map(|k| rest.find(k))
+    .min()
+    .unwrap_or(rest.len());
+    Some(format!("[{}]", &rest[..end]))
 }
 
 /// A grouped query waiting for its projection.

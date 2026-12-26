@@ -174,7 +174,7 @@ async fn calculations__test_group_by_a_belongs_to_association_with_a_composite_p
         .unwrap();
     let count = books().count().on(&tx).await.unwrap();
     // The recorded hash is keyed by a record with creation timestamps, which the oracle does not compare.
-    check_held("L470", &["assert_equal"], result == [(order, count)]);
+    check_held("L470", &["assert_equal"], result == [(Some(order), count)]);
 }
 
 #[tokio::test]
@@ -200,7 +200,7 @@ async fn calculations__test_should_group_by_association_with_non_numeric_foreign
         .await
         .unwrap();
     let (first_key, count) = c.first().unwrap();
-    check("L573", &class_of(first_key));
+    check("L573", &class_of(first_key.as_ref().unwrap()));
     check("L574", count);
 }
 
@@ -505,12 +505,6 @@ async fn calculations__test_calculation_with_query_cache() {
 #[tokio::test]
 async fn calculations__test_calculation_grouped_by_association_doesnt_error_when_no_records_have_association(
 ) {
-    // `group_by_relation` leaves the group without a record out; Rails answers it under `nil`.
-    if known_gap(OracleDialect::Sqlite, "group-by-relation-nil")
-        || known_gap(OracleDialect::Postgres, "group-by-relation-nil")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let clients = || FirmClient::filter(FirmClient::type_.in_list(CLIENT_TYPES));

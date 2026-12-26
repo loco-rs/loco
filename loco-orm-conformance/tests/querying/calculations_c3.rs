@@ -848,10 +848,10 @@ pub struct AnotherFirmAccount {
 
 /// `c[companies(:label)]` of a count grouped by an association: the count of the group whose key
 /// is that company.
-fn counted_for(counts: &[(Company, i64)], company: &Company) -> Option<i64> {
+fn counted_for(counts: &[(Option<Company>, i64)], company: &Company) -> Option<i64> {
     counts
         .iter()
-        .find(|(key, _)| key == company)
+        .find(|(key, _)| key.as_ref() == Some(company))
         .map(|(_, count)| *count)
 }
 
