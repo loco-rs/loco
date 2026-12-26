@@ -621,6 +621,13 @@ pub enum RecordedOp {
         /// The constraint's name, as given to `validate_constraint`.
         name: String,
     },
+    /// `remove_constraint`: a constraint of any kind by its name; no inverse.
+    RemoveConstraint {
+        /// The table that holds the constraint.
+        table: String,
+        /// The constraint's name.
+        name: String,
+    },
     /// `add_reference`: the reference column (`t.references`) with its index and foreign key options.
     AddReference(ReferenceSpec),
     /// `remove_reference`: the definition of the reference column it drops.
@@ -952,6 +959,7 @@ impl RecordedOp {
             | Self::RemoveForeignKey(_)
             | Self::ValidateForeignKey(_)
             | Self::ValidateConstraint { .. }
+            | Self::RemoveConstraint { .. }
             | Self::AddUniqueConstraint(_)
             | Self::RemoveUniqueConstraint(_)
             | Self::AddExclusionConstraint(_)
@@ -1038,6 +1046,7 @@ impl RecordedOp {
             Self::RemoveForeignKey(_) => "remove_foreign_key",
             Self::ValidateForeignKey(_) => "validate_foreign_key",
             Self::ValidateConstraint { .. } => "validate_constraint",
+            Self::RemoveConstraint { .. } => "remove_constraint",
             Self::AddUniqueConstraint(_) => "add_unique_constraint",
             Self::RemoveUniqueConstraint(_) => "remove_unique_constraint",
             Self::AddExclusionConstraint(_) => "add_exclusion_constraint",

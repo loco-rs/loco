@@ -101,6 +101,7 @@ impl TableNames {
             | DdlOp::RemoveForeignKey(_)
             | DdlOp::ValidateForeignKey(_) => self.step_index(op),
             DdlOp::ValidateConstraint { .. }
+            | DdlOp::RemoveConstraint { .. }
             | DdlOp::AddCheck { .. }
             | DdlOp::RemoveCheck { .. }
             | DdlOp::RenameConstraint { .. }
@@ -246,6 +247,10 @@ impl TableNames {
     fn step_constraint(&self, op: DdlOp) -> DdlOp {
         let t = |name: String| self.table(&name);
         match op {
+            DdlOp::RemoveConstraint { table, name } => DdlOp::RemoveConstraint {
+                table: t(table),
+                name,
+            },
             DdlOp::ValidateConstraint { table, name } => DdlOp::ValidateConstraint {
                 table: t(table),
                 name,

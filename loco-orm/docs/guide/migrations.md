@@ -164,7 +164,7 @@ On an existing table: `s.add_reference(table, name, ref_table)` and
 `s.remove_reference(table, name, ref_table)`; for a polymorphic reference (Rails
 `add_reference .., polymorphic: true`), `s.add_morph(table, name, |m| ..)` and
 `s.remove_morph(..)`, each one operation that inverts to the other. Its builder takes
-`m.null()`, `m.uuid()` or `m.string()` for the key type (default `bigint`, `integer` on SQLite),
+`m.null()`, `m.uuid()`, `m.string()` or `m.key(|c| ..)` for the key type (default `bigint`, `integer` on SQLite),
 `m.type_default(v)` and `m.index(false)`. `s.add_timestamps(table)` and
 `s.remove_timestamps(table)` add or remove `created_at` and `updated_at` as one
 operation; `add_timestamps_with(table, |c| ..)` applies a modifier to both. [section 3.4](#34-creating-a-join-table) has
@@ -326,6 +326,9 @@ tell them apart. `remove_unique_constraint` compares the columns, the name and `
 is found by its name alone, and so is an exclusion constraint that is given one. A table the
 migrations did not make, or that `execute()` changed, is read from the database first.
 
+With a name alone: `s.remove_foreign_key_named(table, name)`, `s.remove_index_named(table, name)` and, for a constraint of
+any kind, `s.remove_constraint(table, name)`. They have no inverse, as in Rails.
+
 ```rust
 # use loco_orm::migrate::prelude::*;
 # fn f(s: &mut Schema) {
@@ -355,7 +358,8 @@ s.change_table("books", |t| {
 `s.change_table("books", |t| …)` gives the same `TableBuilder`, plus `t.remove(name)`,
 `t.rename(from, to)`, `t.remove_index(columns)`, `t.remove_check_constraint(name, sql)`,
 `t.remove_foreign_key(ref_table).column(columns).primary_key(ref_columns)`,
-`t.remove_foreign_key(ref_table)`, `t.remove_morph(name)`, `t.remove_reference(name,
+`t.remove_foreign_key(ref_table)`, `t.remove_foreign_key_named(name)`, `t.remove_index_named(name)`, `t.remove_columns(columns)`,
+`t.remove_columns_with(columns, |c| ..)` (reversible), `t.remove_morph(name)`, `t.remove_reference(name,
 table)` (Rails `t.remove_references` / `t.remove_belongs_to`: foreign key, index, then column),
 `t.remove_timestamps()` (`updated_at`, then `created_at`; give the options they were added
 with so the inverse can put them back) and the three column changes of [section 3.8](#38-changing-columns):
@@ -400,7 +404,7 @@ one definition and is reversible), `s.rename_column`,
 `s.drop_table` and `s.drop_table_with` (which takes the table's definition).
 
 **Asking the live schema.** `t.column_exists("c")`, `t.index_exists(["a", "b"])`,
-`t.foreign_key_exists("owners")` / `t.foreign_key_exists_on("owner_id")` and
+`t.foreign_key_exists("owners")` / `t.foreign_key_name_exists("by_owner")` / `t.foreign_key_exists_on("owner_id")` and
 `t.check_constraint_exists("price_ok")` (and
 `s.column_exists(table, c)` / `s.index_exists(table, cols)` outside a block) answer from the
 database being migrated, so a migration can be re-run safely. Inside a block they also

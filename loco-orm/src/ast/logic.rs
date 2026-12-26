@@ -13,7 +13,7 @@ use loco_orm_macros::SharedClone;
 use super::{BinOp, Node};
 
 /// The terms from which a chain is kept as a list. A shorter one is a tree of [`Node::Binary`].
-const LONG: usize = 32;
+const LONG: usize = 8;
 
 /// The levels a right operand may have and stay as it was given, in parentheses of its own.
 const NESTED: usize = 16;
@@ -32,23 +32,34 @@ pub struct Logic {
 }
 
 /// How many levels of logic `node` has. It counts `budget` down by the nodes it visits, and a
-/// budget it used up says the answer is not the whole one.
-fn depth(node: &Node, budget: &mut usize) -> usize {
-    let children = match node {
-        Node::Logic(long) => return long.depth,
-        Node::Binary(a, BinOp::And | BinOp::Or, b) => [Some(a), Some(b)],
-        Node::Not(a) | Node::Flat(a) => [Some(a), None],
-        _ => return 0,
-    };
-    if *budget == 0 {
-        return 0;
+/// budget it used up says the answer is not the whole one. It follows the left operands, where a
+/// chain is long, and calls itself for a right one only when that is logic too.
+fn depth(mut node: &Node, budget: &mut usize) -> usize {
+    let (mut levels, mut deepest) = (0, 0);
+    loop {
+        let left = match node {
+            Node::Logic(long) => {
+                levels += long.depth;
+                break;
+            }
+            Node::Binary(a, BinOp::And | BinOp::Or, b) => {
+                if *budget > 0 && b.nests() {
+                    *budget -= 1;
+                    deepest = deepest.max(levels + 1 + depth(b, budget));
+                }
+                a
+            }
+            Node::Not(a) | Node::Flat(a) => a,
+            _ => break,
+        };
+        if *budget == 0 {
+            break;
+        }
+        *budget -= 1;
+        levels += 1;
+        node = left;
     }
-    *budget -= 1;
-    let mut deepest = 0;
-    for child in children.into_iter().flatten() {
-        deepest = deepest.max(depth(child, budget));
-    }
-    deepest + 1
+    deepest.max(levels)
 }
 
 /// The levels of a node that is no longer than [`Node::joined`] and [`Node::negate`] leave one.
@@ -133,12 +144,28 @@ impl Logic {
 
 impl Node {
     /// `a AND b` or `a OR b`.
+    #[inline]
     pub(crate) fn joined(self, op: BinOp, other: Self) -> Self {
         if matches!(self, Self::TooDeep) || matches!(other, Self::TooDeep) {
             return Self::TooDeep;
         }
+        if !self.nests() && !other.nests() {
+            return Self::Binary(Box::new(self), op, Box::new(other));
+        }
+        if let Self::Logic(mut long) = self {
+            if long.op == op {
+                long.push_right(other);
+                return Self::long(long);
+            }
+            return Self::Logic(long).joined_new(op, other);
+        }
+        self.joined_new(op, other)
+    }
+
+    /// [`Self::joined`] where this is not a long chain of `op`.
+    fn joined_new(self, op: BinOp, other: Self) -> Self {
         let same = |node: &Self| matches!(node, Self::Logic(long) if long.op == op);
-        if !same(&self) && !same(&other) {
+        if !same(&other) {
             let mut budget = LONG;
             let deepest = depth(&self, &mut budget).max(depth(&other, &mut budget));
             if budget > 0 {
@@ -152,7 +179,7 @@ impl Node {
         let mut long = Logic::new(op);
         long.push_left(self);
         long.push_right(other);
-        Self::long(long)
+        Self::long(Box::new(long))
     }
 
     /// `NOT a` as a node.
@@ -171,15 +198,26 @@ impl Node {
         }
         let mut long = Logic::new(BinOp::And);
         long.push(Self::Not(Box::new(self)));
-        Self::long(long)
+        Self::long(Box::new(long))
     }
 
-    fn long(long: Logic) -> Self {
+    fn long(long: Box<Logic>) -> Self {
         if long.depth > DEEPEST {
             Self::TooDeep
         } else {
-            Self::Logic(Box::new(long))
+            Self::Logic(long)
         }
+    }
+
+    /// Whether the node is `AND`, `OR` or `NOT`, or holds one without parentheses of its own.
+    pub(crate) const fn nests(&self) -> bool {
+        matches!(
+            self,
+            Self::Binary(_, BinOp::And | BinOp::Or, _)
+                | Self::Logic(_)
+                | Self::Not(_)
+                | Self::Flat(_)
+        )
     }
 
     /// The levels of `AND`, `OR` and `NOT` in a condition.

@@ -469,6 +469,11 @@ pub enum DdlOp {
         table: String,
         name: String,
     },
+    /// A constraint of any kind by its name; resolved to the removal of the one the table has.
+    RemoveConstraint {
+        table: String,
+        name: String,
+    },
     /// PostgreSQL only; SQLite rebuilds.
     AddForeignKey(ForeignKeyDef),
     /// PostgreSQL only; SQLite rebuilds.

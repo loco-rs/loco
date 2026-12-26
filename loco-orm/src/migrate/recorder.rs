@@ -211,26 +211,19 @@ impl<'s, C: Fn(&mut ColumnBuilder)> JoinTable<'s, C> {
 /// `null()`, a default for the `_type` column, and `index(false)`.
 #[derive(Clone, Debug)]
 pub struct MorphBuilder {
-    key: Key,
+    /// The `_id` column, its name aside.
+    id: ColumnBuilder,
     null: bool,
     index: bool,
     type_default: DefaultValue,
     if_exists: bool,
 }
 
-#[derive(Clone, Copy, Debug)]
-enum Key {
-    /// What a reference is: `bigint`, SQLite's `integer`.
-    Reference,
-    Uuid,
-    String,
-}
-
 impl MorphBuilder {
     fn new(compat: Compat) -> Self {
-        let (_, index, _) = morph_defaults(compat);
+        let (key, index, _) = morph_defaults(compat);
         Self {
-            key: Key::Reference,
+            id: ColumnBuilder::new("", key),
             null: false,
             index,
             type_default: DefaultValue::none(),
@@ -239,14 +232,21 @@ impl MorphBuilder {
     }
 
     /// A `uuid` key, for tables keyed by `uuid_id()`.
-    pub const fn uuid(&mut self) -> &mut Self {
-        self.key = Key::Uuid;
+    pub fn uuid(&mut self) -> &mut Self {
+        self.id.uuid();
         self
     }
 
     /// A `varchar` key.
-    pub const fn string(&mut self) -> &mut Self {
-        self.key = Key::String;
+    pub fn string(&mut self) -> &mut Self {
+        self.id.string();
+        self
+    }
+
+    /// The type and options of `<name>_id` (Rails `type:`, `limit:`):
+    /// `s.add_morph("posts", "owner", |m| { m.key(|c| { c.integer(); }); })`.
+    pub fn key(&mut self, f: impl FnOnce(&mut ColumnBuilder)) -> &mut Self {
+        f(&mut self.id);
         self
     }
 
@@ -285,7 +285,7 @@ impl MorphBuilder {
     fn op(&self, table: &str, name: &str, schema: &mut Schema) -> Op {
         let kind = format!("{name}_type");
         let id = format!("{name}_id");
-        let (key, _, legacy_name) = morph_defaults(schema.compat);
+        let (_, _, legacy_name) = morph_defaults(schema.compat);
         let mut inner = Schema::new();
         let kind_column = |c: &mut ColumnBuilder| {
             c.string().default(self.type_default.clone());
@@ -294,11 +294,7 @@ impl MorphBuilder {
             }
         };
         let id_column = |c: &mut ColumnBuilder| {
-            match self.key {
-                Key::Reference => c.reference(key.clone()),
-                Key::Uuid => c.uuid(),
-                Key::String => c.string(),
-            };
+            *c = self.id.named(&id);
             if self.null {
                 c.null();
             }

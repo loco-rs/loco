@@ -1534,6 +1534,10 @@ pub fn render(op: &DdlOp, dialect: Dialect) -> Result<Vec<String>> {
         }
         DdlOp::ValidateForeignKey(fk) => validate_constraint(&fk.table, &fk.name, dialect),
         DdlOp::ValidateConstraint { table, name } => validate_constraint(table, name, dialect),
+        DdlOp::RemoveConstraint { table, name } => {
+            pg_only("remove_constraint without a rebuild", dialect)?;
+            vec![drop_constraint(table, name)]
+        }
         DdlOp::RenameConstraint { table, from, to } if pg => vec![format!(
             "ALTER TABLE {} RENAME CONSTRAINT {} TO {}",
             quote_table(table),

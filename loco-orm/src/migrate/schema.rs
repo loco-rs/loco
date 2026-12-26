@@ -397,7 +397,7 @@ column_types! {
 }
 
 impl ColumnBuilder {
-    fn new(name: &str, ty: ColType) -> Self {
+    pub(super) fn new(name: &str, ty: ColType) -> Self {
         Self {
             def: ColumnDef::new(name, ty),
             index: false,
@@ -407,6 +407,13 @@ impl ColumnBuilder {
             datetime_alias: false,
             errors: Vec::new(),
         }
+    }
+
+    /// The same definition for a column called `name`.
+    pub(super) fn named(&self, name: &str) -> Self {
+        let mut column = self.clone();
+        name.clone_into(&mut column.def.name);
+        column
     }
 
     fn untyped(name: &str) -> Self {
@@ -555,13 +562,6 @@ impl ColumnBuilder {
     /// `PRIMARY KEY`.
     pub const fn primary_key(&mut self) -> &mut Self {
         self.def.primary_key = true;
-        self
-    }
-
-    /// The type a reference column has unless one is given.
-    pub(super) fn reference(&mut self, ty: ColType) -> &mut Self {
-        self.typed = true;
-        self.def.ty = ty;
         self
     }
 
@@ -872,6 +872,13 @@ impl ForeignKeyBuilder {
     fn inferred(table: &str, ref_table: &str) -> Self {
         let mut fk = Self::new(table, Vec::new(), ref_table, vec!["id".to_owned()]);
         fk.inferred = true;
+        fk
+    }
+
+    /// The key of this name, whatever its columns and table.
+    fn by_name(table: &str, name: &str) -> Self {
+        let mut fk = Self::new(table, Vec::new(), "", Vec::new());
+        fk.name(name);
         fk
     }
 
@@ -1565,6 +1572,8 @@ enum TableItem {
     RemoveReference(usize),
     RemoveTimestamps(usize),
     Remove(String),
+    /// `t.remove :a, :b, ..`: an index in `removed`.
+    RemoveColumns(usize),
     Rename(String, String),
     RenameIndex(String, String),
     Change(usize),
@@ -1705,6 +1714,8 @@ pub struct TableBuilder {
     nulls: Vec<ChangeNullBuilder>,
     timestamps: Vec<TimestampsBuilder>,
     morphs: Vec<MorphBuilder>,
+    /// The columns of each `remove_columns`, and its operation.
+    removed: Vec<(Vec<String>, std::result::Result<Op, String>)>,
     primary_key: Vec<String>,
     comment: Option<String>,
     temporary: bool,
@@ -1762,6 +1773,7 @@ impl TableBuilder {
                 TableItem::Remove(name) => {
                     set.remove(name);
                 }
+                TableItem::RemoveColumns(i) => set.retain(|c| !self.removed[*i].0.contains(c)),
                 TableItem::Rename(from, to) if set.remove(from) => {
                     set.insert(to.clone());
                 }
@@ -1819,6 +1831,12 @@ impl TableBuilder {
         self.foreign_keys_now()
             .iter()
             .any(|k| k.columns.len() == 1 && k.columns[0] == column)
+    }
+
+    /// `change_table` only: Rails `t.foreign_key_exists?(name: ..)`.
+    #[must_use]
+    pub fn foreign_key_name_exists(&self, name: &str) -> bool {
+        self.foreign_keys_now().iter().any(|k| k.name == name)
     }
 
     /// `change_table` only: Rails `t.check_constraint_exists?(name: ..)`; `name` is the
@@ -1918,6 +1936,7 @@ impl TableBuilder {
             nulls: Vec::new(),
             timestamps: Vec::new(),
             morphs: Vec::new(),
+            removed: Vec::new(),
             primary_key: Vec::new(),
             comment: None,
             temporary: false,
@@ -2189,6 +2208,12 @@ impl TableBuilder {
         self.push_foreign_key(fk, true)
     }
 
+    /// `change_table` only: remove the foreign key of this name (Rails `t.remove_foreign_key name:
+    /// ".."`), as `Schema::remove_foreign_key_named`; no inverse.
+    pub fn remove_foreign_key_named(&mut self, name: &str) -> &mut ForeignKeyBuilder {
+        self.push_foreign_key(ForeignKeyBuilder::by_name(&self.name, name), true)
+    }
+
     fn push_foreign_key(&mut self, fk: ForeignKeyBuilder, remove: bool) -> &mut ForeignKeyBuilder {
         let at = self.foreign_keys.len();
         self.foreign_keys.push(fk);
@@ -2294,6 +2319,43 @@ impl TableBuilder {
         self.items.push(TableItem::Remove(name.to_owned()));
     }
 
+    /// `change_table` only: remove several columns in one `ALTER TABLE` (Rails `t.remove :a, :b`), as
+    /// `Schema::remove_columns`; irreversible.
+    pub fn remove_columns(&mut self, columns: impl Columns) {
+        let names = columns.__columns();
+        let ops = names
+            .iter()
+            .map(|name| remove_column_op(&self.name, name, false))
+            .collect();
+        self.push_remove_columns(names, None, ops);
+    }
+
+    /// `change_table` only: remove several columns of one definition (Rails `t.remove :a, :b,
+    /// type: :string, null: false`), as `Schema::remove_columns_with`; the inverse adds them back.
+    pub fn remove_columns_with(&mut self, columns: impl Columns, f: impl Fn(&mut ColumnBuilder)) {
+        let names = columns.__columns();
+        let (specs, ops) = removed_columns(
+            &self.name,
+            &names,
+            (self.compat, self.datetime_type),
+            f,
+            &mut self.errors,
+        );
+        self.push_remove_columns(names, Some(specs), ops);
+    }
+
+    fn push_remove_columns(
+        &mut self,
+        names: Vec<String>,
+        columns: Option<Vec<ColumnSpec>>,
+        ops: Vec<Op>,
+    ) {
+        let op = remove_columns_op(&self.name, names.clone(), columns, ops);
+        self.items
+            .push(TableItem::RemoveColumns(self.removed.len()));
+        self.removed.push((names, op));
+    }
+
     /// `change_table` only: rename a column.
     pub fn rename(&mut self, from: &str, to: &str) {
         self.items
@@ -2303,6 +2365,12 @@ impl TableBuilder {
     /// `change_table` only: remove an index (give the same definition).
     pub fn remove_index(&mut self, columns: impl Columns) -> &mut IndexBuilder {
         self.push_index(columns.__columns(), true)
+    }
+
+    /// `change_table` only: remove the index of this name (Rails `t.remove_index name: ".."`), as
+    /// `Schema::remove_index_named`; no inverse.
+    pub fn remove_index_named(&mut self, name: &str) -> &mut IndexBuilder {
+        self.push_index(Vec::new(), true).name(name)
     }
 
     /// `change_table` only: rename an index (Rails `t.rename_index`), as `Schema::rename_index`.
@@ -2420,6 +2488,7 @@ impl TableBuilder {
                 | TableItem::RemoveReference(_)
                 | TableItem::RemoveTimestamps(_)
                 | TableItem::Remove(..)
+                | TableItem::RemoveColumns(_)
                 | TableItem::Rename(..)
                 | TableItem::RenameIndex(..)
                 | TableItem::Change(_)
@@ -2617,6 +2686,16 @@ impl TableBuilder {
                 )
             }
             TableItem::Remove(name) => remove_column_op(table, name, false),
+            TableItem::RemoveColumns(i) => {
+                let (names, op) = &self.removed[*i];
+                match op {
+                    Ok(op) => op.clone(),
+                    Err(message) => {
+                        errors.push(message.clone());
+                        remove_column_op(table, &names.join(", "), false)
+                    }
+                }
+            }
             TableItem::Rename(from, to) => rename_column_op(table, from, to),
             TableItem::RenameIndex(from, to) => rename_index_op(table, from, to),
             TableItem::Change(i) => self.changes[*i].op(errors),
@@ -2679,6 +2758,71 @@ fn add_column_op(table: &str, column: ColumnDef, index: Option<IndexDef>, skip: 
             inverse,
         )),
     )
+}
+
+/// `f`'s definition of each named column, and the operations that remove them.
+fn removed_columns(
+    table: &str,
+    names: &[String],
+    (compat, datetime): (Compat, Option<DatetimeType>),
+    f: impl Fn(&mut ColumnBuilder),
+    errors: &mut Vec<String>,
+) -> (Vec<ColumnSpec>, Vec<Op>) {
+    names
+        .iter()
+        .map(|name| {
+            let mut c = ColumnBuilder::untyped(name);
+            f(&mut c);
+            c.legacy_precision(compat, datetime);
+            let (column, index) = c.finish(table, errors);
+            let spec = ColumnSpec::of(&column);
+            (spec, add_column_op(table, column, index, false).invert())
+        })
+        .unzip()
+}
+
+/// The removal of several columns as one operation; no name is an error.
+fn remove_columns_op(
+    table: &str,
+    names: Vec<String>,
+    columns: Option<Vec<ColumnSpec>>,
+    ops: Vec<Op>,
+) -> std::result::Result<Op, String> {
+    if names.is_empty() {
+        return Err(format!(
+            "remove_columns {table}: you must specify at least one column name"
+        ));
+    }
+    let bulk = |ops: Vec<DdlOp>| {
+        vec![DdlOp::Bulk {
+            table: table.to_owned(),
+            ops,
+        }]
+    };
+    let target = format!("{table}.{}", names.join(", "));
+    let undone: Option<Vec<Vec<DdlOp>>> = ops
+        .iter()
+        .map(|op| op.inverse.as_ref().map(|(_, steps)| steps.clone()))
+        .collect();
+    let inverse = columns.clone().zip(undone).map(|(columns, steps)| {
+        (
+            RecordedOp::AddColumns {
+                table: table.to_owned(),
+                columns,
+            },
+            bulk(steps.concat()),
+        )
+    });
+    Ok(Op::new(
+        RecordedOp::RemoveColumns {
+            table: table.to_owned(),
+            names,
+            columns,
+        },
+        target,
+        bulk(ops.into_iter().flat_map(|op| op.steps).collect()),
+        inverse,
+    ))
 }
 
 fn remove_column_op(table: &str, name: &str, skip: bool) -> Op {
@@ -2806,6 +2950,7 @@ fn reference_op(
 
 fn index_op(def: IndexDef, add: bool) -> Op {
     let target = format!("{}.{}", def.table, def.name);
+    let removed_by_name = !add && def.columns.is_empty() && def.expression.is_none();
     let spec = IndexSpec::of(&def);
     // The inverse of a conditional operation undoes only what it did (`undo`).
     let undone = IndexDef {
@@ -2822,7 +2967,11 @@ fn index_op(def: IndexDef, add: bool) -> Op {
         RecordedOp::RemoveIndex(spec),
         vec![DdlOp::RemoveIndex(to_remove)],
     );
-    toggled(target, add, added, removed)
+    let mut op = toggled(target, add, added, removed);
+    if removed_by_name {
+        op.inverse = None;
+    }
+    op
 }
 
 /// The key an `add_foreign_key` made, to remove: on its own columns, and validated since or not
@@ -2836,6 +2985,7 @@ fn added_key(def: &ForeignKeyDef) -> ForeignKeyDef {
 
 fn fk_op(def: ForeignKeyDef, add: bool) -> Op {
     let target = format!("{}.{}", def.table, def.name);
+    let removed_by_name = !add && def.ref_table.is_empty();
     let spec = ForeignKeySpec::of(&def);
     let undone = ForeignKeyDef {
         undo: def.if_exists,
@@ -2850,7 +3000,11 @@ fn fk_op(def: ForeignKeyDef, add: bool) -> Op {
         RecordedOp::RemoveForeignKey(spec),
         vec![DdlOp::RemoveForeignKey(to_remove)],
     );
-    toggled(target, add, added, removed)
+    let mut op = toggled(target, add, added, removed);
+    if removed_by_name {
+        op.inverse = None;
+    }
+    op
 }
 
 fn check_op(table: &str, name: &str, sql: &str, add: bool, if_exists: bool, validate: bool) -> Op {
@@ -4074,7 +4228,7 @@ impl Schema {
             .iter()
             .map(|name| remove_column_op(table, name, false))
             .collect();
-        self.remove_columns_op(table, names, None, ops);
+        self.push_remove_columns(table, names, None, ops);
     }
 
     /// `remove_columns(table, a, b, type: ..)`: the definition, the same for every column,
@@ -4092,62 +4246,27 @@ impl Schema {
         f: impl Fn(&mut ColumnBuilder),
     ) {
         let names = columns.__columns();
-        let mut specs = Vec::with_capacity(names.len());
-        let mut ops = Vec::with_capacity(names.len());
-        for name in &names {
-            let mut c = ColumnBuilder::untyped(name);
-            f(&mut c);
-            c.legacy_precision(self.compat, self.datetime_type);
-            let (column, index) = c.finish(table, &mut self.errors);
-            specs.push(ColumnSpec::of(&column));
-            ops.push(add_column_op(table, column, index, false).invert());
-        }
-        self.remove_columns_op(table, names, Some(specs), ops);
+        let (specs, ops) = removed_columns(
+            table,
+            &names,
+            (self.compat, self.datetime_type),
+            f,
+            &mut self.errors,
+        );
+        self.push_remove_columns(table, names, Some(specs), ops);
     }
 
-    fn remove_columns_op(
+    fn push_remove_columns(
         &mut self,
         table: &str,
         names: Vec<String>,
         columns: Option<Vec<ColumnSpec>>,
         ops: Vec<Op>,
     ) {
-        if names.is_empty() {
-            self.error(format!(
-                "remove_columns {table}: you must specify at least one column name"
-            ));
-            return;
+        match remove_columns_op(table, names, columns, ops) {
+            Ok(op) => self.push(op),
+            Err(message) => self.error(message),
         }
-        let bulk = |ops: Vec<DdlOp>| {
-            vec![DdlOp::Bulk {
-                table: table.to_owned(),
-                ops,
-            }]
-        };
-        let target = format!("{table}.{}", names.join(", "));
-        let undone: Option<Vec<Vec<DdlOp>>> = ops
-            .iter()
-            .map(|op| op.inverse.as_ref().map(|(_, steps)| steps.clone()))
-            .collect();
-        let inverse = columns.clone().zip(undone).map(|(columns, steps)| {
-            (
-                RecordedOp::AddColumns {
-                    table: table.to_owned(),
-                    columns,
-                },
-                bulk(steps.concat()),
-            )
-        });
-        self.push(Op::new(
-            RecordedOp::RemoveColumns {
-                table: table.to_owned(),
-                names,
-                columns,
-            },
-            target,
-            bulk(ops.into_iter().flat_map(|op| op.steps).collect()),
-            inverse,
-        ));
     }
 
     /// Rename a column; inverse swapped.
@@ -4227,6 +4346,13 @@ impl Schema {
         self.index_item(table, columns, false)
     }
 
+    /// Remove the index of this name (Rails `remove_index table, name: ".."`): no columns, so no
+    /// inverse.
+    pub fn remove_index_named(&mut self, table: &str, name: &str) -> &mut IndexBuilder {
+        self.index_item(table, Vec::<String>::new(), false)
+            .name(name)
+    }
+
     fn index_item(&mut self, table: &str, columns: impl Columns, add: bool) -> &mut IndexBuilder {
         let at = self.indexes.len();
         let mut index = IndexBuilder::new(table, columns.__columns());
@@ -4256,6 +4382,29 @@ impl Schema {
         let mut fk = ForeignKeyBuilder::inferred(table, ref_table);
         fk.legacy_deferrable = self.compat <= Compat::V7_0;
         self.push_foreign_key(fk, false)
+    }
+
+    /// Remove the foreign key of this name, whatever it points at (Rails `remove_foreign_key
+    /// table, name: ".."`): no referenced table, so no inverse.
+    pub fn remove_foreign_key_named(&mut self, table: &str, name: &str) -> &mut ForeignKeyBuilder {
+        self.push_foreign_key(ForeignKeyBuilder::by_name(table, name), false)
+    }
+
+    /// Remove a constraint of any kind by its name (Rails `remove_constraint table, name`); no
+    /// inverse.
+    pub fn remove_constraint(&mut self, table: &str, name: &str) {
+        self.push(Op::new(
+            RecordedOp::RemoveConstraint {
+                table: table.to_owned(),
+                name: name.to_owned(),
+            },
+            format!("{table}.{name}"),
+            vec![DdlOp::RemoveConstraint {
+                table: table.to_owned(),
+                name: name.to_owned(),
+            }],
+            None,
+        ));
     }
 
     fn push_foreign_key(&mut self, fk: ForeignKeyBuilder, add: bool) -> &mut ForeignKeyBuilder {
@@ -4333,9 +4482,8 @@ impl Schema {
     /// `validate_foreign_key table, name: ".."`: the key of that name.
     pub fn validate_foreign_key_named(&mut self, table: &str, name: &str) {
         let at = self.foreign_keys.len();
-        let mut fk = ForeignKeyBuilder::new(table, Vec::new(), "", Vec::new());
+        let mut fk = ForeignKeyBuilder::by_name(table, name);
         fk.legacy_deferrable = self.compat <= Compat::V7_0;
-        fk.name(name);
         self.foreign_keys.push(fk);
         self.items.push(Item::ValidateForeignKey(at));
     }
@@ -5465,7 +5613,8 @@ fn validate_column_step(
         DdlOp::AddIndex(index) | DdlOp::RemoveIndex(index) => {
             check_ident(&index.name, errors);
             check_ident(&index.table, errors);
-            if index.columns.is_empty() && index.expression.is_none() {
+            let by_name = matches!(step, DdlOp::RemoveIndex(_)) && index.named;
+            if index.columns.is_empty() && index.expression.is_none() && !by_name {
                 errors.push(format!("index {}: no columns", index.name));
             }
         }
@@ -5481,13 +5630,18 @@ fn validate_constraint_step(step: &DdlOp, limit: usize, errors: &mut Vec<String>
         DdlOp::AddForeignKey(fk) | DdlOp::RemoveForeignKey(fk) => {
             check_ident(&fk.name, errors);
             check_ident(&fk.table, errors);
-            check_ident(&fk.ref_table, errors);
+            // A key removed by its name says no table.
+            if !matches!(step, DdlOp::RemoveForeignKey(_)) || !fk.ref_table.is_empty() {
+                check_ident(&fk.ref_table, errors);
+            }
         }
         DdlOp::AddCheck { table, check } | DdlOp::RemoveCheck { table, check } => {
             check_ident(table, errors);
             check_ident(&check.name, errors);
         }
-        DdlOp::ValidateCheck { table, name } | DdlOp::ValidateConstraint { table, name } => {
+        DdlOp::ValidateCheck { table, name }
+        | DdlOp::ValidateConstraint { table, name }
+        | DdlOp::RemoveConstraint { table, name } => {
             check_ident(table, errors);
             check_ident(name, errors);
         }

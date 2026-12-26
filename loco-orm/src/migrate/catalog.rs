@@ -264,7 +264,7 @@ pub(super) fn no_foreign_key(wanted: &ForeignKeyDef) -> String {
         &wanted.ref_table
     });
     let mut given = Vec::new();
-    if !wanted.columns.is_empty() {
+    if !wanted.columns.is_empty() && !wanted.any_column {
         given.push(wanted.columns.join(", "));
     }
     if wanted.given.name && !wanted.ref_table.is_empty() {
@@ -312,7 +312,9 @@ pub(super) fn find_index(
         (!by_name || i.name == wanted.name || i.name == name)
             && (wanted.columns.is_empty()
                 || wanted.expression.is_some()
-                || (i.columns == wanted.columns && i.expression.is_none()))
+                // Rails compares the names the columns give, so `"a_and_b"` is `["a", "b"]`.
+                || (i.columns.join("_and_") == wanted.columns.join("_and_")
+                    && i.expression.is_none()))
             && (!wanted.unique || i.unique)
             && (!wanted.nulls_not_distinct || i.nulls_not_distinct)
             && (wanted.include.is_empty() || i.include == wanted.include)
@@ -398,6 +400,9 @@ fn read_table(op: &DdlOp, dialect: Dialect) -> Option<(&String, bool)> {
     }
     let table = match op {
         DdlOp::RemoveIndex(index) => &index.table,
+        DdlOp::RemoveConstraint { table, .. } => {
+            return Some((table, dialect == Dialect::Sqlite));
+        }
         _ if dialect == Dialect::Sqlite => return None,
         DdlOp::RemoveForeignKey(fk) | DdlOp::ValidateForeignKey(fk) => &fk.table,
         // Asked whether it is there; `ADD CONSTRAINT` has no `IF NOT EXISTS`.
@@ -623,6 +628,11 @@ impl Catalog {
             | DdlOp::RenameIndexTo { .. } => self.apply_index_op(op),
             DdlOp::AddForeignKey(_) | DdlOp::RemoveForeignKey(_) | DdlOp::ValidateForeignKey(_) => {
                 self.apply_foreign_key_op(op);
+            }
+            DdlOp::RemoveConstraint { table, name } => {
+                if let Some(op) = self.removal_of(table, name) {
+                    self.apply(&op);
+                }
             }
             DdlOp::ValidateConstraint { .. }
             | DdlOp::AddCheck { .. }
@@ -1140,6 +1150,27 @@ impl Catalog {
         Some(DdlOp::AddForeignKey(restored))
     }
 
+    /// `remove_constraint`: the removal of the constraint the table has under this name.
+    fn removal_of(&self, table: &str, name: &str) -> Option<DdlOp> {
+        let t = self.replayed(table)?;
+        if let Some(key) = t.def.foreign_keys.iter().find(|k| k.name == name) {
+            let mut key = key.clone();
+            key.given.name = true;
+            return Some(DdlOp::RemoveForeignKey(key));
+        }
+        if let Some(check) = t.def.checks.iter().find(|c| c.name == name) {
+            return Some(DdlOp::RemoveCheck {
+                table: table.to_owned(),
+                check: check.clone(),
+            });
+        }
+        if let Some(unique) = t.uniques.iter().find(|u| u.name == name) {
+            return Some(DdlOp::RemoveUnique(unique.clone()));
+        }
+        let exclusion = t.exclusions.iter().find(|e| e.name == name)?;
+        Some(DdlOp::RemoveExclusion(exclusion.clone()))
+    }
+
     fn replayed(&self, table: &str) -> Option<&Table> {
         self.tables.get(table).filter(|t| !t.tainted)
     }
@@ -1167,6 +1198,10 @@ impl Catalog {
             }
             DdlOp::AddCheck { .. } | DdlOp::RemoveCheck { .. } | DdlOp::ValidateCheck { .. } => {
                 self.checked_check(op)
+            }
+            // One the catalog does not know (a primary key's) is the database's to find.
+            DdlOp::RemoveConstraint { table, name } => {
+                self.removal_of(table, name).map(|op| Ok(Some(op)))
             }
             DdlOp::RemoveUnique(u) => self.checked_unique(u),
             DdlOp::RemoveExclusion(e) => self.checked_exclusion(e),
@@ -1416,6 +1451,12 @@ impl Catalog {
         if dialect != Dialect::Sqlite {
             self.apply(op);
             return Ok(vec![op.clone()]);
+        }
+        if let DdlOp::RemoveConstraint { table, name } = op {
+            self.known(table)?;
+            return Err(Error::Configuration(format!(
+                "Table '{table}' has no constraint {name}"
+            )));
         }
         let rebuild_table = rebuilt_table(op);
         if let DdlOp::RenameEnumValue { name, .. } = op

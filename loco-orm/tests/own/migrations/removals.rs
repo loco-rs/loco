@@ -630,3 +630,187 @@ async fn a_default_made_of_texts_is_an_expression() {
         assert_eq!(columns[3].default, literal("'"));
     }
 }
+
+/// `change` runs as one more migration after `first`.
+fn after<'d>(db: &'d Db, first: Change, change: Change) -> Migrator<'d> {
+    let all = Migrations::new().add(1, "first", super::F(first));
+    Migrator::new(db, all.add(2, "then", super::F(change)))
+}
+
+/// Whether the last migration has no way back.
+async fn one_way(migrator: &Migrator<'_>) -> bool {
+    matches!(
+        migrator.down(1).await.unwrap_err(),
+        Error::Irreversible { .. }
+    )
+}
+
+/// Rails `remove_foreign_key :a, name: ".."`, `remove_index :a, name: ".."`.
+#[tokio::test]
+async fn a_name_alone_says_what_to_remove() {
+    let first: Change = |s| {
+        astronauts(s);
+        posts(s);
+    };
+    for db in dbs("own_rm_named").await {
+        let at = db.dialect();
+        let changes: [Change; 2] = [
+            |s| {
+                s.remove_foreign_key_named("astronauts", "custom_pk");
+                s.remove_index_named("posts", "plain_a");
+                s.remove_index_named("posts", "gone").if_exists();
+                s.remove_foreign_key_named("astronauts", "gone").if_exists();
+            },
+            |s| {
+                s.change_table("astronauts", |t| {
+                    t.remove_foreign_key_named("custom_pk");
+                });
+                s.change_table("posts", |t| {
+                    t.remove_index_named("plain_a");
+                });
+            },
+        ];
+        for change in changes {
+            let migrator = after(&db, first, change);
+            migrator.up().await.unwrap();
+            assert_eq!(keys(&db, "astronauts").await, [ONE], "{at:?}");
+            assert_eq!(indexes(&db, "posts").await, ["only_b", "unique_a"]);
+            assert!(one_way(&migrator).await);
+            for table in ["astronauts", "rockets", "posts", "schema_migrations"] {
+                run(&db, &format!("DROP TABLE {table}")).await;
+            }
+        }
+        let missing: Change = |s| {
+            s.remove_foreign_key_named("astronauts", "gone");
+        };
+        refused(after(&db, first, missing).up().await, "no foreign key");
+        // Rails compares the names the columns give.
+        up(&db, 7, |s| {
+            s.add_index("posts", ["a", "b"]).name("both");
+            s.remove_index("posts", "a_and_b");
+        })
+        .await
+        .unwrap();
+        assert_eq!(indexes(&db, "posts").await.len(), 3);
+    }
+}
+
+/// Rails `remove_constraint :a, ".."`: one of any kind.
+#[tokio::test]
+async fn a_constraint_of_any_kind_is_removed_by_its_name() {
+    let first: Change = |s| {
+        astronauts(s);
+        s.add_check_constraint("astronauts", "positive", "rocket_id > 0");
+    };
+    let both: Change = |s| {
+        s.remove_constraint("astronauts", "custom_pk");
+        s.remove_constraint("astronauts", "positive");
+    };
+    for db in dbs("own_rm_constraint").await {
+        let at = db.dialect();
+        let migrator = after(&db, first, both);
+        migrator.up().await.unwrap();
+        assert_eq!(keys(&db, "astronauts").await, [ONE], "{at:?}");
+        let checks = db.schema().check_constraints("astronauts").await.unwrap();
+        assert!(checks.is_empty(), "{checks:?}");
+        assert!(one_way(&migrator).await);
+        // A table the migrations did not make, and a name it does not have.
+        up(&db, 8, |s| {
+            s.remove_constraint("astronauts", "fk_rails_78146ddd2e");
+        })
+        .await
+        .unwrap();
+        assert!(keys(&db, "astronauts").await.is_empty(), "{at:?}");
+        let gone = up(&db, 9, |s| s.remove_constraint("astronauts", "gone")).await;
+        assert!(gone.is_err(), "{at:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_unique_constraint_is_removed_by_its_name() {
+    let Some(db) = pg("own_rm_constraint_pg").await else {
+        return;
+    };
+    let first: Change = |s| {
+        s.create_table("slots", |t| {
+            t.id();
+            t.integer("a");
+        });
+        s.add_unique_constraint("slots", "a").name("one_a");
+        s.add_exclusion_constraint("slots", "int4range(a, a, '[]') WITH &&")
+            .using("gist")
+            .name("apart");
+    };
+    let all: Change = |s| {
+        s.remove_constraint("slots", "one_a");
+        s.remove_constraint("slots", "apart");
+        s.remove_constraint("slots", "slots_pkey");
+    };
+    after(&db, first, all).up().await.unwrap();
+    assert!(uniques(&db, "slots").await.is_empty());
+    assert!(db.schema().primary_key("slots").await.unwrap().is_empty());
+}
+
+/// Rails `t.remove :a, :b, type: :string, null: false`.
+#[tokio::test]
+async fn change_table_removes_several_columns() {
+    let first: Change = |s| {
+        s.create_table("posts", |t| {
+            t.id();
+            t.string("a");
+            t.string("b");
+        });
+    };
+    for db in dbs("own_rm_columns").await {
+        let at = db.dialect();
+        let both: Change = |s| {
+            s.change_table("posts", |t| {
+                t.remove_columns_with(["a", "b"], |c| {
+                    c.string();
+                });
+                STAYS.set(!t.column_exists("a"));
+            });
+        };
+        let migrator = after(&db, first, both);
+        let names = async || {
+            let columns = db.schema().columns("posts").await.unwrap();
+            let named = columns.into_iter().map(|c| (c.name, c.null));
+            named.collect::<Vec<_>>()
+        };
+        migrator.up().await.unwrap();
+        assert!(STAYS.get(), "{at:?}");
+        assert_eq!(names().await.len(), 1, "{at:?}");
+        migrator.down(1).await.unwrap();
+        let back = names().await;
+        assert_eq!(back.len(), 3, "{at:?}");
+        assert!(back.iter().all(|(_, null)| !null), "{at:?} {back:?}");
+        let plain = after(&db, first, |s| {
+            s.change_table("posts", |t| t.remove_columns(["a", "b"]));
+        });
+        plain.up().await.unwrap();
+        assert_eq!(names().await.len(), 1, "{at:?}");
+        assert!(one_way(&plain).await);
+        let none: Change = |s| s.change_table("posts", |t| t.remove_columns(Vec::<String>::new()));
+        refused(up(&db, 9, none).await, "at least one column name");
+    }
+}
+
+/// Rails `t.foreign_key_exists?(name: ..)`.
+#[tokio::test]
+async fn change_table_finds_a_key_by_its_name() {
+    thread_local!(static SEEN: Cell<[bool; 3]> = const { Cell::new([false; 3]) });
+    for db in dbs("own_rm_key_name").await {
+        up(&db, 1, astronauts).await.unwrap();
+        up(&db, 2, |s| {
+            s.change_table("astronauts", |t| {
+                let there = t.foreign_key_name_exists("custom_pk");
+                t.remove_foreign_key_named("custom_pk");
+                let after = t.foreign_key_name_exists("custom_pk");
+                SEEN.set([there, after, t.foreign_key_name_exists(ONE)]);
+            });
+        })
+        .await
+        .unwrap();
+        assert_eq!(SEEN.get(), [true, false, true], "{:?}", db.dialect());
+    }
+}

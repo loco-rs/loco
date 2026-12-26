@@ -170,3 +170,25 @@ async fn a_prefix_is_in_the_name_of_the_index() {
         );
     }
 }
+
+/// Rails `add_reference :posts, :owner, polymorphic: true, type: :integer`.
+#[tokio::test]
+async fn the_key_of_a_polymorphic_reference_has_any_type() {
+    for db in dbs("own_ref_key").await {
+        let both: fn(&mut Schema) = |s| {
+            testings(s);
+            s.add_morph("testings", "owner", |m| {
+                m.null().key(|c| {
+                    c.small_integer().default(7);
+                });
+            });
+        };
+        up(&db, 1, both).await.unwrap();
+        let column = async |name| db.schema().column("testings", name).await.unwrap();
+        let id = column("owner_id").await.unwrap();
+        assert_eq!(id.sql_type.to_lowercase(), "smallint", "{:?}", db.dialect());
+        assert!(id.null && id.default.is_some());
+        assert!(column("owner_type").await.unwrap().null);
+        down(&db, 1, both).await.unwrap();
+    }
+}
