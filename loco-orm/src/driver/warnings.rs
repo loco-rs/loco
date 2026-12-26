@@ -243,6 +243,7 @@ mod capture {
                 level: level.to_owned(),
                 message,
                 sql: sql.to_owned(),
+                connection_pool: None,
             }
         })
         .collect();

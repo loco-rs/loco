@@ -633,15 +633,14 @@ impl Session {
             Some(row) => {
                 let table = row.get_string(0)?;
                 let parent = row.get_string(2)?.unwrap_or_default();
-                Err(Error::ForeignKeyViolation(Violation {
-                    constraint: None,
+                Err(Error::ForeignKeyViolation(Box::new(Violation {
                     message: format!(
                         "rows of `{}` reference missing rows of `{parent}` after a table rebuild",
                         table.as_deref().unwrap_or("?")
                     ),
                     table,
-                    column: None,
-                }))
+                    ..Violation::default()
+                })))
             }
         }
     }

@@ -4103,7 +4103,11 @@ where
     }
     fn eager_columns(&self) -> Vec<Node> {
         let mut columns = self.0.eager_columns();
-        columns.extend(self.1.eager_columns());
+        let rest = self.1.eager_columns();
+        if shared_columns(&columns, &rest).is_some() {
+            return rest;
+        }
+        columns.extend(rest);
         columns
     }
     fn eager_many(&self) -> bool {
@@ -4122,8 +4126,12 @@ where
         db: &E,
     ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send {
         async move {
-            let skip = self.0.eager_columns().len();
-            let heads = erased(self.0.load_rows(parents, groups, rows, offset, db)).await?;
+            let columns = self.0.eager_columns();
+            let (at, skip) = match shared_columns(&columns, &self.1.eager_columns()) {
+                Some(at) => (at, 0),
+                None => (0, columns.len()),
+            };
+            let heads = erased(self.0.load_rows(parents, groups, rows, offset + at, db)).await?;
             let tails = self
                 .1
                 .load_rows(parents, groups, rows, offset + skip, db)
@@ -4131,6 +4139,15 @@ where
             Ok(heads.into_iter().zip(tails).collect())
         }
     }
+}
+
+/// Where in `rest` the columns of an `eager_load` are already: the relation is in the list twice (a query merged
+/// with itself), and both read the same ones.
+fn shared_columns(columns: &[Node], rest: &[Node]) -> Option<usize> {
+    if columns.is_empty() {
+        return None;
+    }
+    rest.windows(columns.len()).position(|run| run == columns)
 }
 
 /// What one load of a nested list adds to the scope of an `eager_load`: nothing for a

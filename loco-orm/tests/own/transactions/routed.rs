@@ -54,6 +54,47 @@ async fn a_new_pool_is_announced() {
     assert_eq!(registry.pools().len(), 2);
 }
 
+/// A writing-only pool and one of a named role are announced like any other.
+#[tokio::test]
+async fn a_pool_of_one_role_is_announced() {
+    let log = Log::default();
+    let heard = log.clone();
+    let registry = Registry::new()
+        .on_connect(move |event| {
+            heard.push(format!(
+                "{} {} {}",
+                event.connection_name, event.role, event.shard.0
+            ));
+        })
+        .connect_writing_only(Base::ROOT, ONE, memory().await)
+        .connect_named(Base("Animals"), TWO, "secondary", memory().await);
+    assert_eq!(
+        log.all(),
+        ["ActiveRecord::Base writing one", "Animals secondary two"]
+    );
+    drop(registry);
+}
+
+/// The class that shares the pool of the root answers the configuration it was given.
+#[tokio::test]
+async fn the_primary_class_answers_its_configuration() {
+    let config = RoleConfig {
+        name: "primary".to_owned(),
+        database: Some("app".to_owned()),
+    };
+    for base in [Base::APPLICATION_RECORD, Base::ROOT, Base("Animals")] {
+        let registry = Registry::new()
+            .connect(base, ShardKey::DEFAULT, memory().await)
+            .with_config(base, ShardKey::DEFAULT, Role::Writing, config.clone());
+        let routed = registry.route(base, &Scope::new()).unwrap();
+        assert_eq!(
+            routed.db_config(&registry),
+            Some(config.clone()),
+            "{base:?}"
+        );
+    }
+}
+
 /// Rails `retrieve_connection_pool` and `remove_connection_pool`.
 #[tokio::test]
 async fn a_pool_can_be_looked_up_and_removed() {
