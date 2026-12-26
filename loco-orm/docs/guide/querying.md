@@ -442,6 +442,22 @@ let unpublished = Author::filter(Author::id.not_in_query(Book::query().select(Bo
 # Ok(()) }
 ```
 
+A grouped query takes the conditions, `HAVING`, joins and order of another one over the same model with `merge` (Rails
+`Book.group(:author_id).merge(other)`). The key stays: a query grouped by the same key can be merged too, and one that
+would change the key is an error when it runs.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let counts = Book::query()
+    .group(Book::author_id)
+    .merge(Book::filter(Book::id.gt(Id::new(10))))
+    .count().on(db)
+    .await?;
+# let _ = counts;
+# Ok(()) }
+```
+
 `in_query` and `not_in_query` come from the `InQuery` trait (in the prelude) and
 take a `Select` of exactly one column of the left side's type; `Option<T>` columns
 are accepted. Selecting two columns, or a column of another type, is a compile

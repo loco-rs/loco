@@ -229,7 +229,10 @@ let per_db: Vec<(&str, usize)> = fx.load_each(&[("main", db_a), ("shard", db_b)]
 ```
 
 `fingerprint()` hashes everything a load writes. A `FixtureCache` uses it to skip a set that is
-already loaded and unchanged; `invalidate()` makes the next load write again. `get_all::<Model>(&["david", "steve"])`
+already loaded and unchanged; loading a set forgets the earlier ones that share a table with it, and
+`invalidate()` forgets all. `names()` lists the sets, sorted, and `name::<Model>()` is the name of one: that of
+its file (`collections` for a `Course` read from `collections.yml`), or the table's for YAML given as text.
+`get_all::<Model>(&["david", "steve"])`
 returns several labelled rows in the order given, and `identify_uuid(label)` is Rails' uuid for a
 fixture label on a uuid primary key.
 

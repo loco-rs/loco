@@ -216,12 +216,6 @@ async fn database_configurations__resolver__test_url_invalid_adapter() {
     if oracle::rails_skipped() {
         return;
     }
-    if known_gap(OracleDialect::Sqlite, "connect-adapter-message") {
-        return;
-    }
-    if known_gap(OracleDialect::Postgres, "connect-adapter-message") {
-        return;
-    }
     {
         let _cx = Cx::new(&[]).await;
         // `Base.connection_handler.establish_connection url`.

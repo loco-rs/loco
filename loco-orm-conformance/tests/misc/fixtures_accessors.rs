@@ -410,7 +410,7 @@ async fn fixtures__test_number2() {
 
 /// `fixtures :topics; fixtures :developers, :accounts` (and, overlapping, `:developers` twice) is a list of
 /// names, each once, sorted.
-fn table_names(line: &str) {
+fn table_names(line: &str, extra: impl FnOnce(Fixtures) -> Fixtures) {
     let fx = Fixtures::new()
         .table::<Topic>("{}")
         .unwrap()
@@ -418,47 +418,27 @@ fn table_names(line: &str) {
         .unwrap()
         .table::<Account>("{}")
         .unwrap();
-    let names = [
-        fx.table_name::<Topic>(),
-        fx.table_name::<Developer>(),
-        fx.table_name::<Account>(),
-    ];
-    check(line, &names.to_vec());
+    let fx = extra(fx);
+    check(line, &fx.names());
 }
 
 #[tokio::test]
 async fn fixtures__test_fixture_table_names() {
-    // A `Fixtures` answers the table of a model it is asked for, not the list of its tables.
-    if known_gap(oracle::Dialect::Sqlite, "fixture-set-names")
-        || known_gap(oracle::Dialect::Postgres, "fixture-set-names")
-    {
-        return;
-    }
     let _cx = Cx::new(&[]).await;
-    table_names("L827");
+    table_names("L827", |fx| fx);
 }
 
 #[tokio::test]
 async fn fixtures__test_fixture_table_names_2() {
-    if known_gap(oracle::Dialect::Sqlite, "fixture-set-names")
-        || known_gap(oracle::Dialect::Postgres, "fixture-set-names")
-    {
-        return;
-    }
     let _cx = Cx::new(&[]).await;
-    table_names("L860");
+    // The overlapping `fixtures :developers`.
+    table_names("L860", |fx| fx.table::<Developer>("{}").unwrap());
 }
 
 // ---- FasterFixturesTest -----------------------------------------------------------------------
 
 #[tokio::test]
 async fn fixtures__test_cache() {
-    // The cache keeps the last set it loaded; Rails keeps each set of the connection.
-    if known_gap(oracle::Dialect::Sqlite, "fixture-cache-one-set")
-        || known_gap(oracle::Dialect::Postgres, "fixture-cache-one-set")
-    {
-        return;
-    }
     // The cache loads outside a transaction, so it gets a database of its own.
     let cx = Cx::isolated(&[]).await;
     let db = cx.db();

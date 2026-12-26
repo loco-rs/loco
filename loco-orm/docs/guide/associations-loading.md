@@ -2022,6 +2022,21 @@ rows[0].get(Comment::post_id);    // Err(Error::MissingAttribute { model: "Comme
 # Ok(()) }
 ```
 
+`find_many` takes keys (Rails `select(:body).find([4, 2])`): the primary key joins the select list, the rows are in the
+order of the keys unless the query has an order, and a key with no row is `Error::NotFound`.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# async fn run(db: &Db) -> Result<()> {
+let rows = Comment::query()
+    .select_partial(Comment::body)
+    .find_many([4, 2].map(Id::<Comment>::new)).on(db)
+    .await?;
+# let _ = rows;
+# Ok(()) }
+```
+
 A column of another model, an expression or a name does not compile (use `select` for a tuple of
 typed values). A `Partial` has no write API. A grouped read keeps its typed tuple:
 `firm.related(Firm::clients).group(Client::firm_id).select(Client::firm_id)`, whose `count` is
@@ -2692,14 +2707,15 @@ records those keys name, in the order of the groups.
 # use loco_orm::guide::bookstore::worlds::*;
 # async fn run() -> Result<()> {
 # let tx: Db = any();
-let counts: Vec<(Shop, i64)> = Item::query()
+let counts: Vec<(Option<Shop>, i64)> = Item::query()
     .group_by_relation(Item::shop).on(&tx)
     .await?;
 # let _ = counts;
 # Ok(()) }
 ```
 
-Conditions on the query narrow the rows counted. A group whose key is `NULL` or names no record is left out. The
+Conditions on the query narrow the rows counted. A group whose key is `NULL` or names no record is under `None`, as
+Rails has it under `nil`; keys of several missing records are a `None` each, where Rails' hash keeps the last count. The
 relation's key must be the target's key; a `through` relation is an `Unsupported` error.
 
 ## 163. Through relations: a link-table filter and `inverse_of`

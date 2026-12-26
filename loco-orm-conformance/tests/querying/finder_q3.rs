@@ -2,7 +2,7 @@
 //!
 //! - `composed_of` is `impl Composed<Customer> for Address` (`ar::assoc::q3`);
 //!   `where(address: addr)` is `filter(addr.matches())`, an array is
-//!   `filter(Cond::any_of(..))`, `nil` is `filter(Address::blank())`. `customers(:david).address` is `Address::compose(&row)`.
+//!   `filter(Address::matches_any(..))`, `nil` is `filter(Address::blank())`. `customers(:david).address` is `Address::compose(&row)`.
 //! - `implicit_order_column` is `#[model(implicit_order_column = [..])]`; `query_constraints` is the same
 //!   ordering columns (`none` ends the list).
 //!
@@ -11,7 +11,7 @@
 
 use loco_orm::Composed;
 use loco_orm_conformance::ar::assoc::q3::*;
-use loco_orm_conformance::oracle::{check_pair_equal, known_gap, Dialect as OracleDialect};
+use loco_orm_conformance::oracle::{check_pair_equal, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 
 const CUSTOMERS: &[&str] = &["customers"];
@@ -126,11 +126,7 @@ async fn finder__test_hash_condition_find_with_aggregate_having_three_mappings_a
     check("L1522", &david);
     check("L1523", &zaphod);
     let mut found = Customer::query()
-        .filter(Cond::any_of(
-            [&david, &zaphod, &barney]
-                .into_iter()
-                .map(Composed::matches),
-        ))
+        .filter(Composed::matches_any([&david, &zaphod, &barney]))
         .all()
         .on(&tx)
         .await;
@@ -142,27 +138,19 @@ async fn finder__test_hash_condition_find_with_aggregate_having_three_mappings_a
 
 #[tokio::test]
 async fn finder__test_hash_condition_find_with_aggregate_having_one_mapping_array() {
-    if known_gap(OracleDialect::Sqlite, "composed-in-list") {
-        return;
-    }
-    if known_gap(OracleDialect::Postgres, "composed-in-list") {
-        return;
-    }
     let cx = Cx::new(CUSTOMERS).await;
     let tx = cx.tx().await;
     let david = Money::compose(&customer(&tx, DAVID).await).unwrap();
     let zaphod = Money::compose(&customer(&tx, ZAPHOD).await).unwrap();
     check("L1531", &david);
     check("L1532", &zaphod);
-    let customers = Customer::query().filter(Cond::any_of(
-        [&david, &zaphod].into_iter().map(Composed::matches),
-    ));
+    let customers = Customer::filter(Money::matches_any([&david, &zaphod]));
     let mut found = customers.clone().all().on(&tx).await;
     if let Ok(rows) = found.as_mut() {
         rows.sort_by_key(|c| c.id);
     }
     check("L1534", &found);
-    // `Customer.where(balance: [amount, amount]).to_sql`: one `IN` list; `any_of` writes an `OR`.
+    // `Customer.where(balance: [amount, amount]).to_sql`: one `IN` list.
     let amounts = Customer::filter(Customer::balance.in_list([david.amount, zaphod.amount]));
     let dialect = cx.db().dialect();
     check_pair_equal(
@@ -303,9 +291,7 @@ async fn finder__test_hash_condition_find_empty_array_with_aggregate_having_mult
     let cx = Cx::new(CUSTOMERS).await;
     let tx = cx.tx().await;
     let none = Customer::query()
-        .filter(Cond::any_of(
-            Vec::<&Address>::new().into_iter().map(Composed::matches),
-        ))
+        .filter(Address::matches_any([]))
         .first()
         .on(&tx)
         .await;

@@ -1200,12 +1200,23 @@ mod tests {
 // ---- `composed_of` ----
 //
 // A value object stored across columns (Rails `composed_of`): `impl Composed<M> for Value`
-// says which columns hold it, and `filter(value.matches())`, `filter(Value::blank())` and `filter(Cond::any_of(values.iter().map(Composed::matches)))` are Rails' `where(address: ..)`.
+// says which columns hold it, and `filter(value.matches())`, `filter(Value::blank())` and `filter(Value::matches_any(&values))` are Rails' `where(address: ..)`.
 
 /// A value object `Self` that model `M` stores across one or more columns.
 pub trait Composed<M: Model>: Sized {
     /// Every mapped column equals the matching part of `self`.
     fn matches(&self) -> Cond<M>;
+    /// Any of `values` (Rails `where(balance: [amount, other])`). A value in one column is one
+    /// `column IN (..)`, `= ..` for a single value; a value across several is
+    /// `(a = .. AND b = ..) OR (..)`. No values match no row.
+    #[must_use]
+    fn matches_any<'v, I>(values: I) -> Cond<M>
+    where
+        Self: 'v,
+        I: IntoIterator<Item = &'v Self>,
+    {
+        one_column_list(values.into_iter().map(Self::matches).collect())
+    }
     /// Every mapped column is `NULL` (Rails `where(address: nil)`).
     fn blank() -> Cond<M>;
     /// The value stored in `row`; `None` when every mapped column is `NULL` and the
@@ -1214,6 +1225,45 @@ pub trait Composed<M: Model>: Sized {
     /// What Rails' `reflect_on_aggregation(:name)` answers: the aggregate's name, the columns
     /// that hold its parts and whether it allows nil.
     fn aggregate() -> AggregateInfo;
+}
+
+/// `conditions` joined with `OR`; when each is `column = value` or `column IS NULL` on one column,
+/// written as Rails' `ArrayHandler` writes a list: `column IN (..) OR column IS NULL`.
+fn one_column_list<M: Model>(conditions: Vec<Cond<M>>) -> Cond<M> {
+    let mut column: Option<Node> = None;
+    let mut list = Vec::new();
+    let mut nil = false;
+    for condition in &conditions {
+        let on = match condition.clone().node() {
+            Node::Binary(on, BinOp::Eq, value) if matches!(*value, Node::Bind(_)) => {
+                list.push(*value);
+                on
+            }
+            Node::IsNull(on) => {
+                nil = true;
+                on
+            }
+            _ => return Cond::any_of(conditions),
+        };
+        if !matches!(*on, Node::Column { .. }) || column.as_ref().is_some_and(|c| *c != *on) {
+            return Cond::any_of(conditions);
+        }
+        column = Some(*on);
+    }
+    let Some(column) = column else {
+        return Cond::any_of(conditions);
+    };
+    let is_null = nil.then(|| Node::IsNull(Box::new(column.clone())));
+    let values = match list.len() {
+        0 => None,
+        1 => Some(column.binary(BinOp::Eq, list.remove(0))),
+        _ => Some(Node::within(column, list, false)),
+    };
+    Cond::from_node(match (values, is_null) {
+        (Some(values), Some(is_null)) => values.or(is_null),
+        (Some(one), None) | (None, Some(one)) => one,
+        (None, None) => Node::Const(false), // reason: a condition was a value or a NULL
+    })
 }
 
 /// Rails' `AggregateReflection` of one `composed_of`: `Customer.reflect_on_aggregation(:address)`

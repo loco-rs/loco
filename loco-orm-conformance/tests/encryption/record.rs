@@ -14,7 +14,6 @@ use loco_orm::key_provider::{DerivedSecretKeyProvider, KeyProvider, StaticKeyPro
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::{Encrypted, EncryptedBytes, EncryptedJson, Encryptor, IgnoreCase, Scheme};
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 use serde_json::{json, Value};
@@ -61,6 +60,21 @@ scheme!(
     strict(),
     const DETERMINISTIC: bool = true;
     const DOWNCASE: bool = true;
+);
+
+// `Det` and `Rand` on a column whose database default is `<untitled>`.
+#[rustfmt::skip]
+scheme!(
+    DetUntitled,
+    strict(),
+    const DETERMINISTIC: bool = true;
+    const COLUMN_DEFAULT: Option<&'static str> = Some("<untitled>");
+);
+#[rustfmt::skip]
+scheme!(
+    RandUntitled,
+    strict(),
+    const COLUMN_DEFAULT: Option<&'static str> = Some("<untitled>");
 );
 
 static BODY_PROV: OnceLock<DerivedSecretKeyProvider> = OnceLock::new();
@@ -281,15 +295,18 @@ pub struct BookSerializedBinary {
     clippy::unnecessary_wraps,
     reason = "the `normalize` column hook is called with the value by move and returns an Option"
 )]
-fn lower(name: Encrypted<Rand>) -> Option<Encrypted<Rand>> {
+fn lower(name: Encrypted<RandUntitled>) -> Option<Encrypted<RandUntitled>> {
     Some(Encrypted::new(name.0.to_lowercase()))
+}
+fn lower_bytes(logo: EncryptedBytes<Rand>) -> Option<EncryptedBytes<Rand>> {
+    Some(EncryptedBytes::new(logo.0.to_ascii_lowercase()))
 }
 #[model(table_name = "encrypted_books")]
 pub struct BookNormalized {
     pub id: Id<BookNormalized, i32>,
     #[column(normalize = lower)]
-    pub name: Option<Encrypted<Rand>>,
-    /// `normalizes :logo`: `#[column(normalize = ..)]` does not compile on an `EncryptedBytes` column.
+    pub name: Option<Encrypted<RandUntitled>>,
+    #[column(normalize = lower_bytes)]
     pub logo: Option<EncryptedBytes<Rand>>,
 }
 #[model(table_name = "encrypted_books")]
@@ -344,7 +361,7 @@ pub struct BookTimed {
 pub struct BookLeavingDefault {
     pub id: Id<BookLeavingDefault, i32>,
     #[column(default)]
-    pub name: Option<Encrypted<Det>>,
+    pub name: Option<Encrypted<DetUntitled>>,
     pub format: Option<String>,
 }
 /// `encrypts :name, deterministic: true`, with the column's own default (`<untitled>`).
@@ -1055,11 +1072,6 @@ async fn encryption__encryptable_record__test_support_encrypted_attributes_defin
 #[tokio::test]
 async fn encryption__encryptable_record__test_loading_records_with_encrypted_attributes_defined_on_columns_with_default_values(
 ) {
-    if known_gap(OracleDialect::Sqlite, "encrypted-column-default")
-        || known_gap(OracleDialect::Postgres, "encrypted-column-default")
-    {
-        return;
-    }
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     BookLeavingDefault::insert_all([
@@ -1205,11 +1217,6 @@ async fn encryption__encryptable_record__test_can_compress_data_with_custom_comp
 
 #[tokio::test]
 async fn encryption__encryptable_record__test_encrypts_normalized_data() {
-    if known_gap(OracleDialect::Sqlite, "normalize-encrypted-bytes")
-        || known_gap(OracleDialect::Postgres, "normalize-encrypted-bytes")
-    {
-        return;
-    }
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `normalizes` before `encrypts` and after it: both are part of one field, there is no order to declare them in.
@@ -1232,7 +1239,6 @@ async fn encryption__encryptable_record__test_encrypts_normalized_data() {
     }
     for line in ["L436", "L437"] {
         let book = BookNormalized::new()
-            .set(BookNormalized::name, Some(Encrypted::new("Book")))
             .set(
                 BookNormalized::logo,
                 Some(EncryptedBytes::new(b"Book".to_vec())),

@@ -30,7 +30,7 @@ calculations__test_should_group_by_multiple_fields	weaker	another call than Rail
 calculations__test_should_group_by_multiple_fields_when_table_name_is_too_long	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
 calculations__test_should_group_by_summed_field	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
 calculations__test_should_group_by_distinct_summed_field	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
-calculations__test_group_by_multiple_same_field	missing	grouped-merge
+calculations__test_group_by_multiple_same_field	built	grouped-merge
 calculations__test_should_generate_valid_sql_with_joins_and_group	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
 calculations__test_should_calculate_against_given_relation	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
 calculations__test_should_not_use_alias_for_grouped_field	ok	
@@ -181,7 +181,7 @@ calculations__test_pick_two	weaker	the async_* assertion was dropped or asked of
 calculations__test_pick_delegate_to_all	ok	
 calculations__test_pick_loaded_relation_aliased_attribute	ok	
 calculations__test_grouped_calculation_with_polymorphic_relation	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
-calculations__test_calculation_grouped_by_association_doesnt_error_when_no_records_have_association	missing	group-by-relation-nil
+calculations__test_calculation_grouped_by_association_doesnt_error_when_no_records_have_association	built	group-by-relation-nil
 calculations__test_should_reference_correct_aliases_while_joining_tables_of_has_many_through_association	ok	
 calculations__test_having_with_strong_parameters	weaker	L1508 left out silently
 calculations__test_group_by_attribute_with_custom_type	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
@@ -402,7 +402,7 @@ database_configurations__hash_config__test_lazy_schema_cache_path_uses_default_i
 database_configurations__hash_config__test_validate_checks_the_adapter_exists	weaker	parsed a URL; now resolves the adapter name
 database_configurations__hash_config__test_inspect_does_not_show_secrets	weaker	another type (ConnectOptions), shown parts not checked
 database_configurations__hash_config__test_seeds_defaults_to_primary	ok	
-database_configurations__resolver__test_url_invalid_adapter	missing	gap connect-adapter-message (L19)
+database_configurations__resolver__test_url_invalid_adapter	built	gap connect-adapter-message (L19)
 database_configurations__resolver__test_url_from_environment	weaker	adapter came from the input; production entry not resolved
 database_configurations__resolver__test_url_sub_key	weaker	adapter came from the input; production entry not resolved
 database_configurations__resolver__test_url_sub_key_merges_correctly	missing	gap url-over-adapter
@@ -534,7 +534,7 @@ encryption__encryptable_record__test_reading_a_not_encrypted_value_won_t_raise_a
 encryption__encryptable_record__test_track_previous_changes_properly_for_encrypted_attributes	weaker	updated format instead of created_at
 encryption__encryptable_record__test_forced_encoding_for_deterministic_attributes_will_replace_invalid_characters	ok	
 encryption__encryptable_record__test_support_encrypted_attributes_defined_on_columns_with_default_values	weaker	assert_encrypted_attribute compared the expected text with itself and never the record in memory; now value, stored text and decryption, before and after reload
-encryption__encryptable_record__test_loading_records_with_encrypted_attributes_defined_on_columns_with_default_values	missing	encrypted-column-default: the port used raw SQL and a scheme that supports clear text, which hid the error
+encryption__encryptable_record__test_loading_records_with_encrypted_attributes_defined_on_columns_with_default_values	built	encrypted-column-default: the port used raw SQL and a scheme that supports clear text, which hid the error
 encryption__encryptable_record__test_supports_decrypting_data_encrypted_non_deterministically_with_sha1_when_digest_class_is_sha256	weaker	find by id for last
 encryption__encryptable_record__test_encryption_schemes_are_resolved_when_used_not_when_declared	weaker	counted a fixed list; now the list is set after the declaration
 encryption__encryptable_record__test_binary_data_can_be_encrypted	ok	
@@ -542,7 +542,7 @@ encryption__encryptable_record__test_binary_data_can_be_encrypted_uncompressed	w
 encryption__encryptable_record__test_serialized_binary_data_can_be_encrypted	weaker	assert_encrypted_attribute compared the expected text with itself and never the record in memory; now value, stored text and decryption, before and after reload
 encryption__encryptable_record__test_can_compress_data_with_custom_compressor	weaker	read only after a reload
 encryption__encryptable_record__test_type_method_returns_cast_type	ok	
-encryption__encryptable_record__test_encrypts_normalized_data	missing	normalize-encrypted-bytes: L436, L437 (logo) were left out silently, the scheme was deterministic
+encryption__encryptable_record__test_encrypts_normalized_data	built	normalize-encrypted-bytes: L436, L437 (logo) were left out silently, the scheme was deterministic
 encryption__encryptable_record__test_encrypts_attribute_data	weaker	assert_encrypted_attribute compared the expected text with itself and never the record in memory; now value, stored text and decryption, before and after reload
 encryption__encrypted_fixtures__test_fixtures_get_encrypted_automatically	weaker	fixture of another scheme (downcase)
 encryption__encrypted_fixtures__test_preserved_columns_due_to_ignore_case_true_gets_encrypted_automatically	weaker	assert_encrypted_attribute compared the expected text with itself and never the record in memory; now value, stored text and decryption, before and after reload
@@ -679,7 +679,7 @@ explain__test_relation_explain_with_pluck_with_args	ok
 explain__test_exec_explain_with_no_binds	ok	
 explain__test_exec_explain_with_binds	ok	
 finder__test_find	ok	
-finder__test_find_with_custom_select_excluding_id	missing	gap partial-find-many: `select(:title).find(ids)` was ported as a find over whole rows
+finder__test_find_with_custom_select_excluding_id	built	gap partial-find-many: `select(:title).find(ids)` was ported as a find over whole rows
 finder__test_find_with_ids_returning_ordered	weaker	string keys L94-L101 left out; missing rows would have skipped lines
 finder__test_find_with_ids_and_order_clause	weaker	a short result skipped assertion lines silently
 finder__test_find_with_ids_with_limit_and_order_clause	ok	
@@ -819,7 +819,7 @@ finder__test_hash_condition_find_with_array	ok
 finder__test_hash_condition_find_with_nil	ok	
 finder__test_hash_condition_find_with_aggregate_having_one_mapping	ok	
 finder__test_hash_condition_find_with_aggregate_having_three_mappings_array	ok	
-finder__test_hash_condition_find_with_aggregate_having_one_mapping_array	missing	gap composed-in-list: L1535 (equal to_sql) was left out
+finder__test_hash_condition_find_with_aggregate_having_one_mapping_array	built	gap composed-in-list: L1535 (equal to_sql) was left out
 finder__test_hash_condition_find_with_aggregate_attribute_having_same_name_as_field_and_key_value_being_aggregate	ok	
 finder__test_hash_condition_find_with_aggregate_having_one_mapping_and_key_value_being_attribute_value	ok	
 finder__test_hash_condition_find_with_aggregate_attribute_having_same_name_as_field_and_key_value_being_attribute_value	ok	
@@ -880,7 +880,7 @@ fixture_set__file__test_removes_fixture_config_row	ok
 fixture_set__file__test_extracts_model_class_from_config_row	ok	
 fixtures__test_broken_yaml_exception	ok	
 fixtures__test_create_fixtures	weaker	an assertion was not asked
-fixtures__test_create_symbol_fixtures	missing	fixture-set-names
+fixtures__test_create_symbol_fixtures	built	fixture-set-names
 fixtures__test_attributes	ok	
 fixtures__test_no_args_returns_all	weaker	own rows or finders in place of the loader and its accessor
 fixtures__test_no_args_record_returns_all_without_array	weaker	own rows or finders in place of the loader and its accessor
@@ -905,8 +905,8 @@ fixtures__test_accessor_methods	weaker	own rows or finders in place of the loade
 fixtures__test_accessor_methods_with_multiple_args	ok	
 fixtures__test_destroy	ok	
 fixtures__test_destroy_just_kidding	ok	
-fixtures__test_fixture_table_names	missing	fixture-set-names
-fixtures__test_fixture_table_names_2	missing	fixture-set-names
+fixtures__test_fixture_table_names	built	fixture-set-names
+fixtures__test_fixture_table_names_2	built	fixture-set-names
 fixtures__test_number1	ok	
 fixtures__test_number2	ok	
 fixtures__test_does_not_raise_if_no_fk_violations	ok	
@@ -926,7 +926,7 @@ fixtures__test_proper_escaped_fixture	ok
 fixtures__test_all_there	ok	
 fixtures__test_all_there_2	ok	
 fixtures__test_all_there_3	ok	
-fixtures__test_cache	missing	fixture-cache-one-set
+fixtures__test_cache	built	fixture-cache-one-set
 fixtures__test_identifies_strings	ok	
 fixtures__test_identifies_symbols	ok	
 fixtures__test_identifies_consistently	ok	

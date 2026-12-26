@@ -396,6 +396,12 @@ pub fn dialect_of(url: &str) -> Result<Dialect> {
         Ok(Dialect::Sqlite)
     } else if url.starts_with("postgres:") || url.starts_with("postgresql:") {
         Ok(Dialect::Postgres)
+    } else if let Some((scheme, _)) = url.split_once("://")
+        && scheme != "sqlite3"
+    {
+        Err(crate::database_url::adapter_not_found(
+            &scheme.replace('-', "_"),
+        ))
     } else {
         Err(Error::Configuration(
             "unsupported database URL scheme; expected sqlite: or postgres:".to_string(),
