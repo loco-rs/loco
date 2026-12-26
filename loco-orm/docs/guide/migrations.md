@@ -146,7 +146,9 @@ index name is a configuration error. A table name is one identifier:
 with `.uuid()`) and an index, as Rails' `t.references` does, and returns a `ReferenceBuilder`:
 `.null()`, `.foreign_key(true)` to add the constraint to `authors(id)` (Rails `foreign_key: true`),
 `.on_delete(OnDelete::Cascade)`, `.on_update(..)`, `.deferrable()`,
-`.deferrable_immediate()`, `.name(..)` for the constraint, and `.index(false)` to skip the index.
+`.deferrable_immediate()`, `.name(..)` for the constraint, `.primary_key("code")` to reference another
+column than `id`, and `.index(false)` to skip the index. `.index_with(|i| { i.name("by_author").unique(); })`
+gives the index options (Rails `index: { name: .., unique: true }`), the ones of `t.index`.
 `OnDelete` is `Restrict`, `Cascade`, `SetNull`, `NoAction` or `SetDefault`. The constraint
 options need `.foreign_key(true)`.
 
@@ -157,7 +159,7 @@ added one by default; write `.foreign_key(true)` to keep that schema.
 `t.morph("imageable")` adds `imageable_type` and `imageable_id` and an index on
 both, named `index_<table>_on_imageable` as in Rails. It returns a `MorphBuilder`:
 `.null()` for both columns, `.default("Photo")` for the type column, `.key(|c| …)`
-or `.uuid()` for the id column's type (Rails `type:`) and `.index(false)`. In
+or `.uuid()` for the id column's type (Rails `type:`), `.index(false)` and `.index_with(..)`. In
 `change_table`, `t.remove_morph("imageable")` with the same options removes the
 three, and reverses.
 On an existing table: `s.add_reference(table, name, ref_table)` and
@@ -165,7 +167,7 @@ On an existing table: `s.add_reference(table, name, ref_table)` and
 `add_reference .., polymorphic: true`), `s.add_morph(table, name, |m| ..)` and
 `s.remove_morph(..)`, each one operation that inverts to the other. Its builder takes
 `m.null()`, `m.uuid()`, `m.string()` or `m.key(|c| ..)` for the key type (default `bigint`, `integer` on SQLite),
-`m.type_default(v)` and `m.index(false)`. `s.add_timestamps(table)` and
+`m.type_default(v)`, `m.index(false)` and `m.index_with(..)`. `s.add_timestamps(table)` and
 `s.remove_timestamps(table)` add or remove `created_at` and `updated_at` as one
 operation; `add_timestamps_with(table, |c| ..)` applies a modifier to both. [section 3.4](#34-creating-a-join-table) has
 an example of both.
@@ -398,7 +400,7 @@ s.change_table("books", |t| {
 Using `change`, `change_default` or `change_null` in `create_table` is a configuration
 error. On SQLite the three go through the table rebuild of [section 8.3](#83-sqlite-table-rebuilds). Outside a block:
 `s.rename_table`, `s.add_column`, `s.remove_column`, `s.remove_column_with` (which
-takes the column's definition so it can be put back), `s.remove_columns(table, ["a", "b"])`
+takes the column's definition so it can be put back; without a type in it, it cannot), `s.remove_columns(table, ["a", "b"])`
 (one `ALTER TABLE` on PostgreSQL; `s.remove_columns_with(table, columns, |c| ..)` gives them
 one definition and is reversible), `s.rename_column`,
 `s.drop_table` and `s.drop_table_with` (which takes the table's definition).
@@ -591,8 +593,9 @@ order: `create_table` ↔ `drop_table_with`, `add_column` ↔ `remove_column_wit
 `change_column_default` swapped, `create_enum` ↔ `drop_enum`, `create_view` ↔ `drop_view`,
 and so on. Operations without enough information to invert — `drop_table`,
 `remove_column`, `remove_columns`, `change_column` without `.from`, `add_enum_value`, `execute` — make
-the revert fail with `Error::Irreversible { version, operation }` before any
-statement runs. `Migrations::check_reversible()` finds them without a database, and
+the revert fail with `Error::Irreversible { version, operation, reason }` before any
+statement runs; `reason` says what would make it reversible (`remove_column is only reversible if given a
+type: use remove_column_with`). `Migrations::check_reversible()` finds them without a database, and
 `Migrations::operations(version, Direction::Down)` lists what a revert would do.
 
 ### 4.2 Using the `up`/`down` methods
@@ -711,7 +714,8 @@ Every method returns the `Applied` migrations in the order they ran.
 | `db:migrate` | `up()` |
 | `db:migrate VERSION=x` | `up_to(x)` / `down_to(x)` |
 | `db:migrate:up VERSION=x` / `db:migrate:down VERSION=x` | `run(x, Direction::Up)` / `run(x, Direction::Down)` |
-| `ActiveRecord::Migration.check_all_pending!` | `check_pending()` |
+| `ActiveRecord::Migration.check_all_pending!` | `check_pending()`; for several databases, `Migrator::check_all_pending(&migrators)` |
+| `db:forward STEP=n` | `forward(n)`: the next `n` after the latest applied |
 | `db:rollback STEP=n` | `down(n)` |
 | `db:migrate:redo STEP=n` | `redo(n)` |
 | `db:migrate:reset` | `reset()`: drop every table, view and enum type, then `up()` |
@@ -1301,6 +1305,7 @@ impl Change for AddEvents {
 and older: a polymorphic reference's index is `index_<table>_on_<name>_type_and_<name>_id`. 6.1 and
 older: no default datetime precision. 7.0 and older: long table and index names are not checked and indexes keep the
 `index_<table>_on_<cols>` name. 8.0: `remove_foreign_key(to_table)` finds no key.
+7.0 and older: `disable_extension` cascades. 5.2 and older: a reverted change of comment runs again as it is.
 
 ## Adapter tasks
 

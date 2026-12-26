@@ -143,6 +143,24 @@ async fn guide_lt_page(db: &Db) -> Result<()> {
                 .unwrap_err();
             assert_eq!(wide.label(), "stale");
 
+            // Another version than the record's is a change, and alone it is written.
+            let assigned = written.change().expect_lock_version(42);
+            assert_eq!(assigned.attribute(Car::lock_version), Some(42));
+            assert_eq!(assigned.attribute_was(Car::lock_version), Some(1));
+            assert!(assigned.will_save_change_to(Car::lock_version));
+            let alone = assigned.clone().update().on(tx).await.unwrap_err();
+            assert_eq!(alone.label(), "stale");
+            let cleared = assigned.clone().clear_changes();
+            assert!(!cleared.has_changes_to_save());
+            assert_eq!(cleared.attribute(Car::lock_version), Some(42));
+            let restored = assigned.restore(Car::lock_version);
+            assert!(!restored.has_changes_to_save());
+            assert_eq!(restored.attribute(Car::lock_version), Some(1));
+            assert_eq!(restored.update().on(tx).await?.lock_version, 1);
+            let same = written.change().expect_lock_version(1);
+            assert!(!same.will_save_change_to(Car::lock_version));
+            assert_eq!(same.update().on(tx).await?.lock_version, 1);
+
             Ok::<_, Error>(written.id)
         })
         .await?;

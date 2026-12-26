@@ -363,14 +363,14 @@ fn lock_value(record: &dyn Row) -> Option<(&'static str, Bind)> {
 }
 
 /// The lock version a write expects: `expect` (as the column's integer width) when the caller
-/// named one, else the version the record holds.
+/// named one, else the version the record holds. 0 over a NULL is that NULL, which counts as 0.
 fn lock_expected(
     model: &crate::facts::Facts,
     column: &'static str,
     held: Bind,
     expect: Option<i64>,
 ) -> Bind {
-    let Some(value) = expect else {
+    let Some(value) = expect.filter(|v| *v != 0 || !matches!(held, Bind::Null(_))) else {
         return held;
     };
     let wide = model
@@ -3635,6 +3635,35 @@ impl<M: Model, T> Changes<M, T> {
         self
     }
 
+    /// The lock column, the version the record holds and the one `expect_lock_version` assigned.
+    fn assigned_lock(&self) -> Option<(&'static str, Bind, Bind)> {
+        let (Some(version), Some(column), Target::Record(record)) =
+            (self.expect_lock, M::LOCK_VERSION, &self.target)
+        else {
+            return None;
+        };
+        let held = record.__bind_at(crate::model::column_index(M::COLUMNS, column)?)?;
+        // One the column cannot hold stays wide: no row has it.
+        let wide = matches!(held, Bind::I64(_) | Bind::Null(LogicalType::BigInt));
+        let now = i32::try_from(version)
+            .ok()
+            .filter(|_| !wide)
+            .map_or(Bind::I64(version), Bind::I32);
+        Some((column, held, now))
+    }
+
+    /// [`assigned_lock`](Self::assigned_lock) when the version differs from the held one, NULL
+    /// counting as 0 (Rails `lock_version_changed?`).
+    fn changed_lock(&self) -> Option<(&'static str, Bind, Bind)> {
+        self.assigned_lock().filter(|(column, held, now)| {
+            let same = match held {
+                Bind::Null(_) => matches!(now, Bind::I32(0) | Bind::I64(0)),
+                held => held == now,
+            };
+            !same && !self.accepted.iter().any(|(name, _)| name == column)
+        })
+    }
+
     /// What the write sets, with the digest of an assigned password: made here on the first read, so
     /// that a write nobody read a digest from can make it off the async workers.
     fn read(&self) -> &Vec<(&'static str, Node)> {
@@ -4089,6 +4118,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
 
     /// The record, and what to write to it.
     fn planned(self, track: bool) -> Result<(M, Plan)> {
+        let lock_changed = self.changed_lock().is_some();
         let Target::Record(record) = self.target else {
             return Err(Error::not_found(M::NAME));
         };
@@ -4099,6 +4129,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             no_touch: self.no_touch,
             forced: self.forced,
             expect_lock: self.expect_lock,
+            lock_changed,
             cascades: self.cascades,
             lift_readonly: self.lift_readonly,
             scope: self.scope.map(|scope| *scope),
@@ -4169,6 +4200,9 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 changes.push(AttributeChange::new(name, was.clone(), Some(now)));
             }
         }
+        if let Some((column, was, now)) = self.changed_lock() {
+            changes.push(AttributeChange::new(column, was, Some(now)));
+        }
         changes
     }
 
@@ -4223,6 +4257,9 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     /// one. `None` for NULL or an expression.
     #[must_use]
     pub fn attribute<C: Column<Model = M>>(&self, column: C) -> Option<C::Type> {
+        if let Some((_, _, version)) = self.assigned_lock().filter(|(name, ..)| *name == C::NAME) {
+            return <C::Type as SqlType>::from_bind(&version);
+        }
         let sets = if crate::password::is_digest::<M>(C::NAME) {
             self.read()
         } else {
@@ -4268,6 +4305,9 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             self.accepted.retain(|(name, _)| *name != C::NAME);
             self.accepted.push((C::NAME, bind));
         }
+        if let Some((lock, _, version)) = self.assigned_lock().filter(|(n, ..)| *n == C::NAME) {
+            self.accepted.push((lock, version));
+        }
         self
     }
 
@@ -4283,6 +4323,9 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 self.accepted.retain(|(n, _)| *n != name);
                 self.accepted.push((name, bind));
             }
+        }
+        if let Some((lock, _, version)) = self.assigned_lock() {
+            self.accepted.push((lock, version));
         }
         self
     }
@@ -4310,6 +4353,9 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         });
         self.forced.retain(|(name, _)| *name != C::NAME);
         self.accepted.retain(|(name, _)| *name != C::NAME);
+        if M::LOCK_VERSION == Some(C::NAME) {
+            self.expect_lock = None;
+        }
         self
     }
 
@@ -4387,6 +4433,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         self.sets_mut().clear();
         self.forced.clear();
         self.accepted.clear();
+        self.expect_lock = None;
         self
     }
 
@@ -4421,6 +4468,8 @@ struct Plan {
     no_touch: bool,
     forced: Values,
     expect_lock: Option<i64>,
+    /// The assigned version is not the one the record holds.
+    lock_changed: bool,
     cascades: Vec<assoc::KeyCascade>,
     lift_readonly: bool,
     scope: Option<Node>,
@@ -4439,6 +4488,7 @@ impl Plan {
             no_touch: false,
             forced: Vec::new(),
             expect_lock: None,
+            lock_changed: false,
             cascades: Vec::new(),
             lift_readonly: false,
             scope: None,
@@ -4544,6 +4594,7 @@ async fn update_steps(row: &mut dyn Update, plan: Plan, db: Erased<'_>) -> Resul
         no_touch,
         forced,
         expect_lock,
+        lock_changed,
         cascades,
         lift_readonly,
         scope,
@@ -4605,7 +4656,8 @@ async fn update_steps(row: &mut dyn Update, plan: Plan, db: Erased<'_>) -> Resul
         None => record.bound(at),
     };
     let mut sets = differing_sets(model, sets, &forced, &held);
-    if sets.is_empty() {
+    // An assigned lock version is a change of its own: the write is sent, and finds the row or not.
+    if sets.is_empty() && !lock_changed {
         // Nothing differs: no statement, but the write still happened as far as
         // the hooks are concerned (Rails runs the save callbacks too).
         if kind.hooked {
@@ -6342,6 +6394,15 @@ mod tests {
                 Some(5)
             ),
             Bind::I32(5)
+        );
+        assert_eq!(
+            lock_expected(
+                crate::facts::facts::<Ledger>(),
+                "lock_version",
+                Bind::Null(LogicalType::Integer),
+                Some(0)
+            ),
+            Bind::Null(LogicalType::Integer)
         );
         assert_eq!(
             lock_expected(

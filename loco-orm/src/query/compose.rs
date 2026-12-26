@@ -331,6 +331,13 @@ impl<M: Model, S, L> Query<M, S, L> {
         Locked { query: self }
     }
 
+    /// The rows locked as `lock` says (`with_lock`).
+    pub(crate) const fn lock_as(mut self, lock: LockAst) -> Locked<M, S, L> {
+        self.ast.refined();
+        self.ast.lock = Some(lock);
+        Locked { query: self }
+    }
+
     /// `SELECT … FOR UPDATE`: the rows stay locked until the transaction ends. Only a
     /// primary executor runs it. SQLite has no row locks and renders no clause (as Rails does).
     pub const fn lock(mut self) -> Locked<M, S, L> {

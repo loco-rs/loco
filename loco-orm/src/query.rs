@@ -5452,7 +5452,8 @@ impl<M: Model, E: Executor + Suits<<M as Model>::Write>> Writes<M> for E {}
 
 impl crate::exec::Db {
     /// Rails `record.with_lock(isolation: ..) { .. }`: begin a transaction with `options`,
-    /// re-read `record`'s row `FOR UPDATE` inside it (`lock!`), and run `f` with the
+    /// re-read `record`'s row `FOR UPDATE` inside it (`lock!`; `FOR SHARE` with
+    /// `options.lock_for_share()`), and run `f` with the
     /// transaction and the row it got back; statements in `f` that name no database run in the
     /// transaction. `Ok` commits, `Err` rolls back. A lock on SQLite
     /// is the write lock the transaction already holds.
@@ -5470,7 +5471,7 @@ impl crate::exec::Db {
         let tx = self.begin_planned(&options, true).await?;
         let block = async {
             let locked = crate::query::Query::<M>::new()
-                .lock()
+                .lock_as(options.row_lock())
                 .__in_find(record.key(), &tx)
                 .await?;
             f(&tx, locked).await

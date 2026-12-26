@@ -1091,6 +1091,48 @@ impl RecordedOp {
         }
     }
 
+    /// What gives an operation without an inverse one (the text of Rails'
+    /// `IrreversibleMigration`); `None` when nothing does.
+    pub(super) const fn irreversible_reason(&self) -> Option<&'static str> {
+        Some(match self {
+            Self::Irreversible(op) => return op.irreversible_reason(),
+            Self::DropTable { .. } => {
+                "To avoid mistakes, drop_table is only reversible if given the table's definition \
+                 (can be empty): use drop_table_with"
+            }
+            Self::RemoveColumn { .. } => {
+                "remove_column is only reversible if given a type: use remove_column_with"
+            }
+            Self::RemoveColumns { .. } => {
+                "remove_columns is only reversible if given a type: use remove_columns_with"
+            }
+            Self::ChangeColumn { .. } => {
+                "change_column is only reversible if given the definition before it: use .from(..)"
+            }
+            Self::ChangeDefault { .. } => {
+                "change_column_default is only reversible if given the value before it: use \
+                 change_column_default, not change_column_default_to"
+            }
+            Self::RemoveUniqueConstraint(_) => {
+                "remove_unique_constraint is only reversible if given the columns"
+            }
+            Self::RemoveExclusionConstraint(_) => {
+                "remove_exclusion_constraint is only reversible if given an expression"
+            }
+            Self::DropVirtualTable { .. } => {
+                "drop_virtual_table is only reversible if given the definition: use \
+                 drop_virtual_table_with"
+            }
+            Self::Execute { .. } => {
+                "execute is only reversible if given the SQL that undoes it: use execute_with_down"
+            }
+            Self::Data { .. } => {
+                "run is only reversible if given the step that undoes it: use run_with_down"
+            }
+            _ => return None,
+        })
+    }
+
     /// True for the inverse of an operation that has none.
     #[must_use]
     pub const fn is_irreversible(&self) -> bool {

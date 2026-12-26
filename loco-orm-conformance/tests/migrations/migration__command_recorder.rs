@@ -46,12 +46,6 @@ async fn migration__command_recorder__test_invert_create_table() {
 
 #[tokio::test]
 async fn migration__command_recorder__test_invert_drop_table_without_a_block_nor_option() {
-    if known_gap(OracleDialect::Sqlite, "irreversible-drop-table-hint") {
-        return;
-    }
-    if known_gap(OracleDialect::Postgres, "irreversible-drop-table-hint") {
-        return;
-    }
     let _cx = Cx::new(&[]).await;
     // `inverse_of :drop_table, [:people_reminders]`: `drop_table` without a
     // definition (`drop_table_with`) has no inverse.
@@ -375,15 +369,6 @@ async fn migration__command_recorder__test_invert_remove_column_without_type() {
 
 #[tokio::test]
 async fn migration__command_recorder__test_invert_remove_column_with_options_but_no_type() {
-    if known_gap(OracleDialect::Sqlite, "remove-column-options-without-type") {
-        return;
-    }
-    if known_gap(
-        OracleDialect::Postgres,
-        "remove-column-options-without-type",
-    ) {
-        return;
-    }
     let _cx = Cx::new(&[]).await;
     // `inverse_of :remove_column, [:table, :column, { null: false }]`: an option and no type.
     let r = mig::check_reversible(|s| {

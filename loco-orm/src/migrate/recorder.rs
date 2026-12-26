@@ -9,8 +9,8 @@ use super::recorded::{
     ColumnSpec, IndexSpec, JoinTableSpec, MorphSpec, RecordedOp, TimestampsSpec,
 };
 use super::schema::{
-    modes_swapped, morph_defaults, morph_index_name, ColumnBuilder, Compat, DefaultValue, Op,
-    Schema, TableBuilder,
+    modes_swapped, morph_defaults, morph_index_name, ColumnBuilder, Compat, DefaultValue,
+    IndexBuilder, Op, Schema, TableBuilder,
 };
 
 /// One `Op` from `ops`: their steps in order, and their inverse steps in reverse
@@ -215,6 +215,8 @@ pub struct MorphBuilder {
     id: ColumnBuilder,
     null: bool,
     index: bool,
+    /// What [`index_with`](Self::index_with) said of the index.
+    index_options: Option<Box<IndexBuilder>>,
     type_default: DefaultValue,
     if_exists: bool,
 }
@@ -226,6 +228,7 @@ impl MorphBuilder {
             id: ColumnBuilder::new("", key),
             null: false,
             index,
+            index_options: None,
             type_default: DefaultValue::none(),
             if_exists: false,
         }
@@ -282,6 +285,16 @@ impl MorphBuilder {
         self
     }
 
+    /// The index with options (Rails `index: { name: "by_author", unique: true }`):
+    /// `s.add_morph("notes", "subject", |m| { m.index_with(|i| { i.name("by_subject"); }); })`.
+    pub fn index_with(&mut self, f: impl FnOnce(&mut IndexBuilder)) -> &mut Self {
+        self.index = true;
+        f(self
+            .index_options
+            .get_or_insert_with(|| Box::new(IndexBuilder::with_options(None, "", Vec::new()))));
+        self
+    }
+
     fn op(&self, table: &str, name: &str, schema: &mut Schema) -> Op {
         let kind = format!("{name}_type");
         let id = format!("{name}_id");
@@ -308,6 +321,10 @@ impl MorphBuilder {
         }
         if self.index {
             let index = inner.add_index(table, [kind.as_str(), id.as_str()]);
+            if let Some(options) = &self.index_options {
+                let columns = vec![kind.clone(), id.clone()];
+                *index = IndexBuilder::with_options(Some(options), table, columns);
+            }
             if !legacy_name {
                 index.default_name(morph_index_name(table, name));
             }
