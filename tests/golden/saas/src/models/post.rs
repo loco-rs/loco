@@ -8,3 +8,6 @@ pub struct Post {
     pub title: String,
     pub content: Option<String>,
 }
+
+// Finders and changes of state go here.
+impl Post {}

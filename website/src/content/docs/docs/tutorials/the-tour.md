@@ -68,6 +68,9 @@ pub struct Comment {
     pub id: Id<Comment>,
     pub content: Option<String>,
 }
+
+// Finders and changes of state go here.
+impl Comment {}
 ```
 
 `timestamps` in `#[model(..)]` stands for the `created_at` and `updated_at` columns `t.timestamps()` made; the model keeps them up to date and you read them as `comment.created_at`. The generator also added `#[has_many(comments: crate::models::comment::Comment)]` to `Post`, so the relation exists from both sides. See [Schema & ColType DSL](/docs/reference/schema-dsl) for every column type a migration supports.

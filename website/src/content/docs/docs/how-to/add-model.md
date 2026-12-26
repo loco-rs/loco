@@ -46,7 +46,7 @@ The generator does not touch the database. Apply the migration yourself:
 $ cargo loco db migrate
 ```
 
-The model file looks like this — the struct is the schema as Rust sees it, so add methods to an `impl Post` block below it:
+The model file looks like this — the struct is the schema as Rust sees it, and your methods go in the `impl Post` block below it:
 
 ```rust
 use super::user::User;
@@ -61,6 +61,9 @@ pub struct Post {
     pub title: String,
     pub content: Option<String>,
 }
+
+// Finders and changes of state go here.
+impl Post {}
 ```
 
 `timestamps` stands for the `created_at` and `updated_at` columns the migration made: the model fills them in on create and update, and you read them as `post.created_at`.
