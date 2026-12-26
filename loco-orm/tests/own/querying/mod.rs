@@ -17,6 +17,7 @@ mod binds;
 mod blank;
 mod cached;
 mod catalog;
+mod copied;
 mod counted;
 mod events;
 mod family;
