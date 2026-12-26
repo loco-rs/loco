@@ -1,6 +1,7 @@
 //! `type/registry_test.rb`.
 
 use loco_orm::types::registry::{Options, TypeRegistry};
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 
 /// What the registered classes build: a registry holds one Rust type.
@@ -34,7 +35,11 @@ async fn am__type__registry__test_a_class_can_be_registered_for_a_symbol() {
     show("L13", lookup("foo", &[]));
     show("L14", lookup("bar", &[]));
     show("L15", lookup("bar", &["2", "a"]));
-    // L16 passes a hash; a registry's positional arguments are text.
+    unchecked(
+        "L16",
+        &["assert_equal"],
+        "it passes a hash; a positional argument here is text",
+    );
 }
 
 #[tokio::test]
@@ -54,7 +59,19 @@ async fn am__type__registry__test_a_block_can_be_registered() {
     check("L31", &lookup("foo", &["1"]));
     check("L32", &lookup("foo", &["2"]));
     check("L33", &lookup("bar", &["1", "2", "3"]));
-    // L34 passes `kw: 1` to the block; a keyword a registration does not name is an error here.
+
+    let mut registry = TypeRegistry::new();
+    registry.register("baz", Options::default(), |args| {
+        let mut kwargs = serde_json::Map::new();
+        for (name, value) in args.iter().filter_map(|arg| arg.split_once('=')) {
+            let value: i64 = value.parse().unwrap();
+            kwargs.insert(format!(":{name}"), value.into());
+        }
+        let kwargs = serde_json::Value::Object(kwargs);
+        (Sym::new("baz"), kwargs, "block for baz".to_owned())
+    });
+    let found = registry.lookup_kw("baz", &[], &[("kw", "1")], None);
+    check("L34", &found.unwrap());
 }
 
 #[tokio::test]

@@ -3,6 +3,7 @@
 use loco_orm::cast;
 use loco_orm::exec::DefaultTimezone;
 use loco_orm::multiparameter::{self, Part, Parts};
+use loco_orm::types::AttributeType as _;
 use loco_orm_conformance::oracle::check_today;
 use loco_orm_conformance::prelude::*;
 
@@ -16,7 +17,7 @@ fn from_parts(date: [i64; 3]) -> Option<Date> {
 async fn am__type__date__test_type_cast_date() {
     use chrono::Datelike as _;
     let cx = Cx::active_model().await;
-    check("L10", &None::<Date>);
+    check("L10", &cast::DateAttr::cast(None::<&str>.into()).unwrap());
     check("L11", &cast::date(""));
     check("L12", &cast::date(" "));
     check("L13", &cast::date("ABC"));

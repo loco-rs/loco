@@ -1,6 +1,7 @@
 //! `validations/format_validation_test.rb`. The declarations that raise ArgumentError do not compile: `tests/ui/`.
 
 use loco_orm_conformance::oracle::check_holds;
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 use regex::Regex;
 
@@ -15,8 +16,6 @@ struct Topic {
     content: Option<String>,
 }
 
-/// `validates_format_of(:title, :content)` (line 26) does not compile: see
-/// `tests/ui/am__validations__format_validation__test_validate_format_of_without_any_regexp_should_raise_error.rs`.
 #[tokio::test]
 async fn am__validations__format_validation__test_validate_format() {
     let _cx = Cx::active_model().await;
@@ -37,6 +36,12 @@ async fn am__validations__format_validation__test_validate_format() {
     check(
         "L24",
         &t.err().unwrap_or_default().on(Topic::title).to_vec(),
+    );
+    // See `tests/ui/am__validations__format_validation__test_validate_format_of_without_any_regexp_should_raise_error.rs`.
+    unchecked(
+        "L26",
+        &["assert_raises"],
+        "a format rule without a pattern does not compile",
     );
 }
 

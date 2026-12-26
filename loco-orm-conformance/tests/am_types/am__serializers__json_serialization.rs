@@ -463,6 +463,6 @@ async fn am__serializers__json_serialization__test_custom_as_json_options_should
 #[tokio::test]
 async fn am__serializers__json_serialization__test_class_model_name_should_be_json_encodable() {
     let _cx = Cx::active_model().await;
-    let text = serde_json::to_string(Contact::NAME).unwrap();
+    let text = serde_json::to_string(&Contact::model_name().name).unwrap();
     check_match("L280", &text, r#""Contact""#);
 }
