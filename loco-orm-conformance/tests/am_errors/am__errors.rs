@@ -893,7 +893,16 @@ async fn am__errors__test_clear_removes_details() {
 #[tokio::test]
 async fn am__errors__test_details_returns_empty_array_when_accessed_with_non_existent_attribute() {
     let _cx = Cx::active_model().await;
-    // The list is the caller's own: there is nothing frozen to refuse a change (L632, L633).
+    unchecked(
+        "L632",
+        &["assert_raises"],
+        "the list is the caller's own: there is nothing frozen to refuse a change",
+    );
+    unchecked(
+        "L633",
+        &["assert_raises"],
+        "the list is the caller's own: there is nothing frozen to refuse a change",
+    );
     let errors = ValidationErrors::new();
     let kinds = errors.matching(&ErrorFilter::on(Person::foo));
     check(
@@ -905,7 +914,7 @@ async fn am__errors__test_details_returns_empty_array_when_accessed_with_non_exi
 #[tokio::test]
 async fn am__errors__test_copy_errors() {
     let _cx = Cx::active_model().await;
-    // Errors hold no record: that each copied error belongs to the new one (L644) has no counterpart.
+    unchecked("L644", &["assert_same"], "an error holds no record");
     let mut errors = ValidationErrors::new();
     errors.add_kind(Person::name, ErrorKind::Invalid);
     let copy = errors.clone();

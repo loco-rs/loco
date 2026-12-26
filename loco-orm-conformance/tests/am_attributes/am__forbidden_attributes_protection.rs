@@ -1,21 +1,22 @@
-//! `forbidden_attributes_protection_test.rb`: the attributes a builder names are the permitted ones.
-use loco_orm::write::Build;
+//! `forbidden_attributes_protection_test.rb`: an attribute set takes the names it is given. What a request may assign is
+//! the caller's choice, so there is no `permit!`.
+use loco_orm::attributes::AttributeRegistration;
 use loco_orm_conformance::prelude::*;
-use loco_orm_conformance::ser::bind;
 use serde_json::Value;
 
-/// An `Account` with the attribute the tests assign.
-#[model(primary_key = none)]
-struct Account {
-    a: Option<String>,
-}
+use super::am__attribute::json_of;
 
-/// The attributes of a builder, each name written by `key`.
-fn attributes(account: &Build<Account>, key: impl Fn(&str) -> String) -> Value {
-    Account::COLUMNS
+/// The attributes of an `Account` that was assigned `{ "a" => "b" }`, each name written by `key`.
+fn assigned(key: impl Fn(&str) -> String) -> Value {
+    let account = AttributeRegistration::new();
+    account.attribute_untyped("a");
+    let mut attributes = account.default_attributes();
+    attributes.assign([("a", "b")]).unwrap();
+    attributes
+        .to_hash()
+        .unwrap()
         .iter()
-        .zip(account.attribute_binds())
-        .map(|(column, value)| (key(column.name), bind(&value)))
+        .map(|(name, value)| (key(name), json_of(value)))
         .collect::<serde_json::Map<_, _>>()
         .into()
 }
@@ -24,14 +25,12 @@ fn attributes(account: &Build<Account>, key: impl Fn(&str) -> String) -> Value {
 async fn am__forbidden_attributes_protection__test_permitted_attributes_can_be_used_for_mass_updating(
 ) {
     let _cx = Cx::active_model().await;
-    let account = Account::new().set(Account::a, "b");
-    check("L38", &attributes(&account, str::to_owned));
+    check("L38", &assigned(str::to_owned));
 }
 
 #[tokio::test]
 async fn am__forbidden_attributes_protection__test_regular_attributes_should_still_be_allowed() {
     let _cx = Cx::active_model().await;
-    let account = Account::new().set(Account::a, "b");
     // The hash has a symbol key, which the recorder writes with a colon.
-    check("L42", &attributes(&account, |name| format!(":{name}")));
+    check("L42", &assigned(|name| format!(":{name}")));
 }

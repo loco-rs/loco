@@ -1,6 +1,6 @@
 # Ports without a decision, `am/access_test` to `postgresql/enum_test`
 
-1,002 rows; rows 1 to 300 are read, and all of them were searched for values the oracle skips (one, row 1001). A `weaker` row is mended.
+1,002 rows; rows 1 to 400 are read, and all of them were searched for values the oracle skips (one, row 1001). A `weaker` row is mended.
 
 | # | row id | verdict | note |
 |---|---|---|---|
@@ -304,4 +304,104 @@
 | 298 | am__errors__test_as_json_creates_a_json_formatted_representation_of_the_errors_hash | ok |  |
 | 299 | am__errors__test_as_json_with_full_messages_option_creates_a_json_formatted_representation_of_the_errors_containing_complete_messages | ok |  |
 | 300 | am__errors__test_generate_message_works_without_i18n_scope | weaker | an assertion was left out with no more than a comment; now `unchecked` |
+| 301 | am__errors__test_details_returns_added_error_detail | ok |  |
+| 302 | am__errors__test_details_returns_added_error_detail_with_custom_option | ok |  |
+| 303 | am__errors__test_details_do_not_include_message_option | ok |  |
+| 304 | am__errors__test_group_by_attribute | ok |  |
+| 305 | am__errors__test_dup_duplicates_details | ok |  |
+| 306 | am__errors__test_delete_returns_nil_when_no_errors_were_deleted | ok |  |
+| 307 | am__errors__test_delete_removes_details_on_given_attribute | ok |  |
+| 308 | am__errors__test_delete_returns_the_deleted_messages | ok |  |
+| 309 | am__errors__test_clear_removes_details | ok |  |
+| 310 | am__errors__test_details_returns_empty_array_when_accessed_with_non_existent_attribute | weaker | an assertion was left out with no more than a comment; now `unchecked` |
+| 311 | am__errors__test_copy_errors | weaker | an assertion was left out with no more than a comment; now `unchecked` |
+| 312 | am__errors__test_import_does_not_mutate_the_override_options_passed_in | ok | the options are borrowed, so they cannot change; the port shows them after the import |
+| 313 | am__errors__test_merge_errors | ok |  |
+| 314 | am__forbidden_attributes_protection__test_permitted_attributes_can_be_used_for_mass_updating | weaker | assigned with the typed builder, where Rails assigns names given at run time; now `assign` |
+| 315 | am__forbidden_attributes_protection__test_regular_attributes_should_still_be_allowed | weaker | assigned with the typed builder, where Rails assigns names given at run time; now `assign` |
+| 316 | am__model__test_initialize_with_params | ok |  |
+| 317 | am__model__test_initialize_with_params_and_mixins_reversed | ok |  |
+| 318 | am__model__test_initialize_with_nil_or_empty_hash_params_does_not_explode | ok |  |
+| 319 | am__model__test_persisted_is_always_false | ok |  |
+| 320 | am__model__test_mixin_inclusion_chain | weaker | the default was written by a helper of the test; now it is an inherited default of `AttributeRegistration` |
+| 321 | am__model__test_mixin_initializer_when_args_exist | ok |  |
+| 322 | am__naming__test_singular | ok |  |
+| 323 | am__naming__test_plural | ok |  |
+| 324 | am__naming__test_element | ok |  |
+| 325 | am__naming__test_collection | ok |  |
+| 326 | am__naming__test_human | ok |  |
+| 327 | am__naming__test_route_key | ok |  |
+| 328 | am__naming__test_param_key | ok |  |
+| 329 | am__naming__test_i18n_key | ok |  |
+| 330 | am__naming__test_uncountable | ok |  |
+| 331 | am__naming__test_singular_2 | ok |  |
+| 332 | am__naming__test_plural_2 | ok |  |
+| 333 | am__naming__test_element_2 | ok |  |
+| 334 | am__naming__test_collection_2 | ok |  |
+| 335 | am__naming__test_human_2 | ok |  |
+| 336 | am__naming__test_route_key_2 | ok |  |
+| 337 | am__naming__test_param_key_2 | ok |  |
+| 338 | am__naming__test_i18n_key_2 | ok |  |
+| 339 | am__naming__test_singular_3 | ok |  |
+| 340 | am__naming__test_plural_3 | ok |  |
+| 341 | am__naming__test_element_3 | ok |  |
+| 342 | am__naming__test_collection_3 | ok |  |
+| 343 | am__naming__test_human_3 | ok |  |
+| 344 | am__naming__test_route_key_3 | ok |  |
+| 345 | am__naming__test_param_key_3 | ok |  |
+| 346 | am__naming__test_i18n_key_3 | ok |  |
+| 347 | am__naming__test_singular_4 | ok |  |
+| 348 | am__naming__test_plural_4 | ok |  |
+| 349 | am__naming__test_element_4 | ok |  |
+| 350 | am__naming__test_collection_4 | ok |  |
+| 351 | am__naming__test_human_4 | ok |  |
+| 352 | am__naming__test_route_key_4 | ok |  |
+| 353 | am__naming__test_param_key_4 | ok |  |
+| 354 | am__naming__test_i18n_key_4 | ok |  |
+| 355 | am__naming__test_singular_5 | ok |  |
+| 356 | am__naming__test_plural_5 | ok |  |
+| 357 | am__naming__test_singular_6 | ok |  |
+| 358 | am__naming__test_plural_6 | ok |  |
+| 359 | am__naming__test_element_5 | ok |  |
+| 360 | am__naming__test_collection_5 | ok |  |
+| 361 | am__naming__test_human_5 | ok |  |
+| 362 | am__naming__test_route_key_5 | ok |  |
+| 363 | am__naming__test_param_key_5 | ok |  |
+| 364 | am__naming__test_i18n_key_5 | ok |  |
+| 365 | am__naming__test_to_model_called_on_record | ok |  |
+| 366 | am__naming__test_singular_7 | ok |  |
+| 367 | am__naming__test_singular_for_class | ok |  |
+| 368 | am__naming__test_plural_7 | ok |  |
+| 369 | am__naming__test_plural_for_class | ok |  |
+| 370 | am__naming__test_route_key_6 | ok |  |
+| 371 | am__naming__test_route_key_for_class | ok |  |
+| 372 | am__naming__test_param_key_6 | ok |  |
+| 373 | am__naming__test_param_key_for_class | ok |  |
+| 374 | am__naming__test_uncountable_2 | ok |  |
+| 375 | am__naming__test_uncountable_route_key | ok |  |
+| 376 | am__naming__test_anonymous_class_with_name_argument | ok |  |
+| 377 | am__naming__test_model_name | ok |  |
+| 378 | am__naming__test_overriding_accessors_keys | ok |  |
+| 379 | am__nested_error__test_initialize | weaker | the record of the error was left out without a word; now `unchecked` |
+| 380 | am__nested_error__test_initialize_with_overriding_attribute_and_type | weaker | the record of the error was left out without a word; now `unchecked` |
+| 381 | am__nested_error__test_message | ok |  |
+| 382 | am__nested_error__test_full_message | ok |  |
+| 383 | am__railtie__test_i18n_customize_full_message_defaults_to_false | ok |  |
+| 384 | am__railtie__test_i18n_customize_full_message_can_be_disabled | ok |  |
+| 385 | am__railtie__test_i18n_customize_full_message_can_be_enabled | ok |  |
+| 386 | am__secure_password__test_automatically_include_activemodel_validations_when_validations_are_enabled | ok |  |
+| 387 | am__secure_password__test_create_a_new_user_with_validations_and_valid_password_confirmation | ok |  |
+| 388 | am__secure_password__test_create_a_new_user_with_validation_and_a_spaces_only_password | ok |  |
+| 389 | am__secure_password__test_create_a_new_user_with_validation_and_a_blank_password | ok |  |
+| 390 | am__secure_password__test_create_a_new_user_with_validation_and_a_nil_password | ok |  |
+| 391 | am__secure_password__test_create_a_new_user_with_validation_and_password_length_greater_than_72_characters | ok |  |
+| 392 | am__secure_password__test_create_a_new_user_with_validation_and_password_byte_size_greater_than_72_bytes | ok |  |
+| 393 | am__secure_password__test_create_a_new_user_with_validation_and_a_blank_password_confirmation | ok |  |
+| 394 | am__secure_password__test_create_a_new_user_with_validation_and_a_nil_password_confirmation | ok |  |
+| 395 | am__secure_password__test_create_a_new_user_with_validation_and_an_incorrect_password_confirmation | ok |  |
+| 396 | am__secure_password__test_create_a_new_user_with_validation_a_spaces_only_password_and_an_incorrect_password_confirmation | ok |  |
+| 397 | am__secure_password__test_resetting_password_to_nil_clears_the_password_cache | ok |  |
+| 398 | am__secure_password__test_update_an_existing_user_with_validation_and_no_change_in_password | ok |  |
+| 399 | am__secure_password__test_update_an_existing_user_with_validations_and_valid_password_confirmation | ok |  |
+| 400 | am__secure_password__test_updating_an_existing_user_with_validation_and_a_blank_password | ok |  |
 | 1001 | adapters__postgresql__enum__test_enum_type_scoped_to_schemas | weaker | L211 was skipped in silence (an opaque value); now `check_held` |
