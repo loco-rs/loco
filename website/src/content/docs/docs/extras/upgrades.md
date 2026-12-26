@@ -1454,7 +1454,9 @@ your dependencies, along with `sea-orm` and `sea-orm-migration`.
    pub fn main() -> loco_rs::cli::Main {
        Box::pin(loco_rs::cli::main::<App>())
    }
+   ```
 
+   ```rust
    // src/bin/main.rs
    #[tokio::main]
    async fn main() -> loco_rs::Result<()> {

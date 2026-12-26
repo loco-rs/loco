@@ -32,11 +32,11 @@ use std::sync::Arc;
 === *: values [test]
 mut app: TestApp
 === docs/explanation/appcontext-and-di.md: pub struct AppContext(Arc<Components>);
-use loco_rs::{app::SharedStore, clock::Clock, config::Config, environment::Environment, storage::Storage, *};
+use loco_rs::{app::SharedStore, clock::Clock, config::Config, environment::Environment, error_reporter::ErrorReporter, storage::Storage, *};
 use axum::extract::FromRef;
 {{snippet}}
 === docs/reference/app-context.md: pub struct AppContext(Arc<Components>);
-use loco_rs::{app::SharedStore, clock::Clock, config::Config, environment::Environment, storage::Storage, *};
+use loco_rs::{app::SharedStore, clock::Clock, config::Config, environment::Environment, error_reporter::ErrorReporter, storage::Storage, *};
 use axum::extract::FromRef;
 {{snippet}}
 === docs/explanation/appcontext-and-di.md: "api key: {}"
@@ -180,6 +180,9 @@ pub struct Post {
     pub price: Decimal,
     pub published_at: Option<Timestamp>,
 }
+{{snippet}}
+=== docs/how-to/build-an-inertia-app.md: inertia.render("Home",
+use crate::inertia::AppInertia;
 {{snippet}}
 === docs/how-to/build-an-inertia-app.md: form: Result<Valid<Json<GreetingParams>>
 #[derive(FilteredDebug, Deserialize, Validate)]
@@ -497,6 +500,15 @@ impl WebhookSource for GitHub { const NAME: &'static str = "github"; }
 {{snippet}}
 === docs/how-to/verify-webhooks.md: sign(&config, body.as_bytes() [test]
 {{body server: axum_test::TestServer}}
+=== docs/how-to/write-task.md: vars.confirm(
+{{body vars: &task::Vars}}
+=== docs/how-to/model-validations-callbacks.md: AppContext::current()
+struct NotifyCommentersJob;
+impl Job for NotifyCommentersJob {
+    type Args = Comment;
+    async fn perform(_ctx: &AppContext, _comment: Comment) -> Result<()> { Ok(()) }
+}
+{{snippet}}
 === docs/how-to/write-task.md: fn tasks(tasks: &mut Tasks)
 use crate::tasks;
 use loco_rs::task::Tasks;
@@ -599,6 +611,11 @@ pub struct ReportArgs {}
 {{body}}
 === docs/extras/upgrades.md: async fn run(&self, ctx: &AppContext, vars: &task::Vars) -> Result<()> { todo!() }
 struct UserDelete;
+{{snippet}}
+=== docs/extras/upgrades.md: pub fn main() -> loco_rs::cli::Main
+use crate::app::App;
+{{snippet}}
+=== docs/extras/upgrades.md: myapp::app::main().await [test]
 {{snippet}}
 === docs/extras/upgrades.md: jobs.register::<Report>();
 use std::path::Path;
