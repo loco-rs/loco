@@ -262,6 +262,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - New apps have a `clippy.toml` and deny `unused_must_use` and `clippy::let_underscore_must_use`.
 - `#[db_enum(bool)]` stores an enum in a boolean column: Rails' `enum :status, { enabled: true, disabled: false }`.
 - `MessagePackRecord::dump` and `load` keep the relations a query loaded, and `RailsYaml` writes and reads a `Tracked` record with its changes (`dump_tracked`) and a record that is not saved (`dump_unsaved`).
+- `destroy_all()` on a `has_many through`: every join row the association reads is destroyed through its own delete, and the targets stay.
 - `Built::owner` and `Validator::owner` give the record an association builds or creates a row for, as Rails' `inverse_of` does.
 - Migrations: `t.timestamps().default(..)` and `default_sql(..)`, and `s.remove_constraint(table, name)` on PostgreSQL. `db.schema().reset_pk_sequence_named(table, key, sequence)` resets a sequence the key does not own.
 - `is_null()` and `is_not_null()` on a polymorphic field, `raw::quoting::quoted_time` for an instant, and `Header::Float` and `Header::Null` for an encrypted message.

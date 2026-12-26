@@ -21,8 +21,8 @@ error[E0277]: the trait bound `&str: loco_orm::query::Projection<Post, loco_orm:
 note: required by a bound in `Query::<M, S, L>::pluck`
  --> src/query.rs
   |
-  |     pub async fn pluck<P, I, E>(self, projection: P, db: &E) -> Result<Vec<P::Output>>
+  |     pub async fn pluck<P, I, E>(mut self, projection: P, db: &E) -> Result<Vec<P::Output>>
   |                  ----- required by a bound in this associated function
-  |     where
+...
   |         P: Projection<S, I>,
   |            ^^^^^^^^^^^^^^^^ required by this bound in `Query::<M, S, L>::pluck`

@@ -1027,6 +1027,9 @@ clients.delete(&client).on(&tx).await?;                  // dependent: clear the
 # Ok(()) }
 ```
 
+On a `has_many through`, `destroy` and `destroy_all` destroy the join rows, each through its own `DELETE`, and answer how many. The
+targets stay.
+
 A `before_destroy` that returns `Error::aborted` stops the destroy: the call is an `Err`, the row stays.
 `tests/suite_e/grp_correlated_d176/d176_features.rs` runs this page on SQLite and Postgres.
 

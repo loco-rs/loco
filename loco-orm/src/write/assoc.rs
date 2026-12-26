@@ -2985,6 +2985,40 @@ where
         self.unlink(db, Some(target), Some(Dependent::Delete)).await
     }
 
+    /// Unlink every target the association reads by destroying each join row through its own delete
+    /// (`collection.destroy_all`). The targets stay; each one runs the remove callbacks. Answers how many join rows.
+    pub async fn destroy_all<E>(&self, db: &E) -> Result<u64>
+    where
+        E: Executor + Suits<<R::Join as Model>::Write> + Suits<<R::Source as Model>::Write>,
+    {
+        async fn run<R, E>(owner: &R::Source, db: &E) -> Result<u64>
+        where
+            R: ThroughJoin,
+            R::Via: ThroughSource,
+            R::Source: Keyed + Writable,
+            R::Target: Keyed + Writable,
+            E: Executor,
+        {
+            use super::graph::Member;
+            let targets = ThroughManyOf::<R>::__new(owner);
+            // Rails' `destroy(load_target)`. Without a callback nothing asks for the targets.
+            let gone = if R::BEFORE_REMOVE.is_empty() && R::AFTER_REMOVE.is_empty() {
+                Vec::new()
+            } else {
+                targets.related().__in_all(db).await?
+            };
+            for target in &gone {
+                super::graph::before_remove::<R>(owner, Member::Stored(target))?;
+            }
+            let rows = targets.unlink(db, None, Some(Dependent::Delete)).await?;
+            for target in &gone {
+                super::graph::after_remove::<R>(owner, Member::Stored(target))?;
+            }
+            Ok(rows)
+        }
+        in_tx!(db, run::<R, _>; self.owner)
+    }
+
     /// Unlink every target the association reads (`collection.clear`): their join rows are
     /// deleted. A scoped association leaves the join rows of targets outside its scope.
     pub async fn clear<E>(&self, db: &E) -> Result<u64>
