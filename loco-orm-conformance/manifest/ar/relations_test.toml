@@ -2876,7 +2876,8 @@ area = "querying"
 ruby = "test_#{method}_with_blank_value"
 class = "RelationTest"
 kind = "test"
-status = "compile-fail"
+status = "port"
+decision = "D4150"
 
 [[test]]
 id = "relations__test_multiple_find_or_create_by_within_transactions"

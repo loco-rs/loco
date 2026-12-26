@@ -77,3 +77,45 @@ async fn relations__test_relation_with_private_kernel_method() {
     let open = replies.filter(Reply::approved.eq(true)).all().on(&tx).await;
     check("L2426", &Relation("Reply", open.unwrap()));
 }
+
+/// `test "#{method} with blank value"`, once per method that takes a list: a blank string adds nothing to the query.
+/// Relations and columns are typed, so `includes`, `eager_load`, `preload`, `left_outer_joins`, `references` and
+/// `unscope` take no string; the other methods take a raw text.
+#[tokio::test]
+async fn relations__test_method_with_blank_value() {
+    use loco_orm::sql::raw_expr;
+    if known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "blank-raw-text",
+    ) || known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "blank-raw-text",
+    ) {
+        return;
+    }
+    let cx = Cx::new(&["accounts"]).await;
+    let dialect = cx.db().dialect();
+    let plain = Topic::query().to_sql(dialect).unwrap();
+    let blank = || raw_expr::<i64>("");
+    // The tests run in the order of their names: `annotate` is the first of the twelve.
+    let nothing_added = [
+        ("L2513#0", Topic::query().annotate("").to_sql(dialect)),
+        (
+            "L2513#2",
+            Topic::query().group_records(blank()).to_sql(dialect),
+        ),
+        ("L2513#4", Topic::query().joins_sql("").to_sql(dialect)),
+        (
+            "L2513#6",
+            Topic::query().optimizer_hints("").to_sql(dialect),
+        ),
+        ("L2513#7", Topic::query().order(blank()).to_sql(dialect)),
+        (
+            "L2513#10",
+            Topic::query().narrow_select(blank()).to_sql(dialect),
+        ),
+    ];
+    for (key, sql) in nothing_added {
+        check_held(key, &["assert_empty"], sql.unwrap() == plain);
+    }
+}
