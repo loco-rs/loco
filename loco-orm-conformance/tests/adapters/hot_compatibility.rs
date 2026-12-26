@@ -65,7 +65,7 @@ async fn hot_compatibility__test_insert_after_remove_column() {
         .on(cx.db())
         .await
         .unwrap();
-    let record = HotCompatibility::find(record.id).on(cx.db()).await.unwrap();
+    let record = record.reload().on(cx.db()).await.unwrap();
     check("L42", &record.foo);
 }
 
@@ -88,7 +88,7 @@ async fn hot_compatibility__test_update_after_remove_column() {
         "L49",
         &i64::try_from(HotCompatibility::COLUMNS.len()).unwrap(),
     );
-    let record = HotCompatibility::find(record.id).on(cx.db()).await.unwrap();
+    let record = record.reload().on(cx.db()).await.unwrap();
     check("L52", &record.foo);
     record
         .change()

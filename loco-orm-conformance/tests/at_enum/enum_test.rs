@@ -1,6 +1,7 @@
 //! `enum_test.rb`: `enum` declarations of `Book` (`#[db_enum]` columns of `EBook`).
 use super::models::*;
 use loco_orm::types::{DbFloatEnum, DbIntEnum};
+use loco_orm::NewRow as _;
 use loco_orm_conformance::fixtures::books;
 use loco_orm_conformance::oracle::{check_held, known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
@@ -912,31 +913,23 @@ async fn enum__test_uses_default_status_when_no_status_is_provided_in_fixtures()
 
 #[tokio::test]
 async fn enum__test_uses_default_value_from_database_on_initialization() {
-    if known_gap(Dialect::Sqlite, "new-database-default")
-        || known_gap(Dialect::Postgres, "new-database-default")
-    {
-        return;
-    }
-    let _cx = Cx::new(FIXTURES).await;
-    // `Book.new` has the column default before it is saved; an unsaved `EBook` does not.
-    let book = EBook::new();
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Book.new`: the unsaved record reads the column default.
+    let book = EBook::new().unsaved(&tx).await.unwrap();
     check(
         "L820",
-        &(book.attribute(EBook::status) == Some(BStatus::Proposed)),
+        &(book.get(EBook::status) == Some(BStatus::Proposed)),
     );
 }
 
 #[tokio::test]
 async fn enum__test_uses_default_value_from_database_on_initialization_when_using_custom_mapping() {
-    if known_gap(Dialect::Sqlite, "new-database-default")
-        || known_gap(Dialect::Postgres, "new-database-default")
-    {
-        return;
-    }
-    let _cx = Cx::new(FIXTURES).await;
-    // `Book.new` has the column default before it is saved; an unsaved `EBook` does not.
-    let book = EBook::new();
-    check("L825", &(book.attribute(EBook::cover) == Some(Cover::Hard)));
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `Book.new`: the unsaved record reads the column default.
+    let book = EBook::new().unsaved(&tx).await.unwrap();
+    check("L825", &(book.get(EBook::cover) == Some(Cover::Hard)));
 }
 
 #[tokio::test]

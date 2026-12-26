@@ -912,7 +912,7 @@ async fn base__test_non_valid_identifier_column_name() {
     let weird = weird
         .change()
         .set(BmWeird::a_b, "value2")
-        .update()
+        .update_columns()
         .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("update: {e}"));
@@ -1213,10 +1213,9 @@ async fn base__test_find_symbol_ordered_last() {
     let tx = cx.tx().await;
     let last = BmDeveloper::query()
         .order(BmDeveloper::salary.asc())
-        .all()
+        .last()
         .on(&tx)
-        .await
-        .map(|rows| rows.into_iter().last());
+        .await;
     check("L1440", &last);
 }
 
@@ -1675,14 +1674,15 @@ async fn base__test_successful_comparison_of_like_class_records() {
 /// A dup is a fresh draft: it carries no associations, so the copy has no posts (D205).
 #[tokio::test]
 async fn base__test_dup_does_not_copy_associations() {
+    use loco_orm_conformance::ar::assoc::f1::{Author, Post};
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let author = Author::find(Id::new(1))
         .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
-    let posts = Post::query()
-        .filter(Post::author_id.eq(1))
+    let posts = author
+        .related(Author::posts)
         .order(Post::id.asc())
         .all()
         .on(&tx)
@@ -1694,8 +1694,8 @@ async fn base__test_dup_does_not_copy_associations() {
         .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
-    let none = Post::query()
-        .filter(Post::author_id.eq(copy.id.into_inner()))
+    let none = copy
+        .related(Author::posts)
         .all()
         .on(&tx)
         .await
