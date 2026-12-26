@@ -106,9 +106,9 @@ async fn associations__left_outer_join_association__test_left_outer_joins_count_
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (rows, sql) = capture(Post::query().left_joins(Post::comments).all().on(&tx)).await;
+    // Rails asserts the size; the trace marks this statement volatile.
+    let rows = Post::query().left_joins(Post::comments).all().on(&tx).await;
     check("L43", &rows.unwrap().len());
-    check_sql("L43", &sql);
     let (count, sql) = capture(Post::query().left_joins(Post::comments).count().on(&tx)).await;
     check("L44", &count.unwrap());
     check_sql("L44", &sql);
