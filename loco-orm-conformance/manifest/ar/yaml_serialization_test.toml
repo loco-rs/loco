@@ -91,8 +91,8 @@ area = "serialization"
 ruby = "test_new_records_remain_new_after_round_trip"
 class = "YamlSerializationTest"
 kind = "def"
-status = "compile-fail"
-decision = "D255"
+status = "port"
+decision = "D4001"
 
 [[test]]
 id = "yaml_serialization__test_types_of_virtual_columns_are_not_changed_on_round_trip"
@@ -161,8 +161,8 @@ area = "serialization"
 ruby = "test_yaml_encoding_keeps_mutations"
 class = "YamlSerializationTest"
 kind = "def"
-status = "compile-fail"
-decision = "D255"
+status = "port"
+decision = "D4001"
 
 [[test]]
 id = "yaml_serialization__test_yaml_encoding_keeps_false_values"

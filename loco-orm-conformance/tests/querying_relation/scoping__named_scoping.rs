@@ -1055,3 +1055,41 @@ async fn scoping__named_scoping__test_chaining_with_duplicate_joins() {
         .unwrap();
     check("L451", &size);
 }
+
+// Rails refuses a scope named like a method of a relation (`records`, `to_sql`, `explain`). A scope
+// of that name is accepted here, and a chained call runs the method of `Query` instead.
+#[tokio::test]
+async fn scoping__named_scoping__test_scopes_name_is_relation_method() {
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "scope-name-not-refused",
+    ) {
+        return;
+    }
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "scope-name-not-refused",
+    ) {
+        return;
+    }
+    unreachable!("the gap is built: check it here, or make the row `compile-fail` again (D4001)");
+}
+
+// Rails refuses a scope named like a class method of a record (`create`, `relation`, `all`, `name`).
+// The scope macros refuse no name here.
+#[tokio::test]
+async fn scoping__named_scoping__test_reserved_scope_names() {
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "scope-name-not-refused",
+    ) {
+        return;
+    }
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "scope-name-not-refused",
+    ) {
+        return;
+    }
+    unreachable!("the gap is built: check it here, or make the row `compile-fail` again (D4001)");
+}

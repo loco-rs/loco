@@ -2979,7 +2979,8 @@ area = "associations"
 ruby = "test_dangerous_association_name_raises_ArgumentError"
 class = "HasManyAssociationsTest"
 kind = "test"
-status = "compile-fail"
+status = "port"
+decision = "D4001"
 tags = ["d212:was:compile-fail"]
 
 [[test]]
@@ -3250,7 +3251,8 @@ area = "associations"
 ruby = "test_invalid_key_raises_with_message_including_all_default_options"
 class = "HasManyAssociationsTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+decision = "D4001"
 
 [[test]]
 id = "associations__has_many_associations__test_key_ensuring_owner_was_is_valid_when_dependent_option_is_destroy_async"

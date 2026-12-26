@@ -131,3 +131,39 @@ async fn yaml_serialization__test_yaml_encoding_keeps_false_values() {
     let dumped: RoundTripTopic = load(&dump(&topic));
     check("L149", &dumped.approved);
 }
+
+// Rails dumps an unsaved record to YAML and loads it as an unsaved record. A draft has no YAML form here.
+#[tokio::test]
+async fn yaml_serialization__test_new_records_remain_new_after_round_trip() {
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "yaml-of-unsaved-changes",
+    ) {
+        return;
+    }
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "yaml-of-unsaved-changes",
+    ) {
+        return;
+    }
+    unreachable!("the gap is built: check it here, or make the row `compile-fail` again (D4001)");
+}
+
+// Rails dumps a changed record to YAML with its old values and its changes. `Tracked` has no YAML form here.
+#[tokio::test]
+async fn yaml_serialization__test_yaml_encoding_keeps_mutations() {
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "yaml-of-unsaved-changes",
+    ) {
+        return;
+    }
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "yaml-of-unsaved-changes",
+    ) {
+        return;
+    }
+    unreachable!("the gap is built: check it here, or make the row `compile-fail` again (D4001)");
+}
