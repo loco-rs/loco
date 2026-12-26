@@ -43,7 +43,7 @@ async fn binary__test_load_save() {
         .unwrap_or_else(|e| panic!("delete_all: {e}"));
     for (n, data) in FILES.iter().enumerate() {
         let bin = Binary::new().set(Binary::data, data.to_vec());
-        check(&format!("L32#{n}"), &bin.get(Binary::data));
+        check(&format!("L32#{n}"), &bin.attribute(Binary::data));
         let bin = bin
             .create()
             .on(&tx)

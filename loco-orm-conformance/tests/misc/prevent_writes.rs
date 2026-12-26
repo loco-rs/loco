@@ -499,10 +499,9 @@ async fn connection_adapters__connection_swapping_nested__test_prevent_writes_ca
         return;
     }
     let _cx = Cx::new(&[]).await;
-    let r = registry(&[PRIMARY, SECONDARY]).await;
+    let r = registry(&[Base::ROOT, PRIMARY, SECONDARY]).await;
     let writing = Scope::new().role(Role::Writing);
-    // `ActiveRecord::Base.lease_connection` is the writing default (primary) pool.
-    check("L440", &!prevented(&r, PRIMARY, &writing));
+    check("L440", &!prevented(&r, Base::ROOT, &writing));
     check("L441", &!prevented(&r, PRIMARY, &writing));
     check("L442", &!prevented(&r, SECONDARY, &writing));
     let p_read = writing.on(&[PRIMARY]).role(Role::Reading);
@@ -532,20 +531,22 @@ async fn connection_adapters__connection_swapping_nested__test_application_recor
         return;
     }
     let _cx = Cx::new(&[]).await;
-    let r = registry(&[PRIMARY]).await;
+    // `ApplicationRecord` is a primary class: it connects under the name of `ActiveRecord::Base`.
+    let app_record = Base::APPLICATION_RECORD;
+    let r = registry(&[app_record]).await;
     let app = Scope::new().role(Role::Writing);
-    check("L496", &!prevented(&r, PRIMARY, &app));
-    check("L497", &!prevented(&r, PRIMARY, &app));
+    check("L496", &!prevented(&r, Base::ROOT, &app));
+    check("L497", &!prevented(&r, app_record, &app));
     check(
         "L500",
-        &prevented(&r, PRIMARY, &app.on(&[PRIMARY]).role(Role::Reading)),
+        &prevented(&r, app_record, &app.on(&[app_record]).role(Role::Reading)),
     );
     check(
         "L506",
         &prevented(
             &r,
-            PRIMARY,
-            &app.on(&[PRIMARY]).role_preventing(Role::Writing, true),
+            app_record,
+            &app.on(&[app_record]).role_preventing(Role::Writing, true),
         ),
     );
 }

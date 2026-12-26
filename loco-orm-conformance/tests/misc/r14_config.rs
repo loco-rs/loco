@@ -19,13 +19,13 @@ async fn connection_adapters__connection_handler__test_validates_db_configuratio
 #[tokio::test]
 async fn database_configurations__hash_config__test_validate_checks_the_adapter_exists() {
     let _cx = Cx::new(&[]).await;
-    // `HashConfig.new(adapter: "abstract").validate!` is true for an adapter that exists; here a SQLite URL.
-    check(
-        "L280",
-        &loco_orm::database_url::DatabaseUrl::parse("sqlite::memory:").is_ok(),
-    );
+    // `config.validate!` resolves the adapter by its name.
+    let adapters = AdapterRegistry::default();
+    check("L280", &adapters.resolve("abstract").is_ok());
+    check_err("L282", &adapters.resolve("potato"));
+    // A URL that names it is refused as well.
     check_err(
-        "L282",
+        "L282#0",
         &loco_orm::database_url::DatabaseUrl::parse("potato://localhost/app").map(|_| ()),
     );
 }
@@ -33,9 +33,20 @@ async fn database_configurations__hash_config__test_validate_checks_the_adapter_
 #[tokio::test]
 async fn database_configurations__hash_config__test_inspect_does_not_show_secrets() {
     let _cx = Cx::new(&[]).await;
-    let options = ConnectOptions::new("postgres://user:hunter2@localhost/app");
-    let shown = format!("{options:?}");
-    check_held("L289", &["assert_equal"], !shown.contains("hunter2"));
+    // Rails shows the environment, the name and the adapter; `Debug` shows every setting but the password's value.
+    let url = loco_orm::database_url::DatabaseUrl::parse("postgres://:hunter2@/").unwrap();
+    let config = loco_orm::database_url::DatabaseConfigs::new()
+        .named("default_env", "primary", url)
+        .configurations()
+        .remove(0);
+    let given = config.url.password.as_deref() == Some("hunter2");
+    let shown = format!("{config:?}");
+    let named = ["default_env", "primary", "Postgres"];
+    check_held(
+        "L289",
+        &["assert_equal"],
+        given && named.iter().all(|part| shown.contains(part)) && !shown.contains("hunter2"),
+    );
 }
 
 #[tokio::test]
@@ -67,14 +78,8 @@ async fn encryption__config__test_required_keys_will_raise_a_config_error_when_a
 #[tokio::test]
 async fn database_configurations__hash_config__test_default_schema_dump_value() {
     let _cx = Cx::new(&[]).await;
-    // `HashConfig.new(.., adapter: "abstract").schema_dump` is `schema.rb`; loco-orm's default is
-    // the dump file `schema.rs` (`SchemaFile::Default`), not a name written in the config.
-    let config = loco_orm::migrate::DbConfig::from_url("primary", "postgres://localhost/foo");
-    check_held(
-        "L217",
-        &["assert_equal"],
-        config.schema_dump == loco_orm::migrate::SchemaFile::Default,
-    );
+    let config = loco_orm::migrate::DbConfig::primary("sqlite::memory:");
+    check("L217", &crate::hash_config::schema_dump(&config));
 }
 
 // ---- registration_test.rb (unit XN, D3304): `ConnectionAdapters.register` / `resolve`. -----------

@@ -14,13 +14,9 @@ use loco_orm_conformance::prelude::*;
 async fn dirty__test_partial_insert_off_with_unchanged_default_function_attribute() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let made = Aircraft::new()
-        .set(Aircraft::name, "Boeing")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L944", &made.name);
+    let aircraft = Aircraft::new().set(Aircraft::name, "Boeing");
+    check("L944", &aircraft.attribute(Aircraft::name));
+    let made = aircraft.create().on(&tx).await.unwrap();
     let aircraft = Aircraft::find(made.id).on(&tx).await.unwrap();
     check("L949", &aircraft.name);
     check_in_delta(
@@ -39,19 +35,16 @@ async fn dirty__test_partial_insert_off_with_changed_default_function_attribute(
         .naive_utc()
         .with_nanosecond(0)
         .unwrap();
-    let made = Aircraft::new()
+    let aircraft = Aircraft::new()
         .set(Aircraft::name, "Boeing2")
-        .set(Aircraft::manufactured_at, Some(when))
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L959", &made.name);
+        .set(Aircraft::manufactured_at, Some(when));
+    check("L959", &aircraft.attribute(Aircraft::name));
     check_held(
         "L960",
         &["assert_equal"],
-        made.manufactured_at == Some(when),
+        aircraft.attribute(Aircraft::manufactured_at) == Some(when),
     );
+    let made = aircraft.create().on(&tx).await.unwrap();
     let aircraft = Aircraft::find(made.id).on(&tx).await.unwrap();
     check("L965", &aircraft.name);
     check_held(
