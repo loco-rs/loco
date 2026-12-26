@@ -320,29 +320,6 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 - The value of a filtered field is also hidden when it comes after the first 2 MB of a body (an app that raised the limit), when it is only blanks, and when a handler reads JSON or a form from a body whose content type is missing or names something else. It was in the log, in error reports and on the development error page.
 - When a filtered value is too long to look for (more than 2 MB of them in one body, or 64 KB in one multipart field), or its body is too broken to read, the text of an error is left out of the log, of error reports and of the development error page. It could quote the value.
 - Jobs queued in one batch, or in the same millisecond on SQLite, run in the order they were queued. They ran in random order.
-- A model's `inspect_override` and `inspect_attribute` also hold for a new, a changed and a partly read record, and for `{:?}`. A value the model hides was shown in clear there. `filter_attributes` now also covers the `{:?}` of new records and of changes.
-- PostgreSQL: a migration and the schema dump keep the length and the precision of an array's elements: `varchar(10)[]`, `char(3)[]`, `timestamp(3)[]`, `time(2)[]`. They were dropped, so a database loaded from `schema.rs` had other types. Dump the schema again. Another option on the element (`null`, `default`, `index`), which was ignored, is refused: write it after `array(..)`.
-- PostgreSQL: `change_column` follows the migration's `datetime_type`, and a dump keeps a `time` column without a precision, and one with a time zone, as they are.
-- Loading fixtures is one transaction, or a savepoint of the open one, as in Rails: `insert_fixtures_set`, `Fixtures::load` and `clear`, `FixtureFolder::load` and `FixtureCache::load`. A failed insert left the tables emptied and half written. On a PostgreSQL superuser connection triggers and foreign keys are now off during a load through the pool too, as they were in a transaction. A load on a held connection (`Conn`) without an open transaction is refused: call `begin_transaction` first.
-- `create`, `update`, `touch` and the writers of an association return what `after_write`, `after_write_in`, `before_commit_in` and `after_commit_in` wrote to the row, as in Rails. The record in hand was stale, its lock version too, so the next update failed with `Error::Stale`.
-- `owner.assoc(..).create(..)` of a `has_many`, and `push` of a `has_many through`, run in one transaction with the callbacks of the row they make. Outside a transaction a failing `after_write` left the row in the database, and `before_commit_in` did not run.
-- `includes(..)` of a table the query refers to is joined by every read, calculation and bulk write, nested and `through` includes too. Only `all` joined it; `first`, `find`, `count` and the others sent the condition without the table. `size`, `many` and `exactly_one` of an `eager_load` count records, not joined rows.
-- `sum`, `average`, `minimum` and `maximum` of a column join the `includes` of the query, as Rails does.
-- A grouped `count` after `distinct` counts distinct records.
-- A signed id names the base class of a single-table family, so `Animal::find_signed` finds the id a `Dog` issued. An id a subtype issued before is no longer valid.
-- `record.ciphertext_for(..)` of an unchanged attribute is the ciphertext the row holds.
-- `IgnoreCase::read` reads the column itself when it holds clear text and unencrypted data is supported.
-- `pluck` and `pick` read the relations of `includes` through a `LEFT JOIN`, as Rails does: `Post::query().includes(Post::comments).pluck(Post::title)` has a title for each comment. They left the include out. A limit counts the posts, with `eager_load` too. An include that cannot be joined (polymorphic, or with a filter, order or limit) is an error there. `preload` and `select` join nothing.
-- `preload(..)` stays a statement of its own when the query refers to the table; it became a join, as `includes` does.
-- `0.0..f64::INFINITY` in `in_range` is `>= 0.0`, and every other infinite end is no bound, also `infinity` of a PostgreSQL date, time or numeric, with the SQL Rails sends. The exclusive form left out the rows that hold infinity.
-- An empty string is no PostgreSQL range: `"".parse::<PgRange<_>>()` is an error, and `parse_blank_as_none` gives `None`, as Rails' cast does. It was read as the empty range.
-- `Debug` shows no value that `filter_attributes`, or `logger.filter_parameters` in a Loco app, hides. The process-wide filters now hold for every model, not only for one with `#[model(filter_attributes)]`, and for transient fields, nested params, statement and cache events, raw statements and their results. The `Debug` of a validation error leaves out the refused value, and that of encryption keys and settings, database configurations and console commands the secret.
-- The SQL log knows the columns of a raw `INSERT INTO users (token) VALUES (?)`, so it hides a filtered value there too.
-- `bind_null` of `raw::condition`, and a `null` in `insert_fixtures_set`, fit a column of any type on PostgreSQL. They were sent as text.
-- PostgreSQL: a `CHECK` constraint is read and dumped as Rails does: with its casts, and without the parentheses the database adds. `price > 5::numeric / 2` was dumped as an integer division, and a check that holds the text ` NOT VALID` was cut there. Dump the schema again.
-- `nth`, `last_entry` and `take` of a collection that is not loaded read what they are asked for with a `LIMIT`, in the order of the primary key. They read every row.
-- `after_find` and `after_initialize` run once for a record that `eager_load` joins several times.
-- `delete(record)` of an association runs `before_remove` and `after_remove` for the record it is given, a member or not, as in Rails. A record without a join row was skipped.
 
 ### Changed
 
