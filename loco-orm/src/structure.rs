@@ -290,26 +290,49 @@ fn execution_failed(tool: &str, args: &[String], cause: &str) -> String {
     )
 }
 
+/// What the tools of PostgreSQL read from the environment (Rails `psql_env`): where the server is, who connects, and the
+/// `ssl..` keys of the URL. Never an argument: every user of the machine can read the arguments of a process.
+fn psql_env(parts: &crate::database_url::DatabaseUrl) -> Vec<(String, String)> {
+    let param = |names: &[&str]| names.iter().find_map(|name| parts.param(name));
+    let of_params = [
+        ("PGOPTIONS", &["options"][..]),
+        ("PGAPPNAME", &["application_name"]),
+        ("PGSSLMODE", &["sslmode", "ssl-mode"]),
+        ("PGSSLCERT", &["sslcert", "ssl-cert"]),
+        ("PGSSLKEY", &["sslkey", "ssl-key"]),
+        ("PGSSLROOTCERT", &["sslrootcert", "ssl-root-cert", "ssl-ca"]),
+    ];
+    let host = parts.host.clone();
+    let port = parts.port.map(|p| p.to_string());
+    [
+        (
+            "PGHOST",
+            host.or_else(|| param(&["host"]).map(str::to_owned)),
+        ),
+        ("PGHOSTADDR", param(&["hostaddr"]).map(str::to_owned)),
+        (
+            "PGPORT",
+            port.or_else(|| param(&["port"]).map(str::to_owned)),
+        ),
+        ("PGUSER", parts.user.clone()),
+        ("PGPASSWORD", parts.password.clone()),
+    ]
+    .into_iter()
+    .chain(of_params.map(|(key, names)| (key, param(names).map(str::to_owned))))
+    .filter_map(|(key, value)| Some((key.to_owned(), value?)))
+    .collect()
+}
+
 /// The `pg_dump` arguments Rails builds (`--schema-only --no-privileges --no-owner --file F`, then
 /// ignored tables, schemas, extra flags, and the database name) and the environment that carries
-/// the connection (`PGHOST`, `PGPORT`, `PGUSER`, `PGPASSWORD`) taken from the URL.
+/// the connection ([`psql_env`]).
 fn pg_dump_args(
     url: &str,
     path: &Path,
     options: &StructureDump,
 ) -> Result<(Vec<(String, String)>, Vec<String>)> {
     let parts = crate::database_url::DatabaseUrl::parse(url)?;
-    let mut env = Vec::new();
-    for (key, value) in [
-        ("PGHOST", parts.host.clone()),
-        ("PGPORT", parts.port.map(|p| p.to_string())),
-        ("PGUSER", parts.user.clone()),
-        ("PGPASSWORD", parts.password.clone()),
-    ] {
-        if let Some(value) = value {
-            env.push((key.to_owned(), value));
-        }
-    }
+    let env = psql_env(&parts);
     let mut args: Vec<String> = ["--schema-only", "--no-privileges", "--no-owner", "--file"]
         .into_iter()
         .map(str::to_owned)
@@ -387,12 +410,16 @@ pub async fn load_with(url: &str, path: &Path, options: &StructureLoad) -> Resul
             Ok(())
         }
         Dialect::Postgres => {
+            let parts = crate::database_url::DatabaseUrl::parse(url)?;
             let out = Command::new("psql")
-                .args(["-v", "ON_ERROR_STOP=1", "-q", "-X", "-f"])
-                .arg(path)
+                .args(["--set", "ON_ERROR_STOP=1", "--quiet", "--no-psqlrc"])
+                .args(["--output", "/dev/null"])
                 .args(&options.extra_flags)
                 .args(flags_for(&options.driver_flags, Dialect::Postgres))
-                .arg(url)
+                .arg("--file")
+                .arg(path)
+                .arg(parts.database_name().unwrap_or_default())
+                .envs(psql_env(&parts))
                 .envs(options.env.iter().map(|(k, v)| (k, v)))
                 .output()
                 .map_err(|e| failure(format!("could not run psql: {e}")))?;
@@ -405,5 +432,42 @@ pub async fn load_with(url: &str, path: &Path, options: &StructureLoad) -> Resul
                 )))
             }
         }
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests {
+    use super::*;
+
+    fn env_of(url: &str) -> Vec<String> {
+        let parts = crate::database_url::DatabaseUrl::parse(url).unwrap();
+        let env = psql_env(&parts).into_iter();
+        env.map(|(key, value)| format!("{key}={value}")).collect()
+    }
+
+    #[test]
+    fn the_connection_goes_in_the_environment() {
+        assert_eq!(
+            env_of("postgres://jane:s3%40t@db.example:6432/app?sslmode=verify-full&sslrootcert=root.crt"),
+            [
+                "PGHOST=db.example",
+                "PGPORT=6432",
+                "PGUSER=jane",
+                "PGPASSWORD=s3@t",
+                "PGSSLMODE=verify-full",
+                "PGSSLROOTCERT=root.crt",
+            ]
+        );
+        assert_eq!(
+            env_of("postgres:///app?host=/run/postgresql&port=6432&options=-c%20search_path%3Dx&ssl-mode=require"),
+            [
+                "PGHOST=/run/postgresql",
+                "PGPORT=6432",
+                "PGOPTIONS=-c search_path=x",
+                "PGSSLMODE=require",
+            ]
+        );
+        assert_eq!(env_of("postgres:///app"), [""; 0]);
     }
 }

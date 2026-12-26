@@ -61,6 +61,43 @@ fn ambiguous_pool_keys_are_errors() {
     assert!(PoolSettings::from_pairs(&[("max_age", Some("soon"))]).is_err());
 }
 
+/// Rails `(max_connections || 5).clamp(0, 5)`: a large pool does not run as many asynchronous queries.
+#[test]
+fn threads_follow_the_connections_up_to_five() {
+    let threads = |pairs: Pairs<'_>| s(pairs).max_threads();
+    assert_eq!(threads(&[("max_connections", Some("10"))]), 5);
+    assert_eq!(threads(&[("max_connections", Some("3"))]), 3);
+    assert_eq!(threads(&[("max_connections", Some("-1"))]), 5);
+    assert_eq!(
+        threads(&[("max_connections", Some("10")), ("max_threads", Some("8"))]),
+        8
+    );
+    assert_eq!(threads(&[("max_threads", Some("0"))]), 0);
+    assert_eq!(s(&[("max_connections", Some("10"))]).max_queue(), 20);
+}
+
+/// Zero and less turn a limit off; they do not make every connection too old, nor the reaper run without a pause.
+#[test]
+fn zero_is_no_limit() {
+    for none in ["0", "-1"] {
+        let settings = s(&[
+            ("max_age", Some(none)),
+            ("idle_timeout", Some(none)),
+            ("keepalive", Some(none)),
+        ]);
+        assert_eq!(settings.max_age, None);
+        assert_eq!(settings.idle_timeout, None);
+        assert_eq!(settings.keepalive, None);
+        assert_eq!(settings.reaping_frequency, Some(Duration::from_secs(20)));
+    }
+    let settings = s(&[("max_age", Some("7"))]);
+    assert_eq!(settings.reaping_frequency, Some(Duration::from_secs(7)));
+    assert_eq!(
+        s(&[("keepalive", Some("true"))]).keepalive,
+        s(&[]).keepalive
+    );
+}
+
 #[test]
 fn timing_keys() {
     assert_eq!(
