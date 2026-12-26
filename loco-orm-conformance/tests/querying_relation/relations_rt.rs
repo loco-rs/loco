@@ -12,7 +12,7 @@ use loco_orm_conformance::ar::assoc::Contract;
 use loco_orm_conformance::ar::assoc::{Comment as AComment, Post as APost};
 use loco_orm_conformance::ar::rt::{RtBrokenCar, RtComment, RtCommentAuthor, RtContract};
 use loco_orm_conformance::models::{Author, Post};
-use loco_orm_conformance::oracle::unchecked;
+use loco_orm_conformance::oracle::{check_holds, unchecked};
 use loco_orm_conformance::oracle::{check_relation_sql, check_sql_tail, rails_skipped};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::h::Having;

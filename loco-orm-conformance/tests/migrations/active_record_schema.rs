@@ -128,8 +128,6 @@ async fn active_record_schema__test_timestamps_with_implicit_default_on_create_t
 
 #[tokio::test]
 async fn active_record_schema__test_timestamps_with_implicit_default_on_change_table() {
-    // `t.timestamps default: Time.now`
-    for dialect in OracleDialect::ALL {}
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table("has_timestamps", |t| {
@@ -149,8 +147,6 @@ async fn active_record_schema__test_timestamps_with_implicit_default_on_change_t
     if rails_skipped() {
         return;
     }
-    // `t.timestamps default: Time.now`
-    for dialect in OracleDialect::ALL {}
     let mut m = Mig::new().await;
     // `bulk: true` joins the `ALTER`s into one statement; the catalog result is the same.
     m.apply(|s| {

@@ -208,15 +208,6 @@ struct PgArrayNames {
     pub names: Option<Vec<String>>,
 }
 
-/// `PgArray.new[name]`: what a new record holds before anything is set.
-fn new_value<M: Model>(record: &loco_orm::write::Unsaved<M>, name: &str) -> serde_json::Value {
-    let attributes = record.attributes();
-    let found = attributes.iter().find(|(n, _)| *n == name);
-    found.map_or(serde_json::Value::Null, |(_, b)| {
-        loco_orm_conformance::ser::bind(b)
-    })
-}
-
 #[tokio::test]
 async fn adapters__postgresql__array__test_default() {
     if rails_skipped() {
@@ -242,7 +233,7 @@ async fn adapters__postgresql__array__test_default() {
     });
     check("L87", &ints);
     let record = PgArrayScore::new().unsaved(m.db()).await.unwrap();
-    check("L88", &new_value(&record, "score"));
+    check("L88", &record.get(PgArrayScore::score));
 }
 
 #[tokio::test]
@@ -265,5 +256,5 @@ async fn adapters__postgresql__array__test_default_strings() {
     let c = column(&m, "names").await;
     check("L97", &array_default(&c));
     let record = PgArrayNames::new().unsaved(m.db()).await.unwrap();
-    check("L98", &new_value(&record, "names"));
+    check("L98", &record.get(PgArrayNames::names));
 }
