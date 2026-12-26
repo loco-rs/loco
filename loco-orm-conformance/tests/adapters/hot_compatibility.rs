@@ -107,13 +107,6 @@ async fn hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_a
     if rails_skipped() {
         return;
     }
-    // The error is `Error::Database`, told from others by its text only.
-    if known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "cached-plan-error",
-    ) {
-        return;
-    }
     let cx = Cx::isolated(&[]).await;
     create_table(&cx).await;
     let record = HotCompatibility::new()
@@ -165,13 +158,6 @@ async fn hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_a
 async fn hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_nested_transactions()
 {
     if rails_skipped() {
-        return;
-    }
-    // The error is `Error::Database`, told from others by its text only.
-    if known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "cached-plan-error",
-    ) {
         return;
     }
     let cx = Cx::isolated(&[]).await;

@@ -84,15 +84,6 @@ async fn relations__test_relation_with_private_kernel_method() {
 #[tokio::test]
 async fn relations__test_method_with_blank_value() {
     use loco_orm::sql::raw_expr;
-    if known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "blank-raw-text",
-    ) || known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "blank-raw-text",
-    ) {
-        return;
-    }
     let cx = Cx::new(&["accounts"]).await;
     let dialect = cx.db().dialect();
     let plain = Topic::query().to_sql(dialect).unwrap();

@@ -407,7 +407,7 @@ relation__merging__test_merging_with_order_with_binds	ok	Read against the Rails 
 relation__merging__test_merging_with_order_without_binds	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
 relation__test_initialize_single_values	ok	Every value read from Query::values(); frozen and the five typed clauses are declared with unchecked().
 relation__test_multi_value_initialize	ok	Every value read from Query::values(); frozen and the five typed clauses are declared with unchecked().
-relation__test_multi_values_deduplication_with_merge	missing	`includes` and `preload` merged with themselves load once; `eager_load` selects its columns twice: known gap `merge-eager-load-twice`.
+relation__test_multi_values_deduplication_with_merge	built	`includes` and `preload` merged with themselves load once; `eager_load` selects its columns twice: known gap `merge-eager-load-twice`.
 relation__test_extensions	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
 relation__test_empty_where_values_hash	ok	All three asserted; the conditions are on separate queries and not added to one, which has the same effect.
 relation__test_has_values	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.

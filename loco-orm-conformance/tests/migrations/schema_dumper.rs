@@ -10,7 +10,7 @@
 //! `t.index([..]).name(..)`.
 use loco_orm::migrate::{Compat, DatetimeType, DumpOptions};
 use loco_orm_conformance::mig::{Mig, Step};
-use loco_orm_conformance::oracle::{known_gap, Dialect};
+use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 use std::fmt::Write as _;
 
@@ -77,9 +77,6 @@ async fn schema_dumper__test_dump_schema_versions_outputs_lexically_reverse_orde
 async fn schema_dumper__test_schema_dump_include_migration_version() {
     // `ActiveRecord::Schema[8.1].define`: the dump names the release whose defaults it was
     // written for, so a later release still loads the same schema. Ours has no such line.
-    if known_gap(Dialect::Sqlite, "dump-release") || known_gap(Dialect::Postgres, "dump-release") {
-        return;
-    }
     let cx = Cx::new(&[]).await;
     let out = dump_all(&cx, DumpOptions::new()).await;
     check_match("L47", &out, r"s\.compat\(Compat::V8_1\);");

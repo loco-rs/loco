@@ -9,9 +9,7 @@ use std::time::Duration;
 use loco_orm::connection_pool::Maintainable;
 use loco_orm::pool_settings::PoolSettings;
 use loco_orm::{ConnectOptions, Db};
-use loco_orm_conformance::oracle::{
-    check_held, check_raised, known_gap, rails_skipped, unchecked, Dialect,
-};
+use loco_orm_conformance::oracle::{check_held, check_raised, rails_skipped, unchecked, Dialect};
 use loco_orm_conformance::prelude::*;
 use serde_json::json;
 
@@ -948,12 +946,6 @@ async fn connection_pool__test_full_pool_exception() {
     if rails_skipped() {
         return;
     }
-    if known_gap(Dialect::Sqlite, "error-connection-pool") {
-        return;
-    }
-    if known_gap(Dialect::Postgres, "error-connection-pool") {
-        return;
-    }
     let _cx = Cx::new(&[]).await;
     let db = new_pool("full", &[("checkout_timeout", Some("0.001"))]).await;
     let pool = db.connection_pool();
@@ -1308,12 +1300,6 @@ async fn connection_pool__test_automatic_reconnect_can_be_disabled() {
 async fn connection_pool__test_non_bang_disconnect_and_clear_reloadable_connections_throw_exception_if_threads_dont_return_their_conns(
 ) {
     if rails_skipped() {
-        return;
-    }
-    if known_gap(Dialect::Sqlite, "error-connection-pool") {
-        return;
-    }
-    if known_gap(Dialect::Postgres, "error-connection-pool") {
         return;
     }
     let _cx = Cx::new(&[]).await;

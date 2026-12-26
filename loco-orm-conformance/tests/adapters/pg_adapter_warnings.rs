@@ -8,8 +8,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use loco_orm::raw;
 use loco_orm::warnings::{WarningAction, WarningPolicy};
 use loco_orm_conformance::oracle::{
-    check_err, check_held, check_match, known_gap, rails_skipped, unchecked,
-    Dialect as OracleDialect,
+    check_err, check_held, check_match, rails_skipped, unchecked, Dialect as OracleDialect,
 };
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
@@ -180,9 +179,6 @@ async fn adapters__postgresql__postgresql_adapter__test_raises_warnings_when_beh
         return;
     }
     // L736: `error.connection_pool`, which loco-orm keeps for `Error::Database` only.
-    if known_gap(OracleDialect::Postgres, "error-connection-pool") {
-        return;
-    }
     let cx = Cx::new(&[]).await;
     let db = cx.db();
     let r = with_policy(db, WarningPolicy::new(WarningAction::Raise), async {

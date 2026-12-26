@@ -2103,11 +2103,6 @@ async fn base__test_cannot_call_connected_to_on_the_abstract_class_that_did_not_
 async fn base__test_connected_to_many_cannot_be_called_with_classes_that_include_activerecord_base()
 {
     use loco_orm::{Base, Registry, Role, Scope, ShardKey};
-    if known_gap(OracleDialect::Sqlite, "scope-on-root")
-        || known_gap(OracleDialect::Postgres, "scope-on-root")
-    {
-        return;
-    }
     let cx = Cx::new(&[]).await;
     let reg = Registry::new().connect(Base::ROOT, ShardKey::DEFAULT, cx.db().clone());
     let scope = Scope::new().on(&[Base::ROOT]).role(Role::Writing);

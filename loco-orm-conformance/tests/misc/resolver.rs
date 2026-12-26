@@ -5,7 +5,7 @@
 use crate::database_url_env::rails_hash;
 use loco_orm::database_url::{Adapters, DatabaseConfigs, DatabaseUrl};
 use loco_orm::Dialect;
-use loco_orm_conformance::oracle::{self, known_gap, Dialect as OracleDialect};
+use loco_orm_conformance::oracle::{self, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 
 /// `resolve_db_config url`.
@@ -50,12 +50,6 @@ async fn database_configurations__resolver__test_url_sub_key() {
 #[tokio::test]
 async fn database_configurations__resolver__test_url_sub_key_merges_correctly() {
     if oracle::rails_skipped() {
-        return;
-    }
-    if known_gap(OracleDialect::Sqlite, "url-over-adapter") {
-        return;
-    }
-    if known_gap(OracleDialect::Postgres, "url-over-adapter") {
         return;
     }
     {

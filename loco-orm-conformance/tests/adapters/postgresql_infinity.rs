@@ -2,11 +2,10 @@
 use loco_orm::migrate::prelude::*;
 use loco_orm::pg::Infinitable;
 use loco_orm::prelude::*;
-use loco_orm::zone::{with_zone, TimeZone, Zoned};
+use loco_orm::types::AttributeInput;
+use loco_orm::zone::{with_zone, InfinitableZoned, TimeZone};
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::{
-    check_held, known_gap, rails_skipped, Dialect as OracleDialect,
-};
+use loco_orm_conformance::oracle::{check_held, rails_skipped, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 use serde_json::{json, Value};
@@ -256,7 +255,7 @@ async fn adapters__postgresql__infinity__test_type_casting_string_on_a_float_col
 #[model(table_name = "postgresql_infinities")]
 pub struct ZonedInfinity {
     pub id: Id<ZonedInfinity>,
-    pub datetime: Option<Zoned>,
+    pub datetime: Option<InfinitableZoned>,
 }
 
 #[tokio::test]
@@ -265,21 +264,19 @@ async fn adapters__postgresql__infinity__test_assigning_infinity_on_a_datetime_c
     if rails_skipped() {
         return;
     }
-    if known_gap(OracleDialect::Postgres, "zoned-infinity") {
-        return;
-    }
     let m = with_table().await;
     let pacific = TimeZone::named("Pacific Time (US & Canada)").unwrap();
-    // A finite time shows as itself, so only an infinite one equals what Rails recorded.
-    let shown = |r: &ZonedInfinity| r.datetime.as_ref().map(|at| at.0.to_rails_string());
+    let shown = |r: &ZonedInfinity| inf(&r.datetime.as_ref().map(|at| at.0));
     with_zone(pacific, async {
         for (created, reloaded, given) in [
-            ("L79", "L80", "infinity"),
-            ("L83", "L84", "Infinity"),
-            ("L87", "L88", "Infinity"),
+            ("L79", "L80", AttributeInput::from("infinity".to_owned())),
+            ("L83", "L84", f64::INFINITY.into()),
         ] {
             let r = ZonedInfinity::new()
-                .set(ZonedInfinity::datetime, Zoned::cast(given).unwrap())
+                .set(
+                    ZonedInfinity::datetime,
+                    InfinitableZoned::cast(given).unwrap(),
+                )
                 .create()
                 .on(m.db())
                 .await
@@ -288,6 +285,24 @@ async fn adapters__postgresql__infinity__test_assigning_infinity_on_a_datetime_c
             let r = ZonedInfinity::find(r.id).on(m.db()).await.unwrap();
             check(reloaded, &shown(&r));
         }
+        // `BigDecimal::INFINITY`: a decimal holds none here, and the record holds the same infinity.
+        let r = ZonedInfinity::new()
+            .set(
+                ZonedInfinity::datetime,
+                InfinitableZoned::cast(f64::INFINITY).unwrap(),
+            )
+            .create()
+            .on(m.db())
+            .await
+            .unwrap();
+        let infinite = |r: &ZonedInfinity| {
+            r.datetime
+                .as_ref()
+                .is_some_and(|at| at.0 == Infinitable::Infinity)
+        };
+        check_held("L87", &["assert_equal"], infinite(&r));
+        let r = ZonedInfinity::find(r.id).on(m.db()).await.unwrap();
+        check_held("L88", &["assert_equal"], infinite(&r));
     })
     .await;
 }

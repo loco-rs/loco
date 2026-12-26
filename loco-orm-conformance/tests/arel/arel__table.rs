@@ -187,15 +187,6 @@ async fn arel__table__test_new_should_accept_a_hash() {
 
 #[tokio::test]
 async fn arel__table__test_new_ignores_as_if_it_equals_name() {
-    // `from_alias` writes `"users" AS "users"`: the same rows, but the alias is not dropped.
-    for dialect in [
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        loco_orm_conformance::oracle::Dialect::Postgres,
-    ] {
-        if known_gap(dialect, "arel-alias-equals-name") {
-            return;
-        }
-    }
     let cx = Cx::arel().await;
     // `Table.new :users, as: "users"`: an alias equal to the name is no alias
     let q = User::query().from_alias::<UsersUsers>();

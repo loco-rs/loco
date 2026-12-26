@@ -5,7 +5,7 @@
 //! `errors[:pets].any?` is `any(..)` over the errors that `save` answers.
 
 use loco_orm_conformance::ar::va::*;
-use loco_orm_conformance::oracle::{check_holds, known_gap, Dialect};
+use loco_orm_conformance::oracle::{check_holds, Dialect};
 use loco_orm_conformance::prelude::*;
 
 type Outcome = Result<(), loco_orm::error::ValidationErrors>;
@@ -36,11 +36,6 @@ fn any_within(outcome: &Outcome) -> bool {
 #[tokio::test]
 async fn validations__length_validation__test_validates_size_of_association() {
     // A save does not judge `size(min = ..)` when no child is attached: the owner is written.
-    if known_gap(Dialect::Sqlite, "size-minimum-on-save")
-        || known_gap(Dialect::Postgres, "size-minimum-on-save")
-    {
-        return;
-    }
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `validates_size_of` is an attribute of the model, which compiled.
@@ -63,11 +58,6 @@ async fn validations__length_validation__test_validates_size_of_association() {
 #[tokio::test]
 async fn validations__length_validation__test_validates_size_of_association_using_within() {
     // A save does not judge `size(min = ..)` when no child is attached: the owner is written.
-    if known_gap(Dialect::Sqlite, "size-minimum-on-save")
-        || known_gap(Dialect::Postgres, "size-minimum-on-save")
-    {
-        return;
-    }
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     check_holds("L27", true);
@@ -99,11 +89,6 @@ async fn validations__length_validation__test_validates_size_of_association_usin
 #[tokio::test]
 async fn validations__length_validation__test_validates_size_of_association_utf8() {
     // A save does not judge `size(min = ..)` when no child is attached: the owner is written.
-    if known_gap(Dialect::Sqlite, "size-minimum-on-save")
-        || known_gap(Dialect::Postgres, "size-minimum-on-save")
-    {
-        return;
-    }
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let owner = || VaOwner::new().set(VaOwner::name, "あいうえおかきくけこ");
@@ -123,11 +108,6 @@ async fn validations__length_validation__test_validates_size_of_association_utf8
 async fn validations__length_validation__test_validates_size_of_respects_records_marked_for_destruction(
 ) {
     // A save does not judge `size(min = ..)` when no child is attached: the owner is written.
-    if known_gap(Dialect::Sqlite, "size-minimum-on-save")
-        || known_gap(Dialect::Postgres, "size-minimum-on-save")
-    {
-        return;
-    }
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `validates_size_of :pets, minimum: 1`; `@owner.new` with no pet cannot be saved.

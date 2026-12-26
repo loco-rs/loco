@@ -9,7 +9,7 @@ use loco_orm_conformance::ar::assoc::r3::{RAuthor, RComment, RPost, RTopic};
 use loco_orm_conformance::models::{Account, Post};
 use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::oracle::unchecked;
-use loco_orm_conformance::oracle::{known_gap, Dialect};
+use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :authors, :author_addresses, :topics, :developers, :companies, :developers_projects,
@@ -181,11 +181,6 @@ async fn relations__test_size_with_eager_loading_and_manual_distinct_select_and_
 
 #[tokio::test]
 async fn relations__test_count_explicit_columns() {
-    if known_gap(Dialect::Sqlite, "select-count-rows")
-        || known_gap(Dialect::Postgres, "select-count-rows")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Post.update_all(comments_count: nil)` (`comments_count` is the alias of

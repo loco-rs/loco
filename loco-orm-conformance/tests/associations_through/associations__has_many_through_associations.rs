@@ -1144,18 +1144,6 @@ async fn associations__has_many_through_associations__test_collection_singular_i
 #[tokio::test]
 async fn associations__has_many_through_associations__test_collection_singular_ids_setter_raises_exception_when_invalid_ids_set(
 ) {
-    if known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "record-not-found-names-missing-id",
-    ) {
-        return;
-    }
-    if known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "record-not-found-names-missing-id",
-    ) {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let company = CCompany::query()

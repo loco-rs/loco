@@ -681,19 +681,23 @@ async fn statement_invalid__test_statement_and_binds_are_set_on_select() {
     .await;
     check_err("L35", &failed);
     // `assert_equal error.sql, sql`: the text the error carries is the statement that ran.
-    let carried = failed.err().and_then(|e| e.statement().map(str::to_owned));
+    let error = failed.err();
+    let carried = error
+        .as_ref()
+        .and_then(|e| e.statement().map(str::to_owned));
+    let error_binds = error.as_ref().and_then(|e| e.binds()).map(<[_]>::to_vec);
     let error_sql = loco_orm_conformance::sql::Sql {
         statements: carried.into_iter().collect(),
         binds: sent.binds,
     };
     check_relation_sql("L42", &error_sql);
-    // L43: `error.binds` holds the values that were sent with it.
-    if known_gap(Dialect::Sqlite, "database-error-binds")
-        || known_gap(Dialect::Postgres, "database-error-binds")
-    {
-        return;
-    }
-    panic!("L43: compare the values the error carries with the ones sent");
+    // `assert_equal error.binds, binds`: the author and the cover.
+    let author = loco_orm::Value::I64(96);
+    check_held(
+        "L43",
+        &["assert_equal"],
+        error_binds.is_some_and(|binds| binds.len() == 2 && binds[0] == author),
+    );
 }
 
 // ---- modules_test.rb ---------------------------------------------------------------------------

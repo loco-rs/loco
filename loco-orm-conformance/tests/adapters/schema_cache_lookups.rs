@@ -2,7 +2,7 @@
 //! sources of `courses` / a missing table, and `columns_hash?`. Rails' `BoundSchemaReflection` is the pool's
 //! [`Db`] cache here (`Db::columns_hash`, `Db::columns_hash_cached`, [`Reflect`]).
 use loco_orm::reflect::Reflect;
-use loco_orm_conformance::oracle::{check_err, check_held, known_gap, Dialect as OracleDialect};
+use loco_orm_conformance::oracle::{check_err, check_held, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 
 async fn first_pk(db: &Db, table: &str) -> Option<String> {
@@ -230,9 +230,6 @@ async fn dump_and_load(db: &Db, test: &str, name: &str) -> SchemaCache {
 #[tokio::test]
 async fn connection_adapters__schema_cache__test_yaml_dump_and_load() {
     // Rails' dump holds the type of each column; loco-orm's holds the declared type, which PostgreSQL looks up.
-    if known_gap(OracleDialect::Postgres, "schema-cache-cast-type") {
-        return;
-    }
     let cx = Cx::new(&[]).await;
     let mut cache = dump_and_load(cx.db(), "yaml", "schema_cache.yml").await;
     assert_answers_without_queries(cx.db(), &mut cache, "L102", true).await;
@@ -241,9 +238,6 @@ async fn connection_adapters__schema_cache__test_yaml_dump_and_load() {
 #[tokio::test]
 async fn connection_adapters__schema_cache__test_yaml_dump_and_load_with_gzip() {
     // Rails' dump holds the type of each column; loco-orm's holds the declared type, which PostgreSQL looks up.
-    if known_gap(OracleDialect::Postgres, "schema-cache-cast-type") {
-        return;
-    }
     let cx = Cx::new(&[]).await;
     let (_guard, path) = Temp::new("yaml_gz", "schema_cache.yml.gz");
     SchemaCache::new().dump_to(cx.db(), &path).await.unwrap();
@@ -407,11 +401,6 @@ fn file_bytes(path: &std::path::Path) -> Vec<u8> {
 
 #[tokio::test]
 async fn connection_adapters__schema_cache__test_cached() {
-    if known_gap(OracleDialect::Sqlite, "schema-cache-dump-version")
-        || known_gap(OracleDialect::Postgres, "schema-cache-dump-version")
-    {
-        return;
-    }
     let cx = Cx::new(&[]).await;
     let mut cache = SchemaCache::new();
     // `refute`: Rails records no value for a falsy `cached?`.

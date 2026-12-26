@@ -1122,7 +1122,7 @@ async fn strict_loading__test_strict_loading_with_has_one_through_does_not_preve
 // ---- lazy reads on a strict record ---------------------------------------------------------------------------------
 
 use loco_orm_conformance::ar::assoc::sl;
-use loco_orm_conformance::oracle::{known_gap, unchecked, Dialect};
+use loco_orm_conformance::oracle::{unchecked, Dialect};
 
 /// The class, the message Rails builds for it, and the error itself: `(owner, association, target)`.
 fn violation<T: std::fmt::Debug>(key: &str, read: Result<T, Error>, message: &str) {
@@ -1269,11 +1269,6 @@ async fn strict_loading__test_strict_loading_n_plus_one_only_mode_with_has_many(
 /// `n_plus_one_only`: a `belongs_to` or `has_one` row is not strict, the rows of its `has_many` are (`:74`).
 #[tokio::test]
 async fn strict_loading__test_strict_loading_n_plus_one_only_mode_with_belongs_to() {
-    if known_gap(Dialect::Sqlite, "strict-npo-through-one")
-        || known_gap(Dialect::Postgres, "strict-npo-through-one")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let ship = give_ship(&tx).await;
@@ -1301,11 +1296,6 @@ async fn strict_loading__test_strict_loading_n_plus_one_only_mode_with_belongs_t
 /// process's, as in Rails; the tests of this crate run one at a time.
 #[tokio::test]
 async fn strict_loading__test_strict_loading_by_default_is_inheritable() {
-    if known_gap(Dialect::Sqlite, "strict-default-false")
-        || known_gap(Dialect::Postgres, "strict-default-false")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let model1 = sl::Inherits::query().first().on(&tx).await;
@@ -1596,11 +1586,6 @@ async fn strict_loading__test_strict_loading_violation_raises_by_default() {
 /// `StrictZine.first.interests.to_a`: the model is strict by default (`:776`).
 #[tokio::test]
 async fn strict_loading__test_strict_loading_violations_are_ignored_on_fixtures() {
-    if known_gap(Dialect::Sqlite, "strict-fixture-record")
-        || known_gap(Dialect::Postgres, "strict-fixture-record")
-    {
-        return;
-    }
     use loco_orm::fixtures::{Fixture, Fixtures};
 
     let cx = Cx::new(&["strict_zines"]).await;
