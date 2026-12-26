@@ -2927,6 +2927,23 @@ impl<M: Model, S, L> Query<M, S, L> {
         query.__in_take(db).await
     }
 
+    /// The query [`find_by`](Self::find_by) reads one row of, or `None` when `condition` names no
+    /// record: every row passes it.
+    pub(crate) fn identified_by<C, I>(self, condition: C) -> Option<Self>
+    where
+        C: IntoCond<S, I>,
+    {
+        let (node, lifts) = condition.into_cond_parts();
+        if lifts.is_empty() && !node.narrows() {
+            return None;
+        }
+        let mut query = self;
+        query.ast.refined();
+        and_cond(&mut query.ast, node, lifts);
+        query.ast.strict_violation = None;
+        Some(query)
+    }
+
     /// Exactly one row (Rails `sole`): `Error::NotFound` for none, `Error::MultipleRows`
     /// (`SoleRecordExceeded`) for more.
     pub async fn sole<E: Executor>(mut self, db: &E) -> Result<L::Output>
@@ -3140,7 +3157,8 @@ impl<M: Writable, S, L> Query<M, S, L> {
     }
 
     /// Delete the rows matching a condition in one statement, without loading them or running
-    /// hooks (Rails `delete_by`): `filter(condition).delete_all().on(&db)`.
+    /// hooks (Rails `delete_by`): `filter(condition).delete_all().on(&db)`. An `Option` that is
+    /// `None` is no condition: every row of the query goes, as for Rails `delete_by(nil)`.
     pub async fn delete_by<C, I, E>(self, condition: C, db: &E) -> Result<u64>
     where
         C: IntoCond<S, I>,
@@ -3183,6 +3201,8 @@ impl<M: crate::model::Record + Writable, S, L> Query<M, S, L> {
     }
 
     /// [`destroy_all`](Self::destroy_all) of the rows matching a condition (Rails `destroy_by`).
+    /// An `Option` that is `None` is no condition: every row of the query goes, as for Rails
+    /// `destroy_by(nil)`.
     pub async fn destroy_by<C, I, E>(self, condition: C, db: &E) -> Result<Vec<M>>
     where
         C: IntoCond<S, I>,
