@@ -184,6 +184,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 
 - `post.assoc(Post::comments).size()`, `is_empty()`, `any()` and `has_none()` read an active `counter_cache` without a statement, as in Rails, and count the rows once something was written through that proxy.
 - `delete_ids` on a collection proxy (Rails `post.tags.delete(1, 2)`): on a many-to-many the join rows go without the targets being read.
+- `ValidationErrors::record::<Post>()` after a refused create: the record that was refused (Rails `invalid.record`), to correct and create again.
+- `validate::Context::None` checks a record without the rules of `create` and `update`; `t.timestamps().default(time)` in a `change_table`; `unlocked()` takes a query's lock off.
 - `update_columns_touching(Stamps::now())`, for Rails' `update_columns(.., touch: true)`; `Stamps::at(time)` and `.and(column)` for its other forms.
 - `dependent = destroy_async` on a `has_many` with `through`, on `belongs_to` and on a polymorphic `belongs_to`; `#[model(destroy_async_batch_size = n)]`; `ensuring_owner_was` on all of them. A job whose owner still exists fails with `orm::Error::OwnerNotDestroyed`, as in Rails. Before, it destroyed nothing and succeeded.
 - `Query::merge` takes a `readonly()` query and gives a readonly one, as in Rails; `ReadonlyQuery::merge`.
@@ -274,6 +276,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `mark_for_destruction` on an attached record without `autosave` says nothing, as in Rails: the record is validated and saved.
 - `replace` and `push` on a `has_many` that alone names its `counter_cache` move it.
 - `reload` of a record, a collection or an association empties the query cache before it reads. A write through a cached handle also empties the caches of the enclosing blocks over other pools.
+- The record a create or an update returns keeps its `#[transient]` values, as in Rails. They were gone, so `valid()` refused a record that had just been stored.
+- `numericality` reads a decimal that was set from a float or a text (`DecimalInput`) at 15 significant digits, as it reads a float bound. `equal_to` refused a value with more digits.
 - `Query::update_ids` finds every row before it writes one, so a missing key changes nothing.
 - `Post::new().unsaved(&db)` starts from the model's default scope, as `create()` and Rails' `Post.new` do. It held the column's default instead.
 - `Post::new().unsaved(&db)` holds the literal default of a column of any type: dates, times, timestamps (read in the pool's `default_timezone`), UUIDs, JSON, bytes, enums, arrays and the PostgreSQL types. Only booleans, numbers and text were read; the others were NULL.

@@ -931,6 +931,7 @@ impl<'a> Generator<'a> {
                     match name.__as_str() {
                         "create" => 1,
                         "update" => 2,
+                        "" => #p::NO_CONTEXT,
                         #(#snakes => 1u64 << #indexes,)*
                         _ => 0,
                     }

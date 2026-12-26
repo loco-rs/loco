@@ -11,7 +11,9 @@ use crate::expr::{split_key, split_key_owned, Assign, MorphAssign, Value};
 use crate::load::Relation;
 use crate::model::{Column, Keyed, Model, Morph};
 use crate::types::{Bind, Decimal, LogicalType, NotNull, Nullable, SqlType};
-use crate::validate::{ChildCheck, ContextName, DecimalInput, Valid, ValidationContext, CONTEXT};
+use crate::validate::{
+    ChildCheck, ContextName, DecimalInput, Valid, ValidationContext, CONTEXT, FLOATED,
+};
 use crate::write::assoc::{linked_sets, one_hop, Assoc, BelongsToOf};
 use crate::write::dirty::{new_record_change_to, new_record_changes, AttributeChange, Key, Saved};
 use crate::write::row::New;
@@ -103,7 +105,11 @@ impl<P: Morph, V: MorphAssign<P::Key, W>, W> SetKey<P::Model, V, [W; 1]> for P {
 
 impl<C: Column<Type = Decimal>> SetKey<C::Model, DecimalInput, DecimalInput> for C {
     fn __put(self, value: DecimalInput, values: &mut Vec<(&'static str, Bind)>) {
-        values.push((C::NAME, C::Model::__cast_decimal(C::NAME, value)));
+        let cast = C::Model::__cast_decimal(C::NAME, value.clone());
+        if value.floats(&cast) {
+            values.push((FLOATED, cast.clone()));
+        }
+        values.push((C::NAME, cast));
     }
 }
 

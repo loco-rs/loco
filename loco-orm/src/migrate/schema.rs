@@ -1400,6 +1400,13 @@ impl TimestampsBuilder {
         self
     }
 
+    /// The default of both columns (Rails `t.timestamps default: Time.now`): what the rows of an existing table get.
+    pub fn default(&mut self, value: impl Into<DefaultValue> + Clone) -> &mut Self {
+        self.created.default(value.clone());
+        self.updated.default(value);
+        self
+    }
+
     /// An index on each of the two columns (Rails `t.timestamps index: true`), named
     /// `index_<table>_on_created_at` and `index_<table>_on_updated_at`.
     pub const fn index(&mut self) -> &mut Self {

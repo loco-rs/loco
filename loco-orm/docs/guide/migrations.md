@@ -325,7 +325,7 @@ s.create_table("events", |t| {
     t.morph("subject").null().default("Book").key(|c| {
         c.string();
     });
-    t.timestamps().null().precision(3);
+    t.timestamps().null().precision(3); // `.default(time)` fills the rows a `change_table` finds
 });
 s.add_foreign_key("books", "authors")
     .deferrable_immediate()

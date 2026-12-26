@@ -1149,10 +1149,32 @@ impl Generator<'_> {
                     quote! { (#name, #p::SqlType::to_bind(&self.#ident)) }
                 }
             });
+            let held = self.transients.iter().map(|f| {
+                let (ident, ty) = (&f.ident, &f.ty);
+                let name = format!("~{}", ident.unraw());
+                if f.nullable {
+                    quote!(#name => self.#ident.as_ref().map(#p::SqlType::to_bind))
+                } else if f.initial.is_some() {
+                    quote!(#name => ::core::option::Option::Some(#p::SqlType::to_bind(&self.#ident)))
+                } else {
+                    quote! {
+                        #name => ::core::option::Option::Some(#p::SqlType::to_bind(&self.#ident)).filter(|__held| {
+                            *__held != #p::SqlType::to_bind(&<#ty as ::core::default::Default>::default())
+                        })
+                    }
+                }
+            });
             quote! {
                 #[inline]
                 fn __transient_binds(&self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
                     ::std::vec![#(#pairs,)*]
+                }
+                #[inline]
+                fn __transient_held(&self, __name: &str) -> ::core::option::Option<#p::Bind> {
+                    match __name {
+                        #(#held,)*
+                        _ => ::core::option::Option::None,
+                    }
                 }
             }
         });
