@@ -60,7 +60,7 @@ async fn adapters__postgresql__array__test_schema_dump_with_shorthand() {
     check_match(
         "L162",
         &out,
-        r#"t\.array\("tags", \|e\| \{ e\.string\(\); \}\)"#,
+        r#"t\.array\("tags", \|e\| \{ e\.string\(\)\.limit\(255\); \}\)"#,
     );
     check_match(
         "L163",
