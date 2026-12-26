@@ -143,6 +143,12 @@ pub(crate) fn default_order(model: &crate::facts::Facts, ast: &mut SelectAst) {
     }
 }
 
+/// Keep the first row of `ast`: in its own order, else in the model's.
+pub(crate) fn only_first(model: &crate::facts::Facts, ast: &mut SelectAst) {
+    default_order(model, ast);
+    ast.cap(1);
+}
+
 /// The query read backwards: every ordering term reversed (NULL placement included), skipping
 /// `skip` rows, at most `n` rows. A query with a limit or offset of its own is first turned into a
 /// derived table that also returns its sort keys, so the window is the one being read backwards.
@@ -1110,6 +1116,13 @@ impl<M: Model, S, L> Query<M, S, L> {
     #[must_use]
     pub(crate) fn unscoped_default(mut self) -> Self {
         crate::load::lift_default_scope::<M>(&mut self.ast);
+        self
+    }
+
+    /// The query cut to its first row, see [`only_first`].
+    #[must_use]
+    pub(crate) fn only_first(mut self) -> Self {
+        only_first(crate::facts::facts::<M>(), &mut self.ast);
         self
     }
 
@@ -3553,6 +3566,14 @@ pub(crate) fn related_query_of<R: Relation>(owner: &R::Source, key: &R::Key) -> 
     if let Some(scope) = R::OWNER_SCOPE {
         query = scope(query, owner);
     }
+    query
+}
+
+/// [`related_query_of`] for an association's own reads and writes, which report the method that
+/// ran them and not a read.
+pub(crate) fn members_of<R: Relation>(owner: &R::Source, key: &R::Key) -> Query<R::Target> {
+    let mut query = related_query_of::<R>(owner, key);
+    query.ast.reports.clear();
     query
 }
 

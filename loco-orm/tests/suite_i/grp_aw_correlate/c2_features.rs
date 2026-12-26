@@ -246,15 +246,15 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
     assert_eq!(bob.related(Dev::projects).count().on(db).await?, 1);
     assert_eq!(Project::query().count().on(db).await?, 4);
     assert_eq!(bob.assoc(Dev::projects).clear().on(db).await?, 1);
-    habtm_replace_reads_the_join_table(db, &seen).await?;
+    habtm_replace_compares_the_members(db, &seen).await?;
     through_and_counters(db).await?;
     guide_example(db).await
 }
 
-/// `replace` reads the join table alone (a target outside the relation's scope still has its
-/// join row, so it is not inserted twice), links a repeated target once, and reports a
-/// deprecated habtm's writers.
-async fn habtm_replace_reads_the_join_table(db: &Db, seen: &Seen) -> Result<()> {
+/// `replace` compares with the relation's members, as Rails does: a target outside its scope is
+/// no member, so it is linked again. It links a repeated target twice, and reports a deprecated
+/// habtm's writers.
+async fn habtm_replace_compares_the_members(db: &Db, seen: &Seen) -> Result<()> {
     let dev = Dev::new().set(Dev::name, "Scoped").create().on(db).await?;
     let a = Project::new()
         .set(Project::name, "p1")
@@ -271,18 +271,18 @@ async fn habtm_replace_reads_the_join_table(db: &Db, seen: &Seen) -> Result<()> 
         .on(db)
         .await?;
 
-    // The scoped relation sees `a` only; `replace` must still see both join rows.
+    // The scoped relation sees `a` only: `b` is linked again.
     let scoped = dev.assoc(Dev::p1_projects);
     assert_eq!(dev.related(Dev::p1_projects).count().on(db).await?, 1);
     seen.take();
-    assert_eq!(scoped.replace(&[a.clone(), b.clone()]).on(db).await?, 0);
+    assert_eq!(scoped.replace(&[a.clone(), b.clone()]).on(db).await?, 1);
     let statements = seen.take();
     assert_eq!(
         statements[0],
-        "SELECT \"c2f_devs_projects\".\"project_id\" FROM \"c2f_devs_projects\" WHERE \"c2f_devs_projects\".\"dev_id\" = ?"
+        "SELECT \"c2f_devs_projects\".\"project_id\" FROM \"c2f_devs_projects\" WHERE \"c2f_devs_projects\".\"dev_id\" = ? AND EXISTS(SELECT 1 FROM \"c2f_projects\" WHERE \"c2f_projects\".\"name\" = ? AND \"c2f_projects\".\"id\" = \"c2f_devs_projects\".\"project_id\")"
     );
-    assert_eq!(statements.len(), 1, "{statements:?}"); // nothing to delete or insert
-    assert_eq!(dev.related(Dev::projects).count().on(db).await?, 2);
+    assert_eq!(statements.len(), 2, "{statements:?}"); // nothing to delete
+    assert_eq!(dev.related(Dev::projects).count().on(db).await?, 3);
 
     // A repeated target is linked twice (Rails `post.people = [a, a]`; a habtm is a has_many through).
     let projects = dev.assoc(Dev::projects);
@@ -374,8 +374,9 @@ async fn through_and_counters(db: &Db) -> Result<()> {
         members.replace(&[ann.clone(), ann.clone()]).on(db).await?,
         0
     );
+    // `[ann, ann]` to `[ann]` leaves one link, as Rails does.
     members.replace(std::slice::from_ref(&ann)).on(db).await?;
-    assert_eq!(club.related(Club::members).count().on(db).await?, 2);
+    assert_eq!(club.related(Club::members).count().on(db).await?, 1);
     members.replace(std::slice::from_ref(&bob)).on(db).await?;
     assert_eq!(members.ids().on(db).await?, vec![bob.id]);
     members.clear().on(db).await?;

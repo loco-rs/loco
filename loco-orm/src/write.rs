@@ -2237,35 +2237,50 @@ pub enum Dependent {
 
 /// Run one `dependent` option of the relation `R` for `source`.
 #[doc(hidden)]
-#[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
 pub async fn run_dependent<R, E>(how: Dependent, source: &R::Source, db: &E) -> Result<()>
 where
     R: crate::load::Relation,
     R::Target: Keyed,
     E: Executor,
 {
+    take_out::<R, E>(how, source, db).await.map(|_| ())
+}
+
+/// [`run_dependent`], answering how many rows it took out.
+#[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
+pub(crate) async fn take_out<R, E>(how: Dependent, source: &R::Source, db: &E) -> Result<u64>
+where
+    R: crate::load::Relation,
+    R::Target: Keyed,
+    E: Executor,
+{
     let Some(key) = R::source_key(source) else {
-        return Ok(());
+        return Ok(0);
     };
     // A soft-deleted parent soft-deletes its soft children and leaves the others alone: no
     // hard delete, no nullify (the parent row is still there); a restrict still checks.
     if soft_deleting::<R::Source, E>(db) {
         match how {
-            Dependent::Nullify => return Ok(()),
+            Dependent::Nullify => return Ok(0),
             Dependent::Delete | Dependent::DeleteAll
                 if <R::Target as Model>::SOFT_DELETE.is_none() =>
             {
-                return Ok(());
+                return Ok(0);
             }
             _ => {}
         }
     }
-    let mut query = crate::query::related_query::<R>(&key);
+    let mut query = crate::query::members_of::<R>(source, &key);
     // The parent is really deleted (or force-deleted): so are its children, soft-deleted
     // ones too.
     let really = forcing(db);
     if really {
         query = query.lifted();
+    }
+    let model = crate::facts::facts::<R::Target>();
+    if R::KIND == "has_one" {
+        // A `has_one` acts on the record it holds, not on the owner's other rows.
+        query = query.only_first();
     }
     match how {
         Dependent::Delete => {
@@ -2286,7 +2301,7 @@ where
             for child in &children {
                 graph::after_remove::<R>(source, Member::Stored(child))?;
             }
-            Ok(())
+            Ok(children.len() as u64)
         }
         Dependent::Restrict => {
             if query.__in_exists(db).await? {
@@ -2298,7 +2313,7 @@ where
                     message: format!("Cannot delete record because of dependent {}", R::NAME),
                 }));
             }
-            Ok(())
+            Ok(0)
         }
         // `dependent: :destroy_async` goes through `run_dependent_async`, which the model's expansion calls for
         // that relation alone: the cascade it starts is not part of this function's instantiation, which
@@ -2310,7 +2325,7 @@ where
             if query.__in_exists(db).await? {
                 return Err(Error::DeleteRestricted { relation: R::NAME });
             }
-            Ok(())
+            Ok(0)
         }
         Dependent::RestrictWithError => {
             if query.__in_exists(db).await? {
@@ -2322,14 +2337,9 @@ where
                 errors.push_entry("base".to_owned(), kind.clone(), kind.message());
                 return Err(Error::Validation(errors));
             }
-            Ok(())
+            Ok(0)
         }
         Dependent::DeleteAll | Dependent::Nullify => {
-            // A `has_one` loads its row and acts on it only when there is one (Rails `HasOneAssociation#delete`);
-            // a `has_many` sends its one statement whatever is there.
-            if R::KIND == "has_one" && !query.__in_exists(db).await? {
-                return Ok(());
-            }
             let hops = R::hops();
             let [hop] = hops.as_slice() else {
                 return Err(Error::Unsupported {
@@ -2337,33 +2347,31 @@ where
                     dialect: db.dialect(),
                 });
             };
-            let mut filter = hop.to_eq(hop.to_table, key.to_bind());
-            scope_writable(&hop.scope, db.dialect())?;
-            let scope = if really {
-                crate::query::lift_soft_node(
-                    crate::facts::facts::<R::Target>(),
-                    hop.scope.filter.clone(),
-                )
+            let filter = if R::KIND == "has_one" {
+                // It loads its row and acts on it only when there is one (Rails
+                // `HasOneAssociation#delete`); a `has_many` sends its one statement whatever is there.
+                let held = query.__in_all(db).await?;
+                if held.is_empty() {
+                    return Ok(0);
+                }
+                let keys: Vec<_> = held.iter().map(Keyed::key).collect();
+                Some(crate::model::keys_filter::<R::Target>(keys.iter()))
             } else {
-                hop.scope.filter.clone()
+                let mut ast = ungrouped(query.into_ast());
+                if how == Dependent::Nullify {
+                    ast.distinct = false;
+                }
+                if ast.limit.is_none() && ast.offset.is_none() {
+                    ast.order.clear();
+                }
+                bulk_filter(model, ast, "delete_all", db.dialect())?
             };
-            if let Some(scope) = scope {
-                filter = filter.and(scope);
-            }
-            if let Some((table, column, stored)) = hop.extra {
-                filter = filter.and(
-                    Node::column(table, column)
-                        .binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned()))),
-                );
-            }
             let soft = <R::Target as Model>::SOFT_DELETE.filter(|_| !really);
             let statement = dependent_statement(
                 hop.to_table,
                 filter,
                 how,
-                soft.map(|marker| {
-                    soft_all_sets(crate::facts::facts::<R::Target>(), marker, db.now())
-                }),
+                soft.map(|marker| soft_all_sets(model, marker, db.now())),
                 || {
                     let mut sets: Vec<(&'static str, Node)> = hop
                         .to_cols()
@@ -2390,8 +2398,7 @@ where
                 },
                 db.dialect(),
             )?;
-            db.__execute(statement).await?;
-            Ok(())
+            db.__execute(statement).await
         }
     }
 }
@@ -2400,20 +2407,14 @@ where
 /// soft-delete marker when `soft` holds its sets, else deletes; any other option nulls `nulls()`.
 fn dependent_statement(
     table: &'static str,
-    filter: Node,
+    filter: Option<Node>,
     how: Dependent,
     soft: Option<Vec<(&'static str, Node)>>,
     nulls: impl FnOnce() -> Vec<(&'static str, Node)>,
     dialect: Dialect,
 ) -> Result<Statement> {
     if how == Dependent::DeleteAll && soft.is_none() {
-        return crate::render::delete(
-            &DeleteAst {
-                table,
-                filter: Some(filter),
-            },
-            dialect,
-        );
+        return crate::render::delete(&DeleteAst { table, filter }, dialect);
     }
     let sets = soft
         .filter(|_| how == Dependent::DeleteAll)
@@ -2422,19 +2423,34 @@ fn dependent_statement(
         &UpdateAst {
             table,
             sets,
-            filter: Some(filter),
+            filter,
             returning: Vec::new(),
         },
         dialect,
     )
 }
 
+/// `ast` for a write that names every row it reaches: Rails leaves the `GROUP BY` out of a
+/// `delete_all` or `update_all` that has no `HAVING`.
+fn ungrouped(mut ast: SelectAst) -> SelectAst {
+    if ast.having.is_none() {
+        ast.group_by.clear();
+    }
+    ast
+}
+
 /// A `dependent` write cannot run through a relation scope that is pending or joins.
 fn scope_writable(scope: &crate::load::HopScope, dialect: Dialect) -> Result<()> {
     match scope
         .pending
-        .or_else(|| (!scope.joins.is_empty()).then_some(crate::load::WRITE_SCOPE_JOINS))
-    {
+        .or_else(|| {
+            let joins = !scope.joins.is_empty() || !scope.raw_joins.is_empty();
+            joins.then_some(crate::load::WRITE_SCOPE_JOINS)
+        })
+        .or_else(|| {
+            let cut = scope.limit.is_some() || scope.offset.is_some() || scope.having.is_some();
+            cut.then_some(crate::load::WRITE_SCOPE_CUT)
+        }) {
         Some(feature) => Err(Error::Unsupported { feature, dialect }),
         None => Ok(()),
     }
@@ -2506,7 +2522,7 @@ where
         let filter = filter.and(reached);
         let statement = dependent_statement(
             join.to_table,
-            filter,
+            Some(filter),
             how,
             soft_join
                 .filter(|_| softly)
@@ -4902,6 +4918,9 @@ fn bulk_filter(
     operation: &'static str,
     dialect: Dialect,
 ) -> Result<Option<Node>> {
+    if let Some(feature) = query.pending {
+        return Err(Error::Unsupported { feature, dialect });
+    }
     let update = operation == "update_all";
     // grouping, a set operation, a CTE or a derived table select rows that
     // are not rows of the table.
@@ -6951,6 +6970,16 @@ mod tests {
                 ..
             })
         ));
+        let text = crate::load::HopScope {
+            raw_joins: vec!["JOIN t ON true".to_owned()],
+            ..Default::default()
+        };
+        assert!(scope_writable(&text, Dialect::Sqlite).is_err());
+        let limited = crate::load::HopScope {
+            limit: Some(1),
+            ..Default::default()
+        };
+        assert!(scope_writable(&limited, Dialect::Sqlite).is_err());
     }
 
     fn kill_text_state(kind: StaticKind, dialect: Dialect) -> &'static str {

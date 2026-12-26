@@ -1260,9 +1260,9 @@ not the primary key), `source = relation` and `source_type = Model` (for `throug
 `filter`, `order_by` and `distinct` are kept; `limit`, `offset`, joins and the like are `Unsupported`.
 It applies to the rows the link reaches in every consumer: `join` (in the `ON`, where order is
 ignored, as Rails), `with`, `related`, `exists`/`any`/`missing` and `dependent`. A scope may also `limit`, `offset` and `join` / `left_join`: those read one owner's
-rows, so they apply to `record.related(..)` only and `join`, `with` and `exists` over such a relation are
+rows, so they apply to `record.related(..)`, its writers and `dependent`, and `join`, `with` and `exists` over such a relation are
 `Unsupported`. `scope_with = |q, owner| ..` (Rails `->(owner) { .. }`) also receives the owner
-record and is read through `record.related(..)` only; scope functions may return a query over a wider
+record and is read through `record.related(..)`; scope functions may return a query over a wider
 scope (a join), which `related` hands back as the target's rows. On a `through`
 chain the scope of each named relation applies to its own link. `has_and_belongs_to_many` takes `join_table = "<table>"` (the one string
 name, there is no join model), optional `foreign_key = ".."` / `association_foreign_key = ".."`;
@@ -1340,6 +1340,14 @@ destroys join rows whatever `dependent` says). Each call is one transaction. `db
 argument of every writer; `replace` and `set_ids` answer how many links they added
 (read the collection with `related` afterwards); `first_or_create` / `find_or_create_by` answer
 `(row, created)`.
+
+A writer that takes rows out (`clear`, `delete_all`, `delete`, `replace`, `set_ids`, and `dependent`
+when the owner is destroyed) reaches the rows `related` reads and no others: the relation's own scope,
+the target's default scope, a `limit`, an owner argument and a join all count. A `has_one` lets go of
+the one record it holds, also when more rows have the owner's key. For a `has_many … through` or a
+habtm the members' join rows go: one whose target the relation does not read stays, and `replace`
+links such a target again. This is one statement with an `EXISTS` over the target; a scope with a
+`limit`, a grouping or an owner argument reads the members' keys first, as Rails always does.
 
 
 `reload(db)` on `HasOneOf`, `BelongsToOf` and `ThroughOneOf` reads the current target

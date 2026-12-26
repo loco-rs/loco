@@ -822,7 +822,7 @@ where
         }
         match join {
             Some((hops, owner)) => {
-                habtm_unlink(hops, owner, Some(vec![record.key().to_bind()]), db).await?;
+                habtm_unlink(hops, owner, vec![record.key().to_bind()], db).await?;
             }
             None => {
                 delete_record::<R::Target, E>(&record, db).await?;

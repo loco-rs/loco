@@ -835,6 +835,12 @@ pub const OWNER_ONLY: &str =
 pub const WRITE_SCOPE_JOINS: &str =
     "a write along a relation whose scope joins another table would drop the join: read the rows with `record.related(..)` and write them yourself";
 
+/// Why a `dependent` over a `through` refuses a join model's scope with `limit`, `offset` or
+/// `having`: the write would drop them and touch rows the read never reaches.
+#[doc(hidden)]
+pub const WRITE_SCOPE_CUT: &str =
+    "a `dependent` over a `through` whose scope has a limit, an offset or a having would drop them: read the rows with `record.related(..)` and write them yourself";
+
 impl HopScope {
     /// Whether the scope changes nothing.
     #[must_use]
