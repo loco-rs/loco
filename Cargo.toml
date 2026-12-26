@@ -234,6 +234,7 @@ url = "2"
 axum-extra = { version = "0.10", features = ["cookie"] }
 base64 = "0.22"
 bb8-redis = "0.26"
+futures-util = "0.3"
 serde_yaml = { package = "serde_yaml_ng", version = "0.10" }
 sha2 = "0.10"
 tera = { workspace = true }
