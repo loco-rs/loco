@@ -1,5 +1,5 @@
-// belongs_to_associations_test.rb:269 `Account.find(1).firm = Project.find(1)` raises `AssociationTypeMismatch`. The foreign key is an `Id<Firm>`: the id of a
-// project does not type-check.
+// belongs_to_associations_test.rb:269 `Account.find(1).firm = Project.find(1)` raises `AssociationTypeMismatch`, and so does `.firm = 1`. The foreign key
+// is an `Id<Firm>`: neither a number nor the id of a project type-checks.
 
 use loco_orm::prelude::*;
 
@@ -21,6 +21,10 @@ pub struct Client {
 #[model(table_name = "projects")]
 pub struct Project {
     pub id: Id<Project>,
+}
+
+async fn assign_number(client: Client, db: &Db) -> Result<Client> {
+    client.change().set(Client::firm_id, 1).update().on(db).await
 }
 
 async fn assign(client: Client, project: Project, db: &Db) -> Result<Client> {

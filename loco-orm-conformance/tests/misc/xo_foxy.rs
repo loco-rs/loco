@@ -751,26 +751,64 @@ async fn fixtures__test_preserves_existing_primary_key() {
     check("L1398", &interceptor.id);
 }
 
-/// The `breed` enum of `parrots(:george)`, `(:louis)` and `(:frederick)` is resolved from its name (`:1487`).
+/// The class column of `parrots`.
+#[db_enum]
+pub enum ParrotKind {
+    #[stored("LiveParrot")]
+    Live,
+    #[stored("DeadParrot")]
+    Dead,
+}
+
+/// `Parrot`: the base class the `parrots` set loads; it declares no enum.
+#[model(table_name = "parrots", sti(column = parrot_sti_class))]
+pub struct AnyParrot {
+    pub id: Id<AnyParrot>,
+    pub name: Option<String>,
+    pub breed: Option<i32>,
+    pub parrot_sti_class: Option<ParrotKind>,
+    pub killer_id: Option<i64>,
+}
+
+/// `LiveParrot < Parrot` with its own `enum :breed`.
+#[model(table_name = "parrots", sti(column = parrot_sti_class, kinds = [ParrotKind::Live], within = [AnyParrot]))]
+pub struct LiveKind {
+    pub id: Id<LiveKind>,
+    pub breed: Option<Breed>,
+    pub parrot_sti_class: ParrotKind,
+}
+
+/// The `breed` enum of `parrots(:george)`, `(:louis)` and `(:frederick)` is resolved from its name (`:1487`): the set
+/// is the base class's, the enum the subclass's.
 #[tokio::test]
 async fn fixtures__test_resolves_enums_in_sti_subclasses() {
-    setup!(tx, fx);
-    let george: LiveParrot = fx.get("george").on(&tx).await.unwrap();
-    let louis: LiveParrot = fx.get("louis").on(&tx).await.unwrap();
-    let frederick: LiveParrot = fx.get("frederick").on(&tx).await.unwrap();
-    check_held(
-        "L1488",
-        &["assert_predicate"],
-        george.breed == Some(Breed::Australian),
-    );
-    check_held(
-        "L1489",
-        &["assert_predicate"],
-        louis.breed == Some(Breed::African),
-    );
-    check_held(
-        "L1490",
-        &["assert_predicate"],
-        frederick.breed == Some(Breed::African),
-    );
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let fx = Fixtures::new()
+        .table::<AnyParrot>(
+            &std::fs::read_to_string(file("parrots.yml"))
+                .unwrap()
+                .lines()
+                // The lists of the other sets (`treasures:`, `killer:`) are other tests' subject.
+                .filter(|l| !l.contains("treasures:") && !l.contains("killer:"))
+                .collect::<Vec<_>>()
+                .join("\n"),
+        )
+        .unwrap()
+        .enum_names(
+            LiveKind::breed,
+            &[
+                ("african", Breed::African),
+                ("australian", Breed::Australian),
+            ],
+        );
+    fx.load().on(&tx).await.unwrap();
+    for (line, label, breed) in [
+        ("L1488", "george", Breed::Australian),
+        ("L1489", "louis", Breed::African),
+        ("L1490", "frederick", Breed::African),
+    ] {
+        let parrot: LiveKind = fx.get(label).on(&tx).await.unwrap();
+        check_held(line, &["assert_predicate"], parrot.breed == Some(breed));
+    }
 }

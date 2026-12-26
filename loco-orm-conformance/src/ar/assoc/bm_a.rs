@@ -124,6 +124,18 @@ pub mod tn_singular {
         pub id: Id<CreditCardPinNumber>,
     }
 
+    /// `CreditCard::SubPinNumber < PinNumber`.
+    #[model(table_name = "credit_card_pin_number")]
+    pub struct CreditCardSubPinNumber {
+        pub id: Id<CreditCardSubPinNumber>,
+    }
+
+    /// `CreditCard::Brand < Category`.
+    #[model(table_name = "category")]
+    pub struct CreditCardBrand {
+        pub id: Id<CreditCardBrand>,
+    }
+
     #[model(singular)]
     pub struct CreditCardPinNumberCvvCode {
         pub id: Id<CreditCardPinNumberCvvCode>,

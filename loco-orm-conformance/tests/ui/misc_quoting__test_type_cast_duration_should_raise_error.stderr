@@ -1,25 +1,29 @@
-error[E0277]: column `loco_orm::col::Col<Topic, __names::title, 0, 1>` is `std::string::String`; `Duration` is not a value or expression of that type
-  --> tests/ui/misc_quoting__test_type_cast_duration_should_raise_error.rs:14:24
-   |
-14 |     topic.change().set(Topic::title, one_hour).update().on(db).await
-   |                        ^^^^^^^^^^^^ expected `std::string::String` or an expression of that type
-   |
-   = help: the trait `loco_orm::expr::Operand<loco_orm::col::Col<Topic, __names::title, 0, 1>, std::string::String>` is not implemented for `Duration`
-   = note: a non-null column compares with the value itself (`.eq(id)`); `Some(..)` is only for a nullable column, and `None` is `.is_null()` (guide basics, "Things that look wrong")
-   = help: the following other types implement trait `loco_orm::expr::Operand<X, T>`:
-             `&[&str]` implements `loco_orm::expr::Operand<X, Vec<std::string::String>>`
-             `&[T]` implements `loco_orm::expr::Operand<X, Vec<T>>`
-             `&[u8]` implements `loco_orm::expr::Operand<X, Vec<u8>>`
-             `&loco_orm::Id<M, K>` implements `loco_orm::expr::Operand<X, loco_orm::Id<M, K>>`
-             `&std::string::String` implements `loco_orm::expr::Operand<X, std::string::String>`
-             `&str` implements `loco_orm::expr::Operand<X, std::string::String>`
-             `AsText<T>` implements `loco_orm::expr::Operand<X, AsText<T>>`
-             `Attr<T>` implements `loco_orm::expr::Operand<X, Attr<T>>`
-           and $N others
-   = note: required for `loco_orm::col::Col<Topic, __names::title, 0, 1>` to implement `loco_orm::write::ChangeKey<Topic, Duration, (loco_orm::expr::Plain, (Topic, _), loco_orm::scope::Both<loco_orm::scope::Same, _>)>`
-note: required by a bound in `_::<impl TopicChangeset<T>>::set`
-  --> tests/ui/misc_quoting__test_type_cast_duration_should_raise_error.rs:6:1
-   |
- 6 | #[model(table_name = "topics")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `_::<impl TopicChangeset<T>>::set`
-   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+error[E0277]: `Duration` cannot be bound as a parameter
+ --> tests/ui/misc_quoting__test_type_cast_duration_should_raise_error.rs:8:46
+  |
+8 |     loco_orm::raw::execute("SELECT $1").bind(one_hour).run().on(db).await
+  |                                         ---- ^^^^^^^^ the trait `SqlType` is not implemented for `Duration`
+  |                                         |
+  |                                         required by a bound introduced by this call
+  |
+  = note: bind a column type (`i64`, `String`, `bool`, `Uuid`, ..) or a `&str`; for a `String` field of a record pass `&record.name` or `record.name.clone()`
+  = help: the following other types implement trait `SqlType`:
+            AsText<T>
+            Attr<T>
+            BitString
+            Box2D
+            Coded<C>
+            CodedHstore<C>
+            CompositeKey<(A, B)>
+            CompositeKey<(A, B, C)>
+          and $N others
+  = note: required for `Duration` to implement `IntoBind`
+note: required by a bound in `RawExecute::bind`
+ --> $WORKSPACE/loco-orm/src/raw.rs
+  |
+  |         pub fn bind<V: crate::types::IntoBind>(mut self, value: V) -> Self {
+  |                        ^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `RawExecute::bind`
+...
+  |     binders!(named portable);
+  |     ------------------------ in this macro invocation
+  = note: this error originates in the macro `binders` (in Nightly builds, run with -Z macro-backtrace for more info)

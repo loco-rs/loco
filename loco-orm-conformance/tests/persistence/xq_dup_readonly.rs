@@ -17,6 +17,6 @@ async fn dup__test_is_readonly() {
         .unwrap()
         .unwrap()
         .readonly();
-    let duped = topic;
+    let duped = topic.clone();
     check("L29", &duped.readonly_p());
 }

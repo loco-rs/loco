@@ -14,7 +14,7 @@ pub struct Company {
 
 async fn touch(tx: &Transaction<'_>) -> Result<Company> {
     let draft = Company::new().set(Company::rating, 1).set(Company::name, "37signals");
-    draft.touch(tx).await
+    draft.touch().on(tx).await
 }
 
 fn main() {}

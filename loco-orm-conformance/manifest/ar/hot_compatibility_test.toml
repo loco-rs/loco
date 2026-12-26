@@ -34,7 +34,7 @@ ruby = "test_cleans_up_after_prepared_statement_failure_in_a_transaction"
 class = "HotCompatibilityTest"
 kind = "test"
 status = "port"
-decision = "D3630"
+decision = "D4052"
 tags = ["was:na(R14)"]
 
 [[test]]
@@ -45,5 +45,5 @@ ruby = "test_cleans_up_after_prepared_statement_failure_in_nested_transactions"
 class = "HotCompatibilityTest"
 kind = "test"
 status = "port"
-decision = "D3630"
+decision = "D4052"
 tags = ["was:na(R14)"]

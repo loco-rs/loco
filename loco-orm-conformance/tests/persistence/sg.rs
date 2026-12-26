@@ -1036,7 +1036,12 @@ async fn token_for__test_finds_record_through_subclass() {
                 .unwrap();
             // `assert_instance_of subclass, subclassed_user`: a `Reply` came back
             loco_orm_conformance::oracle::check_passes("L122", found.is_some());
-            check("L123", &found.map(|f| *f.id.get()));
+            // Rails recorded the id as volatile, so the port compares its own two.
+            loco_orm_conformance::oracle::check_held(
+                "L123",
+                &["assert_equal"],
+                found.is_some_and(|f| f.id.get() == firm.id.get()),
+            );
         })
         .await;
 }

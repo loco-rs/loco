@@ -5,7 +5,8 @@ use crate::common::relation;
 use loco_orm_conformance::ar::assoc::k1::Author as K1Author;
 use loco_orm_conformance::ar::assoc::t4::{Category, Essay};
 use loco_orm_conformance::ar::ep::{
-    EpAuthor, EpClub, EpComment, EpMembership, EpPost, EpPostesque,
+    take_instance_count, EpAuthor, EpClub, EpComment, EpCountedDeveloper, EpCountedJoin,
+    EpMembership, EpPost, EpPostesque, PostsExtension,
 };
 use loco_orm_conformance::ar::na::Author as NaAuthor;
 use loco_orm_conformance::prelude::*;
@@ -140,10 +141,16 @@ async fn associations__eager__test_preloading_of_instance_dependent_associations
         .on(&tx)
         .await
         .unwrap();
+    let posts = EpPost::query().all().on(&tx).await.unwrap();
     check("L1507", &authors.is_empty());
-    // `assert_predicate author.posts_with_signature, :loaded?`: the accessor exists only when preloaded.
+    // `assert_predicate author.posts_with_signature, :loaded?`: the accessor exists only when
+    // preloaded; what it holds are the author's own posts with the author's own name in the title.
     for author in &authors {
-        check("L1509", &author.posts_with_signature().iter().all(|_| true));
+        let signature = format!("by {}", author.name.to_lowercase());
+        let loaded = same_posts(author.posts_with_signature(), &posts, |post| {
+            post.author_id == Some(author.id) && post.title.to_lowercase().contains(&signature)
+        });
+        check("L1509", &loaded);
     }
 }
 
@@ -178,12 +185,14 @@ async fn associations__eager__test_preloading_of_optional_instance_dependent_ass
         .on(&tx)
         .await
         .unwrap();
+    let posts = EpPost::query().all().on(&tx).await.unwrap();
     check("L1523", &authors.is_empty());
     for author in &authors {
-        check(
-            "L1525",
-            &author.posts_mentioning_author().iter().all(|_| true),
-        );
+        let name = author.name.to_lowercase();
+        let loaded = same_posts(author.posts_mentioning_author(), &posts, |post| {
+            post.author_id == Some(author.id) && post.body.to_lowercase().contains(&name)
+        });
+        check("L1525", &loaded);
     }
 }
 
@@ -334,7 +343,8 @@ async fn associations__test_preload_with_available_records_with_through_associat
     .await;
     check("L1356", &sql.statements.len());
     check("L1356/1:assert_equal", &sql.statements.len());
-    let held = loaded[0].essay_category().cloned();
+    let (held, reads) = capture(async { loaded[0].essay_category().cloned() }).await;
+    check("L1361", &(held.is_some() && reads.statements.is_empty()));
     check("L1362", &held.map(|c| categories.contains(&c)));
 }
 
@@ -377,6 +387,119 @@ async fn associations__test_preload_with_only_some_records_available_with_throug
     .await;
     check("L1374", &sql.statements.len());
     check("L1374/1:assert_equal", &sql.statements.len());
-    check("L1378/0:assert_same", &loaded[0].essay_category().cloned());
-    check("L1378/2:assert_equal", &loaded[1].essay_category().cloned());
+    let ((of_mary, of_dave), reads) = capture(async {
+        (
+            loaded[0].essay_category().cloned(),
+            loaded[1].essay_category().cloned(),
+        )
+    })
+    .await;
+    check("L1378", &reads.statements.len());
+    check("L1378/0:assert_same", &of_mary);
+    check("L1378/2:assert_equal", &of_dave);
+}
+
+#[tokio::test]
+async fn associations__eager__test_dont_create_temporary_active_record_instances() {
+    let cx = Cx::new(&["developers", "projects", "developers_projects"]).await;
+    let tx = cx.tx().await;
+    // `Developer.all.merge!(includes: "projects", where: { "developers_projects.access_level" => 1 },
+    // limit: 5).to_a.count`, against `Developer.instance_count`, which `after_find` counts.
+    let _ = take_instance_count();
+    let developers = eager_developers(&tx).await;
+    let count = take_instance_count();
+    check("L1176", &(count == developers).then_some(count));
+}
+
+#[tokio::test]
+async fn associations__eager__test_including_association_based_on_sql_condition_and_no_database_column(
+) {
+    use loco_orm_conformance::ar::ht::HtOwner;
+    let cx = Cx::new(&["owners", "pets"]).await;
+    let tx = cx.tx().await;
+    // `including_last_pet`: a subselect picks the first pet by `name desc` for each owner, and
+    // `includes(:last_pet)` loads it. Here the preload itself takes one pet per owner in that order.
+    let owner = HtOwner::query()
+        .includes(HtOwner::pets.limit_per_parent(1))
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let pets = owner.pets();
+    check("L1502", &(pets.len() == 1).then(|| pets[0].clone()));
+}
+
+#[tokio::test]
+async fn associations__eager__test_association_loading_notification() {
+    let cx = Cx::new(&["developers", "projects", "developers_projects"]).await;
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let sink = std::sync::Arc::clone(&seen);
+    cx.db().on_instantiation(move |event| {
+        sink.lock()
+            .unwrap()
+            .push((event.model().to_owned(), event.record_count()));
+    });
+    let tx = cx.tx().await;
+    let count = eager_developers(&tx).await;
+    // `assert_notification("instantiation.active_record", class_name: "Developer")`: the events are
+    // opaque in the trace.
+    let events: Vec<usize> = seen
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|(model, _)| model == "EpCountedDeveloper")
+        .map(|(_, rows)| *rows)
+        .collect();
+    check_held("L1148#0", &["refute_empty"], !events.is_empty());
+    check_held("L1148#1", &["refute_nil"], events.len() == 1);
+    // `assert_operator record_count, :>, count`: the joined rows outnumber the developers.
+    check("L1155", &(events[0] > count).then_some(events[0]));
+}
+
+#[tokio::test]
+async fn associations__eager__test_associations_with_extensions_are_not_instance_dependent() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let authors = EpAuthor::query()
+        .includes(EpAuthor::posts_with_extension)
+        .order(EpAuthor::id)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
+    // The extension is there on the association, and the preload read its `order(:title)`.
+    for author in &authors {
+        let association = author.related(EpAuthor::posts_with_extension);
+        association.extension_method();
+        let read = association.all().on(&tx).await.unwrap();
+        (author.posts_with_extension().ser() == read.ser())
+            .then_some(())
+            .expect("the preloaded posts are the association's");
+    }
+    let authors: Vec<EpAuthor> = authors.iter().map(|a| (**a).clone()).collect();
+    check("L1550", &authors.ser());
+}
+
+/// `Developer.all.merge!(includes: "projects", where: { "developers_projects.access_level" => 1 },
+/// limit: 5).to_a.count`: the condition on the join table makes it one joined read.
+async fn eager_developers(db: &impl loco_orm::Executor) -> usize {
+    EpCountedDeveloper::query()
+        .eager_load(EpCountedDeveloper::developers_projects.eager_load(EpCountedJoin::project))
+        .filter(EpCountedJoin::access_level.eq(1))
+        .limit(5)
+        .all()
+        .on(db)
+        .await
+        .unwrap()
+        .len()
+}
+
+/// Whether `loaded` is every one of `posts` that `mine` picks, and no other.
+fn same_posts(loaded: &[EpPost], posts: &[EpPost], mine: impl Fn(&EpPost) -> bool) -> bool {
+    let mut loaded: Vec<_> = loaded.iter().map(|post| post.id).collect();
+    let mut own: Vec<_> = posts.iter().filter(|p| mine(p)).map(|p| p.id).collect();
+    loaded.sort();
+    own.sort();
+    loaded == own
 }

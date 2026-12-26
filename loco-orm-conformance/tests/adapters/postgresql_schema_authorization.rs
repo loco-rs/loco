@@ -2,10 +2,17 @@
 //! `schema_things` table; one connection switches between them with `SET SESSION AUTHORIZATION` and the
 //! `'$user',public` search path.
 use loco_orm::raw;
-use loco_orm_conformance::oracle::{check_err, check_unordered, rails_skipped};
+use loco_orm_conformance::oracle::{check_err, check_held, check_unordered, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
 const USERS: [&str; 2] = ["rails_pg_schema_user1", "rails_pg_schema_user2"];
+
+/// `class SchemaThing < ActiveRecord::Base`.
+#[model(table_name = "schema_things")]
+struct SchemaThing {
+    id: Id<SchemaThing>,
+    name: Option<String>,
+}
 
 /// Drop whatever an earlier run left of the roles and their schemas.
 async fn drop_roles(conn: &loco_orm::Connection) {
@@ -163,21 +170,27 @@ async fn adapters__postgresql__schema_authorization__test_sequence_schema_cachin
     let cx = Cx::isolated(&[]).await;
     let conn = cx.db().acquire().await.unwrap();
     setup(&conn).await;
+    let mut saved = Vec::new();
     for u in USERS {
         conn.set_session_auth(Some(u)).await.unwrap();
-        raw::execute("INSERT INTO schema_things (name) VALUES ('TEST1')")
-            .run()
+        // The sequence of this user's own table gives the id: `setup` stored row 1.
+        let first = SchemaThing::new()
+            .set(SchemaThing::name, Some("TEST1".to_owned()))
+            .create()
             .on(&conn)
-            .await
-            .unwrap();
-        raw::execute("INSERT INTO schema_things (id, name) VALUES (5, 'TEST2')")
-            .run()
+            .await;
+        // `SchemaThing.new id: 5, name: "TEST2"`.
+        let second = SchemaThing::new()
+            .set(SchemaThing::id, Id::new(5))
+            .set(SchemaThing::name, Some("TEST2".to_owned()))
+            .create()
             .on(&conn)
-            .await
-            .unwrap();
+            .await;
+        let ids = [&first, &second].map(|r| r.as_ref().map(|t| *t.id.get()).ok());
+        saved.push(ids == [Some(2), Some(5)]);
         conn.set_session_auth(None).await.unwrap();
     }
-    check("L81", &USERS.to_vec());
+    check_held("L81", &["assert_nothing_raised"], saved == [true, true]);
     teardown(&conn).await;
 }
 

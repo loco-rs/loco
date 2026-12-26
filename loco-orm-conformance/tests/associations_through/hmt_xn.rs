@@ -573,7 +573,7 @@ pub struct XtSBook {
 #[tokio::test]
 async fn associations__has_many_through_associations__test_singleton_has_many_through() {
     use loco_orm_conformance::ar::assoc::t1::hmt::Book;
-    use loco_orm_conformance::oracle::check_held;
+    use loco_orm_conformance::oracle::{check_pair_equal, unchecked};
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `anonbook = book.first; namebook = Book.find(anonbook.id)`: the same row through two classes.
@@ -588,21 +588,40 @@ async fn associations__has_many_through_associations__test_singleton_has_many_th
         .on(&tx)
         .await
         .unwrap();
+    let count = anonbook
+        .related(XtSBook::subscribers)
+        .count()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L159", &count);
     let subscribers = anonbook
         .related(XtSBook::subscribers)
         .all()
         .on(&tx)
         .await
         .unwrap();
-    check("L159", &i64::try_from(subscribers.len()).unwrap());
-    // `assert_instance_of subscriber, s` for each: a typed read yields the model.
-    for s in &subscribers {
-        check_held("L161", &["assert_instance_of"], !s.nick.is_empty());
+    for _ in &subscribers {
+        unchecked(
+            "L161",
+            &["assert_instance_of"],
+            "the relation is typed: its rows are values of the target model and hold no class to ask for",
+        );
     }
-    let mut nicks: Vec<String> = subscribers.iter().map(|s| s.nick.clone()).collect();
-    nicks.sort();
-    let _ = namebook;
-    check("L163", &nicks);
+    let mut anonymous: Vec<String> = subscribers.iter().map(|s| s.nick.clone()).collect();
+    anonymous.sort();
+    let mut named: Vec<String> = namebook
+        .related(Book::subscribers)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap()
+        .iter()
+        .map(|s| s.nick.clone())
+        .collect();
+    named.sort();
+    check("L163#0", &named);
+    check_pair_equal("L163#0", &named, &anonymous);
 }
 
 // ---- composite keys: a stale target, and a build through a singular link ----------------------------------------------
@@ -703,4 +722,100 @@ async fn associations__has_many_through_associations__test_cpk_association_build
     .unwrap();
     let _ = book;
     check("L1727", &found);
+}
+
+/// `Person.new.posts` has no key to look for: every read is empty and sends nothing.
+#[tokio::test]
+async fn associations__has_many_through_associations__test_has_many_through_associations_on_new_records_use_null_relations(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // Readers and posts exist: an unfiltered read would find them.
+    let stored = Person::find(1).on(&tx).await.unwrap();
+    let stored = stored.related(Person::posts).count().on(&tx).await.unwrap();
+    if stored == 0 {
+        panic!("the fixtures give a stored person no post");
+    }
+    let posts = || Person::new().related(Person::posts);
+    let ((all, omg, bodies, sum, count), sql) = Box::pin(capture(async {
+        (
+            posts().all().on(&tx).await.unwrap(),
+            posts()
+                .filter(Post::body.eq("omg"))
+                .all()
+                .on(&tx)
+                .await
+                .unwrap(),
+            posts().select(Post::body).all().on(&tx).await.unwrap(),
+            posts().sum(Post::tags_count).on(&tx).await.unwrap(),
+            posts().count().on(&tx).await.unwrap(),
+        )
+    }))
+    .await;
+    check("L1375/1:assert", &all.is_empty());
+    check("L1375/3:assert", &omg.is_empty());
+    check("L1375/4:assert_equal", &bodies);
+    check("L1375/6:assert_equal", &sum);
+    check("L1375/8:assert_equal", &count);
+    check("L1375", &sql.statements.len());
+}
+
+// ---- two sections on one new seminar and one new session -------------------------------------------------------------
+
+#[model(table_name = "seminars")]
+#[has_many(sections: XtSection, foreign_key = seminar_id)]
+pub struct XtSeminar {
+    pub id: Id<XtSeminar>,
+    pub name: Option<String>,
+}
+
+#[model(table_name = "sessions")]
+#[has_many(sections: XtSection, foreign_key = session_id)]
+pub struct XtSession {
+    pub id: Id<XtSession>,
+    pub name: Option<String>,
+}
+
+#[model(table_name = "sections")]
+#[belongs_to(seminar: XtSeminar)]
+#[belongs_to(session: XtSession)]
+pub struct XtSection {
+    pub id: Id<XtSection>,
+    pub short_name: Option<String>,
+    pub session_id: Option<Id<XtSession>>,
+    pub seminar_id: Option<Id<XtSeminar>>,
+}
+loco_orm_conformance::ser_model!(XtSection);
+
+/// Both sections point at the same unsaved seminar (`Shared`), which is written once.
+#[tokio::test]
+async fn associations__has_many_through_associations__test_circular_autosave_association_correctly_saves_multiple_records(
+) {
+    use loco_orm::Shared;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let cs180 = Shared::new(XtSeminar::new().set(XtSeminar::name, "CS180"));
+    let section = |short_name: &str| {
+        Graph::create(XtSection::new().set(XtSection::short_name, short_name))
+            .belongs_to(XtSection::seminar, cs180.clone())
+    };
+    let fall = Graph::create(XtSession::new().set(XtSession::name, "Fall"))
+        .has_many(XtSession::sections, section("A"))
+        .has_many(XtSession::sections, section("B"))
+        .save()
+        .on(&tx)
+        .await
+        .unwrap();
+    let fall = fall.reload().on(&tx).await.unwrap();
+    let sections = fall
+        .related(XtSession::sections)
+        .order(XtSection::id)
+        .all()
+        .on(&tx)
+        .await;
+    check("L1666", &sections);
+    let seminars = XtSeminar::query().count().on(&tx).await.unwrap();
+    if seminars != 1 {
+        panic!("{seminars} seminars were written");
+    }
 }

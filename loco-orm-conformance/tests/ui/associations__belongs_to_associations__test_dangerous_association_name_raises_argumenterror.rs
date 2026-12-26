@@ -1,4 +1,4 @@
-// belongs_to_associations_test.rb: `belongs_to :errors` / `:save` raises `ArgumentError` ("Association .. should not be allowed"). A relation named `find` expands to `pub const find` next to the model verb of the same name.
+// belongs_to_associations_test.rb: `belongs_to :errors` / `:save` raises `ArgumentError` because a record has methods of those names. A loco-orm record has none, so both names are allowed; the names that clash are the model's own. A relation named `find` expands to `pub const find` next to the model verb of the same name.
 
 use loco_orm::prelude::*;
 

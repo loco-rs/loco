@@ -179,8 +179,10 @@ pub struct BigIntReverseTest {
     pub updated_at: Option<NaiveDateTime>,
 }
 
-/// `LessonWithUniqKeyboard` (`validates_uniqueness_of :keyboard`, the key `name`).
+/// `LessonWithUniqKeyboard`: `belongs_to :keyboard, primary_key: :name, foreign_key: :name` and
+/// `validates_uniqueness_of :keyboard`, which checks the foreign key.
 #[model(table_name = "lessons")]
+#[belongs_to(keyboard: LessonKeyboard, foreign_key = name, primary_key = name)]
 pub struct LessonWithUniqKeyboard {
     pub id: Id<LessonWithUniqKeyboard>,
     #[validate(uniqueness)]

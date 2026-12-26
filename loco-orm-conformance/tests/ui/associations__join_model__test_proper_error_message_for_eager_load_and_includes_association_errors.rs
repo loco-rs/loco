@@ -8,8 +8,15 @@ pub struct Post {
     pub id: Id<Post>,
 }
 
-async fn load(db: &Db) -> Result<Post> {
-    Post::query().eager_load(Post::nonexistent_relation).find(Id::new(1), db).await
+async fn load(db: &Db) -> Result<()> {
+    Post::query().includes(Post::nonexistent_relation).find(Id::new(1), db).await?;
+    Post::query().eager_load(Post::nonexistent_relation).find(Id::new(1), db).await?;
+    Post::query()
+        .eager_load(Post::nonexistent_relation)
+        .includes(Post::nonexistent_relation)
+        .find(Id::new(1), db)
+        .await?;
+    Ok(())
 }
 
 fn main() {}

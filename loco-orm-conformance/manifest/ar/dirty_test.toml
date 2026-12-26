@@ -362,8 +362,8 @@ area = "persistence"
 ruby = "test_changes_to_save_should_not_mutate_array_of_hashes"
 class = "DirtyTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3607"
+status = "port"
+decision = "D4250"
 tags = ["was:na(R11)", "d2:was:deferred(dirty-tracking)"]
 
 [[test]]
@@ -437,8 +437,8 @@ area = "persistence"
 ruby = "test_in_place_mutation_detection"
 class = "DirtyTest"
 kind = "test"
-status = "na(R09)"
-decision = "D3607"
+status = "port"
+decision = "D4250"
 
 [[test]]
 id = "dirty__test_in_place_mutation_for_binary"
@@ -447,8 +447,8 @@ area = "persistence"
 ruby = "test_in_place_mutation_for_binary"
 class = "DirtyTest"
 kind = "test"
-status = "na(R09)"
-decision = "D3607"
+status = "port"
+decision = "D4250"
 tags = ["was:na(R11)", "d2:was:deferred(dirty-tracking)"]
 
 [[test]]
@@ -511,8 +511,8 @@ area = "persistence"
 ruby = "test_mutating_and_then_assigning_doesn't_remove_the_change"
 class = "DirtyTest"
 kind = "test"
-status = "na(R09)"
-decision = "D3607"
+status = "port"
+decision = "D4250"
 
 [[test]]
 id = "dirty__test_getters_with_side_effects_are_allowed"
@@ -540,7 +540,8 @@ area = "persistence"
 ruby = "test_attributes_not_selected_are_still_missing_after_save"
 class = "DirtyTest"
 kind = "test"
-status = "compile-fail"
+status = "port"
+decision = "D4250"
 
 [[test]]
 id = "dirty__test_saved_change_to_attribute_returns_whether_a_change_occurred_in_the_last_save"

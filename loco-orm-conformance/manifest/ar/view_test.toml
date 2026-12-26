@@ -194,7 +194,9 @@ area = "migrations"
 ruby = "test_update_record"
 class = "UpdateableViewTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+decision = "D4352"
+dialects = ["postgres"]
 tags = ["g2a:was:port"]
 
 [[test]]
@@ -204,7 +206,9 @@ area = "migrations"
 ruby = "test_insert_record"
 class = "UpdateableViewTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+decision = "D4352"
+dialects = ["postgres"]
 tags = ["t1f:was:port"]
 
 [[test]]

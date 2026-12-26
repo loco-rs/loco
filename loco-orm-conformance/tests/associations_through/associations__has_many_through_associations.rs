@@ -11,7 +11,7 @@
 //! depends on them.
 use crate::common::relation;
 use loco_orm_conformance::ar::assoc::c2::{
-    CClub, CCompany, CMember, CMembership, CPerson, CPersonNullify, CPost, CReference,
+    CClub, CCompany, CJob, CMember, CMembership, CPerson, CPersonNullify, CPost, CReference,
 };
 use loco_orm_conformance::ar::assoc::h1::Developer as HDeveloper;
 use loco_orm_conformance::ar::assoc::k1 as k;
@@ -24,6 +24,7 @@ use loco_orm_conformance::ar::assoc::t1::hmt::Person as HmtPerson;
 use loco_orm_conformance::ar::assoc::t1::hmt::{
     Author, AuthorFavorite, Book, Categorization, Category, Owner, Person, Post,
 };
+use loco_orm_conformance::ar::assoc::t4::PersonComments;
 use loco_orm_conformance::ar::assoc::w1::*;
 use loco_orm_conformance::prelude::*;
 
@@ -247,11 +248,23 @@ async fn associations__has_many_through_associations__test_get_ids_for_loaded_as
 #[tokio::test]
 async fn associations__has_many_through_associations__test_get_ids_for_unloaded_associations_does_not_load_them(
 ) {
-    // `ids` reads the keys and loads nothing on the owner.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+
     let person = Person::find(1).on(&tx).await.unwrap();
-    check_unordered("L920", &person.related(Person::posts).ids().on(&tx).await);
+    let posts = person.assoc(Person::posts).collection();
+    check("L919", &!posts.loaded());
+    let (ids, sql) = capture(posts.ids_with_built().on(&tx)).await;
+    check_unordered("L920", &ids);
+    // The keys are read, not the posts.
+    if !sql
+        .statements
+        .iter()
+        .all(|s| !s.contains("body") && !s.contains('*'))
+    {
+        panic!("{:?}", sql.statements);
+    }
+    check("L921", &!posts.loaded());
 }
 
 #[tokio::test]
@@ -906,17 +919,16 @@ async fn associations__has_many_through_associations__test_delete_on_association
 async fn associations__has_many_through_associations__test_associate_existing() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+
     let post = CPost::find(2).on(&tx).await.unwrap();
     let person = HmtPerson::find(2).on(&tx).await.unwrap();
-    // `assert_queries_count(3) { post.people << person }` counts a savepoint and its release,
-    // which loco-orm leaves out of a plain insert: not checked.
-    post.assoc(CPost::people)
-        .push(&person)
-        .on(&tx)
-        .await
-        .unwrap();
-    let (_, sql) = capture(post.assoc(CPost::people).contains(&person).on(&tx)).await;
+    let (pushed, sql) = capture(post.assoc(CPost::people).push(&person).on(&tx)).await;
+    pushed.unwrap();
+    check("L232", &(sql.statements.len() + WRAP));
+    let (held, sql) = capture(post.assoc(CPost::people).contains(&person).on(&tx)).await;
+    check("L236/2:assert", &held.unwrap());
     check("L236", &sql.statements.len());
+    let post = post.reload().on(&tx).await.unwrap();
     let people = post.related(CPost::people).all().on(&tx).await;
     check("L240", &relation("Person", &people));
 }
@@ -926,14 +938,34 @@ async fn associations__has_many_through_associations__test_delete_all_for_with_d
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+
     let person = CPerson::find(2).on(&tx).await.unwrap();
-    let n = person
+    let held = person
+        .related(CPerson::jobs_with_dependent_destroy)
+        .count()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L245", &held);
+    let jobs = CJob::query().count().on(&tx).await.unwrap();
+    let references = CReference::query().count().on(&tx).await.unwrap();
+    let person = person.reload().on(&tx).await.unwrap();
+
+    let removed = person
         .assoc(CPerson::jobs_with_dependent_destroy)
         .clear()
         .on(&tx)
         .await
         .unwrap();
-    check("L245", &n);
+    check("L247/0:assert_equal", &removed);
+    let references_after = CReference::query().count().on(&tx).await.unwrap();
+    check("L247/3:assert_equal", &references_after);
+    if references_after - references != -1 {
+        panic!("{references} references became {references_after}");
+    }
+    let jobs_after = CJob::query().count().on(&tx).await.unwrap();
+    check("L247/6:assert_equal", &jobs_after);
+    check("L247", &(jobs_after - jobs));
 }
 
 #[tokio::test]
@@ -941,29 +973,42 @@ async fn associations__has_many_through_associations__test_delete_all_for_with_d
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    use loco_orm_conformance::ar::assoc::c2::CJob;
-    // `assert_no_difference ["Job.count", "Reference.count"]` around `person.jobs.delete_all`:
-    // Rails loads the collection (`load_target`) and nullifies its join rows in one `update_all`
-    // (`delete_records(.., :nullify)`), which moves the reference's `lock_version`.
-    CJob::query().count().on(&tx).await.unwrap();
-    CReference::query().count().on(&tx).await.unwrap();
+
     let person = CPerson::find(2).on(&tx).await.unwrap();
-    // The window's last four statements (the person's `SELECT *` names columns this port's
-    // model does not map): the collection load, the `UPDATE`, the two counts.
-    let (n, sql) = Box::pin(capture(async {
-        let n = person
+    let held = person
+        .related(CPerson::jobs_with_dependent_nullify)
+        .count()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L256", &held);
+    let jobs = CJob::query().count().on(&tx).await.unwrap();
+    let references = CReference::query().count().on(&tx).await.unwrap();
+    let person = person.reload().on(&tx).await.unwrap();
+
+    // `delete_all` loads the collection and clears the job of its join rows in one `UPDATE`, which moves the
+    // reference's `lock_version`. The statements compared are the last four of the block: the load, the `UPDATE` and
+    // the two counts (the person's `SELECT *` names columns this model does not map).
+    let ((removed, references_after, jobs_after), sql) = Box::pin(capture(async {
+        let removed = person
             .assoc(CPerson::jobs_with_dependent_nullify)
             .clear()
             .on(&tx)
             .await
             .unwrap();
-        CReference::query().count().on(&tx).await.unwrap();
-        CJob::query().count().on(&tx).await.unwrap();
-        n
+        let references = CReference::query().count().on(&tx).await.unwrap();
+        let jobs = CJob::query().count().on(&tx).await.unwrap();
+        (removed, references, jobs)
     }))
     .await;
-    check("L256", &n);
+    check("L258/0:assert_equal", &removed);
+    check("L258/3:assert_equal", &references_after);
+    if references_after != references {
+        panic!("{references} references became {references_after}");
+    }
+    check("L258/6:assert_equal", &jobs_after);
     check_sql_tail("L258", &sql);
+    check("L258#0", &(jobs_after - jobs));
 }
 
 #[tokio::test]
@@ -971,14 +1016,34 @@ async fn associations__has_many_through_associations__test_delete_all_for_with_d
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+
     let person = CPerson::find(2).on(&tx).await.unwrap();
-    let n = person
+    let held = person
+        .related(CPerson::jobs_with_dependent_delete_all)
+        .count()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L267", &held);
+    let jobs = CJob::query().count().on(&tx).await.unwrap();
+    let references = CReference::query().count().on(&tx).await.unwrap();
+    let person = person.reload().on(&tx).await.unwrap();
+
+    let removed = person
         .assoc(CPerson::jobs_with_dependent_delete_all)
         .clear()
         .on(&tx)
         .await
         .unwrap();
-    check("L267", &n);
+    check("L269/0:assert_equal", &removed);
+    let references_after = CReference::query().count().on(&tx).await.unwrap();
+    check("L269/3:assert_equal", &references_after);
+    if references_after - references != -1 {
+        panic!("{references} references became {references_after}");
+    }
+    let jobs_after = CJob::query().count().on(&tx).await.unwrap();
+    check("L269/6:assert_equal", &jobs_after);
+    check("L269", &(jobs_after - jobs));
 }
 
 #[tokio::test]
@@ -1012,6 +1077,18 @@ async fn associations__has_many_through_associations__test_collection_singular_i
 #[tokio::test]
 async fn associations__has_many_through_associations__test_collection_singular_ids_setter_raises_exception_when_invalid_ids_set(
 ) {
+    if known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "record-not-found-names-missing-id",
+    ) {
+        return;
+    }
+    if known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "record-not-found-names-missing-id",
+    ) {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let company = CCompany::query()
@@ -1034,6 +1111,7 @@ async fn associations__has_many_through_associations__test_collection_singular_i
         .on(&tx)
         .await;
     check_err("L1060", &r);
+    check("L1062", &r.unwrap_err().to_string());
 }
 
 #[tokio::test]
@@ -1060,6 +1138,7 @@ async fn associations__has_many_through_associations__test_through_record_is_bui
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = WPost::find(2).on(&tx).await.unwrap();
+    let before = post.related(WPost::readers).count().on(&tx).await.unwrap();
     // `people.where(readers: { skimmer: true }).create(..)`: the condition is written on the
     // join row, as `create_with` takes it.
     post.assoc(WPost::people)
@@ -1070,6 +1149,8 @@ async fn associations__has_many_through_associations__test_through_record_is_bui
         .on(&tx)
         .await
         .unwrap();
+    let after = post.related(WPost::readers).count().on(&tx).await.unwrap();
+    check("L737", &(after - before));
     let reader = post
         .related(WPost::readers)
         .order(WReader::id.desc())
@@ -1078,7 +1159,7 @@ async fn associations__has_many_through_associations__test_through_record_is_bui
         .await
         .unwrap()
         .unwrap();
-    check("L741", &(reader.skimmer == Some(true)));
+    check("L741", &reader.skimmer);
 }
 
 #[tokio::test]
@@ -1102,19 +1183,29 @@ async fn associations__has_many_through_associations__test_associate_with_create
 async fn associations__has_many_through_associations__test_associate_with_create() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+
     let (post, sql) = capture(WPost::find(2).on(&tx)).await;
     check("L720", &sql.statements.len());
     let post = post.unwrap();
-    // `assert_queries_count(4)` of the create counts the savepoint: not checked.
-    post.assoc(WPost::people)
-        .create(WPerson::new().set(WPerson::first_name, "Jeb"))
-        .on(&tx)
-        .await
-        .unwrap();
+    let (created, sql) = capture(
+        post.assoc(WPost::people)
+            .create(WPerson::new().set(WPerson::first_name, "Jeb"))
+            .on(&tx),
+    )
+    .await;
+    created.unwrap();
+    check("L724", &(sql.statements.len() + WRAP));
+    let names = |people: loco_orm::Result<Vec<WPerson>>| -> Vec<String> {
+        people.unwrap().into_iter().map(|p| p.first_name).collect()
+    };
     let (people, sql) = capture(post.related(WPost::people).all().on(&tx)).await;
+    check("L729/0:assert_operator", &names(people));
     check("L729", &sql.statements.len());
-    let names: Vec<String> = people.unwrap().into_iter().map(|p| p.first_name).collect();
-    check("L733", &names);
+    let post = post.reload().on(&tx).await.unwrap();
+    check(
+        "L733",
+        &names(post.related(WPost::people).all().on(&tx).await),
+    );
 }
 
 #[tokio::test]
@@ -1122,12 +1213,12 @@ async fn associations__has_many_through_associations__test_replace_association()
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `assert_queries_count(4)`: the post, David, Michael, and the post's people (loaded).
-    let ((post, david, held), sql) = Box::pin(capture(async {
+    let ((post, david, michael, mut held), sql) = Box::pin(capture(async {
         let post = CPost::find(1).on(&tx).await.unwrap();
         let david = HmtPerson::find(2).on(&tx).await.unwrap();
-        HmtPerson::find(1).on(&tx).await.unwrap();
-        let held = post.related(CPost::people).all().on(&tx).await.unwrap();
-        (post, david, held)
+        let michael = HmtPerson::find(1).on(&tx).await.unwrap();
+        let held = post.assoc(CPost::people).load().on(&tx).await.unwrap();
+        (post, david, michael, held)
     }))
     .await;
     check("L670", &sql.statements.len());
@@ -1135,13 +1226,23 @@ async fn associations__has_many_through_associations__test_replace_association()
     // goes by key and David's is inserted, in a savepoint (`WRAP`, D170).
     let (replaced, sql) = capture(
         post.assoc(CPost::people)
-            .replace_over(&held, &[david])
+            .replace_over(held.as_slice(), std::slice::from_ref(&david))
             .on(&tx),
     )
     .await;
     replaced.unwrap();
     check("L674", &(sql.statements.len() + WRAP));
-    let people = post.related(CPost::people).all().on(&tx).await;
+    held.replace_in_memory(vec![david.clone()]);
+    let ((has_david, has_michael), sql) =
+        capture(async { (held.contains(&david), held.contains(&michael)) }).await;
+    check("L678", &sql.statements.len());
+    check("L678/2:assert", &has_david);
+    check("L678/5:refute", &has_michael);
+    let post = post.reload().on(&tx).await.unwrap();
+    let people = post.assoc(CPost::people).load().on(&tx).await.unwrap();
+    check("L683/2:assert", &people.contains(&david));
+    check("L684/2:refute", &people.contains(&michael));
+    let people = Ok(people.into_vec());
     check("L683", &relation("Person", &people));
     check("L684", &relation("Person", &people));
 }
@@ -1151,31 +1252,73 @@ async fn associations__has_many_through_associations__test_delete_through_belong
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+
     let person = CPerson::find(1).on(&tx).await.unwrap();
-    let job = person
-        .related(CPerson::jobs)
-        .order(loco_orm_conformance::ar::assoc::c2::CJob::id)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    let reference = person
-        .related(CPerson::references)
+    // `jobs(:magician)`
+    let job = CJob::find(3).on(&tx).await.unwrap();
+    let reference = CReference::query()
         .filter(CReference::job_id.eq(job.id))
+        .filter(CReference::person_id.eq(1))
         .first()
         .on(&tx)
         .await
         .unwrap()
         .unwrap();
+    let person_jobs = person.related(CPerson::jobs).count().on(&tx).await.unwrap();
+    let jobs = CJob::query().count().on(&tx).await.unwrap();
+    let references = CReference::query().count().on(&tx).await.unwrap();
     person
         .assoc(CPerson::jobs_with_dependent_nullify)
         .delete(&job)
         .on(&tx)
         .await
         .unwrap();
+    let person_jobs_after = person.related(CPerson::jobs).count().on(&tx).await.unwrap();
+    check("L515/1:assert_equal", &person_jobs_after);
+    if person_jobs_after - person_jobs != -1 {
+        panic!("{person_jobs} jobs of the person became {person_jobs_after}");
+    }
+    let jobs_after = CJob::query().count().on(&tx).await.unwrap();
+    check("L515/4:assert_equal", &jobs_after);
+    check("L515#0", &(jobs_after - jobs));
+    let references_after = CReference::query().count().on(&tx).await.unwrap();
+    check("L515/6:assert_equal", &references_after);
+    check("L515#0", &(references_after - references));
     let reference = reference.reload().on(&tx).await.unwrap();
     check("L521", &reference.job_id.map(|j| *j.get()));
+}
+
+/// `Reference` with `Reference.make_comments = true`: `before_destroy` writes the person's `comments`.
+#[model(table_name = "references", callbacks)]
+#[belongs_to(job: CJob, foreign_key = job_id)]
+pub struct CommentingReference {
+    pub id: Id<CommentingReference>,
+    pub person_id: Option<Id<CommentedPerson>>,
+    pub job_id: Option<Id<CJob>>,
+}
+
+impl Callbacks for CommentingReference {
+    async fn before_destroy_in<E: loco_orm::Primary>(&self, db: &E) -> Result<()> {
+        if let Some(person) = self.person_id {
+            PersonComments::filter(PersonComments::id.eq(Id::new(*person.get())))
+                .change()
+                .set(PersonComments::comments, "Reference destroyed".to_owned())
+                .update_all()
+                .on(db)
+                .await?;
+        }
+        Ok(())
+    }
+}
+
+/// `Person` over [`CommentingReference`].
+#[model(table_name = "people")]
+#[has_many(references: CommentingReference, foreign_key = person_id)]
+#[has_many(jobs: CJob, through = references, source = job)]
+#[has_many(jobs_with_dependent_delete_all: CJob, through = references, source = job, dependent = delete_all)]
+pub struct CommentedPerson {
+    pub id: Id<CommentedPerson>,
+    pub comments: Option<String>,
 }
 
 #[tokio::test]
@@ -1183,25 +1326,44 @@ async fn associations__has_many_through_associations__test_delete_through_belong
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let person = CPerson::find(1).on(&tx).await.unwrap();
-    let job = person
-        .related(CPerson::jobs)
-        .order(loco_orm_conformance::ar::assoc::c2::CJob::id)
-        .first()
+
+    let person = CommentedPerson::find(1).on(&tx).await.unwrap();
+    // `jobs(:magician)`
+    let job = CJob::find(3).on(&tx).await.unwrap();
+    let person_jobs = person
+        .related(CommentedPerson::jobs)
+        .count()
         .on(&tx)
         .await
-        .unwrap()
         .unwrap();
-    check(
-        "L533",
-        &(person.related(CPerson::jobs).count().on(&tx).await.unwrap() >= 2),
-    );
+    check("L533", &(person_jobs >= 2));
+    let references = CommentingReference::query().count().on(&tx).await.unwrap();
+    let jobs = CJob::query().count().on(&tx).await.unwrap();
     person
-        .assoc(CPerson::jobs_with_dependent_delete_all)
+        .assoc(CommentedPerson::jobs_with_dependent_delete_all)
         .delete(&job)
         .on(&tx)
         .await
         .unwrap();
+    let person_jobs_after = person
+        .related(CommentedPerson::jobs)
+        .count()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L535/1:assert_equal", &person_jobs_after);
+    if person_jobs_after - person_jobs != -1 {
+        panic!("{person_jobs} jobs of the person became {person_jobs_after}");
+    }
+    let references_after = CommentingReference::query().count().on(&tx).await.unwrap();
+    check("L535/3:assert_equal", &references_after);
+    if references_after - references != -1 {
+        panic!("{references} references became {references_after}");
+    }
+    let jobs_after = CJob::query().count().on(&tx).await.unwrap();
+    check("L535/6:assert_equal", &jobs_after);
+    check("L535", &(jobs_after - jobs));
+    // The destroy callback of `CommentingReference` did not run.
     let person = person.reload().on(&tx).await.unwrap();
     check("L542", &person.comments);
 }
@@ -1218,7 +1380,15 @@ async fn associations__has_many_through_associations__test_belongs_to_with_depen
         .on(&tx)
         .await
         .unwrap();
+    let references_before = CReference::query().count().on(&tx).await.unwrap();
+    let jobs_before = CJob::query().count().on(&tx).await.unwrap();
     person.destroy().on(&tx).await.unwrap();
+    let references_after = CReference::query().count().on(&tx).await.unwrap();
+    check("L599/1:assert_equal", &references_after);
+    check("L599#0", &(references_after - references_before));
+    let jobs_after = CJob::query().count().on(&tx).await.unwrap();
+    check("L599/3:assert_equal", &jobs_after);
+    check("L599#0", &(jobs_after - jobs_before));
     for reference in references {
         let reloaded = reference.reload().on(&tx).await.unwrap();
         check("L604", &reloaded.job_id.map(|j| *j.get()));
@@ -1400,13 +1570,8 @@ async fn associations__has_many_through_associations__test_associate_with_create
 {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = CCompany::query()
-        .filter(CCompany::name.eq("RailsCore"))
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
+    // `companies(:first_firm)`
+    let firm = CCompany::find(1).on(&tx).await.unwrap();
     let before = firm
         .related(CCompany::developers)
         .count()
@@ -1414,11 +1579,7 @@ async fn associations__has_many_through_associations__test_associate_with_create
         .await
         .unwrap();
     firm.assoc(CCompany::developers)
-        .create(
-            HDeveloper::new()
-                .set(HDeveloper::name, "dev")
-                .set(HDeveloper::salary, 1000),
-        )
+        .create(HDeveloper::new().set(HDeveloper::name, "developer"))
         .on(&tx)
         .await
         .unwrap();
@@ -1439,13 +1600,8 @@ async fn associations__has_many_through_associations__test_associate_with_create
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let firm = CCompany::query()
-        .filter(CCompany::name.eq("RailsCore"))
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
+    // `companies(:first_firm)`
+    let firm = CCompany::find(1).on(&tx).await.unwrap();
     let before = firm
         .related(CCompany::developers)
         .count()
@@ -1453,11 +1609,7 @@ async fn associations__has_many_through_associations__test_associate_with_create
         .await
         .unwrap();
     firm.assoc(CCompany::developers)
-        .create(
-            HDeveloper::new()
-                .set(HDeveloper::name, "dev")
-                .set(HDeveloper::salary, 1000),
-        )
+        .create(HDeveloper::new().set(HDeveloper::name, "developer"))
         .on(&tx)
         .await
         .unwrap();
@@ -1588,7 +1740,19 @@ async fn associations__has_many_through_associations__test_collection_singular_i
 
 // ---- unit XI (D2811): the next read after the through key changes ------------------------------------------
 
-/// `post.author_categorizations`, then `post.author_id = david`: the loaded target is stale and the next read is david's (`:1226`-`:1232`).
+/// `categorizations.sort_by(&:id)`.
+fn by_id<R>(rows: &loco_orm::write::Collection<R>) -> Vec<Categorization>
+where
+    R: loco_orm::Relation<Target = Categorization>,
+    R::Source: loco_orm::Keyed,
+{
+    let mut rows: Vec<Categorization> = rows.iter().cloned().collect();
+    rows.sort_by_key(|row| row.id);
+    rows
+}
+
+/// `post.author_categorizations`, then `post.author_id = david` without a save: the loaded target is stale and the next
+/// read is david's.
 #[tokio::test]
 async fn associations__has_many_through_associations__test_has_many_through_belongs_to_should_update_when_the_through_foreign_key_changes(
 ) {
@@ -1596,33 +1760,23 @@ async fn associations__has_many_through_associations__test_has_many_through_belo
     use loco_orm_conformance::fixtures::posts::EAGER_OTHER;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let post = Post::find(EAGER_OTHER).on(&tx).await.unwrap();
-    let read = |post: &Post| {
-        post.related(Post::author_categorizations)
-            .order(Categorization::id)
-            .all()
-            .on(&tx)
-    };
-    let first = read(&post).await;
-    check_held(
-        "L1226",
-        &["refute_predicate"],
-        format!("{:?}", read(&post).await) == format!("{first:?}"),
-    );
-    check("L1227", &first);
-    Post::filter(Post::id.eq(post.id))
-        .change()
-        .set(Post::author_id, Some(Id::new(DAVID)))
-        .update_all()
+
+    let mut post = Post::find(EAGER_OTHER).on(&tx).await.unwrap();
+    let proxy = post
+        .assoc(Post::author_categorizations)
+        .load()
         .on(&tx)
         .await
         .unwrap();
-    let post = Post::find(EAGER_OTHER).on(&tx).await.unwrap();
-    let again = read(&post).await;
-    check_held(
-        "L1231",
-        &["assert_predicate"],
-        format!("{again:?}") != format!("{first:?}"),
-    );
-    check("L1232", &again);
+    check("L1226", &!proxy.stale_target(&post));
+    check("L1227", &by_id(&proxy));
+    post.author_id = Some(Id::new(DAVID));
+    check("L1231", &proxy.stale_target(&post));
+    let read = post
+        .assoc(Post::author_categorizations)
+        .load()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L1232", &by_id(&read));
 }

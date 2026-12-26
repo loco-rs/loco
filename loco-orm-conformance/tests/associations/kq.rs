@@ -12,7 +12,11 @@ use loco_orm_conformance::ar::kq::{
     KqBlogPostWithRevision, KqBook, KqBookWithOrderAgreements, KqComment, KqNonCpkBook,
     KqNonCpkOrder, KqNullifyingOrder, KqOrder,
 };
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
+
+/// Why `new_record?` of an unsaved order is not asked.
+const SHAPE: &str = "a create shape is another type than a stored row, so it is always new";
 
 /// `fixtures :sharded_blogs, :sharded_blog_posts, :sharded_comments, ..` (`associations_test.rb:47`).
 const SHARDED: &[&str] = &["sharded_blogs", "sharded_blog_posts", "sharded_comments"];
@@ -185,6 +189,7 @@ async fn associations__has_many_associations__test_collection_for_new_record_own
         .await
         .unwrap();
     // `new_book = Cpk::Book.new(id: [1, 10])`: the draft reads the chapters by the key it holds.
+    // `assert_predicate new_book, :new_record?` holds by type: a draft is not a stored book.
     let held = CrBook::new()
         .set(CrBook::author_id, Id::new(1))
         .set(CrBook::id, 10)
@@ -221,6 +226,7 @@ async fn associations__has_one_associations__test_has_one_for_new_record_owner_w
         .await
         .unwrap();
     // `Cpk::Order.new(id: [1, 10]).book`
+    unchecked("L191", &["assert_predicate"], SHAPE);
     let found = CrOrder::new()
         .set(CrOrder::shop_id, 1)
         .set(CrOrder::id, 10)
@@ -256,8 +262,10 @@ async fn associations__has_one_associations__test_has_one_for_new_record_owner_w
         .await
         .unwrap();
     // `Cpk::Order.new(shop_id: 1).book`: no `id`, so no row.
-    let found = CrOrder::new()
-        .set(CrOrder::shop_id, 1)
+    let new_order = CrOrder::new().set(CrOrder::shop_id, 1);
+    unchecked("L201", &["assert_predicate"], SHAPE);
+    check("L202", &new_order.present(CrOrder::id));
+    let found = new_order
         .related(CrOrder::book)
         .first()
         .on(&tx)

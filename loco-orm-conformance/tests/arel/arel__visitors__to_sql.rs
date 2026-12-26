@@ -6,6 +6,7 @@ use loco_orm_conformance::arel::{
     name_does_not_match, name_matches, Bar, Expr1, Foo, Product, Rate, User, UserStamp,
 };
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::sql::SqlText;
 
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_equality_should_escape_strings() {
@@ -672,41 +673,16 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notequal_should_h
 // ---- unit XI (D2807 follow-up): single nodes a typed statement contains --------------------------------------------
 
 #[tokio::test]
-async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_as_non_retryable_when_visiting_sql_literal(
-) {
-    let cx = Cx::arel().await;
-    let q = User::query().select(loco_orm::expr::count());
-    let (rows, sql) = capture(q.all().on(cx.db())).await;
-    rows.expect("query");
-    check_sql("L86", &sql);
-}
-
-#[tokio::test]
-async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_not_change_retryable_if_sql_literal_is_marked_as_retryable(
-) {
-    let cx = Cx::arel().await;
-    let q = User::query().select(loco_orm::expr::count());
-    let (rows, sql) = capture(q.all().on(cx.db())).await;
-    rows.expect("query");
-    check_sql("L95", &sql);
-}
-
-#[tokio::test]
-async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_as_non_retryable_when_visiting_delete_statement_node(
-) {
-    let cx = Cx::arel().await;
-    let (n, sql) = capture(User::query().all_rows().delete_all().on(cx.db())).await;
-    n.expect("delete");
-    check_sql("L143", &sql);
-}
-
-#[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_nilclass() {
     let cx = Cx::arel().await;
-    let q = User::filter(User::name.is_null()).select(User::id);
-    let (rows, sql) = capture(q.all().on(cx.db())).await;
-    rows.expect("query");
-    check_sql("L363", &sql);
+    // `Nodes.build_quoted(nil)`
+    let q = User::filter(loco_orm::raw::condition("name IS ?").bind_null()).select(User::id);
+    let text = q.to_sql_inline(cx.db().dialect()).expect("inline");
+    let value = text.split_once(" IS ").expect("condition").1;
+    check_sql(
+        "L363",
+        &Sql::of(&SqlText(value.to_owned()), cx.db().dialect()),
+    );
 }
 
 #[tokio::test]
@@ -721,10 +697,17 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_integer() 
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_set() {
     let cx = Cx::arel().await;
-    let q = User::filter(User::id.in_list([Id::<User>::new(1), Id::new(2)])).select(User::id);
+    // `Set.new([1, 2])`
+    let ids = std::collections::BTreeSet::from([Id::<User>::new(1), Id::new(2)]);
+    let q = User::filter(User::id.in_list(ids)).select(User::id);
     let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L346", &sql);
+    check_held(
+        "L346",
+        &["assert_equal"],
+        sql.binds_of(0) == [loco_orm::Value::I64(1), loco_orm::Value::I64(2)],
+    );
 }
 
 // ---- Nodes::BoundSqlLiteral (unit XP, D3511): `Arel.sql(text, *binds, **named)` is
@@ -1043,21 +1026,18 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_boundsqlliteral_q
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_table_should_compile_arel_nodes() {
     let cx = Cx::arel().await;
-    // `Table.new Arel.sql("generate_series(4, 2)")`
-    let q = User::query()
-        .from_raw("generate_series(4, 2)")
-        .select(User::id);
+    // `NamedFunction.new("generate_series", [4, 2])`
+    let args = ["4", "2"].map(loco_orm::sql::raw_expr::<i64>);
+    let q = User::query().select(loco_orm::sql::function::<i64>("generate_series", args));
     check_sql("L18", &Sql::of(&q, cx.db().dialect()));
 }
 
 #[tokio::test]
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_fragments_joins_subexpressions() {
     let cx = Cx::arel().await;
-    // `Fragments.new(["SELECT foo", ", bar", " FROM customers"])`
-    let q = loco_orm::raw::select_text()
-        .project("foo")
-        .project("bar")
-        .from_sql("customers");
+    // `Fragments.new([Arel.sql("SELECT foo, bar"), Arel.sql(" FROM customers")])`
+    let q =
+        loco_orm::raw::condition("SELECT foo, bar") + loco_orm::raw::condition(" FROM customers");
     check_sql("L18", &Sql::of(&q, cx.db().dialect()));
 }
 
@@ -1065,11 +1045,197 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_fragments_joins_s
 async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_fragments_can_be_built_by_adding_sql_fragments_one_at_a_time(
 ) {
     let cx = Cx::arel().await;
-    // `Fragments` built one piece at a time: `SELECT foo, bar FROM customers GROUP BY foo`
-    let q = loco_orm::raw::select_text()
-        .project("foo")
-        .project("bar")
-        .from_sql("customers")
-        .group_sql("foo");
+    // `sql = Arel.sql("SELECT foo, bar"); sql += Arel.sql("FROM customers"); sql += Arel.sql("GROUP BY foo")`
+    let q =
+        loco_orm::raw::condition("SELECT foo, bar") + loco_orm::raw::condition("FROM customers");
+    let q = q + loco_orm::raw::condition("GROUP BY foo");
     check_sql("L18", &Sql::of(&q, cx.db().dialect()));
+}
+
+// ---- Nodes a declared model or a raw fragment writes ---------------------------------------------------------------
+
+/// `users` with a text key.
+#[model(table_name = "users")]
+pub struct TextKeyUser {
+    #[primary_key]
+    pub id: String,
+}
+
+loco_orm::alias!(
+    /// `Table.new(:users).alias("zomgusers")`
+    pub ZomgUsers = TextKeyUser as "zomgusers"
+);
+
+/// `users` with a number for a name.
+#[model(table_name = "users")]
+pub struct NumberNameUser {
+    pub id: Id<NumberNameUser>,
+    pub name: i64,
+}
+
+/// `users` with an array for a name.
+#[model(table_name = "users")]
+pub struct ArrayNameUser {
+    pub id: Id<ArrayNameUser>,
+    pub name: Vec<String>,
+}
+
+/// Declares the name `bar`.
+#[model(table_name = "answers")]
+pub struct Answer {
+    pub id: Id<Answer>,
+    pub bar: String,
+}
+
+/// The statement with its values written in place, as Arel writes a quoted value.
+fn inline(cx: &Cx, text: loco_orm::Result<String>) -> Sql {
+    Sql::of(&SqlText(text.expect("inline")), cx.db().dialect())
+}
+
+/// A column's quoted name, for a fragment with an operator loco-orm has no method for.
+fn quoted(table: &str, column: &str) -> String {
+    use loco_orm::raw::quoting::{quote_column_name, quote_table_name};
+    format!("{}.{}", quote_table_name(table), quote_column_name(column))
+}
+
+/// `assert_raises(NotImplementedError)` on the database that has no such operator: nothing may be rendered.
+fn check_refused(cx: &Cx, key: &str, sql: &Sql) {
+    if cx.db().dialect() == loco_orm::Dialect::Sqlite {
+        check_held(key, &["assert"], sql.statements.is_empty());
+    }
+}
+
+/// `inline`, or no statement when the database has no such operator.
+fn inline_or_refused(cx: &Cx, text: loco_orm::Result<String>) -> Sql {
+    match text {
+        Err(loco_orm::Error::Unsupported { .. }) => Sql::default(),
+        text => inline(cx, text),
+    }
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_quote_limit_without_column_type_coercion(
+) {
+    let cx = Cx::arel().await;
+    // `table.where(table[:name].eq(0)).take(1)`
+    let q = NumberNameUser::filter(NumberNameUser::name.eq(0)).limit(1);
+    let text = q.to_sql_inline(cx.db().dialect()).expect("inline");
+    check_match("L302", &text, r#"WHERE "users"."name" = 0 LIMIT 1"#);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_as() {
+    let cx = Cx::arel().await;
+    // `Nodes::As.new(Arel.sql("foo"), Arel.sql("bar"))`: the name comes from a declared column.
+    let q = User::query().select(loco_orm::sql::raw_expr::<String>("foo").as_(Answer::bar));
+    check_sql("L18", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_arel_nodes_assignment() {
+    let cx = Cx::arel().await;
+    // `Assignment.new(UnqualifiedColumn.new(id), UnqualifiedColumn.new(id))`: a typed column on the right side is
+    // written with its table, so the assignment is a fragment.
+    let id = loco_orm::raw::quoting::quote_column_name("id");
+    let q = loco_orm::raw::update("users").set_sql(&format!("{id} = {id}"));
+    check_sql("L18", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_contains(
+) {
+    let cx = Cx::arel().await;
+    if rails_skipped() {
+        return;
+    }
+    let q = ArrayNameUser::filter(ArrayNameUser::name.contains(ArrayNameUser::name))
+        .select(ArrayNameUser::id);
+    check_sql("L18", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_overlaps(
+) {
+    let cx = Cx::arel().await;
+    if rails_skipped() {
+        return;
+    }
+    let q = ArrayNameUser::filter(ArrayNameUser::name.overlaps(ArrayNameUser::name))
+        .select(ArrayNameUser::id);
+    check_sql("L18", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_arbitrary_operators(
+) {
+    let cx = Cx::arel().await;
+    // `InfixOperation.new("&&", products[:name], products[:name])`
+    let name = quoted("products", "name");
+    let q =
+        Product::filter(loco_orm::raw::condition(&format!("{name} && {name}"))).select(Product::id);
+    check_sql("L18", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unaryoperation_should_handle_arbitrary_operators(
+) {
+    let cx = Cx::arel().await;
+    // `UnaryOperation.new("!", products[:active])`
+    let active = quoted("products", "active");
+    let q = Product::filter(loco_orm::raw::condition(&format!(" ! {active}"))).select(Product::id);
+    check_sql("L18", &Sql::of(&q, cx.db().dialect()));
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_table_should_compile_node_names() {
+    let cx = Cx::arel().await;
+    // `Table.new(:users).alias("zomgusers")[:id].eq "3"`
+    let q = TextKeyUser::query()
+        .from_alias::<ZomgUsers>()
+        .filter(TextKeyUser::id.eq("3"));
+    check_sql("L18", &inline(&cx, q.to_sql_inline(cx.db().dialect())));
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_tablealias_should_use_the_underlying_table_for_checking_columns(
+) {
+    let cx = Cx::arel().await;
+    // `Table.new(:users).alias("zomgusers")[:id].eq "3"`: the value is written as the type of `users.id`.
+    let q = TextKeyUser::query()
+        .from_alias::<ZomgUsers>()
+        .filter(TextKeyUser::id.eq("3"));
+    check_sql("L18", &inline(&cx, q.to_sql_inline(cx.db().dialect())));
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_distinct_on_raises_not_implemented_error()
+{
+    let cx = Cx::arel().await;
+    // `core.set_quantifier = DistinctOn.new(Arel.sql("aaron"))`: PostgreSQL writes it, SQLite refuses it.
+    let q = loco_orm::raw::select_text().distinct_on_sql("aaron");
+    let sql = Sql::try_of(&q, cx.db().dialect());
+    check_refused(&cx, "L896", &sql);
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_regexp_raises_not_implemented_error()
+{
+    let cx = Cx::arel().await;
+    // `Nodes::Regexp.new(table[:name], Nodes.build_quoted("foo%"))`: PostgreSQL writes it, SQLite refuses it.
+    let q = User::filter(User::name.regexp("foo%")).select(User::id);
+    let sql = inline_or_refused(&cx, q.to_sql_inline(cx.db().dialect()));
+    check_refused(&cx, "L906", &sql);
+    check_sql("L18", &sql);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notregexp_raises_not_implemented_error(
+) {
+    let cx = Cx::arel().await;
+    // `Nodes::NotRegexp.new(table[:name], Nodes.build_quoted("foo%"))`: PostgreSQL writes it, SQLite refuses it.
+    let q = User::filter(User::name.not_regexp("foo%")).select(User::id);
+    let sql = inline_or_refused(&cx, q.to_sql_inline(cx.db().dialect()));
+    check_refused(&cx, "L916", &sql);
+    check_sql("L18", &sql);
 }

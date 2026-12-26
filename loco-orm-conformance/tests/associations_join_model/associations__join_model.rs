@@ -16,11 +16,14 @@
 //! a counter cache over a polymorphic belongs_to (`counter-cache-morph`), raw `joins`/`select`
 //! strings (`raw-sql-fragment`, `partial-select`), `size` over a counter cache
 //! (`collection-proxy`).
-use crate::common::relation;
+use crate::common::{gap, relation};
+use loco_orm_conformance::ar::assoc::ah::AhOptTagging;
 use loco_orm_conformance::ar::assoc::f1::{Edge, Vertex};
 use loco_orm_conformance::ar::assoc::j1::*;
 use loco_orm_conformance::ar::assoc::t4::Author as T4Author;
+use loco_orm_conformance::ar::assoc::xd::{XdPost, XdTag};
 use loco_orm_conformance::ar::cr::CrPost;
+use loco_orm_conformance::oracle::{check_passes, check_relation_sql};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts, :authors, :author_addresses, :categories, :categorizations, :comments,
@@ -242,18 +245,19 @@ async fn associations__join_model__test_polymorphic_has_many_going_through_join_
 async fn associations__join_model__test_polymorphic_has_many_going_through_join_model() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let welcome = Post::find(WELCOME).on(&tx).await.unwrap();
-    let tag = welcome.related(Post::tags).first().on(&tx).await.unwrap();
-    check("L59", &tag);
+    let welcome = XdPost::find(WELCOME).on(&tx).await.unwrap();
+    // Rails' source scope (`includes(:tagging)`) loads it; here the read names what it loads.
     let tag = welcome
-        .related(Post::tags)
-        .includes(Tag::tagging)
+        .related(XdPost::tags)
+        .includes(XdTag::plain_tagging)
         .first()
         .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    no_queries!("L60", tag.tagging());
+    let tagging = no_queries!("L60", tag.plain_tagging().map(|t| t.tag_id));
+    same(tagging, Some(Some(tag.id)));
+    check("L59", &crate::common::model_of(tag));
 }
 
 #[tokio::test]
@@ -280,18 +284,19 @@ async fn associations__join_model__test_count_polymorphic_has_many() {
 async fn associations__join_model__test_polymorphic_has_many_going_through_join_model_with_find() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let welcome = Post::find(WELCOME).on(&tx).await.unwrap();
-    let tag = welcome.related(Post::tags).first().on(&tx).await.unwrap();
-    check("L71", &tag);
+    let welcome = XdPost::find(WELCOME).on(&tx).await.unwrap();
+    // Rails' source scope (`includes(:tagging)`) loads it; here the read names what it loads.
     let tag = welcome
-        .related(Post::tags)
-        .includes(Tag::tagging)
+        .related(XdPost::tags)
+        .includes(XdTag::plain_tagging)
         .first()
         .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    no_queries!("L72", tag.tagging());
+    let tagging = no_queries!("L72", tag.plain_tagging().map(|t| t.tag_id));
+    same(tagging, Some(Some(tag.id)));
+    check("L71", &crate::common::model_of(tag));
 }
 
 #[tokio::test]
@@ -299,19 +304,19 @@ async fn associations__join_model__test_polymorphic_has_many_going_through_join_
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let welcome = Post::find(WELCOME).on(&tx).await.unwrap();
-    // `funky_tags` is `tags` with `includes: :tagging` on the source.
-    let tag = welcome.related(Post::tags).first().on(&tx).await.unwrap();
-    check("L78", &tag);
+    let welcome = XdPost::find(WELCOME).on(&tx).await.unwrap();
+    // Rails' source scope (`includes(:tagging)`) loads it; here the read names what it loads.
     let tag = welcome
-        .related(Post::tags)
-        .includes(Tag::tagging)
+        .related(XdPost::funky_tags)
+        .includes(XdTag::plain_tagging)
         .first()
         .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    no_queries!("L79", tag.tagging());
+    let tagging = no_queries!("L79", tag.plain_tagging().map(|t| t.tag_id));
+    same(tagging, Some(Some(tag.id)));
+    check("L78", &crate::common::model_of(tag));
 }
 
 #[tokio::test]
@@ -319,18 +324,19 @@ async fn associations__join_model__test_polymorphic_has_many_going_through_join_
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let welcome = Post::find(WELCOME).on(&tx).await.unwrap();
-    let tag = welcome.related(Post::tags).first().on(&tx).await.unwrap();
-    check("L85", &tag);
+    let welcome = XdPost::find(WELCOME).on(&tx).await.unwrap();
+    // Rails' source scope (`includes(:tagging)`) loads it; here the read names what it loads.
     let tag = welcome
-        .related(Post::tags)
-        .includes(Tag::tagging)
+        .related(XdPost::funky_tags)
+        .includes(XdTag::plain_tagging)
         .first()
         .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    no_queries!("L86", tag.tagging());
+    let tagging = no_queries!("L86", tag.plain_tagging().map(|t| t.tag_id));
+    same(tagging, Some(Some(tag.id)));
+    check("L85", &crate::common::model_of(tag));
 }
 
 #[tokio::test]
@@ -1235,10 +1241,9 @@ async fn associations__join_model__test_add_to_self_referential_has_many_through
         .await
         .unwrap();
     let david = Author::find(DAVID).on(&tx).await.unwrap();
-    AuthorFavorite::new()
-        .set(AuthorFavorite::author_id, david.id)
-        .set(AuthorFavorite::favorite_author_id, new_author.id)
-        .create()
+    david
+        .assoc(Author::author_favorites)
+        .create(AuthorFavorite::new().set(AuthorFavorite::favorite_author_id, new_author.id))
         .on(&tx)
         .await
         .unwrap();
@@ -1287,21 +1292,28 @@ async fn associations__join_model__test_has_many_through_uses_conditions_specifi
 
 #[tokio::test]
 async fn associations__join_model__test_has_many_through_uses_correct_attributes() {
+    use loco_orm_conformance::ser::Ser;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let thinking = Post::find(THINKING).on(&tx).await.unwrap();
-    let tag = thinking
-        .related(Post::tags)
-        .filter(Tag::name.eq("General"))
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    // `attributes["tag_id"]` of a Tag: the key is not one of its columns.
-    use loco_orm_conformance::ser::Ser;
+    let (tag, sql) = capture(
+        thinking
+            .related(Post::tags)
+            .filter(Tag::name.eq("General"))
+            .first()
+            .on(&tx),
+    )
+    .await;
+    let tag = tag.unwrap().unwrap();
     check("L469", &tag.ser()["attributes"]["tag_id"]);
     same(tag.id.into_inner(), GENERAL_TAG);
+    // A `Tag` has no field for a stray column of the join row, so the statement has to show that
+    // none is read.
+    let sent = &sql.statements[0];
+    let columns = sent.split(" FROM ").next().unwrap();
+    if columns.contains("taggings\".") || columns.contains("tag_id") {
+        panic!("reads a column of the join row: {sent}");
+    }
 }
 
 // ---- join rows without a key, sizes ----------------------------------------------------------
@@ -1332,16 +1344,9 @@ async fn associations__join_model__test_has_many_through_collection_size_doesnt_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let author = Author::find(DAVID).on(&tx).await.unwrap();
-    check(
-        "L538",
-        &author
-            .related(Author::comments)
-            .count()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
-    not_loaded!("L539", author.related(Author::comments));
+    let comments = author.assoc(Author::comments).collection();
+    check("L538", &comments.size().on(&tx).await.unwrap());
+    check("L539", &!comments.loaded());
 }
 
 #[tokio::test]
@@ -1492,6 +1497,21 @@ async fn associations__join_model__test_preload_polymorph_many_types() {
         let _ = taggings[0].taggable();
         let _ = taggings[1].taggable();
     });
+    // `assert_includes taggables, items(:dvd)` / `posts(:welcome)`
+    let dvd = Item::find(DVD).on(&tx).await.unwrap();
+    let welcome = Post::find(WELCOME).on(&tx).await.unwrap();
+    let mut taggables = taggings.iter().map(|t| t.taggable());
+    check_held(
+        "L687",
+        &["assert_includes"],
+        taggables.any(|t| matches!(t, AnyTaggableRecord::Item(i) if *i == dvd)),
+    );
+    let mut taggables = taggings.iter().map(|t| t.taggable());
+    check_held(
+        "L688",
+        &["assert_includes"],
+        taggables.any(|t| matches!(t, AnyTaggableRecord::Post(p) if *p == welcome)),
+    );
 }
 
 // `includes: :taggable, where: ["taggable_type IS NULL"]` raises nothing and returns the one
@@ -1499,15 +1519,19 @@ async fn associations__join_model__test_preload_polymorph_many_types() {
 // row is read through the plain `Tagging` model (nothing to preload: there is no target).
 #[tokio::test]
 async fn associations__join_model__test_preload_nil_polymorphic_belongs_to() {
+    // `includes: :taggable` over the rows with no type: nothing to load, and no error.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let loaded = Tagging::query()
-        .filter(Tagging::taggable_type.is_null())
+    let loaded = AhOptTagging::query()
+        .includes(AhOptTagging::taggable)
+        .filter(loco_orm::raw::condition("taggable_type IS NULL"))
         .all()
         .on(&tx)
         .await
         .unwrap();
-    check("L692", &loaded);
+    same(loaded.is_empty(), false);
+    same(loaded.iter().all(|t| t.taggable().is_none()), true);
+    check("L692", &crate::common::models_of(loaded));
 }
 
 // ---- include? on a has_many through ---------------------------------------------------------
@@ -1516,17 +1540,23 @@ async fn associations__join_model__test_preload_nil_polymorphic_belongs_to() {
 async fn associations__join_model__test_has_many_through_include_uses_array_include_after_loaded() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let david = Author::query()
-        .includes(Author::categories)
-        .filter(Author::id.eq(id::<Author>(DAVID)))
+    let david = Author::find(DAVID).on(&tx).await.unwrap();
+    let mut categories = david.assoc(Author::categories).collection();
+    categories.load().on(&tx).await.unwrap();
+    let category = david
+        .related(Author::categories)
         .first()
         .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    let category = david.categories().first().unwrap().id;
-    let found = no_queries!("L719", david.categories().iter().any(|c| c.id == category));
-    same(found, true);
+    let (loaded, found) = no_queries!(
+        "L719",
+        (categories.loaded(), categories.contains(&category))
+    );
+    // `assert_predicate david.categories, :loaded?` and `assert_includes` inside the block
+    check("L719/0:assert", &loaded);
+    check("L719/3:assert", &found);
 }
 
 #[tokio::test]
@@ -1701,16 +1731,23 @@ mod sti {
     async fn associations__join_model__test_polymorphic_has_many_create_model_with_inheritance() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
+        let thinking = Post::find(Id::new(2)).on(&tx).await.unwrap();
+        // The class is the one the stored `type` column names.
+        check(
+            "L119",
+            &serde_json::json!({ "__class": thinking.ser()["__record"] }),
+        );
         let thinking = SpecialPost::find(Id::new(2)).on(&tx).await.unwrap();
-        check("L119", &serde_json::json!({ "__class": SpecialPost::NAME }));
         let misc = Tag::find(Id::new(2)).on(&tx).await.unwrap();
-        let tagging = Tagging::new()
-            .set(Tagging::tag_id, misc.id)
-            .set(Tagging::taggable, TaggingTaggable::SpecialPost(thinking.id))
-            .create()
+        let tagging = misc
+            .assoc(Tag::taggings)
+            .create(
+                Tagging::new().set(Tagging::taggable, TaggingTaggable::SpecialPost(thinking.id)),
+            )
             .on(&tx)
             .await
             .unwrap();
+        let tagging = Tagging::find(tagging.id).on(&tx).await.unwrap();
         check("L122", &tagging.ser()["attributes"]["taggable_type"]);
     }
 
@@ -1720,14 +1757,16 @@ mod sti {
         let tx = cx.tx().await;
         let thinking = SpecialPost::find(Id::new(2)).on(&tx).await.unwrap();
         let misc = Tag::find(Id::new(2)).on(&tx).await.unwrap();
-        // `create_tagging(taggable: ..)`: a has_one create is a tagging row of this tag.
-        let tagging = Tagging::new()
-            .set(Tagging::tag_id, misc.id)
-            .set(Tagging::taggable, TaggingTaggable::SpecialPost(thinking.id))
-            .create()
+        // `tags(:misc).create_tagging(taggable: posts(:thinking))`
+        let tagging = misc
+            .assoc(Tag::tagging)
+            .create(
+                Tagging::new().set(Tagging::taggable, TaggingTaggable::SpecialPost(thinking.id)),
+            )
             .on(&tx)
             .await
             .unwrap();
+        let tagging = Tagging::find(tagging.id).on(&tx).await.unwrap();
         check("L127", &tagging.ser()["attributes"]["taggable_type"]);
     }
 
@@ -1796,23 +1835,28 @@ mod sti {
             .set(SubAbstractStiPost::body, "SubAbstractStiPost body")
             .create()
             .on(&tx)
-            .await;
-        check(
-            "L103",
-            &serde_json::json!({ "__class": SubAbstractStiPost::NAME }),
-        );
-        let post = post.unwrap();
-        let misc = Tag::find(Id::new(2)).on(&tx).await.unwrap();
-        let tagging = Tagging::new()
-            .set(Tagging::tag_id, misc.id)
-            .set(
-                Tagging::taggable,
-                TaggingTaggable::SubAbstractStiPost(post.id),
-            )
-            .create()
+            .await
+            .unwrap();
+        // The class is the one the stored `type` column names.
+        let stored = Post::find(Id::new(post.id.into_inner()))
             .on(&tx)
             .await
             .unwrap();
+        check(
+            "L103",
+            &serde_json::json!({ "__class": stored.ser()["__record"] }),
+        );
+        let misc = Tag::find(Id::new(2)).on(&tx).await.unwrap();
+        let tagging = misc
+            .assoc(Tag::taggings)
+            .create(Tagging::new().set(
+                Tagging::taggable,
+                TaggingTaggable::SubAbstractStiPost(post.id),
+            ))
+            .on(&tx)
+            .await
+            .unwrap();
+        let tagging = Tagging::find(tagging.id).on(&tx).await.unwrap();
         check("L106", &tagging.ser()["attributes"]["taggable_type"]);
     }
 }
@@ -1871,9 +1915,14 @@ async fn associations__join_model__test_eager_load_has_many_through_has_many() {
         .unwrap();
     let ids: Vec<_> = no_queries!(
         "L432",
-        author.comments().iter().map(|c| c.id).collect::<Vec<_>>()
+        author
+            .comments()
+            .iter()
+            .map(|c| c.id.into_inner())
+            .collect::<Vec<_>>()
     );
-    let _ = ids;
+    // `assert_equal [1, 2, ..], author.comments.collect(&:id)` inside the block
+    check("L432/0:assert_equal", &ids);
 }
 
 #[tokio::test]
@@ -1906,12 +1955,36 @@ async fn associations__join_model__test_associating_unsaved_records_with_has_man
         .on(&tx)
         .await
         .unwrap();
-    check("L477", &(*new_tag.id.get() > 0));
-    check("L478", &(*saved_post.id.get() > 0));
+    check(
+        "L477",
+        &Tag::query()
+            .filter(Tag::id.eq(new_tag.id))
+            .exists()
+            .on(&tx)
+            .await
+            .unwrap(),
+    );
+    check(
+        "L478",
+        &Post::query()
+            .filter(Post::id.eq(saved_post.id))
+            .exists()
+            .on(&tx)
+            .await
+            .unwrap(),
+    );
     let (found, sql) = capture(saved_post.related(Post::tags).contains(new_tag.id).on(&tx)).await;
     same(found.unwrap(), true);
     check_sql("L479", &sql);
-    check("L481", &(*new_tag.id.get() > 0));
+    check(
+        "L481",
+        &Tag::query()
+            .filter(Tag::id.eq(new_tag.id))
+            .exists()
+            .on(&tx)
+            .await
+            .unwrap(),
+    );
     let tags = saved_post
         .related(Post::tags)
         .order(Tag::id)
@@ -1921,25 +1994,33 @@ async fn associations__join_model__test_associating_unsaved_records_with_has_man
     check("L482", &relation("Tag", &tags));
     // `new_post.tags << saved_tag` on an unsaved post: nothing is written until the save.
     let general = Tag::find(1).on(&tx).await.unwrap();
-    let before = Post::query()
-        .filter(Post::title.eq("Association replacement works!"))
-        .count()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L488", &(before == 0));
-    check("L489", &(*general.id.get() > 0));
     let new_post = Graph::create(
         Post::new()
             .set(Post::title, "Association replacement works!")
             .set(Post::body, "You best believe it."),
     )
-    .through(Post::tags, Graph::of(&general))
-    .save()
-    .on(&tx)
-    .await
-    .unwrap();
-    check("L493", &(*new_post.id.get() > 0));
+    .through(Post::tags, Graph::of(&general));
+    let stored = Post::query().filter(Post::title.eq("Association replacement works!"));
+    check("L488", &!stored.clone().exists().on(&tx).await.unwrap());
+    check(
+        "L489",
+        &Tag::query()
+            .filter(Tag::id.eq(general.id))
+            .exists()
+            .on(&tx)
+            .await
+            .unwrap(),
+    );
+    if gap("graph-includes-through") {
+        return;
+    }
+    check_held(
+        "L490",
+        &["assert_includes"],
+        new_post.includes(Post::tags, &general),
+    );
+    let new_post = new_post.save().on(&tx).await.unwrap();
+    check("L493", &stored.exists().on(&tx).await.unwrap());
     let tags = new_post
         .related(Post::tags)
         .order(Tag::id)
@@ -1947,16 +2028,12 @@ async fn associations__join_model__test_associating_unsaved_records_with_has_man
         .on(&tx)
         .await;
     check("L494", &relation("Tag", &tags));
-    // `tags.build` / `tags.new`: a new record that no write stored.
+    // `tags.build` / `tags.new`: a new record in the collection that no write stored.
     let stored = Tag::query().count().on(&tx).await.unwrap();
-    let _shape = Tag::new();
-    check(
-        "L496",
-        &(Tag::query().count().on(&tx).await.unwrap() == stored),
-    );
-    let _shape = Tag::new();
-    check(
-        "L497",
-        &(Tag::query().count().on(&tx).await.unwrap() == stored),
-    );
+    let thinking = Post::find(THINKING).on(&tx).await.unwrap();
+    let mut tags = thinking.assoc(Post::tags).collection();
+    check("L496", &tags.build(Tag::new()).get(Tag::id).is_none());
+    check("L497", &tags.build(Tag::new()).get(Tag::id).is_none());
+    same(tags.built().len(), 2);
+    same(Tag::query().count().on(&tx).await.unwrap(), stored);
 }

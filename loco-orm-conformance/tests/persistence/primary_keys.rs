@@ -3,6 +3,7 @@
 //! a model's key at runtime and the schema-cache query count have no counterpart (gaps).
 use loco_orm::reflect::{DbColumnType, Reflect};
 use loco_orm_conformance::ar::assoc::s2::rails_type;
+use loco_orm_conformance::ar::cr::{CrBook, CrOrder};
 use loco_orm_conformance::mig::{Mig, Sym};
 use loco_orm_conformance::prelude::*;
 
@@ -77,8 +78,22 @@ async fn primary_keys__test_model_with_a_composite_primary_key() {
     })
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
-    check("L496", &key(&m, "cpk_books").await);
-    check("L497", &key(&m, "cpk_orders").await);
+    // `Cpk::Book.primary_key`, `Cpk::Order.primary_key`: what each model is keyed by, which is also
+    // the key of its table.
+    let books = <CrBook as loco_orm::Keyed>::KEY_COLUMNS.to_vec();
+    if loco_orm_conformance::ser::Ser::ser(&key(&m, "cpk_books").await)
+        != loco_orm_conformance::ser::Ser::ser(&books)
+    {
+        panic!("the model's key is the table's");
+    }
+    check("L496", &books);
+    let orders = <CrOrder as loco_orm::Keyed>::KEY_COLUMNS.to_vec();
+    if loco_orm_conformance::ser::Ser::ser(&key(&m, "cpk_orders").await)
+        != loco_orm_conformance::ser::Ser::ser(&orders)
+    {
+        panic!("the model's key is the table's");
+    }
+    check("L497", &orders);
 }
 
 #[tokio::test]
@@ -160,15 +175,18 @@ async fn primary_keys__test_serial_with_unquoted_sequence_name() {
 
 #[tokio::test]
 async fn primary_keys__test_primary_key_column_type_with_serial_integer() {
-    // PostgreSQL's `serial` (or MySQL's `integer`) key; loco-orm's `t.id()` is a bigint key,
-    // so the table is raw DDL.
+    // `create_table(:widgets, id: :serial)` on PostgreSQL.
     if rails_skipped() {
         return;
     }
-    let m = Mig::new().await;
-    m.execute("CREATE TABLE widgets (id serial NOT NULL PRIMARY KEY)")
-        .await
-        .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("widgets", |t| {
+            t.serial("id").primary_key();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
     let id = m
         .db()
         .schema()
@@ -273,12 +291,16 @@ async fn primary_keys__test_schema_dump_primary_key_with_serial_integer() {
     if rails_skipped() {
         return;
     }
-    let m = Mig::new().await;
-    // PostgreSQL's `serial` key (`id: :serial`); Rails dumps `id: :serial`, Loco's schema DSL spells the same
-    // column `t.serial("id").primary_key()`.
-    m.execute("CREATE TABLE widgets (id serial NOT NULL PRIMARY KEY)")
-        .await
-        .unwrap_or_else(|e| panic!("create table: {e}"));
+    // `create_table(:widgets, id: :serial)`; Rails dumps `id: :serial`, Loco's schema DSL spells the
+    // same column `t.serial("id").primary_key()`.
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("widgets", |t| {
+            t.serial("id").primary_key();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create_table: {e}"));
     let schema = dump_table(&m, "widgets").await;
     check_match(
         "L573",

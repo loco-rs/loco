@@ -327,8 +327,8 @@ area = "adapters"
 ruby = "test_protocol_adapter_mapping_is_used"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "port"
-decision = "D2135"
+status = "na(R17)"
+decision = "D4358"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_protocol_adapter_mapping_falls_through_if_non_found"
@@ -337,8 +337,8 @@ area = "adapters"
 ruby = "test_protocol_adapter_mapping_falls_through_if_non_found"
 class = "ActiveRecord::ConnectionAdapters::MergeAndResolveDefaultUrlConfigTest"
 kind = "def"
-status = "port"
-decision = "D2135"
+status = "na(R17)"
+decision = "D4358"
 
 [[test]]
 id = "connection_adapters__merge_and_resolve_default_url_config__test_protocol_adapter_mapping_is_used_and_can_be_updated"

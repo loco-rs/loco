@@ -299,19 +299,15 @@ async fn relation__or__test_or_on_loaded_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `p.load` then `p.or(..)`: a loaded relation is a value here; `or` builds a new query.
-    let loaded = Post::filter(Post::id.eq(id_of(1)))
-        .load()
-        .on(&tx)
-        .await
-        .unwrap();
+    let p = Post::filter(Post::id.eq(id_of(1)));
+    let loaded = p.clone().load().on(&tx).await.unwrap();
     check("L132", &loaded.loaded());
-    let mut rows = Post::filter(Post::id.eq(id_of(1)))
+    let rows = p
         .or(Post::filter(Post::id.eq(id_of(2))))
         .all()
         .on(&tx)
         .await
         .unwrap();
-    rows.sort_by_key(|p| p.id.into_inner());
     check("L133", &rows);
 }
 

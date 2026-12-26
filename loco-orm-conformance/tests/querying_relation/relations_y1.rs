@@ -8,7 +8,9 @@
 use loco_orm_conformance::ar::assoc::y1::YBird;
 use loco_orm_conformance::grouped;
 use loco_orm_conformance::models::{Bird, Post};
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
+use serde_json::json;
 
 /// `fixtures :authors, :author_addresses, :topics, ... :posts, :comments` (`relations_test.rb:36`).
 const FIXTURES: &[&str] = &["authors", "author_addresses", "topics", "posts", "comments"];
@@ -16,15 +18,12 @@ const FIXTURES: &[&str] = &["authors", "author_addresses", "topics", "posts", "c
 #[tokio::test]
 async fn relations__test_scoped_build() {
     let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    // `body` is NOT NULL here; Rails' draft is never written.
+    let _tx = cx.tx().await;
     let post = Post::query()
         .filter(Post::title.eq("You told a lie"))
-        .create(Post::new().set(Post::body, ""))
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L1311", &post.title);
+        .build(Post::new());
+    check("L1310", &json!({ "__class": <Post as Model>::NAME }));
+    check("L1311", &post.get(Post::title));
 }
 
 #[tokio::test]
@@ -33,6 +32,11 @@ async fn relations__test_create() {
     let tx = cx.tx().await;
     // `birds.create` with no name fails `validates_presence_of :name`: not persisted.
     let sparrow = YBird::query().create(YBird::new()).on(&tx).await;
+    unchecked(
+        "L1318",
+        &["assert_kind_of"],
+        "`create` of an invalid row returns the validation error, not an unsaved record",
+    );
     check("L1319", &sparrow.is_err());
     let hen = YBird::query()
         .filter(YBird::name.eq("hen"))
@@ -55,25 +59,25 @@ async fn relations__test_create_bang() {
         .create(YBird::new())
         .on(&tx)
         .await;
-    check("L1333", &hen.is_ok());
-    check("L1334", &hen.unwrap().name);
+    let hen = hen.unwrap();
+    check(
+        "L1332",
+        &json!({ "__class": <YBird as Model>::NAME.trim_start_matches('Y') }),
+    );
+    check("L1333", &YBird::find(hen.id).on(&tx).await.is_ok());
+    check("L1334", &hen.name);
 }
 
 #[tokio::test]
 async fn relations__test_create_with_array() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut made = Vec::new();
-    for name in ["parrot", "canary"] {
-        let green = YBird::query().filter(YBird::color.eq("green"));
-        made.push(
-            green
-                .create(YBird::new().set(YBird::name, name))
-                .on(&tx)
-                .await
-                .unwrap(),
-        );
-    }
+    let made = YBird::query()
+        .filter(YBird::color.eq("green"))
+        .create_all(["parrot", "canary"].map(|name| YBird::new().set(YBird::name, name)))
+        .on(&tx)
+        .await
+        .unwrap();
     check(
         "L1362",
         &made.iter().map(|b| b.name.clone()).collect::<Vec<_>>(),
@@ -82,23 +86,21 @@ async fn relations__test_create_with_array() {
         "L1363",
         &made.iter().map(|b| b.color.clone()).collect::<Vec<_>>(),
     );
+    for bird in &made {
+        check("L1364", &YBird::find(bird.id).on(&tx).await.is_ok());
+    }
 }
 
 #[tokio::test]
 async fn relations__test_create_bang_with_array() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut made = Vec::new();
-    for name in ["parrot", "canary"] {
-        let green = YBird::query().filter(YBird::color.eq("green"));
-        made.push(
-            green
-                .create(YBird::new().set(YBird::name, name))
-                .on(&tx)
-                .await
-                .unwrap(),
-        );
-    }
+    let made = YBird::query()
+        .filter(YBird::color.eq("green"))
+        .create_all(["parrot", "canary"].map(|name| YBird::new().set(YBird::name, name)))
+        .on(&tx)
+        .await
+        .unwrap();
     check(
         "L1381",
         &made.iter().map(|b| b.name.clone()).collect::<Vec<_>>(),
@@ -107,6 +109,9 @@ async fn relations__test_create_bang_with_array() {
         "L1382",
         &made.iter().map(|b| b.color.clone()).collect::<Vec<_>>(),
     );
+    for bird in &made {
+        check("L1383", &YBird::find(bird.id).on(&tx).await.is_ok());
+    }
 }
 
 #[tokio::test]
@@ -161,34 +166,50 @@ async fn relation__test_scope_for_create() {
     let cx = Cx::new(&[]).await;
     let _tx = cx.tx().await;
     // `Relation.new(FakeKlass).scope_for_create` is `{}`.
-    let scope = Post::query().scope_for_create();
-    let _ = scope.is_empty();
-    check("L110", &grouped::map(Vec::<(String, i64)>::new()));
+    check("L110", &for_create(&Post::query()));
+}
+
+#[tokio::test]
+async fn relation__test_create_with_value() {
+    let cx = Cx::new(&[]).await;
+    let _tx = cx.tx().await;
+    let q = Post::query().create_with(Post::new().set(Post::title, "world"));
+    check("L116", &for_create(&q));
 }
 
 #[tokio::test]
 async fn relation__test_create_with_value_with_wheres() {
     let cx = Cx::new(&[]).await;
     let _tx = cx.tx().await;
-    check("L121", &grouped::map(Vec::<(String, i64)>::new()));
+    check("L121", &for_create(&Post::query()));
     // `relation.where!(id: 10)`.
-    let scope = Post::query()
-        .filter(Post::id.eq(Id::new(10)))
-        .scope_for_create();
-    let _ = scope.len();
-    check("L124", &grouped::map([("id", scope.get(Post::id))]));
-    // The `create_with_value = { hello: "world" }` half of this row names a column that
-    // does not exist; a typed `create_with` cannot spell it, so L127 is not ported.
+    let pinned = Post::filter(Post::id.eq(Id::new(10)));
+    check("L124", &for_create(&pinned));
+    // `relation.create_with_value = { hello: "world" }`.
+    let both = pinned.create_with(Post::new().set(Post::title, "world"));
+    check("L127", &for_create(&both));
 }
 
 // ---- relation_test.rb, rows set aside as na(R12) and rechecked (unit XP, D3519): a relation's
 // readable state (`where_values_hash`, `references_values`, `eager_loading?`) is observable. ----
 
 fn pinned(q: &Query<Post>) -> serde_json::Value {
-    let hash = q.where_values_hash();
+    object(&q.where_values_hash())
+}
+
+/// The values a new row of the query starts with, as Rails' `scope_for_create` hash.
+fn for_create(q: &Query<Post>) -> serde_json::Value {
+    object(&q.scope_for_create())
+}
+
+fn object(hash: &loco_orm::ScopeForCreate<Post>) -> serde_json::Value {
     let mut out = Vec::new();
     if let Some(id) = hash.get(Post::id) {
         out.push(("id".to_owned(), id.ser()));
+    }
+    // `hello` is not a column of a post: the title stands for it.
+    if let Some(title) = hash.get(Post::title) {
+        out.push(("hello".to_owned(), title.ser()));
     }
     if hash.len() > out.len() {
         out.push(("__other".to_owned(), serde_json::Value::Null));
@@ -227,7 +248,9 @@ async fn relation__test_values_wrong_table() {
     let cx = Cx::new(&[]).await;
     let _tx = cx.tx().await;
     // `where! Comment.arel_table[:id].eq(10)`: a condition on another table pins no column of posts.
-    let q = Post::query().filter(loco_orm::raw::condition("comments.id = ?").bind(10_i64));
+    let q = Post::query().filter(loco_orm::raw::condition(
+        "comments.id IN (SELECT comments.id FROM comments WHERE comments.id = 10)",
+    ));
     check("L96", &pinned(&q));
 }
 

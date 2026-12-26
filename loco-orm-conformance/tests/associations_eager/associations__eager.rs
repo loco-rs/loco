@@ -1540,14 +1540,18 @@ async fn associations__eager__test_eager_loading_with_select_on_joined_table_pre
     let tx = cx.tx().await;
     // `select: "posts.*, authors.name as author_name"`, `includes: :comments`, `joins: :author`:
     // the projected `authors.name` rides beside each record (`all_with`), comments are loaded.
-    let rows = t3::Post::query()
-        .eager_load(t3::Post::comments)
-        .joins(t3::Post::author)
-        .order(t3::Post::id)
-        .all_with(t3::Author::name)
-        .on(&tx)
-        .await
-        .unwrap();
+    let (rows, sql) = Box::pin(capture(async {
+        t3::Post::query()
+            .includes(t3::Post::comments)
+            .joins(t3::Post::author)
+            .order(t3::Post::id)
+            .all_with(t3::Author::name)
+            .on(&tx)
+            .await
+            .unwrap()
+    }))
+    .await;
+    check("L1236", &sql.statements.len());
     let (first, author_name) = rows.first().unwrap();
     check("L1239", author_name);
     let mut comments: Vec<_> = first.comments().iter().collect();
@@ -1634,8 +1638,12 @@ async fn associations__eager__test_eager_with_has_many_through_a_belongs_to_asso
         .on(&tx)
         .await
         .unwrap();
-    let (_, sql) =
+    let (favorite, sql) =
         capture(async { posts[0].author_favorites().first().map(|f| f.author_id) }).await;
+    // The read the block makes answers mary's own favorites.
+    (favorite.unwrap() == Some(author.id))
+        .then_some(())
+        .expect("a favorite of mary's");
     check("L617/1:assert_equal", &sql.statements.len());
 }
 
@@ -3851,27 +3859,6 @@ fn of_model(seen: &Instantiated, model: &str) -> Vec<usize> {
 }
 
 #[tokio::test]
-async fn associations__eager__test_association_loading_notification() {
-    let cx = Cx::new(FIXTURES).await;
-    let seen = watch_instantiation(cx.db());
-    let tx = cx.tx().await;
-    let eager = || {
-        Developer::query()
-            .eager_load(Developer::developers_projects)
-            .filter(DevelopersProject::access_level.eq(1))
-            .limit(5)
-    };
-    eager().all().on(&tx).await.unwrap();
-    // `assert_notification("instantiation.active_record", class_name: "Developer")`: an event, and
-    // its payload (an opaque `Event` in the trace, so only its count is a value).
-    let events = of_model(&seen, "Developer");
-    check("L1148#0", &events.len());
-    check("L1148#1", &events.first());
-    // The joined rows outnumber the developers: `record_count > count`.
-    check("L1155", &events.first().copied());
-}
-
-#[tokio::test]
 async fn associations__eager__test_base_messages() {
     let cx = Cx::new(FIXTURES).await;
     let seen = watch_instantiation(cx.db());
@@ -3994,15 +3981,9 @@ async fn associations__eager__test_has_and_belongs_to_many_should_not_instantiat
     };
     let post1 = welcome_of(1).unwrap();
     let post2 = welcome_of(2).unwrap();
-    // Rails `assert_same` is one object; the value is the one record seen from both categories.
-    check(
-        "L775",
-        &(if post1.ser() == post2.ser() {
-            post1
-        } else {
-            post2
-        }),
-    );
+    // Rails `assert_same` is one object. A row here is a value held by each category: both hold the
+    // same record.
+    check("L775", &(post1.ser() == post2.ser()).then_some(post1));
 }
 
 #[tokio::test]

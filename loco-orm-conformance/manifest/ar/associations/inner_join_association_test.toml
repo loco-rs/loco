@@ -194,8 +194,9 @@ area = "associations"
 ruby = "test_find_with_implicit_inner_joins_does_not_set_associations"
 class = "InnerJoinAssociationTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3611"
+status = "compile-fail"
+decision = "D4000"
+tags = ["spec:type-guaranteed:unloaded-association-has-no-accessor"]
 
 [[test]]
 id = "associations__inner_join_association__test_count_honors_implicit_inner_joins"

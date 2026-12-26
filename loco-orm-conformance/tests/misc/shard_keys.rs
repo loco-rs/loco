@@ -10,6 +10,17 @@ const ACTIVE_RECORD_BASE: Base = Base("ActiveRecord::Base");
 const UNSHARDED: Base = Base("UnshardedBase");
 const SHARDED: Base = Base("ShardedBase");
 
+/// `class UnshardedModel < UnshardedBase` and `class ShardedModel < ShardedBase`.
+#[model(table_name = "topics", database = "UnshardedBase")]
+pub struct UnshardedModel {
+    pub id: Id<UnshardedModel>,
+}
+
+#[model(table_name = "topics", database = "ShardedBase")]
+pub struct ShardedModel {
+    pub id: Id<ShardedModel>,
+}
+
 fn registry(cx: &Cx) -> Registry {
     let db = || cx.db().clone();
     Registry::new()
@@ -49,7 +60,10 @@ async fn shard_keys__test_connects_to_sets_shard_keys_for_descendents() {
     }
     let cx = Cx::new(&[]).await;
     // `ShardedModel` is a model of `ShardedBase`: its shards are the base's.
-    check("L73", &syms(registry(&cx).shard_keys(SHARDED)));
+    check(
+        "L73",
+        &syms(registry(&cx).shard_keys(ShardedModel::DATABASE)),
+    );
 }
 
 #[tokio::test]
@@ -61,9 +75,9 @@ async fn shard_keys__test_sharded() {
     let reg = registry(&cx);
     check("L77", &reg.sharded(ACTIVE_RECORD_BASE));
     check("L78", &reg.sharded(UNSHARDED));
-    check("L79", &reg.sharded(UNSHARDED));
+    check("L79", &reg.sharded(UnshardedModel::DATABASE));
     check("L81", &reg.sharded(SHARDED));
-    check("L82", &reg.sharded(SHARDED));
+    check("L82", &reg.sharded(ShardedModel::DATABASE));
 }
 
 #[tokio::test]

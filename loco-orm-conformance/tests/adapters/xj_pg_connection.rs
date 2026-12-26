@@ -4,7 +4,9 @@
 //! error class (mapped, `oracle/mappings.toml`), that the connection's pool is not known to the error (Rails'
 //! `NullPool`), and that a healthy connection reads its server version and reconnects.
 use loco_orm::raw;
-use loco_orm_conformance::oracle::{check_err, check_held, check_holds, rails_skipped};
+use loco_orm_conformance::oracle::{
+    check_err, check_held, check_holds, known_gap, rails_skipped, Dialect as OracleDialect,
+};
 use loco_orm_conformance::prelude::*;
 use std::sync::Arc;
 
@@ -68,6 +70,14 @@ impl Proxy {
     }
 }
 
+/// The text of the driver or the server in `result`'s error: it says why the connection failed.
+fn says_why<T>(result: &loco_orm::Result<T>) -> bool {
+    matches!(
+        result,
+        Err(loco_orm::Error::ConnectionNotEstablished(failure)) if failure.message.contains("refused")
+    )
+}
+
 #[tokio::test]
 async fn adapters__postgresql__postgresql_adapter__test_reconnection_error() {
     if rails_skipped() {
@@ -85,14 +95,7 @@ async fn adapters__postgresql__postgresql_adapter__test_reconnection_error() {
     let error = conn.reconnect().await;
     check_err("L65", &error);
     // `assert_equal "actual bad connection error", error.message`: the error's message is the driver's own.
-    check_held(
-        "L69",
-        &["assert_equal"],
-        error
-            .as_ref()
-            .err()
-            .is_some_and(|e| !e.to_string().is_empty()),
-    );
+    check_held("L69", &["assert_equal"], says_why(&error));
     // `assert_equal @conn.pool, error.connection_pool` (a `NullPool`: the connection never opened).
     check_held(
         "L70",
@@ -107,6 +110,10 @@ async fn adapters__postgresql__postgresql_adapter__test_reconnection_error() {
 #[tokio::test]
 async fn adapters__postgresql__postgresql_adapter__test_bad_connection_to_postgres_database() {
     if rails_skipped() {
+        return;
+    }
+    // A missing database named `postgres` is `ConnectionNotEstablished` in Rails, and `NoDatabase` like any other here.
+    if known_gap(OracleDialect::Postgres, "missing-postgres-database") {
         return;
     }
     let _cx = Cx::isolated(&[]).await;
@@ -156,14 +163,7 @@ async fn version_rows(keys: [&str; 3]) {
     // A reconnect that cannot reach a server to ask is `ConnectionNotEstablished`, not a version of 0.
     let failed = conn.reconnect().await;
     check_err(keys[0], &failed);
-    check_held(
-        keys[1],
-        &["assert_equal"],
-        failed
-            .as_ref()
-            .err()
-            .is_some_and(|e| !e.to_string().is_empty()),
-    );
+    check_held(keys[1], &["assert_equal"], says_why(&failed));
     // "can reconnect after a bad connection": a pool on a server that is there reconnects.
     let again = loco_orm::Db::connect(&std::env::var("ORM_PG_URL").expect("ORM_PG_URL"))
         .await

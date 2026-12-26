@@ -725,11 +725,22 @@ async fn transactions__test_sqlite_default_transaction_mode_is_immediate() {
 
 /// The Rails class is keyless and declares an empty `after_commit { }` "to trigger the
 /// `has_transactional_callbacks` branch"; a Loco model with callbacks needs a key (`Keyed`), so the
-/// class is written without the callback: what the row asserts is that a keyless row created
-/// in a block that rolls back is not kept. The empty hook has no effect to check (D404).
+/// class cannot be written as Rails has it (D404), and the row is a gap: the body
+/// only shows that a keyless row created in a block that rolls back is not kept.
 #[tokio::test]
 async fn transactions__test_transaction_rollback_with_primarykeyless_tables() {
     use loco_orm_conformance::ar::be::BeKeyless;
+    // The model has no `after_commit` here, as Rails' has: it cannot be written without a key. The
+    // rollback below passes, so add the callback when the gap is built.
+    if known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "keyless-callbacks",
+    ) || known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "keyless-callbacks",
+    ) {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let db = cx.db();
     loco_orm::raw::execute("DROP TABLE IF EXISTS transaction_without_primary_keys")
@@ -908,8 +919,8 @@ async fn transactions__test_cancellation_from_before_destroy_rollbacks_in_destro
         .await
         .unwrap();
     let before = book_count(&tx).await;
-    let status = first.clone().destroy().on(&tx).await.is_ok();
-    check("L677", &status);
+    let status = first.clone().destroy().on(&tx).await;
+    check("L677", &!matches!(status, Err(Error::NotDestroyed { .. })));
     BeDestroyTopic::find(Id::new(topics::FIRST))
         .on(&tx)
         .await
@@ -935,15 +946,38 @@ async fn transactions__test_cancellation_from_before_filters_rollbacks_in_filter
         )
         .update()
         .on(&tx)
-        .await
-        .is_ok();
-    check("L689", &status);
+        .await;
+    check("L689", &!matches!(status, Err(Error::Aborted { .. })));
     let reloaded = BeSaveTopic::find(Id::new(topics::FIRST))
         .on(&tx)
         .await
         .unwrap();
     check("L690", &reloaded.author_name);
-    check("L691", &(book_count(&tx).await - before));
+    let made = book_count(&tx).await - before;
+    let validation = cancelled_before_validation(&tx).await;
+    check("L691", &validation.then_some(made));
+}
+
+/// The `validation` pass of the two tests that loop over `%w(validation save)`: a
+/// `before_validation` that aborts fails the write and changes no row.
+async fn cancelled_before_validation(tx: &impl Transact) -> bool {
+    use loco_orm_conformance::ar::be::BeValidationTopic;
+    let id = Id::new(topics::FIRST);
+    let first = BeValidationTopic::find(id).on(tx).await.unwrap();
+    let kept = first.author_name.clone();
+    let status = first
+        .change()
+        .set(
+            BeValidationTopic::author_name,
+            Some("David_this_should_not_end_up_in_the_db".to_owned()),
+        )
+        .update()
+        .on(tx)
+        .await;
+    let reloaded = BeValidationTopic::find(id).on(tx).await.unwrap();
+    // `RecordInvalid`, with no error in it.
+    let halted = matches!(status, Err(Error::Validation(ref errors)) if errors.is_empty());
+    halted && reloaded.author_name == kept
 }
 
 #[tokio::test]
@@ -967,13 +1001,15 @@ async fn transactions__test_cancellation_from_before_filters_rollbacks_in_filter
         .update()
         .on(&tx)
         .await;
-    raised.expect_err("a before callback that aborts fails the write");
+    let raised = matches!(raised, Err(Error::Aborted { .. }));
     let reloaded = BeSaveTopic::find(Id::new(topics::FIRST))
         .on(&tx)
         .await
         .unwrap();
-    check("L705", &reloaded.author_name);
-    check("L706", &(book_count(&tx).await - before));
+    check("L705", &reloaded.author_name.filter(|_| raised));
+    let made = book_count(&tx).await - before;
+    let validation = cancelled_before_validation(&tx).await;
+    check("L706", &validation.then_some(made));
 }
 
 // ---- unit TO (D216): lazy transactions, after_rollback, joinable blocks ------------------

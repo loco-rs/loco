@@ -476,3 +476,52 @@ async fn adapters__postgresql__transaction__test_raises_querycanceled_when_cance
     let (_m, db) = setup().await;
     check_err("L157", &Box::pin(blocked(&db, None, true)).await);
 }
+
+/// `thread.raise Interrupt` stops a thread that waits for the server. The counterpart is a task that
+/// is aborted (a request whose client has gone): it ends at once, and the statement ends on the server.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn adapters__postgresql__transaction__test_raises_interrupt_when_canceling_statement_via_interrupt(
+) {
+    if rails_skipped() {
+        return;
+    }
+    const RUNNING: &str = "SELECT count(*) FROM pg_stat_activity WHERE state = 'active' \
+        AND pid <> pg_backend_pid() AND query LIKE '%/* interrupted */%'";
+    let (_m, db) = setup().await;
+    let running = || async {
+        let (n,): (i64,) = raw::query(RUNNING).one().on(&db).await.unwrap();
+        n
+    };
+    let start = std::time::Instant::now();
+    let pool = db.clone();
+    let sleeper = tokio::spawn(async move {
+        pool.transaction(async |tx| {
+            raw::execute("SELECT pg_sleep(10) /* interrupted */")
+                .run()
+                .on(tx)
+                .await?;
+            Ok::<_, Error>(())
+        })
+        .await
+    });
+    let mut started = false;
+    while !started && start.elapsed() < Duration::from_secs(4) {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+        started = running().await > 0;
+    }
+    sleeper.abort();
+    let stopped = sleeper.await;
+    check_held(
+        "L201",
+        &["assert_instance_of"],
+        started && stopped.is_err_and(|e| e.is_cancelled()),
+    );
+    while running().await > 0 && start.elapsed() < Duration::from_secs(9) {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    check_held(
+        "L202",
+        &["assert_operator"],
+        start.elapsed() < Duration::from_secs(5),
+    );
+}

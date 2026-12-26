@@ -20,8 +20,7 @@ area = "attributes"
 ruby = "test_boolean_without_questionmark"
 class = "BooleanTest"
 kind = "def"
-status = "compile-fail"
-decision = "D254"
+status = "port"
 
 [[test]]
 id = "boolean__test_boolean_cast_from_string"

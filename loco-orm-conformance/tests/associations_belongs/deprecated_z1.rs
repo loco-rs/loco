@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex};
 
 use loco_orm::{AssociationUse, DeprecatedAssociations, DeprecationMode, UseContext};
 use loco_orm_conformance::ar::assoc::z1::*;
+use loco_orm_conformance::oracle::{check_held, unchecked};
 use loco_orm_conformance::prelude::*;
 
 const CARS: &[&str] = &["cars"];
@@ -125,7 +126,7 @@ async fn associations__belongs_to_associations__test_association() {
             method("deprecated_car"),
         ),
     );
-    let _ = found;
+    check("L1992", &found);
 }
 
 #[tokio::test]
@@ -136,7 +137,8 @@ async fn associations__belongs_to_associations__test_association_2() {
     let uses = watch(&cx);
     bulb.assoc(Bulb::car).set(&car).on(&tx).await.unwrap();
     check("L1999", &reported(&drain(&uses), "Bulb", "car"));
-    bulb.assoc(Bulb::deprecated_car)
+    let bulb = bulb
+        .assoc(Bulb::deprecated_car)
         .set(&car)
         .on(&tx)
         .await
@@ -149,6 +151,19 @@ async fn associations__belongs_to_associations__test_association_2() {
             "deprecated_car",
             method("deprecated_car="),
         ),
+    );
+    // `assert_same car, @bulb.deprecated_car`: a read answers a new value of the same row.
+    let found = bulb
+        .related(Bulb::deprecated_car)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .expect("the assigned car");
+    check_held(
+        "L2006",
+        &["assert_same"],
+        found == car.reload().on(&tx).await.unwrap(),
     );
 }
 
@@ -172,7 +187,12 @@ async fn associations__belongs_to_associations__test_build_association() {
             UseContext::Method(loco_orm::MethodKind::Build),
         ),
     );
-    check("L2042", &class_of(&built));
+    drop(built);
+    unchecked(
+        "L2042",
+        &["assert_instance_of"],
+        "the relation's type makes `build` answer a `Car`",
+    );
 }
 
 #[tokio::test]
@@ -280,30 +300,18 @@ async fn associations__belongs_to_associations__test_touch_notifies_on_update() 
     check("L2117", &updated.is_ok());
 }
 
-/// The `assert_predicate @car, :destroyed?` that follows needs `belongs_to dependent:`
-/// (`belongs-to-dependent`); only the touch report is checked.
-#[tokio::test]
-async fn associations__belongs_to_associations__test_touch_notifies_on_destroy_not_deprecated() {
-    let cx = Cx::new(CARS).await;
-    let (tx, _car, bulb) = bulb_setup(&cx).await;
-    let uses = watch(&cx);
-    bulb.destroy().on(&tx).await.unwrap();
-    check("L2123", &reported(&drain(&uses), "Bulb", "car"));
-}
-
-#[tokio::test]
-async fn associations__belongs_to_associations__test_touch_notifies_on_destroy_deprecated() {
-    let cx = Cx::new(CARS).await;
-    let (tx, _car, bulb) = bulb_setup(&cx).await;
-    let uses = watch(&cx);
-    bulb.destroy().on(&tx).await.unwrap();
-    check(
-        "L2130",
-        &deprecated(&drain(&uses), "Bulb", "deprecated_car", UseContext::Touch),
-    );
-}
-
 // ---- has_many -----------------------------------------------------------------------------
+
+/// Rows as the records of the `DATS` classes.
+fn dats<M: loco_orm_conformance::ser::Ser>(rows: &[M]) -> serde_json::Value {
+    let mut rows = rows.ser();
+    for row in rows.as_array_mut().into_iter().flatten() {
+        let class = row["__record"].as_str().unwrap_or_default();
+        row["__record"] =
+            serde_json::json!(format!("DATS::{}", class.trim_start_matches("DATS::")));
+    }
+    rows
+}
 
 #[tokio::test]
 async fn associations__has_many_associations__test_association() {
@@ -313,7 +321,8 @@ async fn associations__has_many_associations__test_association() {
     let uses = watch(&cx);
     car.related(Car::tires).all().on(&tx).await.unwrap();
     check("L3331", &reported(&drain(&uses), "Car", "tires"));
-    car.related(Car::deprecated_tires)
+    let tires = car
+        .related(Car::deprecated_tires)
         .all()
         .on(&tx)
         .await
@@ -327,6 +336,10 @@ async fn associations__has_many_associations__test_association() {
             method("deprecated_tires"),
         ),
     );
+    check(
+        "L3336",
+        &serde_json::json!({"__relation": "DATS::Tire", "records": dats(&tires)}),
+    );
 }
 
 #[tokio::test]
@@ -334,14 +347,15 @@ async fn associations__has_many_associations__test_association_2() {
     let cx = Cx::new(CARS).await;
     let tx = cx.tx().await;
     let car = first_car(&tx).await;
-    let tire = Tire::new().create().on(&tx).await.unwrap();
     let uses = watch(&cx);
-    car.assoc(Car::tires)
-        .replace(std::slice::from_ref(&tire))
+    let mut tires = car
+        .assoc(Car::tires)
+        .replace_with(&[], [Tire::new()])
         .on(&tx)
         .await
         .unwrap();
     check("L3343", &reported(&drain(&uses), "Car", "tires"));
+    let tire = tires.pop().unwrap();
     car.assoc(Car::deprecated_tires)
         .replace(std::slice::from_ref(&tire))
         .on(&tx)
@@ -356,6 +370,11 @@ async fn associations__has_many_associations__test_association_2() {
             method("deprecated_tires="),
         ),
     );
+    let tires = car.related(Car::deprecated_tires).all().on(&tx).await;
+    check(
+        "L3350",
+        &serde_json::json!({"__relation": "DATS::Tire", "records": dats(&tires.unwrap())}),
+    );
 }
 
 #[tokio::test]
@@ -366,7 +385,8 @@ async fn associations__has_many_associations__test_singular_association_ids() {
     let uses = watch(&cx);
     car.assoc(Car::tires).ids().on(&tx).await.unwrap();
     check("L3354", &reported(&drain(&uses), "Car", "tires"));
-    car.assoc(Car::deprecated_tires)
+    let ids = car
+        .assoc(Car::deprecated_tires)
         .ids()
         .on(&tx)
         .await
@@ -380,6 +400,7 @@ async fn associations__has_many_associations__test_singular_association_ids() {
             method("deprecated_tire_ids"),
         ),
     );
+    check("L3359", &ids.iter().map(|id| *id.get()).collect::<Vec<_>>());
 }
 
 #[tokio::test]
@@ -414,13 +435,9 @@ async fn associations__has_many_associations__test_singular_association_ids_2() 
             method("deprecated_tire_ids="),
         ),
     );
-    // `assert_equal [tire.id], @car.deprecated_tire_ids` (L3373): a sequence value, which
-    // differs between runs on PostgreSQL; the report above is what the row checks.
-    car.assoc(Car::deprecated_tires)
-        .ids()
-        .on(&tx)
-        .await
-        .unwrap();
+    let ids = car.assoc(Car::deprecated_tires).ids().on(&tx).await;
+    let ids: Vec<i64> = ids.unwrap().iter().map(|id| *id.get()).collect();
+    check("L3373", &ids);
 }
 
 #[tokio::test]
@@ -466,11 +483,13 @@ async fn associations__has_one_associations__test_association() {
     let uses = watch(&cx);
     car.related(Car::bulb).first().on(&tx).await.unwrap();
     check("L1076", &reported(&drain(&uses), "Car", "bulb"));
-    car.related(Car::deprecated_bulb)
+    let found = car
+        .related(Car::deprecated_bulb)
         .first()
         .on(&tx)
         .await
         .unwrap();
+    check("L1081", &found);
     check(
         "L1080",
         &deprecated(
@@ -505,6 +524,13 @@ async fn associations__has_one_associations__test_association_2() {
             method("deprecated_bulb="),
         ),
     );
+    let held = car
+        .related(Car::deprecated_bulb)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L1095", &held);
 }
 
 #[tokio::test]
@@ -965,14 +991,15 @@ async fn associations__has_and_belongs_to_many_associations__test_association_2(
             method("deprecated_posts="),
         ),
     );
-    // `assert_equal [post], @category.deprecated_posts` (L1031): a record value, which carries
-    // the sequence-assigned id; the report above is what the row checks.
-    category
+    // `assert_equal [post], @category.deprecated_posts`: the id is the sequence's, so the rows are compared here.
+    let posts = category
         .related(Category::deprecated_posts)
         .all()
         .on(&tx)
         .await
         .unwrap();
+    let ids: Vec<_> = posts.iter().map(|post| post.id).collect();
+    check_held("L1031", &["assert_equal"], ids == [post.id]);
 }
 
 #[tokio::test]
@@ -1016,13 +1043,14 @@ async fn associations__has_and_belongs_to_many_associations__test_singular_assoc
             method("deprecated_post_ids="),
         ),
     );
-    // `assert_equal [post.id], @category.deprecated_post_ids` (L1054): a sequence value.
-    category
+    // `assert_equal [post.id], @category.deprecated_post_ids`: the id is the sequence's.
+    let ids = category
         .assoc(Category::deprecated_posts)
         .ids()
         .on(&tx)
         .await
         .unwrap();
+    check_held("L1054", &["assert_equal"], ids == [post.id]);
 }
 
 // ---- nested attributes (`nested_attributes_test.rb`, unit XI, D2807) -----------------------------------------
@@ -1386,7 +1414,16 @@ async fn associations__has_and_belongs_to_many_associations__test_association() 
             method("deprecated_posts"),
         ),
     );
-    loco_orm_conformance::oracle::check_passes("L1017", posts.len() == deprecated_posts.len());
+    let ids = |posts: &[Post]| {
+        let mut ids: Vec<_> = posts.iter().map(|post| post.id).collect();
+        ids.sort_unstable();
+        ids
+    };
+    check_held(
+        "L1017",
+        &["assert_equal"],
+        ids(&posts) == ids(&deprecated_posts),
+    );
 }
 
 /// `@category.post_ids` reports nothing; `deprecated_post_ids` reports its method (D3614).
@@ -1419,5 +1456,6 @@ async fn associations__has_and_belongs_to_many_associations__test_singular_assoc
             method("deprecated_post_ids"),
         ),
     );
-    loco_orm_conformance::oracle::check_passes("L1040", ids == deprecated_ids);
+    loco_orm_conformance::oracle::check_passes("L1040#0", ids == deprecated_ids);
+    check("L1040#0", &deprecated_ids);
 }

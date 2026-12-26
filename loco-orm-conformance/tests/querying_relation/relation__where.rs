@@ -3,7 +3,7 @@
 
 use loco_orm_conformance::ar::assoc::{Author, Comment, Post};
 use loco_orm_conformance::ar::kq::{KqBook, KqOrder};
-use loco_orm_conformance::models::CpkBook;
+use loco_orm_conformance::models::{Binary, CpkBook};
 use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::sql::Sql;
@@ -34,7 +34,9 @@ async fn relation__where__test_belongs_to_shallow_where() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `author.id = 1; Post.where(author: author)`: the author's key on `author_id`.
-    let q = Post::filter(Post::author_id.eq(Id::new(1)));
+    use loco_orm_conformance::ar::assoc::t3;
+    let author = t3::Author::find(Id::new(1)).on(&tx).await.unwrap();
+    let q = t3::Post::filter(t3::Post::author.is(&author).unwrap());
     check("L185", &q.to_sql_inline(tx.dialect()));
 }
 
@@ -821,4 +823,22 @@ async fn relation__where__test_rewhere_on_root() {
         .await
         .unwrap();
     check("L92", &first);
+}
+
+#[tokio::test]
+async fn relation__where__test_where_with_emoji_for_binary_column() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    Binary::new()
+        .set(Binary::data, "🥦".as_bytes().to_vec())
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
+    let sql =
+        Binary::filter(Binary::data.in_list(["🥦", "🍦"].map(|text| text.as_bytes().to_vec())))
+            .to_sql_inline(tx.dialect())
+            .unwrap();
+    check("L439", &sql.to_lowercase().contains("f09fa5a6"));
+    check("L440", &sql.to_lowercase().contains("f09f8da6"));
 }

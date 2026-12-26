@@ -868,7 +868,7 @@ Evidence: every remaining Arel trace is `to_sql` only (Rails never ran the state
 3. **Build:** jsonb containment `@>` on `Json<T>` columns (postgres visitor `contains` row, plus a `products.metadata` jsonb column in the arel schema); `insert_select(query)` (INSERT … SELECT, Laravel's `insertUsing`), built on its own merits and tested in loco-orm. Its Arel row stays a divergence because the row itself projects an unknown identifier.
 4. **compile-fail:** `insert_inserts_null` (the typed key rejects `None`; ui case from D81).
 5. **R17, intentional divergence (4):** `insert_inserts_false`, `visit_trueclass`, the two table-alias `'3'` rows. Rails writes a boolean or an integer as an untyped text literal (`'f'`, `'t'`, `'3'`), which is that value only through PostgreSQL's input conversion; on SQLite `'t'` is text and matches no boolean. loco-orm binds typed values and `bind-vs-literal` refuses a type change by design.
-6. **R12, Arel node internals (7):** `insert_select` row, `update_copies_limits`, `update_copies_order`, `update_handles_limit_properly`, `sqlite defaults_limit_to_1`, the two `union/unionall encloses` rows. Each is a hand-built node whose SQL is not runnable (raw `SET foo = bar` on a missing column, `SELECT` with no projection, a string key that makes `'id' IN (SELECT 'id' …)` limit nothing). The capabilities they touch (limited update/delete, offset without limit, unions) are built and ported through other rows.
+6. **R12, Arel node internals (7):** `insert_select` row, `update_copies_limits`, `update_copies_order`, `update_handles_limit_properly`, `sqlite defaults_limit_to_1`, the two `union/unionall encloses` rows. Each is a hand-built node whose SQL is not runnable (raw `SET foo = bar` on a missing column, `SELECT` with no projection, a string key that makes `'id' IN (SELECT 'id' …)` limit nothing). The capabilities they touch (limited update/delete, offset without limit, unions) are built and ported through other rows. (`sqlite defaults_limit_to_1` is a port now: D4055.)
 
 ## D84 — Unit A4
 
@@ -2389,7 +2389,7 @@ Attempted a typed `PgMultirange<T>` (PgKind, binary decoder, migration DSL, ops)
 | D699 | EA | clean-tree failures fixed at root: rebuild quotes schema-qualified tables, stale cte delete_all test, rr_features big stack, schema dump writes .collation(..) | decisions/D699.md |
 | D704 | EA | Clause::Group + Grouped::unscope; relation scope that groups (group_by/having via records()) read by related/preload, refused by join/with | decisions/D704.md |
 | D705 | EA | through-alias with a scoped link in related: already worked since D214; test + guide §421 | decisions/D705.md |
-| D706 | EA | pg-hstore: 40 hstore_test rows ported (ea_pg_hstore, native); Key::hstore = store_accessor over an hstore column; 5 rows stay deferred(pg-hstore) | decisions/D706.md |
+| D706 | EA | pg-hstore: 45 hstore_test rows ported against the recorded run; Key::hstore = store_accessor over an hstore column | decisions/D706.md |
 | D707 | EA | pg-geometric: 28 of 29 geometric_test rows ported (ea_pg_geometric, native); test_hash_assignment stays deferred | decisions/D707.md |
 | D774 | IN | json[]/jsonb[] array columns as Vec<Json<T>> (Element::Json); port postgresql json test_deserialize_with_array | decisions/D774.md |
 | D775 | IN | KPI15 faults on SQLite (held write lock, mid-tx failure, cancelled future, 16 writers, closed pool) and the sixteen-task exhausted pool on both dialects | decisions/D775.md |
@@ -3127,3 +3127,5 @@ Findings and fixes are in `decisions/D1841.md`.
 | D4837 | built records (26 Dec) | `owner` of a built row and in its validations | [D4837](decisions/D4837.md) |
 | D4838 | migrations (26 Dec) | equal names are refused; `remove_constraint`; a sequence by name | [D4838](decisions/D4838.md) |
 | D4839 | untyped NULL (26 Dec) | written as text in raw conditions and fixture sets | [D4839](decisions/D4839.md) |
+| D4250 | dirty tracking (26 Dec) | in-place edits (4 rows of dirty_test, was na(R09) by D3607) and the row read with a column list (was compile-fail) are ports, over `Tracked` and `select_partial` | [D4250](decisions/D4250.md) |
+| D4251 | conformance rows (26 Dec) | corrects rows of D163, D262, D392, D395, D3611 and D3631: six exempt rows are ports, three ports check the real behaviour, two gaps are open again | [D4251](decisions/D4251.md) |

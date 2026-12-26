@@ -876,21 +876,23 @@ async fn migration__change_schema__test_column_exists_with_definition() {
 #[tokio::test]
 async fn migration__change_schema__test_column_exists_on_table_with_no_options_parameter_supplied()
 {
-    // `change_table { |t| t.column_exists?(:foo) }` is `connection.column_exists?(table, :foo)`;
-    // loco-orm's change_table only records operations, so the question goes to `db.schema()`.
-    let m = testings(|t| {
+    let mut m = testings(|t| {
         t.id();
         t.string("foo").null();
     })
     .await;
-    check(
-        "L458",
-        &column_exists(m.db(), "testings", "foo", &Want::default()).await,
-    );
-    check(
-        "L459",
-        &column_exists(m.db(), "testings", "bar", &Want::default()).await,
-    );
+    let asked = std::sync::Arc::new(std::sync::Mutex::new(None));
+    let answer = asked.clone();
+    m.apply(move |s| {
+        s.change_table("testings", |t| {
+            *answer.lock().unwrap() = Some((t.column_exists("foo"), t.column_exists("bar")));
+        });
+    })
+    .await
+    .unwrap();
+    let (foo, bar) = asked.lock().unwrap().expect("the block ran");
+    check("L458", &foo);
+    check("L459", &bar);
 }
 
 #[tokio::test]

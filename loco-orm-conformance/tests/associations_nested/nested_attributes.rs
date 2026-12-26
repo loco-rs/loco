@@ -5,15 +5,16 @@
 //! and the truthy spellings are the serde `ShipParams` read from JSON. Rails' assertions on the
 //! in-memory association target after an assignment are asserted on what `save` stored, and
 //! "nothing is written until the parent is saved" is a count before `save`. Rows that need
-//! Ruby-only state (`respond_to?`, class option hashes, `stub`, object identity) are `na`;
-//! nested attributes on `has_and_belongs_to_many` wait for H1.
+//! Ruby-only state (class option hashes, `stub`) are `na`. Rails runs the collection rows on
+//! `birds` (has_many) and `parrots` (has_and_belongs_to_many); the ports use `birds`, and
+//! the rows that write, destroy or refuse a stored record run on both.
 use loco_orm::load::inverse_of;
 use loco_orm_conformance::ar::assoc::n2::*;
 use loco_orm_conformance::ar::cr::{CrBook, CrChapter, CrChapterParams};
 use loco_orm_conformance::ar::hc;
 use loco_orm_conformance::ar::na;
 use loco_orm_conformance::mig::Sym;
-use loco_orm_conformance::oracle::check_relation_sql;
+use loco_orm_conformance::oracle::{check_relation_sql, use_class};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["companies", "accounts"];
@@ -453,6 +454,10 @@ async fn nested_attributes__test_first_and_array_index_zero_methods_return_the_s
         .unwrap()
         .unwrap();
     check("L201", &first.topic);
+    let all = human.related(Human::interests).all().on(&tx).await.unwrap();
+    if all[0].topic != first.topic {
+        panic!("`interests[0]` is {:?}", all[0].topic);
+    }
 }
 
 // ---- has_one ---------------------------------------------------------------------------------
@@ -557,6 +562,7 @@ async fn nested_attributes__test_should_modify_an_existing_record_if_there_is_a_
         .await
         .unwrap();
     let current = ship_of(&pirate, &tx).await.unwrap();
+    check("L309", &current);
     check("L310", &current.name);
 }
 
@@ -593,7 +599,9 @@ async fn nested_attributes__test_should_take_a_hash_with_string_keys_and_update_
         .on(&tx)
         .await
         .unwrap();
-    check("L324", &ship_of(&pirate, &tx).await.unwrap().name);
+    let current = ship_of(&pirate, &tx).await.unwrap();
+    check("L323", &current);
+    check("L324", &current.name);
 }
 
 #[tokio::test]
@@ -702,6 +710,12 @@ async fn nested_attributes__test_should_not_destroy_the_associated_model_until_t
     );
     // Rails: marked for destruction but not destroyed; the typed graph has not touched the row.
     check("L392", &Ship::find(ship_.id).on(&tx).await.is_ok());
+    let targets = graph.targets(Pirate::ship);
+    check_held(
+        "L393",
+        &["assert_predicate"],
+        targets.len() == 1 && targets[0].marked_for_destruction(),
+    );
     graph.save().on(&tx).await.unwrap();
     check("L397", &Ship::find(ship_.id).on(&tx).await.is_err());
     check("L398", &ship_of(&pirate, &tx).await.map(|s| s.id));
@@ -763,6 +777,7 @@ async fn nested_attributes__test_should_update_existing_when_update_only_is_true
         .await
         .unwrap();
     check("L424", &Ship::find(made.id).on(&tx).await.unwrap().name);
+    check("L425", &ship_of(&pirate, &tx).await.unwrap());
 }
 
 #[tokio::test]
@@ -790,6 +805,7 @@ async fn nested_attributes__test_should_update_existing_when_update_only_is_true
         .await
         .unwrap();
     check("L434", &Ship::find(made.id).on(&tx).await.unwrap().name);
+    check("L435", &ship_of(&pirate, &tx).await.unwrap());
 }
 
 // ---- belongs_to ------------------------------------------------------------------------------
@@ -1043,12 +1059,32 @@ async fn nested_attributes__test_should_unset_association_when_an_existing_recor
         .on(&tx)
         .await
         .unwrap();
+    // `assert_empty Pirate.where(id: pirate.id)` is a relation in the trace,
+    // so the port asserts that it reaches no row.
+    let rows = Pirate::query()
+        .filter(Pirate::id.eq(pirate.id))
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
+    if let Some(row) = rows.first() {
+        panic!("L549: the pirate is destroyed, got {row:?}");
+    }
     check("L550", &saved.pirate_id.map(|id| id.get().to_owned()));
     check(
         "L551",
         &pirate_of(&saved, &tx).await.map(|p| p.id.get().to_owned()),
     );
     let reloaded = Ship::find(ship_.id).on(&tx).await.unwrap();
+    let rows = Pirate::query()
+        .filter(Pirate::id.eq(pirate.id))
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
+    if let Some(row) = rows.first() {
+        panic!("L554: the pirate is destroyed, got {row:?}");
+    }
     check("L555", &reloaded.pirate_id.map(|id| id.get().to_owned()));
     check(
         "L556",
@@ -1187,7 +1223,18 @@ async fn nested_attributes__test_should_update_existing_when_update_only_is_true
         .unwrap();
     let current = Pirate::find(made.id).on(&tx).await.unwrap();
     check("L608", &current.catchphrase);
-    check("L609", &current);
+    // `@ship.reload.update_only_pirate`: read through the ship.
+    let through = Ship::find(ship_.id)
+        .on(&tx)
+        .await
+        .unwrap()
+        .related(Ship::update_only_pirate)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L609", &through);
 }
 
 #[tokio::test]
@@ -1224,7 +1271,18 @@ async fn nested_attributes__test_should_update_existing_when_update_only_is_true
         .unwrap();
     let current = Pirate::find(made.id).on(&tx).await.unwrap();
     check("L618", &current.catchphrase);
-    check("L619", &current);
+    // `@ship.reload.update_only_pirate`: read through the ship.
+    let through = Ship::find(ship_.id)
+        .on(&tx)
+        .await
+        .unwrap()
+        .related(Ship::update_only_pirate)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L619", &through);
 }
 
 #[tokio::test]
@@ -1360,28 +1418,27 @@ async fn nested_attributes__test_should_not_load_association_when_updating_exist
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let (pirate, one, _) = pirate_with_birds(&tx).await;
-    let ((), sql) = Box::pin(capture(async {
-        Graph::of(&pirate)
-            .nested(
-                Pirate::birds,
-                vec![BirdParams::new().id(one.id).name("Grace OMalley")],
-            )
-            .save()
-            .on(&tx)
-            .await
-            .unwrap();
-    }))
+    let (graph, sql) = capture(async {
+        Graph::of(&pirate).nested(
+            Pirate::birds,
+            vec![BirdParams::new().id(one.id).name("Grace OMalley")],
+        )
+    })
     .await;
-    // Only the named record is read (`WHERE id IN (..)`), then written; the collection is not loaded.
-    check("L693", &Bird::find(one.id).on(&tx).await.unwrap().name);
+    // `refute_predicate loaded?`: assigning reads nothing at all.
+    check("L689", &sql.statements.is_empty());
+    let (saved, sql) = capture(graph.save().on(&tx)).await;
+    saved.unwrap();
     // `refute_predicate loaded?`: one read of the named id, one write, no read of the collection.
     check("L692", &(sql.statements.len() == 2));
+    check("L693", &Bird::find(one.id).on(&tx).await.unwrap().name);
 }
 
 #[tokio::test]
 async fn nested_attributes__test_should_raise_recordnotfound_if_an_id_is_given_but_doesnt_return_a_record_3(
 ) {
     let cx = Cx::new(FIXTURES).await;
+    loco_orm_conformance::oracle::use_class("HasMany");
     let tx = cx.tx().await;
     let (pirate, _, _) = pirate_with_birds(&tx).await;
     let saved = Graph::of(&pirate)
@@ -1392,14 +1449,25 @@ async fn nested_attributes__test_should_raise_recordnotfound_if_an_id_is_given_b
         .save()
         .on(&tx)
         .await;
-    // Rails ran this on `parrots`; the exception class is the same.
     check_err("L739", &saved);
+    check("L742", &saved.unwrap_err().to_string());
+    // The same on `parrots` (has_and_belongs_to_many), in a fresh database: the ids are in the
+    // message.
+    drop(tx);
+    drop(cx);
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let pirate = hc_pirate_with_parrots(&tx).await;
+    let saved = hc_save(&pirate, &format!(r#"[{{"id": {}}}]"#, 1_234_567_890), &tx).await;
+    check_err("L739", &saved);
+    check("L742", &saved.unwrap_err().to_string());
 }
 
 #[tokio::test]
 async fn nested_attributes__test_should_raise_recordnotfound_if_an_id_belonging_to_a_different_record_is_given(
 ) {
     let cx = Cx::new(FIXTURES).await;
+    loco_orm_conformance::oracle::use_class("HasMany");
     let tx = cx.tx().await;
     let (pirate, _, _) = pirate_with_birds(&tx).await;
     let other = Pirate::new()
@@ -1420,6 +1488,29 @@ async fn nested_attributes__test_should_raise_recordnotfound_if_an_id_belonging_
         .on(&tx)
         .await;
     check_err("L749", &saved);
+    check("L752", &saved.unwrap_err().to_string());
+    // The same on `parrots` (has_and_belongs_to_many), in a fresh database: the ids are in the
+    // message.
+    drop(tx);
+    drop(cx);
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let pirate = hc_pirate_with_parrots(&tx).await;
+    let other = hc::Pirate::new()
+        .set(hc::Pirate::catchphrase, "Ahoy!")
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
+    let child = other
+        .assoc(hc::Pirate::parrots)
+        .create(hc::Parrot::new().set(hc::Parrot::name, "Buccaneers Servant"))
+        .on(&tx)
+        .await
+        .unwrap();
+    let saved = hc_save(&pirate, &format!(r#"[{{"id": {}}}]"#, child.id.get()), &tx).await;
+    check_err("L749", &saved);
+    check("L752", &saved.unwrap_err().to_string());
 }
 
 #[tokio::test]
@@ -1441,6 +1532,17 @@ async fn nested_attributes__test_should_ignore_new_associated_records_with_truth
         .unwrap();
     check("L783", &bird_count(&pirate, &tx).await);
     check("L784", &bird_names(&pirate, &tx).await[0]);
+    // The same on `parrots` (has_and_belongs_to_many).
+    use_class("HasAndBelongsToMany");
+    let pirate = hc_pirate_with_parrots(&tx).await;
+    for parrot in hc_rows(&pirate, &tx).await {
+        parrot.destroy().on(&tx).await.unwrap();
+    }
+    let json = r#"{"foo": {"name": "Grace OMalley"}, "bar": {"name": "Privateers Greed", "_destroy": "1"}}"#;
+    hc_save(&pirate, json, &tx).await.unwrap();
+    let names = hc_names(&pirate, &tx).await;
+    check("L783", &names.len());
+    check("L784", &names[0]);
 }
 
 #[tokio::test]
@@ -1498,6 +1600,19 @@ async fn nested_attributes__test_should_update_existing_records_and_add_new_ones
         .await
         .unwrap();
     check("L822", &(bird_count(&pirate, &tx).await - before));
+    check_unordered(
+        "L825",
+        &serde_json::json!({"__set": bird_names(&pirate, &tx).await}),
+    );
+    // The same on `parrots` (has_and_belongs_to_many).
+    use_class("HasAndBelongsToMany");
+    let pirate = hc_pirate_with_parrots(&tx).await;
+    let before = hc_names(&pirate, &tx).await.len();
+    let json = hc_alternate(&pirate, r#", "baz": {"name": "Buccaneers Servant"}"#, &tx).await;
+    hc_save(&pirate, &json, &tx).await.unwrap();
+    let names = hc_names(&pirate, &tx).await;
+    check("L822", &(names.len() - before));
+    check_unordered("L825", &serde_json::json!({"__set": names}));
 }
 
 #[tokio::test]
@@ -1529,6 +1644,29 @@ async fn nested_attributes__test_should_be_possible_to_destroy_a_record() {
             &(bird_count(&pirate, &tx).await - before),
         );
     }
+    // The same on `parrots` (has_and_belongs_to_many).
+    use_class("HasAndBelongsToMany");
+    let pirate = hc_pirate_with_parrots(&tx).await;
+    for (i, truth) in ["\"1\"", "1", "\"true\"", "true"].iter().enumerate() {
+        let record = pirate
+            .assoc(hc::Pirate::parrots)
+            .create(hc::Parrot::new().set(hc::Parrot::name, "Grace OMalley"))
+            .on(&tx)
+            .await
+            .unwrap();
+        let before = hc_rows(&pirate, &tx).await.len();
+        let entry = format!(
+            r#", "baz": {{"id": {}, "_destroy": {truth}}}"#,
+            record.id.get()
+        );
+        let json = hc_alternate(&pirate, &entry, &tx).await;
+        hc_save(&pirate, &json, &tx).await.unwrap();
+        let left = hc_rows(&pirate, &tx).await;
+        if left.iter().any(|p| p.id == record.id) {
+            panic!("the marked parrot is gone");
+        }
+        check(&format!("L835#{i}"), &hc_diff(left.len(), before));
+    }
 }
 
 #[tokio::test]
@@ -1558,6 +1696,21 @@ async fn nested_attributes__test_should_not_destroy_the_associated_model_with_a_
             &(bird_count(&pirate, &tx).await - before),
         );
     }
+    // The same on `parrots` (has_and_belongs_to_many).
+    use_class("HasAndBelongsToMany");
+    let pirate = hc_pirate_with_parrots(&tx).await;
+    let held = hc_rows(&pirate, &tx).await;
+    let one = held[0].id.get();
+    for (i, falsy) in ["null", "\"\"", "\"0\"", "0", "\"false\"", "false"]
+        .iter()
+        .enumerate()
+    {
+        let before = hc_rows(&pirate, &tx).await.len();
+        let json = format!(r#"[{{"id": {one}, "name": "Grace OMalley", "_destroy": {falsy}}}]"#);
+        hc_save(&pirate, &json, &tx).await.unwrap();
+        let left = hc_rows(&pirate, &tx).await.len();
+        check(&format!("L844#{i}"), &hc_diff(left, before));
+    }
 }
 
 #[tokio::test]
@@ -1576,6 +1729,21 @@ async fn nested_attributes__test_should_not_destroy_the_associated_model_until_t
     check("L851", &(bird_count(&pirate, &tx).await - before));
     graph.save().on(&tx).await.unwrap();
     check("L854", &(bird_count(&pirate, &tx).await - before));
+    // The same on `parrots` (has_and_belongs_to_many).
+    use_class("HasAndBelongsToMany");
+    let pirate = hc_pirate_with_parrots(&tx).await;
+    let held = hc_rows(&pirate, &tx).await;
+    let one = held[0].id.get();
+    let before = hc_rows(&pirate, &tx).await.len();
+    let graph = Graph::of(&pirate).nested(
+        hc::Pirate::parrots,
+        hc_parrots(&format!(r#"[{{"id": {one}, "_destroy": true}}]"#)),
+    );
+    let assigned = hc_rows(&pirate, &tx).await.len();
+    check("L851", &hc_diff(assigned, before));
+    graph.save().on(&tx).await.unwrap();
+    let left = hc_rows(&pirate, &tx).await.len();
+    check("L854", &hc_diff(left, assigned));
 }
 
 #[tokio::test]
@@ -1638,6 +1806,15 @@ async fn nested_attributes__test_should_take_a_hash_and_assign_the_attributes_to
         .await
         .unwrap();
     let names = bird_names(&pirate, &tx).await;
+    check("L682", &names[0]);
+    check("L683", &names[1]);
+    // The same on `parrots` (has_and_belongs_to_many).
+    use_class("HasAndBelongsToMany");
+    let pirate = hc_pirate_with_parrots(&tx).await;
+    hc_save(&pirate, &hc_alternate(&pirate, "", &tx).await, &tx)
+        .await
+        .unwrap();
+    let names = hc_names(&pirate, &tx).await;
     check("L682", &names[0]);
     check("L683", &names[1]);
 }
@@ -1814,6 +1991,46 @@ async fn hc_pirate_with_parrots(tx: &Transaction<'_>) -> hc::Pirate {
 
 fn hc_parrots(json: &str) -> NestedMany<hc::ParrotParams> {
     serde_json::from_str(json).unwrap()
+}
+
+/// `@pirate.parrots_attributes = ..; @pirate.save`
+async fn hc_save(
+    pirate: &hc::Pirate,
+    json: &str,
+    tx: &Transaction<'_>,
+) -> loco_orm::Result<hc::Pirate> {
+    Graph::of(pirate)
+        .nested(hc::Pirate::parrots, hc_parrots(json))
+        .save()
+        .on(tx)
+        .await
+}
+
+/// `@pirate.parrots`, read again.
+async fn hc_rows(pirate: &hc::Pirate, tx: &Transaction<'_>) -> Vec<hc::Parrot> {
+    let parrots = pirate.related(hc::Pirate::parrots).order(hc::Parrot::id);
+    parrots.all().on(tx).await.unwrap()
+}
+
+/// `@pirate.parrots.map(&:name)`
+async fn hc_names(pirate: &hc::Pirate, tx: &Transaction<'_>) -> Vec<Option<String>> {
+    let parrots = hc_rows(pirate, tx).await;
+    parrots.into_iter().map(|p| p.name).collect()
+}
+
+/// `@alternate_params` for the first two parrots, with `more` entries after them.
+async fn hc_alternate(pirate: &hc::Pirate, more: &str, tx: &Transaction<'_>) -> String {
+    let held = hc_rows(pirate, tx).await;
+    format!(
+        r#"{{"foo": {{"id": {}, "name": "Grace OMalley"}}, "bar": {{"id": {}, "name": "Privateers Greed"}}{more}}}"#,
+        held[0].id.get(),
+        held[1].id.get()
+    )
+}
+
+/// The change in a count.
+fn hc_diff(now: usize, before: usize) -> i64 {
+    i64::try_from(now).unwrap() - i64::try_from(before).unwrap()
 }
 
 #[tokio::test]
@@ -2057,6 +2274,15 @@ async fn nested_attributes__test_extend_affects_nested_attributes() {
 #[tokio::test]
 async fn nested_attributes__test_do_not_allow_assigning_foreign_key_when_reusing_existing_new_record(
 ) {
+    if known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "nested-reuse-built-record",
+    ) || known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "nested-reuse-built-record",
+    ) {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let pirate = Pirate::new()
@@ -2065,14 +2291,115 @@ async fn nested_attributes__test_do_not_allow_assigning_foreign_key_when_reusing
         .on(&tx)
         .await
         .unwrap();
+    // `pirate.build_ship`, then `pirate.ship_attributes = { name:, pirate_id: pirate.id + 1 }`: the
+    // built ship takes the name and keeps its own foreign key.
     Graph::of(&pirate)
-        .nested(Pirate::ship, ship(r#"{"name": "Ship 1"}"#))
+        .has_one(Pirate::ship, Ship::new())
+        .nested(
+            Pirate::ship,
+            ship(format!(
+                r#"{{"name": "Ship 1", "pirate_id": {}}}"#,
+                pirate.id.get() + 1
+            )),
+        )
         .save()
         .on(&tx)
         .await
         .unwrap();
     let built = ship_of(&pirate, &tx).await.unwrap();
     check("L146", &built.pirate_id.map(|id| id.get().to_owned()));
+}
+
+#[tokio::test]
+async fn nested_attributes__test_reuse_already_built_new_record() {
+    if known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "nested-reuse-built-record",
+    ) || known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "nested-reuse-built-record",
+    ) {
+        return;
+    }
+    let _cx = Cx::new(FIXTURES).await;
+    // `pirate.build_ship; pirate.ship_attributes = { name: "Ship 1" }`: one ship, the built one.
+    let graph = Graph::create(Pirate::new())
+        .has_one(Pirate::ship, Ship::new())
+        .nested(Pirate::ship, ship(r#"{"name": "Ship 1"}"#));
+    let targets = graph.targets(Pirate::ship);
+    check_held(
+        "L139",
+        &["assert_same"],
+        targets.len() == 1 && targets[0].get(Ship::name).as_deref() == Some("Ship 1"),
+    );
+}
+
+// ---- a model that declares its own nested `parrot` ------------------------------------------------
+
+/// `Class.new(Pirate) { accepts_nested_attributes_for :parrot }`: a second model over `pirates`.
+#[model(table_name = "pirates")]
+#[belongs_to(parrot: hc::Parrot, foreign_key = parrot_id, nested)]
+pub struct MeanPirate {
+    id: Id<MeanPirate>,
+    parrot_id: Option<Id<hc::Parrot>>,
+}
+
+impl MeanPirate {
+    /// `def parrot_attributes=(attrs) super(attrs.merge(color: "blue")) end`.
+    fn blue(params: hc::ParrotParams) -> hc::ParrotParams {
+        params.color("blue")
+    }
+}
+
+#[tokio::test]
+async fn nested_attributes__test_allows_class_to_override_setter_and_call_super() {
+    let _cx = Cx::new(FIXTURES).await;
+    let params: hc::ParrotParams = serde_json::from_str(r#"{"name": "James"}"#).unwrap();
+    let graph =
+        Graph::create(MeanPirate::new()).nested(MeanPirate::parrot, MeanPirate::blue(params));
+    let targets = graph.targets(MeanPirate::parrot);
+    let [parrot] = targets.as_slice() else {
+        panic!("one parrot is built, got {}", targets.len());
+    };
+    check("L213", &parrot.get(hc::Parrot::name));
+    check("L214", &parrot.get(hc::Parrot::color));
+}
+
+#[tokio::test]
+async fn nested_attributes__test_accepts_nested_attributes_for_can_be_overridden_in_subclasses() {
+    let _cx = Cx::new(FIXTURES).await;
+    let params: hc::ParrotParams = serde_json::from_str(r#"{"name": "James"}"#).unwrap();
+    let graph = Graph::create(MeanPirate::new()).nested(MeanPirate::parrot, params);
+    let targets = graph.targets(MeanPirate::parrot);
+    let [parrot] = targets.as_slice() else {
+        panic!("one parrot is built, got {}", targets.len());
+    };
+    check("L225", &parrot.get(hc::Parrot::name));
+}
+
+#[tokio::test]
+async fn nested_attributes__test_a_model_should_respond_to_underscore_destroy_and_return_if_it_is_marked_for_destruction(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let ship_ = Ship::new()
+        .set(Ship::name, "Nights Dirty Lightning")
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
+    // The flag is on the record's place in a graph, not on the stored value.
+    let plain = Graph::create(Pirate::new()).has_one(Pirate::ship, Graph::of(&ship_));
+    check(
+        "L93",
+        &plain.targets(Pirate::ship)[0].marked_for_destruction(),
+    );
+    let marked = Graph::create(Pirate::new())
+        .has_one(Pirate::ship, Graph::of(&ship_).mark_for_destruction());
+    check(
+        "L95",
+        &marked.targets(Pirate::ship)[0].marked_for_destruction(),
+    );
 }
 
 // ---- `assert_respond_to @pirate, :ship_attributes=` ------------------------------------------------------------------

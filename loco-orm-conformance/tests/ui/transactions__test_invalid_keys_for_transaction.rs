@@ -1,11 +1,17 @@
 // transactions_test.rb:870 `Topic.transaction nested: true do end` raises `ArgumentError`
-// (unknown transaction option). `Db::transaction` takes the block and nothing else, so an option
-// argument is a wrong argument count.
+// (`unknown keyword: :nested`). The options of a block are the methods of `TxOptions`, and it has
+// no `nested`.
 
+use loco_orm::TxOptions;
 use loco_orm_conformance::prelude::*;
 
 async fn run(db: &Db) -> Result<()> {
-    db.transaction(true, async |_tx| Ok::<(), Error>(())).await
+    db.transaction_with(
+        TxOptions::new().nested(true),
+        async |_tx| Ok::<(), Error>(()),
+    )
+    .await
 }
 
 fn main() {}
+// probe-expects: E0599

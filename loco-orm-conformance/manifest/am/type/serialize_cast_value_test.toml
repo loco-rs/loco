@@ -11,8 +11,8 @@ area = "activemodel"
 ruby = "test_provides_a_default_#serialize_cast_value_implementation"
 class = "ActiveModel::Type::SerializeCastValueTest"
 kind = "test"
-status = "na(R09)"
-decision = "D3941"
+status = "na(R17)"
+decision = "D4155"
 
 [[test]]
 id = "am__type__serialize_cast_value__test_uses_serialize_when_a_class_does_not_include_serializecastvalue"

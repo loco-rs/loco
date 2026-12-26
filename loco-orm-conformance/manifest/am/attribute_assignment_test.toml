@@ -29,8 +29,8 @@ area = "activemodel"
 ruby = "test_assign_non-existing_attribute"
 class = "AttributeAssignmentTest"
 kind = "test"
-status = "compile-fail"
-decision = "D3881"
+status = "port"
+decision = "D4452"
 
 [[test]]
 id = "am__attribute_assignment__test_assign_non_existing_attribute_by_overriding_attribute_writer_missing"
@@ -49,8 +49,8 @@ area = "activemodel"
 ruby = "test_assign_private_attribute"
 class = "AttributeAssignmentTest"
 kind = "test"
-status = "compile-fail"
-decision = "D3881"
+status = "port"
+decision = "D4452"
 
 [[test]]
 id = "am__attribute_assignment__test_does_not_swallow_errors_raised_in_an_attribute_writer"
@@ -106,7 +106,8 @@ area = "activemodel"
 ruby = "test_assigning_no_attributes_should_not_raise,_even_if_the_hash_is_un-permitted"
 class = "AttributeAssignmentTest"
 kind = "test"
-status = "compile-fail"
+status = "port"
+decision = "D4452"
 tags = ["spec:12.7"]
 
 [[test]]

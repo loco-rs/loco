@@ -124,7 +124,8 @@ area = "persistence"
 ruby = "test_customized_primary_key_can_be_get_before_saving"
 class = "PrimaryKeysTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+decision = "D4313"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -465,7 +466,8 @@ area = "persistence"
 ruby = "test_reading_composite_primary_key_after_partial_select_returns_nil"
 class = "CompositePrimaryKeyTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+decision = "D4313"
 
 [[test]]
 id = "primary_keys__test_assigning_a_non_array_value_to_model_with_composite_primary_key_raises"

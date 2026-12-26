@@ -14,20 +14,20 @@ use loco_orm_conformance::ar::assoc::bm_b::{
 use loco_orm_conformance::ar::assoc::sr;
 use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::oracle::{
-    check_holds, check_instants, check_quoted_instant, check_relation_sql, check_today, Instants,
+    check_holds, check_instants, check_quoted_instant, check_relation_sql, check_today, known_gap,
+    Dialect, Dialect as TestDialect, Instants,
 };
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
+use loco_orm_conformance::sql::capture;
 
 // ---- quoting_test.rb ----------------------------------------------------------------------
 //
 // Rails asserts the strings of the abstract `Quoting` module. loco-orm writes a value into SQL
 // in one place, `render::ddl::literal`, and shows it through `Select::to_sql_inline`, so each
 // row renders its value as the one expression of `SELECT <value> FROM "topics"` and cuts the
-// literal out. Rows whose Rails value is dialect- or adapter-specific are `na` in the manifest:
-// booleans are `1`/`0` on SQLite (`quoted_true` is `TRUE`), a backslash is not doubled
-// (`standard_conforming_strings`), time is always UTC (SPEC §12 row 20), and the abstract
-// `quote_column_name` / `quote_table_name` raise `NotImplementedError`.
+// literal out. The abstract `quote_column_name` / `quote_table_name` raise `NotImplementedError`
+// and are `na` in the manifest.
 
 /// `quote(value)`: the literal loco-orm writes for `value` on this run's dialect.
 fn quoted<T: loco_orm::types::SqlType>(db: &loco_orm::Db, value: T) -> String {
@@ -41,9 +41,38 @@ fn quoted<T: loco_orm::types::SqlType>(db: &loco_orm::Db, value: T) -> String {
         .to_owned()
 }
 
-/// A time literal without its quotes, cut to `len` characters (`to_fs(:db)`, no fraction).
-fn unquoted(literal: &str, len: usize) -> String {
-    literal.trim_matches('\'').chars().take(len).collect()
+/// `quoted_date(value)`: the literal without its quotes. SQLite writes Rails' text; PostgreSQL writes an instant with its
+/// microseconds and the offset `+00`, which are taken off only when they are exactly those.
+fn stamp_text(db: &loco_orm::Db, literal: &str, micros: bool) -> String {
+    let bare = literal
+        .strip_prefix('\'')
+        .and_then(|text| text.strip_suffix('\''))
+        .unwrap_or(literal);
+    let extra = if micros { "+00" } else { ".000000+00" };
+    match db.dialect() {
+        loco_orm::Dialect::Postgres => bare.strip_suffix(extra).unwrap_or(literal).to_owned(),
+        _ => bare.to_owned(),
+    }
+}
+
+/// `quoted_time(value)`: the literal of a time of day without its quotes and its `2000-01-01 `.
+fn quoted_time(db: &loco_orm::Db, time: chrono::NaiveTime) -> String {
+    let literal =
+        loco_orm::raw::quoting::quote(&loco_orm::types::Bind::Time(time), db.dialect()).unwrap();
+    literal
+        .strip_prefix("'2000-01-01 ")
+        .and_then(|text| text.strip_suffix('\''))
+        .unwrap_or(&literal)
+        .to_owned()
+}
+
+/// A literal without its two quotes, nothing cut.
+fn bare(literal: &str) -> String {
+    literal
+        .strip_prefix('\'')
+        .and_then(|text| text.strip_suffix('\''))
+        .unwrap_or(literal)
+        .to_owned()
 }
 
 #[tokio::test]
@@ -82,7 +111,8 @@ async fn quoting__test_quote_bignum() {
 
 #[tokio::test]
 async fn quoting__test_quote_bigdecimal() {
-    // `BigDecimal(1 << 100)` quotes as `to_s("F")`, a fraction of `.0` included.
+    // `BigDecimal(1 << 100)` quotes as `to_s("F")`. A `Numeric` is its decimal text, so the `.0` is the value's own; what
+    // is checked is that every digit is written, bare.
     let cx = Cx::new(&[]).await;
     let big = loco_orm::types::Numeric::parse("1267650600228229401496703205376.0")
         .unwrap_or_else(|e| panic!("{e}"));
@@ -94,7 +124,7 @@ async fn quoting__test_quoted_date() {
     let cx = Cx::new(&[]).await;
     // `Date.today.to_fs(:db)`: the trace holds the day it was recorded, so it is today's date.
     let today = cx.db().now().date_naive();
-    check_today("L56", &unquoted(&quoted(cx.db(), today), 10), today);
+    check_today("L56", &bare(&quoted(cx.db(), today)), today);
 }
 
 #[tokio::test]
@@ -106,7 +136,7 @@ async fn quoting__test_quoted_timestamp_utc() {
         let t = chrono::NaiveDateTime::parse_from_str(rec, "%Y-%m-%d %H:%M:%S")
             .unwrap_or_default()
             .and_utc();
-        unquoted(&quoted(db, t), 19)
+        stamp_text(db, &quoted(db, t), false)
     });
 }
 
@@ -116,30 +146,21 @@ async fn quoting__test_quoted_time_utc() {
     let db = cx.db();
     check_quoted_instant("L80", |rec| {
         let t = chrono::NaiveTime::parse_from_str(rec, "%H:%M:%S").unwrap_or_default();
-        // The abstract quoter writes the time of day alone; SQLite's literal is date-qualified (`2000-01-01 04:38:01`),
-        // PostgreSQL's is not: compare the time of day either way, whatever the instant the trace was recorded at.
-        time_of_day(&quoted(db, t))
+        quoted_time(db, t)
     });
-}
-
-/// The `HH:MM:SS` of a time literal, with or without the date in front.
-fn time_of_day(literal: &str) -> String {
-    let bare = literal.trim_matches('\'');
-    let time = bare.rsplit(' ').next().unwrap_or(bare);
-    time.chars().take(8).collect()
 }
 
 #[tokio::test]
 async fn quoting__test_quoted_time_dst_utc() {
-    let cx = Cx::new(&[]).await;
-    // `Time.new(2000, 7, 1, 0, 0, 0, "+04:30")`, quoted in UTC: `slice(11..-1)` of the stamp.
+    // `Time.new(2000, 7, 1, 0, 0, 0, "+04:30")`: a `time` value is the time of day of the instant in UTC, whatever
+    // the zone of the process.
+    let cx = Cx::in_zone(&[], "America/New_York").await;
     let offset = chrono::FixedOffset::east_opt(4 * 3600 + 1800).unwrap_or_else(|| panic!("offset"));
     let t = chrono::TimeZone::with_ymd_and_hms(&offset, 2000, 7, 1, 0, 0, 0)
         .single()
         .unwrap_or_else(|| panic!("time"))
         .with_timezone(&chrono::Utc);
-    let literal = quoted(cx.db(), t);
-    check("L103", &time_of_day(&literal));
+    check("L103", &quoted_time(cx.db(), t.time()));
 }
 
 #[tokio::test]
@@ -148,18 +169,25 @@ async fn quoting__test_quoted_datetime_utc() {
     let db = cx.db();
     check_quoted_instant("L124", |rec| {
         let t = chrono::NaiveDateTime::parse_from_str(rec, "%Y-%m-%d %H:%M:%S").unwrap_or_default();
-        unquoted(&quoted(db, t), 19)
+        bare(&quoted(db, t))
     });
 }
 
 #[tokio::test]
 async fn quoting__test_quoted_datetime_local() {
-    let cx = Cx::new(&[]).await;
-    // `DateTime` has no `getlocal`: the value is written as it is.
+    // `DateTime` has no `getlocal`: under the local setting the value is written as it is, in a zone that would move it.
+    let cx = Cx::in_zone(&[], "America/New_York").await;
     let db = cx.db();
     check_quoted_instant("L133", |rec| {
         let t = chrono::NaiveDateTime::parse_from_str(rec, "%Y-%m-%d %H:%M:%S").unwrap_or_default();
-        unquoted(&quoted(db, t), 19)
+        bare(
+            &loco_orm::raw::quoting::quote_with_timezone(
+                &loco_orm::types::Bind::NaiveDateTime(t),
+                db.dialect(),
+                loco_orm::exec::DefaultTimezone::Local,
+            )
+            .unwrap(),
+        )
     });
 }
 
@@ -168,7 +196,7 @@ async fn quoting__test_type_cast_date() {
     let cx = Cx::new(&[]).await;
     // `type_cast(date)` is `quoted_date(date)`: today's date, as the trace holds the recording day.
     let today = cx.db().now().date_naive();
-    check_today("L221", &unquoted(&quoted(cx.db(), today), 10), today);
+    check_today("L221", &bare(&quoted(cx.db(), today)), today);
 }
 
 #[tokio::test]
@@ -179,7 +207,7 @@ async fn quoting__test_type_cast_time() {
         let t = chrono::NaiveDateTime::parse_from_str(rec, "%Y-%m-%d %H:%M:%S%.f")
             .unwrap_or_default()
             .and_utc();
-        unquoted(&quoted(db, t), 26)
+        stamp_text(db, &quoted(db, t), true)
     });
 }
 
@@ -249,15 +277,16 @@ fn stamp(at: Option<NaiveDateTime>) -> NaiveDateTime {
     at.unwrap_or_default()
 }
 
-// `assert_nil stamped.updated_at` / `created_at` before `save` (L18, L19, L34, L35, L55) read an
-// unsaved record: a loco-orm draft has no stamp to read until `create` returns the row, so those
-// assertions have no counterpart; the stamps the row holds after the write are checked.
+// `Mixin.new` before `save` (L18, L19, L34, L35, L55) is the draft: `attribute` reads what it holds.
 
 #[tokio::test]
 async fn mixin__test_update() {
     let cx = Cx::at(MIXIN_FIXTURES, now()).await;
     let tx = cx.tx().await;
-    let (created, sql) = capture(Mixin::new().create().on(&tx)).await;
+    let new = Mixin::new();
+    check("L18", &new.attribute(Mixin::updated_at));
+    check("L19", &new.attribute(Mixin::created_at));
+    let (created, sql) = capture(new.create().on(&tx)).await;
     let stamped = Mixin::find(created.unwrap().id).on(&tx).await.unwrap();
     let time_now = now().naive_utc();
     check_instants("L21", Instants::Equal, time_now, stamp(stamped.updated_at));
@@ -284,7 +313,10 @@ async fn mixin__test_many_updates() {
     let cx = Cx::frozen_travelling(MIXIN_FIXTURES).await;
     let tx = cx.tx().await;
     let start = cx.db().now().naive_utc();
-    let (created, sql) = capture(Mixin::new().create().on(&tx)).await;
+    let new = Mixin::new();
+    check("L34", &new.attribute(Mixin::updated_at));
+    check("L35", &new.attribute(Mixin::created_at));
+    let (created, sql) = capture(new.create().on(&tx)).await;
     let stamped = Mixin::find(created.unwrap().id).on(&tx).await.unwrap();
     check_instants("L37", Instants::Equal, start, stamp(stamped.updated_at));
     check_instants("L38", Instants::Equal, start, stamp(stamped.created_at));
@@ -319,7 +351,9 @@ async fn mixin__test_create_turned_off() {
     let cx = Cx::at(MIXIN_FIXTURES, now()).await;
     let tx = cx.tx().await;
     // `Mixin.record_timestamps = false`: the model that leaves its stamps alone.
-    let created = UnstampedMixin::new().create().on(&tx).await;
+    let new = UnstampedMixin::new();
+    check("L55", &new.attribute(UnstampedMixin::updated_at));
+    let created = new.create().on(&tx).await;
     let mixin = UnstampedMixin::find(created.unwrap().id)
         .on(&tx)
         .await
@@ -653,6 +687,13 @@ async fn statement_invalid__test_statement_and_binds_are_set_on_select() {
         binds: sent.binds,
     };
     check_relation_sql("L42", &error_sql);
+    // L43: `error.binds` holds the values that were sent with it.
+    if known_gap(Dialect::Sqlite, "database-error-binds")
+        || known_gap(Dialect::Postgres, "database-error-binds")
+    {
+        return;
+    }
+    panic!("L43: compare the values the error carries with the ones sent");
 }
 
 // ---- modules_test.rb ---------------------------------------------------------------------------
@@ -726,6 +767,91 @@ async fn modules__test_module_spanning_has_and_belongs_to_many_associations() {
     check("L42", &last.and_then(|d| d.name));
 }
 
+/// The modules of `company_in_module.rb`: three classes named `Firm`, each found by its own path.
+mod my_application {
+    pub mod business {
+        use loco_orm::prelude::*;
+
+        #[model(table_name = "companies")]
+        pub struct Firm {
+            #[primary_key]
+            pub id: i64,
+            pub name: Option<String>,
+        }
+    }
+
+    pub mod billing {
+        use loco_orm::prelude::*;
+
+        #[model(table_name = "companies")]
+        pub struct Firm {
+            #[primary_key]
+            pub id: i64,
+            pub name: Option<String>,
+        }
+
+        pub mod nested {
+            use loco_orm::prelude::*;
+
+            #[model(table_name = "companies")]
+            pub struct Firm {
+                #[primary_key]
+                pub id: i64,
+                pub name: Option<String>,
+            }
+        }
+
+        #[model(table_name = "accounts")]
+        #[belongs_to(firm: super::business::Firm, foreign_key = firm_id)]
+        #[belongs_to(qualified_billing_firm: crate::quoting::my_application::billing::Firm, foreign_key = firm_id)]
+        #[belongs_to(unqualified_billing_firm: Firm, foreign_key = firm_id)]
+        #[belongs_to(nested_qualified_billing_firm: crate::quoting::my_application::billing::nested::Firm, foreign_key = firm_id)]
+        #[belongs_to(nested_unqualified_billing_firm: nested::Firm, foreign_key = firm_id)]
+        pub struct Account {
+            pub id: Id<Account>,
+            pub firm_id: Option<i64>,
+        }
+    }
+}
+
+/// The class of a loaded record, as its Rust path names it (`billing::nested::Firm`).
+fn class_of<M>(record: Option<&M>) -> Option<InModule> {
+    record?;
+    let path = std::any::type_name::<M>();
+    let (module, name) = path.split_once("my_application::")?.1.rsplit_once("::")?;
+    let module = match module {
+        "business" => "MyApplication::Business",
+        "billing" => "MyApplication::Billing",
+        "billing::nested" => "MyApplication::Billing::Nested",
+        _ => return None,
+    };
+    Some(InModule(module, name.to_owned()))
+}
+
+#[tokio::test]
+async fn modules__test_associations_spanning_cross_modules() {
+    use my_application::billing::Account;
+    let cx = Cx::new(MODULES_FIXTURES).await;
+    let tx = cx.tx().await;
+    let account = Account::query()
+        .includes(Account::firm)
+        .includes(Account::qualified_billing_firm)
+        .includes(Account::unqualified_billing_firm)
+        .includes(Account::nested_qualified_billing_firm)
+        .includes(Account::nested_unqualified_billing_firm)
+        .order(Account::id)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L47", &class_of(account.firm()));
+    check("L48", &class_of(account.qualified_billing_firm()));
+    check("L49", &class_of(account.unqualified_billing_firm()));
+    check("L50", &class_of(account.nested_qualified_billing_firm()));
+    check("L51", &class_of(account.nested_unqualified_billing_firm()));
+}
+
 #[tokio::test]
 async fn modules__test_find_account_and_include_company() {
     let cx = Cx::new(MODULES_FIXTURES).await;
@@ -789,15 +915,17 @@ async fn modules__test_eager_loading_in_modules() {
     let cx = Cx::new(MODULES_FIXTURES).await;
     let tx = cx.tx().await;
     // Rails' first read is `references(:accounts).merge!(includes: { firm: :account },
-    // where: "accounts.id IS NOT NULL")`, a join forced by a raw condition on the nested table;
-    // loco-orm has no nested `eager_load` and no raw condition, so both reads are preloads.
-    let joined = ModClient::query()
-        .includes(ModClient::firm.includes(ModFirm::account))
-        .filter(ModClient::id.eq(Id::new(3)))
-        .first()
-        .on(&tx)
-        .await
-        .unwrap();
+    // where: "accounts.id IS NOT NULL")`: the condition on the nested table makes it one joined statement.
+    let (joined, sql) = capture(
+        ModClient::query()
+            .eager_load(ModClient::firm.eager_load(ModFirm::account))
+            .filter(raw::condition("accounts.id IS NOT NULL"))
+            .filter(ModClient::id.eq(Id::new(3)))
+            .first()
+            .on(&tx),
+    )
+    .await;
+    let joined = joined.unwrap().filter(|_| sql.statements.len() == 1);
     let preloaded = ModClient::query()
         .includes(ModClient::firm.includes(ModFirm::account))
         .filter(ModClient::id.eq(Id::new(3)))
@@ -971,7 +1099,7 @@ async fn quoting__test_quoted_timestamp_local() {
         let t = chrono::NaiveDateTime::parse_from_str(rec, "%Y-%m-%d %H:%M:%S")
             .unwrap_or_default()
             .and_utc();
-        unquoted(&quoted_local(db, t), 19)
+        bare(&quoted_local(db, t))
     });
 }
 
@@ -979,28 +1107,32 @@ async fn quoting__test_quoted_timestamp_local() {
 async fn quoting__test_quoted_time_local() {
     let cx = Cx::in_zone(&[], "UTC").await;
     let db = cx.db();
-    // `quoted_time(t)`: the time of day of the local wall time, on 2000-01-01.
+    // `quoted_time(t)`: the time of day of the local wall time.
     check_quoted_instant("L91", |rec| {
         let t = chrono::NaiveTime::parse_from_str(rec, "%H:%M:%S").unwrap_or_default();
-        let instant = chrono::NaiveDate::from_ymd_opt(2000, 1, 1)
-            .unwrap_or_default()
-            .and_time(t)
-            .and_utc();
-        time_of_day(&quoted_local(db, instant))
+        let instant = chrono::Utc::now().date_naive().and_time(t).and_utc();
+        quoted_time(db, instant.with_timezone(&chrono::Local).time())
     });
 }
 
 #[tokio::test]
 async fn quoting__test_quoted_time_dst_local() {
+    // Rails puts the instant on 2000-01-01 before it asks the zone, so a July time is shown at the winter offset
+    // (14:30, not 15:30). A `time` value here is a time of day already; nothing takes an instant.
+    if known_gap(TestDialect::Sqlite, "quoted-time-of-an-instant")
+        || known_gap(TestDialect::Postgres, "quoted-time-of-an-instant")
+    {
+        return;
+    }
     let cx = Cx::in_zone(&[], "America/New_York").await;
-    // `Time.new(2000, 7, 1, 0, 0, 0, "+04:30").change(year: 2000, month: 1, day: 1)`: January, so the zone
-    // shows it at EST, not EDT: 2000-01-01 00:00 +04:30 is 14:30 on 1999-12-31 in New York.
     let offset = chrono::FixedOffset::east_opt(4 * 3600 + 1800).unwrap_or_else(|| panic!("offset"));
-    let t = chrono::TimeZone::with_ymd_and_hms(&offset, 2000, 1, 1, 0, 0, 0)
+    let t = chrono::TimeZone::with_ymd_and_hms(&offset, 2000, 7, 1, 0, 0, 0)
         .single()
-        .unwrap_or_else(|| panic!("time"))
-        .with_timezone(&chrono::Utc);
-    check("L116", &time_of_day(&quoted_local(cx.db(), t)));
+        .unwrap_or_else(|| panic!("time"));
+    check(
+        "L116",
+        &quoted_time(cx.db(), t.with_timezone(&chrono::Local).time()),
+    );
 }
 
 #[tokio::test]

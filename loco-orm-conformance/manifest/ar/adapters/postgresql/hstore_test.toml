@@ -112,9 +112,9 @@ area = "adapters"
 ruby = "test_yaml_round_trip_with_store_accessors"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3610"
-tags = ["d1809:was:deferred(pg-hstore)"]
+status = "port"
+decision = "D4409"
+tags = ["d4409:was:na(R09)", "d1809:was:deferred(pg-hstore)"]
 
 [[test]]
 id = "adapters__postgresql__hstore__test_changes_with_store_accessors"
@@ -434,9 +434,9 @@ area = "adapters"
 ruby = "test_clone_hstore_with_serialized_attributes"
 class = "PostgresqlHstoreTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3610"
-tags = ["d1809:was:deferred(pg-hstore)"]
+status = "port"
+decision = "D4409"
+tags = ["d4409:was:na(R09)", "d1809:was:deferred(pg-hstore)"]
 
 [[test]]
 id = "adapters__postgresql__hstore__test_schema_dump_with_shorthand"

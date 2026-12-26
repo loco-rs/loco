@@ -132,6 +132,9 @@ async fn cast_shown(State(ctx): State<AppContext>, Query(p): Query<Lookup>) -> R
 /// Breaks off after its first piece, once the status is sent.
 async fn cast_in_body(State(ctx): State<AppContext>, Query(p): Query<Lookup>) -> Result<Response> {
     let failing = async move {
+        // The server sends what it has when a piece has to be waited for. One that fails at once
+        // may close the connection before the status is out.
+        tokio::time::sleep(Duration::from_millis(100)).await;
         let done = run_cast(&ctx, p.secret).await;
         done.map(|()| "").map_err(|err| format!("cut off: {err}"))
     };

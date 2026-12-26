@@ -223,6 +223,28 @@ impl Callbacks for HyContent {
     }
 }
 
+/// How often [`HyContentTwice`] was asked to be destroyed (`@destroy_count`).
+pub static DESTROY_COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// `ContentWhichRequiresTwoDestroyCalls`: its `before_destroy` throws `:abort` the first time.
+#[model(table_name = "content", callbacks)]
+#[has_one(content_position: HyContentPosition, foreign_key = content_id, dependent = delete)]
+pub struct HyContentTwice {
+    pub id: Id<HyContentTwice>,
+    pub title: Option<String>,
+}
+
+impl Callbacks for HyContentTwice {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.before_destroy(|_| {
+            if DESTROY_COUNT.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 {
+                return Err(Error::aborted::<Self>(loco_orm::model::Op::Delete));
+            }
+            Ok(())
+        });
+    }
+}
+
 /// `ContentPosition`: `belongs_to :content, dependent: :destroy`.
 #[model(table_name = "content_positions", callbacks)]
 #[belongs_to(content: HyContent, foreign_key = content_id, dependent = delete)]
@@ -279,6 +301,16 @@ pub struct ReqOneChild {
     pub parent_id: Option<Id<ReqOneParent>>,
 }
 crate::ser_model!(ReqOneChild);
+
+/// `subclass_of(Child) { belongs_to :parent, required: true, inverse_of: false }`. The key can be
+/// NULL in the table, so the model asks for the parent (`Id`, not `Option<Id>`, would ask the compiler).
+#[model(table_name = "children")]
+#[belongs_to(parent: ReqParent, foreign_key = parent_id, required)]
+pub struct ReqMustChild {
+    pub id: Id<ReqMustChild>,
+    pub parent_id: Option<Id<ReqParent>>,
+}
+crate::ser_model!(ReqMustChild);
 
 // ---- `touch_later_test.rb`: `Node` and `Tree` with their touching `belongs_to` ------------------
 

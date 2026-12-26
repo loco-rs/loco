@@ -1,10 +1,13 @@
 //! `multi_db_migrator_test.rb`.
 //!
-//! Rails' two connections (`@pool_a`, `@pool_b`) are two scratch databases here,
-//! each with its own `schema_migrations` (here one scratch database whose table is dropped between the two). The fixture directories are `valid/` (three
-//! migrations) and `to_copy/` (two); see `migrator.rs` for the single-database ports.
-use loco_orm::migrate::{MigrationState, Migrations, Migrator, Status};
+//! Rails' two connections (`@pool_a`, `@pool_b`) are one scratch database whose `schema_migrations`
+//! is dropped between the two, or two databases where the test compares them. The fixture
+//! directories are `valid/` (three migrations) and `to_copy/` (two); see `migrator.rs` for the
+//! single-database ports.
+use loco_orm::migrate::{MigrationState, Migrations, Migrator, SchemaMigration, Status};
+use loco_orm::{Base, Registry, Role, Scope, ShardKey};
 use loco_orm_conformance::mig::{self, Mig, Step};
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
 fn named(list: &[(i64, &str)]) -> Migrations {
@@ -107,6 +110,40 @@ async fn found(migrations: Migrations, m: &Mig) -> Vec<(i64, String)> {
         .iter()
         .map(|s| (s.version, camelize(&s.name)))
         .collect()
+}
+
+/// Rails' `ARUnit2Model`, the abstract class of the second database.
+const ARUNIT2: Base = Base("ARUnit2Model");
+
+#[tokio::test]
+async fn multi_db_migrator__test_schema_migration_is_different_for_different_connections() {
+    let a = Mig::new().await;
+    let b = a.secondary().await;
+    // `pool.schema_migration.create_table`, then a version in the first alone: each pool has its own ledger.
+    let ledger = SchemaMigration::new();
+    for m in [&a, &b] {
+        ledger.create_table(m.db()).await.unwrap();
+    }
+    ledger.create_version(a.db(), "1").await.unwrap();
+    let (of_a, of_b) = (
+        ledger.versions(a.db()).await.unwrap(),
+        ledger.versions(b.db()).await.unwrap(),
+    );
+    check_held("L72", &["refute_equal"], of_a.len() == 1 && of_b.is_empty());
+    let registry = Registry::new()
+        .connect(Base::ROOT, ShardKey::DEFAULT, a.db().clone())
+        .connect(ARUNIT2, ShardKey::DEFAULT, b.db().clone());
+    let pool = |base| registry.route(base, &Scope::new()).unwrap();
+    let (pool_a, pool_b) = (pool(Base::ROOT), pool(ARUNIT2));
+    check_held(
+        "L73",
+        &["refute_equal"],
+        pool_a.pool_id() != pool_b.pool_id()
+            && pool_a.pool_id() == a.db().pool_id(Role::Writing)
+            && pool_b.pool_id() == b.db().pool_id(Role::Writing),
+    );
+    check("L74", &registry.connection_specification_name(Base::ROOT).0);
+    check("L75", &registry.connection_specification_name(ARUNIT2).0);
 }
 
 #[tokio::test]

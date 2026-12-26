@@ -463,7 +463,7 @@ area = "querying"
 ruby = "test_where_with_emoji_for_binary_column"
 class = "ActiveRecord::WhereTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
 
 [[test]]
 id = "relation__where__test_where_on_association_with_custom_primary_key"

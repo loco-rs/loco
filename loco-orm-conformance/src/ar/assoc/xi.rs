@@ -205,7 +205,7 @@ crate::ser_model!(ProjectDeveloper);
 // ---- an unsaved object graph with `strict_loading!` on each object (`strict_loading_test.rb:331`) ---------------
 
 /// `Firm`: `has_one :lead_developer, class_name: "Developer"`.
-#[model(table_name = "companies")]
+#[model(table_name = "companies", strict_loading_by_default)]
 #[has_one(lead_developer: GDeveloper, foreign_key = firm_id)]
 pub struct GFirm {
     pub id: Id<GFirm>,
@@ -224,7 +224,7 @@ pub struct GDeveloper {
 crate::ser_model!(GDeveloper);
 
 /// `Computer`: `belongs_to :developer, foreign_key: "developer"`, `has_one :firm, through: :developer`.
-#[model(table_name = "computers")]
+#[model(table_name = "computers", strict_loading_by_default)]
 pub struct GComputer {
     pub id: Id<GComputer>,
     pub system: Option<String>,
@@ -632,12 +632,14 @@ crate::ser_model!(XiShopAccount);
 
 // ---- has_one_through_associations_test 96: the through record is built with the target -------------
 
-/// `Member`: `belongs_to :member_type`.
+/// `Member`: `belongs_to :member_type`, `belongs_to :admittable, polymorphic: true`.
 #[model(table_name = "members")]
 #[belongs_to(member_type: XiMemberType)]
 pub struct XiMember {
     pub id: Id<XiMember>,
     pub name: Option<String>,
+    #[polymorphic(XiMember = "Member")]
+    pub admittable: Option<XiMemberAdmittable>,
     pub member_type_id: Option<Id<XiMemberType>>,
 }
 crate::ser_model!(XiMember);

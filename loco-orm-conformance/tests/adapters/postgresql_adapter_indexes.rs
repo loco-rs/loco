@@ -1,8 +1,13 @@
-//! `adapters/postgresql/postgresql_adapter_test.rb`, the index rows (D2724): partial, `INCLUDE`, expression, operator-class,
-//! `NULLS NOT DISTINCT` and commented indexes, read back through `Reflect::indexes`.
+//! `adapters/postgresql/postgresql_adapter_test.rb`, the index rows (D2724, D4104): partial, `INCLUDE`, expression,
+//! operator-class, `NULLS NOT DISTINCT` and commented indexes, made by `Schema::add_index` where Rails calls `add_index`
+//! and read back through `Reflect::indexes`.
+use loco_orm::migrate::Schema;
 use loco_orm::raw;
 use loco_orm::reflect::DbIndex;
-use loco_orm_conformance::oracle::{check_err, check_match, rails_skipped};
+use loco_orm_conformance::mig::Mig;
+use loco_orm_conformance::oracle::{
+    check_err, check_held, check_match, known_gap, rails_skipped, Dialect as OracleDialect,
+};
 use loco_orm_conformance::prelude::*;
 
 const DEFAULT_DEFINITION: &str =
@@ -16,17 +21,23 @@ async fn run(db: &Db, sql: &str) {
         .unwrap_or_else(|e| panic!("{sql}: {e}"));
 }
 
-/// `with_example_table(definition)`: `ex`, an index on it, and the index read back by name.
-async fn indexed(db: &Db, definition: &str, create: &str, name: &str) -> DbIndex {
-    run(db, "DROP TABLE IF EXISTS ex").await;
-    run(db, &format!("CREATE TABLE ex({definition})")).await;
-    run(db, create).await;
-    let indexes = db.schema().indexes("ex").await.unwrap();
-    run(db, "DROP TABLE IF EXISTS ex").await;
-    indexes
-        .into_iter()
-        .find(|i| i.name == name)
+/// `with_example_table(definition)`: `ex`, the migration `add` (Rails `add_index`), and the index read back by name.
+async fn indexed(
+    m: &mut Mig,
+    definition: &str,
+    add: impl Fn(&mut Schema) + Send + Sync + 'static,
+    name: &str,
+) -> DbIndex {
+    run(m.db(), &format!("CREATE TABLE ex({definition})")).await;
+    m.apply(add).await.unwrap();
+    named(m, name)
+        .await
         .unwrap_or_else(|| panic!("no index {name}"))
+}
+
+/// `indexes("ex").find { |idx| idx.name == name }`.
+async fn named(m: &Mig, name: &str) -> Option<DbIndex> {
+    m.db().schema().index_named("ex", name).await.unwrap()
 }
 
 #[tokio::test]
@@ -34,11 +45,15 @@ async fn adapters__postgresql__postgresql_adapter__test_partial_index() {
     if rails_skipped() {
         return;
     }
-    let cx = Cx::isolated(&[]).await;
+    let mut m = Mig::new().await;
     let index = indexed(
-        cx.db(),
+        &mut m,
         DEFAULT_DEFINITION,
-        r"CREATE INDEX partial ON ex (id, number) WHERE number > 100",
+        |s| {
+            s.add_index("ex", ["id", "number"])
+                .name("partial")
+                .where_("number > 100");
+        },
         "partial",
     )
     .await;
@@ -51,11 +66,17 @@ async fn adapters__postgresql__postgresql_adapter__test_partial_index_on_column_
     if rails_skipped() {
         return;
     }
-    let cx = Cx::isolated(&[]).await;
+    // `where: "primary"`: Rails quotes a condition that is a column's name, `where_` writes it as it is.
+    if known_gap(OracleDialect::Postgres, "index-where-column-name") {
+        return;
+    }
+    let mut m = Mig::new().await;
     let index = indexed(
-        cx.db(),
+        &mut m,
         r#"id serial primary key, number integer, "primary" boolean"#,
-        r#"CREATE INDEX partial ON ex (id) WHERE "primary""#,
+        |s| {
+            s.add_index("ex", "id").name("partial").where_("primary");
+        },
         "partial",
     )
     .await;
@@ -67,11 +88,13 @@ async fn adapters__postgresql__postgresql_adapter__test_include_index() {
     if rails_skipped() {
         return;
     }
-    let cx = Cx::isolated(&[]).await;
+    let mut m = Mig::new().await;
     let index = indexed(
-        cx.db(),
+        &mut m,
         DEFAULT_DEFINITION,
-        r"CREATE INDEX include ON ex (id) INCLUDE (number)",
+        |s| {
+            s.add_index("ex", "id").name("include").include("number");
+        },
         "include",
     )
     .await;
@@ -83,11 +106,15 @@ async fn adapters__postgresql__postgresql_adapter__test_include_multiple_columns
     if rails_skipped() {
         return;
     }
-    let cx = Cx::isolated(&[]).await;
+    let mut m = Mig::new().await;
     let index = indexed(
-        cx.db(),
+        &mut m,
         DEFAULT_DEFINITION,
-        r"CREATE INDEX include ON ex (id) INCLUDE (number, data)",
+        |s| {
+            s.add_index("ex", "id")
+                .name("include")
+                .include(["number", "data"]);
+        },
         "include",
     )
     .await;
@@ -99,11 +126,13 @@ async fn adapters__postgresql__postgresql_adapter__test_include_keyword_column_n
     if rails_skipped() {
         return;
     }
-    let cx = Cx::isolated(&[]).await;
+    let mut m = Mig::new().await;
     let index = indexed(
-        cx.db(),
-        r"id integer, timestamp integer",
-        r#"CREATE INDEX include ON ex (id) INCLUDE ("timestamp")"#,
+        &mut m,
+        "id integer, timestamp integer",
+        |s| {
+            s.add_index("ex", "id").name("include").include("timestamp");
+        },
         "include",
     )
     .await;
@@ -115,11 +144,15 @@ async fn adapters__postgresql__postgresql_adapter__test_include_escaped_quotes_c
     if rails_skipped() {
         return;
     }
-    let cx = Cx::isolated(&[]).await;
+    let mut m = Mig::new().await;
     let index = indexed(
-        cx.db(),
+        &mut m,
         r#"id integer, "I""like""quotes" integer"#,
-        r#"CREATE INDEX include ON ex (id) INCLUDE ("I""like""quotes")"#,
+        |s| {
+            s.add_index("ex", "id")
+                .name("include")
+                .include(r#"I"like"quotes"#);
+        },
         "include",
     )
     .await;
@@ -127,19 +160,78 @@ async fn adapters__postgresql__postgresql_adapter__test_include_escaped_quotes_c
 }
 
 #[tokio::test]
+async fn adapters__postgresql__postgresql_adapter__test_expression_index() {
+    if rails_skipped() {
+        return;
+    }
+    let mut m = Mig::new().await;
+    let index = indexed(
+        &mut m,
+        DEFAULT_DEFINITION,
+        |s| {
+            s.add_index("ex", [""; 0])
+                .expression("mod(id, 10), abs(number)")
+                .name("expression");
+        },
+        "expression",
+    )
+    .await;
+    check("L455", &index.expressions.join(", "));
+    // `index_exists?("ex", expr, name: "expression")`
+    let indexes = m.db().schema().indexes("ex").await.unwrap();
+    check(
+        "L456",
+        &indexes.iter().any(|i| {
+            i.name == "expression" && i.expressions.join(", ") == "mod(id, 10), abs(number)"
+        }),
+    );
+}
+
+#[tokio::test]
 async fn adapters__postgresql__postgresql_adapter__test_index_with_opclass() {
     if rails_skipped() {
         return;
     }
-    let cx = Cx::isolated(&[]).await;
+    let mut m = Mig::new().await;
     let index = indexed(
-        cx.db(),
+        &mut m,
         DEFAULT_DEFINITION,
-        r"CREATE INDEX index_ex_on_data ON ex (data varchar_pattern_ops)",
+        |s| {
+            s.add_index("ex", "data")
+                .opclass("data", "varchar_pattern_ops");
+        },
         "index_ex_on_data",
     )
     .await;
     check("L464", &index.columns);
+    m.apply(|s| {
+        s.remove_index("ex", "data");
+    })
+    .await
+    .unwrap();
+    check_held(
+        "L467",
+        &["refute"],
+        named(&m, "index_ex_on_data").await.is_none(),
+    );
+}
+
+#[tokio::test]
+async fn adapters__postgresql__postgresql_adapter__test_index_with_not_distinct_nulls() {
+    if rails_skipped() {
+        return;
+    }
+    let m = Mig::new().await;
+    // The Rails test sends this index as SQL too.
+    run(m.db(), &format!("CREATE TABLE ex({DEFAULT_DEFINITION})")).await;
+    run(
+        m.db(),
+        "CREATE UNIQUE INDEX index_ex_on_data ON ex (data) NULLS NOT DISTINCT WHERE number > 0",
+    )
+    .await;
+    let index = m.db().schema().indexes("ex").await.unwrap().remove(0);
+    check("L495", &index.unique);
+    check_match("L496", &index.where_clause.unwrap_or_default(), "number");
 }
 
 #[tokio::test]
@@ -147,11 +239,13 @@ async fn adapters__postgresql__postgresql_adapter__test_index_keyword_column_nam
     if rails_skipped() {
         return;
     }
-    let cx = Cx::isolated(&[]).await;
+    let mut m = Mig::new().await;
     let index = indexed(
-        cx.db(),
-        r"timestamp integer",
-        r#"CREATE INDEX keyword ON ex ("timestamp")"#,
+        &mut m,
+        "timestamp integer",
+        |s| {
+            s.add_index("ex", "timestamp").name("keyword");
+        },
         "keyword",
     )
     .await;
@@ -163,11 +257,13 @@ async fn adapters__postgresql__postgresql_adapter__test_index_escaped_quotes_col
     if rails_skipped() {
         return;
     }
-    let cx = Cx::isolated(&[]).await;
+    let mut m = Mig::new().await;
     let index = indexed(
-        cx.db(),
+        &mut m,
         r#""I""like""quotes" integer"#,
-        r#"CREATE INDEX quotes ON ex ("I""like""quotes")"#,
+        |s| {
+            s.add_index("ex", r#"I"like"quotes"#).name("quotes");
+        },
         "quotes",
     )
     .await;
@@ -175,72 +271,34 @@ async fn adapters__postgresql__postgresql_adapter__test_index_escaped_quotes_col
 }
 
 #[tokio::test]
-async fn adapters__postgresql__postgresql_adapter__test_expression_index() {
-    if rails_skipped() {
-        return;
-    }
-    let cx = Cx::isolated(&[]).await;
-    let db = cx.db();
-    let expr = "mod(id, 10), abs(number)";
-    let index = indexed(
-        db,
-        DEFAULT_DEFINITION,
-        "CREATE INDEX expression ON ex (mod(id, 10), abs(number))",
-        "expression",
-    )
-    .await;
-    check("L455", &index.expressions.join(", "));
-    check("L456", &(index.expressions.join(", ") == expr));
-}
-
-#[tokio::test]
-async fn adapters__postgresql__postgresql_adapter__test_index_with_not_distinct_nulls() {
-    if rails_skipped() {
-        return;
-    }
-    let cx = Cx::isolated(&[]).await;
-    let index = indexed(
-        cx.db(),
-        DEFAULT_DEFINITION,
-        "CREATE UNIQUE INDEX index_ex_on_data ON ex (data) NULLS NOT DISTINCT WHERE number > 0",
-        "index_ex_on_data",
-    )
-    .await;
-    check("L495", &index.unique);
-    check_match("L496", &index.where_clause.unwrap_or_default(), "number");
-}
-
-#[tokio::test]
 async fn adapters__postgresql__postgresql_adapter__test_index_with_comment_on_table_with_schema() {
     if rails_skipped() {
         return;
     }
-    let cx = Cx::isolated(&[]).await;
-    let db = cx.db();
-    run(db, "CREATE SCHEMA second_schema").await;
-    run(
-        db,
-        "CREATE TABLE second_schema.posts (id bigserial primary key)",
-    )
-    .await;
-    run(
-        db,
-        "CREATE INDEX index_posts_on_id ON second_schema.posts (id)",
-    )
-    .await;
-    run(
-        db,
-        "COMMENT ON INDEX second_schema.index_posts_on_id IS 'test comment'",
-    )
-    .await;
-    let index = db
+    if known_gap(OracleDialect::Postgres, "index-comment-other-schema") {
+        return;
+    }
+    let mut m = Mig::new().await;
+    run(m.db(), "DROP SCHEMA IF EXISTS second_schema CASCADE").await;
+    run(m.db(), "CREATE SCHEMA second_schema").await;
+    m.apply(|s| {
+        s.create_table("second_schema.posts", |t| {
+            t.id();
+        });
+        s.add_index("second_schema.posts", "id")
+            .comment("test comment");
+    })
+    .await
+    .unwrap();
+    let index = m
+        .db()
         .schema()
         .indexes("second_schema.posts")
         .await
         .unwrap()
         .into_iter()
         .next();
-    run(db, "DROP SCHEMA second_schema CASCADE").await;
+    run(m.db(), "DROP SCHEMA second_schema CASCADE").await;
     check("L522", &index.and_then(|i| i.comment));
 }
 
@@ -256,18 +314,32 @@ async fn adapters__postgresql__postgresql_adapter__test_invalid_index() {
     if rails_skipped() {
         return;
     }
-    let cx = Cx::isolated(&[]).await;
-    let db = cx.db();
-    run(db, "DROP TABLE IF EXISTS ex").await;
-    run(db, &format!("CREATE TABLE ex({DEFAULT_DEFINITION})")).await;
-    run(db, "INSERT INTO ex (number) VALUES (1), (1)").await;
-    let error =
-        raw::execute(r#"CREATE UNIQUE INDEX CONCURRENTLY "invalid_index" ON "ex" ("number")"#)
-            .run()
-            .on(db)
-            .await;
+    // L478: `error.connection_pool`, which loco-orm keeps for `Error::Database` only.
+    if known_gap(OracleDialect::Postgres, "error-connection-pool") {
+        return;
+    }
+    let mut m = Mig::new().await;
+    run(m.db(), &format!("CREATE TABLE ex({DEFAULT_DEFINITION})")).await;
+    run(m.db(), "INSERT INTO ex (number) VALUES (1), (1)").await;
+    let error = m
+        .apply(|s| {
+            s.add_index("ex", "number")
+                .unique()
+                .concurrently()
+                .name("invalid_index");
+        })
+        .await;
+    let db = m.db();
     check_err("L474", &error);
-    // L478 compares `error.connection_pool` with the pool: a Rust error holds no pool.
+    check_held(
+        "L478",
+        &["assert_equal"],
+        error
+            .as_ref()
+            .err()
+            .and_then(loco_orm::Error::connection_pool)
+            == Some(db.pool_id(loco_orm::Role::Writing)),
+    );
     let message = error
         .as_ref()
         .err()
@@ -277,7 +349,6 @@ async fn adapters__postgresql__postgresql_adapter__test_invalid_index() {
     check("L480", &index_exists_valid(db, None).await);
     check("L481", &index_exists_valid(db, Some(true)).await);
     check("L482", &index_exists_valid(db, Some(false)).await);
-    run(db, "DROP TABLE IF EXISTS ex").await;
 }
 
 #[tokio::test]

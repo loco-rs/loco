@@ -175,9 +175,12 @@ async fn relations__test_skip_query_cache_with_an_eager_load() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let eager = |skip: bool| {
-        let q = assoc::q2::Post::query().left_joins(assoc::q2::Post::comments);
-        let q = if skip { q.skip_query_cache() } else { q };
-        q.select(assoc::q2::Post::id)
+        let q = assoc::q2::Post::query().eager_load(assoc::q2::Post::comments);
+        if skip {
+            q.skip_query_cache()
+        } else {
+            q
+        }
     };
     let (_, sql) = capture(async {
         let _ = eager(false).all().on(&cache).await;
@@ -247,16 +250,18 @@ mod sti {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let authors = Author::query()
-            .includes(
-                Author::posts.includes(
-                    Post::special_comments.includes(
+            .eager_load(
+                Author::posts.eager_load(
+                    Post::special_comments.eager_load(
                         SpecialComment::post
-                            .includes(Post::special_comments)
-                            .includes(Post::very_special_comment),
+                            .eager_load(Post::special_comments)
+                            .eager_load(Post::very_special_comment),
                     ),
                 ),
             )
-            .filter(Author::id.eq(Id::<Author>::new(1)))
+            .order(raw_expr::<String>("comments.body"))
+            .order(raw_expr::<String>("very_special_comments_posts.body"))
+            .filter(loco_orm::raw::condition("posts.id = 4"))
             .all()
             .on(&tx)
             .await

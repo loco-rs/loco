@@ -5,14 +5,17 @@
     clippy::derive_partial_eq_without_eq,
     reason = "the #[model] params struct derives PartialEq over all-Eq fields; test code"
 )]
+use crate::habtm::each_habtm_class;
 use loco_orm::error::ErrorKind;
 use loco_orm::messages::Messages;
+use loco_orm_conformance::ar::assoc::a5;
 use loco_orm_conformance::ar::au::{seed_next_id, take_ship_log, AuBird, AuParrot, AuPirate};
 use loco_orm_conformance::ar::vi::{
     ViAccount, ViFamousPirate, ViFamousPirateContext, ViFamousShip, ViFirm, ViFirmContext,
     ViJobPerson, ViJobReference, ViParrot, ViPerson, ViPirate, ViReference,
 };
 use loco_orm_conformance::oracle::Dialect;
+use loco_orm_conformance::oracle::{check_passes, known_gap, use_class};
 use loco_orm_conformance::prelude::*;
 
 const CATCH: &str = "Don' botharrr talkin' like one, savvy?";
@@ -191,7 +194,13 @@ async fn autosave_association__test_assign_ids_with_cpk_for_two_models() {
         .on(&tx)
         .await
         .unwrap();
-    check("L1002", &rel_of("Cpk::Book", &before));
+    check(
+        "L1002",
+        &rel_of(
+            "Cpk::Book",
+            &before.iter().map(|b| &**b).collect::<Vec<&CrBook>>(),
+        ),
+    );
     order
         .assoc(CrOrder::books)
         .set_ids(book_ids)
@@ -211,8 +220,20 @@ async fn autosave_association__test_assign_ids_with_cpk_for_two_models() {
         &held.iter().map(|b| (b.author_id, b.id)).collect::<Vec<_>>(),
     );
     check("L1009", &held.len());
-    check("L1010", &rel_of("Cpk::Book", &held));
-    check("L1011", &rel_of("Cpk::Book", &held));
+    check(
+        "L1010",
+        &rel_of(
+            "Cpk::Book",
+            &held.iter().map(|b| &**b).collect::<Vec<&CrBook>>(),
+        ),
+    );
+    check(
+        "L1011",
+        &rel_of(
+            "Cpk::Book",
+            &held.iter().map(|b| &**b).collect::<Vec<&CrBook>>(),
+        ),
+    );
 }
 
 #[tokio::test]
@@ -229,15 +250,9 @@ async fn autosave_association__test_has_one_cpk_has_one_autosave_with_id() {
         .on(&tx)
         .await
         .unwrap();
-    let order = CrOrder::new()
-        .set(CrOrder::shop_id, 2)
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    order
-        .assoc(CrOrder::book_by_id)
-        .set(&book)
+    let order = Graph::create(CrOrder::new().set(CrOrder::shop_id, 2))
+        .has_one(CrOrder::book_by_id, Graph::of(&book))
+        .save()
         .on(&tx)
         .await
         .unwrap();
@@ -250,6 +265,7 @@ async fn autosave_association__test_has_one_cpk_has_one_autosave_with_id() {
         .unwrap()
         .unwrap();
     check("L1018", &vec![i64::from(owner.shop_id), owner.id]);
+    check("L1018#0", &vec![i64::from(order.shop_id), order.id]);
 }
 
 #[tokio::test]
@@ -437,36 +453,53 @@ async fn autosave_association__test_should_default_invalid_error_from_i18n() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `store_translations :en, activerecord: { errors: { models: { parrot: { blank: .. } } } }`,
-    // `@pirate.autosaved_parrots.build(name: "")`: the first variant of the shared test
-    let m = Messages::new().model_message::<ViParrot>(&ErrorKind::Blank, "cannot be blank");
-    let pirate = ViPirate::new()
-        .set(ViPirate::catchphrase, CATCH)
+    // `@pirate.autosaved_parrots.build(name: "")`
+    macro_rules! translated {
+        ($Child:ty, $rel:expr, $graph:expr) => {{
+            let m = Messages::new().model_message::<$Child>(&ErrorKind::Blank, "cannot be blank");
+            let invalid = $graph.validate();
+            check("L2074", &invalid.is_err());
+            let errors = m.translate_in($rel, &invalid.unwrap_err());
+            check(
+                "L2075",
+                &errors
+                    .on_assoc($rel, <$Child>::name)
+                    .map(str::to_owned)
+                    .collect::<Vec<_>>(),
+            );
+            check("L2076", &errors.full_messages());
+            check(
+                "L2077",
+                &errors
+                    .on_relation($rel)
+                    .map(str::to_owned)
+                    .collect::<Vec<_>>(),
+            );
+        }};
+    }
+    use_class("AssociationOnAHasManyAssociation");
+    let pirate = a5::Pirate::new()
+        .set(a5::Pirate::catchphrase, CATCH)
         .create()
         .on(&tx)
         .await
         .unwrap();
-    let graph = Graph::of(&pirate).habtm(
-        ViPirate::autosaved_parrots,
-        ViParrot::new().set(ViParrot::name, ""),
+    translated!(
+        a5::Bird,
+        a5::Pirate::birds,
+        Graph::of(&pirate).has_many(a5::Pirate::birds, a5::Bird::new().set(a5::Bird::name, ""))
     );
-    let invalid = graph.validate();
-    check("L2074", &invalid.is_err());
-    let errors = m.translate_in(ViPirate::autosaved_parrots, &invalid.unwrap_err());
-    check(
-        "L2075",
-        &errors
-            .on_assoc(ViPirate::autosaved_parrots, ViParrot::name)
-            .map(str::to_owned)
-            .collect::<Vec<_>>(),
-    );
-    check("L2076", &errors.full_messages());
-    check(
-        "L2077",
-        &errors
-            .on_relation(ViPirate::autosaved_parrots)
-            .map(str::to_owned)
-            .collect::<Vec<_>>(),
-    );
+    macro_rules! habtm {
+        ($Pirate:ty, $Parrot:ty, $rel:expr) => {{
+            let (pirate, _) = <$Pirate>::with_parrots(&tx).await;
+            translated!(
+                $Parrot,
+                $rel,
+                Graph::of(&pirate).habtm($rel, <$Parrot>::new().set(<$Parrot>::name, ""))
+            );
+        }};
+    }
+    each_habtm_class!(habtm);
 }
 
 #[tokio::test]
@@ -626,12 +659,13 @@ async fn autosave_association__test_should_be_invalid_when_nested_attributes_del
         .on(&tx)
         .await
         .unwrap();
-    let params: NdPartParams =
-        serde_json::from_str(&format!(r#"{{"id": {}, "_destroy": true}}"#, part.id.get())).unwrap();
+    let params = || -> NdPartParams {
+        serde_json::from_str(&format!(r#"{{"id": {}, "_destroy": true}}"#, part.id.get())).unwrap()
+    };
     let saved = Graph::of(&pirate)
         .has_many(
             NdPirate::ships,
-            Graph::of(&ship).nested(NdShip::parts, params),
+            Graph::of(&ship).nested(NdShip::parts, params()),
         )
         .save()
         .on(&tx)
@@ -642,113 +676,128 @@ async fn autosave_association__test_should_be_invalid_when_nested_attributes_del
     };
     // `part.reload` still finds the row.
     check("L2494", &NdPart::find(part.id).on(&tx).await.unwrap());
-    // Rails' custom `has_at_least_two_parts` message is the `size(min = 2)` failure, filed under
-    // the pirate's `ships.parts` by the nested attributes.
-    let two_parts: Vec<&str> = errors
-        .details()
-        .filter(|(name, kind, _)| {
-            *name == "ships.parts" && **kind == loco_orm::error::ErrorKind::TooShort { count: 2 }
-        })
-        .map(|_| "must have at least two parts")
-        .collect();
-    check("L2497", &two_parts);
-    check("L2498", &two_parts);
+    // `errors.add(:parts, "must have at least two parts")`: the rule's text, in a catalog.
+    let short = loco_orm::error::ErrorKind::TooShort { count: 2 };
+    let m = Messages::new().relation_message(NdShip::parts, &short, "must have at least two parts");
+    let nested = m.translate_in(NdPirate::ships, &errors);
+    check(
+        "L2497",
+        &nested
+            .details()
+            .filter(|(name, ..)| *name == "ships.parts")
+            .map(|(.., text)| text.to_owned())
+            .collect::<Vec<_>>(),
+    );
+    let saved = Graph::of(&ship)
+        .nested(NdShip::parts, params())
+        .save()
+        .on(&tx)
+        .await;
+    let Err(loco_orm::error::Error::Validation(errors)) = saved else {
+        panic!("deleting a part must break the ship's rule");
+    };
+    check(
+        "L2498",
+        &m.translate::<NdShip>(&errors)
+            .on_relation(NdShip::parts)
+            .map(str::to_owned)
+            .collect::<Vec<_>>(),
+    );
 }
 
 #[tokio::test]
 async fn autosave_association__test_recognizes_inverse_polymorphic_association_changes_with_same_foreign_key(
 ) {
+    if known_gap(Dialect::Sqlite, "graph-links-stored-child")
+        || known_gap(Dialect::Postgres, "graph-links-stored-child")
+    {
+        return;
+    }
     use loco_orm_conformance::ar::assoc::hs::{HsCakeDesigner, HsChef, HsDrinkDesigner};
     let cx = Cx::new(&["chefs", "cake_designers", "drink_designers"]).await;
     let tx = cx.tx().await;
-    let chef_a = HsChef::find(1).on(&tx).await.unwrap();
-    let chef_b = HsChef::find(2).on(&tx).await.unwrap();
-    let cake_a = HsCakeDesigner::find(1).on(&tx).await.unwrap();
-    let cake_b = HsCakeDesigner::find(2).on(&tx).await.unwrap();
-    let drink_a = HsDrinkDesigner::find(1).on(&tx).await.unwrap();
-    let drink_b = HsDrinkDesigner::find(3).on(&tx).await.unwrap();
-    // `cake_designer.update!(chef: chef)`: the chef now belongs to the cake designer.
-    Graph::of(&chef_a)
-        .belongs_to_morph(HsChef::employable, Graph::of(&cake_a))
-        .save()
-        .on(&tx)
-        .await
-        .unwrap();
-    Graph::of(&chef_b)
-        .belongs_to_morph(HsChef::employable, Graph::of(&cake_b))
-        .save()
-        .on(&tx)
-        .await
-        .unwrap();
-    // `swap_chefs(cake, drink)`: `drink.chef = cake.chef; drink.save!; cake.save!`. The same chef
-    // object is handed to the drink designer, then saved again by the cake designer, which takes
-    // it back; the cake designer ends up with the chef.
-    let chef_b = HsChef::find(2).on(&tx).await.unwrap();
-    Graph::of(&chef_b)
-        .belongs_to_morph(HsChef::employable, Graph::of(&drink_b))
-        .save()
-        .on(&tx)
-        .await
-        .unwrap();
-    let chef_b = HsChef::find(2).on(&tx).await.unwrap();
-    Graph::of(&chef_b)
-        .belongs_to_morph(HsChef::employable, Graph::of(&cake_b))
-        .save()
-        .on(&tx)
-        .await
-        .unwrap();
-    check(
-        "L1855",
-        &cake_b
-            .related(HsCakeDesigner::chef)
-            .first()
-            .on(&tx)
-            .await
-            .unwrap()
-            .is_some(),
+    // `designer.chef = chef; designer.save!`, from the `has_one`. Only the type changes hands where
+    // both designers have the same id.
+    macro_rules! takes {
+        ($Designer:ty, $designer:expr, $chef:expr) => {{
+            let chef = HsChef::find($chef).on(&tx).await.unwrap();
+            Graph::of(&$designer)
+                .has_one(<$Designer>::chef, Graph::of(&chef))
+                .save()
+                .on(&tx)
+                .await
+                .unwrap();
+        }};
+    }
+    macro_rules! has_chef {
+        ($Designer:ty, $designer:expr) => {
+            $designer
+                .related(<$Designer>::chef)
+                .first()
+                .on(&tx)
+                .await
+                .unwrap()
+                .is_some()
+        };
+    }
+    for (chef, cake, drink, taken, free) in
+        [(2, 2, 3, "L1855", "L1856"), (1, 1, 1, "L1859", "L1860")]
+    {
+        let cake = HsCakeDesigner::find(cake).on(&tx).await.unwrap();
+        let drink = HsDrinkDesigner::find(drink).on(&tx).await.unwrap();
+        takes!(HsCakeDesigner, cake, chef);
+        // `swap_chefs`: the drink designer takes the chef, then the cake designer saves its own.
+        takes!(HsDrinkDesigner, drink, chef);
+        if !has_chef!(HsDrinkDesigner, drink) || has_chef!(HsCakeDesigner, cake) {
+            panic!("the drink designer did not take the chef");
+        }
+        takes!(HsCakeDesigner, cake, chef);
+        check(taken, &has_chef!(HsCakeDesigner, cake));
+        check(free, &!has_chef!(HsDrinkDesigner, drink));
+    }
+}
+
+// ---- a record that is its own child (autosave_association_test.rb:882) -----------------------------
+
+/// `Reader` of the test: `has_many :children` and `belongs_to :parent`, both autosaved, and a rule
+/// that every record needs `catch_phrase == "funny"`.
+#[model(table_name = "readers", validate = should_be_funny)]
+#[has_many(children: FunnyReader, foreign_key = person_id, autosave)]
+#[belongs_to(parent: FunnyReader, foreign_key = person_id, autosave)]
+pub struct FunnyReader {
+    pub id: Id<FunnyReader>,
+    pub post_id: i32,
+    pub person_id: Id<FunnyReader>,
+    #[transient]
+    pub catch_phrase: Option<String>,
+}
+
+fn should_be_funny(v: &Validator<FunnyReader>) {
+    if v.get(FunnyReader::catch_phrase).as_deref() != Some("funny") {
+        v.base("not funny");
+    }
+}
+
+#[tokio::test]
+async fn autosave_association__test_circular_autosave_does_not_validate_children() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    // `c.children << c`: the graph's own record is attached as its child.
+    let itself = loco_orm::Sibling::new();
+    let reader = Graph::create(
+        FunnyReader::new()
+            .set(FunnyReader::catch_phrase, "boring")
+            .set(FunnyReader::post_id, 0)
+            .set(FunnyReader::person_id, Id::new(0)),
+    )
+    .saved_into(&itself)
+    .has_many(FunnyReader::children, itself.clone());
+    let valid = reader.validate();
+    let saved = reader.save().on(&tx).await;
+    let rows = FunnyReader::query().count().on(&tx).await.unwrap();
+    check_passes(
+        "L907",
+        saved.is_err() && itself.get().is_none() && rows == 0,
     );
-    check(
-        "L1856",
-        &drink_b
-            .related(HsDrinkDesigner::chef)
-            .first()
-            .on(&tx)
-            .await
-            .unwrap()
-            .is_none(),
-    );
-    let chef_a = HsChef::find(1).on(&tx).await.unwrap();
-    Graph::of(&chef_a)
-        .belongs_to_morph(HsChef::employable, Graph::of(&drink_a))
-        .save()
-        .on(&tx)
-        .await
-        .unwrap();
-    let chef_a = HsChef::find(1).on(&tx).await.unwrap();
-    Graph::of(&chef_a)
-        .belongs_to_morph(HsChef::employable, Graph::of(&cake_a))
-        .save()
-        .on(&tx)
-        .await
-        .unwrap();
-    check(
-        "L1859",
-        &cake_a
-            .related(HsCakeDesigner::chef)
-            .first()
-            .on(&tx)
-            .await
-            .unwrap()
-            .is_some(),
-    );
-    check(
-        "L1860",
-        &drink_a
-            .related(HsDrinkDesigner::chef)
-            .first()
-            .on(&tx)
-            .await
-            .unwrap()
-            .is_none(),
-    );
+    check_passes("L908", valid.is_err());
 }

@@ -1,5 +1,5 @@
-// base_test.rb:1735 a new thread gets the default connection handler.
-// There is no per-thread ambient handler: a `Db` or `Registry` is passed to each call.
+// base_test.rb:1735 a new thread gets the default connection handler, which is one for the whole process.
+// loco-orm has no process-wide default: a spawned task has no scope (`Error::Scope`) until it is given a `Db` or `Registry`.
 
 use loco_orm::prelude::*;
 

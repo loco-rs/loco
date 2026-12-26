@@ -8,6 +8,7 @@ use loco_orm_conformance::ar::assoc::p3b::{Reply, Topic};
 use loco_orm_conformance::ar::assoc::{Account, Comment, Company, Contract, Post};
 use loco_orm_conformance::int_enums::LastRead;
 use loco_orm_conformance::models::TooooooooooooooooooooooooooooooooooLongTableName as TooLong;
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
@@ -375,25 +376,18 @@ async fn calculations__test_async_pluck_on_loaded_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `relation = Topic.order(:id).load`: the plucked ids come from the loaded rows, and the
-    // async pluck asks the database again.
-    let loaded = Topic::query()
-        .order(Topic::id.asc())
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    let from_loaded: Vec<Id<Topic>> = loaded.iter().map(|t| t.id).collect();
-    let asked = Topic::query()
-        .order(Topic::id.asc())
+    // async pluck is a promise of the same ids.
+    let relation = Topic::query().order(Topic::id.asc());
+    let loaded = relation.clone().load().on(&tx).await.unwrap();
+    let mut promise = relation
         .select(Topic::id)
-        .all()
+        .load_async()
         .on(&tx)
         .await
         .unwrap();
-    // `#0` is the promise flag of `assert_async_equal`; the values are `#1`, the loaded read
-    // and the second ask.
-    check("L915#1", &from_loaded);
-    check("L915#1", &asked);
+    check("L915#0", &promise.is_async());
+    check("L915#1", &loaded.pluck(Topic::id));
+    check("L915#1", promise.get().await.unwrap());
 }
 
 #[tokio::test]
@@ -1089,30 +1083,28 @@ async fn calculations__test_pluck_type_cast_with_eager_load_without_table_name_q
 async fn calculations__test_async_pluck_none_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let ids = Topic::query().none().select(Topic::id).all().on(&tx).await;
-    check("L919#1", &ids);
+    let mut promise = Topic::query()
+        .none()
+        .select(Topic::id)
+        .load_async()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L919#0", &promise.is_async());
+    check("L919#1", promise.get().await.unwrap());
 }
 
 #[tokio::test]
 async fn calculations__test_ids_async_on_loaded_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `loaded_companies.async_ids` asks the database again: the ids of an ordered read.
-    let loaded = Company::query()
-        .order(Company::id.asc())
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    let from_loaded: Vec<Id<Company>> = loaded.iter().map(|c| c.id).collect();
-    let asked = Company::query()
-        .order(Company::id.asc())
-        .ids()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L1128#1", &from_loaded);
-    check("L1128#1", &asked);
+    // `loaded_companies.ids` reads the loaded rows; `async_ids` is a promise of the same ids.
+    let companies = Company::query().order(Company::id.asc());
+    let loaded = companies.clone().load().on(&tx).await.unwrap();
+    let mut promise = companies.ids_async().on(&tx).await.unwrap();
+    check("L1128#0", &promise.is_async());
+    check("L1128#1", &loaded.pluck(Company::id));
+    check("L1128#1", promise.get().await.unwrap());
 }
 
 // `topics` read a second time as Rails' own join alias for `Topic.joins(:replies)`.
@@ -1141,18 +1133,27 @@ async fn calculations__test_pluck_with_hash_argument_with_multiple_tables() {
 async fn calculations__test_pluck_with_qualified_name_on_loaded() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `pluck("topics.id", "replies.id")` with and without the relation loaded: the typed
-    // select reads the same columns either way.
-    for line in [1318, 1323] {
-        let rows = Topic::query()
-            .join_alias::<RepliesTopics, _, _>(Topic::replies)
-            .order(Topic::id.asc())
+    // `pluck("topics.id", "replies.id")` before and after `topics.load`: the typed select reads
+    // the same columns either way.
+    let topics = Topic::query()
+        .join_alias::<RepliesTopics, _, _>(Topic::replies)
+        .order(Topic::id.asc());
+    let pluck = || {
+        topics
+            .clone()
             .select((Topic::id, RepliesTopics::col(Reply::id)))
             .all()
             .on(&tx)
-            .await;
-        check(&format!("L{line}"), &rows);
-    }
+    };
+    unchecked(
+        "L1317",
+        &["refute_predicate"],
+        "a query holds no rows, so it is never loaded",
+    );
+    check("L1318", &pluck().await);
+    let loaded = topics.clone().load().on(&tx).await.unwrap();
+    check_held("L1322", &["assert_predicate"], loaded.loaded());
+    check("L1323", &pluck().await);
 }
 
 #[tokio::test]

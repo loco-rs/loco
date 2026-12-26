@@ -2,8 +2,10 @@
 //! target type, read as the Ruby constant it spells (`my_application::business::Company` is `MyApplication::Business::Company`).
 
 use loco_orm::RelationInfo;
-use loco_orm_conformance::ar::assoc::xc_reflection::{admin, nested, Customer, User as TopUser};
-use loco_orm_conformance::oracle::check_holds;
+use loco_orm_conformance::ar::assoc::xc_reflection::{
+    admin, my_application, nested, Customer, User as TopUser,
+};
+use loco_orm_conformance::oracle::{check_held, check_holds, unchecked};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 use serde_json::{json, Value};
@@ -73,4 +75,32 @@ async fn reflection__test_reflection_klass_for_nested_association_with_top_level
     let _cx = Cx::new(&[]).await;
     let info = RelationInfo::describe(nested::Child::children);
     check("L238", &ruby_class(info.target_path));
+}
+
+/// `assert_reflection klass, association, klass: .., class_name: .., table_name: ..`: the reflection found by its
+/// name, the class it reaches and that class's table.
+#[tokio::test]
+async fn reflection__test_association_reflection_in_modules() {
+    use my_application::{billing::Account, business::Firm};
+    let _cx = Cx::new(&[]).await;
+    let of = |all: Vec<RelationInfo>, name: &str| all.into_iter().find(|r| r.name == name);
+    let reflections = [
+        of(Firm::relation_infos(), "clients_of_firm"),
+        of(Account::relation_infos(), "firm"),
+        of(Account::relation_infos(), "qualified_billing_firm"),
+        of(Account::relation_infos(), "unqualified_billing_firm"),
+        of(Account::relation_infos(), "nested_qualified_billing_firm"),
+        of(Account::relation_infos(), "nested_unqualified_billing_firm"),
+    ];
+    for reflection in reflections {
+        check_held("L751", &["assert"], reflection.is_some());
+        let reflection = reflection.unwrap();
+        check("L753", &ruby_class(reflection.target_path));
+        unchecked(
+            "L753",
+            &["assert_equal"],
+            "`class_name` is the text the model wrote; the relation names a type",
+        );
+        check("L753", &reflection.target_table);
+    }
 }

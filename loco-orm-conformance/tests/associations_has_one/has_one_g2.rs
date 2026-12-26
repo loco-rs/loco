@@ -94,13 +94,16 @@ async fn associations__has_one_associations__test_nullification_on_destroyed_ass
 async fn associations__has_one_associations__test_save_still_works_after_accessing_nil_has_one() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `jp.dummy_account.nil?` on a new record reads nothing; the save is the block.
-    let saved = G2Firm::new()
-        .set(G2Firm::name, "Jaded Pixel")
-        .create()
+    // `jp.dummy_account.nil?` on a new record, then the save.
+    let jp = G2Firm::new().set(G2Firm::name, "Jaded Pixel");
+    let account = jp
+        .clone()
+        .related(G2Firm::account)
+        .first()
         .on(&tx)
         .await
         .unwrap();
+    let saved = jp.create().on(&tx).await.unwrap();
     // `jp.save!` answers true: the row is there.
     let present = G2Firm::query()
         .filter(G2Firm::id.eq(saved.id))
@@ -108,7 +111,7 @@ async fn associations__has_one_associations__test_save_still_works_after_accessi
         .on(&tx)
         .await
         .unwrap();
-    check("L530", &present);
+    check("L530", &(account.is_none() && present));
 }
 
 #[tokio::test]
@@ -161,7 +164,23 @@ async fn associations__has_one_associations__test_creation_failure_replaces_exis
         .unwrap()
         .unwrap();
     check("L590", &orig);
+    // The record `create_ship` answers, as the pirate holds it.
+    let new_ship = pirate
+        .assoc(Pirate::ship)
+        .build(Ship::new())
+        .new_record(&tx)
+        .await
+        .unwrap();
     let created = pirate.assoc(Pirate::ship).create(Ship::new()).on(&tx).await;
+    check_held(
+        "L592",
+        &["refute_equal"],
+        created.as_ref().map_or(true, |s| s.id != orig.id),
+    );
+    check("L593", &new_ship);
+    // `new_ship.new_record?`: no row was stored for the pirate.
+    let stored = pirate.related(Pirate::ship).exists().on(&tx).await.unwrap();
+    check("L594", &!stored);
     // `assert_predicate new_ship, :invalid?`: the create failed validation.
     check(
         "L595",
@@ -172,6 +191,12 @@ async fn associations__has_one_associations__test_creation_failure_replaces_exis
     );
     let reloaded = Ship::find(orig.id).on(&tx).await.unwrap();
     check("L596", &reloaded.pirate_id);
+    // `assert_not orig_ship.changed?` "check it was saved": the stored row lost the key, nothing else.
+    let released = Ship {
+        pirate_id: None,
+        ..orig.clone()
+    };
+    check("L597", &(reloaded != released));
 }
 
 #[tokio::test]

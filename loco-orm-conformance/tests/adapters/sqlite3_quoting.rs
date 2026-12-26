@@ -83,17 +83,22 @@ async fn adapters__sqlite3__quoting__test_quoted_time_returns_date_qualified_tim
     );
 }
 
-/// `Time.utc(2018, 3, 11, 12, 30, 0, 999999)`: the Time type keeps only the time of day, so the
-/// bind is the same one and the literal is dated `2000-01-01`.
+/// `Time.utc(2018, 3, 11, 12, 30, 0, 999999)`: the Time type keeps only the time of day, which
+/// is what a `time` column takes of a dated value, and the literal is dated `2000-01-01`.
 #[tokio::test]
 async fn adapters__sqlite3__quoting__test_quoted_time_normalizes_date_qualified_time() {
     if rails_skipped() {
         return;
     }
     let _cx = Cx::new(&[]).await;
+    let value = chrono::NaiveDate::from_ymd_opt(2018, 3, 11)
+        .unwrap()
+        .and_hms_micro_opt(12, 30, 0, 999_999)
+        .unwrap();
+    let time = loco_orm::types::cast::time(&value.to_string()).unwrap();
     check(
         "L70",
-        &quoting::quote(&half_past_noon(), Dialect::Sqlite).unwrap(),
+        &quoting::quote(&Bind::Time(time), Dialect::Sqlite).unwrap(),
     );
 }
 

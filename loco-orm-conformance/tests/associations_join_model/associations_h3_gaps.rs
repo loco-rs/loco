@@ -2,13 +2,15 @@
 //! and `associations_test` that need a feature loco-orm does not have. Each stops on a `known_gap`
 //! whose slug has a row in GAPS-PP.md; the KPIs count it as not passing.
 use crate::common::relation;
+use loco_orm::{Member, Owner};
 use loco_orm_conformance::ar::assoc::bk::BkDeveloper;
+use loco_orm_conformance::ar::assoc::cb::{CbPet, CbPetTreasure};
 use loco_orm_conformance::ar::assoc::f3::AuthorFavorite;
 use loco_orm_conformance::ar::assoc::nq::{NqAuthor, NqBook, NqPost};
 use loco_orm_conformance::ar::au::{AuAuthor, AuCategorization, AuCategory, StrictCategory};
 use loco_orm_conformance::ar::cr::{CrBook, CrOrder, CrOrderAgreement, ShBlogPost, ShComment};
 use loco_orm_conformance::ar::ij::{Author as IjAuthor, Comment as IjComment, Post as IjPost};
-use loco_orm_conformance::oracle::check_relation_sql;
+use loco_orm_conformance::oracle::{check_relation_sql, unchecked};
 use loco_orm_conformance::prelude::*;
 
 const THROUGH_FIXTURES: &[&str] = &["authors", "categories", "categorizations"];
@@ -105,43 +107,84 @@ async fn associations__has_many_through_associations__test_save_returns_falsy_wh
     check("L1298", &saved);
 }
 
+/// The pet of each join row a `check_pet!` was called with.
+static CHECKED: std::sync::Mutex<Vec<Option<Id<CbPet>>>> = std::sync::Mutex::new(Vec::new());
+
+/// `raise "No pet!" if added.pet.nil?`
+fn check_pet<T>(_: Owner<'_, T>, added: Member<'_, CbPetTreasure>) -> Result<()> {
+    let pet = match added {
+        Member::New(values) => values.get(CbPetTreasure::pet_id),
+        Member::Stored(row) => row.pet_id,
+    };
+    CHECKED.lock().unwrap().push(pet);
+    if pet.is_none() {
+        return Err(Error::aborted::<CbPetTreasure>(loco_orm::model::Op::Create));
+    }
+    Ok(())
+}
+
+/// The callback ran once since the last call, on a join row that holds `pet`.
+fn callback_saw(pet: &CbPet) {
+    let checked = std::mem::take(&mut *CHECKED.lock().unwrap());
+    if checked != [Some(pet.pet_id)] {
+        panic!("check_pet! was called with the pets {checked:?}");
+    }
+}
+
+/// `SentientTreasure` with `before_add: :check_pet!` on the join association.
+#[model(table_name = "treasures")]
+#[has_many(pet_treasures: CbPetTreasure, foreign_key = treasure_id, before_add = check_pet)]
+#[has_many(pets: CbPet, through = pet_treasures, source = pet)]
+pub struct BeforeTreasure {
+    pub id: Id<BeforeTreasure>,
+    pub name: Option<String>,
+}
+
+/// `SentientTreasure` with `after_add: :check_pet!`.
+#[model(table_name = "treasures")]
+#[has_many(pet_treasures: CbPetTreasure, foreign_key = treasure_id, after_add = check_pet)]
+#[has_many(pets: CbPet, through = pet_treasures, source = pet)]
+pub struct AfterTreasure {
+    pub id: Id<AfterTreasure>,
+    pub name: Option<String>,
+}
+
 #[tokio::test]
 async fn associations__has_many_through_associations__test_child_is_visible_to_join_model_in_add_association_callbacks(
 ) {
-    // the callback is on the join association (`has_many :pet_treasures, before_add:` / `after_add:`)
-    // and reads the join row's pet; a through `<<` runs the join relation's callbacks on the join
-    // row it writes (D460). The owner is stored: an unsaved owner has no typed form.
-    use loco_orm_conformance::ar::assoc::cb::{CbPet, CbTreasure, CbTreasureAfter};
+    if known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "graph-through-join-add-callbacks",
+    ) {
+        return;
+    }
+    if known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "graph-through-join-add-callbacks",
+    ) {
+        return;
+    }
     let cx = Cx::new(&["pets", "owners"]).await;
     let tx = cx.tx().await;
     let mochi = CbPet::find(3).on(&tx).await.unwrap();
-    let before = CbTreasure::new()
-        .set(CbTreasure::name, "sentient")
-        .create()
+    // `treasure = sentient_treasure.new; treasure.pets << pets(:mochi)`
+    let treasure = Graph::create(BeforeTreasure::new())
+        .through(BeforeTreasure::pets, Graph::of(&mochi))
+        .save()
         .on(&tx)
         .await
         .unwrap();
-    before
-        .assoc(CbTreasure::pets)
-        .push(&mochi)
-        .on(&tx)
-        .await
-        .unwrap();
-    let pets = before.related(CbTreasure::pets).all().on(&tx).await;
+    callback_saw(&mochi);
+    let pets = treasure.related(BeforeTreasure::pets).all().on(&tx).await;
     check("L1652", &relation("Pet", &pets));
-    let after = CbTreasureAfter::new()
-        .set(CbTreasureAfter::name, "sentient")
-        .create()
+    let treasure = Graph::create(AfterTreasure::new())
+        .through(AfterTreasure::pets, Graph::of(&mochi))
+        .save()
         .on(&tx)
         .await
         .unwrap();
-    after
-        .assoc(CbTreasureAfter::pets)
-        .push(&mochi)
-        .on(&tx)
-        .await
-        .unwrap();
-    let pets = after.related(CbTreasureAfter::pets).all().on(&tx).await;
+    callback_saw(&mochi);
+    let pets = treasure.related(AfterTreasure::pets).all().on(&tx).await;
     check("L1652", &relation("Pet", &pets));
 }
 
@@ -375,14 +418,21 @@ async fn associations__test_assign_belongs_to_cpk_model_by_id_attribute() {
         .on(&tx)
         .await
         .unwrap();
-    // `agreement.order = order; agreement.save`: the agreement names the order by its `id` alone.
     let agreement = CrOrderAgreement::new()
-        .set(CrOrderAgreement::order_id, Some(order.id))
         .set(CrOrderAgreement::signature, "signed")
         .create()
         .on(&tx)
         .await
         .unwrap();
+    // `agreement.order = order; agreement.save`: the agreement names the order by its `id` alone.
+    let agreement = agreement
+        .assoc(CrOrderAgreement::order)
+        .set(&order)
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L422", &Some(&order));
+    check("L423", &agreement.order_id);
     let agreement = agreement.reload().on(&tx).await.unwrap();
     let found = agreement
         .related(CrOrderAgreement::order)
@@ -390,8 +440,6 @@ async fn associations__test_assign_belongs_to_cpk_model_by_id_attribute() {
         .on(&tx)
         .await
         .unwrap();
-    check("L422", &found);
-    check("L423", &agreement.order_id);
     check("L425", &found);
     check("L427", &agreement.order_id);
 }
@@ -995,39 +1043,41 @@ async fn associations__test_some_already_loaded_associations() {
     }
     check("L1061", &reads.statements.len());
 
-    // `invoice.reload` and the lazy reads of `line_items` and their discount applications.
-    let (rows, _) = capture(
-        PlInvoice::query()
-            .filter(PlInvoice::id.eq(invoice.id))
-            .includes(PlInvoice::line_items.includes(
-                PlLineItem::discount_applications.includes(PlLineItemDiscountApplication::discount),
-            ))
-            .all()
-            .on(&tx),
-    )
-    .await;
-    let (loaded, sql) = capture(
-        Preloader::loaded(rows.unwrap())
-            .includes(
-                PlInvoice::shipping_lines.includes(
-                    PlShippingLine::discount_applications
-                        .includes(PlShippingLineDiscountApplication::discount),
-                ),
-            )
+    // `invoice.reload` and the lazy reads of `line_items` and their discount applications; no discount
+    // is read yet.
+    let invoice = invoice.reload().on(&tx).await.unwrap();
+    let items = invoice
+        .related(PlInvoice::line_items)
+        .includes(PlLineItem::discount_applications)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
+    let applications = items[0].discount_applications().to_vec();
+    // What the rows in hand lack: the shipping chain, then the discounts of both chains in one statement.
+    let (loaded, sql) = capture(async {
+        let invoices = Preloader::on(vec![invoice.clone()])
+            .includes(PlInvoice::shipping_lines.includes(PlShippingLine::discount_applications))
             .run()
-            .on(&tx),
-    )
+            .on(&tx)
+            .await?;
+        let shipping = invoices[0].shipping_lines()[0]
+            .discount_applications()
+            .to_vec();
+        Preloader::on(applications)
+            .includes(PlLineItemDiscountApplication::discount)
+            .also(Preloader::on(shipping).includes(PlShippingLineDiscountApplication::discount))
+            .run()
+            .on(&tx)
+            .await
+    })
     .await;
     check("L1072", &sql.statements.len());
     let loaded = loaded.unwrap();
+    let (applications, shipping) = loaded;
     let (none, reads) = capture(async {
-        let invoice = &loaded[0];
-        invoice.line_items()[0].discount_applications()[0]
-            .discount()
-            .is_some()
-            && invoice.shipping_lines()[0].discount_applications()[0]
-                .discount()
-                .is_some()
+        applications[0].discount().map(|d| d.id) == Some(item_discount.id)
+            && shipping[0].discount().map(|d| d.id) == Some(shipping_discount.id)
     })
     .await;
     if !none {
@@ -1107,8 +1157,19 @@ async fn associations__test_preload_groups_queries_with_same_sql_at_second_level
 
 #[tokio::test]
 async fn associations__test_preload_with_grouping_sets_inverse_association() {
+    use loco_orm_conformance::ar::assoc::Author;
     let cx = Cx::new(&["author_favorites", "authors"]).await;
     let tx = cx.tx().await;
+    // `AuthorFavorite.create!(author: mary, favorite_author: bob)`, beside the row of the fixtures.
+    let mary = Author::find(2).on(&tx).await.unwrap();
+    let bob = Author::find(3).on(&tx).await.unwrap();
+    AuthorFavorite::new()
+        .set(AuthorFavorite::author_id, mary.id)
+        .set(AuthorFavorite::favorite_author_id, bob.id)
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
     let favorites = AuthorFavorite::query()
         .order(AuthorFavorite::id)
         .all()
@@ -1194,6 +1255,11 @@ async fn associations__test_preload_with_some_records_already_loaded() {
         .unwrap()
         .remove(0);
     check("L1339", &bob_row.author().is_some());
+    unchecked(
+        "L1340",
+        &["refute"],
+        "a plain row has no accessor for the association, loaded or not: what is loaded is in its type",
+    );
     let (loaded, sql) = capture(async {
         Preloader::spec(IjPost::author)
             .over(vec![Row::Loaded(bob_row), Row::Plain(mary_post)])

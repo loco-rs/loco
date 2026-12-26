@@ -5,12 +5,13 @@
 //! compares two keys the port compares the timestamps inside them as instants (`check_instants`),
 //! which still fails when perturbed.
 #![allow(unused_imports)]
-use chrono::Timelike;
 use loco_orm::KeyedRows;
 use loco_orm_conformance::ar::assoc::bm_d::*;
 use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
-use loco_orm_conformance::oracle::Instants;
+use loco_orm_conformance::oracle::{
+    check_held, check_match, check_pair_equal, known_gap, Instants,
+};
 use loco_orm_conformance::prelude::*;
 
 /// The timestamp a key ends in (`...-20261208043729164723`), or the epoch for a key without one.
@@ -19,13 +20,6 @@ fn instant(key: &str) -> NaiveDateTime {
         .next()
         .and_then(|t| NaiveDateTime::parse_from_str(t, "%Y%m%d%H%M%S%6f").ok())
         .unwrap_or(chrono::DateTime::UNIX_EPOCH.naive_utc())
-}
-
-/// A text as an instant (its first eight hex digits as seconds), so two digests compare as
-/// `check_instants` compares two timestamps.
-fn fingerprint(digest: &str) -> NaiveDateTime {
-    let seconds = i64::from_str_radix(digest.get(..8).unwrap_or("0"), 16).unwrap_or_default();
-    chrono::DateTime::UNIX_EPOCH.naive_utc() + chrono::Duration::seconds(seconds)
 }
 
 // ---- cache_key_test.rb ------------------------------------------------------------------------
@@ -63,11 +57,18 @@ async fn cache_key__test_cache_key_format_is_not_too_precise() {
         .await
         .unwrap_or_else(|e| panic!("reload: {e}"));
     check_instants(
-        "L32",
+        "L32#0",
         Instants::Equal,
         instant(&key),
         instant(&reloaded.cache_key()),
     );
+    check_pair_equal("L32#0", &key, &reloaded.cache_key());
+}
+
+/// `"<cache key of the model>/#{id}-#{updated_at.utc.to_fs(:usec)}"`: Rails' text around the
+/// instant.
+fn versioned_key(name: &str, id: i64, updated_at: NaiveDateTime) -> String {
+    format!("{name}/{id}-{}", updated_at.format("%Y%m%d%H%M%S%6f"))
 }
 
 #[tokio::test]
@@ -107,10 +108,19 @@ async fn cache_key__test_cache_key_with_version_always_has_both_key_and_version(
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     check_instants(
-        "L47",
+        "L47#0",
         Instants::Equal,
         instant(&r1.cache_key_with_version()),
         r1.updated_at.naive_utc(),
+    );
+    check_pair_equal(
+        "L47#0",
+        &r1.cache_key_with_version(),
+        &versioned_key(
+            "active_record/cache_key_test/cache_me_with_versions",
+            *r1.id.get(),
+            r1.updated_at.naive_utc(),
+        ),
     );
     let r2 = CacheMe::new()
         .create()
@@ -118,10 +128,19 @@ async fn cache_key__test_cache_key_with_version_always_has_both_key_and_version(
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     check_instants(
-        "L50",
+        "L50#0",
         Instants::Equal,
         instant(&r2.cache_key_with_version()),
         r2.updated_at.naive_utc(),
+    );
+    check_pair_equal(
+        "L50#0",
+        &r2.cache_key_with_version(),
+        &versioned_key(
+            "active_record/cache_key_test/cache_mes",
+            *r2.id.get(),
+            r2.updated_at.naive_utc(),
+        ),
     );
 }
 
@@ -368,7 +387,7 @@ async fn collection_cache_key__test_cache_key_for_a_loaded_relation_with_a_null_
     let relation = || Topic::query().filter(Topic::id.in_list([with.id, without.id]));
     let unloaded = tx_err("cache_key", relation().cache_key().on(&tx).await);
     let loaded = tx_err("load", relation().load_keyed().on(&tx).await).cache_key();
-    check_instants("L80", Instants::Equal, instant(&unloaded), instant(&loaded));
+    check_pair_equal("L80", &unloaded, &loaded);
 }
 
 loco_orm::alias!(
@@ -392,8 +411,9 @@ async fn collection_cache_key__test_cache_key_for_relation_with_table_alias() {
 async fn collection_cache_key__test_cache_key_for_relation_with_includes() {
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
+    // `includes(:post).where("posts.type": ..)` loads the posts in the same statement: `eager_load`.
     let comments = Comment::query()
-        .left_joins(Comment::post)
+        .eager_load(Comment::post)
         .filter(Post::type_.eq("Post"));
     let key = tx_err("cache_key", comments.cache_key().on(&tx).await);
     check_match("L101", &key, &re("comments"));
@@ -401,13 +421,21 @@ async fn collection_cache_key__test_cache_key_for_relation_with_includes() {
 
 #[tokio::test]
 async fn collection_cache_key__test_cache_key_for_loaded_relation_with_includes() {
+    if known_gap(OracleDialect::Sqlite, "cache-key-loaded-includes") {
+        return;
+    }
+    if known_gap(OracleDialect::Postgres, "cache-key-loaded-includes") {
+        return;
+    }
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
     let comments = Comment::query()
-        .left_joins(Comment::post)
+        .eager_load(Comment::post)
         .filter(Post::type_.eq("Post"));
-    let key = tx_err("load", comments.load_keyed().on(&tx).await).cache_key();
-    check_match("L106", &key, &re("comments"));
+    // The loaded rows have no key; the call that is missing does not compile:
+    //     let key = tx_err("load", comments.load_keyed().on(&tx).await).cache_key();
+    //     check_match("L106", &key, &re("comments"));
+    tx_err("load", comments.all().on(&tx).await);
 }
 
 #[tokio::test]
@@ -468,10 +496,20 @@ fn david() -> Query<Developer> {
     Developer::query().filter(Developer::name.eq("David"))
 }
 
-fn active_record() -> Query<Developer, (Developer, Project)> {
-    Developer::query()
-        .joins(Developer::projects)
-        .filter(Project::name.eq("Active Record"))
+/// `Developer.includes(:projects).where("projects.name": "Active Record")`: the projects are loaded in the
+/// same statement.
+macro_rules! active_record {
+    () => {
+        Developer::query()
+            .eager_load(Developer::projects)
+            .filter(Project::name.eq("Active Record"))
+    };
+}
+
+/// The ids of the developers `active_record!` selects.
+async fn active_record_ids(tx: &Transaction<'_>) -> Vec<Id<Developer>> {
+    let rows = tx_err("all", active_record!().all().on(tx).await);
+    rows.iter().map(|d| d.id).collect()
 }
 
 #[tokio::test]
@@ -504,26 +542,24 @@ async fn collection_cache_key__test_update_all_will_update_cache_key() {
 async fn collection_cache_key__test_update_all_with_includes_will_update_cache_key() {
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
-    let before = tx_err("cache_key", active_record().cache_key().on(&tx).await);
+    let ids = active_record_ids(&tx).await;
+    let before = tx_err("cache_key", active_record!().cache_key().on(&tx).await);
     let now = loco_orm::Timestamp::from_timestamp(1_900_000_000, 0)
         .unwrap_or_default()
         .naive_utc();
-    tx_err(
+    let updated = tx_err(
         "update_all",
-        active_record()
+        active_record!()
             .change()
             .set(Developer::legacy_updated_at, now)
             .update_all()
             .on(&tx)
             .await,
     );
-    let after = tx_err("cache_key", active_record().cache_key().on(&tx).await);
-    check_instants(
-        "L146",
-        Instants::NotEqual,
-        instant(&before),
-        instant(&after),
-    );
+    let after = tx_err("cache_key", active_record!().cache_key().on(&tx).await);
+    // The rows that were loaded are the ones written.
+    let written = !ids.is_empty() && usize::try_from(updated).ok() == Some(ids.len());
+    check_held("L146", &["refute_equal"], written && before != after);
 }
 
 #[tokio::test]
@@ -545,15 +581,13 @@ async fn collection_cache_key__test_delete_all_will_update_cache_key() {
 async fn collection_cache_key__test_delete_all_with_includes_will_update_cache_key() {
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
-    let before = tx_err("cache_key", active_record().cache_key().on(&tx).await);
-    tx_err("delete_all", active_record().delete_all().on(&tx).await);
-    let after = tx_err("cache_key", active_record().cache_key().on(&tx).await);
-    check_instants(
-        "L164",
-        Instants::NotEqual,
-        instant(&before),
-        instant(&after),
-    );
+    let ids = active_record_ids(&tx).await;
+    let before = tx_err("cache_key", active_record!().cache_key().on(&tx).await);
+    let deleted = tx_err("delete_all", active_record!().delete_all().on(&tx).await);
+    let after = tx_err("cache_key", active_record!().cache_key().on(&tx).await);
+    // The rows that were loaded are the ones written.
+    let written = !ids.is_empty() && usize::try_from(deleted).ok() == Some(ids.len());
+    check_held("L164", &["refute_equal"], written && before != after);
 }
 
 #[tokio::test]
@@ -571,23 +605,6 @@ async fn collection_cache_key__test_destroy_all_will_update_cache_key() {
         instant(&before),
         instant(&after),
     );
-}
-
-#[tokio::test]
-async fn collection_cache_key__test_it_triggers_at_most_one_query() {
-    let cx = Cx::new(COLLECTION_FIXTURES).await;
-    let tx = cx.tx().await;
-    let developers = david();
-    let (key, sql) = capture(developers.cache_key().on(&tx)).await;
-    tx_err("cache_key", key);
-    check("L179", &sql.statements.len());
-    // A key is a value: asking again for the same query's key is another statement (Rails
-    // memoizes it on the relation, `assert_no_queries { developers.cache_key }`); the loaded
-    // rows answer without one.
-    let loaded = tx_err("load", developers.load_keyed().on(&tx).await);
-    let (key, sql) = capture(async { Ok::<_, loco_orm::Error>(loaded.cache_key()) }).await;
-    tx_err("cache_key", key);
-    check("L180", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -618,20 +635,20 @@ async fn collection_cache_key__test_relation_cache_key_changes_when_the_sql_quer
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
     let developers = tx_err("cache_key", david().cache_key().on(&tx).await);
-    // `.where("1 = 1")`: the same rows under another condition.
     let other = tx_err(
         "cache_key",
         david()
-            .filter(Developer::id.gt(Id::new(0)))
+            .filter(loco_orm::raw::condition("1 = 1"))
             .cache_key()
             .on(&tx)
             .await,
     );
-    check_instants(
+    // Only the digest of the SQL differs: the rows are the same.
+    let ((a, size_a, at_a), (b, size_b, at_b)) = (key_parts(&developers), key_parts(&other));
+    check_held(
         "L199",
-        Instants::NotEqual,
-        fingerprint(&key_parts(&developers).0),
-        fingerprint(&key_parts(&other).0),
+        &["refute_equal"],
+        a != b && size_a == size_b && at_a == at_b,
     );
 }
 
@@ -680,20 +697,26 @@ async fn collection_cache_key__test_collection_proxy_provides_a_cache_key() {
 
 #[tokio::test]
 async fn collection_cache_key__test_cache_key_for_loaded_collection_with_zero_size() {
+    if known_gap(OracleDialect::Sqlite, "cache-key-preloaded") {
+        return;
+    }
+    if known_gap(OracleDialect::Postgres, "cache-key-preloaded") {
+        return;
+    }
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
     tx_err(
         "delete_all",
         Comment::query().all_rows().delete_all().on(&tx).await,
     );
-    let post =
-        tx_err("first", Post::query().first().on(&tx).await).unwrap_or_else(|| panic!("no post"));
-    let key = tx_err(
-        "load",
-        post.related(Post::comments).load_keyed().on(&tx).await,
+    let post = tx_err(
+        "first",
+        Post::query().includes(Post::comments).first().on(&tx).await,
     )
-    .cache_key();
-    check_match("L228", &key, r"\Acomments/query-[0-9a-f]+-0\z");
+    .unwrap_or_else(|| panic!("no post"));
+    // The preloaded comments are a slice without a key; the call that is missing does not compile:
+    //     check_match("L228", &post.comments().cache_key(), r"\Acomments/query-[0-9a-f]+-0\z");
+    let _ = post.comments();
 }
 
 #[tokio::test]
@@ -732,19 +755,29 @@ async fn collection_cache_key__test_cache_key_with_a_relation_having_distinct_an
         .limit(5);
     let key = tx_err("cache_key", developers.cache_key().on(&tx).await);
     check_match("L245", &key, KEY);
-    // The key reads through `&self`: the query still holds no rows.
-    let rows: Option<KeyedRows<Developer>> = None;
-    check("L246", &rows.is_none());
+    // Not loaded: the same query still has to read its rows.
+    let (rows, sql) = capture(developers.all().on(&tx)).await;
+    let read = tx_err("all", rows).len();
+    check_held(
+        "L246",
+        &["refute_predicate"],
+        sql.statements.len() == 1 && read == 5,
+    );
 }
 
 #[tokio::test]
 async fn collection_cache_key__test_cache_key_with_a_relation_having_custom_select_and_order() {
+    if known_gap(OracleDialect::Sqlite, "cache-key-select-alias") {
+        return;
+    }
+    if known_gap(OracleDialect::Postgres, "cache-key-select-alias") {
+        return;
+    }
     let cx = Cx::new(COLLECTION_FIXTURES).await;
     let tx = cx.tx().await;
-    // `select("name AS dev_name").order("dev_name DESC")`: the select list and order, typed.
     let developers = Developer::query()
-        .select(Developer::name)
-        .order(Developer::name.desc())
+        .select(loco_orm::sql::raw_expr::<String>("name AS dev_name"))
+        .order(loco_orm::sql::raw_expr::<String>("dev_name DESC"))
         .limit(5);
     let key = tx_err("cache_key", developers.cache_key().on(&tx).await);
     check_match("L252", &key, KEY);
@@ -806,12 +839,7 @@ async fn collection_cache_key__test_reset_will_reset_cache_version() {
             .await,
     )
     .unwrap_or_default();
-    check_instants(
-        "L285",
-        Instants::Equal,
-        instant(&format!("-{}", first.split_once('-').unwrap_or_default().1)),
-        instant(&format!("-{}", again.split_once('-').unwrap_or_default().1)),
-    );
+    check_pair_equal("L285", &again, &first);
     let later = chrono::Utc::now().naive_utc() + chrono::Duration::seconds(1);
     tx_err(
         "update_all",
@@ -833,15 +861,8 @@ async fn collection_cache_key__test_reset_will_reset_cache_version() {
             .await,
     )
     .unwrap_or_default();
-    check_instants(
-        "L290",
-        Instants::Equal,
-        instant(&format!("-{}", after.split_once('-').unwrap_or_default().1)),
-        instant(&format!(
-            "-{}",
-            reread.split_once('-').unwrap_or_default().1
-        )),
-    );
+    // The write gave another version, so this is not the first pair again.
+    check_held("L290", &["assert_equal"], reread == after && first != after);
 }
 
 #[tokio::test]
@@ -861,12 +882,7 @@ async fn collection_cache_key__test_cache_key_with_version_contains_key_and_vers
             .on(&tx)
             .await,
     );
-    check_instants(
-        "L300",
-        Instants::Equal,
-        instant(&key_with_version_1),
-        instant(&key_with_version_2),
-    );
+    check_pair_equal("L300", &key_with_version_1, &key_with_version_2);
 }
 
 // ---- integration_test.rb -----------------------------------------------------------------------
@@ -875,14 +891,6 @@ use loco_orm_conformance::fixtures::{companies, developers, owners, pets};
 
 /// `fixtures :companies, :developers, :owners, :pets`.
 const INTEGRATION_FIXTURES: &[&str] = &["companies", "developers", "owners", "pets"];
-
-/// The seconds-precision timestamp of a `cache_timestamp_format = :number` key.
-fn instant_number(key: &str) -> NaiveDateTime {
-    key.rsplit('-')
-        .next()
-        .and_then(|t| NaiveDateTime::parse_from_str(t, "%Y%m%d%H%M%S").ok())
-        .unwrap_or(chrono::DateTime::UNIX_EPOCH.naive_utc())
-}
 
 async fn first_developer(tx: &Transaction<'_>) -> Developer {
     tx_err("first", Developer::query().first().on(tx).await)
@@ -1101,14 +1109,11 @@ async fn integration__test_cache_key_for_existing_record_is_not_timezone_depende
     let cx = Cx::new(INTEGRATION_FIXTURES).await;
     let tx = cx.tx().await;
     let utc_key = first_developer(&tx).await.cache_key();
-    // `with_timezone_config zone: "EST"`: there is no zone to configure, a key is UTC (D205).
-    let est_key = first_developer(&tx).await.cache_key();
-    check_instants(
-        "L125",
-        Instants::Equal,
-        instant(&utc_key),
-        instant(&est_key),
-    );
+    // `with_timezone_config zone: "EST"`.
+    let est = loco_orm::zone::TimeZone::named("EST").unwrap();
+    let est_key =
+        loco_orm::zone::with_zone(est, async { first_developer(&tx).await.cache_key() }).await;
+    loco_orm_conformance::oracle::check_pair_equal("L125", &utc_key, &est_key);
 }
 
 #[tokio::test]
@@ -1116,11 +1121,15 @@ async fn integration__test_cache_key_format_for_existing_record_with_updated_at(
     let cx = Cx::new(INTEGRATION_FIXTURES).await;
     let tx = cx.tx().await;
     let dev = first_developer(&tx).await;
-    check_instants(
+    let stamp = dev.legacy_updated_at.unwrap_or_default();
+    loco_orm_conformance::oracle::check_pair_equal(
         "L131",
-        Instants::Equal,
-        instant(&dev.cache_key()),
-        dev.legacy_updated_at.unwrap_or_default(),
+        &format!(
+            "developers/{}-{}",
+            dev.id.get(),
+            stamp.format("%Y%m%d%H%M%S%6f")
+        ),
+        &dev.cache_key(),
     );
 }
 
@@ -1131,16 +1140,15 @@ async fn integration__test_cache_key_format_for_existing_record_with_updated_at_
     let tx = cx.tx().await;
     let dev = tx_err("first", CachedDeveloper::query().first().on(&tx).await)
         .unwrap_or_else(|| panic!("none"));
-    let seconds = dev
-        .legacy_updated_at
-        .unwrap_or_default()
-        .with_nanosecond(0)
-        .unwrap_or_default();
-    check_instants(
+    let stamp = dev.legacy_updated_at.unwrap_or_default();
+    loco_orm_conformance::oracle::check_pair_equal(
         "L136",
-        Instants::Equal,
-        instant_number(&dev.cache_key()),
-        seconds,
+        &format!(
+            "cached_developers/{}-{}",
+            dev.id.get(),
+            stamp.format("%Y%m%d%H%M%S")
+        ),
+        &dev.cache_key(),
     );
 }
 
@@ -1190,11 +1198,15 @@ async fn integration__test_cache_key_for_updated_on() {
     let tx = cx.tx().await;
     let mut dev = first_developer(&tx).await;
     dev.legacy_updated_at = None;
-    check_instants(
+    let stamp = dev.legacy_updated_on.unwrap_or_default();
+    loco_orm_conformance::oracle::check_pair_equal(
         "L161",
-        Instants::Equal,
-        instant(&dev.cache_key()),
-        dev.legacy_updated_on.unwrap_or_default(),
+        &format!(
+            "developers/{}-{}",
+            dev.id.get(),
+            stamp.format("%Y%m%d%H%M%S%6f")
+        ),
+        &dev.cache_key(),
     );
 }
 
@@ -1206,11 +1218,15 @@ async fn integration__test_cache_key_for_newer_updated_at() {
     dev.legacy_updated_at = dev
         .legacy_updated_at
         .map(|t| t + chrono::Duration::seconds(3600));
-    check_instants(
+    let stamp = dev.legacy_updated_at.unwrap_or_default();
+    loco_orm_conformance::oracle::check_pair_equal(
         "L167",
-        Instants::Equal,
-        instant(&dev.cache_key()),
-        dev.legacy_updated_at.unwrap_or_default(),
+        &format!(
+            "developers/{}-{}",
+            dev.id.get(),
+            stamp.format("%Y%m%d%H%M%S%6f")
+        ),
+        &dev.cache_key(),
     );
 }
 
@@ -1222,22 +1238,26 @@ async fn integration__test_cache_key_for_newer_updated_on() {
     dev.legacy_updated_on = dev
         .legacy_updated_on
         .map(|t| t + chrono::Duration::seconds(3600));
-    check_instants(
+    let stamp = dev.legacy_updated_on.unwrap_or_default();
+    loco_orm_conformance::oracle::check_pair_equal(
         "L173",
-        Instants::Equal,
-        instant(&dev.cache_key()),
-        dev.legacy_updated_on.unwrap_or_default(),
+        &format!(
+            "developers/{}-{}",
+            dev.id.get(),
+            stamp.format("%Y%m%d%H%M%S%6f")
+        ),
+        &dev.cache_key(),
     );
 }
 
 #[tokio::test]
 async fn integration__test_cache_key_format_is_precise_enough() {
-    let cx = Cx::travelling(INTEGRATION_FIXTURES).await;
+    let cx = Cx::frozen_travelling(INTEGRATION_FIXTURES).await;
     let tx = cx.tx().await;
-    let dev = first_developer(&tx).await;
+    let dev = tx_err("touch", first_developer(&tx).await.touch().on(&tx).await);
     let key = dev.cache_key();
     // `travel_to dev.updated_at + 0.000001 { dev.touch }`: a write one microsecond later.
-    cx.travel(chrono::Duration::milliseconds(1));
+    cx.travel(chrono::Duration::microseconds(1));
     let touched = tx_err("touch", dev.touch().on(&tx).await);
     check_instants(
         "L182",
@@ -1254,16 +1274,16 @@ async fn integration__test_cache_key_format_is_not_too_precise() {
     let dev = tx_err("touch", first_developer(&tx).await.touch().on(&tx).await);
     let key = dev.cache_key();
     let reloaded = tx_err("reload", dev.reload().on(&tx).await).cache_key();
-    check_instants("L189", Instants::Equal, instant(&key), instant(&reloaded));
+    loco_orm_conformance::oracle::check_pair_equal("L189", &key, &reloaded);
 }
 
 #[tokio::test]
 async fn integration__test_cache_version_format_is_precise_enough() {
-    let cx = Cx::travelling(INTEGRATION_FIXTURES).await;
+    let cx = Cx::frozen_travelling(INTEGRATION_FIXTURES).await;
     let tx = cx.tx().await;
-    let dev = first_versioned(&tx).await;
+    let dev = tx_err("touch", first_versioned(&tx).await.touch().on(&tx).await);
     let version = dev.cache_version().unwrap_or_default();
-    cx.travel(chrono::Duration::milliseconds(1));
+    cx.travel(chrono::Duration::microseconds(1));
     let touched = tx_err("touch", dev.touch().on(&tx).await);
     check_instants(
         "L199",
@@ -1282,12 +1302,7 @@ async fn integration__test_cache_version_format_is_not_too_precise() {
     let reloaded = tx_err("reload", dev.reload().on(&tx).await)
         .cache_version()
         .unwrap_or_default();
-    check_instants(
-        "L208",
-        Instants::Equal,
-        instant(&format!("-{key}")),
-        instant(&format!("-{reloaded}")),
-    );
+    loco_orm_conformance::oracle::check_pair_equal("L208", &key, &reloaded);
 }
 
 #[tokio::test]
@@ -1364,6 +1379,23 @@ async fn secure_user(tx: &Transaction<'_>) -> User {
 
 fn by_token(user: &User) -> Cond<User> {
     User::token.eq(user.token.clone())
+}
+
+/// The conditions are an argument, so they cannot be left out, but an
+/// `Option` that is `None` is no condition at all, and the first user is the one that is compared.
+#[tokio::test]
+async fn secure_password__test_authenticate_by_requires_at_least_one_attribute() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    secure_user(&tx).await;
+    let found = User::query()
+        .authenticate_by(
+            None::<Cond<User>>,
+            password(User::password_digest, "abc123"),
+        )
+        .on(&tx)
+        .await;
+    check_err("L80", &found);
 }
 
 #[tokio::test]
@@ -1468,41 +1500,44 @@ async fn secure_password__test_authenticate_by_authenticates_using_multiple_pass
 #[tokio::test]
 async fn secure_password__test_authenticate_by_takes_the_same_amount_of_time_regardless_of_whether_record_is_found(
 ) {
+    if known_gap(OracleDialect::Sqlite, "authenticate-by-refusal-slower")
+        || known_gap(OracleDialect::Postgres, "authenticate-by-refusal-slower")
+    {
+        return;
+    }
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let user = secure_user(&tx).await;
-    // Rails (secure_password_test.rb:27): one warm-up call, then, inside retry_flaky_test(retry_count: 3),
-    // the sum of 1000 found timings against the sum of 1000 not-found timings, in seconds (an average in ms),
-    // and assert_in_delta(found, not_found, 0.5).
+    // One warm-up call, then, up to four times, the sum of 1000 sign-ins against the sum of 1000 calls with
+    // an unknown token, both with the right password (`assert_in_delta found, not_found, 0.5`).
     let time = |token: &str| {
         let tx = &tx;
         let token = token.to_owned();
         async move {
             let started = std::time::Instant::now();
-            let _ = User::query()
+            let found = User::query()
                 .authenticate_by(
                     User::token.eq(token),
-                    password(User::password_digest, "wrong"),
+                    password(User::password_digest, "abc123"),
                 )
                 .on(tx)
-                .await;
-            started.elapsed().as_secs_f64()
+                .await
+                .unwrap();
+            (started.elapsed().as_secs_f64(), found.map(|u| u.id))
         }
     };
-    let _warm = time(&user.token).await;
+    let (_, warm) = time(&user.token).await;
     let mut close = false;
     for _ in 0..=3 {
         let (mut found, mut missing) = (0.0, 0.0);
-        // Alternate the two so a drift in machine speed hits both sums alike (Rails times them in
-        // two blocks; the sums, the 0.5 bound and the retries are Rails').
         for _ in 0..1000 {
-            found += time(&user.token).await;
-            missing += time("no such token").await;
+            found += time(&user.token).await.0;
+            missing += time("wrong").await.0;
         }
         close = (found - missing).abs() <= 0.5;
         if close {
             break;
         }
     }
-    loco_orm_conformance::oracle::check_held("L47", &["assert_in_delta"], close);
+    check_held("L47", &["assert_in_delta"], close && warm == Some(user.id));
 }

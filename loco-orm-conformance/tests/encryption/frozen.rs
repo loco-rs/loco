@@ -4,6 +4,7 @@ use loco_orm::encryption_context::{
     with_encryption_context, with_encryption_context_sync, EncryptionContext,
 };
 use loco_orm::Encrypted;
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
 use super::models::*;
@@ -119,4 +120,21 @@ async fn encryption__encryptable_record__test_type_method_returns_cast_type() {
         .unwrap()
         .unwrap();
     check("L430", &Sym::new(rails_type(body.ty)));
+}
+
+/// `Marshal.load(Marshal.dump(book))`: a record whose model derives serde's traits goes out and comes back equal. The
+/// encrypted attribute is ciphertext in the dump.
+#[tokio::test]
+async fn encryption__encryptable_record__test_can_dump_and_load_records_that_use_encryption() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let book = DumpedBook::new().create().on(&tx).await.unwrap();
+    let dump = serde_json::to_string(&book).unwrap();
+    let loaded: DumpedBook = serde_json::from_str(&dump).unwrap();
+    let name = loaded.name.as_ref().map(|n| n.0.clone());
+    check_held(
+        "L361",
+        &["assert_equal"],
+        loaded == book && name.as_deref() == Some("<untitled>") && !dump.contains("untitled"),
+    );
 }

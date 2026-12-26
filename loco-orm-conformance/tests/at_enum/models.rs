@@ -3,12 +3,12 @@
 //! tests (each a model over the same table with its own enum).
 //!
 //! A Rails `enum :status, [:proposed, :written, :published]` is a `#[db_enum(int)]` whose
-//! discriminants are the stored integers; the predicates, scopes and bang setters Rails
-//! generates are a comparison, a filter and a `change()` (querying guide, section 17).
+//! discriminants are the stored integers; `on(EBook::status)` generates the scopes,
+//! predicates and setters of the Rails macro (`EBook::published()`, `is_published()`,
+//! `set_published()`; querying guide, section 17).
 #![allow(missing_docs, dead_code)]
 
 use loco_orm::prelude::*;
-use loco_orm_conformance::int_enums::LastRead;
 use loco_orm_conformance::ser::Ser;
 use serde_json::{json, Value};
 
@@ -35,13 +35,22 @@ macro_rules! named {
 }
 
 /// `enum :status, [:proposed, :written, :published]`.
-#[db_enum(int, on(EBook::status))]
+#[db_enum(int, on(EBook::status), on(AliasBook::aliased_status))]
 pub enum BStatus {
     Proposed = 0,
     Written = 1,
     Published = 2,
 }
 named!(BStatus { Proposed => "proposed", Written => "written", Published => "published" });
+
+/// `enum :last_read, { unread: 0, reading: 2, read: 3, forgotten: nil }`: `forgotten` is NULL.
+#[db_enum(int, on(EBook::last_read))]
+pub enum LastRead {
+    Unread = 0,
+    Reading = 2,
+    Read = 3,
+}
+named!(LastRead { Unread => "unread", Reading => "reading", Read => "read" });
 
 /// `enum :nullable_status, [:single, :married]`.
 #[db_enum(int, on(EBook::nullable_status))]
@@ -107,7 +116,7 @@ pub enum SymbolStatus {
 named!(SymbolStatus { Proposed => "proposed", Published => "published" });
 
 /// `PublishedBook`: `enum :cover, { hard: "0", soft: "1" }`.
-#[db_enum(text)]
+#[db_enum(text, on(PBook::cover))]
 pub enum PCover {
     #[stored("0")]
     Hard,
@@ -233,7 +242,7 @@ pub struct InclBook {
 }
 
 /// `enum :status, active: 0, archived: 1`.
-#[db_enum(int)]
+#[db_enum(int, on(KwBook::status))]
 pub enum ActiveStatus {
     Active = 0,
     Archived = 1,
@@ -247,8 +256,13 @@ pub struct KwBook {
     pub status: Option<ActiveStatus>,
 }
 
-/// `enum :status, default: 0, scopes: 1, prefix: 2, suffix: 3` (option names as labels).
-#[db_enum(int)]
+/// `enum :status, default: 0, scopes: 1, prefix: 2, suffix: 3` (option names as labels), and the same
+/// labels on `last_read` with `prefix: "p", suffix: true`.
+#[db_enum(
+    int,
+    on(OptBook::status),
+    on(OptBook::last_read, prefix = "p", suffix = true)
+)]
 pub enum OptionNames {
     Default = 0,
     Scopes = 1,
@@ -283,7 +297,7 @@ pub struct FlagBook {
 }
 
 /// `enum :extendedWarranty, [:extendedSilver, :extendedGold]`.
-#[db_enum(int)]
+#[db_enum(int, on(WComputer::extended_warranty))]
 pub enum Warranty {
     ExtendedSilver = 0,
     ExtendedGold = 1,
