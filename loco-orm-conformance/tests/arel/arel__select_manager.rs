@@ -975,7 +975,7 @@ async fn arel__select_manager__test_take_removes_limit_when_nil_is_passed() {
     let limited = User::query().limit(10);
     let before = has_limit(&limited);
     let after = has_limit(&limited.unscope(loco_orm::Clause::Limit));
-    check_held("L1126#0", &["assert_equal"], before && !after);
+    check_held("L1126#0", &["refute_match"], before && !after);
 }
 
 #[tokio::test]

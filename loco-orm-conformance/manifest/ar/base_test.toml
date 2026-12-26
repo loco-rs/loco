@@ -1190,9 +1190,9 @@ area = "misc"
 ruby = "test_set_table_name_with_inheritance"
 class = "BasicsTest"
 kind = "def"
-status = "compile-fail"
-decision = "D406"
-tags = ["was:deferred(table-name-config)", "spec:type-guaranteed:static-table-name"]
+status = "port"
+decision = "D4053"
+tags = ["spec:type-guaranteed:static-table-name", "was:compile-fail"]
 
 [[test]]
 id = "base__test_sequence_name_with_abstract_class"

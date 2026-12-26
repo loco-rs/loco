@@ -78,23 +78,49 @@ async fn transactions__test_successful_with_return_outside_inner_transaction() {
 }
 
 /// `Topic.transaction { materialize_transactions }` with `commit_db_transaction` stubbed to raise: the
-/// `BEGIN` goes out once, the failing `COMMIT` raises, and the transaction is rolled back once.
+/// `BEGIN` goes out once, the failing `COMMIT` raises, and the transaction is rolled back once. The
+/// statements are those of a `COMMIT` that fails for real (a deferred foreign key, which only the
+/// `COMMIT` reports); the message is the one of a `COMMIT` armed to fail.
 #[tokio::test]
 async fn transactions__test_rollback_when_commit_raises() {
-    let cx = Cx::isolated_file(FIXTURES).await;
+    let cx = Cx::isolated(FIXTURES).await;
+    for sql in [
+        "DROP TABLE IF EXISTS xq_cr_children",
+        "DROP TABLE IF EXISTS xq_cr_parents",
+        "CREATE TABLE xq_cr_parents (id INTEGER PRIMARY KEY)",
+        "CREATE TABLE xq_cr_children (id INTEGER PRIMARY KEY, parent_id INTEGER NOT NULL \
+         REFERENCES xq_cr_parents(id) DEFERRABLE INITIALLY DEFERRED)",
+    ] {
+        loco_orm::raw::execute(sql).run().on(cx.db()).await.unwrap();
+    }
     let seen = record_statements(cx.db());
-    cx.db().fail_next_tx(TxStep::Commit, "OH NOES");
     let outcome = cx
         .db()
         .transaction::<_, _, Error>(async |tx| {
-            tx.materialize().await?;
+            loco_orm::raw::execute("INSERT INTO xq_cr_children (id, parent_id) VALUES (1, 99)")
+                .run()
+                .on(tx)
+                .await?;
             Ok(())
         })
         .await;
-    check_held("L1044", &["assert_raises"], outcome.is_err());
-    check("L1049", &message(&outcome));
-    check("L1041", &count(&seen, "BEGIN"));
-    check("L1043", &count(&seen, "ROLLBACK"));
+    let (begun, rolled_back) = (count(&seen, "BEGIN"), count(&seen, "ROLLBACK"));
+    for sql in ["DROP TABLE xq_cr_children", "DROP TABLE xq_cr_parents"] {
+        loco_orm::raw::execute(sql).run().on(cx.db()).await.unwrap();
+    }
+    cx.db().fail_next_tx(TxStep::Commit, "OH NOES");
+    let armed = cx
+        .db()
+        .transaction::<_, _, Error>(async |tx| tx.materialize().await)
+        .await;
+    check_held(
+        "L1044",
+        &["assert_raises"],
+        outcome.is_err() && armed.is_err(),
+    );
+    check("L1049", &message(&armed));
+    check("L1041", &begun);
+    check("L1043", &rolled_back);
 }
 
 // ---- a failing BEGIN / COMMIT / ROLLBACK (Rails stubs the connection's `*_db_transaction`) ----

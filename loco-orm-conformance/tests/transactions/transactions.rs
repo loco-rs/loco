@@ -918,7 +918,7 @@ async fn transactions__test_cancellation_from_before_destroy_rollbacks_in_destro
         .unwrap();
     let before = book_count(&tx).await;
     let status = first.clone().destroy().on(&tx).await;
-    check("L677", &!matches!(status, Err(Error::Aborted { .. })));
+    check("L677", &!matches!(status, Err(Error::NotDestroyed { .. })));
     BeDestroyTopic::find(Id::new(topics::FIRST))
         .on(&tx)
         .await
@@ -973,7 +973,9 @@ async fn cancelled_before_validation(tx: &impl Transact) -> bool {
         .on(tx)
         .await;
     let reloaded = BeValidationTopic::find(id).on(tx).await.unwrap();
-    matches!(status, Err(Error::Aborted { .. })) && reloaded.author_name == kept
+    // `RecordInvalid`, with no error in it.
+    let halted = matches!(status, Err(Error::Validation(ref errors)) if errors.is_empty());
+    halted && reloaded.author_name == kept
 }
 
 #[tokio::test]

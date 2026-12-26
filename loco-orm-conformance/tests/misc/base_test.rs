@@ -396,6 +396,19 @@ async fn base__test_table_name_based_on_model_name() {
     check("L519", &<post_record::Post as Model>::TABLE);
 }
 
+/// `def k.table_name; super + "ks"; end` on a class named `Foo`: the table name made from the class
+/// name, with more text after it.
+#[model(table_suffix = "ks")]
+pub struct Foo {
+    pub id: Id<Foo>,
+}
+
+#[tokio::test]
+async fn base__test_set_table_name_with_inheritance() {
+    let _cx = Cx::new(&[]).await;
+    check("L1362", &<Foo as Model>::TABLE);
+}
+
 #[tokio::test]
 async fn base__test_table_name_with_2_abstract_subclasses() {
     let cx = Cx::new(FIXTURES).await;
