@@ -4,7 +4,7 @@ use loco_orm::error::ValidationErrors;
 use loco_orm::password;
 use loco_orm::write::Build;
 use loco_orm::{ResetsPassword, SecurePassword as _};
-use loco_orm_conformance::oracle::check_pair_equal;
+use loco_orm_conformance::oracle::{check_pair_equal, unchecked};
 use loco_orm_conformance::prelude::*;
 
 /// `models/user.rb`.
@@ -591,9 +591,11 @@ fn stub_token<C: ResetsPassword>(_: C) -> String {
 #[tokio::test]
 async fn am__secure_password__test_password_reset_token() {
     let _setup = Setup::new().await;
-    // L339 asks `nil` whether it has the method. L342 and L343 read back strings the model's own
-    // stubs of `find_by_token_for` build; here the finders are typed to answer a record.
+    unchecked("L339", &["refute"], "Rails' test asks `nil`, not a person");
     check("L340", &stub_token(Pilot::password_digest));
+    let why = "the test's stub finder answers a string; a finder here answers a record";
+    unchecked("L342", &["assert_equal"], why);
+    unchecked("L343", &["assert_equal"], why);
 }
 
 #[tokio::test]
