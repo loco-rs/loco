@@ -888,6 +888,14 @@ impl<'a, M: crate::model::Model> Validator<'a, M> {
         self.draft.record()
     }
 
+    /// The record an association makes this one for (Rails' `inverse_of`: `car` in a bulb's validator while
+    /// `car.bulbs.create(..)` runs): `O` is its model. `None` for a record made or updated in another way,
+    /// among the children of a [`Graph`](crate::Graph) too, whose owner may not be stored yet.
+    #[must_use]
+    pub fn owner<O: crate::model::Model>(&self) -> Option<&O> {
+        self.draft.__core.owner()
+    }
+
     /// `errors.add(:column, "message")`.
     pub fn error<C: crate::model::Column<Model = M>>(&self, column: C, message: impl Into<String>) {
         self.errors

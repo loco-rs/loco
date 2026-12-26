@@ -1,0 +1,106 @@
+//! The owner of a built record, as Rails' `inverse_of` gives it: `car.bulbs.build.car`, in validations too.
+use loco_orm::validate::Validator;
+use loco_orm::Error;
+
+use super::*;
+
+#[model(table_name = "own_cars")]
+#[has_many(bulbs: Bulb, foreign_key = car_id)]
+#[has_one(spare: Bulb, foreign_key = car_id)]
+pub struct Car {
+    pub id: Id<Car>,
+    pub name: String,
+    pub dark: bool,
+}
+
+#[model(table_name = "own_bulbs", validate = lit)]
+#[belongs_to(car: Car)]
+pub struct Bulb {
+    pub id: Id<Bulb>,
+    pub car_id: Option<Id<Car>>,
+    pub color: String,
+}
+
+fn lit(bulb: &Validator<'_, Bulb>) {
+    assert!(bulb.owner::<Shop>().is_none());
+    if bulb.owner::<Car>().is_some_and(|car| car.dark) {
+        bulb.error(Bulb::color, "is off");
+    }
+}
+
+#[tokio::test]
+async fn a_built_record_knows_its_owner() {
+    for options in targets("own_qb_owned").await {
+        let db = Db::connect_with(options).await.unwrap();
+        let key = match db.dialect() {
+            Dialect::Postgres => "bigserial PRIMARY KEY",
+            _ => "INTEGER PRIMARY KEY",
+        };
+        run(
+            &db,
+            &format!("CREATE TABLE own_cars (id {key}, name text NOT NULL, dark boolean NOT NULL)"),
+        )
+        .await;
+        run(
+            &db,
+            &format!("CREATE TABLE own_bulbs (id {key}, car_id bigint, color text NOT NULL)"),
+        )
+        .await;
+        let car = |dark| Car::new().set(Car::name, "honda").set(Car::dark, dark);
+        let bulb = || Bulb::new().set(Bulb::color, "red");
+        let (light, dark) = (
+            car(false).create().on(&db).await.unwrap(),
+            car(true).create().on(&db).await.unwrap(),
+        );
+
+        let built = dark.assoc(Car::bulbs).build(bulb());
+        assert_eq!(built.owner::<Car>(), Some(&dark));
+        assert!(built.owner::<Shop>().is_none());
+        assert!(built.validate().is_err() && built.clone().validate().is_err());
+        let one = dark.assoc(Car::spare).build(bulb());
+        assert_eq!(one.owner::<Car>(), Some(&dark));
+        let refused = |made: Result<Bulb>, how: &str| {
+            assert!(
+                matches!(
+                    made,
+                    Err(Error::Validation(_) | Error::HasOneNotSaved { .. })
+                ),
+                "{how}: {made:?}"
+            );
+        };
+        refused(built.create().on(&db).await, "build, create");
+        refused(
+            dark.assoc(Car::bulbs).create(bulb()).on(&db).await,
+            "has_many create",
+        );
+        refused(
+            dark.assoc(Car::spare).create(bulb()).on(&db).await,
+            "has_one create",
+        );
+        refused(
+            dark.assoc(Car::spare).set_new(bulb()).on(&db).await,
+            "has_one set_new",
+        );
+
+        assert!(light.assoc(Car::bulbs).build(bulb()).validate().is_ok());
+        let made = light
+            .assoc(Car::bulbs)
+            .create(bulb())
+            .on(&db)
+            .await
+            .unwrap();
+        assert_eq!(made.car_id, Some(light.id));
+        light
+            .assoc(Car::bulbs)
+            .build(bulb())
+            .create()
+            .on(&db)
+            .await
+            .unwrap();
+        // The owner is no column: the shape goes into a bulk write as before.
+        let rows = [light.assoc(Car::bulbs).build(bulb())];
+        Bulb::insert_all(rows).run().on(&db).await.unwrap();
+        assert_eq!(Bulb::query().count().on(&db).await.unwrap(), 3);
+        db.close().await;
+    }
+}

@@ -68,6 +68,8 @@ pub struct Built<M: Model> {
     values: Vec<(&'static str, Bind)>,
     /// `values` with the digests of its passwords, once one of them was read.
     settled: std::sync::OnceLock<Vec<(&'static str, Bind)>>,
+    /// The record it is built for, a [`Bind::Held`].
+    owner: Option<Bind>,
     _model: PhantomData<fn() -> M>,
 }
 
@@ -76,6 +78,7 @@ impl<M: Model> Clone for Built<M> {
         Self {
             values: self.values.clone(),
             settled: self.settled.clone(),
+            owner: self.owner.clone(),
             _model: PhantomData,
         }
     }
@@ -86,8 +89,23 @@ impl<M: Model> Built<M> {
         Self {
             values,
             settled: std::sync::OnceLock::new(),
+            owner: None,
             _model: PhantomData,
         }
+    }
+
+    /// Built for `owner`.
+    fn of<O: Model>(mut self, owner: &O) -> Self {
+        self.owner = Some(super::owner_bind(owner));
+        self
+    }
+
+    /// The values, marked with the owner for the model's checks.
+    fn marked(&self, mut values: Vec<(&'static str, Bind)>) -> Vec<(&'static str, Bind)> {
+        if M::VALIDATED || M::HOOKED {
+            values.extend(self.owner.clone().map(|owner| (super::OWNER, owner)));
+        }
+        values
     }
 
     /// The values with every digest, made here on the first call when a password waits for one:
@@ -109,6 +127,16 @@ impl<M: Model> Built<M> {
 }
 
 impl<M: Model> Built<M> {
+    /// The record this one is built for (Rails' `inverse_of`: `car.bulbs.build.car`): `O` is its model. A copy
+    /// of the record that was asked; `None` for a row built in another way.
+    #[must_use]
+    pub fn owner<O: Model>(&self) -> Option<&O> {
+        match self.owner.as_ref()? {
+            Bind::Held(held) => held.get(),
+            _ => None,
+        }
+    }
+
     /// The columns the shape sets, in the order set (for `to_param`).
     pub(crate) fn values(&self) -> &[(&'static str, Bind)] {
         self.settled.get().unwrap_or(&self.values)
@@ -173,7 +201,7 @@ impl<M: Model> Built<M> {
     /// Whether the unsaved row passes the model's `#[validate]` rules (Rails `valid?` on a
     /// new record); rules that need a query (`unique`) are not run.
     pub fn validate(&self) -> std::result::Result<(), crate::error::ValidationErrors> {
-        super::validate_new::<M>(self.values())
+        super::validate_new::<M>(&self.marked(self.values().to_vec()))
     }
 }
 
@@ -184,7 +212,10 @@ impl<M: Writable> Built<M> {
     where
         E: Executor + Suits<M::Write>,
     {
-        super::insert::<M, E>(self.into_values(), db).await
+        let values = self.marked(Vec::new());
+        let mut row = self.into_values();
+        row.extend(values);
+        super::insert::<M, E>(row, db).await
     }
 }
 
@@ -965,7 +996,7 @@ where
         values.extend(link_values::<R>(&one_hop::<R>(), &self.key()));
         let values = with_scope_defaults::<R>(values);
         run_after_build::<R::Target>(&values);
-        Built::new(values)
+        Built::new(values).of(self.owner)
     }
 
     /// [`build`](Self::build) with the collection's `before_add` / `after_add` callbacks run
@@ -998,6 +1029,7 @@ where
                 owner,
                 super::graph::Member::New(super::graph::NewValues::of(&values)),
             )?;
+            super::mark_owner::<R::Target, _>(&mut values, owner);
             let made = insert_in::<R::Target, E>(values, db).await?;
             move_owner_counter::<R, E>(owner, 1, db).await?;
             super::graph::after_add::<R>(owner, super::graph::Member::Stored(&made))?;
@@ -1535,7 +1567,7 @@ where
         values.extend(link_values::<R>(&one_hop::<R>(), &self.key()));
         let values = with_scope_defaults::<R>(values);
         run_after_build::<R::Target>(&values);
-        Built::new(values)
+        Built::new(values).of(self.owner)
     }
 
     /// [`build`](Self::build) that reports the use of a deprecated association (`build_account`
@@ -1584,7 +1616,7 @@ where
         async fn run<R, E>(
             owner: &R::Source,
             key: &R::Key,
-            values: Vec<(&'static str, Bind)>,
+            mut values: Vec<(&'static str, Bind)>,
             db: &E,
         ) -> Result<R::Target>
         where
@@ -1592,6 +1624,7 @@ where
             R::Target: Keyed + Writable,
             E: Executor,
         {
+            super::mark_owner::<R::Target, _>(&mut values, owner);
             let created = insert_in::<R::Target, E>(values, db).await;
             // Rails `save` answers false for a failed validation or a halted callback (the old
             // target still goes), and raises for the database's own refusal: the error is the
@@ -1628,7 +1661,7 @@ where
         async fn run<R, E>(
             owner: &R::Source,
             key: &R::Key,
-            values: Vec<(&'static str, Bind)>,
+            mut values: Vec<(&'static str, Bind)>,
             db: &E,
         ) -> Result<R::Target>
         where
@@ -1636,6 +1669,7 @@ where
             R::Target: Keyed + Writable,
             E: Executor,
         {
+            super::mark_owner::<R::Target, _>(&mut values, owner);
             let old = held_one::<R, E>(owner, key, None, db).await?;
             release_old_one::<R, E>(&one_hop::<R>(), &old, db).await?;
             insert_in::<R::Target, E>(values, db)

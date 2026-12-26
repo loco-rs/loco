@@ -1575,6 +1575,8 @@ pub struct DraftCore<'a> {
     full: bool,
     /// A graph is writing this record with its children attached: `has_many .. presence` is the graph's check.
     attached: bool,
+    /// The record an association builds this one for, a [`Bind::Held`].
+    owner: Option<&'a Bind>,
 }
 
 /// The bit of a context mask a graph sets on its owner's create: children are attached.
@@ -1615,6 +1617,21 @@ impl<'a> DraftCore<'a> {
             contexts: 0,
             full: false,
             attached: false,
+            owner: None,
+        }
+    }
+
+    /// Checked as built for `owner`.
+    pub(crate) const fn built_for(mut self, owner: Option<&'a Bind>) -> Self {
+        self.owner = owner;
+        self
+    }
+
+    /// The record an association builds this one for, when it is an `O`.
+    pub(crate) fn owner<O: 'static>(&self) -> Option<&O> {
+        match self.owner? {
+            Bind::Held(held) => held.get(),
+            _ => None,
         }
     }
 
@@ -1812,7 +1829,7 @@ impl<'a> DraftCore<'a> {
 
     /// This write over another model's facts, `stored` as that model holds the record.
     const fn seen_as<'b>(
-        &self,
+        &'b self,
         slot: DraftSlot<'b>,
         stored: Option<&'b dyn Bound>,
         facts: &'static crate::facts::Facts,
@@ -1824,6 +1841,7 @@ impl<'a> DraftCore<'a> {
             contexts: self.contexts,
             full: self.full,
             attached: self.attached,
+            owner: self.owner,
         }
     }
 }
@@ -1846,6 +1864,7 @@ impl<'a, M: Model> Draft<'a, M> {
     ) -> R {
         let core = &mut self.__core;
         let (contexts, full, attached) = (core.contexts, core.full, core.attached);
+        let owner = core.owner;
         let slot = match &mut core.slot {
             DraftSlot::Create(values) => DraftSlot::Create(values),
             DraftSlot::Update(sets) => DraftSlot::Update(sets),
@@ -1859,6 +1878,7 @@ impl<'a, M: Model> Draft<'a, M> {
                 contexts,
                 full,
                 attached,
+                owner,
             },
             record,
         };
@@ -1905,6 +1925,11 @@ impl<'a, M: Model> Draft<'a, M> {
     /// Check the rules of these contexts instead of the write's own.
     pub(crate) const fn in_contexts(self, contexts: u64) -> Self {
         Self::over(self.__core.in_contexts(contexts), self.record)
+    }
+
+    /// Checked as built for `owner` ([`DraftCore::built_for`]).
+    pub(crate) const fn built_for(self, owner: Option<&'a Bind>) -> Self {
+        Self::over(self.__core.built_for(owner), self.record)
     }
 
     /// Check every column's rules, as `valid?` does on a stored record.

@@ -958,6 +958,24 @@ pub const SKIP_VALIDATION: &str = "\0skip_validation";
 /// column to the database's default.
 pub(crate) const REQUIRED: &str = "\0required";
 
+/// The marker of a row an association makes: the record it is made for, a [`Bind::Held`].
+const OWNER: &str = "\0owner";
+
+/// The [`OWNER`] marker's value.
+fn owner_bind<O: Model>(owner: &O) -> Bind {
+    Bind::Held(crate::types::Held::new(
+        "an owner".to_owned(),
+        owner.clone(),
+    ))
+}
+
+/// Mark a row made for `owner`, when `M` has checks that may ask for it.
+fn mark_owner<M: Model, O: Model>(values: &mut Values, owner: &O) {
+    if M::VALIDATED || M::HOOKED {
+        values.push((OWNER, owner_bind(owner)));
+    }
+}
+
 /// The markers of a create's values.
 #[derive(Default)]
 struct Marks {
@@ -967,6 +985,8 @@ struct Marks {
     contexts: u64,
     /// [`REQUIRED`].
     required: bool,
+    /// [`OWNER`].
+    owner: Option<Bind>,
 }
 
 /// Take the markers (`skip_validation()`, `context(..)`, [`REQUIRED`]) out of a create's values.
@@ -982,6 +1002,9 @@ fn take_marks(given: &mut Vec<(&'static str, Bind)>) -> Marks {
             false
         } else if *name == REQUIRED {
             marks.required = true;
+            false
+        } else if *name == OWNER {
+            marks.owner = Some(bind.clone());
             false
         } else if *name == crate::validate::CONTEXT {
             if let Bind::I64(mask) = bind {
@@ -1002,8 +1025,9 @@ pub fn validate_new<M: Model>(
     given: &[(&'static str, Bind)],
 ) -> Result<(), crate::error::ValidationErrors> {
     let mut values = given.to_vec();
-    let contexts = take_marks(&mut values).contexts;
-    rules_phase::<M>(&mut Draft::creating(&mut values).in_contexts(contexts))
+    let marks = take_marks(&mut values);
+    let draft = Draft::creating(&mut values).in_contexts(marks.contexts);
+    rules_phase::<M>(&mut draft.built_for(marks.owner.as_ref()))
 }
 
 /// [`validate_new`] without the chain's validation callbacks: a graph checks its records up
@@ -1550,6 +1574,7 @@ async fn insert_body(new: &mut dyn Create, given: Values, db: Erased<'_>) -> Res
         skip,
         contexts,
         required,
+        owner,
     } = take_marks(&mut given);
     if kind.hooked {
         // Rails stamps `created_at` / `updated_at` before `before_create` runs, so a hook
@@ -1559,7 +1584,8 @@ async fn insert_body(new: &mut dyn Create, given: Values, db: Erased<'_>) -> Res
     }
     if !skip && kind.validates {
         let core = DraftCore::new(DraftSlot::Create(&mut given), None, model);
-        let checked = steps::validation(kind, core.in_contexts(contexts), None, db).await;
+        let core = core.in_contexts(contexts).built_for(owner.as_ref());
+        let checked = steps::validation(kind, core, None, db).await;
         if required {
             with_missing(model, &given, checked, kind.may_fill)?;
         } else {
@@ -2858,9 +2884,11 @@ where
         skip,
         contexts,
         required,
+        owner,
     } = take_marks(&mut given);
     if !skip {
-        let checked = check_rules::<M>(&Draft::creating(&mut given).in_contexts(contexts));
+        let draft = Draft::creating(&mut given).in_contexts(contexts);
+        let checked = check_rules::<M>(&draft.built_for(owner.as_ref()));
         if required {
             with_missing(model, &given, checked, may_fill::<M>)?;
         } else {
