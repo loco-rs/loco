@@ -156,7 +156,7 @@ pub(super) async fn read(exec: Erased<'_>, table: &str) -> Result<Option<Live>> 
         .into_iter()
         .filter(|i| i.name.starts_with("sqlite_autoindex"))
         .collect::<Vec<_>>();
-    let def = table_def(&db, &sql, &automatic)?;
+    let def = table_def(&db, &sql, &automatic);
     let mut indexes: Vec<IndexDef> = db
         .indexes
         .iter()
@@ -205,13 +205,13 @@ fn index_def(table: &str, i: &DbIndex, force_unique: bool) -> Result<IndexDef> {
     })
 }
 
-fn table_def(db: &DbTable, sql: &str, automatic: &[DbIndex]) -> Result<TableDef> {
+fn table_def(db: &DbTable, sql: &str, automatic: &[DbIndex]) -> TableDef {
     let key = db.primary_key();
     let mut columns = Vec::with_capacity(db.columns.len());
     for c in &db.columns {
-        columns.push(column_def(&db.name, c, sql, key.len() == 1, automatic)?);
+        columns.push(column_def(&db.name, c, sql, key.len() == 1, automatic));
     }
-    Ok(TableDef {
+    TableDef {
         name: db.name.clone(),
         columns,
         primary_key: if key.len() > 1 {
@@ -242,7 +242,7 @@ fn table_def(db: &DbTable, sql: &str, automatic: &[DbIndex]) -> Result<TableDef>
         temporary: false,
         unlogged: false,
         options: table_options(sql),
-    })
+    }
 }
 
 /// `WITHOUT ROWID`, `STRICT`: what follows the column list in the table's own SQL.
@@ -325,7 +325,7 @@ fn column_type(table: &str, c: &DbColumn, sql: &str) -> ColType {
 
 /// The fractional digits the declared type of a time column gives: `datetime` has none, where a
 /// migration's default is `datetime(6)`.
-fn precision_of(ty: &ColType, c: &DbColumn) -> Precision {
+const fn precision_of(ty: &ColType, c: &DbColumn) -> Precision {
     match (ty, c.precision) {
         (ColType::Time | ColType::DateTime | ColType::Timestamp, Some(n)) => Precision::Digits(n),
         (ColType::Time | ColType::DateTime | ColType::Timestamp, None) => Precision::Unset,
@@ -386,7 +386,7 @@ fn column_def(
     sql: &str,
     single_key: bool,
     automatic: &[DbIndex],
-) -> Result<ColumnDef> {
+) -> ColumnDef {
     let ty = column_type(table, c, sql);
     let precision = precision_of(&ty, c);
     let mut def = ColumnDef::new(&c.name, ty);
@@ -425,5 +425,5 @@ fn column_def(
         def.generated = Some(expression.clone());
         def.generated_virtual = c.generated_virtual;
     }
-    Ok(def)
+    def
 }

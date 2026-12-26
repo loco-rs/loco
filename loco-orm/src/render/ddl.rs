@@ -656,13 +656,13 @@ fn fk_core(fk: &ForeignKeyDef, ref_table: &str) -> String {
 /// (`CONSTRAINT "n"`), SQLite does not. On SQLite a schema-qualified `ref_table`
 /// is written with its table part only (`"r"`; SQLite rejects a
 /// schema there).
-fn inline_foreign_key(fk: &ForeignKeyDef, dialect: Dialect) -> Result<String> {
+fn inline_foreign_key(fk: &ForeignKeyDef, dialect: Dialect) -> String {
     if dialect == Dialect::Postgres {
-        return Ok(format!(
+        return format!(
             "CONSTRAINT {} {}",
             quote(&fk.name),
             fk_core(fk, &quote_table(&fk.ref_table))
-        ));
+        );
     }
     let (_, table) = split_table_name(&fk.ref_table);
     // Rails' sqlite3 adapter names an inline foreign key too and breaks it over lines:
@@ -682,7 +682,7 @@ fn inline_foreign_key(fk: &ForeignKeyDef, dialect: Dialect) -> Result<String> {
         actions.push(format!("ON UPDATE {}", fk_action_sql(action)));
     }
     sql.push_str(&actions.join(" "));
-    Ok(sql)
+    sql
 }
 
 /// `CREATE TABLE`, under `as_name` (the rebuild's `<table>__new`) when given.
@@ -708,7 +708,7 @@ fn create_table(
     if !def.primary_key.is_empty() {
         items.push(format!("PRIMARY KEY ({})", quote_list(&def.primary_key)));
     }
-    let (inline, later) = foreign_key_items(def, dialect, &mut items)?;
+    let (inline, later) = foreign_key_items(def, dialect, &mut items);
     for check in &def.checks {
         // Rails' sqlite3 adapter writes the name as given: `CONSTRAINT age_ok CHECK (age >= 0)`.
         let name = if dialect == Dialect::Sqlite {
@@ -771,7 +771,7 @@ fn foreign_key_items(
     def: &TableDef,
     dialect: Dialect,
     items: &mut Vec<String>,
-) -> Result<(Vec<String>, Vec<String>)> {
+) -> (Vec<String>, Vec<String>) {
     let mut later = Vec::new();
     // Deferrable keys on SQLite go inline after the checks; on PostgreSQL (and a key
     // that is not validated) they are an ALTER TABLE after the CREATE.
@@ -789,9 +789,9 @@ fn foreign_key_items(
             later.push(add_foreign_key(fk, dialect));
             continue;
         }
-        items.push(inline_foreign_key(fk, dialect)?);
+        items.push(inline_foreign_key(fk, dialect));
     }
-    Ok((inline, later))
+    (inline, later)
 }
 
 /// A comment's text, or `NULL` for none; a blank one is none, as in Rails.

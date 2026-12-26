@@ -149,11 +149,19 @@ impl PgKind {
 }
 
 /// [`type_name`] of a type named in a model, kept once per name.
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "`pg` exports what is `pub` here"
+)]
 pub(crate) fn type_cast(name: &'static str) -> &'static str {
     interned(name, false)
 }
 
 /// The array type of [`type_cast`].
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "`pg` exports what is `pub` here"
+)]
 pub(crate) fn array_of(name: &'static str) -> &'static str {
     interned(name, true)
 }
@@ -170,6 +178,10 @@ fn interned(name: &'static str, array: bool) -> &'static str {
 /// `app.Mood` is `"app"."Mood"`. The parts PostgreSQL writes after a name stay outside the
 /// quotes (`zip[]`, `geometry(Point,4326)`), a part already in quotes is not quoted again, and
 /// the types SQL spells with keywords (`character varying(20)`) are written as they are.
+#[allow(
+    clippy::redundant_pub_crate,
+    reason = "`pg` exports what is `pub` here"
+)]
 pub(crate) fn type_name(name: &str) -> String {
     let mut base = name.trim_end();
     while let Some((head, size)) = base.strip_suffix(']').and_then(|b| b.rsplit_once('[')) {

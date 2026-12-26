@@ -18,10 +18,10 @@ use crate::error::Dialect;
 use crate::exec::{Executor, Hooks};
 
 /// For each column of the list as built, its position in the list as sent; empty when they agree.
-pub(crate) type Positions = Arc<[usize]>;
+pub type Positions = Arc<[usize]>;
 
 /// How the list of one read was written.
-pub(crate) enum Listed {
+pub enum Listed {
     /// As built.
     Built,
     /// As built; the first row will tell the table's order.
@@ -31,10 +31,10 @@ pub(crate) enum Listed {
 }
 
 /// The model and the table a list was built for.
-pub(crate) type Key = (&'static str, &'static str);
+pub type Key = (&'static str, &'static str);
 
 /// Write the select list in the table's order, where that helps and the order is known.
-pub(crate) fn in_table_order<E: Executor>(ast: &mut SelectAst, db: &E) -> Listed {
+pub fn in_table_order<E: Executor>(ast: &mut SelectAst, db: &E) -> Listed {
     if db.dialect() != Dialect::Postgres || !sorts_whole_rows(ast) {
         return Listed::Built;
     }

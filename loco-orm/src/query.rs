@@ -227,8 +227,8 @@ pub(crate) async fn fetch_loaded<M: Model, L: LoadSet<M>, E: Executor>(
 pub(crate) async fn fetch_as<T, E: Executor>(
     mut ast: SelectAst,
     model: &'static str,
-    found: &dyn Fn(&Row) -> Result<T>,
-    bind: &dyn Fn(&T, &str) -> Option<crate::types::Bind>,
+    found: &(dyn Fn(&Row) -> Result<T> + Sync),
+    bind: &(dyn Fn(&T, &str) -> Option<crate::types::Bind> + Sync),
     db: &E,
 ) -> Result<Vec<T>> {
     if ast.narrowed {

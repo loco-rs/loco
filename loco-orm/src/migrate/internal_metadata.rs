@@ -105,17 +105,17 @@ impl InternalMetadata {
     }
 
     /// Whether the table is there. `false` when the metadata is disabled.
-    #[allow(clippy::items_after_statements, reason = "helper by its single use")]
     pub async fn table_exists<E: Executor>(&self, db: &E) -> Result<bool> {
         self.table_exists_on(Erased::new(db)).await
     }
 
     #[boxed]
     async fn table_exists_on(&self, db: Erased<'_>) -> Result<bool> {
+        use crate::migrate::reflect::Reflect;
+
         if !self.enabled {
             return Ok(false);
         }
-        use crate::migrate::reflect::Reflect;
         db.schema().table_exists(&self.table).await
     }
 

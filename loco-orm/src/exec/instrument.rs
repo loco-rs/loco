@@ -1243,7 +1243,7 @@ impl Pending {
                 let taken = self
                     .receiver
                     .as_ref()
-                    .map_or(0, |receiver| receiver.taken());
+                    .map_or(0, super::receive::Receiver::taken);
                 Outcome::Returned(u64::try_from(taken + rows.len()).unwrap_or(u64::MAX))
             }
             Err(error) => Outcome::Failed(error),

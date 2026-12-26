@@ -397,6 +397,7 @@ pub trait Inspect: Model {
 /// attribute in `extra`), skipping a name the record does not hold (Rails `_has_attribute?`).
 #[doc(hidden)]
 #[inline(always)]
+#[must_use]
 pub fn lines<M: Model>(
     binds: &[Bind],
     extra: &[(&'static str, Bind)],

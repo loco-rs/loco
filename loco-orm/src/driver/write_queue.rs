@@ -18,8 +18,23 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use crate::error::{Error, Result, TimeoutSource};
 
 /// One writer's turn, over when this is dropped.
-pub struct Turn {
-    _permit: OwnedSemaphorePermit,
+///
+/// It gives the permit back itself instead of holding one: clippy takes whatever holds a permit for
+/// a lock guard, and every [`Db`](crate::Db) can reach a transaction that has the turn.
+pub struct Turn(Arc<Semaphore>);
+
+impl Turn {
+    fn new(permit: OwnedSemaphorePermit) -> Self {
+        let gate = Arc::clone(permit.semaphore());
+        permit.forget();
+        Self(gate)
+    }
+}
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        self.0.add_permits(1);
+    }
 }
 
 /// The queue of one database file, shared by every pool of the process on that file.
@@ -56,7 +71,7 @@ impl WriteQueue {
     pub(super) async fn turn(&self) -> Result<Turn> {
         // Free only when nobody waits: a permit let go is handed to the first in the queue.
         if let Ok(permit) = Arc::clone(&self.gate).try_acquire_owned() {
-            return Ok(Turn { _permit: permit });
+            return Ok(Turn::new(permit));
         }
         // On the heap: a statement that does not wait should not carry the room for it.
         Box::pin(self.wait()).await
@@ -66,7 +81,7 @@ impl WriteQueue {
         let started = Instant::now();
         let permit = tokio::time::timeout(self.limit, Arc::clone(&self.gate).acquire_owned()).await;
         match permit {
-            Ok(Ok(permit)) => Ok(Turn { _permit: permit }),
+            Ok(Ok(permit)) => Ok(Turn::new(permit)),
             _ => Err(Error::StatementTimeout {
                 by: TimeoutSource::DatabaseLocked {
                     waited: started.elapsed(),
@@ -244,7 +259,8 @@ pub struct Writer {
 #[must_use]
 pub(super) struct Joined {
     /// A turn for this statement alone.
-    _turn: Option<Turn>,
+    #[allow(dead_code, reason = "held for its drop")]
+    turn: Option<Turn>,
     begins: bool,
     ends: bool,
 }
@@ -271,7 +287,7 @@ impl Writer {
             return Ok(joined);
         }
         match (effect(sql), &self.place) {
-            (Effect::Writes, Place::Outside) => joined._turn = Some(queue.turn().await?),
+            (Effect::Writes, Place::Outside) => joined.turn = Some(queue.turn().await?),
             (Effect::Writes, Place::Fresh) => self.place = Place::Turn(queue.turn().await?),
             (Effect::Reads, Place::Fresh) | (Effect::Unknown, Place::Fresh | Place::Outside) => {
                 self.place = Place::Apart;

@@ -353,7 +353,7 @@ impl Generator<'_> {
 
         // Rails `reload` on a strict row: only for a model with a key (a keyless one has no row to read again).
         // Only a relation that goes through another can be named there.
-        let related_through = self.relations.iter().any(|r| r.goes_through()).then(|| quote! {
+        let related_through = self.relations.iter().any(super::relation_parse::RelationDecl::goes_through).then(|| quote! {
                 /// [`Self::related`] of a `through` relation.
                 #[inline]
                 pub fn related_through<R>(

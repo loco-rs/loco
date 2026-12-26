@@ -507,8 +507,9 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// Keep only the given clauses, drop the others (Rails `only`):
     /// `query.only([Clause::Where, Clause::Order])`.
     pub fn only<const N: usize>(mut self, keep: [Clause; N]) -> Self {
-        self.ast.refined();
         use crate::query::Unscope;
+
+        self.ast.refined();
         for clause in [
             Clause::Where,
             Clause::Order,

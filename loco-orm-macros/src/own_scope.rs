@@ -9,7 +9,7 @@ use proc_macro2::{Delimiter, TokenStream, TokenTree};
 use quote::quote;
 
 /// `tokens` (a list of items) with its `impl` blocks moved into one `const _`.
-pub(crate) fn move_impls(tokens: TokenStream) -> TokenStream {
+pub fn move_impls(tokens: TokenStream) -> TokenStream {
     let (mut items, mut impls) = (TokenStream::new(), TokenStream::new());
     for item in split(tokens) {
         if is_impl(&item) {

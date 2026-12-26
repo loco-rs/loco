@@ -11,7 +11,7 @@ use crate::exec::{Current, Erased};
 use crate::model::{Keyed, Model, Writable};
 
 /// A record to destroy or delete.
-pub(crate) struct Doomed(Box<dyn Destroys>);
+pub struct Doomed(Box<dyn Destroys>);
 
 impl Doomed {
     #[inline(always)]
@@ -33,7 +33,7 @@ impl Doomed {
 }
 
 /// A record to update, and the row once it is.
-pub(crate) struct Edited(Edit);
+pub struct Edited(Edit);
 
 impl Edited {
     /// `record` is the row as it was read, so a `lock_version` refuses a stale write.
@@ -60,7 +60,7 @@ impl Edited {
 }
 
 /// A row to insert, and the record once it is.
-pub(crate) struct Made(New);
+pub struct Made(New);
 
 impl Made {
     /// The row, and its values with those the model generates.

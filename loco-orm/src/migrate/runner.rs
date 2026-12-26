@@ -1884,7 +1884,7 @@ impl<'a> Migrator<'a> {
             }
             let found = held
                 .iter()
-                .find(|k| k.to_table == fk.ref_table && k.columns == fk.columns)
+                .find(|k| (&k.to_table, &k.columns) == (&fk.ref_table, &fk.columns))
                 .or_else(|| {
                     held.iter()
                         .find(|k| fk.any_column && k.to_table == fk.ref_table)

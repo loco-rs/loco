@@ -224,6 +224,22 @@ fn wire(
     }
 }
 
+/// The names are written into `SET` as they are.
+fn check_variable_names(config: &PoolConfig) -> Result<()> {
+    for (name, _) in &config.session_variables {
+        if name.is_empty()
+            || !name
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.')
+        {
+            return Err(Error::Configuration(format!(
+                "session variable name `{name}` must be letters, digits, `_` or `.`"
+            )));
+        }
+    }
+    Ok(())
+}
+
 pub(super) async fn connect(
     config: &PoolConfig,
     lost: std::sync::Arc<std::sync::atomic::AtomicBool>,
@@ -255,17 +271,7 @@ pub(super) async fn connect(
     if let Some(d) = config.statement_timeout {
         startup.push(("statement_timeout".to_owned(), d.as_millis().to_string()));
     }
-    for (name, _) in &config.session_variables {
-        if name.is_empty()
-            || !name
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.')
-        {
-            return Err(Error::Configuration(format!(
-                "session variable name `{name}` must be letters, digits, `_` or `.`"
-            )));
-        }
-    }
+    check_variable_names(config)?;
     let variables = config.session_variables.clone();
     let configure = config.configure_connection.clone();
     let options = PgConnectOptions::from_str(&config.url)
@@ -856,7 +862,7 @@ where
                 // `None`: the receiver left while the server was still working.
                 let next = std::future::poll_fn(|cx| match rows.as_mut().poll_next(cx) {
                     std::task::Poll::Pending => left.as_mut().poll(cx).map(|()| None),
-                    ready => ready.map(Some),
+                    std::task::Poll::Ready(row) => std::task::Poll::Ready(Some(row)),
                 });
                 let Some(next) = next.await else {
                     ended = rest_ends(&mut rows).await;

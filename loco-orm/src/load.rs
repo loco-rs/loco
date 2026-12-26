@@ -3182,6 +3182,7 @@ pub struct RelationInfo {
 #[doc(hidden)]
 #[allow(
     missing_debug_implementations,
+    clippy::struct_excessive_bools,
     reason = "function pointers and constants"
 )]
 pub struct RelationFacts {
