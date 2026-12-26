@@ -1172,9 +1172,9 @@ async fn associations__nested_through_associations__test_has_many_through_reset_
     check("L658", &from_find);
 }
 
-/// `Post.joins(:special_comments_ratings).where(id: ..)` is joined link by link
-/// (`join(Post::special_comments).joins(SpecialComment::ratings)`): a through relation's join brings
-/// only its target into the scope, so the `comments.type` condition is written over the joined link.
+/// `Post.joins(:special_comments_ratings).where(id: ..)`: a through relation's join brings only its
+/// target into the scope, so the typed `comments.type` condition, whose SQL is compared, joins link
+/// by link; the join of the through relation takes the condition as text.
 #[tokio::test]
 async fn associations__nested_through_associations__test_has_many_through_with_sti_on_through_reflection(
 ) {
@@ -1204,6 +1204,17 @@ async fn associations__nested_through_associations__test_has_many_through_with_s
         let (rows, sql) = capture(scope.all().on(&tx)).await;
         check_relation_sql(key, &sql);
         // `assert_empty` for `Comment`, `assert_not_empty` for the two STI kinds.
+        // The through relation itself in the join; its links are not in the typed scope.
+        let through = AhPost::query()
+            .joins(AhPost::special_comments_ratings)
+            .filter(AhPost::id.eq(Id::<AhPost>::new(STI_COMMENTS)))
+            .filter(loco_orm::raw::condition("comments.type = ?").bind(kind))
+            .all()
+            .on(&tx)
+            .await;
+        if through.unwrap().is_empty() != (kind == StiAhCommentKind::Comment) {
+            panic!("{key}: the through join returned the wrong rows");
+        }
         if rows.unwrap().is_empty() != (kind == StiAhCommentKind::Comment) {
             panic!("{key}: the STI join returned the wrong rows");
         }
@@ -1237,6 +1248,17 @@ async fn associations__nested_through_associations__test_has_many_through_with_s
             .filter(AhSpecialComment::type_.eq(kind));
         let (rows, sql) = capture(scope.all().on(&tx)).await;
         check_relation_sql(key, &sql);
+        // The through relation itself in the join; its links are not in the typed scope.
+        let through = AhPost::query()
+            .joins(AhPost::special_comments_ratings_taggings)
+            .filter(AhPost::id.eq(Id::<AhPost>::new(STI_COMMENTS)))
+            .filter(loco_orm::raw::condition("comments.type = ?").bind(kind))
+            .all()
+            .on(&tx)
+            .await;
+        if through.unwrap().is_empty() != (kind == StiAhCommentKind::Comment) {
+            panic!("{key}: the through join returned the wrong rows");
+        }
         if rows.unwrap().is_empty() != (kind == StiAhCommentKind::Comment) {
             panic!("{key}: the STI join returned the wrong rows");
         }
