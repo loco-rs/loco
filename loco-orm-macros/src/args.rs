@@ -537,8 +537,12 @@ pub fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                     ))
                 }
             },
-            // Bare: the process-wide default (`loco_orm::filter::set_default`), as without it.
-            ("filter_attributes", Meta::Path(_)) => {}
+            ("filter_attributes", Meta::Path(path)) => {
+                return Err(Error::new(
+                    path.span(),
+                    "a bare `filter_attributes` does nothing: every model filters what `loco_orm::filter::set_default` names; a list of its own is `filter_attributes = [AttrFilter::name_contains(\"token\")]`",
+                ))
+            }
             ("filter_attributes", Meta::NameValue(pair)) => {
                 let Expr::Array(list) = &pair.value else {
                     return Err(Error::new(

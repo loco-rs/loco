@@ -1238,7 +1238,7 @@ assert_eq!(login.attribute_for_inspect(Login::password), "[FILTERED]");
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Plain>(&db).await?; run(&db).await }
 # use loco_orm::filter;
-# #[model(table_name = "at_plain", filter_attributes)]
+# #[model(table_name = "at_plain")]
 # pub struct Plain { pub id: Id<Plain>, pub name: Option<String> }
 # async fn run(db: &Db) -> Result<()> {
 # let plain = Plain::new().set(Plain::name, "ab").create().on(db).await?;

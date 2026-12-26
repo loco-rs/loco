@@ -45,7 +45,7 @@ loco_orm_conformance::ser_model!(UnfilteredAccount);
 
 /// `Admin::Account` with `filter_attributes` on (bare: the process-wide default,
 /// `loco_orm::filter::set_default`). The option is opt-in: a model without it keeps the derived `Debug`.
-#[model(table_name = "admin_accounts", filter_attributes)]
+#[model(table_name = "admin_accounts")]
 pub struct FilteredAccount {
     pub id: Id<FilteredAccount>,
     pub name: Option<String>,
@@ -53,7 +53,7 @@ pub struct FilteredAccount {
 loco_orm_conformance::ser_model!(FilteredAccount);
 
 /// `Admin::User` with `filter_attributes` on.
-#[model(table_name = "admin_users", filter_attributes)]
+#[model(table_name = "admin_users")]
 pub struct FilteredUser {
     pub id: Id<FilteredUser>,
     pub name: Option<String>,
@@ -73,7 +73,7 @@ pub struct FilteredUser {
 loco_orm_conformance::ser_model!(FilteredUser);
 
 /// `User` with `filter_attributes` on.
-#[model(table_name = "users", filter_attributes)]
+#[model(table_name = "users")]
 pub struct FilteredAuthUser {
     pub id: Id<FilteredAuthUser>,
     pub token: Option<String>,
