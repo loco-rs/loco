@@ -3,9 +3,10 @@
 //! primary key. Every row asserts against the PostgreSQL trace.
 use loco_orm::prelude::*;
 use loco_orm::raw;
+use loco_orm::NewRow;
 use loco_orm::types::cast::Casted;
-use loco_orm::types::{Attr, AttributeInput, UuidAttr};
-use loco_orm_conformance::mig::Sym;
+use loco_orm::types::{Attr, AttributeInput, SqlType, UuidAttr};
+use loco_orm_conformance::mig::{Mig, Sym};
 use loco_orm_conformance::oracle::check_err;
 use loco_orm_conformance::oracle::{check_passes, check_random_set, rails_skipped};
 use loco_orm_conformance::prelude::*;
@@ -37,6 +38,14 @@ impl Ser for Class {
 #[model(table_name = "uuid_data_type")]
 pub struct UuidType {
     pub id: Id<UuidType>,
+    pub guid: Option<Guid>,
+}
+
+/// `validates :guid, uniqueness: { case_sensitive: false }`.
+#[model(table_name = "uuid_data_type")]
+pub struct UniqueUuid {
+    pub id: Id<UniqueUuid>,
+    #[validate(uniqueness(case_insensitive))]
     pub guid: Option<Guid>,
 }
 
@@ -94,8 +103,11 @@ async fn adapters__postgresql__uuid__test_data_type_of_uuid_types() {
     check("L95", &Sym::new(logical));
     check("L96", &c.sql_type);
     check("L97", &!c.array);
-    // A uuid attribute casts text to a `Uuid`: it is not a binary type.
-    check("L100", &guid(FORMATS[0]).is_some());
+    // The attribute's own type is declared as a uuid, not as bytes.
+    check(
+        "L100",
+        &(<Guid as SqlType>::LOGICAL != <Vec<u8> as SqlType>::LOGICAL),
+    );
 }
 
 #[tokio::test]
@@ -255,9 +267,9 @@ async fn adapters__postgresql__uuid__test_uniqueness_validation_ignores_uuid() {
     }
     let cx = Cx::isolated(&[]).await;
     uuid_data_type(&cx).await;
-    let record = UuidType::new()
+    let record = UniqueUuid::new()
         .set(
-            UuidType::guid,
+            UniqueUuid::guid,
             guid("a0ee-bc99-9c0b-4ef8-bb6d-6bb9-bd38-0a11"),
         )
         .create()
@@ -265,14 +277,23 @@ async fn adapters__postgresql__uuid__test_uniqueness_validation_ignores_uuid() {
         .await
         .unwrap();
     check("L208", &record.guid.is_some());
-    // The same value in another spelling is the duplicate a uniqueness check finds.
-    let dup = guid("A0EEBC99-9C0B-4EF8-BB6D-6BB9BD380A11").unwrap();
-    let taken = UuidType::filter(UuidType::guid.eq(dup))
-        .exists()
-        .on(cx.db())
-        .await
-        .unwrap();
-    check("L209", &taken);
+    // `duplicate_record.valid?` runs the validator's SELECT, whose LOWER() must leave a uuid alone.
+    let (duplicate, sql) = capture(async {
+        UniqueUuid::new()
+            .set(UniqueUuid::guid, record.guid.clone())
+            .validate_with()
+            .on(cx.db())
+            .await
+    })
+    .await;
+    assert_eq!(sql.statements.len(), 1);
+    match duplicate {
+        Ok(_) => check("L209", &false),
+        Err(e) => {
+            assert!(e.validation().is_some(), "{e}");
+            check("L209", &true);
+        }
+    }
 }
 
 #[tokio::test]
@@ -321,19 +342,23 @@ async fn adapters__postgresql__uuid__test_id_allows_default_override_via_nil() {
     if rails_skipped() {
         return;
     }
-    let cx = Cx::isolated(&[]).await;
-    raw::execute("CREATE TABLE pg_uuids (id uuid PRIMARY KEY, name varchar)")
-        .run()
-        .on(cx.db())
-        .await
-        .unwrap();
+    let mut m = Mig::new().await;
+    // `create_table("pg_uuids", id: :uuid, default: nil)`.
+    m.apply(|s| {
+        s.create_table("pg_uuids", |t| {
+            t.uuid_id().no_default();
+            t.string("name").null();
+        });
+    })
+    .await
+    .unwrap();
     let default: (Option<String>,) = raw::query(
         "SELECT pg_get_expr(d.adbin, d.adrelid) FROM pg_attribute a \
          LEFT OUTER JOIN pg_attrdef d ON a.attrelid = d.adrelid AND a.attnum = d.adnum \
          WHERE a.attname = 'id' AND a.attrelid = 'pg_uuids'::regclass",
     )
     .one()
-    .on(cx.db())
+    .on(m.db())
     .await
     .unwrap();
     check("L340", &default.0);
@@ -393,24 +418,15 @@ async fn adapters__postgresql__uuid__test_invalid_uuid_dont_match_to_nil() {
     let cx = Cx::isolated(&[]).await;
     uuid_data_type(&cx).await;
     UuidType::new().create().on(cx.db()).await.unwrap();
-    // "" and "foobar" cast to nil: Rails asks `guid = NULL`, which no row satisfies.
+    // "" and "foobar" cast to nil: Rails asks `guid = NULL`, which no row satisfies. `eq` takes no `None`; the
+    // values that did cast, none here, go to `in_list`. The row with a NULL guid must not match.
     for (line, input) in [("L120", ""), ("L121", "foobar")] {
-        let matches = match guid(input) {
-            Some(g) => UuidType::filter(UuidType::guid.eq(g))
-                .count()
-                .on(cx.db())
-                .await
-                .unwrap(),
-            None => raw::query::<(i64,)>("SELECT count(*) FROM uuid_data_type WHERE guid = NULL")
-                .one()
-                .on(cx.db())
-                .await
-                .unwrap()
-                .0
-                .try_into()
-                .unwrap(),
-        };
-        check_passes(line, matches == 0);
+        let matches = UuidType::filter(UuidType::guid.in_list(guid(input)))
+            .all()
+            .on(cx.db())
+            .await
+            .unwrap();
+        check_passes(line, matches.is_empty());
     }
 }
 

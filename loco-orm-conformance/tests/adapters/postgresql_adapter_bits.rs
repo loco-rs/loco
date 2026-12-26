@@ -1,4 +1,5 @@
 //! `adapters/postgresql/{bind_parameter,connection,case_insensitive}_test.rb`, the rows left from the first batch (D2913).
+use super::xm_pg_support::connect_same_db;
 use loco_orm::raw;
 use loco_orm::sql::lower;
 use loco_orm::types::Bind;
@@ -42,15 +43,19 @@ async fn adapters__postgresql__connection__test_prepare_false_with_binds() {
     if rails_skipped() {
         return;
     }
-    let cx = Cx::new(&[]).await;
-    let tx = cx.tx().await;
+    let cx = Cx::isolated(&[]).await;
+    // `prepared_statements` stubbed to false: a pool that prepares nothing.
+    let db = connect_same_db(cx.db(), |o| o.prepared_statements(false)).await;
+    assert!(!db.prepared_statements_enabled());
     // `exec_query("SELECT $1::integer", "SQL", [42], prepare: false).rows`
     let rows = raw::query::<(i32,)>("SELECT $1::integer")
         .bind(42_i32)
         .all()
-        .on(&tx)
+        .on(&db)
         .await
         .unwrap();
+    // `prepare: false`: the statement did not enter the registry.
+    assert_eq!(db.prepared_statements(), Vec::<String>::new());
     check(
         "L148",
         &rows.into_iter().map(|r| vec![r.0]).collect::<Vec<_>>(),

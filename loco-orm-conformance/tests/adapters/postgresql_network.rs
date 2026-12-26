@@ -2,6 +2,8 @@
 use loco_orm::migrate::prelude::*;
 use loco_orm::pg::{Cidr, Inet, MacAddr};
 use loco_orm::prelude::*;
+use loco_orm::raw;
+use loco_orm::types::cast::Casted;
 use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
@@ -144,10 +146,9 @@ async fn adapters__postgresql__network__test_network_types() {
         .on(m.db())
         .await
         .unwrap();
-    let a = PostgresqlNetworkAddress::find(a.id)
-        .on(m.db())
-        .await
-        .unwrap();
+    let a = a.reload().on(m.db()).await;
+    check_held("L68", &["assert"], a.is_ok());
+    let a = a.unwrap();
     check("L69", &ip(a.cidr_address.unwrap().addr));
     check("L70", &ip(a.inet_address.unwrap().addr));
     check("L71", &a.mac_address.unwrap().to_string());
@@ -159,29 +160,34 @@ async fn adapters__postgresql__network__test_invalid_network_address() {
         return;
     }
     let m = with_table().await;
-    // Rails casts "invalid addr" to nil and keeps the text before the cast; here a bad address does not parse,
-    // so it is never a value: `nil`, and the row stored without it reads back as the column default.
-    check(
-        "L77",
-        &"invalid addr".parse::<Cidr>().ok().map(|c| c.to_string()),
-    );
-    check(
-        "L78",
-        &"invalid addr".parse::<Inet>().ok().map(|c| c.to_string()),
-    );
+    // Rails casts "invalid addr" to nil and keeps the text before the cast: `Casted`, over the type's own parser.
+    let cidr = Casted::from_user("invalid addr", |text| text.parse::<Cidr>().ok());
+    let inet = Casted::from_user("invalid addr", |text| text.parse::<Inet>().ok());
+    check("L77", &cidr.value().as_ref().map(ToString::to_string));
+    check("L78", &inet.value().as_ref().map(ToString::to_string));
+    check("L79", &cidr.before_type_cast());
+    check("L80", &inet.before_type_cast());
     let saved = PostgresqlNetworkAddress::new()
-        .set(PostgresqlNetworkAddress::cidr_address, None)
-        .set(PostgresqlNetworkAddress::inet_address, None)
+        .set(PostgresqlNetworkAddress::cidr_address, cidr.value().clone())
+        .set(PostgresqlNetworkAddress::inet_address, inet.value().clone())
         .create()
         .on(m.db())
-        .await
-        .unwrap();
-    let back = PostgresqlNetworkAddress::find(saved.id)
-        .on(m.db())
-        .await
-        .unwrap();
+        .await;
+    check_held("L81", &["assert"], saved.is_ok());
+    let back = saved.unwrap().reload().on(m.db()).await.unwrap();
     check("L84", &back.cidr_address.map(|c| c.to_string()));
     check("L85", &back.inet_address.map(|c| c.to_string()));
+    // The columns' text as the database holds it, before any cast.
+    let stored = raw::query::<(Option<String>, Option<String>)>(
+        "SELECT cidr_address::text, inet_address::text FROM postgresql_network_addresses WHERE id = $1",
+    )
+    .bind(*back.id.get())
+    .one()
+    .on(m.db())
+    .await
+    .unwrap();
+    check("L86", &stored.0);
+    check("L87", &stored.1);
 }
 
 #[tokio::test]

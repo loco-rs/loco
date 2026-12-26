@@ -1,34 +1,53 @@
 //! `attribute_methods/time_zone_converter_test.rb`.
+use loco_orm::types::Attr;
+use loco_orm::zone::{with_zone, TimeZone, ZonedTimeOfDayAttr};
 use loco_orm_conformance::prelude::*;
 
 /// `topics` has `bonus_time`, a `time` column.
 const FIXTURES: &[&str] = &["topics"];
+
+type Bonus = Attr<ZonedTimeOfDayAttr>;
+
+#[model(table_name = "topics")]
+pub struct TokyoTopic {
+    pub id: Id<TokyoTopic>,
+    pub bonus_time: Option<Bonus>,
+}
 
 #[tokio::test]
 async fn attribute_methods__time_zone_converter__test_time_attribute_dirty_tracking_with_fixed_date(
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `create!(bonus_time: "08:00")`, `reload`, `topic.bonus_time = "08:00"`: the same value is not
-    // a change. Zones are UTC only (SPEC 12.20), so the `Time.zone = "Tokyo"` set-up is not a step.
-    let eight = Time::from_hms_opt(8, 0, 0).expect("08:00");
-    let topic = crate::models::AtTopic::new()
-        .set(crate::models::AtTopic::bonus_time, eight)
-        .create()
-        .on(&tx)
-        .await
-        .unwrap()
-        .reload()
-        .on(&tx)
-        .await
-        .unwrap();
-    let pending = topic
-        .change()
-        .set(crate::models::AtTopic::bonus_time, eight);
-    check(
-        "L62",
-        &!pending.will_save_change_to(crate::models::AtTopic::bonus_time),
-    );
+    // `Time.zone = "Tokyo"` with `:time` a zone-aware type: `bonus_time` is a zoned time of day.
+    with_zone(TimeZone::named("Tokyo").unwrap(), async {
+        let eight = || Bonus::cast("08:00").unwrap().unwrap();
+        let topic = TokyoTopic::new()
+            .set(TokyoTopic::bonus_time, eight())
+            .create()
+            .on(&tx)
+            .await
+            .unwrap()
+            .reload()
+            .on(&tx)
+            .await
+            .unwrap();
+        // The zone is at work: 08:00 in Tokyo is 23:00 in UTC.
+        assert_eq!(
+            topic
+                .bonus_time
+                .as_ref()
+                .unwrap()
+                .0
+                .utc()
+                .format("%H:%M")
+                .to_string(),
+            "23:00"
+        );
+        let pending = topic.change().set(TokyoTopic::bonus_time, eight());
+        check("L62", &!pending.will_save_change_to(TokyoTopic::bonus_time));
+    })
+    .await;
 }
 
 /// Rails `test_time_attributes_with_fixed_date_normalization`: with `Time.zone = "Tokyo"` a `time`

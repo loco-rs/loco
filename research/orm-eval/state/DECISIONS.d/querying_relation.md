@@ -7,3 +7,4 @@
 | D4152 | becomes and errors (26 Dec) | `becomes` of an unsaved record carries its errors, and the copy takes more: a port | [D4152](../decisions/D4152.md) |
 | D4153 | zoned minimum and maximum (26 Dec) | `min`/`max` of an `Attr<ZonedAttr>` column are `TimeWithZone` values of the ambient zone | [D4153](../decisions/D4153.md) |
 | D4154 | sum with a block (26 Dec) | `relation.sum { .. }` on loaded rows is `Loaded::records` and Rust's `sum`: a port | [D4154](../decisions/D4154.md) |
+| D4155 | am serialize_cast_value (26 Dec) | the default `serialize_cast_value` calls `serialize_value`; Rails' returns the value as it is: na(R17), not na(R09) | [D4155](../decisions/D4155.md) |

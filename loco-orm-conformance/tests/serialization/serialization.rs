@@ -8,6 +8,8 @@ use loco_orm::{to_json_list, Serializable, Spec};
 use loco_orm_conformance::ar::assoc::bm_c::*;
 use loco_orm_conformance::ar::assoc::sr::*;
 use loco_orm_conformance::models::{AdminUser, Book};
+use loco_orm_conformance::oracle::check_passes;
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::oracle::{check_held, check_match};
 use loco_orm_conformance::prelude::*;
@@ -1490,6 +1492,11 @@ async fn json_serialization__test_should_not_call_methods_on_associations_that_d
         .computed("favorite_quote", |_| "Constraints are liberating")
         .to_json()
         .unwrap_or_else(|e| panic!("to_json: {e}"));
+    unchecked(
+        "L254",
+        &["refute_respond_to"],
+        "`computed` puts a closure on the spec, no method on a record; L256 checks the posts lack the key",
+    );
     check_match(
         "L255",
         &json,
