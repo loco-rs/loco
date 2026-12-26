@@ -707,16 +707,8 @@ async fn autosave_association__test_should_still_allow_to_bypass_validations_on_
         .await
         .unwrap();
     let pair = vec![
-        Pirate::find(pirate.id)
-            .on(&tx)
-            .await
-            .unwrap()
-            .catchphrase,
-        Ship::find(ship.id)
-            .on(&tx)
-            .await
-            .unwrap()
-            .name,
+        Pirate::find(pirate.id).on(&tx).await.unwrap().catchphrase,
+        Ship::find(ship.id).on(&tx).await.unwrap().name,
     ];
     check("L1744", &pair);
 }
@@ -866,16 +858,8 @@ async fn autosave_association__test_should_still_allow_to_bypass_validations_on_
         .await
         .unwrap();
     let pair = vec![
-        Ship::find(ship.id)
-            .on(&tx)
-            .await
-            .unwrap()
-            .name,
-        Pirate::find(pirate.id)
-            .on(&tx)
-            .await
-            .unwrap()
-            .catchphrase,
+        Ship::find(ship.id).on(&tx).await.unwrap().name,
+        Pirate::find(pirate.id).on(&tx).await.unwrap().catchphrase,
     ];
     check("L1958", &pair);
 }
@@ -1357,25 +1341,11 @@ async fn autosave_association__test_should_allow_to_bypass_validations_on_associ
         .await
         .unwrap();
     let mut values = vec![
-        Pirate::find(pirate.id)
-            .on(&tx)
-            .await
-            .unwrap()
-            .catchphrase,
-        Ship::find(ship.id)
-            .on(&tx)
-            .await
-            .unwrap()
-            .name,
+        Pirate::find(pirate.id).on(&tx).await.unwrap().catchphrase,
+        Ship::find(ship.id).on(&tx).await.unwrap().name,
     ];
     for part in &parts {
-        values.push(
-            ShipPart::find(part.id)
-                .on(&tx)
-                .await
-                .unwrap()
-                .name,
-        );
+        values.push(ShipPart::find(part.id).on(&tx).await.unwrap().name);
     }
     check("L1756", &values);
 }

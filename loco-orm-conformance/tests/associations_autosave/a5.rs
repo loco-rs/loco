@@ -1399,11 +1399,7 @@ async fn autosave_association__test_should_not_update_children_when_parent_creat
         .unwrap();
     check(
         "L2048",
-        &Parrot::find(parrot.id)
-            .on(&tx)
-            .await
-            .unwrap()
-            .updated_count,
+        &Parrot::find(parrot.id).on(&tx).await.unwrap().updated_count,
     );
 }
 
