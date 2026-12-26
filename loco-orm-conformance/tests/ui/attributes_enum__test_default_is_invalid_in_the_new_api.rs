@@ -1,17 +1,20 @@
-// enum_test.rb:851 `enum :status, [..], _default = 2` raises `ArgumentError` ("invalid option(s):
-// :_default"). `#[db_enum]` has no such option, so the enum has no default and `BStatus::default()` is the missing item (a default is `#[column(default = ..)]` on the model).
+// enum_test.rb:851 `enum :status, [:proposed, :written, :published], _default: ..` raises `ArgumentError` ("invalid option(s):
+// :_default"). `on(..)` names the options it takes and refuses `_default`.
 
 use loco_orm::prelude::*;
 
-#[db_enum(int)]
+#[db_enum(int, on(Book::status, _default = "published"))]
 pub enum BStatus {
     Proposed = 0,
     Written = 1,
     Published = 2,
 }
 
-fn main() {
-    let _ = BStatus::default();
+#[model(table_name = "books")]
+pub struct Book {
+    pub id: Id<Book, i32>,
+    #[column(default)]
+    pub status: Option<BStatus>,
 }
 
-// probe-expects: E0599
+fn main() {}
