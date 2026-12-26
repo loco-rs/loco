@@ -335,6 +335,11 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - A destroy that did not delete its row (a child stopped it, or the `DELETE` failed) runs no `after_commit` or `after_rollback` for that row, as in Rails.
 - `money`, `decimal_len` and `decimal{p,s}` fields compile in an app that depends on `loco-rs` alone. `#[derive(Row)]` works there with `#[row(crate = loco_rs::orm)]`.
 - `loco-orm` builds without its `encryption` feature.
+- `group_by_relation` answers the group whose key is NULL or names no record, under `None`, as Rails does under `nil`. It was left out, so the counts did not add up.
+- Queries: `Composed::matches_any(&values)` writes one `IN` list for a value held in one column, a grouped query has `merge`, and `select_partial(..).find_many(keys)` reads partial records by key.
+- Encryption: a scheme names the database's default of its column in `COLUMN_DEFAULT`, and a row that holds it is read instead of failing. `EncryptedBytes` columns take `#[column(normalize = ..)]` and conditions.
+- Fixtures: `Fixtures::names` and `name` name the sets by their files, and `FixtureCache` no longer forgets a set when another one of other tables is loaded.
+- A database URL with an unknown scheme fails with an error that names the adapter and lists the ones there are.
 - `touch` on an association leaves a row alone that the association does not read (its default scope or the association's own scope hides it), as in Rails.
 - `owner.assoc(Owner::badge).build_replacing(..)` is Rails' `build_badge` on a stored owner: it takes the stored record out first. `build` still writes nothing.
 - SQLite: the writers of a process take turns in the order they came. Under concurrent writes a single insert could wait for seconds while later ones passed it.
