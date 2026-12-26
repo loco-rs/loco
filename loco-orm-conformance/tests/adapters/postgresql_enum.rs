@@ -2,6 +2,7 @@
 //! types in a named schema.
 use loco_orm::Dialect;
 use loco_orm_conformance::mig::{self, Mig};
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
@@ -68,10 +69,7 @@ async fn adapters__postgresql__enum__test_enum_type_scoped_to_schemas() {
             });
         })
         .await;
-    check(
-        "L211",
-        &mig::returned(made.is_ok(), json!({ "__opaque": "PG::Result" })),
-    );
+    check_held("L211", &["assert_nothing_raised"], made.is_ok());
     check(
         "L217",
         &m.catalog()

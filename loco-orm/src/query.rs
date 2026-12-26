@@ -24,7 +24,7 @@ pub use merge::MergedInto;
 pub use readonly::{LazyReads, Readonly, ReadonlyQuery};
 mod scoping;
 mod values;
-pub use scoping::Scoped;
+pub use scoping::{Scoped, ScopedQuery};
 pub use values::QueryValues;
 
 pub use batches::{
@@ -1383,6 +1383,17 @@ impl<M: Model, S, L> Query<M, S, L> {
     #[must_use]
     pub const fn limit_value(&self) -> Option<u64> {
         self.ast.limit
+    }
+
+    /// The query with what a row created through it needs.
+    pub(crate) fn created_via(mut self, via: crate::write::CreateVia) -> Self {
+        self.ast.create_via = via;
+        self
+    }
+
+    /// Whether the query is of a relation whose scope takes one owner, built without it.
+    pub(crate) fn is_owner_only(&self) -> bool {
+        self.ast.pending == Some(crate::load::OWNER_ONLY)
     }
 
     /// The row offset (Rails `offset_value`, Arel `offset`): `None` without one.
@@ -3458,6 +3469,18 @@ pub(crate) fn lead_with_default_scope(ast: &mut SelectAst, hops: &[crate::load::
 pub(crate) fn related_query_of_values<R: Relation>(
     owner: &[(&'static str, Bind)],
 ) -> Query<R::Target> {
+    let query = unsaved_related_query::<R>(owner);
+    if R::KIND == "belongs_to" {
+        return query;
+    }
+    // Rails refuses to create through an owner that is not saved, whatever key it was given.
+    query.created_via(crate::write::CreateVia::Unsaved {
+        model: <R::Source as Model>::NAME,
+        association: R::NAME,
+    })
+}
+
+fn unsaved_related_query<R: Relation>(owner: &[(&'static str, Bind)]) -> Query<R::Target> {
     let hops = R::hops();
     let Some(first) = hops.first() else {
         return Query::<R::Target>::new().none();
@@ -3572,6 +3595,9 @@ pub(crate) fn related_query_of<R: Relation>(owner: &R::Source, key: &R::Key) -> 
     }
     if let Some(scope) = R::OWNER_SCOPE {
         query = scope(query, owner);
+    }
+    if const { R::THROUGH || R::LINKS.is_some() } {
+        query = query.created_via(crate::write::create_via::<R>(owner, key));
     }
     query
 }
@@ -4816,6 +4842,11 @@ impl<M: Writable, S> Query<M, S, ()> {
         crate::write::apply_scope::<M>(&mut given, &self.scope_for_create().values);
         // A subtype writes its own discriminator unless the row or the query set one.
         crate::write::sti_default::<M>(&mut given);
+        let via = self.ast.create_via;
+        if !via.values_do() {
+            // Boxed: a rare path would size every `create` future.
+            return Box::pin(via.create::<M, E>(given, db)).await;
+        }
         crate::write::insert_given::<M, E>(given, db).await
     }
 
@@ -4842,7 +4873,8 @@ impl<M: Writable, S> Query<M, S, ()> {
         N: PartialRow<M>,
         I: IntoIterator<Item = N>,
     {
-        crate::write::InsertMany::new(self.scoped_rows(rows))
+        let refused = self.ast.create_via.bulk_refusal();
+        crate::write::InsertMany::new(self.scoped_rows(rows)).__refused(refused)
     }
 
     /// Rails `Book.create_with(..).upsert_all(rows)`.
@@ -4851,7 +4883,8 @@ impl<M: Writable, S> Query<M, S, ()> {
         N: PartialRow<M>,
         I: IntoIterator<Item = N>,
     {
-        crate::upsert::Upsert::__new(self.scoped_rows(rows))
+        let refused = self.ast.create_via.bulk_refusal();
+        crate::upsert::Upsert::__new(self.scoped_rows(rows)).__refused(refused)
     }
 
     /// An unsaved row that starts as [`Query::create`] would start it (Rails `relation.new`
@@ -4961,8 +4994,9 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
     /// Update the rows with these keys, one `update` each, callbacks included (Rails
     /// `relation.update(ids, attributes_list)`). The receiver's own conditions are not
     /// consulted, as Rails sends it to the class (`none.update(ids, ..)` still updates);
-    /// `change` receives the position of the key in `keys` and that row's changeset. A key
-    /// with no row is `Error::NotFound`.
+    /// `change` receives the position of the key in `keys` and that row's changeset. Every row is
+    /// read first, so a key with no row is `Error::NotFound` before anything is written; a key given
+    /// twice is read twice, and its second write starts from the row as it was read.
     ///
     /// # Errors
     /// `Error::NotFound` for a key with no row, or the first `update` that fails.
@@ -4974,9 +5008,12 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         F: FnMut(usize, M::Changes<crate::write::OneRow>) -> M::Changes<crate::write::OneRow>,
         M::Changes<crate::write::OneRow>: Into<crate::write::Changes<M, crate::write::OneRow>>,
     {
-        let mut stored = Vec::new();
-        for (i, key) in keys.into_iter().enumerate() {
-            let row = M::__in_find(key, db).await?;
+        let mut rows = Vec::new();
+        for key in keys {
+            rows.push(M::__in_find(key, db).await?);
+        }
+        let mut stored = Vec::with_capacity(rows.len());
+        for (i, row) in rows.into_iter().enumerate() {
             let changes: crate::write::Changes<M, crate::write::OneRow> =
                 change(i, row.change()).into();
             stored.push(changes.__in_update(db).await?);

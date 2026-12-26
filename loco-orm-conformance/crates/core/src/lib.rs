@@ -52,7 +52,7 @@ pub mod prelude {
     pub use crate::grouped;
     pub use crate::mig::Sym;
     pub use crate::oracle::{
-        check, check_err, check_errors, check_held, check_in_delta, check_instant_set,
+        check, check_async, check_err, check_errors, check_held, check_in_delta, check_instant_set,
         check_instants, check_match, check_node_sql, check_raised, check_raises,
         check_random_differs, check_random_set, check_relation_sql, check_sql, check_sql_head,
         check_sql_own, check_sql_pinned, check_sql_tail, check_subject_sql, check_unordered,

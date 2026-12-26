@@ -32,10 +32,9 @@ async fn associations__required__test_belongs_to_associations_can_be_optional_by
     let orphan = ReqChild::new().create().on(cx.db()).await;
     check("L36", &orphan.is_ok());
     // `model.new(parent: Parent.new).save`: a new parent and the child that points at it.
-    let parent = ReqParent::new().create().on(cx.db()).await.unwrap();
-    let adopted = ReqChild::new()
-        .set(ReqChild::parent_id, Some(parent.id))
-        .create()
+    let adopted = Graph::create(ReqChild::new())
+        .belongs_to(ReqChild::parent, ReqParent::new())
+        .save()
         .on(cx.db())
         .await;
     check("L37", &adopted.is_ok());

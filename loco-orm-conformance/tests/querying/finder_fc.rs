@@ -12,7 +12,7 @@ use loco_orm_conformance::ar::js::RepliesTopics;
 use loco_orm_conformance::ar::vi::MercedesCar;
 use loco_orm_conformance::fixtures;
 use loco_orm_conformance::models::{CpkBook, Post, Topic};
-use loco_orm_conformance::oracle::check_sql_head;
+use loco_orm_conformance::oracle::{check_sql_head, unchecked};
 use loco_orm_conformance::prelude::*;
 
 const CPK_BOOKS: &[&str] = &["cpk_books", "cpk_reviews"];
@@ -48,10 +48,14 @@ async fn finder__test_find_with_a_single_composite_primary_key_wrapped_in_an_arr
 async fn finder__test_find_with_an_empty_array_on_a_composite_primary_key() {
     let cx = Cx::new(CPK_BOOKS).await;
     let tx = cx.tx().await;
-    // `assert_not_same empty_array, result`: the result is a new `Vec` by type.
     let none: [(i32, i32); 0] = [];
     let found = CpkBook::find_many(none).on(&tx).await;
     check("L2079", &found);
+    unchecked(
+        "L2080",
+        &["refute_same"],
+        "`find_many` takes the keys by value and answers records: the two are never one object",
+    );
 }
 
 #[tokio::test]
@@ -109,8 +113,7 @@ async fn finder__test_find_by_with_composite_primary_key() {
         .await
         .unwrap();
     let review = CrReview::query()
-        .filter(CrReview::book.is(&book).unwrap())
-        .first()
+        .find_by(CrReview::book.is(&book).unwrap())
         .on(&tx)
         .await
         .unwrap();
@@ -355,8 +358,7 @@ const fn eager_other() -> Id<Post> {
 async fn finder__test_find_by_doesn_t_have_implicit_ordering() {
     let cx = Cx::new(POSTS).await;
     let tx = cx.tx().await;
-    // `find_by` is `take`: `LIMIT 1` with no `ORDER BY`.
-    let (found, sql) = capture(Post::filter(Post::id.eq(eager_other())).take().on(&tx)).await;
+    let (found, sql) = capture(Post::query().find_by(Post::id.eq(eager_other())).on(&tx)).await;
     check("L1971", &found_without_order(&found, &sql));
     check_sql_tail("L1971", &sql);
 }
@@ -366,10 +368,11 @@ async fn finder__test_find_by_with_hash_conditions_returns_the_first_matching_re
     let cx = Cx::new(POSTS).await;
     let tx = cx.tx().await;
     // `find_by!`: the record, or `RecordNotFound`.
-    let found = Post::filter(Post::id.eq(eager_other()))
-        .take()
+    let found = Post::query()
+        .find_by(Post::id.eq(eager_other()))
         .on(&tx)
-        .await;
+        .await
+        .required();
     check("L1975", &found);
 }
 
@@ -377,8 +380,9 @@ async fn finder__test_find_by_with_hash_conditions_returns_the_first_matching_re
 async fn finder__test_find_by_doesn_t_have_implicit_ordering_2() {
     let cx = Cx::new(POSTS).await;
     let tx = cx.tx().await;
-    // `find_by!` is the same `LIMIT 1` read.
-    let (found, sql) = capture(Post::filter(Post::id.eq(eager_other())).take().on(&tx)).await;
+    // `find_by!`: the same read, then `required`.
+    let (found, sql) = capture(Post::query().find_by(Post::id.eq(eager_other())).on(&tx)).await;
+    let found = found.required().map(Some);
     check("L1987", &found_without_order(&found, &sql));
     check_sql_tail("L1987", &sql);
 }
@@ -419,14 +423,13 @@ async fn finder__test_find_with_nil_inside_set_passed_for_one_attribute() {
 async fn finder__test_with_limiting_with_custom_select() {
     let cx = Cx::new(J1_POSTS).await;
     let tx = cx.tx().await;
-    // `select: 'posts.*, authors.id as "author_id"'` with `includes: :author` and a limit: the
-    // post and its author's key, three posts in order.
+    // `includes: :author`, `select: 'posts.*, authors.id as "author_id"'`, a limit and an order: the
+    // posts with their authors from one statement, each with the author's key beside it.
     let rows = j1::Post::query()
-        .left_joins(j1::Post::author)
+        .eager_load(j1::Post::author)
         .order(j1::Post::id.asc())
         .limit(3)
-        .select((j1::Post::id, j1::Author::id))
-        .all()
+        .all_with(j1::Author::id)
         .on(&tx)
         .await
         .unwrap();
@@ -540,7 +543,7 @@ async fn finder__test_custom_select_takes_precedence_over_original_value() {
     check(
         "L1889",
         &posts()
-            .includes(j1::Post::comments)
+            .preload(j1::Post::comments)
             .first()
             .on(&tx)
             .await

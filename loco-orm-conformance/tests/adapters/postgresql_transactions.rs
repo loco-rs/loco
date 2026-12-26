@@ -175,29 +175,30 @@ async fn adapters__postgresql__transaction_nested__test_unserializable_transacti
 
 // ---- deadlock -------------------------------------------------------------------------
 
+/// `lock.lock!; barrier.wait; then.update value: value`.
 async fn cross(
     tx: &(impl Primary + Lockable),
-    lock: i32,
-    then: i32,
+    lock: &Sample,
+    then: &Sample,
+    value: i32,
     barrier: &Barrier,
 ) -> Result<()> {
-    Sample::filter(Sample::id.eq(lock))
-        .lock()
-        .one()
-        .on(tx)
-        .await?;
+    lock.lock().on(tx).await?;
     barrier.wait().await;
-    Sample::filter(Sample::id.eq(then))
-        .change()
-        .set(Sample::value, 7)
-        .update_all()
+    then.change()
+        .set(Sample::value, value)
+        .update()
         .on(tx)
         .await?;
     Ok(())
 }
 
-async fn two_rows(db: &Db) {
-    run(db, "INSERT INTO samples (id, value) VALUES (1, 1), (2, 2)").await;
+/// `s1 = Sample.create value: 1`, `s2 = Sample.create value: 2`.
+async fn two_rows(db: &Db) -> (Sample, Sample) {
+    let create = |value: i32| Sample::new().set(Sample::value, value).create().on(db);
+    let first = create(1).await.unwrap_or_else(|e| panic!("s1: {e}"));
+    let second = create(2).await.unwrap_or_else(|e| panic!("s2: {e}"));
+    (first, second)
 }
 
 #[allow(
@@ -205,38 +206,59 @@ async fn two_rows(db: &Db) {
     clippy::tuple_array_conversions,
     reason = "runs on a `LocalSet` with `spawn_local`; the futures are deliberately not `Send`; `a` and `b` are the two thread results, named separately above"
 )]
-async fn deadlock(db: &Db, nested: bool) -> Result<()> {
-    two_rows(db).await;
+async fn deadlock(db: &Db, nested: bool) -> (Result<()>, Vec<i32>) {
+    let (s1, s2) = two_rows(db).await;
+    let connections = Arc::new(Mutex::new(Vec::new()));
     let barrier = Arc::new(Barrier::new(2));
-    let side = |lock: i32, then: i32| {
-        let (db, barrier) = (db.clone(), barrier.clone());
+    let side = |lock: &Sample, then: &Sample, value: i32| {
+        let (db, barrier, lock, then) = (db.clone(), barrier.clone(), lock.clone(), then.clone());
+        let connections = connections.clone();
         tokio::task::spawn_local(async move {
             db.transaction(async |tx| {
+                // `connections.add Sample.lease_connection`
+                let (pid,): (i32,) = raw::query("SELECT pg_backend_pid()").one().on(tx).await?;
+                connections
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .push(pid);
                 if nested {
                     dirty(tx).await;
                     tx.transaction(async |sp| {
-                        cross(sp, lock, then, &barrier).await?;
+                        cross(sp, &lock, &then, value, &barrier).await?;
                         Ok::<_, Error>(())
                     })
                     .await
                 } else {
-                    cross(tx, lock, then, &barrier).await
+                    cross(tx, &lock, &then, value, &barrier).await
                 }
             })
             .await
         })
     };
     let (a, b) = local(async {
-        let (a, b) = (side(1, 2), side(2, 1));
+        let (a, b) = (side(&s1, &s2, 1), side(&s2, &s1, 2));
         (a.await.unwrap_or(Ok(())), b.await.unwrap_or(Ok(())))
     })
     .await;
-    raised([a, b])
+    let connections = std::mem::take(
+        &mut *connections
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner),
+    );
+    (raised([a, b]), connections)
 }
 
-/// `assert connections.all?(&:active?)`: the pool still answers.
-async fn alive(db: &Db) -> bool {
-    raw::query::<(i32,)>("SELECT 1").one().on(db).await.is_ok()
+/// `assert connections.all?(&:active?)`: the server still has the session of both sides.
+async fn alive(db: &Db, connections: &[i32]) -> bool {
+    let (sessions,): (i64,) =
+        raw::query("SELECT count(*) FROM pg_stat_activity WHERE pid = $1 OR pid = $2")
+            .bind(connections[0])
+            .bind(connections[1])
+            .one()
+            .on(db)
+            .await
+            .unwrap_or_else(|e| panic!("pg_stat_activity: {e}"));
+    sessions == 2
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -246,8 +268,9 @@ async fn adapters__postgresql__transaction__test_raises_deadlocked_when_a_deadlo
         return;
     }
     let (_m, db) = setup().await;
-    check_err("L70", &deadlock(&db, false).await);
-    check("L96", &alive(&db).await);
+    let (raised, connections) = deadlock(&db, false).await;
+    check_err("L70", &raised);
+    check("L96", &alive(&db, &connections).await);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -257,8 +280,9 @@ async fn adapters__postgresql__transaction_nested__test_deadlock_raises_deadlock
         return;
     }
     let (_m, db) = setup().await;
-    check_err("L128", &deadlock(&db, true).await);
-    check("L162", &alive(&db).await);
+    let (raised, connections) = deadlock(&db, true).await;
+    check_err("L128", &raised);
+    check("L162", &alive(&db, &connections).await);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -268,10 +292,11 @@ async fn adapters__postgresql__transaction_nested__test_deadlock_inside_nested_s
         return;
     }
     let (_m, db) = setup().await;
-    two_rows(&db).await;
+    let (s1, s2) = two_rows(&db).await;
     let barrier = Arc::new(Barrier::new(2));
     let deadlocks = Arc::new(AtomicU32::new(0));
-    let side = |lock: i32, then: i32, last: i32| {
+    let side = |lock: &Sample, then: &Sample, value: i32| {
+        let (lock, then) = (lock.clone(), then.clone());
         let (db, barrier, deadlocks) = (db.clone(), barrier.clone(), deadlocks.clone());
         tokio::task::spawn_local(async move {
             db.transaction(async |tx| {
@@ -279,26 +304,21 @@ async fn adapters__postgresql__transaction_nested__test_deadlock_inside_nested_s
                 // `rescue ActiveRecord::Deadlocked; deadlocks += 1`
                 let inner: Result<()> = tx
                     .transaction(async |sp| {
-                        cross(sp, lock, then, &barrier).await?;
+                        cross(sp, &lock, &then, value, &barrier).await?;
                         Ok::<_, Error>(())
                     })
                     .await;
                 if matches!(inner, Err(Error::Deadlock)) {
                     deadlocks.fetch_add(1, Ordering::SeqCst);
                 }
-                Sample::filter(Sample::id.eq(last))
-                    .change()
-                    .set(Sample::value, 10)
-                    .update_all()
-                    .on(tx)
-                    .await?;
+                then.change().set(Sample::value, 10).update().on(tx).await?;
                 Ok::<_, Error>(())
             })
             .await
         })
     };
     let (a, b) = local(async {
-        let (a, b) = (side(1, 2, 2), side(2, 1, 1));
+        let (a, b) = (side(&s1, &s2, 4), side(&s2, &s1, 3));
         (a.await.unwrap_or(Ok(())), b.await.unwrap_or(Ok(())))
     })
     .await;

@@ -3,7 +3,7 @@
 //! `update_all` over joins, a limit or an offset is `WHERE key IN (SELECT key ..)`, one statement
 //! (SPEC §6.3); Rails' own text for the join-only forms is `UPDATE .. FROM`, so these rows check
 //! the counts and stored values and not the statement. `pets.includes(:toys).where(toys: ..)` is
-//! `left_joins` (D68.11).
+//! `eager_load`: a condition on an included table makes Rails join it.
 
 use loco_orm_conformance::ar::assoc::t1::hmt::{Pet, Toy};
 use loco_orm_conformance::ar::assoc::{Comment, Post};
@@ -21,13 +21,14 @@ async fn relation__update_all__test_update_all_with_left_joins() {
             .filter(Toy::name.eq("Bone"))
     };
     check("L186", &pets().exists().on(&tx).await);
+    check("L187#0", &pets().count().on(&tx).await);
     let updated = pets()
         .change()
         .set(Pet::name, "Bob")
         .update_all()
         .on(&tx)
         .await;
-    check("L187", &updated.map(|n| i64::try_from(n).unwrap()));
+    check("L187#0", &updated.map(|n| i64::try_from(n).unwrap()));
 }
 
 #[tokio::test]
@@ -36,17 +37,18 @@ async fn relation__update_all__test_update_all_with_includes() {
     let tx = cx.tx().await;
     let pets = || {
         Pet::query()
-            .left_joins(Pet::toys)
+            .eager_load(Pet::toys)
             .filter(Toy::name.eq("Bone"))
     };
     check("L246", &pets().exists().on(&tx).await);
+    check("L247#0", &pets().count().on(&tx).await);
     let updated = pets()
         .change()
         .set(Pet::name, "Bob")
         .update_all()
         .on(&tx)
         .await;
-    check("L247", &updated.map(|n| i64::try_from(n).unwrap()));
+    check("L247#0", &updated.map(|n| i64::try_from(n).unwrap()));
 }
 
 #[tokio::test]
@@ -60,8 +62,9 @@ async fn relation__update_all__test_update_all_with_joins_and_limit() {
             .limit(2)
     };
     check("L89", &pets().exists().on(&tx).await);
+    check("L91#0", &pets().count().on(&tx).await);
     let (updated, sql) = capture(pets().change().set(Pet::name, "Bob").update_all().on(&tx)).await;
-    check("L91", &updated.map(|n| i64::try_from(n).unwrap()));
+    check("L91#0", &updated.map(|n| i64::try_from(n).unwrap()));
     // `assert_match /SELECT "pets"."pet_id"/, sqls.last`: the key subselect.
     check_match(
         "L97",
@@ -91,9 +94,9 @@ async fn relation__update_all__test_update_all_with_joins_and_limit_and_order() 
     check("L253", &updated);
     // `comments(:greetings).post` and `comments(:more_greetings).post` after the update .
     let first = Comment::find(Id::new(1)).on(&tx).await.unwrap();
-    check("L254", &Post::find(first.post_id).on(&tx).await);
+    check("L254", &first.related(Comment::post).first().on(&tx).await);
     let second = Comment::find(Id::new(2)).on(&tx).await.unwrap();
-    check("L255", &Post::find(second.post_id).on(&tx).await);
+    check("L255", &second.related(Comment::post).first().on(&tx).await);
 }
 
 #[tokio::test]
@@ -117,9 +120,12 @@ async fn relation__update_all__test_update_all_with_joins_and_offset_and_order()
     check("L261", &updated);
     // `comments(:more_greetings).post` and `comments(:greetings).post` after the update.
     let more = Comment::find(Id::new(2)).on(&tx).await.unwrap();
-    check("L262", &Post::find(more.post_id).on(&tx).await);
+    check("L262", &more.related(Comment::post).first().on(&tx).await);
     let greetings = Comment::find(Id::new(1)).on(&tx).await.unwrap();
-    check("L263", &Post::find(greetings.post_id).on(&tx).await);
+    check(
+        "L263",
+        &greetings.related(Comment::post).first().on(&tx).await,
+    );
 }
 
 #[tokio::test]
@@ -137,7 +143,7 @@ async fn relation__update_all__test_update_counters_with_joins() {
         .on(&tx)
         .await
         .unwrap();
-    let after = Pet::find(Id::new(1)).on(&tx).await.unwrap();
+    let after = parrot.reload().on(&tx).await.unwrap();
     check("L271", &after.integer_);
 }
 

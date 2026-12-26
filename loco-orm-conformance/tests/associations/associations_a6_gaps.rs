@@ -184,14 +184,16 @@ async fn associations__test_cpk_model_has_many_records_by_id_attribute() {
         .on(&tx)
         .await
         .unwrap();
+    let mut agreements = Vec::new();
     for _ in 0..2 {
-        CrOrderAgreement::new()
+        let agreement = CrOrderAgreement::new()
             .set(CrOrderAgreement::order_id, Some(GROCERIES_ORDER))
             .set(CrOrderAgreement::signature, "signed")
             .create()
             .on(&tx)
             .await
             .unwrap();
+        agreements.push(agreement);
     }
     let found = order
         .related(CrOrder::order_agreements)
@@ -200,7 +202,9 @@ async fn associations__test_cpk_model_has_many_records_by_id_attribute() {
         .on(&tx)
         .await
         .unwrap();
-    check("L250", &found);
+    agreements.sort_by_key(|a| a.id);
+    check("L250#0", &found);
+    loco_orm_conformance::oracle::check_pair_equal("L250#0", &agreements.ser(), &found.ser());
 }
 
 #[tokio::test]
@@ -234,10 +238,7 @@ async fn associations__test_polymorphic_belongs_to_uses_parent_query_constraints
         .on(&tx)
         .await
         .unwrap();
-    let child = AgShPost::find((child.blog_id, child.id))
-        .on(&tx)
-        .await
-        .unwrap();
+    let child = child.reload().on(&tx).await.unwrap();
     let query = AgShPost::query()
         .filter(AgShPost::id.eq(child.id))
         .includes(AgShPost::parent);
@@ -257,7 +258,13 @@ async fn associations__test_preloads_model_with_query_constraints_by_explicitly_
         .on(&tx)
         .await
         .unwrap();
-    check("L315", &comments[0].blog_post_by_id());
+    check("L315#0", &comments[0].blog_post_by_id());
+    let blog_post = comments[0]
+        .related(ShComment::blog_post)
+        .first()
+        .on(&tx)
+        .await;
+    check("L315#0", &blog_post);
 }
 
 /// `order.books.create!(id: [store_id, 4])` then `book.order`: the order read back through the

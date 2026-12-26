@@ -100,8 +100,8 @@ async fn time_precision__test_formatting_time_according_to_precision() {
         .on(m.db())
         .await
         .expect("ok");
-    let found = ViTimeP0P4::filter(ViTimeP0P4::start.eq(time))
-        .first()
+    let found = ViTimeP0P4::query()
+        .find_by(ViTimeP0P4::start.eq(time))
         .on(m.db())
         .await
         .expect("ok");

@@ -1000,8 +1000,8 @@ area = "attributes"
 ruby = "test_bulk_updates_respect_access_control"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "port"
-decision = "D3609"
+status = "compile-fail"
+decision = "D4807"
 
 [[test]]
 id = "attribute_methods__test_bulk_update_raises_activerecord_unknownattributeerror"

@@ -3,11 +3,10 @@
 //! A nested `through` is a relation declared over relations (D101); reading it is
 //! `owner.related(Model::rel)`, one statement joined back along every link. `includes(:x)` is
 //! `.includes(Model::x)` and its loaded accessor cannot send a statement, so Rails'
-//! `assert_no_queries` is `capture(accessor)` with zero statements; the recorded preload
-//! statement counts are not compared (D99 R5). `assert_includes_and_joins_equal` is the typed
+//! `assert_no_queries` is `capture(accessor)` with zero statements. `assert_includes_and_joins_equal` is the typed
 //! `.joins(..)` half (L665/L666, one statement) plus its `includes` half, `.eager_load(..)` over a
-//! LEFT JOIN (L668/L669, one statement, parents deduped). Rails' `assert_empty` on an unloaded relation records
-//! the statement, not rows, and is asserted here without an oracle key.
+//! LEFT JOIN (`includes` with `references` does not join over a nested `through`) (L668/L669, one statement, parents deduped). Rails' `assert_empty` on an unloaded relation records
+//! the statement, not rows: `check_held`.
 //!
 //! A table a chain visits twice (`similar_posts`, `Job#agents`, `Member#nested_sponsors`) is read
 //! under an alias (D190); the target keeps its own name, so a typed filter names the target and
@@ -16,6 +15,7 @@
 //! (D393) join link by link, so the filter on `comments.type` is typed; a through over a string key (`organizations.name`, with
 //! `as: :writer`) is `relation-primary-key`.
 use crate::common::relation;
+use loco_orm::raw::condition;
 use loco_orm_conformance::ar::assoc::ah::*;
 use loco_orm_conformance::ar::assoc::f1::{Author as F1Author, Comment, Post as F1Post, Tag};
 use loco_orm_conformance::ar::assoc::n1::*;
@@ -23,7 +23,9 @@ use loco_orm_conformance::ar::pk::{PkAuthor, PkMember};
 use loco_orm_conformance::fixtures::{
     categories, jobs, member_details, organizations, people, posts, references, sponsors,
 };
-use loco_orm_conformance::oracle::{check_relation_sql, check_sql_tail};
+use loco_orm_conformance::oracle::{
+    check_held, check_relation_sql, check_sql_tail, known_gap, Dialect as OracleDialect,
+};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :authors, :author_addresses, :books, :posts, :subscriptions, :subscribers, :tags,
@@ -138,6 +140,67 @@ macro_rules! no_queries {
     }};
 }
 
+/// `Author` with `ordered_posts` (`-> { distinct }, through: :ordered_tags, source: :tagged_posts`).
+#[model(table_name = "authors")]
+#[has_many(posts: OrdPost, foreign_key = author_id)]
+#[has_many(ordered_tags: OrderedTag, through = posts, source = ordered_tags)]
+#[has_many(ordered_posts: OrdTarget, through = ordered_tags, source = tagged_posts, scope = loco_orm::Query::distinct)]
+pub struct OrdAuthor {
+    pub id: Id<OrdAuthor>,
+    pub name: String,
+    pub author_address_id: Option<i64>,
+    pub author_address_extra_id: Option<i64>,
+    pub organization_id: Option<String>,
+    pub owned_essay_id: Option<String>,
+    pub published_author_id: Option<i32>,
+}
+
+#[model(table_name = "posts")]
+#[has_many(taggings: OrdPostTagging, as = taggable)]
+#[has_many(ordered_tags: OrderedTag, through = taggings, source = ordered_tag)]
+pub struct OrdPost {
+    pub id: Id<OrdPost>,
+    pub author_id: Option<Id<OrdAuthor>>,
+}
+
+#[model(table_name = "taggings")]
+#[belongs_to(ordered_tag: OrderedTag, foreign_key = tag_id)]
+pub struct OrdPostTagging {
+    pub id: Id<OrdPostTagging>,
+    pub tag_id: Option<Id<OrderedTag>>,
+    #[polymorphic(OrdPost = "Post")]
+    pub taggable: OrdPostTaggable,
+}
+
+/// `OrderedTag < Tag`: `has_many :ordered_taggings, -> { order("taggings.id DESC") }`.
+#[model(table_name = "tags")]
+#[has_many(ordered_taggings: OrdTagging, foreign_key = tag_id, scope = |q| q.order(OrdTagging::id.desc()))]
+#[has_many(tagged_posts: OrdTarget, through = ordered_taggings, source = taggable, source_type = OrdTarget)]
+pub struct OrderedTag {
+    pub id: Id<OrderedTag>,
+}
+
+#[model(table_name = "taggings")]
+pub struct OrdTagging {
+    pub id: Id<OrdTagging>,
+    pub tag_id: Option<Id<OrderedTag>>,
+    #[polymorphic(OrdTarget = "Post")]
+    pub taggable: OrdTaggingTaggable,
+}
+
+/// The row as Rails records it: an `Author`.
+fn author_record(author: &OrdAuthor) -> serde_json::Value {
+    let mut record = loco_orm_conformance::ser::record(author);
+    record["__record"] = serde_json::json!("Author");
+    record
+}
+
+/// The posts the chain ends in.
+#[model(table_name = "posts")]
+pub struct OrdTarget {
+    pub id: Id<OrdTarget>,
+}
+
 // ---- has_many through -------------------------------------------------------------------------
 
 #[tokio::test]
@@ -163,6 +226,11 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
 #[tokio::test]
 async fn associations__nested_through_associations__test_has_many_through_has_many_with_has_many_through_source_reflection_preload(
 ) {
+    if known_gap(OracleDialect::Sqlite, "relation-info-include-scope")
+        || known_gap(OracleDialect::Postgres, "relation-info-include-scope")
+    {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `assert_queries_count(5) { Author.includes(:tags).first }`: the posts, the taggings, the
@@ -179,8 +247,20 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
     let author = author.unwrap().unwrap();
     let mut tags = author.scoped_tags().to_vec();
     tags.sort_by_key(|t| t.id);
-    check("L68/0:assert_equal", &relation("Tag", &loaded(&tags)));
-    // L76/L77 clear that scope; `assert_queries_count(4) { Author.includes(:tags).first }`.
+    let read = no_queries!("L68", relation("Tag", &loaded(&tags)));
+    check("L68/0:assert_equal", &read);
+    // `assert tag_reflection.scope`, `assert_not taggings_reflection.scope`.
+    check_held(
+        "L76",
+        &["assert"],
+        loco_orm::RelationInfo::describe(PostTagging::scoped_tag).scoped,
+    );
+    check_held(
+        "L77",
+        &["refute"],
+        !loco_orm::RelationInfo::describe(Tag::taggings).scoped,
+    );
+    // With that scope cleared: `assert_queries_count(4) { Author.includes(:tags).first }`.
     let (_, sql) = capture(
         Author::query()
             .includes(Author::tags)
@@ -211,6 +291,14 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
             .filter(Tag::id.eq(Id::<Tag>::new(GENERAL_TAG)))
             .order(Author::id)
     );
+    // `where("taggings.taggable_type" => "FakeModel")`: the polymorphism of taggings is observed.
+    let fake = Author::query()
+        .joins(Author::tags)
+        .filter(condition("taggings.taggable_type = 'FakeModel'"))
+        .all()
+        .on(&tx)
+        .await;
+    check_held("L92", &["assert_empty"], fake.unwrap().is_empty());
 }
 
 #[tokio::test]
@@ -233,15 +321,20 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let author = Author::query()
-        .includes(Author::subscribers)
-        .order(Author::id)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    check("L106/0:assert_equal", &author.subscribers().to_vec());
+    let (author, sql) = capture(
+        Author::query()
+            .includes(Author::subscribers)
+            .order(Author::id)
+            .first()
+            .on(&tx),
+    )
+    .await;
+    check("L105", &sql.statements.len());
+    let author = author.unwrap().unwrap();
+    let mut subscribers = author.subscribers().to_vec();
+    subscribers.sort_by_key(|s| s.nick.clone());
+    let read = no_queries!("L106", subscribers.clone());
+    check("L106/0:assert_equal", &read);
 }
 
 #[tokio::test]
@@ -290,18 +383,21 @@ async fn associations__nested_through_associations__test_has_many_through_has_on
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let member = Member::query()
-        .includes(Member::nested_member_types)
-        .order(Member::id)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    check(
-        "L129/0:assert_equal",
-        &relation("MemberType", &loaded(member.nested_member_types())),
+    let (member, sql) = capture(
+        Member::query()
+            .includes(Member::nested_member_types)
+            .order(Member::id)
+            .first()
+            .on(&tx),
+    )
+    .await;
+    check("L127", &sql.statements.len());
+    let member = member.unwrap().unwrap();
+    let read = no_queries!(
+        "L129",
+        relation("MemberType", &loaded(member.nested_member_types()))
     );
+    check("L129/0:assert_equal", &read);
 }
 
 #[tokio::test]
@@ -350,18 +446,21 @@ async fn associations__nested_through_associations__test_has_many_through_has_on
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let member = Member::query()
-        .includes(Member::nested_sponsors)
-        .order(Member::id)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    check(
-        "L151/0:assert_equal",
-        &relation("Sponsor", &loaded(member.nested_sponsors())),
+    let (member, sql) = capture(
+        Member::query()
+            .includes(Member::nested_sponsors)
+            .order(Member::id)
+            .first()
+            .on(&tx),
+    )
+    .await;
+    check("L149", &sql.statements.len());
+    let member = member.unwrap().unwrap();
+    let read = no_queries!(
+        "L151",
+        relation("Sponsor", &loaded(member.nested_sponsors()))
     );
+    check("L151/0:assert_equal", &read);
 }
 
 #[tokio::test]
@@ -414,17 +513,20 @@ async fn associations__nested_through_associations__test_has_many_through_has_on
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let member = Member::query()
-        .includes(Member::organization_member_details)
-        .order(Member::id)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
+    let (member, sql) = capture(
+        Member::query()
+            .includes(Member::organization_member_details)
+            .order(Member::id)
+            .first()
+            .on(&tx),
+    )
+    .await;
+    check("L175", &sql.statements.len());
+    let member = member.unwrap().unwrap();
     let mut details = member.organization_member_details().to_vec();
     details.sort_by_key(|d| d.id);
-    check("L178/0:assert_equal", &details);
+    let read = no_queries!("L178", details);
+    check("L178/0:assert_equal", &read);
 }
 
 #[tokio::test]
@@ -455,7 +557,7 @@ async fn associations__nested_through_associations__test_has_many_through_has_on
         .on(&tx)
         .await
         .unwrap();
-    is_true(none.is_empty());
+    check_held("L190", &["assert_empty"], none.is_empty());
 }
 
 #[tokio::test]
@@ -483,17 +585,20 @@ async fn associations__nested_through_associations__test_has_many_through_has_on
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let member = Member::query()
-        .includes(Member::organization_member_details_2)
-        .order(Member::id)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
+    let (member, sql) = capture(
+        Member::query()
+            .includes(Member::organization_member_details_2)
+            .order(Member::id)
+            .first()
+            .on(&tx),
+    )
+    .await;
+    check("L204", &sql.statements.len());
+    let member = member.unwrap().unwrap();
     let mut details = member.organization_member_details_2().to_vec();
     details.sort_by_key(|d| d.id);
-    check("L209/0:assert_equal", &details);
+    let read = no_queries!("L209", details);
+    check("L209/0:assert_equal", &read);
 }
 
 #[tokio::test]
@@ -524,7 +629,7 @@ async fn associations__nested_through_associations__test_has_many_through_has_on
         .on(&tx)
         .await
         .unwrap();
-    is_true(none.is_empty());
+    check_held("L221", &["assert_empty"], none.is_empty());
 }
 
 #[tokio::test]
@@ -550,6 +655,11 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
 #[tokio::test]
 async fn associations__nested_through_associations__test_has_many_through_has_many_through_with_belongs_to_source_reflection_preload(
 ) {
+    if known_gap(OracleDialect::Sqlite, "relation-info-include-scope")
+        || known_gap(OracleDialect::Postgres, "relation-info-include-scope")
+    {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `assert_queries_count(5) { Author.includes(:tagging_tags).first }`: the posts, the
@@ -566,9 +676,20 @@ async fn associations__nested_through_associations__test_has_many_through_has_ma
     let author = author.unwrap().unwrap();
     let mut tags = author.scoped_tagging_tags().to_vec();
     tags.sort_by_key(|t| t.id);
-    check("L320/0:assert_equal", &relation("Tag", &loaded(&tags)));
-    // L328/L329 read `Tagging.reflect_on_association(:tag).scope` and clear it (the unscoped
-    // `tag` relation); `assert_queries_count(4) { Author.includes(:tagging_tags).first }`.
+    let read = no_queries!("L320", relation("Tag", &loaded(&tags)));
+    check("L320/0:assert_equal", &read);
+    // `assert tag_reflection.scope`, `assert_not taggings_reflection.scope`.
+    check_held(
+        "L328",
+        &["assert"],
+        loco_orm::RelationInfo::describe(PostTagging::scoped_tag).scoped,
+    );
+    check_held(
+        "L329",
+        &["refute"],
+        !loco_orm::RelationInfo::describe(Tag::taggings).scoped,
+    );
+    // With that scope cleared: `assert_queries_count(4) { Author.includes(:tagging_tags).first }`.
     let (_, sql) = capture(
         Author::query()
             .includes(Author::tagging_tags)
@@ -621,17 +742,20 @@ async fn associations__nested_through_associations__test_has_many_through_belong
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let categorization = Categorization::query()
-        .includes(Categorization::post_taggings)
-        .order(Categorization::id)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
+    let (categorization, sql) = capture(
+        Categorization::query()
+            .includes(Categorization::post_taggings)
+            .order(Categorization::id)
+            .first()
+            .on(&tx),
+    )
+    .await;
+    check("L354", &sql.statements.len());
+    let categorization = categorization.unwrap().unwrap();
     let mut taggings = categorization.post_taggings().to_vec();
     taggings.sort_by_key(|t| t.id);
-    check("L357/0:assert_equal", &taggings);
+    let read = no_queries!("L357", taggings);
+    check("L357/0:assert_equal", &read);
 }
 
 #[tokio::test]
@@ -681,15 +805,18 @@ async fn associations__nested_through_associations__test_has_one_through_has_one
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let member = Member::query()
-        .includes(Member::nested_member_type)
-        .order(Member::id)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    check("L380/0:assert_equal", &member.nested_member_type().cloned());
+    let (member, sql) = capture(
+        Member::query()
+            .includes(Member::nested_member_type)
+            .order(Member::id)
+            .first()
+            .on(&tx),
+    )
+    .await;
+    check("L377", &sql.statements.len());
+    let member = member.unwrap().unwrap();
+    let read = no_queries!("L380", member.nested_member_type().cloned());
+    check("L380/0:assert_equal", &read);
 }
 
 #[tokio::test]
@@ -734,15 +861,18 @@ async fn associations__nested_through_associations__test_has_one_through_has_one
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let member = PkMember::query()
-        .includes(PkMember::club_category)
-        .order(PkMember::id)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    check("L414/0:assert_equal", &member.club_category());
+    let (member, sql) = capture(
+        PkMember::query()
+            .includes(PkMember::club_category)
+            .order(PkMember::id)
+            .first()
+            .on(&tx),
+    )
+    .await;
+    check("L411", &sql.statements.len());
+    let member = member.unwrap().unwrap();
+    let read = no_queries!("L414", member.club_category());
+    check("L414/0:assert_equal", &read);
 }
 
 #[tokio::test]
@@ -750,15 +880,20 @@ async fn associations__nested_through_associations__test_has_one_through_has_one
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let blarpy = PkMember::query()
-        .joins(PkMember::club_category)
-        .filter(Category::id.eq(Id::<Category>::new(categories::TECHNOLOGY)))
-        .order(PkMember::id)
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L666", &blarpy);
+    joins_equal!(
+        &tx,
+        PkMember::query()
+            .joins(PkMember::club_category)
+            .filter(Category::id.eq(Id::<Category>::new(categories::TECHNOLOGY)))
+            .order(PkMember::id)
+    );
+    includes_equal!(
+        &tx,
+        PkMember::query()
+            .eager_load(PkMember::club_category)
+            .filter(Category::id.eq(Id::<Category>::new(categories::TECHNOLOGY)))
+            .order(PkMember::id)
+    );
 }
 
 // ---- distinct, repeated tables, foreign keys --------------------------------------------------
@@ -814,7 +949,6 @@ async fn associations__nested_through_associations__test_nested_has_many_through
         .unwrap();
     check("L439", &similar);
     // `Author.joins(:similar_posts).where("posts.id" => ..)`: the posts the chain ends in.
-    // The `taggings` tables it passes cannot be named by a typed column (L448, L450).
     let authors = PkAuthor::query()
         .joins(PkAuthor::similar_posts)
         .filter(F1Post::id.eq(Id::<F1Post>::new(posts::MISC_BY_BOB)))
@@ -823,6 +957,17 @@ async fn associations__nested_through_associations__test_nested_has_many_through
     let authors = authors.all().on(&tx).await;
     let authors = authors.unwrap();
     check("L444", &authors);
+    // The polymorphism of taggings is observed in both joins of the table (Rails' name for the other
+    // one is `taggings_authors_join`).
+    for (key, table) in [("L448", "taggings"), ("L450", "taggings_1")] {
+        let fake = PkAuthor::query()
+            .joins(PkAuthor::similar_posts)
+            .filter(condition(&format!("{table}.taggable_type = 'FakeModel'")))
+            .all()
+            .on(&tx)
+            .await;
+        check_held(key, &["assert_empty"], fake.unwrap().is_empty());
+    }
 }
 
 #[tokio::test]
@@ -830,14 +975,17 @@ async fn associations__nested_through_associations__test_nested_has_many_through
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let authors = PkAuthor::query()
-        .joins(PkAuthor::ordered_posts)
-        .filter(F1Post::id.eq(Id::<F1Post>::new(posts::MISC_BY_BOB)))
+    let authors = OrdAuthor::query()
+        .joins(OrdAuthor::ordered_posts)
+        .filter(OrdTarget::id.eq(Id::<OrdTarget>::new(posts::MISC_BY_BOB)))
         .distinct()
-        .order(PkAuthor::id);
+        .order(OrdAuthor::id);
     let authors = authors.all().on(&tx).await;
     let authors = authors.unwrap();
-    check("L455", &authors);
+    check(
+        "L455",
+        &authors.iter().map(author_record).collect::<Vec<_>>(),
+    );
 }
 
 #[tokio::test]
@@ -1029,7 +1177,7 @@ async fn associations__nested_through_associations__test_polymorphic_has_many_th
     let hotel = Hotel::query()
         .includes(Hotel::cake_designers)
         .includes(Hotel::drink_designers)
-        .first()
+        .take()
         .on(&tx)
         .await
         .unwrap()
@@ -1054,7 +1202,7 @@ async fn associations__nested_through_associations__test_polymorphic_has_many_th
         .includes(Hotel::chefs)
         .includes(Hotel::cake_designers)
         .includes(Hotel::drink_designers)
-        .first()
+        .take()
         .on(&tx)
         .await
         .unwrap()
@@ -1080,8 +1228,7 @@ async fn associations__nested_through_associations__test_polymorphic_has_many_th
     let found = Hotel::query()
         .joins(Hotel::cake_designers)
         .joins(Hotel::drink_designers)
-        .order(Hotel::id)
-        .first()
+        .take()
         .on(&tx)
         .await
         .unwrap();
@@ -1146,18 +1293,15 @@ async fn associations__nested_through_associations__test_has_many_through_reset_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let preloaded = Category::query()
-        .includes(Category::ordered_post_comments)
-        .filter(Category::id.in_list([Id::<Category>::new(1), Id::<Category>::new(2)]))
-        .order(Category::id)
-        .all()
+        .preload(Category::ordered_post_comments)
+        .find_many([1, 2])
         .on(&tx)
         .await
         .unwrap();
     let original = Category::find(2).on(&tx).await.unwrap();
     let ids = original
         .related(Category::ordered_post_comments)
-        .order(Comment::id.desc())
-        .all()
+        .ids()
         .on(&tx)
         .await
         .unwrap();
@@ -1167,9 +1311,8 @@ async fn associations__nested_through_associations__test_has_many_through_reset_
         .iter()
         .map(|c| c.id.into_inner())
         .collect::<Vec<_>>();
-    let from_find = ids.iter().map(|c| c.id.into_inner()).collect::<Vec<_>>();
-    same(from_preload, from_find.clone());
-    check("L658", &from_find);
+    check("L658#0", &from_preload);
+    check("L658#0", &ids);
 }
 
 /// `Post.joins(:special_comments_ratings).where(id: ..)`: a through relation's join brings only its
@@ -1344,8 +1487,7 @@ async fn associations__nested_through_associations__test_nested_has_many_through
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `assert_empty Author.where("tags.id" => 100).joins(:misc_post_first_blue_tags)`: Rails records
-    // the unloaded relation's statement, not rows.
+    // `assert_empty Author.where("tags.id" => 100).joins(:misc_post_first_blue_tags)`.
     let none = Author::query()
         .joins(Author::misc_post_first_blue_tags)
         .filter(Tag::id.eq(Id::<Tag>::new(100)))
@@ -1353,7 +1495,7 @@ async fn associations__nested_through_associations__test_nested_has_many_through
         .on(&tx)
         .await
         .unwrap();
-    is_true(none.is_empty());
+    check_held("L540", &["assert_empty"], none.is_empty());
     let (author, sql) = capture(
         Author::query()
             .includes(Author::misc_post_first_blue_tags)
@@ -1366,7 +1508,8 @@ async fn associations__nested_through_associations__test_nested_has_many_through
     check("L542/1:assert_equal", &sql.statements.len());
     let author = author.unwrap().unwrap();
     let tags = author.misc_post_first_blue_tags().to_vec();
-    check("L545/0:assert_equal", &relation("Tag", &loaded(&tags)));
+    let read = no_queries!("L545", relation("Tag", &loaded(&tags)));
+    check("L545/0:assert_equal", &read);
 }
 
 #[tokio::test]

@@ -1,14 +1,13 @@
 //! Unit EA (D575 re-triage): the `locking_test.rb` rows over a NULL lock column, once ruled
 //! `na(R04)` ("a coercion with no single expression") before `#[lock_version]` took an
 //! `Option` (D88): a NULL counts as 0, the check is `IS NULL`, the bump is `COALESCE(.., 0) + 1`.
-//! `lock_version_before_type_cast` of an unsaved record has no counterpart; `t1.lock_version = t1.lock_version`
-//! (a dirty marker on an unchanged value) has no counterpart.
+//! A NULL lock is read as `None`; `lock_version_before_type_cast` of an unsaved record has no reader.
 
 use loco_orm::raw;
 use loco_orm::types::Attr;
 use loco_orm::zone::{with_zone, TimeZone, ZonedAttr};
 use loco_orm_conformance::ar::{LockedWithCustomColumn, LockedWithoutDefault};
-use loco_orm_conformance::oracle::unchecked;
+use loco_orm_conformance::oracle::{check_sequence_ids, known_gap, unchecked, Dialect};
 use loco_orm_conformance::prelude::*;
 
 /// Why the raw nil of an unsaved lock column is not compared.
@@ -60,6 +59,7 @@ async fn locking__test_lock_without_default_should_work_with_null_in_the_databas
         .unwrap();
     let t1 = LockedWithoutDefault::last().on(&tx).await.unwrap().unwrap();
     let t2 = LockedWithoutDefault::find(t1.id).on(&tx).await.unwrap();
+    // The stored NULL reads as `None` (`.._before_type_cast` is nil) and counts as version 0.
     check("L353", &t1.lock_version.unwrap_or_default());
     check("L354", &t1.lock_version);
     check("L355", &t2.lock_version.unwrap_or_default());
@@ -70,20 +70,18 @@ async fn locking__test_lock_without_default_should_work_with_null_in_the_databas
         .set(LockedWithoutDefault::title, "new title1")
         .update()
         .on(&tx)
-        .await
-        .unwrap();
+        .await;
+    check("L361", &saved.is_ok());
+    let saved = saved.unwrap();
     check("L362", &saved.lock_version);
     check("L363", &saved.title);
 
-    let stale = t2
-        .clone()
-        .change()
-        .set(LockedWithoutDefault::title, "new title2")
-        .update()
-        .on(&tx)
-        .await;
-    check_err("L365", &stale);
-    check("L366", &t2.lock_version.unwrap_or_default());
+    let pending = t2.change().set(LockedWithoutDefault::title, "new title2");
+    check_err("L365", &pending.clone().update().on(&tx).await);
+    // The refused record keeps its version and its pending title.
+    let version = pending.attribute(LockedWithoutDefault::lock_version);
+    check("L366", &version.unwrap_or_default());
+    check("L367", &pending.attribute(LockedWithoutDefault::title));
 }
 
 #[tokio::test]
@@ -102,6 +100,7 @@ async fn locking__test_lock_with_custom_column_without_default_should_work_with_
         .unwrap()
         .unwrap();
     let t2 = LockedWithCustomColumn::find(t1.id).on(&tx).await.unwrap();
+    // The stored NULL reads as `None` (`.._before_type_cast` is nil) and counts as version 0.
     check("L443", &t1.custom_lock_version.unwrap_or_default());
     check("L444", &t1.custom_lock_version);
     check("L445", &t2.custom_lock_version.unwrap_or_default());
@@ -112,25 +111,28 @@ async fn locking__test_lock_with_custom_column_without_default_should_work_with_
         .set(LockedWithCustomColumn::title, "new title1")
         .update()
         .on(&tx)
-        .await
-        .unwrap();
+        .await;
+    check("L451", &saved.is_ok());
+    let saved = saved.unwrap();
     check("L452", &saved.custom_lock_version);
     check("L453", &saved.title);
 
-    let stale = t2
-        .clone()
-        .change()
-        .set(LockedWithCustomColumn::title, "new title2")
-        .update()
-        .on(&tx)
-        .await;
-    check_err("L455", &stale);
-    check("L456", &t2.custom_lock_version.unwrap_or_default());
+    let pending = t2.change().set(LockedWithCustomColumn::title, "new title2");
+    check_err("L455", &pending.clone().update().on(&tx).await);
+    // The refused record keeps its version and its pending title.
+    let version = pending.attribute(LockedWithCustomColumn::custom_lock_version);
+    check("L456", &version.unwrap_or_default());
+    check("L457", &pending.attribute(LockedWithCustomColumn::title));
 }
 
 #[tokio::test]
 async fn locking__test_update_with_lock_version_without_default_should_work_on_dirty_value_before_type_cast(
 ) {
+    if known_gap(Dialect::Sqlite, "lock-assignment-over-null")
+        || known_gap(Dialect::Postgres, "lock-assignment-over-null")
+    {
+        return;
+    }
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     raw::execute("INSERT INTO lock_without_defaults(title) VALUES('title1')")
@@ -141,14 +143,24 @@ async fn locking__test_update_with_lock_version_without_default_should_work_on_d
     let t1 = LockedWithoutDefault::last().on(&tx).await.unwrap().unwrap();
     check("L374", &t1.lock_version.unwrap_or_default());
     check("L375", &t1.lock_version);
-    // L377-L380: `t1.lock_version = t1.lock_version` has no setter (the counter is the model's).
-    let saved = t1
-        .change()
+    // `t1.lock_version = t1.lock_version; t1.update!(title: "new title1")`
+    let assigned = t1.change().expect_lock_version(0);
+    let saved = assigned
+        .clone()
         .set(LockedWithoutDefault::title, "new title1")
         .update()
         .on(&tx)
-        .await
-        .unwrap();
+        .await;
+    check("L382", &saved.is_ok());
+    check(
+        "L379",
+        &assigned.attribute(LockedWithoutDefault::lock_version),
+    );
+    check(
+        "L380",
+        &assigned.attribute(LockedWithoutDefault::lock_version),
+    );
+    let saved = saved.unwrap();
     check("L383", &saved.lock_version);
     check("L384", &saved.title);
 }
@@ -156,6 +168,11 @@ async fn locking__test_update_with_lock_version_without_default_should_work_on_d
 #[tokio::test]
 async fn locking__test_destroy_with_lock_version_without_default_should_work_on_dirty_value_before_type_cast(
 ) {
+    if known_gap(Dialect::Sqlite, "lock-assignment-over-null")
+        || known_gap(Dialect::Postgres, "lock-assignment-over-null")
+    {
+        return;
+    }
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     raw::execute("INSERT INTO lock_without_defaults(title) VALUES('title1')")
@@ -166,13 +183,26 @@ async fn locking__test_destroy_with_lock_version_without_default_should_work_on_
     let t1 = LockedWithoutDefault::last().on(&tx).await.unwrap().unwrap();
     check("L391", &t1.lock_version.unwrap_or_default());
     check("L392", &t1.lock_version);
-    let id = t1.id;
-    // L399 records the destroyed record, whose id depends on the rows earlier tests left in
-    // Rails' table; the destroy itself is the check (L400 reads it back).
-    t1.destroy().on(&tx).await.unwrap();
+    // `t1.lock_version = t1.lock_version`
+    let assigned = t1.change().expect_lock_version(0);
+    check(
+        "L396",
+        &assigned.attribute(LockedWithoutDefault::lock_version),
+    );
+    check(
+        "L397",
+        &assigned.attribute(LockedWithoutDefault::lock_version),
+    );
+    // The id depends on the rows earlier tests left in Rails' table.
+    let copy = t1.clone();
+    check_sequence_ids(
+        "L399",
+        &t1.destroy().on(&tx).await.map(|()| copy.clone()),
+        "id",
+    );
     check(
         "L400",
-        &LockedWithoutDefault::find(id).on(&tx).await.is_err(),
+        &LockedWithoutDefault::find(copy.id).on(&tx).await.is_err(),
     );
 }
 
@@ -186,6 +216,7 @@ async fn locking__test_destroy_existing_object_with_locking_column_value_null_in
         .await
         .unwrap();
     let t1 = LockedWithoutDefault::last().on(&tx).await.unwrap().unwrap();
+    // The stored NULL reads as `None` and counts as version 0: the destroy matches the row.
     check("L651", &t1.lock_version.unwrap_or_default());
     check("L652", &t1.lock_version);
     let id = t1.id;

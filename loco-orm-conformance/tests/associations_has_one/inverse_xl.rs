@@ -3,7 +3,7 @@
 #![allow(non_snake_case)]
 
 use loco_orm_conformance::ar::assoc::i1::{Human, Interest};
-use loco_orm_conformance::oracle::{check_err, check_held};
+use loco_orm_conformance::oracle::{check_err, check_held, unchecked};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["humans", "faces", "interests"];
@@ -13,25 +13,13 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let humans = Human::query()
-        .order(Human::id.asc())
-        .includes(Human::interests)
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    let human = &humans[0];
-    let interests = human.interests();
-    check_held(
-        "L562",
-        &["assert"],
-        interests.first().and_then(|i| i.human().map(|h| h.id)) == Some(human.id),
-    );
-    check_held(
-        "L563",
-        &["assert"],
-        interests.last().and_then(|i| i.human().map(|h| h.id)) == Some(human.id),
-    );
+    let human = Human::query().first().on(&tx).await.unwrap().unwrap();
+    // One object in Rails; here the row holds a copy of its owner, equal in every field.
+    let interests = || human.related(Human::interests);
+    let first = interests().first().on(&tx).await.unwrap().unwrap();
+    check_held("L562", &["assert"], first.human() == Some(&human));
+    let last = interests().last().on(&tx).await.unwrap().unwrap();
+    check_held("L563", &["assert"], last.human() == Some(&human));
 }
 
 #[tokio::test]
@@ -39,21 +27,14 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let humans = Human::query()
-        .order(Human::id.asc())
-        .includes(Human::interests)
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    let human = &humans[0];
-    let interests = human.interests();
-    let n = interests.len();
-    let at = |i: usize| interests.get(i).and_then(|c| c.human().map(|h| h.id)) == Some(human.id);
-    check_held("L570", &["assert"], at(0));
-    check_held("L571", &["assert"], at(1));
-    check_held("L574", &["assert"], at(n - 2));
-    check_held("L575", &["assert"], at(n - 1));
+    let human = Human::query().first().on(&tx).await.unwrap().unwrap();
+    let interests = || human.related(Human::interests);
+    let first = interests().first_n(2).on(&tx).await.unwrap();
+    check_held("L570", &["assert"], first[0].human() == Some(&human));
+    check_held("L571", &["assert"], first[1].human() == Some(&human));
+    let last = interests().last_n(2).on(&tx).await.unwrap();
+    check_held("L574", &["assert"], last[0].human() == Some(&human));
+    check_held("L575", &["assert"], last[1].human() == Some(&human));
 }
 
 #[tokio::test]
@@ -69,35 +50,16 @@ async fn associations__inverse_associations__test_parent_instance_should_find_ch
         .on(&tx)
         .await
         .unwrap();
-    let loaded = Human::filter(Human::id.eq(human.id))
-        .includes(Human::interests)
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    let interests = loaded[0].interests();
-    let first = interests.first();
-    let found = interests.iter().find(|c| c.id == interest.id);
-    check_held(
-        "L583",
-        &["assert"],
-        first.map(|c| c.id) == Some(interest.id),
-    );
-    check_held(
-        "L584",
-        &["assert"],
-        found.map(|c| c.id) == Some(interest.id),
-    );
-    check_held(
-        "L585",
-        &["assert"],
-        first.and_then(|c| c.human().map(|h| h.id)) == Some(human.id),
-    );
-    check_held(
-        "L586",
-        &["assert"],
-        found.and_then(|c| c.human().map(|h| h.id)) == Some(human.id),
-    );
+    // `interest` has its key set by the write; the rows read back hold it.
+    let mut interest = interest;
+    interest.human_id = Some(human.id);
+    let interests = || human.related(Human::interests);
+    let first = interests().first().on(&tx).await.unwrap().unwrap();
+    let found = interests().find(interest.id).on(&tx).await.unwrap();
+    check_held("L583", &["assert"], *first == interest);
+    check_held("L584", &["assert"], *found == interest);
+    check_held("L585", &["assert"], first.human() == Some(&human));
+    check_held("L586", &["assert"], found.human() == Some(&human));
 }
 
 #[tokio::test]
@@ -107,7 +69,7 @@ async fn associations__inverse_associations__test_with_has_many_inversing_should
     let tx = cx.tx().await;
     let human = Human::new().create().on(&tx).await.unwrap();
     let mut interests = human.assoc(Human::interests).collection();
-    interests.build(Interest::new());
+    interests.build(Interest::new().set(Interest::human_id, Some(human.id)));
     check("L806", &interests.size().on(&tx).await.unwrap());
     interests.save_built().on(&tx).await.unwrap();
     check("L808", &interests.size().on(&tx).await.unwrap());
@@ -193,23 +155,24 @@ async fn callback_reads(keys: [&str; 3], take: fn() -> (usize, bool)) {
         &["assert_predicate"],
         saw_owner(rows.len(), take()),
     );
-    let humans = CbHuman::query()
-        .order(CbHuman::id.asc())
+    let human = CbHuman::query()
         .includes(CbHuman::interests)
-        .all()
+        .first()
         .on(&tx)
         .await
+        .unwrap()
         .unwrap();
-    let rows: usize = humans.iter().map(|h| h.interests().len()).sum();
+    let rows = human.interests().len();
     check_held(keys[1], &["assert_predicate"], saw_owner(rows, take()));
-    let humans = CbHuman::query()
-        .order(CbHuman::id.asc())
-        .eager_load(CbHuman::interests)
-        .all()
+    let human = CbHuman::query()
+        .joins(CbHuman::interests)
+        .includes(CbHuman::interests)
+        .first()
         .on(&tx)
         .await
+        .unwrap()
         .unwrap();
-    let rows: usize = humans.iter().map(|h| h.interests().len()).sum();
+    let rows = human.interests().len();
     check_held(keys[2], &["assert_predicate"], saw_owner(rows, take()));
 }
 
@@ -247,11 +210,27 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
         .await
         .unwrap();
     let author = &authors[0];
-    // Rails goes on to rename the author through one name and reads it through the other; a loaded row
-    // here holds a copy of its owner, so the first read (the value before any change) is what ports.
     let first = author
         .posts()
         .first()
         .and_then(|p| p.author().map(|a| a.name.clone()));
     check("L445", &first.unwrap_or_default());
+    // Rails goes on to rename the author through one name and to read it through the other.
+    let changed = |line: u32, n: usize| {
+        unchecked(
+            &format!("L{line}#{n}"),
+            &["assert_equal"],
+            "a loaded row is a value: a change of one copy of the owner is not a change of another",
+        );
+    };
+    for n in 0..5 {
+        if n > 0 {
+            changed(445, n);
+        }
+        changed(447, n);
+        changed(449, n);
+    }
+    for line in [454, 456, 458] {
+        changed(line, 0);
+    }
 }

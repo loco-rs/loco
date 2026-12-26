@@ -2351,6 +2351,17 @@ pub fn check_unordered<T: Ser + ?Sized>(key: &str, value: &T) {
     verify_as(key, &value.ser(), "value", true);
 }
 
+/// Rails' `assert_async_equal expected, promise`: it records two assertions on its line, that the call answered an
+/// `ActiveRecord::Promise`, then the value. `started` is what the `*_async` call returned.
+///
+/// # Panics
+/// When the query did not start in the background, or on a mismatch, with both values.
+pub async fn check_async<T: Ser>(key: &str, started: loco_orm::Result<loco_orm::Loading<'_, T>>) {
+    let promise = started.unwrap_or_else(|e| panic!("oracle: {key}: the call failed: {e}"));
+    check(key, &promise.is_async());
+    check(key, &promise.wait().await);
+}
+
 /// `result` is the failure of a `loco_orm::query_assertions::check_*` call: Rails' `assert_raises(Minitest::Assertion)`
 /// (`oracle/mappings.toml` maps it to the label `failed`, D1957). The message is compared by [`check_match`].
 ///

@@ -4,6 +4,8 @@
 //! trait wraps `new`.
 
 use crate::support::object;
+use loco_orm::attributes::AttributeRegistration;
+use loco_orm::types::AttributeInput;
 use loco_orm::write::Built;
 use loco_orm::{Build, OrNew};
 use loco_orm_conformance::prelude::*;
@@ -68,8 +70,14 @@ async fn am__api__test_persisted_is_always_false() {
 #[tokio::test]
 async fn am__api__test_mixin_inclusion_chain() {
     let _cx = Cx::active_model().await;
-    let object = BasicModel::with_default(BasicModel::new());
-    check("L66", &object.get(BasicModel::attr));
+    // `DefaultValue` is the class `BasicModel` takes its default from.
+    let default_value = AttributeRegistration::new();
+    default_value.default_value("attr", "default value");
+    let object = default_value.inherit().default_attributes();
+    let AttributeInput::Text(attr) = object.fetch_value("attr").unwrap() else {
+        panic!("a string");
+    };
+    check("L66", attr);
 }
 
 #[tokio::test]

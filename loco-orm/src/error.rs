@@ -831,6 +831,15 @@ pub enum Error {
         /// `true` when the record that could not be released is the existing target; `false` when the new record could not be saved.
         existing: bool,
     },
+    /// A row was to be created through a relation of an owner that is not saved, so there is no key
+    /// to link it to (Rails `RecordNotSaved`, `You cannot call create unless the parent is saved`).
+    /// No statement was sent. Labelled `aborted`.
+    OwnerNotSaved {
+        /// The owner's model.
+        model: &'static str,
+        /// The association.
+        association: &'static str,
+    },
     /// Replacing a collection could not destroy a member that leaves it: its `before_destroy`
     /// hook stopped it (Rails `RecordNotDestroyed`). The replacement is undone. Labelled `aborted`.
     NotDestroyed {
@@ -1059,6 +1068,14 @@ pub enum Error {
         /// The model that was asked for the attribute.
         model: &'static str,
         /// The name that no column, alias or attribute answers to.
+        name: String,
+    },
+    /// A write of a stored record would change a `#[column(readonly)]` column, which keeps the value
+    /// the row was inserted with (Rails `ActiveRecord::ReadonlyAttributeError`).
+    ReadonlyAttribute {
+        /// The model the column belongs to.
+        model: &'static str,
+        /// The column.
         name: String,
     },
     /// Ruby `NoMethodError` on an attribute method that is not defined (`undefined method 'x' for an instance of Book`).
@@ -1339,6 +1356,7 @@ impl Error {
             Self::Aborted { .. }
             | Self::ReplaceNotSaved { .. }
             | Self::HasOneNotSaved { .. }
+            | Self::OwnerNotSaved { .. }
             | Self::NotDestroyed { .. } => "aborted",
             Self::Validation(_) => "validation",
             Self::StrictValidation { .. } => "strict_validation",
@@ -1389,6 +1407,7 @@ impl Error {
             Self::UnknownPrimaryKey { .. } => "unknown_primary_key",
             Self::MissingTranslation { .. } => "missing_translation",
             Self::UnknownAttribute { .. } => "unknown_attribute",
+            Self::ReadonlyAttribute { .. } => "readonly_attribute",
             Self::NoMethod { .. } => "no_method",
             Self::MultiparameterAssignment(_) => "multiparameter_assignment",
             Self::InvalidSignature(_) => "invalid_signature",
@@ -1499,6 +1518,10 @@ impl fmt::Display for Error {
             } => write!(
                 f,
                 "Failed to remove the existing associated {association}. The record failed to save after its foreign key was set to nil."
+            ),
+            Self::OwnerNotSaved { model, association } => write!(
+                f,
+                "You cannot call create unless the parent is saved ({model}#{association})"
             ),
             Self::NotDestroyed { model, key } => write!(f, "Failed to destroy {model} with {key}"),
             Self::Validation(errors) => {
@@ -1639,6 +1662,7 @@ impl fmt::Display for Error {
             Self::UnknownAttribute { model, name } => {
                 write!(f, "unknown attribute '{name}' for {model}.")
             }
+            Self::ReadonlyAttribute { name, .. } => write!(f, "{name} is marked as readonly"),
             Self::NoMethod { model, name } => {
                 write!(f, "undefined method '{name}' for an instance of {model}")
             }

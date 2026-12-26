@@ -6,6 +6,19 @@ use loco_orm::model;
 use loco_orm_conformance::arel::{name_does_not_match, name_matches, Product, User};
 use loco_orm_conformance::prelude::*;
 
+/// The class Arel's `Dot` visitor prints for the node, and whether the node is case sensitive: what
+/// Rails reads from it. The operator PostgreSQL writes tells the case.
+fn check_node(cond: &Cond<User>, class: Option<(&str, &str)>, case_sensitive: &str) {
+    if let Some((key, class)) = class {
+        let label = format!("1 [label=\"<f0>{class}\"]");
+        check_held(key, &["assert_kind_of"], cond.to_dot().contains(&label));
+    }
+    let q = User::query().select(cond.clone());
+    let sql = Sql::of(&q, loco_orm::Dialect::Postgres);
+    let any_case = sql.only().contains(" ILIKE ") || sql.only().contains("~* ");
+    check(case_sensitive, &!any_case);
+}
+
 /// The derived table `bar` of `Arel::Nodes::Lateral.new(subquery.as("bar"))`: its one column, `id`.
 #[model(table_name = "bar", primary_key = none)]
 pub struct Bar {
@@ -37,6 +50,7 @@ async fn arel__visitors__postgres__test_nodes_matches_should_know_how_to_visit_c
     let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L15", &sql);
+    check_node(&User::name.like("foo%"), None, "L81");
 }
 
 #[tokio::test]
@@ -47,6 +61,7 @@ async fn arel__visitors__postgres__test_nodes_doesnotmatch_should_know_how_to_vi
     let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L15", &sql);
+    check_node(&User::name.not_like("foo%"), None, "L115");
 }
 
 #[tokio::test]
@@ -66,6 +81,11 @@ async fn arel__visitors__postgres__test_nodes_matches_should_know_how_to_visit()
     let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L15", &sql);
+    check_node(
+        &User::name.ilike("foo%"),
+        Some(("L72", "Arel::Nodes::Matches")),
+        "L73",
+    );
 }
 
 #[tokio::test]
@@ -84,6 +104,11 @@ async fn arel__visitors__postgres__test_nodes_doesnotmatch_should_know_how_to_vi
     let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L15", &sql);
+    check_node(
+        &User::name.not_ilike("foo%"),
+        Some(("L106", "Arel::Nodes::DoesNotMatch")),
+        "L107",
+    );
 }
 
 #[tokio::test]
@@ -358,12 +383,22 @@ async fn arel__visitors__postgres__test_nodes_rollup_should_know_how_to_generate
 async fn arel__visitors__postgres__test_nodes_regexp_should_know_how_to_visit() {
     let cx = Cx::arel().await;
     regexp_select(&cx, User::name.regexp("foo.*")).await;
+    check_node(
+        &User::name.regexp("foo.*"),
+        Some(("L140", "Arel::Nodes::Regexp")),
+        "L141",
+    );
 }
 
 #[tokio::test]
 async fn arel__visitors__postgres__test_nodes_regexp_can_handle_case_insensitive() {
     let cx = Cx::arel().await;
     regexp_select(&cx, User::name.regexp_ci("foo.*")).await;
+    check_node(
+        &User::name.regexp_ci("foo.*"),
+        Some(("L149", "Arel::Nodes::Regexp")),
+        "L150",
+    );
 }
 
 #[tokio::test]
@@ -375,12 +410,18 @@ async fn arel__visitors__postgres__test_nodes_regexp_can_handle_subqueries() {
 async fn arel__visitors__postgres__test_nodes_notregexp_should_know_how_to_visit() {
     let cx = Cx::arel().await;
     regexp_select(&cx, User::name.not_regexp("foo.*")).await;
+    check_node(
+        &User::name.not_regexp("foo.*"),
+        Some(("L168", "Arel::Nodes::NotRegexp")),
+        "L169",
+    );
 }
 
 #[tokio::test]
 async fn arel__visitors__postgres__test_nodes_notregexp_can_handle_case_insensitive() {
     let cx = Cx::arel().await;
     regexp_select(&cx, User::name.not_regexp_ci("foo.*")).await;
+    check_node(&User::name.not_regexp_ci("foo.*"), None, "L177");
 }
 
 #[tokio::test]
@@ -421,9 +462,13 @@ async fn arel__visitors__postgres__test_produces_lateral_queries_with_alias() {
 async fn arel__visitors__postgres__test_nodes_bindparam_increments_each_bind_param() {
     let cx = Cx::arel().await;
     let q = User::filter(User::name.eq("Aaron") & User::id.eq(Id::<User>::new(1))).select(User::id);
-    let (rows, sql) = capture(q.all().on(cx.db())).await;
+    let (rows, sql) = capture(q.clone().all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L15", &sql);
+    // The numbers are what the test is about, and `check_sql` reads every placeholder alike.
+    let numbered = Sql::of(&q, loco_orm::Dialect::Postgres);
+    let (_, condition) = numbered.only().split_once(" WHERE ").expect("a condition");
+    check("L196", &condition);
 }
 
 #[tokio::test]

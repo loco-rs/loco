@@ -79,32 +79,20 @@ fn left_an_order(sql: &Sql) -> Option<bool> {
 #[tokio::test]
 async fn relations__test_order_with_reorder_nil_removes_the_order() {
     let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let (_, sql) = capture(
-        Post::query()
-            .order(Post::title.asc())
-            .unscope(Clause::Order)
-            .take()
-            .on(&tx),
-    )
-    .await;
-    check("L2006", &left_an_order(&sql));
+    let relation = Post::query().order(Post::title.asc()).reorder(());
+    let values = relation.order_values(cx.db().dialect()).unwrap();
+    check("L2006", &values.first());
 }
 
 #[tokio::test]
 async fn relations__test_reverse_order_with_reorder_nil_removes_the_order() {
     let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let (_, sql) = capture(
-        Post::query()
-            .order(Post::title.asc())
-            .reverse_order()
-            .unscope(Clause::Order)
-            .take()
-            .on(&tx),
-    )
-    .await;
-    check("L2012", &left_an_order(&sql));
+    let relation = Post::query()
+        .order(Post::title.asc())
+        .reverse_order()
+        .reorder(());
+    let values = relation.order_values(cx.db().dialect()).unwrap();
+    check("L2012", &values.first());
 }
 
 /// A habtm join under an aliased `from` reads its join table as `<join_table>_<alias>_join`.

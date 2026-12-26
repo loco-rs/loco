@@ -4,7 +4,7 @@
 //! the connection's sequence after the insert. `columns_for_distinct` (9 rows) and
 //! `test_reports_when_behavior_report` are Rails-internal helpers with no counterpart.
 use loco_orm::raw;
-use loco_orm_conformance::oracle::rails_skipped;
+use loco_orm_conformance::oracle::{rails_skipped, unchecked};
 use loco_orm_conformance::prelude::*;
 
 async fn with_example_table(cx: &Cx) {
@@ -154,7 +154,8 @@ async fn adapters__postgresql__postgresql_adapter__test_date_decoding_enabled() 
             .await
             .unwrap();
     check("L856", &date.to_string());
-    check("L857", &serde_json::json!({ "__class": "Date" }));
+    let why = "the row is read as a `chrono::NaiveDate`, by its type";
+    unchecked("L857", &["assert_equal"], why);
 }
 
 #[tokio::test]

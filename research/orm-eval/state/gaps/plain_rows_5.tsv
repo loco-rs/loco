@@ -1,0 +1,986 @@
+row id	verdict	note
+relation__with__test_with_when_hash_is_passed_as_an_argument	ok	Read against the Rails test.
+relation__with__test_with_when_hash_with_multiple_elements_of_different_type_is_passed_as_an_argument	ok	Read against the Rails test.
+relation__with__test_multiple_with_calls	ok	Read against the Rails test.
+relation__with__test_multiple_duplicate_with_calls	ok	Read against the Rails test.
+relation__with__test_count_after_with_call	ok	Read against the Rails test.
+relation__with__test_with_when_called_from_active_record_scope	ok	Read against the Rails test.
+relation__with__test_with_when_passing_arrays	ok	Read against the Rails test.
+relation__with__test_with_when_passing_single_item_array	ok	Read against the Rails test.
+relation__with__test_with_recursive	ok	Read against the Rails test.
+relation__with__test_with_joins	ok	Read against the Rails test.
+relation__with__test_with_left_joins	ok	Read against the Rails test.
+relation__test_construction	weaker	`assert_not relation.loaded` left out silently, the model read from a constant; both named or read from the query
+relation__test_responds_to_model_and_returns_klass	weaker	the class came from a constant, not from the query
+relation__test_where_values_hash_with_in_clause	ok	Read against the Rails test.
+relation__test_empty_scope	missing	empty-scope-default-scope: the port used a filter, not a default scope; `is_empty_scope` is true for a model with a default scope
+relation__test_references_values	ok	Read against the Rails test.
+relation__test_references_values_dont_duplicate	ok	Read against the Rails test.
+relation__test_merging_readonly_false	ok	Read against the Rails test.
+relation__test_relation_merging_with_merged_joins_as_symbols	weaker	the group was applied after the merge; it now comes with it
+relation__test_relation_merging_with_merged_symbol_joins_keeps_inner_joins	ok	Read against the Rails test.
+relation__test_relation_merging_with_merged_symbol_joins_has_correct_size_and_count	weaker	the manual comment count was computed and thrown away; both sides checked
+relation__test_relation_merging_with_merged_symbol_joins_is_aliased	weaker	`.merge(Author.select(:id))` left out
+relation__test_relation_with_merged_joins_aliased_works	weaker	`.merge(Author.select(:id))` left out
+relation__test_relation_merging_with_joins_as_join_dependency_pick_proper_parent	ok	Read against the Rails test.
+relation__test_select_quotes_when_using_from_clause	ok	Read against the Rails test.
+relation__test_selecting_aliased_attribute_quotes_column_name_when_from_is_used	weaker	the alias `description` was not used; `reselect` on the relation
+relation__test_relation_merging_keeps_joining_order	ok	Read against the Rails test.
+relation__test_relation_with_annotation_includes_comment_in_to_sql	ok	Read against the Rails test.
+relation__test_relation_with_annotation_includes_comment_in_sql	ok	Read against the Rails test.
+relation__test_relation_with_annotation_chains_sql_comments	ok	Read against the Rails test.
+relation__test_relation_with_annotation_filters_sql_comment_delimiters	ok	Read against the Rails test.
+relation__test_relation_with_annotation_includes_comment_in_count_query	ok	Read against the Rails test.
+relation__test_relation_with_annotation_includes_comment_in_update_all_query	ok	Read against the Rails test.
+relation__test_relation_with_annotation_includes_comment_in_delete_all_query	ok	Read against the Rails test.
+relation__test_relation_without_annotation_does_not_include_an_empty_comment	ok	Read against the Rails test.
+relation__test_no_queries_on_empty_in	ok	Read against the Rails test.
+relation__test_no_queries_when_using_pick_with_non_aggregate_expression_and_empty_in	weaker	typed column in place of `Arel.sql`
+relation__test_no_queries_when_using_pick_with_any_non_aggregate_expression_and_empty_in	weaker	typed expressions in place of `Arel.sql`
+relation__test_runs_queries_when_using_pick_with_aggregate_expression_despite_empty_in	missing	raw-aggregate-empty-in: typed count() in place of `Arel.sql("COUNT(*)")`; the raw text answers None and sends nothing
+relation__test_no_queries_on_empty_relation_exists	ok	Read against the Rails test.
+relation__test_no_queries_on_empty_condition_exists	ok	Read against the Rails test.
+relations__test_do_not_double_quote_string_id	weaker	`last` spelled as an order and `first`
+relations__test_do_not_double_quote_string_id_with_array	weaker	`last` spelled as an order and `first`
+relations__test_two_scopes_with_includes_should_not_drop_any_include	weaker	the two scopes written inline
+relations__test_dynamic_finder	ok	Read against the Rails test.
+relations__test_multivalue_where	weaker	two typed filters in place of one text with two binds
+relations__test_scoped	weaker	L73 only in a comment, now named
+relations__test_to_xml	missing	rows-to-xml: the port only loaded the rows
+relations__test_scoped_all	weaker	L95 (size 5, no query) not asked
+relations__test_select_with_subquery_in_from_uses_original_table_name	ok	Read against the Rails test.
+relations__test_pluck_with_subquery_in_from_uses_original_table_name	ok	Read against the Rails test.
+relations__test_select_with_subquery_in_from_does_not_use_original_table_name	ok	Read against the Rails test.
+relations__test_group_with_subquery_in_from_does_not_use_original_table_name	ok	Read against the Rails test.
+relations__test_group_with_subquery_string_in_from_does_not_use_original_table_name	ok	Read against the Rails test.
+relations__test_finding_with_subquery_with_eager_loading_in_from	weaker	the three assertions ran one query; L258/L259 read the derived table under its own name
+relations__test_finding_with_subquery_with_eager_loading_in_where	weaker	an inner join in place of the eager load; the other side not computed
+relations__test_finding_with_conditions	weaker	the array and `?` forms were the typed eq again
+relations__test_finding_with_order	ok	Read against the Rails test.
+relations__test_finding_with_arel_order	ok	Read against the Rails test.
+relations__test_finding_with_assoc_order	ok	Read against the Rails test.
+relations__test_finding_with_arel_assoc_order	weaker	typed column in place of `Arel.sql`
+relations__test_finding_with_reversed_assoc_order	weaker	`reverse_order` not called
+relations__test_finding_with_reversed_arel_assoc_order	weaker	typed column in place of `Arel.sql`
+relations__test_reverse_order_with_function	weaker	typed function in place of the text that is reversed
+relations__test_reverse_arel_order_with_function	ok	Read against the Rails test.
+relations__test_reverse_arel_assoc_order_with_function	weaker	typed function in place of `Arel.sql`
+relations__test_reverse_order_with_function_other_predicates	weaker	typed terms in place of the text that is reversed
+relations__test_default_reverse_order_on_table_without_primary_key	weaker	the pattern of the message was not Rails'
+relations__test_default_reverse_order_on_table_without_primary_key_with_implicit_order_column	ok	Read against the Rails test.
+relations__test_order_with_hash_and_symbol_generates_the_same_sql	ok	Read against the Rails test.
+relations__test_finding_with_desc_order_with_string	ok	Read against the Rails test.
+relations__test_finding_with_asc_order_with_string	ok	Read against the Rails test.
+relations__test_support_upper_and_lower_case_directions	weaker	one query under four keys
+relations__test_finding_last_with_arel_order	ok	Read against the Rails test.
+relations__test_finding_with_order_concatenated	ok	Read against the Rails test.
+relations__test_finding_with_order_by_aliased_attributes	ok	Read against the Rails test.
+relations__test_finding_with_assoc_order_by_aliased_attributes	ok	Read against the Rails test.
+relations__test_finding_with_reorder	ok	Read against the Rails test.
+relations__test_reorder_deduplication	ok	Read against the Rails test.
+relations__test_finding_with_reorder_by_aliased_attributes	ok	Read against the Rails test.
+relations__test_finding_with_assoc_reorder_by_aliased_attributes	ok	Read against the Rails test.
+relations__test_finding_with_order_and_take	ok	Read against the Rails test.
+relations__test_finding_with_order_limit_and_offset	ok	Read against the Rails test.
+relations__test_finding_with_hash_conditions_on_joined_table	ok	Read against the Rails test.
+relations__test_blank_like_arguments_to_query_methods_dont_raise_errors	weaker	`preload([])` asked of `includes`
+relations__test_respond_to_dynamic_finders	ok	Read against the Rails test.
+relations__test_find_with_readonly_option	weaker	L618 (plain rows are not readonly) not asked
+relations__test_preload_applies_to_all_chained_preloaded_scopes	weaker	`includes` in place of `preload`
+relations__test_extracted_association	ok	Read against the Rails test.
+relations__test_default_scoping_finder_methods	ok	Read against the Rails test.
+relations__test_preloading_with_associations_and_merges	weaker	ids compared for records, the second relation never run, no query count, L716 left out
+relations__test_loading_with_one_association_with_non_preload	ok	Read against the Rails test.
+relations__test_find_id	ok	Read against the Rails test.
+relations__test_find_ids	weaker	L825 left out silently
+relations__test_find_in_empty_array	ok	Read against the Rails test.
+relations__test_where_with_ar_object	ok	Read against the Rails test.
+relations__test_where_with_ar_relation	weaker	filter by the foreign key in place of `where(author: author)`
+relations__test_find_with_list_of_ar	ok	Read against the Rails test.
+relations__test_find_all_using_where_twice_should_or_the_relation	ok	Read against the Rails test.
+relations__test_multi_where_ands_queries	ok	Read against the Rails test.
+relations__test_find_all_with_multiple_should_use_and	ok	Read against the Rails test.
+relations__test_typecasting_where_with_array	ok	Read against the Rails test.
+relations__test_find_all_using_where_with_relation	weaker	the relation bound in a text (`?` and `:name`) replaced by typed subqueries
+relations__test_find_all_using_where_with_relation_with_bound_values	weaker	not through the association; the bound relation replaced by typed subqueries
+relations__test_find_all_using_where_with_relation_and_alternate_primary_key	ok	Read against the Rails test.
+relations__test_find_all_using_where_with_relation_does_not_alter_select_values	weaker	L991 not asked
+relations__test_find_all_using_where_with_relation_with_joins	weaker	the rows not compared
+relations__test_find_all_using_where_with_relation_with_select_to_build_subquery	weaker	the rows not compared
+relations__test_last	ok	Read against the Rails test.
+relations__test_select_with_aggregates	weaker	L1022 not asked
+relations__test_select_takes_a_variable_list_of_args	ok	Read against the Rails test.
+relations__test_select_takes_an_aliased_attribute	ok	Read against the Rails test.
+relations__test_count	weaker	typed condition in place of the text
+relations__test_count_with_block	ok	Read against the Rails test.
+relations__test_count_on_association_relation	weaker	filter by the foreign key in place of the association; `posts.count` thrown away
+relations__test_count_with_distinct	ok	Read against the Rails test.
+relations__test_size_with_distinct	ok	Read against the Rails test.
+relations__test_multiple_selects	ok	Read against the Rails test.
+relations__test_empty	weaker	the two `loaded?` lines left out silently
+relations__test_many_with_limits	weaker	the two `loaded?` lines left out silently
+relations__test_none	weaker	`loaded?` and `none?(Class)` left out silently, values folded in the count
+relations__test_one	weaker	`loaded?` and `one?(Class)` left out silently, values folded in the count
+relations__test_to_a_should_dup_target	weaker	L1296 thrown away
+relations__test_create_with_block	weaker	assert_kind_of left out silently
+relations__test_first_or_create	weaker	assert_kind_of left out silently
+relations__test_first_or_create_with_no_parameters	weaker	any error passed; now the validation error and no row stored
+relations__test_first_or_create_with_block	weaker	assert_kind_of left out silently; `total_count` was an unrelated count, now named
+relations__test_first_or_create_with_array	weaker	assert_kind_of (one bird, not two) left out silently
+relations__test_first_or_create_bang_with_valid_options	weaker	assert_kind_of left out silently
+relations__test_first_or_create_bang_with_invalid_options	ok	Read against the Rails test.
+relations__test_first_or_create_bang_with_no_parameters	ok	Read against the Rails test.
+relations__test_first_or_create_bang_with_valid_block	weaker	no block given; assert_kind_of left out; `total_count` was an unrelated count
+relations__test_first_or_create_bang_with_invalid_block	ok	Read against the Rails test.
+relations__test_first_or_create_bang_with_valid_array	weaker	assert_kind_of (one bird, not two) left out silently
+relations__test_first_or_create_bang_with_invalid_array	ok	Read against the Rails test.
+relations__test_find_or_create_by	weaker	`first` (ordered) in place of `find_by`
+relations__test_find_or_create_by_with_block	weaker	`first` in place of `find_by`; the two conditions not given to the call
+relations__test_find_or_create_by_2	ok	Read against the Rails test.
+relations__test_create_or_find_by	ok	Read against the Rails test.
+relations__test_create_or_find_by_with_polluted_scope	ok	Read against the Rails test.
+relations__test_create_or_find_by_bang_with_polluted_scope	ok	Read against the Rails test.
+relations__test_create_or_find_by_rollbacks_a_transaction	weaker	the rollback compared by a panic
+relations__test_create_or_find_by_bang_rollbacks_a_transaction	weaker	the rollback compared by a panic
+relations__test_create_or_find_by_with_block	ok	Read against the Rails test.
+relations__test_create_or_find_by_should_not_raise_due_to_validation_errors	ok	Read against the Rails test.
+relations__test_create_or_find_by_with_non_unique_attributes	ok	Read against the Rails test.
+relations__test_create_or_find_by_within_transaction	ok	Read against the Rails test.
+relations__test_create_or_find_by_with_bang	weaker	`take` in place of `find_by`, an extra scope on the call
+relations__test_create_or_find_by_with_bang_should_raise_due_to_validation_errors	ok	Read against the Rails test.
+relations__test_create_or_find_by_with_bang_with_non_unique_attributes	weaker	an extra scope on the call
+relations__test_create_or_find_by_with_bang_within_transaction	weaker	an extra scope on the calls
+relations__test_except	weaker	`scoping { Post.except }` not run
+relations__test_only	weaker	`scoping { Post.only }` not run
+relations__test_anonymous_extension	ok	Read against the Rails test.
+relations__test_named_extension	ok	Read against the Rails test.
+relations__test_order_by_relation_attribute	weaker	the text order not run
+relations__test_default_scope_order_with_scope_order	weaker	CoolCar in place of FastCar
+relations__test_unscoped_block_style	weaker	CoolCar in place of FastCar
+relations__test_ordering_with_extra_spaces	weaker	typed terms in place of the text with spaces
+relations__test_distinct	weaker	the distinct names not compared, `distinct(false)` not run
+relations__test_having_with_binds_for_both_where_and_having	ok	Read against the Rails test.
+relations__test_multiple_where_and_having_clauses	ok	Read against the Rails test.
+relations__test_grouping_by_column_with_reserved_name	ok	Read against the Rails test.
+relations__test_automatically_added_where_references	ok	Read against the Rails test.
+relations__test_automatically_added_where_not_references	ok	Read against the Rails test.
+relations__test_automatically_added_having_references	ok	Read against the Rails test.
+relations__test_automatically_added_order_references	ok	Read against the Rails test.
+relations__test_automatically_added_reorder_references	ok	Read against the Rails test.
+relations__test_order_with_reorder_nil_removes_the_order	weaker	`unscope` in place of `reorder(nil)`, the statement read in place of the order values
+relations__test_reverse_order_with_reorder_nil_removes_the_order	weaker	`unscope` in place of `reorder(nil)`, the statement read in place of the order values
+relations__test_reorder_with_first	weaker	`unscope` in place of `reorder(nil)`
+relations__test_reorder_with_take	weaker	`unscope` in place of `reorder(nil)`, L2028 only an unwrap
+relations__test_delete_by	weaker	`filter` and `delete_all` in place of `delete_by`, not through the association
+relations__test_destroy_by	weaker	a loop in place of `destroy_by`, not through the association
+relations__test_find_by_with_hash_conditions_returns_the_first_matching_record	ok	Read against the Rails test.
+relations__test_find_by_with_non_hash_conditions_returns_the_first_matching_record	weaker	typed eq in place of the text
+relations__test_find_by_with_multi_arg_conditions_returns_the_first_matching_record	weaker	typed eq in place of the text with a bind
+relations__test_find_by_returns_nil_if_the_record_is_missing	weaker	another condition than `1 = 0`
+relations__test_find_by_doesn_t_have_implicit_ordering	ok	Read against the Rails test.
+relations__test_find_by_with_hash_conditions_returns_the_first_matching_record_2	ok	Read against the Rails test.
+relations__test_find_by_with_non_hash_conditions_returns_the_first_matching_record_2	weaker	typed eq in place of the text
+relations__test_find_by_with_multi_arg_conditions_returns_the_first_matching_record_2	weaker	typed eq in place of the text with a bind
+relations__test_find_by_doesn_t_have_implicit_ordering_2	ok	Read against the Rails test.
+relations__test_find_by_raises_recordnotfound_if_the_record_is_missing	weaker	another condition than `1 = 0`
+relations__test_using_a_custom_table_affects_the_wheres	ok	Read against the Rails test.
+relations__test_using_a_custom_table_with_joins_affects_the_joins	ok	Read against the Rails test.
+relations__test_arel_table_respects_a_custom_table	ok	Read against the Rails test.
+relations__test_alias_tracker_respects_a_custom_table	ok	Read against the Rails test.
+relations__test_group_with_select_and_includes	ok	Read against the Rails test.
+relations__test_joins_with_select_custom_attribute	weaker	looked up by the company's id, not the contract's
+relations__test_joins_with_order_by_custom_attribute	ok	Read against the Rails test.
+relations__test_unscope_with_subquery	weaker	L2302 not asked, `first.comments` not read
+relations__test_unscope_with_merge	weaker	no merge and no unscope in the query; L2319 not asked
+relations__test_unscope_specific_where_value	ok	Read against the Rails test.
+relations__test_unscope_with_aliased_column	weaker	the alias `text` not used, the order not given
+relations__test_unscope_with_table_name_qualified_column	weaker	L2355 not asked
+relations__test_unscope_with_table_name_qualified_hash	weaker	L2366 not asked
+relations__test_unscope_grouped_where	ok	Read against the Rails test.
+relations__test_unscope_with_double_dot_where	ok	Read against the Rails test.
+relations__test_unscope_with_triple_dot_where	ok	Read against the Rails test.
+relations__test_locked_should_not_build_arel	missing	lock-false: L2410 not asked; a `Locked` cannot give the lock up
+relations__test_relation_join_method	weaker	not through the association
+relations__test_where_with_set	ok	Read against the Rails test.
+relations__test_where_with_empty_set	weaker	the verdict checked under the key of `respond_to?`
+relations__test_multiple_find_or_create_by_within_transactions	ok	Read against the Rails test.
+relations__test_multiple_find_or_create_by_bang_within_transactions	ok	Read against the Rails test.
+result__test_includes_column	ok	Read against the Rails test.
+result__test_length	ok	Read against the Rails test.
+result__test_to_a_returns_row_hashes	ok	Read against the Rails test.
+result__test_first_returns_first_row_as_a_hash	ok	Read against the Rails test.
+result__test_last_returns_last_row_as_a_hash	ok	Read against the Rails test.
+result__test_each_with_block_returns_row_hashes	ok	Read against the Rails test.
+result__test_each_without_block_returns_an_enumerator	ok	Read against the Rails test.
+result__test_each_without_block_returns_a_sized_enumerator	ok	Read against the Rails test.
+result__test_each_when_two_columns_have_the_same_name	ok	Read against the Rails test.
+result__test_dup_preserve_all_attributes	weaker	L137 read the original, the second dup not made
+sanitize__test_sanitize_sql_like	ok	Read against the Rails test.
+sanitize__test_sanitize_sql_like_example_use_case	weaker	the method and the scope not called, a typed pattern in place of the text and `sanitize_sql_like`
+scoping__default_scoping__test_order_after_reorder_combines_orders	ok	Read against the Rails test.
+scoping__default_scoping__test_unscope_after_reordering_and_combining	ok	Read against the Rails test.
+scoping__default_scoping__test_unscope_with_where_attributes	weaker	one result under L296/L300 and L312/L316; `unscope(:where)` not called; `unscope(:select)` has nothing to take off, said in the port
+scoping__default_scoping__test_unscope_comparison_where_clauses	weaker	`id < 3` in place of `id <= 2`
+scoping__default_scoping__test_unscope_multiple_where_clauses	ok	Read against the Rails test.
+scoping__default_scoping__test_unscope_string_where_clauses_involved	weaker	a typed `salary > 0` in place of the text on `legacy_created_at`
+scoping__default_scoping__test_unscope_with_grouping_attributes	ok	Read against the Rails test.
+scoping__default_scoping__test_unscope_with_limit_in_query	ok	Read against the Rails test.
+scoping__default_scoping__test_order_to_unscope_reordering	ok	Read against the Rails test.
+scoping__default_scoping__test_unscope_reverse_order	weaker	`reverse_order` not called
+scoping__default_scoping__test_unscope_select	weaker	`reverse_order` not called; `ids` in place of the rows' ids
+scoping__default_scoping__test_unscope_offset	ok	Read against the Rails test.
+scoping__default_scoping__test_unscope_joins_and_select_on_developers_projects	missing	unscope-joins-keeps-text-join: a typed join in place of the text join; the text join stays
+scoping__default_scoping__test_unscope_left_outer_joins	weaker	the join table in place of `projects`
+scoping__default_scoping__test_unscope_left_joins	weaker	the join table in place of `projects`
+scoping__default_scoping__test_unscope_includes	weaker	the join table in place of `projects`
+scoping__default_scoping__test_unscope_eager_load	missing	unscope-loads-keeps-eager-join: `includes` in place of `eager_load`, L418 not asked; the join stays
+scoping__default_scoping__test_unscope_preloads	weaker	`includes` in place of `preload`, L425 not asked
+scoping__default_scoping__test_unscope_having	ok	Read against the Rails test.
+scoping__default_scoping__test_unscope_and_scope	weaker	the scope written inline
+scoping__named_scoping__test_implements_enumerable	weaker	one read under three keys
+scoping__named_scoping__test_delegates_finds_and_calculations_to_the_base_class	weaker	assert_not_empty compared the SQL text only
+scoping__named_scoping__test_calling_merge_at_first_in_scope	weaker	the scope written inline
+scoping__named_scoping__test_method_missing_priority_when_delegating	weaker	the two orders compared by ids and a panic
+scoping__named_scoping__test_define_scope_for_reserved_words	weaker	the scopes `true` and `false` not called
+scoping__named_scoping__test_scope_should_respond_to_own_methods_and_methods_of_the_proxy	weaker	the scope written inline
+scoping__named_scoping__test_scopes_with_options_limit_finds_to_those_matching_the_criteria_specified	weaker	L81 repeated the merge, the scope not called
+scoping__named_scoping__test_scopes_with_string_name_can_be_composed	weaker	the second scope not called
+scoping__named_scoping__test_scopes_are_composable	weaker	the merged side not run
+scoping__named_scoping__test_procedural_scopes	weaker	the scope written inline
+scoping__named_scoping__test_procedural_scopes_returning_nil	weaker	the scope took a number and another condition
+scoping__named_scoping__test_positional_scope_method	weaker	the scope and its `stats` not run
+scoping__named_scoping__test_positional_klass_method	weaker	the class method and its `stats` not run
+scoping__named_scoping__test_scope_with_object	weaker	another scope called
+scoping__named_scoping__test_scope_with_kwargs	weaker	no call without the argument
+scoping__named_scoping__test_has_many_associations_have_access_to_scopes	weaker	L148 not compared, assert_not_empty compared the SQL text only
+scoping__named_scoping__test_has_many_through_associations_have_access_to_scopes	weaker	L161 left out, ILIKE in place of LIKE, assert_not_empty compared the SQL text only
+scoping__named_scoping__test_scopes_honor_current_scopes_from_when_defined	weaker	the inequalities not compared, assert_not_empty compared the SQL text only
+scoping__named_scoping__test_active_records_have_scope_named_all	weaker	assert_not_empty compared the SQL text only
+scoping__named_scoping__test_active_records_have_scope_named_scoped	weaker	assert_not_empty compared the SQL text only
+scoping__named_scoping__test_first_and_last_should_allow_integers_for_limit	ok	Read against the Rails test.
+scoping__named_scoping__test_any_should_call_proxy_found_if_using_a_block	ok	Read against the Rails test.
+scoping__named_scoping__test_model_class_should_respond_to_any	weaker	`exists?` in place of `any?`
+scoping__named_scoping__test_many_should_call_proxy_found_if_using_a_block	ok	Read against the Rails test.
+scoping__named_scoping__test_many_should_return_false_if_none_or_one	ok	Read against the Rails test.
+scoping__named_scoping__test_many_should_return_true_if_more_than_one	ok	Read against the Rails test.
+scoping__named_scoping__test_model_class_should_respond_to_many	ok	Read against the Rails test.
+scoping__named_scoping__test_find_all_should_behave_like_select	ok	Read against the Rails test.
+scoping__named_scoping__test_rand_should_select_a_random_object_from_proxy	weaker	the scope written inline
+scoping__named_scoping__test_should_use_where_in_query_for_scope	weaker	the scope written inline, the other side not run
+scoping__named_scoping__test_should_not_duplicates_where_values	ok	Read against the Rails test.
+scoping__named_scoping__test_chaining_with_duplicate_joins	weaker	`post.comments.size` not read, `count` in place of `size`
+scoping__named_scoping__test_chaining_combines_conditions_when_searching	weaker	L474 and L477 left out silently
+scoping__named_scoping__test_class_method_in_scope	weaker	`approved_replies` and `ordered` not called; an extra condition
+scoping__named_scoping__test_chaining_doesnt_leak_conditions_to_another_scopes	weaker	the subquery run as a query of its own
+scoping__named_scoping__test_nested_scoping	weaker	the class method not called
+scoping__named_scoping__test_scopes_batch_finders	weaker	`approved?` of the topics not asked
+scoping__named_scoping__test_table_names_for_chaining_scopes_with_and_without_table_name_included	weaker	the scopes written inline
+scoping__named_scoping__test_scopes_on_relations	ok	Read against the Rails test.
+scoping__named_scoping__test_nested_scopes_queries_size	weaker	`written_before` written inline, another time
+scoping__named_scoping__test_scopes_to_get_newest	weaker	the old last comment thrown away, not through the association
+scoping__named_scoping__test_scoped_are_lazy_loaded_if_table_still_does_not_exist	ok	Read against the Rails test.
+scoping__named_scoping__test_model_class_should_respond_to_none	ok	Read against the Rails test.
+scoping__named_scoping__test_model_class_should_respond_to_one	ok	Read against the Rails test.
+scoping__relation_scoping__test_reverse_order	ok	Read against the Rails test.
+scoping__relation_scoping__test_reverse_order_with_arel_attribute	ok	Read against the Rails test.
+scoping__relation_scoping__test_reverse_order_with_arel_attribute_as_hash	ok	Read against the Rails test.
+scoping__relation_scoping__test_reverse_order_with_arel_node_as_hash	weaker	`abs(id)` in place of `id + 0`
+scoping__relation_scoping__test_reverse_order_with_multiple_arel_attributes	ok	Read against the Rails test.
+scoping__relation_scoping__test_reverse_order_with_arel_attributes_and_strings	ok	Read against the Rails test.
+scoping__relation_scoping__test_double_reverse_order_produces_original_order	ok	Read against the Rails test.
+scoping__relation_scoping__test_scoped_find_joins	ok	Read against the Rails test.
+scoping__relation_scoping__test_scoping_applies_to_update_with_all_queries	weaker	the plain scope thrown away
+scoping__relation_scoping__test_scoping_applies_to_delete_with_all_queries	weaker	`last` spelled as an order and `first`
+scoping__relation_scoping__test_scoping_applies_to_reload_with_all_queries	ok	Read against the Rails test.
+scoping__relation_scoping__test_nested_scoping_applies_with_all_queries_set	ok	Read against the Rails test.
+scoping__relation_scoping__test_raises_error_if_all_queries_is_set_to_false_while_nested	ok	Read against the Rails test.
+scoping__relation_scoping__test_forwarding_to_scoped	weaker	`count` in place of `size`
+scoping__relation_scoping__test_scoping_applies_to_all_queries_on_has_many_when_set	weaker	L583 read under a scope that Rails does not open
+secure_token__test_token_values_are_generated_for_specified_attributes_and_persisted_on_save	weaker	values were read after a reload; now from the created record
+secure_token__test_generating_token_on_initialize_does_not_affect_reading_from_the_column	ok	Every assertion is checked as in Rails.
+secure_token__test_generating_token_on_initialize_happens_only_once	ok	Every assertion is checked as in Rails.
+secure_token__test_generating_token_on_initialize_is_skipped_if_column_was_not_selected	ok	Every assertion is checked as in Rails.
+secure_token__test_regenerating_the_secure_token	ok	Every assertion is checked as in Rails.
+secure_token__test_token_value_not_overwritten_when_present	weaker	values were read after a reload; now from the created record
+secure_token__test_token_on_callback	ok	Every assertion is checked as in Rails.
+signed_id__test_find_signed_record	ok	Every assertion is checked as in Rails.
+signed_id__test_find_signed_record_on_relation	weaker	where("1=1") / where("1=0") were query() / none(); now raw conditions
+signed_id__test_find_signed_record_with_custom_primary_key	ok	Every assertion is checked as in Rails.
+signed_id__test_find_signed_record_with_composite_primary_key	ok	Every assertion is checked as in Rails.
+signed_id__test_find_signed_record_on_relation_with_composite_primary_key	weaker	where("1=1") / where("1=0") were query() / none(); now raw conditions
+signed_id__test_find_signed_record_for_single_table_inheritance_sti_models	ok	Every assertion is checked as in Rails.
+signed_id__test_find_signed_record_with_a_bang	ok	Every assertion is checked as in Rails.
+signed_id__test_find_signed_record_with_a_bang_on_relation	weaker	where("1=1") / where("1=0") were query() / none(); now raw conditions
+signed_id__test_find_signed_record_with_a_bang_with_custom_primary_key	ok	Every assertion is checked as in Rails.
+signed_id__test_find_signed_record_with_a_bang_with_composite_primary_key	ok	Every assertion is checked as in Rails.
+signed_id__test_find_signed_record_with_a_bang_for_single_table_inheritance_sti_models	ok	Every assertion is checked as in Rails.
+signed_id__test_fail_to_find_record_from_broken_signed_id	ok	Every assertion is checked as in Rails.
+signed_id__test_find_signed_record_within_expiration_duration	ok	Every assertion is checked as in Rails.
+signed_id__test_fail_to_find_signed_record_within_expiration_duration	ok	Every assertion is checked as in Rails.
+signed_id__test_fail_to_find_record_from_that_has_since_been_destroyed	ok	Every assertion is checked as in Rails.
+signed_id__test_find_signed_record_within_expiration_time	ok	Every assertion is checked as in Rails.
+signed_id__test_fail_to_find_signed_record_within_expiration_time	ok	Every assertion is checked as in Rails.
+signed_id__test_find_signed_record_with_purpose	ok	Every assertion is checked as in Rails.
+signed_id__test_fail_to_find_signed_record_with_purpose	ok	Every assertion is checked as in Rails.
+signed_id__test_finding_record_from_broken_signed_id_raises_on_the_bang	ok	Every assertion is checked as in Rails.
+signed_id__test_find_signed_record_with_a_bang_within_expiration_duration	ok	Every assertion is checked as in Rails.
+signed_id__test_finding_signed_record_outside_expiration_duration_raises_on_the_bang	ok	Every assertion is checked as in Rails.
+signed_id__test_finding_signed_record_that_has_been_destroyed_raises_on_the_bang	ok	Every assertion is checked as in Rails.
+signed_id__test_find_signed_record_with_bang_with_purpose	ok	Every assertion is checked as in Rails.
+signed_id__test_find_signed_record_with_bang_with_purpose_raises	ok	Every assertion is checked as in Rails.
+signed_id__test_fail_to_work_when_signed_id_verifier_secret_lambda_is_nil	ok	Every assertion is checked as in Rails.
+signed_id__test_signed_id_raises_when_activerecord_message_verifiers_has_not_been_set	weaker	the message Rails matches was not checked
+signed_id__test_using_custom_signed_id_verifier	ok	Every assertion is checked as in Rails.
+signed_id__test_when_signed_id_verifier_secret_is_set_signed_id_verifier_uses_legacy_options_by_default	weaker	no verifier of the model was used; now signed_id_for::<Account>()
+signed_id__test_on_rotation_callback_using_custom_verifier	ok	Every assertion is checked as in Rails.
+signed_id__test_on_rotation_callback_using_find_signed_find_signed	ok	Every assertion is checked as in Rails.
+signed_id__test_can_get_a_signed_id_in_an_after_create	ok	Every assertion is checked as in Rails.
+statement_cache__test_find_or_create_by	ok	Every assertion is checked as in Rails.
+statement_cache__test_statement_cache_with_strictly_cast_attribute	weaker	filter().first() for find_by
+strict_loading__test_strict_loading_has_one_reload	weaker	L268 left out, the record was not strict, L273 compared a yes; all checked now
+strict_loading__test_strict_loading_with_has_many	weaker	the record was not strict; now a strict_loading_by_default model
+strict_loading__test_strict_loading_with_has_many_singular_association_and_reload	weaker	the record was not strict; now a strict_loading_by_default model
+strict_loading__test_preload_audit_logs_are_strict_loading_with_pluck	weaker	the record was not strict; now a strict_loading_by_default model
+strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_belongs_to_relation	weaker	the relation was not declared strict_loading; now it is
+strict_loading__test_does_not_raise_on_eager_loading_a_belongs_to_relation_if_strict_loading_by_default	weaker	the record was not strict; now a strict_loading_by_default model
+strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_has_one_relation	weaker	the relation was not declared strict_loading; now it is
+strict_loading__test_does_not_raise_on_eager_loading_a_has_one_relation_if_strict_loading_by_default	weaker	the record was not strict; now a strict_loading_by_default model
+strict_loading__test_does_not_raise_on_eager_loading_a_has_many_relation_if_strict_loading_by_default	weaker	the record was not strict; now a strict_loading_by_default model
+strict_loading__test_does_not_raise_on_eager_loading_a_strict_loading_habtm_relation	weaker	the relation was not declared strict_loading; now it is
+strict_loading__test_does_not_raise_on_eager_loading_a_habtm_relation_if_strict_loading_by_default	weaker	the record was not strict; now a strict_loading_by_default model
+strict_loading__test_does_not_raise_when_checking_if_new_record_included_in_eager_loaded_habtm_relation	weaker	.strict_loading() of the query was missing
+suppressor__test_suppresses_create	ok	Every assertion is checked as in Rails.
+suppressor__test_suppresses_update	weaker	the reloads ran outside the suppression
+suppressor__test_resumes_saving_after_suppression_complete	weaker	the user whose callback writes the notification was missing
+suppressor__test_suppresses_validations_on_create	ok	Every assertion is checked as in Rails.
+suppressor__test_suppresses_when_nested_multiple_times	weaker	the inner block never ended and one of the four writes was missing
+tasks__database_tasks__test_k_structure_dump	ok	Every assertion is checked as in Rails.
+tasks__database_tasks__test_k_structure_load	ok	Every assertion is checked as in Rails.
+tasks__database_tasks__test_check_schema_file	ok	Every assertion is checked as in Rails.
+test_fixtures__test_doesnt_rely_on_active_support_test_case_specific_methods	weaker	the fixture was a text, not `fixtures :all` of a directory
+time_precision__test_time_data_type_with_precision	ok	Every assertion is checked as in Rails.
+time_precision__test_time_precision_is_truncated_on_assignment	ok	Every assertion is checked as in Rails.
+time_precision__test_no_time_precision_isnt_truncated_on_assignment	ok	Every assertion is checked as in Rails.
+time_precision__test_passing_precision_to_time_does_not_set_limit	ok	Every assertion is checked as in Rails.
+time_precision__test_invalid_time_precision_raises_error	ok	Every assertion is checked as in Rails.
+time_precision__test_formatting_time_according_to_precision	weaker	filter().first() for find_by
+time_precision__test_schema_dump_includes_time_precision	ok	Every assertion is checked as in Rails.
+time_precision__test_time_precision_with_zero_should_be_dumped	ok	Every assertion is checked as in Rails.
+timestamp__test_saving_a_changed_record_updates_its_timestamp	weaker	the value was read after a reload; now from the saved record
+timestamp__test_saving_a_unchanged_record_doesnt_update_its_timestamp	weaker	the value was read after a reload; now from the saved record
+timestamp__test_saving_when_record_timestamps_is_false_doesnt_update_its_timestamp	weaker	the value was read after a reload; now from the saved record
+timestamp__test_saving_when_instance_record_timestamps_is_false_doesnt_update_its_timestamp	weaker	the value was read after a reload; now from the saved record
+timestamp__test_touching_updates_timestamp_with_given_time	weaker	update for update_columns
+timestamp__test_touching_an_attribute_updates_timestamp	weaker	update for update_columns
+timestamp__test_touching_update_at_attribute_as_symbol_updates_timestamp	weaker	update for update_columns
+timestamp__test_touching_an_attribute_updates_it	ok	Every assertion is checked as in Rails.
+timestamp__test_touching_an_attribute_updates_timestamp_with_given_time	weaker	update for update_columns
+timestamp__test_touching_many_attributes_updates_them	ok	Every assertion is checked as in Rails.
+timestamp__test_touching_a_record_without_timestamps_is_unexceptional	ok	Every assertion is checked as in Rails.
+timestamp__test_touching_a_no_touching_object	weaker	the value was read after a reload; now from the saved record
+timestamp__test_touching_related_objects	ok	Every assertion is checked as in Rails.
+timestamp__test_global_no_touching	weaker	the value was read after a reload; now from the saved record
+timestamp__test_no_touching_threadsafe	ok	Every assertion is checked as in Rails.
+timestamp__test_no_touching_with_callbacks	ok	Every assertion is checked as in Rails.
+timestamp__test_saving_an_unchanged_record_with_a_mutating_before_save_callback_updates_its_timestamp	ok	Every assertion is checked as in Rails.
+timestamp__test_saving_an_unchanged_record_with_a_mutating_before_update_callback_updates_its_timestamp	weaker	the previous name was not compared
+timestamp__test_saving_an_unchanged_record_with_a_non_mutating_before_update_callback_does_not_update_its_timestamp	ok	Every assertion is checked as in Rails.
+timestamp__test_saving_a_record_with_a_belongs_to_that_specifies_touching_the_parent_should_update_the_parent_updated_at	ok	Every assertion is checked as in Rails.
+timestamp__test_destroying_a_record_with_a_belongs_to_that_specifies_touching_the_parent_should_update_the_parent_updated_at	ok	Every assertion is checked as in Rails.
+timestamp__test_saving_a_record_with_a_belongs_to_that_specifies_touching_a_specific_attribute_the_parent_should_update_that_attribute	ok	Every assertion is checked as in Rails.
+timestamp__test_touching_a_record_with_a_belongs_to_that_uses_a_counter_cache_should_update_the_parent	weaker	update for update_columns
+timestamp__test_touching_a_record_touches_parent_record_and_grandparent_record	weaker	update for update_columns
+timestamp__test_touching_a_record_touches_polymorphic_record	weaker	update for update_columns
+timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_parent_record	weaker	update for update_columns
+timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_polymorphic_parent_record_changes_within_same_class	weaker	update for update_columns
+timestamp__test_changing_parent_of_a_record_touches_both_new_and_old_polymorphic_parent_record_changes_with_other_class	weaker	update for update_columns
+timestamp__test_clearing_association_touches_the_old_record	weaker	update for update_columns
+timestamp__test_timestamp_column_values_are_present_in_create_callbacks	weaker	values were read after a reload; now from the created record
+timestamp__test_timestamp_column_values_are_present_in_update_callbacks	weaker	the value was read after a reload; now from the saved record
+timestamp__test_timestamp_column_values_are_present_in_save_callbacks	weaker	values were read after a reload; now from the created record
+timestamp__test_saving_cpk_record_with_touching_should_touch_parent	weaker	update for update_columns
+timestamp__test_destroying_cpk_record_with_touching_should_touch_parent	weaker	update for update_columns
+timestamp__test_changing_cpk_parent_touches_both_new_and_old_parent_when_one_fk_component_changes	weaker	update for update_columns
+timestamp__test_changing_cpk_parent_touches_both_new_and_old_parent_when_all_fk_components_change	weaker	update for update_columns
+timestamp__test_do_not_write_timestamps_on_save_if_they_are_not_attributes	ok	Every assertion is checked as in Rails.
+token_for__test_finds_record_by_token	ok	Every assertion is checked as in Rails.
+token_for__test_returns_nil_when_record_is_not_found	ok	Every assertion is checked as in Rails.
+token_for__test_raises_on_bang_when_record_is_not_found	ok	Every assertion is checked as in Rails.
+token_for__test_does_not_find_record_when_token_is_invalid	ok	Every assertion is checked as in Rails.
+token_for__test_does_not_find_record_when_token_is_for_a_different_purpose	ok	Every assertion is checked as in Rails.
+token_for__test_finds_record_when_token_has_not_expired_and_embedded_data_has_not_changed	ok	Every assertion is checked as in Rails.
+token_for__test_does_not_find_record_when_token_has_expired	ok	Every assertion is checked as in Rails.
+token_for__test_tokens_do_not_expire_by_default	ok	Every assertion is checked as in Rails.
+token_for__test_does_not_find_record_when_expires_in_is_different	ok	Every assertion is checked as in Rails.
+token_for__test_does_not_find_record_when_embedded_data_is_different	ok	Every assertion is checked as in Rails.
+token_for__test_supports_json_serializable_embedded_data	ok	Every assertion is checked as in Rails.
+token_for__test_finds_record_through_relation	weaker	where("1=1") / where("1=0") were query() / none(); now raw conditions
+token_for__test_subclasses_can_redefine_tokens	ok	Every assertion is checked as in Rails.
+token_for__test_finds_record_with_a_custom_primary_key	ok	Every assertion is checked as in Rails.
+token_for__test_finds_record_with_a_composite_primary_key	ok	Every assertion is checked as in Rails.
+touch_later__test_touch_later_dont_set_dirty_attributes	ok	Every assertion is checked as in Rails.
+touch_later__test_touch_later_respects_no_touching_policy	ok	Every assertion is checked as in Rails.
+touch_later__test_touch_later_update_the_attributes	ok	Every assertion is checked as in Rails.
+touch_later__test_touch_touches_immediately	ok	Every assertion is checked as in Rails.
+touch_later__test_touch_later_an_association_dont_autosave_parent	ok	Every assertion is checked as in Rails.
+touch_later__test_touch_touches_immediately_with_a_custom_time	ok	Every assertion is checked as in Rails.
+touch_later__test_touch_later_dont_hit_the_db	ok	Every assertion is checked as in Rails.
+touch_later__test_touching_three_deep	ok	Every assertion is checked as in Rails.
+touch_later__test_touching_through_nested_attributes_without_before_committed_on_all_records	missing	gap before-committed-on-all-records: the port left the touch out, so it could not fail
+transaction_callbacks__test_call_after_commit_after_transaction_commits	ok	Every assertion is checked as in Rails.
+transaction_callbacks__test_dont_call_any_callbacks_after_transaction_commits_for_invalid_record	weaker	an aborted callback stood in for the failed validation
+transaction_callbacks__test_dont_call_any_callbacks_after_explicit_transaction_commits_for_invalid_record	weaker	an aborted callback stood in for the failed validation
+transaction_callbacks__test_dont_call_after_commit_on_update_based_on_previous_transaction	ok	Every assertion is checked as in Rails.
+transaction_callbacks__test_dont_call_after_commit_on_destroy_based_on_previous_transaction	weaker	abort_before_destroy was not set
+transaction_callbacks__test_only_call_after_commit_on_save_after_transaction_commits_for_saving_record	ok	Every assertion is checked as in Rails.
+transaction_callbacks__test_only_call_after_commit_on_update_after_transaction_commits_for_existing_record	ok	Every assertion is checked as in Rails.
+transaction_callbacks__test_only_call_after_commit_on_destroy_after_transaction_commits_for_destroyed_record	ok	Every assertion is checked as in Rails.
+transaction_callbacks__test_only_call_after_commit_on_create_after_transaction_commits_for_new_record	ok	Every assertion is checked as in Rails.
+transaction_callbacks__test_only_call_after_commit_on_create_after_transaction_commits_for_new_record_if_create_succeeds_creating_through_association	ok	Every assertion is checked as in Rails.
+transaction_callbacks__test_only_call_after_commit_on_update_after_transaction_commits_for_existing_record_on_touch	ok	Every assertion is checked as in Rails.
+transaction_callbacks__test_only_call_after_commit_on_top_level_transactions	weaker	an update stood in for the touch
+transaction_callbacks__test_saving_a_record_with_a_belongs_to_that_specifies_touching_the_parent_should_call_callbacks_on_the_parent_object	ok	Every assertion is checked as in Rails.
+transaction_callbacks__test_after_commit_callbacks_with_optimistic_locking	ok	Every assertion is checked as in Rails.
+transaction_callbacks__test_after_commit_on_multiple_actions	ok	Every assertion is checked as in Rails.
+transaction_callbacks__test_callbacks_run_in_order_defined_in_model_if_using_run_after_transaction_callbacks_in_order_defined	ok	Every assertion is checked as in Rails.
+transaction_callbacks__test_callbacks_run_in_reverse_order_defined_in_model_if_not_using_run_after_transaction_callbacks_in_order_defined	ok	Every assertion is checked as in Rails.
+transaction_callbacks__test_trigger_once_on_multiple_deletion_within_transaction	ok	Every assertion is checked as in Rails.
+transaction_callbacks__test_trigger_once_on_multiple_deletions	ok	Every assertion is checked as in Rails.
+transaction_callbacks__test_trigger_on_update_where_row_was_deleted	weaker	the row was deleted before the transaction of the save, not inside it
+transaction_callbacks__test_callback_on_action_with_condition	ok	Every assertion is checked as in Rails.
+transaction_callbacks__test_created_callback_called_on_first_to_save_in_transaction_with_old_configuration	ok	Every assertion is checked as in Rails.
+transaction_callbacks__test_updated_callback_called_on_first_to_save_in_transaction_with_old_configuration	ok	Every assertion is checked as in Rails.
+transaction_callbacks__test_destroyed_callback_called_on_destroyed_instance_when_preceded_in_transaction_by_save_from_separate_instance	ok	Every assertion is checked as in Rails.
+transaction_callbacks__test_destroyed_callbacks_called_on_destroyed_instance_even_when_followed_by_update_from_separate_instances_in_a_transaction	ok	Every assertion is checked as in Rails.
+transaction_callbacks__test_destroyed_callbacks_called_on_first_saved_instance_in_transaction_with_old_configuration	ok	Every assertion is checked as in Rails.
+transaction_instrumentation__test_reconnecting_after_materialized_transaction_starts_new_event	ok	Every assertion is checked as in Rails.
+transaction_instrumentation__test_transaction_instrumentation_on_failed_rollback	ok	Every assertion is checked as in Rails.
+transaction_isolation__test_setting_the_isolation_level_raises_an_error	ok	Every assertion is checked as in Rails.
+transaction_isolation__test_read_uncommitted	ok	Every assertion is checked as in Rails.
+transaction_isolation__test_read_committed	ok	Every assertion is checked as in Rails.
+transaction_isolation__test_pool_transaction_isolation_level	ok	Every assertion is checked as in Rails.
+transaction_isolation__test_pool_transaction_isolation_level_but_transaction_overrides_isolation	ok	Every assertion is checked as in Rails.
+transaction_isolation__test_with_transaction_isolation_level_explicit_transaction	weaker	L145 read the other pool again
+transaction_isolation__test_with_transaction_isolation_level_implicit_transaction	weaker	both models used one pool; now a pool each
+transaction_isolation__test_with_transaction_isolation_level_but_transaction_overrides_isolation	ok	Every assertion is checked as in Rails.
+transaction_isolation__test_specifying_the_same_isolation_level_should_not_raise_an_error	ok	Every assertion is checked as in Rails.
+transaction_isolation__test_repeatable_read	ok	Every assertion is checked as in Rails.
+transaction_isolation__test_serializable	ok	Every assertion is checked as in Rails.
+transaction_isolation__test_setting_isolation_when_joining_a_transaction_raises_an_error	ok	Every assertion is checked as in Rails.
+transaction_isolation__test_setting_isolation_when_starting_a_nested_transaction_raises_error	ok	Every assertion is checked as in Rails.
+transaction_isolation__test_current_transaction_isolation_returns_explicitly_set_isolation_level	ok	Every assertion is checked as in Rails.
+transaction_isolation__test_current_transaction_isolation_returns_parent_isolation_for_nested_transactions	ok	Every assertion is checked as in Rails.
+transaction_isolation__test_current_transaction_isolation_returns_nil_for_transactions_without_explicit_isolation	ok	Every assertion is checked as in Rails.
+transaction_isolation__test_starting_a_transaction_with_isolation_does_not_raise_an_error	ok	Every assertion is checked as in Rails.
+transaction_isolation__test_starting_a_transaction_with_isolation_sets_the_isolation_level	ok	Every assertion is checked as in Rails.
+transaction_isolation__test_starting_a_transaction_with_a_different_isolation_level_raises_an_error	ok	Every assertion is checked as in Rails.
+transaction_isolation__test_specifying_the_same_isolation_level_does_not_raise_an_error	ok	Every assertion is checked as in Rails.
+transactions__test_transaction_open	weaker	L18, L28 and L30 left out, the block did not raise
+transactions__test_after_all_transactions_commit	weaker	L41/L44 called the closure directly, L75/L77 not named; now after_commit, and unchecked()
+transactions__test_transaction_after_commit_callback	weaker	L139 not named; now unchecked()
+transactions__test_transaction_after_rollback_callback	weaker	L159 left out, L152 checked in the wrong block, L189 not named
+transactions__test_blank	weaker	L206 left out
+transactions__test_successful	ok	Every assertion is checked as in Rails.
+transactions__test_deprecation_on_ruby_timeout_outside_inner_transaction	weaker	L483 not named; now unchecked()
+transactions__test_break_from_transaction_commits	ok	Every assertion is checked as in Rails.
+transactions__test_throw_from_transaction_commits	ok	Every assertion is checked as in Rails.
+transactions__test_return_from_transaction_commits	ok	Every assertion is checked as in Rails.
+transactions__test_successful_with_instance_method	ok	Every assertion is checked as in Rails.
+transactions__test_failing_on_exception	ok	Every assertion is checked as in Rails.
+transactions__test_callback_rollback_in_create	weaker	L741 not named; now unchecked()
+transactions__test_callback_rollback_in_create_with_record_invalid_exception	ok	Every assertion is checked as in Rails.
+transactions__test_callback_rollback_in_create_with_rollback_exception	ok	Every assertion is checked as in Rails.
+transactions__test_nested_explicit_transactions	ok	Every assertion is checked as in Rails.
+transactions__test_nested_transaction_with_new_transaction_applies_parent_state_on_rollback	ok	Every assertion is checked as in Rails.
+transactions__test_nested_transaction_without_new_transaction_applies_parent_state_on_rollback	ok	Every assertion is checked as in Rails.
+transactions__test_double_nested_transaction_applies_parent_state_on_rollback	ok	Every assertion is checked as in Rails.
+transactions__test_manually_rolling_back_a_transaction	ok	Every assertion is checked as in Rails.
+transactions__test_force_savepoint_in_nested_transaction	ok	Every assertion is checked as in Rails.
+transactions__test_force_savepoint_on_instance	ok	Every assertion is checked as in Rails.
+transactions__test_no_savepoint_in_nested_transaction_without_force	ok	Every assertion is checked as in Rails.
+transactions__test_many_savepoints	ok	Every assertion is checked as in Rails.
+transactions__test_using_named_savepoints	ok	Every assertion is checked as in Rails.
+transactions__test_releasing_named_savepoints	ok	Every assertion is checked as in Rails.
+transactions__test_savepoints_name	weaker	L1020/L1021 compared a constant None; now unchecked(); the deletes were missing
+transactions__test_rollback_when_thread_killed	weaker	the second record was saved before the kill
+transactions__test_rollback_on_composite_key_model	ok	Every assertion is checked as in Rails.
+transactions__test_rollback_for_freshly_persisted_records	ok	Every assertion is checked as in Rails.
+transactions__test_sqlite_add_column_in_transaction	weaker	raw ALTER TABLE for add_column / remove_column; now migrations
+transactions__test_sqlite_default_transaction_mode_is_immediate	weaker	a query stood in for materialize_transactions
+transactions__test_transactions_state_from_rollback	ok	Every assertion is checked as in Rails.
+transactions__test_transactions_state_from_commit	ok	Every assertion is checked as in Rails.
+transactions__test_empty_transaction_is_not_materialized	ok	Every assertion is checked as in Rails.
+transactions__test_unprepared_statement_materializes_transaction	weaker	where("1=1") was missing, so the statement was the prepared one
+transactions__test_nested_transactions_skip_excess_savepoints	ok	Every assertion is checked as in Rails.
+transactions__test_nested_transactions_after_disable_lazy_transactions	ok	Every assertion is checked as in Rails.
+transactions__test_prepared_statement_materializes_transaction	ok	Every assertion is checked as in Rails.
+transactions__test_savepoint_does_not_materialize_transaction	ok	Every assertion is checked as in Rails.
+transactions__test_raising_does_not_materialize_transaction	ok	Every assertion is checked as in Rails.
+transactions__test_transactions_can_be_manually_materialized	ok	Every assertion is checked as in Rails.
+transactions__test_automatic_savepoint_in_outer_transaction	ok	Every assertion is checked as in Rails.
+transactions__test_no_automatic_savepoint_for_inner_transaction	ok	Every assertion is checked as in Rails.
+transactions__test_transaction_per_thread	ok	Every assertion is checked as in Rails.
+transactions__test_transaction_isolation_read_committed	weaker	L1698 not asked
+type__date_time__test_datetime_seconds_precision_applied_to_timestamp	ok	Every assertion is checked as in Rails.
+unsafe_raw_sql__test_order_allows_symbol_column_name	ok	Read against the Rails test.
+unsafe_raw_sql__test_order_allows_downcase_symbol_direction	ok	Read against the Rails test.
+unsafe_raw_sql__test_order_allows_upcase_symbol_direction	ok	Read against the Rails test.
+unsafe_raw_sql__test_order_allows_string_direction	ok	Read against the Rails test.
+unsafe_raw_sql__test_order_allows_multiple_columns	ok	Read against the Rails test.
+unsafe_raw_sql__test_order_allows_mixed	ok	Read against the Rails test.
+unsafe_raw_sql__test_order_always_allows_arel	weaker	typed length() instead of the SQL text
+unsafe_raw_sql__test_pluck_allows_symbol_column_name	ok	Read against the Rails test.
+unsafe_raw_sql__test_pluck_allows_multiple_column_names	ok	Read against the Rails test.
+unsafe_raw_sql__test_pluck_allows_column_names_with_includes	missing	includes-select-not-joined: the port used eager_load
+unsafe_raw_sql__test_pluck_allows_auto_generated_attributes	ok	Read against the Rails test.
+unsafe_raw_sql__test_pluck_always_allows_arel	missing	includes-select-not-joined: the port used eager_load
+validations__absence_validation__test_non_association	ok	Read against the Rails test.
+validations__absence_validation__test_validates_absence_of_virtual_attribute_on_model	ok	Read against the Rails test.
+validations__association_validation__test_validates_presence_of_belongs_to_association_existing_parent	weaker	the key was set by hand; now built through human.interests
+validations__length_validation__test_validates_length_of_virtual_attribute_on_model	missing	virtual-attributes
+validations__numericality_validation__test_column_with_precision	weaker	a range or a rule written by hand instead of numericality(..)
+validations__numericality_validation__test_column_with_precision_higher_than_double_fig	weaker	a range or a rule written by hand instead of numericality(..)
+validations__numericality_validation__test_column_with_scale	weaker	a range or a rule written by hand instead of numericality(..)
+validations__numericality_validation__test_no_column_precision	ok	Read against the Rails test.
+validations__numericality_validation__test_virtual_attribute	ok	Read against the Rails test.
+validations__numericality_validation__test_on_abstract_class	weaker	a range or a rule written by hand instead of numericality(..)
+validations__numericality_validation__test_virtual_attribute_without_precision	weaker	a range or a rule written by hand instead of numericality(..)
+validations__numericality_validation__test_virtual_attribute_with_precision_round_down	weaker	a range or a rule written by hand instead of numericality(..)
+validations__numericality_validation__test_virtual_attribute_with_precision_round_half_even	weaker	a range or a rule written by hand instead of numericality(..)
+validations__numericality_validation__test_virtual_attribute_with_precision_round_up	weaker	a range or a rule written by hand instead of numericality(..)
+validations__numericality_validation__test_virtual_attribute_with_scale	weaker	a range or a rule written by hand instead of numericality(..)
+validations__numericality_validation__test_virtual_attribute_with_precision_and_scale	weaker	a range or a rule written by hand instead of numericality(..)
+validations__numericality_validation__test_allow_nil_works_for_casted_value	weaker	a range or a rule written by hand instead of numericality(..)
+validations__presence_validation__test_validates_presence_of_non_association	ok	Read against the Rails test.
+validations__presence_validation__test_validates_presence_of_has_one	ok	Read against the Rails test.
+validations__presence_validation__test_validates_presence_of_virtual_attribute_on_model	missing	virtual-attributes
+validations__presence_validation__test_validations_run_on_persisted_record	ok	Read against the Rails test.
+validations__presence_validation__test_validates_presence_with_on_context	weaker	validated a new record; now the stored one
+validations__uniqueness_validation__test_validate_uniqueness	ok	Read against the Rails test.
+validations__uniqueness_validation__test_validate_uniqueness_with_alias_attribute	weaker	no alias; now the attribute is set by its alias
+validations__uniqueness_validation__test_validates_uniqueness_with_nil_value	ok	Read against the Rails test.
+validations__uniqueness_validation__test_validates_uniqueness_with_validates	ok	Read against the Rails test.
+validations__uniqueness_validation__test_validate_uniqueness_when_integer_out_of_range	ok	Read against the Rails test.
+validations__uniqueness_validation__test_validate_uniqueness_when_integer_out_of_range_show_order_does_not_matter	ok	Read against the Rails test.
+validations__uniqueness_validation__test_validates_uniqueness_with_newline_chars	ok	Read against the Rails test.
+validations__uniqueness_validation__test_validate_uniqueness_with_scope	weaker	valid? of the stored record was read off the create; now asked of the record; replies created through the association
+validations__uniqueness_validation__test_validate_uniqueness_with_aliases	weaker	valid? left out the uniqueness rule, so it could not fail; replies now created through the association
+validations__uniqueness_validation__test_validate_uniqueness_with_object_scope	weaker	valid? of the stored record was read off the create; now asked of the record; replies created through the association
+validations__uniqueness_validation__test_validate_uniqueness_with_polymorphic_object_scope	weaker	valid? of the stored record was read off the create; now asked of the record
+validations__uniqueness_validation__test_validate_uniqueness_with_object_arg	weaker	valid? of the stored record was read off the create; now asked of the record; replies created through the association
+validations__uniqueness_validation__test_validate_uniqueness_with_scope_array	weaker	valid? of the stored record was read off the create; now asked of the record; replies created through the association
+validations__uniqueness_validation__test_validate_case_insensitive_uniqueness	weaker	the last valid?/save ran on a new record; now on the stored t2
+validations__uniqueness_validation__test_validate_case_sensitive_uniqueness_with_special_sql_like_chars	ok	Read against the Rails test.
+validations__uniqueness_validation__test_validate_case_insensitive_uniqueness_with_special_sql_like_chars	ok	Read against the Rails test.
+validations__uniqueness_validation__test_validate_uniqueness_by_default_database_collation	ok	Read against the Rails test.
+validations__uniqueness_validation__test_validate_case_sensitive_uniqueness	ok	Read against the Rails test.
+validations__uniqueness_validation__test_validate_case_sensitive_uniqueness_with_attribute_passed_as_integer	ok	Read against the Rails test.
+validations__uniqueness_validation__test_validate_uniqueness_with_non_standard_table_names	ok	Read against the Rails test.
+validations__uniqueness_validation__test_validates_uniqueness_inside_scoping	weaker	ran outside any scope; now under scoping()
+validations__uniqueness_validation__test_validate_uniqueness_with_columns_which_are_sql_keywords	ok	Read against the Rails test.
+validations__uniqueness_validation__test_validate_uniqueness_with_limit	weaker	valid? of the stored record was read off the create; now asked of the record
+validations__uniqueness_validation__test_validate_uniqueness_with_limit_and_utf8	weaker	valid? of the stored record was read off the create; now asked of the record
+validations__uniqueness_validation__test_validate_uniqueness_with_conditions	ok	Read against the Rails test.
+validations__uniqueness_validation__test_validate_uniqueness_with_conditions_with_record_arg	ok	Read against the Rails test.
+validations__uniqueness_validation__test_validate_uniqueness_on_existing_relation	missing	uniqueness-sti-type
+validations__uniqueness_validation__test_validate_uniqueness_on_empty_relation	missing	uniqueness-sti-type
+validations__uniqueness_validation__test_validate_uniqueness_with_after_create_performing_save	missing	after-create-record-in-hand
+validations__uniqueness_validation__test_validate_uniqueness_uuid	weaker	the first record (UuidItem, line 629) was left out
+validations__uniqueness_validation__test_validate_uniqueness_regular_id	weaker	type written as a plain scope column; now an STI model
+validations__uniqueness_validation__test_uniqueness_on_custom_relation_primary_key	ok	Read against the Rails test.
+validations__uniqueness_validation__test_uniqueness_validation_for_model_with_composite_key	weaker	the first valid? ran on an empty change; now on the stored record
+validations__test_valid_uses_create_context_when_new	ok	Read against the Rails test.
+validations__test_valid_uses_update_context_when_persisted	ok	Read against the Rails test.
+validations__test_valid_using_special_context	ok	Read against the Rails test.
+validations__test_invalid_using_multiple_contexts	ok	Read against the Rails test.
+validations__test_validate	ok	Read against the Rails test.
+validations__test_invalid_record_exception	missing	validation-error-record
+validations__test_validate_with_bang	ok	Read against the Rails test.
+validations__test_validate_with_bang_and_context	ok	Read against the Rails test.
+validations__test_exception_on_create_bang_many	weaker	insert_all instead of create over a list
+validations__test_exception_on_create_bang_with_block	weaker	the block that sets content to nil was dropped
+validations__test_exception_on_create_bang_many_with_block	weaker	insert_all instead of create over a list; the block was dropped
+validations__test_save_without_validation	ok	Read against the Rails test.
+validations__test_validates_acceptance_of_with_non_existent_table	ok	Read against the Rails test.
+validations__test_throw_away_typing	weaker	salary_before_type_cast (line 144) left out; salary not read from the record
+validations__test_validates_acceptance_of_with_undefined_attribute_methods	weaker	read a stored record; now the new one
+validations__test_validates_acceptance_of_as_database_column	ok	Read against the Rails test.
+validations__test_numericality_validation_checks_against_raw_value	weaker	a rule written by hand instead of numericality(greater_than_or_equal_to)
+validations__test_numericality_validator_wont_be_affected_by_custom_getter	weaker	price not read from the record
+validations__test_acceptance_validator_doesnt_require_db_connection	ok	Read against the Rails test.
+view__test_reading	ok	Read against the Rails test.
+view__test_reading_2	weaker	select of one column instead of all records
+view__test_insert_record_populates_primary_key	ok	Read against the Rails test.
+view__test_update_record_to_fail_view_conditions	ok	Read against the Rails test.
+arel__attributes__attribute__test_not_eq_should_generate_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_not_eq_should_handle_nil	ok	Read against the Rails test.
+arel__attributes__attribute__test_not_eq_any_should_generate_ors_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_not_eq_all_should_generate_ands_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_gt_should_generate_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_gt_should_handle_comparing_with_a_subquery	ok	Read against the Rails test.
+arel__attributes__attribute__test_gt_should_accept_various_data_types	weaker	the comparison with Time.now (second assertion) left out
+arel__attributes__attribute__test_gt_any_should_generate_ors_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_gt_all_should_generate_ands_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_gteq_should_generate_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_gteq_should_accept_various_data_types	weaker	the comparison with Time.now (second assertion) left out
+arel__attributes__attribute__test_gteq_any_should_generate_ors_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_gteq_all_should_generate_ands_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_lt_should_generate_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_lt_should_accept_various_data_types	weaker	the comparison with Time.now (second assertion) left out
+arel__attributes__attribute__test_lt_any_should_generate_ors_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_lt_all_should_generate_ands_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_lteq_should_generate_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_lteq_should_accept_various_data_types	weaker	the comparison with Time.now (second assertion) left out
+arel__attributes__attribute__test_lteq_any_should_generate_ors_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_lteq_all_should_generate_ands_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_average_should_generate_the_proper_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_maximum_should_generate_proper_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_minimum_should_generate_proper_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_sum_should_generate_the_proper_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_eq_should_generate_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_eq_should_handle_nil	ok	Read against the Rails test.
+arel__attributes__attribute__test_eq_any_should_generate_ors_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_eq_all_should_generate_ands_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_matches_should_generate_like_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_matches_any_should_generate_ors_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_matches_all_should_generate_ands_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_does_not_match_should_generate_not_like_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_does_not_match_any_should_generate_ors_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_does_not_match_all_should_generate_ands_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_in_should_generate_in_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_in_any_should_generate_ors_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_in_all_should_generate_ands_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_not_in_can_be_constructed_with_a_union	ok	Read against the Rails test.
+arel__attributes__attribute__test_not_in_should_generate_not_in_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_not_in_any_should_generate_ors_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_not_in_all_should_generate_ands_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_eq_all_should_generate_ands_in_sql_2	ok	Read against the Rails test.
+arel__attributes__attribute__test_asc_should_generate_asc_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_desc_should_generate_desc_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_contains_should_generate_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_overlaps_should_generate_in_sql	ok	Read against the Rails test.
+arel__attributes__attribute__test_equality_to_sql_should_produce_sql	ok	Read against the Rails test.
+arel__attributes__math__test_average_should_be_compatible_with_math_operator	ok	Read against the Rails test.
+arel__attributes__math__test_count_should_be_compatible_with_math_operator	ok	Read against the Rails test.
+arel__attributes__math__test_maximum_should_be_compatible_with_math_operator	ok	Read against the Rails test.
+arel__attributes__math__test_minimum_should_be_compatible_with_math_operator	ok	Read against the Rails test.
+arel__attributes__math__test_attribute_node_should_be_compatible_with_math_operator	ok	Read against the Rails test.
+arel__attributes__math__test_average_should_be_compatible_with_math_operator_2	missing	average-bitwise
+arel__attributes__math__test_count_should_be_compatible_with_math_operator_2	missing	arel-caret
+arel__attributes__math__test_maximum_should_be_compatible_with_math_operator_2	missing	arel-caret
+arel__attributes__math__test_minimum_should_be_compatible_with_math_operator_2	missing	arel-caret
+arel__attributes__math__test_attribute_node_should_be_compatible_with_math_operator_2	missing	arel-caret
+arel__delete_manager__test_handles_limit_properly	ok	Read against the Rails test.
+arel__delete_manager__test_from_uses_from	ok	Read against the Rails test.
+arel__delete_manager__test_where_uses_where_values	ok	Read against the Rails test.
+arel__insert_manager__test_insert_inserts_time	missing	already a known_gap: arel-time-with-zone (SQLite)
+arel__insert_manager__test_insert_takes_a_list_of_lists	ok	Read against the Rails test.
+arel__insert_manager__test_insert_defaults_the_table	ok	Read against the Rails test.
+arel__insert_manager__test_insert_noop_for_empty_list	weaker	the empty insert was not made; now insert_all of an empty list
+arel__insert_manager__test_values_accepts_sql_literals	ok	Read against the Rails test.
+arel__insert_manager__test_combo_combines_columns_and_values_list_in_order	ok	Read against the Rails test.
+arel__nodes__and__test_equality_is_equal_with_equal_ivars	ok	Read against the Rails test.
+arel__nodes__and__test_equality_is_not_equal_with_different_ivars	ok	Read against the Rails test.
+arel__nodes__as__test_as_makes_an_as_node	weaker	the node itself was never built, its sides were read from other statements; now from the node
+arel__nodes__as__test_as_converts_right_to_sqlliteral_if_a_string	weaker	alias name, descending? or the inner node left out or read elsewhere; now read from the node
+arel__nodes__as__test_as_converts_right_to_sqlliteral_if_a_symbol	weaker	alias name, descending? or the inner node left out or read elsewhere; now read from the node
+arel__nodes__as__test_equality_is_equal_with_equal_ivars	weaker	the nodes compared were not the test's (other or fewer parts, raw text for an operator); now the same parts differ as in Rails
+arel__nodes__as__test_equality_is_not_equal_with_different_ivars	weaker	the nodes compared were not the test's (other or fewer parts, raw text for an operator); now the same parts differ as in Rails
+arel__nodes__as__test_to_cte_returns_a_cte_node_using_the_lhs_s_name_and_the_rhs_as_the_relation	ok	Read against the Rails test.
+arel__nodes__ascending__test_construct	ok	Read against the Rails test.
+arel__nodes__ascending__test_reverse	ok	Read against the Rails test.
+arel__nodes__ascending__test_direction	ok	Read against the Rails test.
+arel__nodes__ascending__test_ascending	ok	Read against the Rails test.
+arel__nodes__ascending__test_descending	ok	Read against the Rails test.
+arel__nodes__ascending__test_equality_with_same_ivars	ok	Read against the Rails test.
+arel__nodes__ascending__test_inequality_with_different_ivars	ok	Read against the Rails test.
+arel__nodes__bin__test_equality_with_same_ivars	reason	loco-orm has no Bin node; the port repeats the SqlLiteral row. bin new / default_to_sql are na(R12) by D2226
+arel__nodes__bin__test_inequality_with_different_ivars	reason	loco-orm has no Bin node; the port repeats the SqlLiteral row. bin new / default_to_sql are na(R12) by D2226
+arel__nodes__bind_param__test_is_equal_to_other_bind_params_with_the_same_value	weaker	the values were not compared (and "foo" / wont_equal not asked); now text and value
+arel__nodes__bind_param__test_is_not_equal_to_other_nodes	weaker	the values were not compared (and "foo" / wont_equal not asked); now text and value
+arel__nodes__bind_param__test_is_not_equal_to_bind_params_with_different_values	weaker	the values were not compared (and "foo" / wont_equal not asked); now text and value
+arel__nodes__bound_sql_literal__test_equality_is_equal_with_equal_components	ok	Read against the Rails test.
+arel__nodes__bound_sql_literal__test_equality_is_not_equal_with_different_components	ok	Read against the Rails test.
+arel__nodes__comment__test_equality_is_equal_with_equal_contents	ok	Read against the Rails test.
+arel__nodes__comment__test_equality_is_not_equal_with_different_contents	ok	Read against the Rails test.
+arel__nodes__count__test_as_should_alias_the_count	ok	Read against the Rails test.
+arel__nodes__count__test_eq_should_compare_the_count	ok	Read against the Rails test.
+arel__nodes__count__test_equality_is_equal_with_equal_ivars	ok	Read against the Rails test.
+arel__nodes__count__test_equality_is_not_equal_with_different_ivars	ok	Read against the Rails test.
+arel__nodes__cte__test_equality_is_equal_with_equal_ivars	ok	Read against the Rails test.
+arel__nodes__cte__test_equality_is_not_equal_with_unequal_ivars	ok	Read against the Rails test.
+arel__nodes__cte__test_to_cte_returns_self	ok	Read against the Rails test.
+arel__nodes__cte__test_to_table_returns_an_arel_table_using_the_cte_s_name	weaker	the relation / table assertion compared another object; now the cte itself
+arel__nodes__delete_statement__test_equality_is_equal_with_equal_ivars	ok	Read against the Rails test.
+arel__nodes__delete_statement__test_equality_is_not_equal_with_different_ivars	ok	Read against the Rails test.
+arel__nodes__descending__test_construct	ok	Read against the Rails test.
+arel__nodes__descending__test_reverse	ok	Read against the Rails test.
+arel__nodes__descending__test_direction	ok	Read against the Rails test.
+arel__nodes__descending__test_ascending	ok	Read against the Rails test.
+arel__nodes__descending__test_descending	ok	Read against the Rails test.
+arel__nodes__descending__test_equality_with_same_ivars	ok	Read against the Rails test.
+arel__nodes__descending__test_inequality_with_different_ivars	ok	Read against the Rails test.
+arel__nodes__distinct__test_equality_is_equal_to_other_distinct_nodes	ok	Read against the Rails test.
+arel__nodes__distinct__test_equality_is_not_equal_with_other_nodes	ok	Read against the Rails test.
+arel__nodes__equality__test_backwards_compat_to_sql_takes_an_engine	weaker	L24 (quote count) was left out silently; named with unchecked
+arel__nodes__equality__test_or_makes_an_or_node	weaker	the node itself was never built, its sides were read from other statements; now from the node
+arel__nodes__equality__test_and_makes_and_and_node	weaker	the node itself was never built, its sides were read from other statements; now from the node
+arel__nodes__equality__test_is_equal_with_equal_ivars	weaker	the nodes compared were not the test's (other or fewer parts, raw text for an operator); now the same parts differ as in Rails
+arel__nodes__equality__test_is_not_equal_with_different_ivars	weaker	the nodes compared were not the test's (other or fewer parts, raw text for an operator); now the same parts differ as in Rails
+arel__nodes__extract__test_should_extract_field	ok	Read against the Rails test.
+arel__nodes__extract__test_as_should_alias_the_extract	ok	Read against the Rails test.
+arel__nodes__extract__test_as_should_not_mutate_the_extract	weaker	no alias was made; now the extract is read before and after `as`
+arel__nodes__extract__test_equality_is_equal_with_equal_ivars	ok	Read against the Rails test.
+arel__nodes__extract__test_equality_is_not_equal_with_different_ivars	ok	Read against the Rails test.
+arel__nodes__false__test_equality_is_equal_to_other_false_nodes	ok	Read against the Rails test.
+arel__nodes__false__test_equality_is_not_equal_with_other_nodes	ok	Read against the Rails test.
+arel__nodes__filter__test_filter_should_add_filter_to_expression	ok	Read against the Rails test.
+arel__nodes__filter__test_filter_as_should_alias_the_expression	ok	Read against the Rails test.
+arel__nodes__filter__test_filter_over_should_reference_the_window_definition_by_name	ok	Read against the Rails test.
+arel__nodes__fragments__test_equality_is_equal_with_equal_values	weaker	the nodes compared were not the test's (other or fewer parts, raw text for an operator); now the same parts differ as in Rails
+arel__nodes__fragments__test_equality_is_not_equal_with_different_values	weaker	the nodes compared were not the test's (other or fewer parts, raw text for an operator); now the same parts differ as in Rails
+arel__nodes__fragments__test_equality_can_be_joined_with_other_nodes	ok	Read against the Rails test.
+arel__nodes__grouping__test_should_create_equality_nodes	weaker	the bound value was pasted in by the port; now loco-orm writes it (unprepared_statement)
+arel__nodes__grouping__test_equality_is_equal_with_equal_ivars	ok	Read against the Rails test.
+arel__nodes__grouping__test_equality_is_not_equal_with_different_ivars	ok	Read against the Rails test.
+arel__nodes__homogeneous_in__test_in	ok	Read against the Rails test.
+arel__nodes__homogeneous_in__test_custom_attribute_node	weaker	placeholders were rewritten before the check; now check_sql
+arel__nodes__infix_operation__test_construct	weaker	alias name, descending? or the inner node left out or read elsewhere; now read from the node
+arel__nodes__infix_operation__test_operation_alias	weaker	alias name, descending? or the inner node left out or read elsewhere; now read from the node
+arel__nodes__infix_operation__test_operation_ordering	weaker	alias name, descending? or the inner node left out or read elsewhere; now read from the node
+arel__nodes__infix_operation__test_equality_with_same_ivars	weaker	alias name, descending? or the inner node left out or read elsewhere; now read from the node
+arel__nodes__infix_operation__test_inequality_with_different_ivars	weaker	alias name, descending? or the inner node left out or read elsewhere; now read from the node
+arel__nodes__insert_statement__test_equality_is_equal_with_equal_ivars	ok	Read against the Rails test.
+arel__nodes__insert_statement__test_equality_is_not_equal_with_different_ivars	ok	Read against the Rails test.
+arel__nodes__named_function__test_construct	weaker	the nodes compared were not the test's (other or fewer parts, raw text for an operator); now the same parts differ as in Rails
+arel__nodes__named_function__test_equality_with_same_ivars	weaker	the nodes compared were not the test's (other or fewer parts, raw text for an operator); now the same parts differ as in Rails
+arel__nodes__named_function__test_inequality_with_different_ivars	weaker	the nodes compared were not the test's (other or fewer parts, raw text for an operator); now the same parts differ as in Rails
+arel__nodes__not__test_not_makes_a_not_node	weaker	the node itself was never built, its sides were read from other statements; now from the node
+arel__nodes__not__test_equality_is_equal_with_equal_ivars	ok	Read against the Rails test.
+arel__nodes__not__test_equality_is_not_equal_with_different_ivars	ok	Read against the Rails test.
+arel__nodes__or__test_or_makes_an_or_node	weaker	the node itself was never built, its sides were read from other statements; now from the node
+arel__nodes__or__test_equality_is_equal_with_equal_ivars	weaker	the nodes compared were not the test's (other or fewer parts, raw text for an operator); now the same parts differ as in Rails
+arel__nodes__or__test_equality_is_not_equal_with_different_ivars	weaker	the nodes compared were not the test's (other or fewer parts, raw text for an operator); now the same parts differ as in Rails
+arel__nodes__over__test_as_should_alias_the_expression	ok	Read against the Rails test.
+arel__nodes__over__test_with_literal_should_reference_the_window_definition_by_name	ok	Read against the Rails test.
+arel__nodes__over__test_with_sql_literal_should_reference_the_window_definition_by_name	ok	Read against the Rails test.
+arel__nodes__over__test_with_no_expression_should_use_empty_definition	ok	Read against the Rails test.
+arel__nodes__over__test_with_expression_should_use_definition_in_sub_expression	ok	Read against the Rails test.
+arel__nodes__over__test_equality_is_equal_with_equal_ivars	weaker	the nodes compared were not the test's (other or fewer parts, raw text for an operator); now the same parts differ as in Rails
+arel__nodes__over__test_equality_is_not_equal_with_different_ivars	weaker	the nodes compared were not the test's (other or fewer parts, raw text for an operator); now the same parts differ as in Rails
+arel__nodes__select_core__test_set_quantifier	ok	Read against the Rails test.
+arel__nodes__select_core__test_equality_with_same_ivars	weaker	the nodes compared were not the test's (other or fewer parts, raw text for an operator); now the same parts differ as in Rails
+arel__nodes__select_core__test_inequality_with_different_ivars	weaker	the nodes compared were not the test's (other or fewer parts, raw text for an operator); now the same parts differ as in Rails
+arel__nodes__select_statement__test_equality_is_equal_with_equal_ivars	weaker	the nodes compared were not the test's (other or fewer parts, raw text for an operator); now the same parts differ as in Rails
+arel__nodes__select_statement__test_equality_is_not_equal_with_different_ivars	weaker	the nodes compared were not the test's (other or fewer parts, raw text for an operator); now the same parts differ as in Rails
+arel__nodes__sql_literal__test_equality_is_equal_with_equal_contents	ok	Read against the Rails test.
+arel__nodes__sql_literal__test_equality_is_not_equal_with_different_contents	ok	Read against the Rails test.
+arel__nodes__sql_literal__test_addition_generates_a_fragments_node	ok	Read against the Rails test.
+arel__nodes__sum__test_as_should_alias_the_sum	ok	Read against the Rails test.
+arel__nodes__sum__test_equality_is_equal_with_equal_ivars	ok	Read against the Rails test.
+arel__nodes__sum__test_equality_is_not_equal_with_different_ivars	ok	Read against the Rails test.
+arel__nodes__sum__test_order_should_order_the_sum	ok	Read against the Rails test.
+arel__nodes__table_alias__test_equality_is_equal_with_equal_ivars	ok	Read against the Rails test.
+arel__nodes__table_alias__test_equality_is_not_equal_with_different_ivars	ok	Read against the Rails test.
+arel__nodes__table_alias__test_to_cte_returns_a_cte_node_using_the_tablealias_s_name_and_relation	weaker	the relation / table assertion compared another object; now the cte itself
+arel__nodes__true__test_equality_is_equal_to_other_true_nodes	ok	Read against the Rails test.
+arel__nodes__true__test_equality_is_not_equal_with_other_nodes	ok	Read against the Rails test.
+arel__nodes__unary_operation__test_construct	ok	Read against the Rails test.
+arel__nodes__unary_operation__test_operation_alias	weaker	alias name, descending? or the inner node left out or read elsewhere; now read from the node
+arel__nodes__unary_operation__test_operation_ordering	weaker	alias name, descending? or the inner node left out or read elsewhere; now read from the node
+arel__nodes__unary_operation__test_equality_with_same_ivars	ok	Read against the Rails test.
+arel__nodes__unary_operation__test_inequality_with_different_ivars	ok	Read against the Rails test.
+arel__nodes__update_statement__test_equality_is_equal_with_equal_ivars	ok	Read against the Rails test.
+arel__nodes__update_statement__test_equality_is_not_equal_with_different_ivars	ok	Read against the Rails test.
+arel__nodes__window__test_equality_is_equal_with_equal_ivars	weaker	the nodes compared were not the test's (other or fewer parts, raw text for an operator); now the same parts differ as in Rails
+arel__nodes__window__test_equality_is_not_equal_with_different_ivars	weaker	the nodes compared were not the test's (other or fewer parts, raw text for an operator); now the same parts differ as in Rails
+arel__nodes__window__test_namedwindow_equality_is_equal_with_equal_ivars	weaker	the nodes compared were not the test's (other or fewer parts, raw text for an operator); now the same parts differ as in Rails
+arel__nodes__window__test_namedwindow_equality_is_not_equal_with_different_ivars	weaker	the nodes compared were not the test's (other or fewer parts, raw text for an operator); now the same parts differ as in Rails
+arel__nodes__window__test_currentrow_equality_is_equal_to_other_current_row_nodes	ok	Read against the Rails test.
+arel__nodes__window__test_currentrow_equality_is_not_equal_with_other_nodes	ok	Read against the Rails test.
+arel__select_manager__test_backwards_compatibility_as_can_make_a_subselect	ok	Read against the Rails test.
+arel__select_manager__test_backwards_compatibility_from_should_support_any_ast	ok	Read against the Rails test.
+arel__select_manager__test_exists_should_create_an_exists_clause	ok	Read against the Rails test.
+arel__select_manager__test_exists_can_be_aliased	ok	Read against the Rails test.
+arel__select_manager__test_union_should_union_two_managers	ok	Read against the Rails test.
+arel__select_manager__test_union_should_union_all	ok	Read against the Rails test.
+arel__select_manager__test_intersect_should_intersect_two_managers	ok	Read against the Rails test.
+arel__select_manager__test_except_should_except_two_managers	ok	Read against the Rails test.
+arel__select_manager__test_with_should_support_basic_with	ok	Read against the Rails test.
+arel__select_manager__test_with_should_support_with_recursive	ok	Read against the Rails test.
+arel__select_manager__test_order_generates_order_clauses	ok	Read against the Rails test.
+arel__select_manager__test_order_takes_args	ok	Read against the Rails test.
+arel__select_manager__test_order_has_order_attributes	ok	Read against the Rails test.
+arel__select_manager__test_join_takes_the_full_outer_join_class	ok	Read against the Rails test.
+arel__select_manager__test_joins_can_have_a_non_table_alias_as_relation_name	ok	Read against the Rails test.
+arel__select_manager__test_joins_joins_itself	weaker	L675 was left out silently; named with unchecked
+arel__select_manager__test_window_definition_can_be_empty	ok	Read against the Rails test.
+arel__select_manager__test_window_definition_takes_an_order	ok	Read against the Rails test.
+arel__select_manager__test_window_definition_takes_an_order_with_multiple_columns	ok	Read against the Rails test.
+arel__select_manager__test_window_definition_takes_a_partition	ok	Read against the Rails test.
+arel__select_manager__test_window_definition_takes_a_partition_and_an_order	ok	Read against the Rails test.
+arel__select_manager__test_window_definition_takes_a_partition_with_multiple_columns	ok	Read against the Rails test.
+arel__select_manager__test_window_definition_takes_a_rows_frame_unbounded_preceding	ok	Read against the Rails test.
+arel__select_manager__test_window_definition_takes_a_rows_frame_bounded_preceding	ok	Read against the Rails test.
+arel__select_manager__test_window_definition_takes_a_rows_frame_unbounded_following	ok	Read against the Rails test.
+arel__select_manager__test_window_definition_takes_a_rows_frame_bounded_following	ok	Read against the Rails test.
+arel__select_manager__test_window_definition_takes_a_rows_frame_current_row	ok	Read against the Rails test.
+arel__select_manager__test_window_definition_takes_a_rows_frame_between_two_delimiters	ok	Read against the Rails test.
+arel__select_manager__test_window_definition_takes_a_range_frame_unbounded_preceding	ok	Read against the Rails test.
+arel__select_manager__test_window_definition_takes_a_range_frame_bounded_preceding	ok	Read against the Rails test.
+arel__select_manager__test_window_definition_takes_a_range_frame_unbounded_following	ok	Read against the Rails test.
+arel__select_manager__test_window_definition_takes_a_range_frame_bounded_following	ok	Read against the Rails test.
+arel__select_manager__test_window_definition_takes_a_range_frame_current_row	ok	Read against the Rails test.
+arel__select_manager__test_window_definition_takes_a_range_frame_between_two_delimiters	ok	Read against the Rails test.
+arel__select_manager__test_delete_copies_from	ok	Read against the Rails test.
+arel__select_manager__test_delete_copies_where	ok	Read against the Rails test.
+arel__select_manager__test_where_sql_gives_me_back_the_where_sql	ok	Read against the Rails test.
+arel__select_manager__test_where_sql_joins_wheres_with_and	ok	Read against the Rails test.
+arel__select_manager__test_where_sql_handles_database_specific_statements	weaker	one combined condition for two where calls; now two filters
+arel__select_manager__test_take_knows_take	ok	Read against the Rails test.
+arel__select_manager__test_where_knows_where	ok	Read against the Rails test.
+arel__select_manager__test_from_makes_sql	ok	Read against the Rails test.
+arel__select_manager__test_from_chains	weaker	L1164 was left out; now checked
+arel__select_manager__test_comment_appends_a_comment_to_the_generated_query	ok	Read against the Rails test.
+arel__table__test_take_should_add_a_limit	ok	Read against the Rails test.
+arel__table__test_where_returns_a_tree_manager	weaker	L168 was left out; now checked on the SQL of the manager
+arel__update_manager__test_should_not_quote_sql_literals	ok	Read against the Rails test.
+arel__update_manager__test_set_updates_with_null	ok	Read against the Rails test.
+arel__visitors__dot__test_klass_name_gsub	ok	Read against the Rails test.
+arel__visitors__dot__test_named_function	ok	Read against the Rails test.
+arel__visitors__dot__test_klass_name_gsub_2	missing	new known_gap dot-node-classes: 8 of the 25 classes have no graph node, others were drawn instead
+arel__visitors__dot__test_klass_name_gsub_3	missing	new known_gap dot-node-classes: 8 of the 25 classes have no graph node, others were drawn instead
+arel__visitors__dot__test_klass_name_gsub_4	ok	Read against the Rails test.
+arel__visitors__dot__test_arel_nodes_bindparam	ok	Read against the Rails test.
+arel__visitors__dot__test_activemodel_attribute	ok	Read against the Rails test.
+arel__visitors__dot__test_arel_nodes_currentrow	ok	Read against the Rails test.
+arel__visitors__dot__test_arel_nodes_distinct	ok	Read against the Rails test.
+arel__visitors__dot__test_arel_nodes_case_and_friends	ok	Read against the Rails test.
+arel__visitors__dot__test_arel_nodes_infixoperation	ok	Read against the Rails test.
+arel__visitors__dot__test_arel_nodes_regexp	ok	Read against the Rails test.
+arel__visitors__dot__test_arel_nodes_notregexp	ok	Read against the Rails test.
+arel__visitors__dot__test_arel_nodes_unaryoperation	ok	Read against the Rails test.
+arel__visitors__dot__test_arel_nodes_with	ok	Read against the Rails test.
+arel__visitors__dot__test_arel_nodes_selectcore	ok	Read against the Rails test.
+arel__visitors__dot__test_arel_nodes_selectstatement	ok	Read against the Rails test.
+arel__visitors__dot__test_arel_nodes_insertstatement	ok	Read against the Rails test.
+arel__visitors__dot__test_arel_nodes_updatestatement	ok	Read against the Rails test.
+arel__visitors__dot__test_arel_nodes_deletestatement	ok	Read against the Rails test.
+arel__visitors__postgres__test_locking_defaults_to_for_update	ok	Read against the Rails test.
+arel__visitors__postgres__test_locking_allows_a_custom_string_to_be_used_as_a_lock	ok	Read against the Rails test.
+arel__visitors__postgres__test_encloses_lateral_queries_in_parens	ok	Read against the Rails test.
+arel__visitors__postgres__test_produces_lateral_queries_with_alias	ok	Read against the Rails test.
+arel__visitors__postgres__test_nodes_matches_should_know_how_to_visit	weaker	kind_of / case_sensitive assertions were left out; now checked
+arel__visitors__postgres__test_nodes_matches_should_know_how_to_visit_case_sensitive	weaker	kind_of / case_sensitive assertions were left out; now checked
+arel__visitors__postgres__test_nodes_matches_can_handle_escape	ok	Read against the Rails test.
+arel__visitors__postgres__test_nodes_matches_can_handle_subqueries	ok	Read against the Rails test.
+arel__visitors__postgres__test_nodes_doesnotmatch_should_know_how_to_visit	weaker	kind_of / case_sensitive assertions were left out; now checked
+arel__visitors__postgres__test_nodes_doesnotmatch_should_know_how_to_visit_case_sensitive	weaker	kind_of / case_sensitive assertions were left out; now checked
+arel__visitors__postgres__test_nodes_doesnotmatch_can_handle_escape	ok	Read against the Rails test.
+arel__visitors__postgres__test_nodes_doesnotmatch_can_handle_subqueries	ok	Read against the Rails test.
+arel__visitors__postgres__test_nodes_regexp_should_know_how_to_visit	weaker	kind_of / case_sensitive assertions were left out; now checked
+arel__visitors__postgres__test_nodes_regexp_can_handle_case_insensitive	weaker	kind_of / case_sensitive assertions were left out; now checked
+arel__visitors__postgres__test_nodes_regexp_can_handle_subqueries	ok	Read against the Rails test.
+arel__visitors__postgres__test_nodes_notregexp_should_know_how_to_visit	weaker	kind_of / case_sensitive assertions were left out; now checked
+arel__visitors__postgres__test_nodes_notregexp_can_handle_case_insensitive	weaker	kind_of / case_sensitive assertions were left out; now checked
+arel__visitors__postgres__test_nodes_notregexp_can_handle_subqueries	ok	Read against the Rails test.
+arel__visitors__postgres__test_nodes_bindparam_increments_each_bind_param	weaker	the placeholder numbers were not compared; now the exact text
+arel__visitors__postgres__test_nodes_cube_should_know_how_to_visit_with_array_arguments	ok	Read against the Rails test.
+arel__visitors__postgres__test_nodes_cube_should_know_how_to_visit_with_cubedimension_argument	ok	Read against the Rails test.
+arel__visitors__postgres__test_nodes_cube_should_know_how_to_generate_parenthesis_when_supplied_with_many_dimensions	ok	Read against the Rails test.
+arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_visit_with_array_arguments	ok	Read against the Rails test.
+arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_visit_with_cubedimension_argument	ok	Read against the Rails test.
+arel__visitors__postgres__test_nodes_groupingset_should_know_how_to_generate_parenthesis_when_supplied_with_many_dimensions	ok	Read against the Rails test.
+arel__visitors__postgres__test_nodes_rollup_should_know_how_to_visit_with_array_arguments	ok	Read against the Rails test.
+arel__visitors__postgres__test_nodes_rollup_should_know_how_to_visit_with_cubedimension_argument	ok	Read against the Rails test.
+arel__visitors__postgres__test_nodes_rollup_should_know_how_to_generate_parenthesis_when_supplied_with_many_dimensions	ok	Read against the Rails test.
+arel__visitors__postgres__test_nodes_isnotdistinctfrom_should_construct_a_valid_generic_sql_statement	ok	Read against the Rails test.
+arel__visitors__postgres__test_nodes_isnotdistinctfrom_should_handle_column_names_on_both_sides	ok	Read against the Rails test.
+arel__visitors__postgres__test_nodes_isnotdistinctfrom_should_handle_nil	ok	Read against the Rails test.
+arel__visitors__postgres__test_nodes_isdistinctfrom_should_handle_column_names_on_both_sides	ok	Read against the Rails test.
+arel__visitors__postgres__test_nodes_isdistinctfrom_should_handle_nil	ok	Read against the Rails test.
+arel__visitors__sqlite__test_does_not_support_locking	ok	Read against the Rails test.
+arel__visitors__sqlite__test_nodes_isnotdistinctfrom_should_construct_a_valid_generic_sql_statement	ok	Read against the Rails test.
+arel__visitors__sqlite__test_nodes_isnotdistinctfrom_should_handle_column_names_on_both_sides	ok	Read against the Rails test.
+arel__visitors__sqlite__test_nodes_isnotdistinctfrom_should_handle_nil	ok	Read against the Rails test.
+arel__visitors__sqlite__test_nodes_isdistinctfrom_should_handle_column_names_on_both_sides	ok	Read against the Rails test.
+arel__visitors__sqlite__test_nodes_isdistinctfrom_should_handle_nil	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_as_non_retryable_when_visiting_named_function	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_as_non_retryable_if_sql_literal_is_not_retryable	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_as_non_retryable_when_visiting_bound_sql_literal	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_as_non_retryable_when_visiting_insert_statement_node	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_as_non_retryable_when_visiting_update_statement_node	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_equality_should_escape_strings	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_equality_should_handle_false	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_equality_should_handle_nil	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notequal_should_handle_false	missing	already a known_gap: arel-abstract-boolean (SQLite)
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notequal_should_handle_nil	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isnotdistinctfrom_should_construct_a_valid_generic_sql_statement	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isnotdistinctfrom_should_handle_column_names_on_both_sides	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isnotdistinctfrom_should_handle_nil	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isdistinctfrom_should_handle_column_names_on_both_sides	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_isdistinctfrom_should_handle_nil	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_should_contain_a_single_space_before_order_by	weaker	check_sql folds spaces; the raw text is matched too
+arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_datetime	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_float	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_should_apply_not_to_the_whole_expression	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_date	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_arel_selectmanager_which_is_a_subquery	weaker	the parentheses the test is about were waived; now a real subquery, compared exactly
+arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_arel_nodes_and	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_arel_nodes_or	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_trueclass	missing	already a known_gap: arel-abstract-boolean (SQLite)
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_matches_should_know_how_to_visit	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_matches_can_handle_escape	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_matches_can_handle_subqueries	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_doesnotmatch_should_know_how_to_visit	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_doesnotmatch_can_handle_escape	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_doesnotmatch_can_handle_subqueries	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_ordering_should_know_how_to_visit	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_ordering_should_handle_nulls_first	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_ordering_should_handle_nulls_last	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_ordering_should_handle_nulls_first_reversed	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_ordering_should_handle_nulls_last_reversed	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_should_know_how_to_visit	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_should_return_1_0_when_empty_right_which_is_always_false	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_can_handle_two_dot_ranges	weaker	comparisons written by hand; now in_range / not_in_range
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_can_handle_three_dot_ranges	weaker	comparisons written by hand; now in_range / not_in_range
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_can_handle_ranges_bounded_by_infinity	weaker	comparisons written by hand; now in_range / not_in_range
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_can_handle_subqueries	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_is_not_preparable_when_an_array	weaker	the `preparable` assertion was left out; now read from the statement registry
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_in_is_preparable_when_a_subselect	weaker	the `preparable` assertion was left out; now read from the statement registry
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_multiplication	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_division	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_addition	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_subtraction	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_concatenation	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseand	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseor	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwisexor	missing	already a known_gap: arel-caret (both)
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseshiftleft	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_infixoperation_should_handle_bitwiseshiftright	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unaryoperation_should_handle_bitwisenot	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_union_squashes_parenthesis_on_multiple_unions	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_union_encloses_select_statements_with_parentheses	missing	already a known_gap: arel-union-parentheses (SQLite)
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unionall_squashes_parenthesis_on_multiple_union_alls	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unionall_encloses_select_statements_with_parentheses	missing	already a known_gap: arel-union-parentheses (SQLite)
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_should_know_how_to_visit	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_should_return_1_1_when_empty_right_which_is_always_true	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_can_handle_two_dot_ranges	weaker	comparisons written by hand; now in_range / not_in_range
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_can_handle_three_dot_ranges	weaker	comparisons written by hand; now in_range / not_in_range
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_can_handle_ranges_bounded_by_infinity	weaker	comparisons written by hand; now in_range / not_in_range
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_can_handle_subqueries	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_is_not_preparable_when_an_array	weaker	the `preparable` assertion was left out; now read from the statement registry
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notin_is_preparable_when_a_subselect	weaker	the `preparable` assertion was left out; now read from the statement registry
+arel__visitors__to_sql__test_the_to_sql_visitor_constants_should_handle_true	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_constants_should_handle_false	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_table_should_compile_nodes_with_bind_params	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_supports_simple_case_expressions	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_supports_extended_case_expressions	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_works_without_default_branch	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_allows_chaining_multiple_conditions	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_supports_when_with_two_arguments_and_no_then	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_can_be_chained_as_a_predicate	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_with_handles_cte_nodes	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_cte_handles_ctes_with_no_materialized_modifier	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_cte_handles_ctes_with_a_materialized_modifier	ok	Read against the Rails test.
+arel__visitors__to_sql__test_the_to_sql_visitor_nodes_cte_handles_ctes_with_a_not_materialized_modifier	ok	Read against the Rails test.

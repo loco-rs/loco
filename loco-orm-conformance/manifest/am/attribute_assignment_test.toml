@@ -49,8 +49,8 @@ area = "activemodel"
 ruby = "test_assign_private_attribute"
 class = "AttributeAssignmentTest"
 kind = "test"
-status = "port"
-decision = "D4452"
+status = "compile-fail"
+decision = "D4807"
 
 [[test]]
 id = "am__attribute_assignment__test_does_not_swallow_errors_raised_in_an_attribute_writer"

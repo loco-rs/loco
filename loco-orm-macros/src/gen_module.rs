@@ -398,9 +398,27 @@ impl Generator<'_> {
             if nullable {
                 seeded = quote!(::core::option::Option::Some(#seeded));
             }
+            let key = morph.bind_of(p, &quote!(__key));
+            let mut link = quote! {
+                let __key = <#ty as #p::Keyed>::key(__record);
+                #key
+            };
+            if let Some(column) = &target.primary_key {
+                let column = column.unraw().to_string();
+                link = quote! {
+                    match #p::bind_of::<#ty>(__record, #column) {
+                        ::core::option::Option::Some(__bind) => __bind,
+                        ::core::option::Option::None => { #link }
+                    }
+                };
+            }
             quote! {
                 impl #p::MorphTo<#ty> for #ident {
                     const STORED: &'static str = <#ty as #target_trait>::STORED;
+                    #[inline]
+                    fn __link(__record: &#ty) -> #p::Bind {
+                        #link
+                    }
                 }
                 impl #p::MorphSeed<#ty> for #ident {
                     type Target = #model;

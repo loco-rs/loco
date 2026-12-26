@@ -1,6 +1,8 @@
 //! `primary_keys_test.rb`, unit PK (D190): key reads, custom and string keys, quoted key
 //! columns, auto-incremented keys, composite-key reads; `Model.primary_key` is `schema().primary_key(table)`.
+use loco_orm::migrate::Compat;
 use loco_orm::NewRow as _;
+use loco_orm_conformance::ar::fcp::FcpOrder;
 use loco_orm_conformance::ar::pk::{AutoIncrement, PkSubscriber, Widget};
 use loco_orm_conformance::fixtures::{mixed_case_monkeys, subscribers, topics};
 use loco_orm_conformance::mig::Mig;
@@ -49,8 +51,8 @@ async fn primary_keys__test_assigning_a_composite_primary_key() {
         .on(&tx)
         .await
         .unwrap();
-    let stored = book.reload().on(&tx).await.unwrap();
-    check("L421", &vec![stored.author_id, stored.id]);
+    let loco_orm::CompositeKey((author_id, id)) = book.key();
+    check("L421", &vec![author_id, id]);
 }
 
 #[tokio::test]
@@ -71,14 +73,9 @@ async fn primary_keys__test_integer_key() {
     check("L90", &first.author_name);
     let second = Topic::find(Id::new(topics::SECOND)).on(&tx).await.unwrap();
     check("L92", &second.author_name);
-    // `Topic.new; assert_nil topic.id` (L96): an unsaved record has no counterpart; the
-    // create shape carries no key.
-    let created = Topic::new()
-        .set(Topic::title, "New Topic")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
+    let topic = Topic::new().set(Topic::title, "New Topic");
+    check("L96", &topic.attribute(Topic::id));
+    let created = topic.create().on(&tx).await.unwrap();
     let reloaded = Topic::find(created.key()).on(&tx).await.unwrap();
     check("L101", &reloaded.title);
 }
@@ -118,19 +115,11 @@ async fn primary_keys__test_customized_primary_key_auto_assigns_on_save() {
 
 #[tokio::test]
 async fn primary_keys__test_customized_string_primary_key_settable_before_save() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    // `subscriber.id = "webster123"` is the create shape's `nick`; the reload proves the
-    // key is what was stored.
-    let created = PkSubscriber::new()
-        .set(PkSubscriber::nick, "webster123")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let stored = created.reload().on(&tx).await.unwrap();
-    check("L120", &stored.key());
-    check("L121", &stored.nick);
+    let _cx = Cx::new(FIXTURES).await;
+    // `subscriber.id = "webster123"`: `id` is the key, which is `nick`.
+    let subscriber = PkSubscriber::new().set(PkSubscriber::nick, "webster123");
+    check("L120", &subscriber.attribute(PkSubscriber::nick));
+    check("L121", &subscriber.attribute(PkSubscriber::nick));
 }
 
 #[tokio::test]
@@ -162,26 +151,16 @@ async fn primary_keys__test_update_with_non_primary_key_id_column() {
 async fn primary_keys__test_update_columns_with_non_primary_key_id_column() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let first = PkSubscriber::query()
-        .order(PkSubscriber::nick.asc())
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    first
+    let first = PkSubscriber::first().on(&tx).await.unwrap().unwrap();
+    // `subscriber.update_columns(id: 1)`: the `id` column is written, the key is untouched.
+    let updated = first
         .change()
         .set(PkSubscriber::plain_id, Some(1))
-        .update()
+        .update_columns()
         .on(&tx)
         .await
         .unwrap();
-    // The `id` column is written, the key is untouched.
-    let reloaded = PkSubscriber::find(subscribers::FIRST)
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L134", &reloaded.nick);
+    check("L134", &updated.nick);
 }
 
 #[tokio::test]
@@ -198,8 +177,9 @@ async fn primary_keys__test_string_key() {
         .await
         .unwrap();
     check("L141", &second.name);
-    let created = PkSubscriber::new()
-        .set(PkSubscriber::nick, "jdoe")
+    let subscriber = PkSubscriber::new().set(PkSubscriber::nick, "jdoe");
+    check("L145", &subscriber.attribute(PkSubscriber::nick));
+    let created = subscriber
         .set(PkSubscriber::name, "John Doe")
         .create()
         .on(&tx)
@@ -239,18 +219,15 @@ async fn primary_keys__test_delete_should_quote_pkey() {
 async fn primary_keys__test_update_counters_should_quote_pkey_and_quote_counter_columns() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    // `MixedCaseMonkey.update_counters(1, fleaCount: 99)`
     let (updated, sql) = capture(
-        MixedCaseMonkey::filter(MixedCaseMonkey::monkey_id.eq(mixed_case_monkeys::FIRST))
-            .change()
-            .set(
-                MixedCaseMonkey::flea_count,
-                coalesce(MixedCaseMonkey::flea_count, 0) + 99,
-            )
-            .update_all()
+        MixedCaseMonkey::counters([mixed_case_monkeys::FIRST])
+            .add(MixedCaseMonkey::flea_count, 99)
+            .update()
             .on(&tx),
     )
     .await;
-    check("L186", &updated.unwrap());
+    check("L186", &updated);
     check_sql("L186", &sql);
 }
 
@@ -283,18 +260,23 @@ async fn primary_keys__test_instance_update_should_quote_pkey() {
         .on(&tx)
         .await
         .unwrap();
-    // Rails' `save` of an unchanged record sends no `UPDATE`; the changed row is what
-    // proves the key is quoted in the write, so L198's statements are not compared.
-    let saved = monkey
-        .clone()
-        .change()
-        .set(MixedCaseMonkey::flea_count, 7)
-        .update()
-        .on(&tx)
-        .await;
-    // `save` answered `true`: the changed row is what is stored.
-    let stored = saved.unwrap().reload().on(&tx).await.unwrap();
-    check("L198", &(stored.flea_count == Some(7)));
+    // `MixedCaseMonkey.find(1).save`: nothing changed, nothing is sent.
+    check("L198#0", &monkey.change().update().on(&tx).await.is_ok());
+    // A changed row is what shows the quoted key in the write.
+    let (saved, sql) = capture(
+        monkey
+            .change()
+            .set(MixedCaseMonkey::flea_count, 7)
+            .update()
+            .on(&tx),
+    )
+    .await;
+    saved.unwrap();
+    check_held(
+        "L198#0",
+        &["assert_nothing_raised"],
+        sql.only().contains(r#""monkeyID" = "#),
+    );
 }
 
 #[tokio::test]
@@ -318,8 +300,14 @@ async fn primary_keys__test_instance_destroy_should_quote_pkey() {
         (Ok(monkey), Err(Error::NotFound { .. })) => Some(monkey),
         _ => None,
     };
-    check("L202", &destroyed);
-    check_sql("L202", &sql);
+    check("L202#0", &destroyed);
+    // On SQLite the recorded window is marked volatile and `check_sql` would skip it.
+    if Dialect::current() == Dialect::Sqlite {
+        let quoted = sql.statements[1].contains(r#""monkeyID" = "#);
+        check_held("L202#0", &["assert_nothing_raised"], quoted);
+    } else {
+        check_sql("L202", &sql);
+    }
 }
 
 #[tokio::test]
@@ -354,15 +342,16 @@ async fn assert_auto_incremented(m: &Mig) {
 
 #[tokio::test]
 async fn primary_keys__test_primary_key_with_integer() {
-    let m = Mig::new().await;
-    // `id: :integer`: the builder's `t.id()` is a bigint key.
-    let ddl = match m.dialect() {
-        Dialect::Sqlite => {
-            "CREATE TABLE auto_increments (id integer PRIMARY KEY AUTOINCREMENT NOT NULL)"
-        }
-        Dialect::Postgres => "CREATE TABLE auto_increments (id serial PRIMARY KEY)",
-    };
-    m.execute(ddl).await.unwrap();
+    let mut m = Mig::new().await;
+    // `create_table(:auto_increments, id: :integer)`: the key `t.id()` writes at the `Migration[5.0]` level.
+    m.apply(|s| {
+        s.compat(Compat::V5_0);
+        s.create_table("auto_increments", |t| {
+            t.id();
+        });
+    })
+    .await
+    .unwrap();
     assert_auto_incremented(&m).await;
 }
 
@@ -385,10 +374,14 @@ async fn primary_keys__test_primary_key_with_serial_integer_are_automatically_nu
     if rails_skipped() {
         return;
     }
-    let m = Mig::new().await;
-    m.execute("CREATE TABLE widgets (id serial NOT NULL PRIMARY KEY)")
-        .await
-        .unwrap();
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("widgets", |t| {
+            t.serial("id").primary_key();
+        });
+    })
+    .await
+    .unwrap();
     let widget = Widget::new().create().on(m.db()).await.unwrap();
     check("L567", &widget.id);
 }
@@ -400,6 +393,7 @@ async fn primary_keys__test_primary_key_with_serial_integer_are_automatically_nu
 async fn primary_keys__test_to_key_with_default_primary_key() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    check("L20", &Topic::new().attribute(Topic::id));
     let topic = Topic::find(Id::new(topics::FIRST)).on(&tx).await.unwrap();
     check("L22", &vec![topic.key()]);
 }
@@ -408,34 +402,28 @@ async fn primary_keys__test_to_key_with_default_primary_key() {
 async fn primary_keys__test_to_key_with_customized_primary_key() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    Keyboard::query()
-        .all_rows()
-        .delete_all()
-        .on(&tx)
-        .await
-        .unwrap();
-    let keyboard = Keyboard::new()
-        .set(Keyboard::name, "HHKB")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L29", &vec![keyboard.key_number]);
+    let keyboard = Keyboard::new();
+    check("L27", &keyboard.attribute(Keyboard::key_number));
+    let keyboard = keyboard.create().on(&tx).await.unwrap();
+    check("L29", &vec![keyboard.key()]);
 }
 
 #[tokio::test]
 async fn primary_keys__test_to_key_with_composite_primary_key() {
-    let cx = Cx::new(&["cpk_books"]).await;
-    let tx = cx.tx().await;
-    let book = CpkBook::new()
-        .set(CpkBook::author_id, 1)
-        .set(CpkBook::id, 2)
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let stored = book.reload().on(&tx).await.unwrap();
-    check("L36", &vec![stored.author_id, stored.id]);
+    let _cx = Cx::new(&[]).await;
+    macro_rules! to_key {
+        ($order:expr) => {
+            vec![
+                $order.attribute(FcpOrder::shop_id).map(i64::from),
+                $order.attribute(FcpOrder::id),
+            ]
+        };
+    }
+    let order = FcpOrder::new();
+    check("L34", &to_key!(order));
+    // `order.id = [1, 2]`
+    let order = order.set(FcpOrder::shop_id, 1).set(FcpOrder::id, 2_i64);
+    check("L36", &to_key!(order));
 }
 
 #[tokio::test]

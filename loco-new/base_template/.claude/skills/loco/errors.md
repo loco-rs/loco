@@ -200,6 +200,8 @@ Related compile errors, all from the `#[model]` struct:
 | `` missing field `x` in initializer of `NewPost` `` (E0063) | a required column was left out of `Post::create(..)`; set it. A `None` in a nullable field of `NewPost` is left out of the INSERT |
 | ``no method named `title` found`` on `Post::new()` / `.change()` | per-field setters are gone: `.set(Post::title, v)`, and `.set(Comment::post, &post)` for a relation |
 | ``cannot write column `x` of `M`: it has no setter`` (E0277) | the column is `readonly` or the `lock_version` column; the ORM writes it, you do not |
+| ``associated constant `x` is private`` (E0624) | `Post::x` is as visible as the field `x`. Make the field `pub(crate)` or `pub`, or put the query on the model's `impl`. On `#[model]` with an association, `x` is the other model's key or counter column |
+| ``x is marked as readonly`` (at run time, `Error::ReadonlyAttribute`) | an association writer, nested attributes, a touch or a counter would change a `readonly` column of a stored record; build a new record, or drop `readonly` from the column |
 
 ## 8. A private module path that looks public
 

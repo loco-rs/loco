@@ -88,8 +88,14 @@ async fn scoping__relation_scoping__test_scoping_applies_to_update_with_all_quer
     organization(&tx).await;
     let dev = in_organization().first().on(&tx).await.unwrap().unwrap();
     let plain = in_organization().scoping();
-    let _ = plain;
-    let (_, sql) = capture(dev.change().set(XAuthor::name, "Eileen").update().on(&tx)).await;
+    let (_, sql) = capture(
+        dev.change()
+            .set(XAuthor::name, "Eileen")
+            .within(&plain)
+            .update()
+            .on(&tx),
+    )
+    .await;
     check_match(
         "L369",
         conditions(statement(&sql, "UPDATE")),
@@ -116,20 +122,8 @@ async fn scoping__relation_scoping__test_scoping_applies_to_delete_with_all_quer
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     organization(&tx).await;
-    let dev1 = in_organization()
-        .order(XAuthor::id.asc())
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    let dev2 = in_organization()
-        .order(XAuthor::id.desc())
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
+    let dev1 = in_organization().first().on(&tx).await.unwrap().unwrap();
+    let dev2 = in_organization().last().on(&tx).await.unwrap().unwrap();
     let plain = in_organization().scoping();
     let (_, sql) = capture(plain.delete(&dev1).on(&tx)).await;
     check_match(
@@ -242,8 +236,8 @@ async fn scoping__relation_scoping__test_scoping_applies_to_all_queries_on_has_m
         .on(&tx)
         .await
         .unwrap();
-    let plain = XComment::filter(XComment::author_id.eq(1)).scoping();
-    let (_, sql) = capture(plain.apply(welcome.related(XPost::comments)).all().on(&tx)).await;
+    // No scope is open here, nor after the block.
+    let (_, sql) = capture(welcome.related(XPost::comments).all().on(&tx)).await;
     check_match("L583", conditions(statement(&sql, "SELECT")), "author_id");
     let all = XComment::filter(XComment::author_id.eq(1)).scoping_all_queries();
     let (_, sql) = capture(all.apply(welcome.related(XPost::comments)).all().on(&tx)).await;

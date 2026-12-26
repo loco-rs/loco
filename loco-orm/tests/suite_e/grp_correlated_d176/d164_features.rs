@@ -223,20 +223,29 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         Sailor::find(sailor.id).on(db).await?.name.as_deref(),
         Some("Mullins II")
     );
-    // Under a stored owner the stored child is left alone: no `autosave`, no write.
-    let owner = Crew::new().set(Crew::name, "Pan").create().on(db).await?;
-    Graph::of(&owner)
+    // Under a stored owner the stored child it has already is left alone: no `autosave`, no write.
+    let renamed = |name: &str| Graph::update(sailor.clone().change().set(Sailor::name, name));
+    let sailor_now = async || Sailor::find(sailor.id).on(db).await;
+    let mullins = sailor_now().await?;
+    Graph::of(&fresh)
         .has_many(
             Crew::sailors,
-            Graph::update(sailor.clone().change().set(Sailor::name, "Renamed")),
+            Graph::update(mullins.change().set(Sailor::name, "Renamed")),
         )
         .save()
         .on(db)
         .await?;
-    assert_eq!(
-        Sailor::find(sailor.id).on(db).await?.name.as_deref(),
-        Some("Mullins II")
-    );
+    assert_eq!(sailor_now().await?.name.as_deref(), Some("Mullins II"));
+    // One that is another's joins it, and is saved as `owner.sailors << sailor` saves it.
+    let owner = Crew::new().set(Crew::name, "Pan").create().on(db).await?;
+    Graph::of(&owner)
+        .has_many(Crew::sailors, renamed("Joined"))
+        .save()
+        .on(db)
+        .await?;
+    assert_eq!(sailor_now().await?.name.as_deref(), Some("Joined"));
+    assert_eq!(owner.related(Crew::sailors).count().on(db).await?, 1);
+    assert_eq!(fresh.related(Crew::sailors).count().on(db).await?, 1);
 
     // `validate = false` and an invalid new child: the owner saves, the child stays unsaved.
     let sailors = Sailor::query().count().on(db).await?;
