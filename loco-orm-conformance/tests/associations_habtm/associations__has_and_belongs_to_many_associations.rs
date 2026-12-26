@@ -18,11 +18,14 @@ use loco_orm_conformance::ar::assoc::nq::{NqArticle, NqDeveloper, NqMagazine};
 use loco_orm_conformance::ar::au::{AuCourse, AuProfessor};
 use loco_orm_conformance::ar::js::{JsDeveloper, JsProject, JsSpecialProject};
 use loco_orm_conformance::ar::ms::{MsCategory, MsDeveloper, MsPost, MsProject};
-use loco_orm_conformance::oracle::{Dialect as TestDialect, check_held, check_holds, check_member, check_pair_equal, known_gap, unchecked};
+use loco_orm_conformance::oracle::{
+    check_held, check_holds, check_member, check_pair_equal, known_gap, unchecked,
+    Dialect as TestDialect,
+};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::t::Tag;
-use loco_orm_conformance::sql::capture;
 use loco_orm_conformance::ser::Ser;
+use loco_orm_conformance::sql::capture;
 
 /// `fixtures :accounts, :companies, :categories, :posts, :categories_posts, :developers,
 /// :projects, :developers_projects, :parrots, :pirates, :parrots_pirates, :treasures,
