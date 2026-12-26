@@ -4444,6 +4444,7 @@ where
     /// Read the rows if they are not in memory yet (Rails `load_target`).
     pub async fn load<E: Executor>(&mut self, db: &E) -> Result<&[R::Target]> {
         if self.rows.is_none() {
+            self.may_load(db)?;
             self.rows = Some(self.stored().__in_all(db).await?);
         }
         Ok(self.as_slice())
@@ -4476,7 +4477,8 @@ where
                 }
             });
         }
-        let row = related_query::<R>(&self.key).nth_unchecked(n as u64, db);
+        self.may_load(db)?;
+        let row = self.stored().nth_unchecked(n as u64, db);
         Ok(row.await?.map(Entry::Stored))
     }
 
@@ -4492,7 +4494,8 @@ where
                 None => self.last().cloned().map(Entry::Stored),
             });
         }
-        let row = related_query::<R>(&self.key).last_unchecked(db);
+        self.may_load(db)?;
+        let row = self.stored().last_unchecked(db);
         Ok(row.await?.map(Entry::Stored))
     }
 
@@ -4508,7 +4511,8 @@ where
             let built = self.built.iter().cloned().map(Entry::Built);
             return Ok(stored.chain(built).take(n).collect());
         }
-        let rows = related_query::<R>(&self.key).__in_take_n(n as u64, db);
+        self.may_load(db)?;
+        let rows = self.stored().__in_take_n(n as u64, db);
         Ok(rows.await?.into_iter().map(Entry::Stored).collect())
     }
 

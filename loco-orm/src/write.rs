@@ -699,12 +699,12 @@ impl TxBody for (New, Option<Values>) {
     }
 }
 
-/// [`update_row`]: the record, what to write, and the slot for the saved changes.
+/// [`update_plain`]: the record, what to write, and the slot for the saved changes.
 impl TxBody for (Edit, Option<Plan>, Vec<Changed>) {
     fn run<'t>(&'t mut self, tx: &'t Erased<'t>) -> TxFuture<'t> {
         Box::pin(async move {
             if let Some(plan) = self.1.take() {
-                self.2 = update_row(&mut self.0, plan, *tx).await?;
+                self.2 = update_plain(&mut self.0, plan, *tx).await?;
             }
             Ok(())
         })
@@ -1624,7 +1624,9 @@ where
     E: Executor,
 {
     let mut new = New::of::<M>();
-    insert_row(&mut new, given, Erased::new(db)).await?;
+    let db = Erased::new(db);
+    declared(&new, &db)?;
+    insert_steps(&mut new, given, db).await?;
     new.taken()
 }
 
@@ -1640,12 +1642,13 @@ where
     new.taken()
 }
 
-/// [`insert_steps`] of a row that is not part of a graph.
+/// [`insert_steps`] of a row that is not part of a graph, for a caller that keeps what its callbacks write
+/// ([`insert_boxed`]).
 fn insert_row<'a>(new: &'a mut dyn Create, given: Values, db: Erased<'a>) -> TxFuture<'a> {
     if let Err(refused) = declared(new, &db) {
         return Box::pin(std::future::ready(Err(refused)));
     }
-    insert_steps(new, given, db)
+    Box::pin(insert_body(new, given, db))
 }
 
 /// What [`insert_row`] does first: a suppressed model writes nothing.
@@ -4654,7 +4657,7 @@ fn update_flow(
                 if bare.carried {
                     return update_carried(row, plan, bare.pool).await;
                 }
-                let changes = update_row(&mut row, plan, Erased::new(bare.pool)).await?;
+                let changes = update_plain(&mut row, plan, Erased::new(bare.pool)).await?;
                 return Ok((row, changes));
             }
             let mut body = (row, Some(plan), Vec::new());
@@ -4668,7 +4671,7 @@ fn update_flow(
         if kind.hooked {
             let changes = match db.__savepoint().await? {
                 Some(savepoint) => {
-                    let outcome = update_row(&mut row, plan, Erased::new(&savepoint)).await;
+                    let outcome = update_plain(&mut row, plan, Erased::new(&savepoint)).await;
                     if outcome.is_ok() {
                         savepoint.commit().await?;
                     } else {
@@ -4676,19 +4679,19 @@ fn update_flow(
                     }
                     outcome?
                 }
-                None => update_row(&mut row, plan, db).await?,
+                None => update_plain(&mut row, plan, db).await?,
             };
             return Ok((row, changes));
         }
         if let Some(pool) = probe::listened(kind, &db) {
             return update_carried(row, plan, pool).await;
         }
-        let changes = update_row(&mut row, plan, db).await?;
+        let changes = update_plain(&mut row, plan, db).await?;
         Ok((row, changes))
     })
 }
 
-/// [`update_row`] on a pool, for a row something waits to see committed.
+/// [`update_plain`] on a pool, for a row something waits to see committed.
 async fn update_carried(
     mut row: Edit,
     plan: Plan,
@@ -4696,7 +4699,7 @@ async fn update_carried(
 ) -> Result<(Edit, Vec<Changed>)> {
     let db = pool.clone();
     crate::exec::carry::write(pool, async move {
-        let changes = update_row(&mut row, plan, Erased::new(&db)).await?;
+        let changes = update_plain(&mut row, plan, Erased::new(&db)).await?;
         Ok((row, changes))
     })
     .await
@@ -4719,6 +4722,15 @@ fn update_row<'a>(
         row.refresh(&written);
         Ok(changes)
     })
+}
+
+/// [`update_row`] for a caller that keeps what its callbacks write ([`update_boxed`]).
+fn update_plain<'a>(
+    row: &'a mut dyn Update,
+    plan: Plan,
+    db: Erased<'a>,
+) -> steps::DynFuture<'a, Vec<Changed>> {
+    Box::pin(update_steps(row, plan, db))
 }
 
 #[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
@@ -4845,7 +4857,7 @@ async fn update_steps(row: &mut dyn Update, plan: Plan, db: Erased<'_>) -> Resul
     let record = row.record();
     let dialect = db.dialect();
     let unscoped = scope.is_none();
-    let noted = watch::watched(model.type_id).then(|| {
+    let noted = watch::watched(model.type_id, kind.hooked).then(|| {
         let columns: Vec<_> = sets.iter().map(|(name, _)| *name).collect();
         (record.id(), columns)
     });

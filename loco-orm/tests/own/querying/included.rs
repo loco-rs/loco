@@ -294,6 +294,21 @@ async fn every_terminal_joins_a_referenced_include() {
             assert_eq!(batch.relation().all().on(&db).await.unwrap().len(), 1);
         }
 
+        let walk = || unordered().batch_size(1).in_batches();
+        assert_eq!(walk().record_count().on(&db).await.unwrap(), 2);
+        assert_eq!(walk().batch_count().on(&db).await.unwrap(), 2);
+
+        // The comment with two likes is one comment.
+        let liked = IncComment::query()
+            .includes(IncComment::likes)
+            .references(IncComment::likes)
+            .filter(raw::condition("own_inc_likes.id > 0"))
+            .group_by_relation(IncComment::post);
+        let liked = liked.on(&db).await.unwrap();
+        assert_eq!(liked.len(), 1);
+        assert_eq!(liked[0].0.as_ref().map(title), one);
+        assert_eq!(liked[0].1, 1);
+
         let grouped = || unordered().group(IncPost::title);
         let counts = grouped().count().on(&db).await.unwrap();
         assert_eq!((counts["a"], counts["b"], counts.len()), (1, 1, 2));

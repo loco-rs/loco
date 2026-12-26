@@ -341,6 +341,7 @@ async fn an_association_of_a_strict_row_is_not_read() {
         refused!(parts.query().all().on(db), "Ship", "parts");
         refused!(parts.load().on(db), "Ship", "parts");
         refused!(parts.collection().reload().on(db), "Ship", "parts");
+        refused!(parts.collection().load().on(db), "Ship", "parts");
         refused!(parts.collection().nth(0).on(db), "Ship", "parts");
         refused!(parts.collection().take(1).on(db), "Ship", "parts");
         refused!(parts.collection().last_entry().on(db), "Ship", "parts");

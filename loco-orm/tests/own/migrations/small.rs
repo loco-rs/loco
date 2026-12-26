@@ -38,9 +38,6 @@ async fn timestamps_take_a_default() {
 #[tokio::test]
 async fn a_constraint_is_removed_by_its_name() {
     for db in dbs("own_mg_constraint").await {
-        if db.dialect() != Dialect::Postgres {
-            continue;
-        }
         up(&db, 1, |s| {
             s.create_table("prices", |t| {
                 t.id();

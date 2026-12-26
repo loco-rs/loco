@@ -1186,7 +1186,9 @@ impl<M: Model> Query<M, M, ()> {
         // goes in with the load; a preload adds none.
         let before = ast.join_count();
         loads.eager_joins(&mut ast, None);
-        ast.eager_joined(crate::facts::facts::<M>(), before, loads.eager_many());
+        if ast.join_count() > before || (before > 0 && !loads.eager_columns().is_empty()) {
+            ast.eager_joined(crate::facts::facts::<M>(), before, loads.eager_many());
+        }
         Query {
             ast,
             loads,
@@ -2451,7 +2453,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         reason = "`_relation`/`_column` is a type witness, never read"
     )]
     pub async fn group_by_relation<R, E>(
-        self,
+        mut self,
         _relation: R,
         db: &E,
     ) -> Result<Vec<(Option<R::Target>, i64)>>
@@ -2459,6 +2461,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         R: Relation<Source = M>,
         R::Target: Keyed + Clone,
         M: Model,
+        L: LoadSet<M>,
         E: Executor,
     {
         let hops = R::hops();
@@ -2469,6 +2472,7 @@ impl<M: Model, S, L> Query<M, S, L> {
             });
         };
         let width = hop.source_cols().len();
+        self = self.resolved();
         let mut ast = self.ast;
         let mut columns = Vec::new();
         let Node::Row(parts) = hop.source_node(M::TABLE) else {

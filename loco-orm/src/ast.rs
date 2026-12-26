@@ -1411,7 +1411,8 @@ impl SelectAst {
     }
 
     /// The joins of an `eager_load` of `model` were added after the first `before`; `many` when
-    /// one of them can match several rows.
+    /// one of them can match several rows. A load that shares the join the query already asked for
+    /// adds none, and the query's records are still counted once each.
     pub(crate) fn eager_joined(
         &mut self,
         model: &'static crate::facts::Facts,
@@ -1419,9 +1420,6 @@ impl SelectAst {
         many: bool,
     ) {
         let added = self.join_count() - before;
-        if added == 0 {
-            return;
-        }
         let single = self.eager_parent.map_or(0, |parent| parent.single);
         self.eager_parent = Some(EagerParent {
             model,

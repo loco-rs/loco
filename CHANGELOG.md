@@ -255,7 +255,7 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 - `sti(.., base = Self)` for a subtype below an abstract class, which is its own `base_class`.
 - `destroy_all()` on a `has_many through`: every join row the association reads is destroyed through its own delete, and the targets stay.
 - `Built::owner` and `Validator::owner` give the record an association builds or creates a row for, as Rails' `inverse_of` does.
-- Migrations: `t.timestamps().default(..)` and `default_sql(..)`, and `s.remove_constraint(table, name)` on PostgreSQL. `db.schema().reset_pk_sequence_named(table, key, sequence)` resets a sequence the key does not own.
+- Migrations: `t.timestamps().default(..)` and `default_sql(..)`, and `s.remove_constraint(table, name)` for a constraint of any kind. `db.schema().reset_pk_sequence_named(table, key, sequence)` resets a sequence the key does not own.
 - `is_null()` and `is_not_null()` on a polymorphic field, `raw::quoting::quoted_time` for an instant, and `Header::Float` and `Header::Null` for an encrypted message.
 
 ### Fixed

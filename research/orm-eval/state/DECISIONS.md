@@ -3133,3 +3133,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D4841 | STI base class (26 Dec) | `sti(.., base = Self)`; a signed id names the base class | [D4841](decisions/D4841.md) |
 | D4842 | stored ciphertext (26 Dec) | `ciphertext_for` of an unchanged value is the stored text; `IgnoreCase::read` of a clear column | [D4842](decisions/D4842.md) |
 | D4843 | conformance rows (26 Dec) | four rows are `compile-fail` again, one is `na(R17)` | [D4843](decisions/D4843.md) |
+| D4844 | building from an unsaved owner (26 Dec) | `built-record-inverse` stays a gap: an unsaved record has no association to build from; `Graph` holds both | [D4844](decisions/D4844.md) |

@@ -35,7 +35,8 @@ async fn unscope_joins_takes_off_text_and_leaves_the_loads() {
         run(&db, "INSERT INTO shops (name, rank) VALUES ('Empty', 0)").await;
         // The load keeps its join, an outer one again.
         let both = Shop::query().joins(Shop::items).eager_load(Shop::items);
-        // Its rows are still counted once a shop.
+        // One join serves both, and each shop is counted once.
+        assert_eq!(both.clone().count().on(&db).await.unwrap(), 2, "{at:?}");
         let count = both.clone().unscope_joins().count().on(&db).await.unwrap();
         assert_eq!(count, 3, "{at:?}");
         let rows = both.unscope_joins().order(Shop::id);

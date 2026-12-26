@@ -105,11 +105,16 @@ pub(super) fn note(
         .ok();
 }
 
-/// Whether a write of `model` is under way, so that [`note`] has a use.
-pub(super) fn watched(model: TypeId) -> bool {
+/// Whether a write of `model` is under way, so that [`note`] has a use. `own`: the innermost is that of the write
+/// that asks, whose record has the values already.
+pub(super) fn watched(model: TypeId, own: bool) -> bool {
     WATCH
         .try_with(|innermost| {
-            let mut next = Some(innermost);
+            let mut next = if own {
+                innermost.outer.as_ref()
+            } else {
+                Some(innermost)
+            };
             while let Some(watch) = next {
                 if watch.model == model {
                     return true;
