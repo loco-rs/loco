@@ -15,7 +15,8 @@ async fn an_error_names_the_pool_its_statement_ran_on() {
     for db in dbs("own_rf_pool").await {
         run(&db, "CREATE UNIQUE INDEX only_once ON rows_of (title)").await;
         run(&db, "INSERT INTO rows_of (title) VALUES ('a')").await;
-        let pool = Some(db.pool_id(Role::Writing));
+        let number = db.pool_id(Role::Writing);
+        let pool = Some(number);
         for sql in [
             "INSERT INTO rows_of (title) VALUES ('a')",
             "INSERT INTO nowhere VALUES (1)",
@@ -39,7 +40,7 @@ async fn an_error_names_the_pool_its_statement_ran_on() {
             .await
             .unwrap_err();
         assert!(matches!(error, Error::UniqueViolation(_)));
-        assert!(!format!("{error:?}").contains(&pool.unwrap().to_string()));
+        assert!(!format!("{error:?}").contains(&number.to_string()));
         db.close().await;
     }
 }
