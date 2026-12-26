@@ -500,8 +500,8 @@ impl Registry {
             {
                 return Err(Error::Configuration(
                     "`Scope::on` takes the bases that swap, and every base is under \
-                     `ActiveRecord::Base`: use `Scope::role`, `Scope::shard` or \
-                     `Scope::preventing_writes`"
+                     `ActiveRecord::Base`: leave `on` out, as in \
+                     `Scope::new().connected_to(role, shard)`"
                         .to_owned(),
                 ));
             }
@@ -602,6 +602,26 @@ impl Scope {
     #[must_use]
     pub fn preventing_writes(&self, prevent: bool) -> Self {
         self.on_all().preventing_writes(prevent)
+    }
+
+    /// Every base switches to `role` with an explicit `preventing_writes` (Rails
+    /// `ActiveRecord::Base.connected_to(role:, prevent_writes:)`).
+    #[must_use]
+    pub fn role_preventing(&self, role: Role, prevent: bool) -> Self {
+        self.on_all().role_preventing(role, prevent)
+    }
+
+    /// Every base switches role and shard at once (Rails `ActiveRecord::Base.connected_to(role:, shard:)`).
+    #[must_use]
+    pub fn connected_to(&self, role: Role, shard: ShardKey) -> Self {
+        self.on_all().connected_to(role, shard)
+    }
+
+    /// No base may switch shards from here on (Rails `ActiveRecord::Base.prohibit_shard_swapping`); see
+    /// [`On::prohibit_shard_swapping`].
+    #[must_use]
+    pub fn prohibit_shard_swapping(&self) -> Self {
+        self.on_all().prohibit_shard_swapping()
     }
 
     const fn on_all(&self) -> On<'_> {

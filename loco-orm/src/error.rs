@@ -309,10 +309,11 @@ impl DatabaseError {
 
     /// The values sent with [`statement`](Self::statement), one per placeholder, as they were (Rails
     /// `StatementInvalid#binds`): those of hidden columns too, so do not log them. `Display` and `Debug` leave them
-    /// out.
+    /// out. `None` for an error without a statement, and on SQLite for a statement that sent more than 100 values or
+    /// a text longer than 4 KiB: its driver takes the values, and a copy of so many would slow every such write.
     #[must_use]
-    pub fn binds(&self) -> &[crate::types::Value] {
-        self.binds.as_ref().map_or(&[], |sent| &sent.0)
+    pub fn binds(&self) -> Option<&[crate::types::Value]> {
+        self.binds.as_ref().map(|sent| sent.0.as_slice())
     }
 
     /// With the values of the statement that failed.
@@ -1267,10 +1268,10 @@ impl Error {
     /// The values sent with the statement a database error came from (Rails `StatementInvalid#binds`); see
     /// [`DatabaseError::binds`].
     #[must_use]
-    pub fn binds(&self) -> &[crate::types::Value] {
+    pub fn binds(&self) -> Option<&[crate::types::Value]> {
         match self {
             Self::Database(e) | Self::PreparedStatementCacheExpired(e) => e.binds(),
-            _ => &[],
+            _ => None,
         }
     }
 

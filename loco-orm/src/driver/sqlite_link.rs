@@ -6,7 +6,7 @@
 //! connection. Whatever may take long, or meets a lock, goes to the worker, and so does the rest of
 //! that transaction.
 
-use super::sqlite::{direct_params, failed};
+use super::sqlite::{direct_params, failed, kept};
 use crate::ast::Statement;
 use crate::{Error, Result};
 use loco_orm_sqlite_ffi::direct::{Attached, Failure, Rows};
@@ -215,7 +215,7 @@ fn fail(error: sqlx::Error, statement: &Statement) -> Error {
     failed(
         error,
         &sql,
-        &statement.binds,
+        kept(&statement.binds).as_deref(),
         read,
         std::time::Instant::now(),
     )

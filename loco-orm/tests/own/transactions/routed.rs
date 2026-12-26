@@ -485,7 +485,7 @@ async fn a_scope_cannot_name_the_root_among_its_bases() {
         for base in [Base::ROOT, animals] {
             let refused = registry.route(base, scope).err().unwrap();
             assert!(
-                matches!(&refused, Error::Configuration(text) if text.contains("Scope::role")),
+                matches!(&refused, Error::Configuration(text) if text.contains("connected_to(role, shard)")),
                 "{refused:?}"
             );
         }

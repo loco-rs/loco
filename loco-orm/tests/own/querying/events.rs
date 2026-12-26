@@ -241,20 +241,27 @@ async fn a_database_error_keeps_the_values_sent() {
             let statement = error.statement().unwrap();
             assert!(statement.contains("name"), "{statement}");
             assert!(
-                error.binds().contains(&Value::Text(secret.clone())),
+                error
+                    .binds()
+                    .unwrap()
+                    .contains(&Value::Text(secret.clone())),
                 "{statement}"
             );
             assert!(!format!("{error} {error:?} {error:#?}").contains("s3cret"));
         }
-        assert_eq!(read.binds().len(), 2);
-        assert_eq!(read.binds()[1].as_i64(), Some(7));
+        let sent = read.binds().unwrap();
+        assert_eq!(sent.len(), 2);
+        assert_eq!(sent[1].as_i64(), Some(7));
         assert!(raw::execute("SELECT nothing")
             .run()
             .on(db)
             .await
             .unwrap_err()
             .binds()
-            .is_empty());
-        assert!(Shop::find(99).on(db).await.unwrap_err().binds().is_empty());
+            .is_none_or(<[Value]>::is_empty));
+        let many = Item::filter(Item::name.in_list(vec![secret; 200])).all();
+        let many = many.on(db).await.unwrap_err();
+        assert_eq!(many.binds().is_some(), db.dialect() == Dialect::Postgres);
+        assert!(Shop::find(99).on(db).await.unwrap_err().binds().is_none());
     }
 }

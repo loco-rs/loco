@@ -851,7 +851,7 @@ A string id is parsed at the caller boundary into the key's Rust type, then hand
 table prefix or suffix is written on the model: `#[model(table_prefix = "global_")]`, `#[model(table_suffix = "_global")]`;
 an explicit `table = ".."` is used as written.
 
-Addendum to [section 153](#153-statement-names-cache-events-and-the-sql-log): `Error::statement()` returns the SQL text of the statement that failed (`Option<&str>`) and `Error::binds()` the values sent with it (Rails `StatementInvalid#binds`). They are the values as they were, those of filtered columns too: neither `Display`, `Debug` nor the log shows them, so do not print them yourself. `loco_orm::sql::null::<T>()` is a typed `NULL` for a select list. A raw read that Rails would run through `exec_query` clears the query cache with `raw::select_all(..).dirties_cache()`; plain `raw::select_all` stays cached.
+Addendum to [section 153](#153-statement-names-cache-events-and-the-sql-log): `Error::statement()` returns the SQL text of the statement that failed (`Option<&str>`) and `Error::binds()` the values sent with it (Rails `StatementInvalid#binds`; on SQLite `None` past 100 values or a text of 4 KiB). They are the values as they were, those of filtered columns too: neither `Display`, `Debug` nor the log shows them, so do not print them yourself. `loco_orm::sql::null::<T>()` is a typed `NULL` for a select list. A raw read that Rails would run through `exec_query` clears the query cache with `raw::select_all(..).dirties_cache()`; plain `raw::select_all` stays cached.
 
 ## 155. Protected environments
 
@@ -1491,7 +1491,7 @@ let audit = registry.route(SECONDARY, &scope)?;   // still writing on its defaul
 ```
 
 `on(&[A, B])` is `connected_to_many`; it does not take `Base::ROOT`, as in Rails: `route` then answers
-`Error::Configuration`, and `scope.role(..)` is how to switch every base. `role_preventing(role, bool)` is `connected_to(prevent_writes:)`;
+`Error::Configuration`, and `scope.connected_to(role, shard)`, without `on`, switches every base. `role_preventing(role, bool)` is `connected_to(prevent_writes:)`;
 `prohibit_shard_swapping()` makes a later shard swap on those bases `Error::Configuration("cannot swap ..")`.
 Per-model swapping is choosing which `Routed` you pass to a call. `tests/suite_d/grp_st_w4/st_roles.rs` runs the
 `connection_swapping_nested_test` scenarios on SQLite and PostgreSQL.
