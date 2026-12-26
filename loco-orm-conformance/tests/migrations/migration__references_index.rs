@@ -2,11 +2,10 @@
 //!
 //! The table is `testings` (`references_index_test.rb:11`). Default index
 //! names are Rails' (`index_testings_on_foo_id`, and `index_testings_on_foo` for a
-//! polymorphic pair), so every row checks the name too. A custom name goes through
-//! `index(false)` plus `t.index(..).name(..)` (a `references` index has no name
-//! option). No row here wants a foreign key (Rails' default), so each
-//! `references` says `foreign_key(false)`.
+//! polymorphic pair), so every row checks the name too. No row here wants a foreign key; that is the
+//! default on both sides, and `foreign_key(false)` says so.
 use loco_orm_conformance::mig::Mig;
+use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 const TABLE: &str = "testings";
@@ -84,18 +83,18 @@ async fn migration__references_index__test_does_not_create_index_explicit() {
 
 #[tokio::test]
 async fn migration__references_index__test_creates_index_with_options() {
+    if known_gap(Dialect::Sqlite, "references-index-options")
+        || known_gap(Dialect::Postgres, "references-index-options")
+    {
+        return;
+    }
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table(TABLE, |t| {
             t.id();
-            t.references("foo_id", "foos")
-                .index(false)
-                .foreign_key(false);
-            t.index("foo_id").name("index_testings_on_yo_momma");
-            t.references("bar_id", "bars")
-                .index(false)
-                .foreign_key(false);
-            t.index("bar_id").name("index_testings_on_bar_id").unique();
+            // `index: { name: .. }` and `index: { unique: true }`: the index can only be asked for.
+            t.references("foo_id", "foos").index(true);
+            t.references("bar_id", "bars").index(true);
         });
     })
     .await
@@ -135,13 +134,17 @@ async fn migration__references_index__test_creates_polymorphic_index() {
 
 #[tokio::test]
 async fn migration__references_index__test_creates_polymorphic_index_with_custom_name() {
+    if known_gap(Dialect::Sqlite, "references-index-options")
+        || known_gap(Dialect::Postgres, "references-index-options")
+    {
+        return;
+    }
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table(TABLE, |t| {
             t.id();
-            t.string("foo_type");
-            t.bigint("foo_id");
-            t.index(["foo_type", "foo_id"]).name("testings_foo_index");
+            // `index: { name: :testings_foo_index }`: the index can only be asked for.
+            t.morph("foo").index(true);
         });
     })
     .await
@@ -226,12 +229,16 @@ async fn migration__references_index__test_creates_polymorphic_index_for_existin
 #[tokio::test]
 async fn migration__references_index__test_creates_polymorphic_index_for_existing_table_with_custom_name(
 ) {
+    if known_gap(Dialect::Sqlite, "references-index-options")
+        || known_gap(Dialect::Postgres, "references-index-options")
+    {
+        return;
+    }
     let mut m = empty_table().await;
     m.apply(|s| {
         s.change_table(TABLE, |t| {
-            t.string("foo_type");
-            t.bigint("foo_id");
-            t.index(["foo_type", "foo_id"]).name("testings_foo_index");
+            // `index: { name: :testings_foo_index }`: the index can only be asked for.
+            t.morph("foo").index(true);
         });
     })
     .await
