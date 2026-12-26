@@ -36,6 +36,7 @@ mod sized;
 mod strict;
 mod taken_off;
 mod text;
+mod typed;
 
 use loco_orm::prelude::*;
 use loco_orm::Dialect;

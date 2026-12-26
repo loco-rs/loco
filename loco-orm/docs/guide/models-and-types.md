@@ -1507,9 +1507,8 @@ assert_eq!(topic.plain, None);
 The JSON text `null` an old writer stored and an empty blob read the same way. Only absence defaults: a document of
 another type is `Error::Decode`, and so is a blob that is not JSON.
 
-A document is written as the document. In a `Serialized<T>` column `None` and the default document (`{}`, `[]`) are both
-written as NULL, as in Rails, so `where(settings: nil)` finds both. A `SerializedBlob<T>` column writes the empty document
-as its bytes (`[]`), where Rails writes NULL.
+A document is written as the document. `None` and the default document (`{}`, `[]`) are both written as NULL, as in Rails, so
+`where(settings: nil)` finds both.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -1540,8 +1539,7 @@ assert_eq!(nulls, [cleared]);
 # Ok(()) }
 ```
 
-Assigning `None` or the default document to a `Serialized<T>` read from NULL is no change, as in Rails. For a
-`SerializedBlob<T>`, `None` is a change. The document type needs `Default`; one without does not compile.
+Assigning `None` or the default document to a column read from NULL is no change, as in Rails. The document type needs `Default`; one without does not compile.
 
 ## 146. Precision and the attributes API
 
