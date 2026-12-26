@@ -124,29 +124,26 @@ async fn relations__test_select_takes_an_aliased_attribute() {
 async fn relations__test_default_scope_order_with_scope_order() {
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
-    let name = |c: Option<CoolCar>| c.and_then(|c| c.name);
     let cool = CoolCar::order_using_new_style()
         .limit(1)
         .first()
         .on(&tx)
         .await
         .unwrap();
-    check("L1812", &name(cool));
-    // `FastCar` has the same default order and scope.
-    let fast = CoolCar::order_using_new_style()
+    check("L1812", &cool.and_then(|c| c.name));
+    let fast = fast_order_using_new_style(FastCar::query())
         .limit(1)
         .first()
         .on(&tx)
         .await
         .unwrap();
-    check("L1813", &name(fast));
+    check("L1813", &fast.and_then(|c| c.name));
 }
 
 #[tokio::test]
 async fn relations__test_unscoped_block_style() {
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
-    let name = |c: Option<CoolCar>| c.and_then(|c| c.name);
     // `unscoped { .. }` is the scope taken off the starting query.
     let cool = order_by_name(CoolCar::unscoped())
         .limit(1)
@@ -154,14 +151,19 @@ async fn relations__test_unscoped_block_style() {
         .on(&tx)
         .await
         .unwrap();
-    check("L1829", &name(cool));
-    let fast = order_by_name(CoolCar::unscoped())
+    check("L1829", &cool.and_then(|c| c.name));
+    let fast = fast_order_using_new_style(FastCar::unscoped())
         .limit(1)
         .first()
         .on(&tx)
         .await
         .unwrap();
-    check("L1830", &name(fast));
+    check("L1830", &fast.and_then(|c| c.name));
+}
+
+/// `FastCar.order_using_new_style`: the scope of `Car`, `order("name asc")`.
+fn fast_order_using_new_style(q: Query<FastCar>) -> Query<FastCar> {
+    q.order(FastCar::name.asc())
 }
 
 fn order_by_name(q: Query<CoolCar>) -> Query<CoolCar> {
@@ -231,21 +233,18 @@ async fn relations__test_except() {
             .limit(1)
     };
     check("L1766", &relation().all().on(&tx).await);
+    // `except` is `unscope`; `relation.scoping { Post.except(..) }` starts from the scope.
+    let scope = relation().scoping();
     let author_posts = relation().unscope((Clause::Order, Clause::Limit));
-    check(
-        "L1769",
-        &sort(
-            Post::query()
-                .filter(Post::author_id.eq(Id::new(1)))
-                .all()
-                .on(&tx)
-                .await,
-        ),
-    );
-    check("L1770", &sort(author_posts.all().on(&tx).await));
+    check("L1769", &sort(author_posts.all().on(&tx).await));
+    let scoped = scope.all().unscope((Clause::Order, Clause::Limit));
+    check("L1770", &sort(scoped.all().on(&tx).await));
     let all = relation().unscope((Clause::Where, Clause::Order, Clause::Limit));
-    check("L1773", &sort(Post::query().all().on(&tx).await));
-    check("L1774", &sort(all.all().on(&tx).await));
+    check("L1773", &sort(all.all().on(&tx).await));
+    let scoped = scope
+        .all()
+        .unscope((Clause::Where, Clause::Order, Clause::Limit));
+    check("L1774", &sort(scoped.all().on(&tx).await));
 }
 
 #[tokio::test]
@@ -265,24 +264,15 @@ async fn relations__test_only() {
             .limit(1)
     };
     check("L1779", &relation().all().on(&tx).await);
+    let scope = relation().scoping();
     let author_posts = relation().only([Clause::Where]);
-    check(
-        "L1782",
-        &sort(
-            Post::query()
-                .filter(Post::author_id.eq(Id::new(1)))
-                .all()
-                .on(&tx)
-                .await,
-        ),
-    );
-    check("L1783", &sort(author_posts.all().on(&tx).await));
-    let ordered = relation().only([Clause::Order]);
-    check(
-        "L1786",
-        &Post::query().order(Post::id.asc()).all().on(&tx).await,
-    );
-    check("L1787", &ordered.all().on(&tx).await);
+    check("L1782", &sort(author_posts.all().on(&tx).await));
+    let scoped = scope.all().only([Clause::Where]);
+    check("L1783", &sort(scoped.all().on(&tx).await));
+    let all_posts = relation().only([Clause::Order]);
+    check("L1786", &all_posts.all().on(&tx).await);
+    let scoped = scope.all().only([Clause::Order]);
+    check("L1787", &scoped.all().on(&tx).await);
 }
 
 #[tokio::test]
@@ -341,6 +331,12 @@ mod sti {
 
     const FIXTURES: &[&str] = &["posts", "comments", "authors", "author_addresses"];
 
+    /// `assert_empty relation`: the oracle records the verdict as the inner 1.
+    async fn empty<S>(key: &str, q: &Query<Comment, S>, tx: &Transaction<'_>) {
+        let verdict = q.clone().is_empty().on(tx).await.unwrap();
+        check(&format!("{key}/1:assert"), &verdict);
+    }
+
     fn rel(r: loco_orm::Result<Vec<Comment>>) -> loco_orm::Result<Relation<Comment>> {
         r.map(|mut v| {
             v.sort_by_key(|c| c.id);
@@ -352,45 +348,56 @@ mod sti {
     async fn relations__test_unscope_with_subquery() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        // `Comment.where(post: p1).unscope(where: :post_id).where(post: p2)` is `post_id IN p2`.
-        let p2 =
-            || Comment::post_id.in_query(Post::filter(Post::id.eq(Id::new(2))).select(Post::id));
-        let p1 =
-            || Comment::post_id.in_query(Post::filter(Post::id.eq(Id::new(1))).select(Post::id));
-        let comments = Comment::filter(p1()).unscope(Comment::post_id).filter(p2());
-        check("L2306", &rel(comments.clone().all().on(&tx).await));
-        check("L2307", &rel(comments.all().on(&tx).await));
+        let p1 = || Post::filter(Post::id.eq(Id::new(1)));
+        let p2 = || Post::filter(Post::id.eq(Id::new(2)));
+        let sql = |q: Query<Post>| Sql::of(&q, cx.db().dialect());
+        // `assert_not_equal p1, p2`: two relations not loaded, told apart by what they send.
+        let differ = sql(p1()).binds != sql(p2()).binds;
+        check_held("L2302", &["refute_equal"], differ);
+        // `where(post: p1)` is `post_id IN (p1)`.
+        let of = |p: Query<Post>| Comment::post_id.in_query(p.select(Post::id));
+        let comments = Comment::filter(of(p1()))
+            .unscope(Comment::post_id)
+            .filter(of(p2()));
+        let comments = rel(comments.all().on(&tx).await).unwrap();
+        let firsts = async |p: Query<Post>| {
+            let post = p.first().on(&tx).await.unwrap().unwrap();
+            rel(post.related(Post::comments).all().on(&tx).await).unwrap()
+        };
+        let other = firsts(p1()).await;
+        check("L2306", &(other.1 != comments.1).then_some(&comments));
+        check("L2307#0", &comments);
+        check("L2307#0", &firsts(p2()).await);
     }
 
     #[tokio::test]
     async fn relations__test_unscope_with_table_name_qualified_column() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let comments = || {
-            Comment::query()
-                .joins(Comment::post)
-                .filter(Post::id.eq(Id::new(2)))
-        };
-        check("L2352", &rel(comments().all().on(&tx).await));
-        let narrowed = comments().filter(Comment::id.eq(Id::new(1)));
-        let unscoped = narrowed.unscope(Post::id);
-        check("L2358", &rel(unscoped.all().on(&tx).await));
+        let comments = Comment::query()
+            .joins(Comment::post)
+            .filter(Post::id.eq(Id::new(2)));
+        check("L2352", &rel(comments.clone().all().on(&tx).await));
+        let comments = comments.filter(Comment::id.eq(Id::new(1)));
+        empty("L2355", &comments, &tx).await;
+        // `unscope(where: :"posts.id")`.
+        let comments = comments.unscope(Post::id);
+        check("L2358", &rel(comments.all().on(&tx).await));
     }
 
     #[tokio::test]
     async fn relations__test_unscope_with_table_name_qualified_hash() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let comments = || {
-            Comment::query()
-                .joins(Comment::post)
-                .filter(Post::id.eq(Id::new(2)))
-        };
-        check("L2363", &rel(comments().all().on(&tx).await));
-        let unscoped = comments()
-            .filter(Comment::id.eq(Id::new(1)))
-            .unscope(Post::id);
-        check("L2369", &rel(unscoped.all().on(&tx).await));
+        let comments = Comment::query()
+            .joins(Comment::post)
+            .filter(Post::id.eq(Id::new(2)));
+        check("L2363", &rel(comments.clone().all().on(&tx).await));
+        let comments = comments.filter(Comment::id.eq(Id::new(1)));
+        empty("L2366", &comments, &tx).await;
+        // `unscope(where: { posts: :id })`: the typed column names its table.
+        let comments = comments.unscope(Post::id);
+        check("L2369", &rel(comments.all().on(&tx).await));
     }
 
     fn posts(r: loco_orm::Result<Vec<Post>>) -> loco_orm::Result<Relation<Post>> {
@@ -409,23 +416,38 @@ mod sti {
             || Post::filter(Post::author_id.eq(Id::new(1)) & Post::legacy_comments_count.eq(1));
         check("L2314", &posts(p0().all().on(&tx).await));
         check("L2315", &posts(p1().all().on(&tx).await));
-        // `Comment.merge(p0).unscope(where: :author_id).where(post: p1)`: the merged `author_id`
-        // condition is the one unscoped, leaving `post_id IN (p1)`.
-        let comments = Comment::filter(Comment::post_id.in_query(p1().select(Post::id)));
-        check("L2320", &rel(comments.all().on(&tx).await));
+        // `Comment.merge(p0).unscope(where: :author_id).where(post: p1)`. A condition on another
+        // model needs its table in the query, so the comments join their post; every comment has one.
+        let comments = Comment::query()
+            .joins(Comment::post)
+            .merge_joined(p0())
+            .unscope(Post::author_id)
+            .filter(Comment::post_id.in_query(p1().select(Post::id)));
+        let comments = rel(comments.all().on(&tx).await).unwrap();
+        let firsts = async |p: Query<Post>| {
+            let post = p.first().on(&tx).await.unwrap().unwrap();
+            rel(post.related(Post::comments).all().on(&tx).await).unwrap()
+        };
+        let other = firsts(p0()).await;
+        check("L2319", &(other.1 != comments.1).then_some(&comments));
+        check("L2320#0", &comments);
+        check("L2320#0", &firsts(p1()).await);
     }
 
     #[tokio::test]
     async fn relations__test_unscope_with_aliased_column() {
+        // `alias_attribute :text, :body` is a second name of the column.
+        let text = Post::body;
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        // `alias_attribute :text, :body`: `unscope(where: :"posts.text")` is `unscope(Post::body)`.
-        let by_mary = || Post::filter(Post::author_id.eq(Id::new(2)) & Post::body.eq("hullo"));
-        check("L2344", &posts(by_mary().all().on(&tx).await));
-        check(
-            "L2347",
-            &posts(by_mary().unscope(Post::body).all().on(&tx).await),
-        );
+        let in_order = |r: loco_orm::Result<Vec<Post>>| r.map(|v| Relation("Post", v));
+        let by_mary = Post::filter(Post::author_id.eq(Id::new(2)))
+            .filter(text.eq("hullo"))
+            .order(Post::id.asc());
+        check("L2344", &in_order(by_mary.clone().all().on(&tx).await));
+        // `unscope(where: :"posts.text")`.
+        let by_mary = by_mary.unscope(text);
+        check("L2347", &in_order(by_mary.all().on(&tx).await));
     }
 }
 
