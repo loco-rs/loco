@@ -292,7 +292,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - Every combination `loco new` offers compiles and passes its tests. An app without a database whose queue is in PostgreSQL or SQLite did not. `Hooks::migrations` has a default for it, an empty list.
 - `embedded-assets` finds the app's `assets/` when the target directory is somewhere else: new apps set `LOCO_APP_DIR` in `.cargo/config.toml`.
 - `/` answers in a new app without pages, with the JSON `/api` had.
-- The image from `generate deployment docker` starts the app: its `Dockerfile` had no command, so the container only printed the help.
+- The image from `generate deployment docker` starts the app: its `Dockerfile` had no command, so the container only printed the help. Both of its stages are Debian 13: the binary was built with a newer glibc than the image it ran in had, and did not start. It links with packed relocations, which saves about 1 MB of memory.
 - A new app ignores every `.env` file, in Git and in its image: `.env.production` was committed, and one in a subdirectory was copied into the image. `generate deployment docker` writes the same patterns.
 - `loco new --kamal` gives the container 30 seconds to stop. Docker's 10 are less than the app's own 25.
 - The CI workflow of a new app builds the frontend after the tests, which write the TypeScript types it imports, with a fixed Node version. It starts PostgreSQL for a queue that needs it.
@@ -341,7 +341,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - PostgreSQL and SQLite job queues: a worker finds the next job through the queue's index whatever the size of the backlog, and finishes a job and takes the next in one statement. An idle SQLite worker no longer reads through the jobs scheduled for later. A Redis worker sends the result of a job together with the claim of the next.
 - Local storage streams a file in chunks of up to 64 KiB, not 4 KiB.
 - A job queued in the process that runs the workers starts at once instead of at the next poll (`queue.poll_interval_sec`), or right after the commit when it was queued in a transaction. On PostgreSQL, workers in other processes are told of it with `NOTIFY` and start it within a few milliseconds. This takes one more connection for each worker process; `queue.enable_listen_notify: false` turns it off. On SQLite and Redis they still find it by polling.
-- PostgreSQL job queue: queueing a job takes one round trip, and queues it once even when the connection was lost.
+- PostgreSQL job queue: queueing a job takes one round trip, and queues it once even when the connection was lost. While every connection of the queue is in use, one that has just queued a job goes straight to the next caller that waits to queue one.
+- SQLite job queue: jobs queued at the same time are written together, one statement after another, in place of each waiting for the lock of the database file.
 - Redis job queue: producers keep their connection, and a worker claims, finishes and queues a job in one round trip each. Workers of a process look through the queue together, at most once a second: a job of a higher priority still goes first at once, jobs of the same priority queued within that second may start in another order.
 - A background job that blocks its thread from the start no longer holds up timers, sockets and tasks of the rest of the process. With another thread free, a Redis call next to such a job could time out. Blocking work still belongs in `tokio::task::spawn_blocking`: the job keeps one thread to itself.
 - The in-memory cache moves an entry to the end of its LRU order in constant time.

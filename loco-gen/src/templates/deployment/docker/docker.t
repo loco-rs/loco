@@ -2,7 +2,7 @@ to: "Dockerfile"
 skip_exists: true
 message: "Dockerfile generated successfully."
 ---
-FROM rust:1.95.0-slim AS builder
+FROM rust:1.95.0-slim-trixie AS builder
 
 WORKDIR /usr/src/
 
@@ -19,9 +19,10 @@ RUN curl -fsSL https://deb.nodesource.com/setup_current.x | bash - && \
 RUN cd frontend && npm install && npm run build
 {% endif -%}
 
-RUN cargo build --release
+# The linker flag saves 1 MB of memory. It needs glibc 2.36, which this Debian has.
+RUN cargo rustc --release --bin {{pkg_name}}-cli -- -C link-arg=-Wl,-z,pack-relative-relocs
 
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 
 WORKDIR /usr/app
 

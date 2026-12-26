@@ -1,6 +1,8 @@
 /// `SQLite` based background job queue provider
 use std::time::Duration;
 
+mod writer;
+
 pub use super::sql::{Job, JobData, JobId, JobRegistry, RunOpts};
 #[cfg(loco_db)]
 use super::transactional::{self, SameDatabase};
@@ -141,6 +143,8 @@ pub struct SqliteQueue {
     pub token: CancellationToken,
     /// Rouses the workers of `registry`.
     wake: process::Wake,
+    /// Writes the jobs of concurrent calls.
+    writer: writer::Writer,
     /// Set once the tables exist.
     ready: tokio::sync::OnceCell<()>,
     /// The queue's database file; empty for one in memory.
@@ -227,8 +231,9 @@ impl QueueProvider for SqliteQueue {
     ) -> Result<Option<String>> {
         self.ready().await?;
         Ok(Some(
-            enqueue(
+            add(
                 &self.pool,
+                &self.writer,
                 &class,
                 args,
                 chrono::Utc::now(),
@@ -263,9 +268,18 @@ impl QueueProvider for SqliteQueue {
     ) -> Result<Option<String>> {
         self.ready().await?;
         Ok(Some(
-            enqueue(&self.pool, &class, args, run_at, None, tags, priority)
-                .await
-                .map_err(Box::from)?,
+            add(
+                &self.pool,
+                &self.writer,
+                &class,
+                args,
+                run_at,
+                None,
+                tags,
+                priority,
+            )
+            .await
+            .map_err(Box::from)?,
         ))
     }
 
@@ -903,6 +917,22 @@ pub async fn enqueue(
     tags: Option<Vec<String>>,
     priority: Option<i32>,
 ) -> Result<JobId> {
+    let writer = writer::Writer::default();
+    add(pool, &writer, name, data, run_at, interval, tags, priority).await
+}
+
+/// [`enqueue`], together with the other calls that `writer` is given to.
+#[allow(clippy::too_many_arguments)]
+async fn add(
+    pool: &SqlitePool,
+    writer: &writer::Writer,
+    name: &str,
+    data: JobData,
+    run_at: DateTime<Utc>,
+    interval: Option<Duration>,
+    tags: Option<Vec<String>>,
+    priority: Option<i32>,
+) -> Result<JobId> {
     let tags_json = match &tags {
         Some(tags) => Some(serde_json::to_value(tags)?),
         None => None,
@@ -913,19 +943,16 @@ pub async fn enqueue(
 
     let id = super::new_job_id();
     debug!(job_id = %id, job_name = %name, run_at = %run_at, tags = ?tags, priority = ?priority, "Enqueueing job");
-    sqlx::query(
-        "INSERT INTO sqlt_loco_queue (id, task_data, name, run_at, interval, tags, priority, status) VALUES \
-         ($1, $2, $3, $4, $5, $6, $7, 'ready')",
-    )
-    .bind(id.clone())
-    .bind(data)
-    .bind(name)
-    .bind(timestamp(run_at))
-    .bind(interval_ms)
-    .bind(tags_json)
-    .bind(priority.unwrap_or(0))
-    .execute(pool)
-    .await?;
+    let row = writer::Row {
+        id: id.clone(),
+        data,
+        name: name.to_string(),
+        run_at: timestamp(run_at),
+        interval: interval_ms,
+        tags: tags_json,
+        priority: priority.unwrap_or(0),
+    };
+    writer.add(pool, row).await?;
     Ok(id)
 }
 
@@ -1464,6 +1491,7 @@ async fn build_provider(
             shutdown_timeout,
         },
         token,
+        writer: writer::Writer::default(),
         ready: tokio::sync::OnceCell::new(),
         #[cfg(loco_db)]
         file: tokio::sync::OnceCell::new(),
@@ -2188,6 +2216,7 @@ mod tests {
         initialize_database(&pool).await.expect("init database");
 
         let provider = SqliteQueue {
+            writer: writer::Writer::default(),
             ready: tokio::sync::OnceCell::new(),
             file: tokio::sync::OnceCell::new(),
             apps: SameDatabase::default(),

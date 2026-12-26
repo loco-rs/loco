@@ -133,7 +133,7 @@ The `path` entries in `litestream.yml` must be the paths the Litestream containe
 To ship one container instead, add Litestream to the runtime stage of the generated Dockerfile and let it start the app with `-exec`, so that the container stops when the app does:
 
 ```dockerfile
-FROM debian:bookworm-slim
+FROM debian:trixie-slim
 WORKDIR /usr/app
 COPY --from=litestream/litestream:latest /usr/local/bin/litestream /usr/local/bin/litestream
 COPY litestream.yml /etc/litestream.yml
