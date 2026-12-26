@@ -51,7 +51,8 @@ pub struct RedisQueueConfig {
     pub dangerously_flush: bool,
 
     /// Custom queue names declaration. Useful to model priority queues.
-    /// First queue in list is more important.
+    /// The first in the list is the most important one. The default queues come
+    /// before all of them.
     pub queues: Option<Vec<String>>,
 
     #[serde(default = "num_workers")]
