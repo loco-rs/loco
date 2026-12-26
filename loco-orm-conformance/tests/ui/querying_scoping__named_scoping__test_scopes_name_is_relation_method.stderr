@@ -7,7 +7,7 @@ error[E0061]: this method takes 0 arguments but 1 argument was supplied
 note: method defined here
   --> $WORKSPACE/loco-orm/src/query.rs
    |
-   |     pub async fn explain<E: Executor>(self, db: &E) -> Result<String> {
+   |     pub async fn explain<E: Executor>(self, db: &E) -> Result<String>
    |                  ^^^^^^^
 help: remove the extra argument
    |
