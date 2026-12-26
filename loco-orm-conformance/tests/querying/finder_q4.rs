@@ -158,7 +158,7 @@ async fn finder__test_find_with_ids_returning_ordered() {
     for (base, keys) in lists {
         let rows = Topic::query().find_many(keys).on(&tx).await.unwrap();
         for i in 0..3 {
-            check(&format!("L{}", base + i), &title(&rows[i]));
+            check(&format!("L{}", base + i), &rows.get(i).and_then(title));
         }
     }
 }
@@ -174,7 +174,7 @@ async fn finder__test_find_with_ids_and_order_clause() {
         .await
         .unwrap();
     for i in 0..3 {
-        check(&format!("L{}", 107 + i), &title(&by_author[i]));
+        check(&format!("L{}", 107 + i), &by_author.get(i).and_then(title));
     }
     let by_id = Topic::query()
         .order(Topic::id.asc())
@@ -183,7 +183,7 @@ async fn finder__test_find_with_ids_and_order_clause() {
         .await
         .unwrap();
     for i in 0..3 {
-        check(&format!("L{}", 112 + i), &title(&by_id[i]));
+        check(&format!("L{}", 112 + i), &by_id.get(i).and_then(title));
     }
 }
 
