@@ -17,8 +17,9 @@ use crate::error::fx::{FxHashMap, FxHashSet};
 use crate::error::{Error, Result};
 use crate::exec::Executor;
 use crate::expr::{Cond, IntoCond, IntoOrder};
-use crate::model::{Keyed, Model, Morph, MorphTo};
-use crate::query::{fetch_models, model_columns, plain_join, Query, TargetMeta};
+use crate::model::{ColumnInfo, Keyed, Model, Morph, MorphTo};
+use crate::names::Names;
+use crate::query::{fetch_models, plain_join, Query, TargetMeta};
 use crate::types::{Bind, CompositeKey, SqlType};
 
 /// The most keys one preload statement binds.
@@ -236,7 +237,8 @@ impl Plan {
                     let ast = (entry.build)(chunk);
                     if !ast.is_empty_set() {
                         let statement = crate::render::select(&ast, db.dialect())?;
-                        let mut read = db.__fetch(statement).await?;
+                        let mut read =
+                            Names::of_list(&ast.columns).rows(db.__fetch(statement).await?)?;
                         read.splice(..0, rows);
                         rows = read;
                     }
@@ -312,7 +314,7 @@ impl Fetched {
 
 /// A statement that reads `t.*` of its table (a middle stage of a through chain).
 const fn is_star(shape: &SelectAst) -> bool {
-    matches!(shape.columns.as_slice(), [Node::TableStar(_)])
+    matches!(shape.columns.as_slice(), [Node::TableStar(..)])
 }
 
 /// Two statements that differ only in the columns, one of them reading `t.*`.
@@ -745,6 +747,8 @@ pub struct Hop {
     pub to_table: &'static str,
     /// The model of the rows the link reaches (`None`: the join table of a `many_to_many`).
     pub model: Option<&'static str>,
+    /// The columns of that model when it is a `select_star` one ([`Model::STAR_COLUMNS`]).
+    pub star: Option<&'static [ColumnInfo]>,
     /// The column compared on it.
     pub to_col: &'static str,
     /// `(table, type column, stored type)`.
@@ -4918,7 +4922,7 @@ where
                 .map(|c| crate::pg_func::read_node(Node::column(alias, c.name), c.logical))
                 .collect()
         } else {
-            model_columns(crate::facts::facts::<R::Target>())
+            crate::query::named_columns(crate::facts::facts::<R::Target>())
         };
         columns.extend(self.nested.eager_columns());
         columns
@@ -5066,15 +5070,17 @@ fn stage_select(t: TargetMeta, hops: &[Hop], k: usize, keys: Option<&[Bind]>) ->
     let table = hop.to_table;
     let matched = Node::column(table, hop.to_col);
     let columns = if k + 1 == hops.len() {
-        let mut columns = t.columns_nodes();
         // The key is read from the model's own column when the target has it (Rails: `t.*`).
-        if target_slot(t, table, hop.to_col).is_none() {
+        if target_slot(t, table, hop.to_col).is_some() {
+            t.columns_nodes()
+        } else {
+            let mut columns = t.named_nodes();
             columns.push(matched.clone());
+            columns
         }
-        columns
     } else {
         // A middle table has no model here: `t.*`, and the keys are found by name.
-        vec![Node::TableStar(table)]
+        vec![Node::TableStar(table, hop.star)]
     };
     let mut ast = SelectAst::new(table, columns);
     ast.model = hop.model;
@@ -5235,7 +5241,7 @@ async fn read_reached<E: Executor>(
             continue;
         }
         let statement = crate::render::select(&ast, db.dialect())?;
-        for row in db.__fetch(statement).await? {
+        for row in Names::of_list(&ast.columns).rows(db.__fetch(statement).await?)? {
             if let Some(key) = decode_next(&row, width)? {
                 out.push((key, row));
             }
@@ -5317,7 +5323,7 @@ async fn read_target_chunks<E: Executor>(
             continue;
         }
         let statement = crate::render::select(&ast, db.dialect())?;
-        let read = db.__fetch(statement).await?;
+        let read = Names::of_list(&ast.columns).rows(db.__fetch(statement).await?)?;
         // The usual one chunk hands its rows on as read.
         if rows.is_empty() {
             rows = read;
@@ -5446,15 +5452,19 @@ fn select_of(
     per_parent: Option<u64>,
     chunk: &[Bind],
 ) -> SelectAst {
-    let mut columns = t.columns_nodes();
     // Built once: a default scope is a function and a read applies it once.
     let mut hops = base.to_vec();
     apply_deleted(&mut hops, deleted);
     let (mut ast, first) = chain_select_hops(&hops, t.table, Vec::new());
-    if owner_slot(t, base) == t.columns.len() {
-        columns.extend(flat_columns(first.clone()));
+    let keyed = owner_slot(t, base) == t.columns.len();
+    ast.columns = if keyed || per_parent.is_some() {
+        t.named_nodes()
+    } else {
+        t.columns_nodes()
+    };
+    if keyed {
+        ast.columns.extend(flat_columns(first.clone()));
     }
-    ast.columns = columns;
     let partition = flat_columns(first.clone());
     ast.and_filter(match chunk {
         [key] => eq_key(first, key.clone()),
@@ -5487,7 +5497,7 @@ fn windowed_per_parent(
     const NUMBER: &str = "__rn";
     const OWNERS: [&str; 4] = ["__o0", "__o1", "__o2", "__o3"];
     let own = t.columns.len();
-    let mut outer_columns = t.columns_nodes();
+    let mut outer_columns = t.named_nodes();
     let mut keys: Vec<Node> = Vec::new();
     for (i, column) in inner.columns.split_off(own).into_iter().enumerate() {
         let alias = OWNERS.get(i).copied().unwrap_or("__o3");
@@ -6820,6 +6830,7 @@ fn morph_hop_of<S: Keyed, K: Keyed, P: MorphTo<K>>(_field: P) -> Hop {
         from_col: S::KEY_COLUMN,
         to_table: table,
         model: Some(<P::Model as Model>::NAME),
+        star: <P::Model as Model>::STAR_COLUMNS,
         to_col: P::ID_COLUMN,
         extra: Some((table, P::TYPE_COLUMN, P::STORED)),
         scope: default_hop_scope::<P::Model>(),
@@ -6915,6 +6926,7 @@ pub fn morph_source_hop<T: Keyed, P: MorphTo<T>>(_field: P) -> Hop {
         from_col: P::ID_COLUMN,
         to_table: T::TABLE,
         model: Some(T::NAME),
+        star: T::STAR_COLUMNS,
         to_col: P::LINK_COLUMN.unwrap_or(T::KEY_COLUMN),
         extra: Some((table, P::TYPE_COLUMN, P::STORED)),
         scope: default_hop_scope::<T>(),
@@ -7942,6 +7954,7 @@ mod scope_join_tests {
             from_col: "id",
             to_table: "items",
             model: None,
+            star: None,
             to_col: "shop_id",
             key: None,
             extra: None,

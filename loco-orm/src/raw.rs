@@ -17,6 +17,7 @@ use crate::driver::Row;
 use crate::error::{Error, Result};
 use crate::exec::{Executor, Primary, Unsent};
 use crate::model::Model;
+use crate::names::{last, Names, MISSING};
 use crate::types::{decode_nullable, decode_required, Bind, SqlType};
 
 fn raw_label(name: Option<&'static str>) -> Option<&'static crate::ast::Label> {
@@ -187,8 +188,8 @@ pub fn portable_sql(text: &str, dialect: crate::error::Dialect) -> String {
     out
 }
 
-/// What [`query`] can read a row into: a model (its columns, in declaration order)
-/// or a tuple of column values, by position.
+/// What [`query`] can read a row into: a model or a `#[derive(Row)]` struct, whose columns are found
+/// by name, or a tuple of column values, by position.
 #[doc(hidden)]
 pub trait FromRow: Sized + Send + 'static {
     /// Named in `Error::NotFound` and `Error::MultipleRows`.
@@ -196,49 +197,90 @@ pub trait FromRow: Sized + Send + 'static {
     /// Whether reading a row runs the application's callbacks.
     #[doc(hidden)]
     const HOOKED: bool = false;
+    /// Whether the columns are found by name ([`FromRow::__places`]) and not read as they come.
     #[doc(hidden)]
-    fn __from_raw(row: &Row) -> Result<Self>;
+    const NAMED: bool = false;
+    /// How many columns a type read by position takes.
+    #[doc(hidden)]
+    const WIDTH: usize = 0;
+    /// Where the columns of this type stand among `names`, in the order `__from_raw` reads them.
+    #[doc(hidden)]
+    fn __places(names: &[String]) -> Result<Vec<usize>> {
+        // By position: the last columns, after those of a model.
+        Ok((0..Self::WIDTH)
+            .map(|i| {
+                (names.len() + i)
+                    .checked_sub(Self::WIDTH)
+                    .unwrap_or(MISSING)
+            })
+            .collect())
+    }
+    /// Read the columns that stand from `start` on.
+    #[doc(hidden)]
+    fn __from_raw(row: &Row, start: usize) -> Result<Self>;
 }
 
 impl<M: Model> FromRow for M {
     const NAME: &'static str = M::NAME;
     const HOOKED: bool = <M as Model>::HOOKED;
-    fn __from_raw(row: &Row) -> Result<Self> {
-        M::__found(row, 0)
+    const NAMED: bool = true;
+    fn __places(names: &[String]) -> Result<Vec<usize>> {
+        Ok(M::COLUMNS.iter().map(|c| last(names, c.name)).collect())
+    }
+    fn __from_raw(row: &Row, start: usize) -> Result<Self> {
+        M::__found(row, start)
     }
 }
 
-/// A model followed by extra columns (Rails' virtual attributes): `SELECT firms.*,
-/// AVG(accounts.credit_limit) AS avg` read as the model's columns, then the extra values by
-/// position. `raw::query::<WithValues<Firm, (f64,)>>(text)`.
+/// A model and extra columns beside it (Rails' virtual attributes): `SELECT firms.*,
+/// AVG(accounts.credit_limit) AS avg`. The model's columns are found by name. The extra values are
+/// a tuple, which takes the last columns of the statement, or a `#[derive(Row)]` struct, whose
+/// columns are found by name too. `raw::query::<WithValues<Firm, (f64,)>>(text)`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WithValues<M, V> {
-    /// The row's model columns, which must come first, in the model's declaration order.
+    /// The model.
     pub model: M,
-    /// The columns after them, as a tuple of 1 to 4 values (`T`, or `Option<T>` for NULL).
+    /// The extra values: a tuple of 1 to 8 (`T`, or `Option<T>` for NULL), or a `#[derive(Row)]`
+    /// struct.
     pub values: V,
 }
 
-macro_rules! with_values_from_row {
-    ($($t:ident $i:tt),+) => {
-        impl<M: Model, $($t: RawValue),+> FromRow for WithValues<M, ($($t,)+)> {
-            const NAME: &'static str = M::NAME;
-            const HOOKED: bool = <M as Model>::HOOKED;
-            fn __from_raw(row: &Row) -> Result<Self> {
-                let start = M::COLUMNS.len();
-                Ok(Self {
-                    model: M::__found(row, 0)?,
-                    values: ($($t::__read(row, start + $i)?,)+),
-                })
-            }
-        }
-    };
-}
+/// What can stand beside the model in [`WithValues`]: a tuple or a `#[derive(Row)]` struct.
+#[doc(hidden)]
+pub trait ExtraValues: FromRow {}
 
-with_values_from_row!(A 0);
-with_values_from_row!(A 0, B 1);
-with_values_from_row!(A 0, B 1, C 2);
-with_values_from_row!(A 0, B 1, C 2, D 3);
+impl<M: Model, V: ExtraValues> FromRow for WithValues<M, V> {
+    const NAME: &'static str = M::NAME;
+    const HOOKED: bool = <M as Model>::HOOKED;
+    const NAMED: bool = true;
+    fn __places(names: &[String]) -> Result<Vec<usize>> {
+        let mut places = <M as FromRow>::__places(names)?;
+        let extra = V::__places(names)?;
+        // `SELECT 1, firms.*`: the last column is one of the model's, not an extra value.
+        if !V::NAMED
+            && let Some(name) = extra
+                .iter()
+                .filter(|place| places.contains(place))
+                .find_map(|place| names.get(*place))
+        {
+            return Err(Error::Configuration(format!(
+                "`WithValues<{}, _>` reads the last {} column(s) of the statement as extra values, \
+                 and `{name}` among them is a column of the model: select the extra values after the \
+                 model's columns, or read them into a `#[derive(Row)]` struct",
+                M::NAME,
+                V::WIDTH,
+            )));
+        }
+        places.extend(extra);
+        Ok(places)
+    }
+    fn __from_raw(row: &Row, start: usize) -> Result<Self> {
+        Ok(Self {
+            model: M::__found(row, start)?,
+            values: V::__from_raw(row, start + M::COLUMNS.len())?,
+        })
+    }
+}
 
 /// One value of a raw row: `T` for a column that is never NULL, `Option<T>` otherwise.
 #[doc(hidden)]
@@ -269,19 +311,24 @@ impl<T: SqlType> RawValue for Option<T> {
     }
 }
 
-/// Read the column called `name` of a raw row (what `#[derive(Row)]` expands to): `T` for a
-/// column that is never NULL, `Option<T>` otherwise. A statement without that column is a
-/// `Decode` error naming it. The first column of that name wins.
+/// Read the column called `name`, which stands at `index`, of a raw row (what `#[derive(Row)]`
+/// expands to): `T` for a column that is never NULL, `Option<T>` otherwise. A statement without
+/// that column is a `Decode` error naming it.
 #[doc(hidden)]
-pub fn read_named<T: RawValue>(row: &Row, row_name: &'static str, name: &'static str) -> Result<T> {
-    match row.index_of(name) {
-        Some(index) => T::__read(row, index).map_err(|e| e.in_column(row_name, name)),
-        None => Err(Error::Decode {
-            model: row_name,
-            column: name.to_owned(),
-            message: "the statement returned no column of that name".to_owned(),
-        }),
-    }
+pub fn read_named<T: RawValue>(
+    row: &Row,
+    index: usize,
+    row_name: &'static str,
+    name: &'static str,
+) -> Result<T> {
+    T::__read(row, index).map_err(|e| e.in_column(row_name, name))
+}
+
+/// Where each of `columns` stands among `names` (what `#[derive(Row)]` expands to).
+#[doc(hidden)]
+#[must_use]
+pub fn places(names: &[String], columns: &[&str]) -> Vec<usize> {
+    columns.iter().map(|column| last(names, column)).collect()
 }
 
 /// How a decode error names a position of a raw row.
@@ -291,10 +338,13 @@ macro_rules! tuple_from_row {
     ($($t:ident $i:tt),+) => {
         impl<$($t: RawValue),+> FromRow for ($($t,)+) {
             const NAME: &'static str = "row";
-            fn __from_raw(row: &Row) -> Result<Self> {
-                Ok(($($t::__read(row, $i)?,)+))
+            const WIDTH: usize = [$($i),+].len();
+            fn __from_raw(row: &Row, start: usize) -> Result<Self> {
+                Ok(($($t::__read(row, start + $i)?,)+))
             }
         }
+
+        impl<$($t: RawValue),+> ExtraValues for ($($t,)+) {}
     };
 }
 
@@ -315,8 +365,15 @@ pub struct RawQuery<T> {
     _row: PhantomData<fn() -> T>,
 }
 
-/// Start a raw statement whose rows are read, by position, into `T`: a model or a
-/// tuple of column values (`(i64,)` for a single column).
+/// Start a raw statement whose rows are read into `T`: a model or a `#[derive(Row)]` struct, whose
+/// columns are found by name, or a tuple of column values by position (`(i64,)` for a single
+/// column).
+///
+/// By name as Rails' `find_by_sql` does it: the order of the columns and other columns beside them do
+/// not matter, a column of the struct the statement did not return is an [`Error::Decode`] that names
+/// it, and of two columns with one name (`SELECT * FROM posts JOIN comments ..`) the last is read:
+/// select `posts.*`, or `comments.*, posts.*`, for a `Post`.
+///
 /// `raw::query::<(String, i64)>(text).bind(v).all().on(&db)`.
 #[must_use]
 pub fn query<T: FromRow>(text: &str) -> RawQuery<T> {
@@ -338,12 +395,15 @@ impl<T: FromRow> RawQuery<T> {
             self.sql = portable_sql(&self.sql, db.dialect());
         }
         let statement = Statement::raw(self.sql, self.binds);
+        let names = Names::raw::<T>();
         if T::HOOKED {
             // A callback is the application's code: it runs once the statement is over.
             let rows = db.__fetch(statement).await?;
-            return rows.into_iter().map(|row| T::__from_raw(&row)).collect();
+            let rows = names.rows(rows)?;
+            return rows.iter().map(|row| T::__from_raw(row, 0)).collect();
         }
-        crate::exec::receive::records(statement, None, db, |row| T::__from_raw(&row)).await
+        crate::exec::receive::records(statement, None, names, db, |row| T::__from_raw(&row, 0))
+            .await
     }
 
     /// The first row the statement returns. The text is sent as written: no `LIMIT`

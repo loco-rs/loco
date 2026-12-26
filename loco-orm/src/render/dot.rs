@@ -232,7 +232,7 @@ pub fn node(n: &Node) -> DotNode {
         ),
         Node::AliasRef(name) => leaf("Arel::Nodes::SqlLiteral", name),
         Node::Star => leaf("Arel::Nodes::SqlLiteral", "*"),
-        Node::TableStar(t) => leaf("Arel::Nodes::SqlLiteral", &format!("{t}.*")),
+        Node::TableStar(t, _) => leaf("Arel::Nodes::SqlLiteral", &format!("{t}.*")),
         Node::Binary(l, op, r) => binary_node(n, l, *op, r),
         Node::Logic(long) if long.items.len() == 1 => node(&long.items[0]),
         Node::Logic(long) => logic_node(n, long.op),

@@ -10,6 +10,7 @@ use crate::ast::Statement;
 use crate::driver::Row;
 use crate::error::Result;
 use crate::exec::Executor;
+use crate::names::Names;
 
 /// A read of at most this many rows is handed over whole.
 pub const BATCH: usize = 128;
@@ -58,6 +59,7 @@ struct Records<T, F>(Mutex<State<T, F>>);
 
 struct State<T, F> {
     decode: F,
+    names: Names,
     records: Result<Vec<T>>,
     taken: usize,
 }
@@ -72,6 +74,7 @@ impl<T: Send, F: FnMut(Row) -> Result<T> + Send> Receive for Records<T, F> {
     fn restart(&self) {
         let mut state = self.state();
         state.records = Ok(Vec::new());
+        state.names.restart();
         state.taken = 0;
     }
 
@@ -79,13 +82,14 @@ impl<T: Send, F: FnMut(Row) -> Result<T> + Send> Receive for Records<T, F> {
         let mut state = self.state();
         let State {
             decode,
+            names,
             records,
             taken,
         } = &mut *state;
         *taken += rows.len();
         // After a row that cannot be read the rest is only counted.
         if let Ok(built) = records
-            && let Err(error) = build(built, rows.drain(..), decode)
+            && let Err(error) = build(built, rows.drain(..), names, decode)
         {
             *records = Err(error);
         }
@@ -102,20 +106,22 @@ impl<T: Send, F: FnMut(Row) -> Result<T> + Send> Receive for Records<T, F> {
 fn build<T>(
     records: &mut Vec<T>,
     rows: impl ExactSizeIterator<Item = Row>,
+    names: &mut Names,
     decode: &mut impl FnMut(Row) -> Result<T>,
 ) -> Result<()> {
     records.reserve(rows.len());
     for row in rows {
-        records.push(decode(row)?);
+        records.push(decode(names.row(row)?)?);
     }
     Ok(())
 }
 
 /// Run `statement` and build a record from each row. `most` is the number of rows it can return,
-/// when that is known.
+/// when that is known; `names` the columns the rows are read by.
 pub async fn records<T, E, F>(
     mut statement: Statement,
     most: Option<u64>,
+    mut names: Names,
     db: &E,
     mut decode: F,
 ) -> Result<Vec<T>>
@@ -127,11 +133,12 @@ where
     if most.is_some_and(|most| most <= BATCH as u64) {
         let rows = db.__fetch(statement).await?;
         let mut records = Vec::new();
-        build(&mut records, rows.into_iter(), &mut decode)?;
+        build(&mut records, rows.into_iter(), &mut names, &mut decode)?;
         return Ok(records);
     }
     let records = Arc::new(Records(Mutex::new(State {
         decode,
+        names,
         records: Ok(Vec::new()),
         taken: 0,
     })));
@@ -159,6 +166,7 @@ mod tests {
     use crate::driver::Row;
     use crate::error::{Error, Result};
     use crate::exec::{Db, Executor};
+    use crate::names::Names;
 
     const ROWS: i64 = 1000;
 
@@ -204,7 +212,7 @@ mod tests {
         });
         let early = Arc::new(AtomicUsize::new(0));
         let (seen, count) = (Arc::clone(&over), Arc::clone(&early));
-        let out = records(statement, most, on, move |row| {
+        let out = records(statement, most, Names::listed(), on, move |row| {
             if seen.load(Ordering::SeqCst) == 0 {
                 count.fetch_add(1, Ordering::SeqCst);
             }
@@ -253,10 +261,16 @@ mod tests {
     async fn the_first_unreadable_row_is_the_error() {
         for db in databases().await {
             let tx = db.begin().await.unwrap();
-            let out = records(numbers(ROWS), None, &tx, |row| match number(&row)? {
-                n if n >= 200 => Err(Error::decode(0, format!("row {n}"))),
-                n => Ok(n),
-            })
+            let out = records(
+                numbers(ROWS),
+                None,
+                Names::listed(),
+                &tx,
+                |row| match number(&row)? {
+                    n if n >= 200 => Err(Error::decode(0, format!("row {n}"))),
+                    n => Ok(n),
+                },
+            )
             .await;
             assert!(out.unwrap_err().to_string().contains("row 200"));
             let (out, ..) = read(&db, &tx, numbers(3), None).await;
@@ -273,7 +287,9 @@ mod tests {
                 .cached(async |db| {
                     let mut answers = Vec::new();
                     for _ in 0..2 {
-                        let out = records(numbers(ROWS), None, db, |row| number(&row)).await;
+                        let out =
+                            records(numbers(ROWS), None, Names::listed(), db, |row| number(&row))
+                                .await;
                         answers.push(out.unwrap().len());
                     }
                     answers.push(usize::try_from(db.stats().hits).unwrap());
