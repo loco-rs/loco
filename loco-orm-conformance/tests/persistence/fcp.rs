@@ -159,7 +159,7 @@ async fn persistence__test_delete_uses_query_constraints_config() {
     let tx = cx.tx().await;
     let item = green_t_shirt(&tx).await;
     // `delete` skips callbacks and sends the one DELETE.
-    let (deleted, sql) = capture(item.destroy().on(&tx)).await;
+    let (deleted, sql) = capture(item.delete().on(&tx)).await;
     deleted.unwrap();
     constraint_checks(["L1713", "L1714"], &sql, 0);
     expect(
@@ -182,6 +182,7 @@ async fn persistence__test_update_attribute_uses_query_constraints_config() {
     let (updated, sql) = capture(
         item.change()
             .set(FcpClothing::description, "Lovely green t-shirt")
+            .skip_validation()
             .update()
             .on(&tx),
     )

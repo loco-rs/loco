@@ -1006,12 +1006,29 @@ async fn persistence__test_update_raises_record_not_found_exception() {
     check_err("L962", &updated);
 }
 
+/// `Topic`: `before_destroy :destroy_children`, which deletes the topics under this one (the second is under the first).
+#[model(table_name = "topics", callbacks)]
+struct ParentTopic {
+    id: Id<ParentTopic>,
+}
+
+impl Callbacks for ParentTopic {
+    async fn before_destroy_in<E: loco_orm::Primary>(&self, db: &E) -> Result<()> {
+        raw::execute("DELETE FROM topics WHERE parent_id = $1")
+            .bind(*self.id.get())
+            .run()
+            .on(db)
+            .await?;
+        Ok(())
+    }
+}
+
 #[tokio::test]
 async fn persistence__test_delete_doesnt_run_callbacks() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let deleted = first_topic(&tx).await.unwrap().destroy().on(&tx).await;
-    let _ = deleted;
+    let first = ParentTopic::find(Id::new(1)).on(&tx).await.unwrap();
+    first.delete().on(&tx).await.unwrap();
     let second = Topic::find(Id::new(topics::SECOND))
         .on(&tx)
         .await
@@ -1388,6 +1405,7 @@ async fn persistence__test_update_attribute_does_not_run_sql_if_attribute_is_not
         topic
             .change()
             .set(Topic::title, "Another New Topic")
+            .skip_validation()
             .update()
             .on(&tx),
     )
@@ -1687,6 +1705,7 @@ mod sti {
 /// `Topic.where("1=0").scoping { Topic.update(topic_data.keys, topic_data.values) }`
 /// raising, and the rows left alone.
 async fn scoped_update_finds_nothing(tx: &Transaction<'_>, keys: [&str; 3]) {
+    // `Topic.update(ids, attributes)`: a find in the scope, then the write.
     let mut found = None;
     for id in [1_i64, 2] {
         let one = Topic::filter(Topic::id.is_null())
@@ -1695,6 +1714,16 @@ async fn scoped_update_finds_nothing(tx: &Transaction<'_>, keys: [&str; 3]) {
             .on(tx)
             .await
             .required();
+        if let Ok(topic) = &one {
+            topic
+                .clone()
+                .change()
+                .set(Topic::content, format!("{id} updated"))
+                .update()
+                .on(tx)
+                .await
+                .unwrap();
+        }
         if found.is_none() {
             found = Some(one);
         }
@@ -1722,12 +1751,13 @@ async fn persistence__test_class_level_update_is_affected_by_scoping_2() {
 
 #[tokio::test]
 async fn persistence__test_delete_isnt_affected_by_scoping() {
-    // An instance delete is by key: no relation's conditions reach it.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = Topic::find(Id::new(1)).on(&tx).await.unwrap();
     let before = Topic::query().count().on(&tx).await.unwrap();
-    topic.destroy().on(&tx).await.unwrap();
+    // `Topic.where("1=0").scoping { topic.delete }`: the block's scope does not reach the DELETE.
+    let nothing = Topic::filter(Topic::id.eq(Id::new(1)) & Topic::id.ne(Id::new(1))).scoping();
+    nothing.delete(&topic).on(&tx).await.unwrap();
     let after = Topic::query().count().on(&tx).await.unwrap();
     check("L930", &(after - before));
 }
@@ -1819,7 +1849,7 @@ async fn rename_through_default_scope(keys: &str) {
     let updated = developer
         .change()
         .set(CalledDavid::name, "Will")
-        .update()
+        .update_columns()
         .on(&tx)
         .await;
     check(keys, &updated.is_ok());
@@ -1853,7 +1883,7 @@ async fn persistence__test_update_columns_with_one_changed_and_one_updated() {
         .clone()
         .change()
         .set(Topic::title, "super_title")
-        .update()
+        .update_columns()
         .on(&tx)
         .await
         .unwrap();
@@ -1897,7 +1927,7 @@ async fn persistence__test_query_constraints_list_equals_to_composite_primary_ke
 
 /// `Topic.find(1)`, `delete`, then `Topic.find` raises. `delete` consumes the record, so
 /// "returns self" is the row as it stood and `frozen?` holds by construction.
-async fn delete_returns_the_row_and_removes_it(keys: [&str; 3]) {
+async fn delete_returns_the_row_and_removes_it(keys: [&str; 3], destroy: bool) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = first_topic(&tx).await.unwrap();
@@ -1905,7 +1935,11 @@ async fn delete_returns_the_row_and_removes_it(keys: [&str; 3]) {
     shown.content = shown.content.as_deref().map(plain);
     check(keys[0], &shown);
     let id = topic.id;
-    topic.destroy().on(&tx).await.unwrap();
+    if destroy {
+        topic.destroy().on(&tx).await.unwrap();
+    } else {
+        topic.delete().on(&tx).await.unwrap();
+    }
     unchecked(
         keys[1],
         &["assert_predicate"],
@@ -1917,17 +1951,17 @@ async fn delete_returns_the_row_and_removes_it(keys: [&str; 3]) {
 
 #[tokio::test]
 async fn persistence__test_delete() {
-    delete_returns_the_row_and_removes_it(["L918", "L919", "L920"]).await;
+    delete_returns_the_row_and_removes_it(["L918", "L919", "L920"], false).await;
 }
 
 #[tokio::test]
 async fn persistence__test_destroy() {
-    delete_returns_the_row_and_removes_it(["L937", "L938", "L939"]).await;
+    delete_returns_the_row_and_removes_it(["L937", "L938", "L939"], true).await;
 }
 
 #[tokio::test]
 async fn persistence__test_destroy_2() {
-    delete_returns_the_row_and_removes_it(["L944", "L945", "L946"]).await;
+    delete_returns_the_row_and_removes_it(["L944", "L945", "L946"], true).await;
 }
 
 /// `record.persisted?` / `record.destroyed?`: a value has no flag; the row is the truth.

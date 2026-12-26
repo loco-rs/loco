@@ -609,6 +609,7 @@ async fn serialized_attribute__test_serialized_column_should_unserialize_after_u
     let t = t
         .change()
         .set(AnyTopic::content, Json(json!("second")))
+        .skip_validation()
         .update()
         .on(&tx)
         .await
@@ -726,6 +727,7 @@ async fn serialized_attribute__test_nil_is_always_persisted_as_null() {
     topic
         .change()
         .set(BinaryArrayHashTopic::content, None::<Serialized<Hash>>)
+        .skip_validation()
         .update()
         .on(&tx)
         .await
@@ -780,6 +782,7 @@ async fn serialized_attribute__test_nil_is_always_persisted_as_null_2() {
     topic
         .change()
         .set(HashTopic::content, None::<Serialized<Hash>>)
+        .skip_validation()
         .update()
         .on(&tx)
         .await
@@ -1017,7 +1020,7 @@ async fn serialized_attribute__test_serialize_with_coder() {
         .on(&tx)
         .await
         .unwrap();
-    let found = CoderTopic::find(topic.id).on(&tx).await.unwrap();
+    let found = topic.clone().reload().on(&tx).await.unwrap();
     let found_kind = found.content.is_some();
     let raw_text: Option<String> = Topic::find(Id::new(*topic.id.get()))
         .on(&tx)
@@ -1154,10 +1157,7 @@ async fn serialized_attribute__test_serialize_attribute_can_be_serialized_in_an_
         .on(&tx)
         .await;
     check("L333", &person.is_ok());
-    let person = SerializedPerson::find(person.unwrap().id)
-        .on(&tx)
-        .await
-        .unwrap();
+    let person = person.unwrap().reload().on(&tx).await.unwrap();
     check("L335", &person.insures.0);
 }
 

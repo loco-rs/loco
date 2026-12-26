@@ -90,7 +90,12 @@ async fn persistence__test_class_level_destroy_is_affected_by_scoping() {
         .on(&tx)
         .await
         .required();
-    check_err("L1531", &scoped);
+    // `Topic.destroy(1)`: a find in the scope, then the destroy.
+    let destroyed = match scoped {
+        Ok(topic) => topic.destroy().on(&tx).await,
+        Err(error) => Err(error),
+    };
+    check_err("L1531", &destroyed);
     check(
         "L1535",
         &decoded(&Topic::find(Id::new(topics::FIRST)).on(&tx).await),
@@ -549,11 +554,12 @@ async fn persistence__test_update_columns_touch_option_not_overwrite_explicit_at
     // the same typed setter as the Symbol key above; the changeset's instant stays.
     let topic = stamped_topic(&tx).await;
     let before = topic.updated_at;
-    topic
+    StampedTopic::filter(StampedTopic::id.eq(topic.id))
         .change()
         .set(StampedTopic::title, "super_title")
         .set(StampedTopic::updated_at, march_31())
-        .update()
+        .touch()
+        .update_all()
         .on(&tx)
         .await
         .unwrap();

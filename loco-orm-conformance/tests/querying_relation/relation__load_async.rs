@@ -77,7 +77,10 @@ async fn relation__load_async__test_reset() {
 
 #[tokio::test]
 async fn relation__load_async__test_load_async_has_many_association() {
-    if known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "async-event-names") {
+    if known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "async-event-names",
+    ) {
         return;
     }
     if known_gap(
@@ -117,7 +120,10 @@ async fn relation__load_async__test_load_async_has_many_association() {
 
 #[tokio::test]
 async fn relation__load_async__test_load_async_has_many_through_association() {
-    if known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "async-event-names") {
+    if known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "async-event-names",
+    ) {
         return;
     }
     if known_gap(

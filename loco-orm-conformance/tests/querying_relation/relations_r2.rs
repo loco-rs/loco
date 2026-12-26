@@ -192,16 +192,11 @@ async fn relations__test_one_with_destroy() {
     let (r, sql) = capture(Post::query().exactly_one().on(&tx)).await;
     check("L1279", &counted(&sql, !r.unwrap()));
     let first = Post::query().first().on(&tx).await.unwrap().unwrap();
-    // `posts.where.not(id: Post.first).destroy_all`: each row through its own `delete` (the
-    // destroy-callback path, dependents included), not one `DELETE .. WHERE`.
-    for post in Post::filter(Post::id.ne(first.id))
-        .all()
+    Post::filter(Post::id.ne(first.id))
+        .destroy_all()
         .on(&tx)
         .await
-        .unwrap()
-    {
-        post.destroy().on(&tx).await.unwrap();
-    }
+        .unwrap();
     check(
         "L1285",
         &i64::try_from(Post::query().size().on(&tx).await.unwrap()).unwrap(),

@@ -3,9 +3,9 @@
 //! primary key. Every row asserts against the PostgreSQL trace.
 use loco_orm::prelude::*;
 use loco_orm::raw;
-use loco_orm::NewRow;
 use loco_orm::types::cast::Casted;
 use loco_orm::types::{Attr, AttributeInput, SqlType, UuidAttr};
+use loco_orm::NewRow;
 use loco_orm_conformance::mig::{Mig, Sym};
 use loco_orm_conformance::oracle::check_err;
 use loco_orm_conformance::oracle::{check_passes, check_random_set, rails_skipped};
@@ -333,7 +333,7 @@ async fn adapters__postgresql__uuid__test_auto_create_uuid() {
     let cx = Cx::isolated(&[]).await;
     pg_uuids(&cx).await;
     let u = PgUuid::new().create().on(cx.db()).await.unwrap();
-    let u = PgUuid::find(u.id).on(cx.db()).await.unwrap();
+    let u = u.reload().on(cx.db()).await.unwrap();
     check_random_set("L266", u.other_uuid.map(|v| v.to_string()).as_deref());
 }
 
