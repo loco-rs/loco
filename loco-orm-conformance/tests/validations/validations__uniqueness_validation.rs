@@ -52,7 +52,7 @@ fn errors_of<T>(result: &Result<T>) -> serde_json::Value {
 }
 
 /// `Topic.create("title" => title)`, the owner of the replies.
-async fn replied(db: &(impl Executor + loco_orm::Primary), title: &str) -> RepliedTopic {
+async fn replied(db: &impl loco_orm::Primary, title: &str) -> RepliedTopic {
     let topic = RepliedTopic::new().set(RepliedTopic::title, title);
     topic.create().on(db).await.unwrap()
 }
