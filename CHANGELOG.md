@@ -403,6 +403,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `loco new` builds the dependencies of a release as one unit each (`codegen-units = 1`), except the framework. The binary of a 30-model app is 1.9 MB smaller, in the same build time.
 - `loco-gen` compiles to nothing without debug assertions. The generators were already development only, and a release build no longer spends time on their code.
 - `loco new` writes `app::main()` in `src/app.rs`, and `src/bin/main.rs` only calls it: the command line is compiled with the app's library, so a rebuild links the binary instead of compiling it again. An existing app can do the same; `cli::main::<App>().await` in the binary keeps working.
+- Adding, changing or removing the callbacks of a model compiles less of the app again: what runs them is compiled once, with `loco-orm`, and the app compiles only its own callbacks.
 - `cargo loco config show` and `doctor --config` print `[secret]` for every value under `settings:` that came from an environment variable or a credential. Errors about the config no longer quote a value from either.
 - A value from `get_env` or `credential` fills a string setting whatever it looks like, so a mailer password of only digits works.
 - `cargo loco doctor --environment production` fails, and names the setting, for unsafe secrets and hosts.
