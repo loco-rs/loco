@@ -13,7 +13,7 @@ use loco_orm_macros::boxed;
 use super::data::{DataStep, Work};
 use super::live::Dependents;
 use super::{plan_entry, Change, Direction, Entry, Migrations, Planned, Schema};
-use crate::ast::ddl::DdlOp;
+use crate::ast::ddl::{DdlOp, IndexDef};
 use crate::ast::Statement;
 use crate::driver::Row;
 use crate::error::{Dialect, Error, Result, Violation};
@@ -1167,6 +1167,34 @@ impl<'a> Migrator<'a> {
             .await
     }
 
+    /// Rails `migrator.forward(steps)` (`db:forward STEP=n`): apply the pending migrations up to
+    /// the one `steps` places after the latest applied, or all of them when there are fewer. With
+    /// none applied these are the first `steps` (Rails applies one more there).
+    ///
+    /// # Errors
+    /// `Error::UnknownMigrationVersion` when the latest applied migration is not in the code.
+    #[boxed]
+    pub async fn forward(&self, steps: u32) -> Result<Vec<Applied>> {
+        let entries = self.entries()?;
+        self.with_session(async |s| {
+            let done = match s.rows().await?.last_key_value() {
+                None => 0,
+                Some((&version, _)) => {
+                    1 + entries
+                        .iter()
+                        .position(|e| e.version == version)
+                        .ok_or(Error::UnknownMigrationVersion { version })?
+                }
+            };
+            let Some(last) = done.saturating_add(steps as usize).checked_sub(1) else {
+                return Ok(Vec::new());
+            };
+            let target = entries.get(last).map_or(i64::MAX, |e| e.version);
+            self.up_in(s, target, None).await
+        })
+        .await
+    }
+
     /// Apply the pending migrations `keep(version, name)` accepts, in version order, and
     /// no others (Rails `migrator.up(&filter)`).
     pub async fn up_matching(&self, keep: impl Fn(i64, &str) -> bool) -> Result<Vec<Applied>> {
@@ -1232,26 +1260,49 @@ impl<'a> Migrator<'a> {
     }
 
     /// `Error::PendingMigrations` when a migration in the code is not applied (Rails
-    /// `ActiveRecord::Migration.check_all_pending!`); a dirty row is
+    /// `ActiveRecord::Migration.check_pending!`); a dirty row is
     /// `Error::MigrationDirty`. Call it at boot to refuse to serve on an old schema. It reads
     /// only, and does not wait for another process that is migrating.
     #[boxed]
     pub async fn check_pending(&self) -> Result<()> {
+        Self::pending_error(self.pending().await?)
+    }
+
+    /// [`check_pending`](Self::check_pending) for an app with several databases (Rails
+    /// `ActiveRecord::Migration.check_all_pending!`): one `Error::PendingMigrations` with the
+    /// versions pending in each, in the order given.
+    ///
+    /// # Errors
+    /// As `check_pending`.
+    #[boxed]
+    pub async fn check_all_pending(migrators: &[Migrator<'_>]) -> Result<()> {
+        let mut versions = Vec::new();
+        for migrator in migrators {
+            versions.extend(migrator.pending().await?);
+        }
+        Self::pending_error(versions)
+    }
+
+    /// The versions in the code that are not applied.
+    async fn pending(&self) -> Result<Vec<i64>> {
         let entries = self.entries()?;
         self.with_rows(|rows| {
             dirty_error(rows)?;
-            let versions: Vec<i64> = entries
+            Ok(entries
                 .iter()
                 .map(|e| e.version)
                 .filter(|v| !rows.contains_key(v))
-                .collect();
-            if versions.is_empty() {
-                Ok(())
-            } else {
-                Err(Error::PendingMigrations { versions })
-            }
+                .collect())
         })
         .await
+    }
+
+    fn pending_error(versions: Vec<i64>) -> Result<()> {
+        if versions.is_empty() {
+            Ok(())
+        } else {
+            Err(Error::PendingMigrations { versions })
+        }
     }
 
     /// Rails `invalid_target?`: a target is `0` or a version in the code.
@@ -1765,8 +1816,8 @@ impl<'a> Migrator<'a> {
         let mut catalog = self
             .migrations
             .catalog_for(entry, direction, &ops, dialect)?;
+        Self::adopt_unknown_tables(s, &ops, &mut catalog).await?;
         if dialect == Dialect::Sqlite {
-            Self::adopt_unknown_rebuilds(s, &ops, &mut catalog).await?;
             catalog.read_dependents_live();
         }
         let before = self.catalog_before_down(entry, direction, dialect);
@@ -1860,17 +1911,17 @@ impl<'a> Migrator<'a> {
         }
     }
 
-    /// A table no migration created (or `execute()` changed) that SQLite has to
-    /// rebuild is read from the database.
-    async fn adopt_unknown_rebuilds(
+    /// A table no migration created (or `execute()` changed) that SQLite has to rebuild, or
+    /// that an index, key or constraint is removed from, is read from the database.
+    async fn adopt_unknown_tables(
         s: &Session,
         ops: &[super::schema::Op],
         catalog: &mut super::catalog::Catalog,
     ) -> Result<()> {
         let steps = ops.iter().flat_map(|op| op.steps.iter());
-        for table in catalog.unknown_rebuilds(steps) {
-            if let Some(live) = super::live::read(Erased::new(&s.conn), &table).await? {
-                catalog.adopt(live.def, live.indexes);
+        for (table, rebuilt) in catalog.unknown_tables(steps, s.dialect) {
+            if let Some(live) = super::live::read(Erased::new(&s.conn), &table, rebuilt).await? {
+                catalog.adopt(live);
             }
         }
         Ok(())
@@ -1886,36 +1937,61 @@ impl<'a> Migrator<'a> {
         Ok(())
     }
 
-    /// `sql`, with each foreign key it drops or validates under the name the key has in this
-    /// database (Rails `foreign_key_for!` reads it too): the migrations cannot know it when the
-    /// key came from a loaded schema or was renamed by hand.
-    async fn with_key_names<'s>(
+    /// `sql`, with each foreign key it drops or validates and each index it drops under the name
+    /// it has in this database (Rails reads it too): the migrations cannot know it when the
+    /// key came from a loaded schema or was renamed by hand. `None` when `if_exists` finds none.
+    async fn with_live_names<'s>(
         s: &Session,
         op: &Planned,
         at: usize,
         sql: &'s str,
-    ) -> Result<Cow<'s, str>> {
+    ) -> Result<Option<Cow<'s, str>>> {
         let mut out = Cow::Borrowed(sql);
+        let clause = |name: &str| format!(" CONSTRAINT {}", quote(name));
         for (_, fk) in op.named_keys.iter().filter(|(i, _)| *i == at) {
+            // A bulk step is several statements; the key is in one.
+            if !out.contains(&clause(&fk.name)) {
+                continue;
+            }
             let held = super::reflect::SchemaReader::internal(Erased::new(&s.conn))
                 .foreign_keys(&fk.table)
                 .await?;
-            if held.iter().any(|k| k.name.as_ref() == Some(&fk.name)) {
-                continue;
-            }
-            let found = held
+            let held: Vec<_> = held
                 .iter()
-                .find(|k| k.to_table == fk.ref_table && k.columns == fk.columns)
-                .or_else(|| {
-                    held.iter()
-                        .find(|k| fk.any_column && k.to_table == fk.ref_table)
-                });
-            if let Some(name) = found.and_then(|k| k.name.as_deref()) {
-                let clause = |name: &str| format!(" CONSTRAINT {}", quote(name));
-                out = Cow::Owned(out.replace(&clause(&fk.name), &clause(name)));
+                .map(|k| super::live::foreign_key(&fk.table, k))
+                .collect();
+            let Some(at) = super::catalog::find_foreign_key(&held, fk) else {
+                if fk.if_exists && !super::catalog::foreign_key_is_there(&held, fk) {
+                    return Ok(None);
+                }
+                return Err(Error::Configuration(super::catalog::no_foreign_key(fk)));
+            };
+            if held[at].name != fk.name {
+                out = Cow::Owned(out.replace(&clause(&fk.name), &clause(&held[at].name)));
             }
         }
-        Ok(out)
+        let drop = |index: &IndexDef| crate::render::ddl::drop_index(index, s.dialect);
+        for (_, index) in op.dropped_indexes.iter().filter(|(i, _)| *i == at) {
+            if !out.contains(&drop(index)) {
+                continue;
+            }
+            let held: Vec<_> = super::reflect::SchemaReader::internal(Erased::new(&s.conn))
+                .indexes(&index.table)
+                .await?
+                .iter()
+                .map(|i| super::live::index_def(&index.table, i, false))
+                .collect();
+            // One that is not there is the database's error to give.
+            if let Ok(Some(at)) = super::catalog::find_index(&held, index) {
+                let name = super::catalog::index_name_in(&index.name, &held[at].name);
+                let found = IndexDef {
+                    name,
+                    ..index.clone()
+                };
+                out = Cow::Owned(out.replace(&drop(index), &drop(&found)));
+            }
+        }
+        Ok(Some(out))
     }
 
     /// Run a data step, or write its message; `clocks` are the open `say_with_time` blocks.
@@ -1979,8 +2055,9 @@ impl<'a> Migrator<'a> {
                         s.execute(sql).await?;
                     }
                 }
-                let sql = Self::with_key_names(s, op, at, sql).await?;
-                s.execute(sql.as_ref()).await?;
+                if let Some(sql) = Self::with_live_names(s, op, at, sql).await? {
+                    s.execute(sql.as_ref()).await?;
+                }
                 if op.rebuilds.iter().any(|r| r.end == at + 1) {
                     for sql in dependents.creates() {
                         s.execute(sql).await?;

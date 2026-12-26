@@ -1372,6 +1372,29 @@ pub fn columns_for_distinct(columns: &str, orders: &[&str]) -> String {
     parts.join(", ")
 }
 
+/// [`columns_for_distinct`] with typed order terms (Rails takes Arel nodes as well as text):
+/// `columns_for_distinct_by::<Post, _>("posts.id", Post::created_at.desc())`, or a tuple of them. A value in a
+/// term is written into the text.
+///
+/// # Errors
+/// PostgreSQL has no form for a term.
+pub fn columns_for_distinct_by<M: crate::model::Model, I>(
+    columns: &str,
+    orders: impl crate::expr::IntoOrder<M, I>,
+) -> crate::error::Result<String> {
+    let mut terms = Vec::new();
+    orders.into_orders(&mut terms);
+    let mut texts = Vec::with_capacity(terms.len());
+    for term in terms {
+        let mut one = crate::ast::SelectAst::new("", vec![term.expr]);
+        one.tableless = true;
+        let sql = crate::render::select_inline(&one, crate::error::Dialect::Postgres)?;
+        texts.push(sql.strip_prefix("SELECT ").unwrap_or(&sql).to_owned());
+    }
+    let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
+    Ok(columns_for_distinct(columns, &texts))
+}
+
 #[cfg(test)]
 mod distinct_tests {
     use super::columns_for_distinct;

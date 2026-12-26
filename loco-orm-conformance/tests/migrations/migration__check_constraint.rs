@@ -73,17 +73,12 @@ async fn migration__check_constraint__test_remove_constraint() {
     if rails_skipped() {
         return;
     }
-    if known_gap(OracleDialect::Postgres, "remove-constraint-by-name") {
-        return;
-    }
     let mut m = setup().await;
     m.apply(|s| s.add_check_constraint("trades", "quantity_check", "quantity > 0"))
         .await
         .unwrap_or_else(|e| panic!("add_check_constraint: {e}"));
     check("L242", &checks(&mut m, "trades").await.len());
-    // `remove_constraint :trades, "quantity_check"` removes a constraint of any kind by its name;
-    // loco-orm removes one by its name only for the kinds that have a call of their own.
-    m.apply(|s| s.remove_unique_constraint_named("trades", "quantity_check"))
+    m.apply(|s| s.remove_constraint("trades", "quantity_check"))
         .await
         .unwrap_or_else(|e| panic!("remove_constraint: {e}"));
     check("L244", &checks(&mut m, "trades").await.len());

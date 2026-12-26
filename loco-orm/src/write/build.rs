@@ -274,7 +274,7 @@ impl<M: Model> Build<M> {
 
     /// `validate` and the children this record would be saved with, checked against their
     /// relations' `validate` and `size(..)` (`valid?` with `validates_associated` /
-    /// `validates_size_of`).
+    /// `validates_size_of`). The context is `create`, as for every new record.
     pub fn validate_children(
         &self,
         children: impl ChildCheck,

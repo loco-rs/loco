@@ -160,7 +160,7 @@ pub struct NestedDecl {
 pub enum NestedReject {
     AllBlank,
     Empty,
-    With(Expr),
+    With(Box<Expr>),
 }
 
 impl RelationDecl {
@@ -560,7 +560,7 @@ pub fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDe
                                 nested.limit = Some((*assign.right).clone());
                             }
                             Expr::Path(left) if left.path.is_ident("reject_if") => {
-                                nested.reject = Some(NestedReject::With((*assign.right).clone()));
+                                nested.reject = Some(NestedReject::With(assign.right.clone()));
                             }
                             Expr::Path(left) if left.path.is_ident("limit_fn") => {
                                 nested.limit_fn = Some((*assign.right).clone());

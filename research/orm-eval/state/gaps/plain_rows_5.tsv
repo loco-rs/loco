@@ -13,7 +13,7 @@ relation__with__test_with_left_joins	ok	Read against the Rails test.
 relation__test_construction	weaker	`assert_not relation.loaded` left out silently, the model read from a constant; both named or read from the query
 relation__test_responds_to_model_and_returns_klass	weaker	the class came from a constant, not from the query
 relation__test_where_values_hash_with_in_clause	ok	Read against the Rails test.
-relation__test_empty_scope	missing	empty-scope-default-scope: the port used a filter, not a default scope; `is_empty_scope` is true for a model with a default scope
+relation__test_empty_scope	ok	Read against the Rails test.
 relation__test_references_values	ok	Read against the Rails test.
 relation__test_references_values_dont_duplicate	ok	Read against the Rails test.
 relation__test_merging_readonly_false	ok	Read against the Rails test.
@@ -37,7 +37,7 @@ relation__test_relation_without_annotation_does_not_include_an_empty_comment	ok	
 relation__test_no_queries_on_empty_in	ok	Read against the Rails test.
 relation__test_no_queries_when_using_pick_with_non_aggregate_expression_and_empty_in	weaker	typed column in place of `Arel.sql`
 relation__test_no_queries_when_using_pick_with_any_non_aggregate_expression_and_empty_in	weaker	typed expressions in place of `Arel.sql`
-relation__test_runs_queries_when_using_pick_with_aggregate_expression_despite_empty_in	missing	raw-aggregate-empty-in: typed count() in place of `Arel.sql("COUNT(*)")`; the raw text answers None and sends nothing
+relation__test_runs_queries_when_using_pick_with_aggregate_expression_despite_empty_in	ok	Read against the Rails test.
 relation__test_no_queries_on_empty_relation_exists	ok	Read against the Rails test.
 relation__test_no_queries_on_empty_condition_exists	ok	Read against the Rails test.
 relations__test_do_not_double_quote_string_id	weaker	`last` spelled as an order and `first`
@@ -229,11 +229,11 @@ scoping__default_scoping__test_order_to_unscope_reordering	ok	Read against the R
 scoping__default_scoping__test_unscope_reverse_order	weaker	`reverse_order` not called
 scoping__default_scoping__test_unscope_select	weaker	`reverse_order` not called; `ids` in place of the rows' ids
 scoping__default_scoping__test_unscope_offset	ok	Read against the Rails test.
-scoping__default_scoping__test_unscope_joins_and_select_on_developers_projects	missing	unscope-joins-keeps-text-join: a typed join in place of the text join; the text join stays
+scoping__default_scoping__test_unscope_joins_and_select_on_developers_projects	ok	Read against the Rails test.
 scoping__default_scoping__test_unscope_left_outer_joins	weaker	the join table in place of `projects`
 scoping__default_scoping__test_unscope_left_joins	weaker	the join table in place of `projects`
 scoping__default_scoping__test_unscope_includes	weaker	the join table in place of `projects`
-scoping__default_scoping__test_unscope_eager_load	missing	unscope-loads-keeps-eager-join: `includes` in place of `eager_load`, L418 not asked; the join stays
+scoping__default_scoping__test_unscope_eager_load	ok	Read against the Rails test.
 scoping__default_scoping__test_unscope_preloads	weaker	`includes` in place of `preload`, L425 not asked
 scoping__default_scoping__test_unscope_having	ok	Read against the Rails test.
 scoping__default_scoping__test_unscope_and_scope	weaker	the scope written inline

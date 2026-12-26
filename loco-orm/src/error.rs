@@ -1192,6 +1192,9 @@ pub enum Error {
         version: i64,
         /// The operation inside it that has no inverse.
         operation: String,
+        /// What would give it one (`drop_table is only reversible if given ..`), when
+        /// something does.
+        reason: Option<&'static str>,
     },
     /// Another process holds the migration lock.
     MigrationLocked,
@@ -1811,8 +1814,13 @@ impl fmt::Display for Error {
             Self::Unsupported { feature, dialect } => {
                 write!(f, "{feature} is not supported on {dialect:?}")
             }
-            Self::Irreversible { version, operation } => {
-                write!(f, "migration {version} cannot be reversed: {operation}")
+            Self::Irreversible {
+                version,
+                operation,
+                reason,
+            } => {
+                write!(f, "migration {version} cannot be reversed: {operation}")?;
+                reason.map_or(Ok(()), |reason| write!(f, " ({reason})"))
             }
             Self::MigrationLocked => f.write_str("another process holds the migration lock"),
             Self::ConcurrentMigration => {

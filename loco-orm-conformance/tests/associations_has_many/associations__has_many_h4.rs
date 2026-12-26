@@ -548,9 +548,6 @@ async fn associations__has_many_associations__test_delete_all_on_association_is_
 #[tokio::test]
 async fn associations__has_many_associations__test_delete_all_on_association_with_nil_dependency_is_the_same_as_not_loaded(
 ) {
-    if crate::common::gap("clear-counts-first") {
-        return;
-    }
     let cx = Cx::new(&["authors"]).await;
     let tx = cx.tx().await;
     let david = HAuthor::find(1).on(&tx).await.unwrap();

@@ -555,18 +555,24 @@ impl DatabaseTasks {
         self
     }
 
-    /// The task for `config`'s adapter: the latest registered one whose pattern the scheme
-    /// contains, else the built-in SQLite or PostgreSQL task.
-    fn adapter_task(&self, config: &DbConfig) -> Result<std::sync::Arc<dyn AdapterTask>> {
+    /// The latest registered task whose pattern the scheme of `config` contains.
+    fn registered(&self, config: &DbConfig) -> Option<std::sync::Arc<dyn AdapterTask>> {
         let name = adapter_name(config);
-        if let Some((_, task)) = self
+        let found = self
             .adapters
             .iter()
             .rev()
-            .find(|(pattern, _)| name.contains(pattern.as_str()))
-        {
-            return Ok(task.clone());
+            .find(|(pattern, _)| name.contains(pattern.as_str()));
+        found.map(|(_, task)| task.clone())
+    }
+
+    /// The task for `config`'s adapter: the latest registered one whose pattern the scheme
+    /// contains, else the built-in SQLite or PostgreSQL task.
+    fn adapter_task(&self, config: &DbConfig) -> Result<std::sync::Arc<dyn AdapterTask>> {
+        if let Some(task) = self.registered(config) {
+            return Ok(task);
         }
+        let name = adapter_name(config);
         if name.contains("sqlite") || name.contains("postgres") {
             return Ok(std::sync::Arc::new(BuiltinTask));
         }
@@ -1366,6 +1372,48 @@ impl DatabaseTasks {
                 file.display()
             )))
         }
+    }
+
+    /// [`create_all`](Self::create_all) through the adapters' tasks: a database of an adapter given to
+    /// [`register_task`](Self::register_task) is created by its task (Rails `create_all`, which calls
+    /// `create(config)`).
+    #[boxed]
+    pub async fn create_all_with(&self, configs: &[DbConfig]) -> Result<CreateReport> {
+        self.each_local_with(configs, true).await
+    }
+
+    /// [`drop_all`](Self::drop_all) through the adapters' tasks.
+    #[boxed]
+    pub async fn drop_all_with(&self, configs: &[DbConfig]) -> Result<CreateReport> {
+        self.each_local_with(configs, false).await
+    }
+
+    async fn each_local_with(&self, configs: &[DbConfig], create: bool) -> Result<CreateReport> {
+        let mut report = CreateReport::default();
+        for config in configs {
+            // The built-in tasks also say which databases they leave alone.
+            let registered = self
+                .registered(config)
+                .filter(|_| !config.database().is_empty() && config.is_local());
+            if let Some(task) = registered {
+                if create {
+                    task.create(config).await?;
+                } else {
+                    task.drop_db(config).await?;
+                }
+                report.done.push(config.name.clone());
+                continue;
+            }
+            let one = std::slice::from_ref(config);
+            let part = if create {
+                Self::create_all(one).await?
+            } else {
+                Self::drop_all(one).await?
+            };
+            report.done.extend(part.done);
+            report.warnings.extend(part.warnings);
+        }
+        Ok(report)
     }
 
     /// Rails `create_all`: create each local database; one on a remote host is left

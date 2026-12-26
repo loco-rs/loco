@@ -462,8 +462,7 @@ let book = book.change().set(Book::views, Book::views + 1).update().on(db).await
 `update_all` is a bare `UPDATE`, as in Rails (`Relation#update_all`): it writes the columns it is given,
 never `updated_at`, and moves a `#[lock_version]` up by one (the hash form does in Rails;
 `.keep_version()` leaves the lock column, as Rails' string form does). `touch_all` is the
-explicit stamp, and `.touch()` before `.update_all().on(db)` stamps in the same statement (Rails
-`update_columns(.., touch: true)`).
+explicit stamp, and `.touch()` before `.update_all().on(db)` stamps in the same statement.
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -591,7 +590,8 @@ does, whatever the SET (`hits(Counter::hits + 1)` is a column expression). Call
 string form (`update_all("hits = hits + 1")`) does (see `tests/suite_i/grp_aw_correlate/cm_update_all_expr.rs`).
 
 The lock field can be an `Option<i32>` over a nullable column with no default; a NULL
-counts as 0 and the first update leaves 1 (see `tests/suite_d/grp_st_w4/w2c_locking.rs`):
+counts as 0 and the first update leaves 1. The field holds what the row holds, so it reads
+`None` where Rails' `lock_version` answers 0 (see `tests/suite_d/grp_st_w4/w2c_locking.rs`):
 
 ```rust
 # use loco_orm::prelude::*;

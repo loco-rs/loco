@@ -96,6 +96,30 @@ pub trait ChangeSetOne: ChangeSet<Rows = OneRow, Model: Keyed + Writable> {
         async move { self.__unwrap().__in_update_columns(db).await }
     }
 
+    /// [`cascade`](Self::cascade) and [`update`](Self::update), then the new key in the
+    /// `children` you hold too, as Rails sets it on the loaded child:
+    /// `order.change().set(Order::shop_id, 3).update_cascading(Order::book, [&mut book])`.
+    /// They are the relation's rows: a child that does not hold the owner's old key is left as
+    /// it is. A `#[lock_version]` moves with the child's row. Nothing changes when the write fails.
+    fn update_cascading<'c, R, I, E>(
+        self,
+        relation: R,
+        children: I,
+        db: &E,
+    ) -> impl Future<Output = Result<Self::Model>> + Send
+    where
+        R: crate::load::Relation<Source = Self::Model> + super::assoc::Owns,
+        R::Target: Writable + 'c,
+        I: IntoIterator<Item = &'c mut R::Target> + Send,
+        E: Executor + Suits<<Self::Model as Model>::Write>,
+    {
+        async move {
+            self.__unwrap()
+                .__in_update_cascading(relation, children, db)
+                .await
+        }
+    }
+
     /// [`update_columns`](Self::update_columns) that also writes timestamps (Rails
     /// `update_columns(title: "x", touch: true)`): `Stamps::now()`, `Stamps::at(time)`, and
     /// `.and(Post::written_on)` for more columns than `updated_at`.
@@ -306,7 +330,8 @@ pub trait ChangeSetMany: ChangeSet<Rows = ManyRows, Model: Writable> {
     }
 
     /// Also stamp every `#[timestamp(updated)]` column in this `update_all` (Rails
-    /// `update_columns(.., touch: true)`); `update_all` alone is a bare UPDATE.
+    /// `update_all(..)` with `touch_all` in one statement), which alone is a bare UPDATE. It is for a
+    /// query's `update_all` only: `update_columns` on one record does not take it.
     #[must_use]
     fn touch(self) -> Self {
         Self::__wrap(self.__unwrap().touch())

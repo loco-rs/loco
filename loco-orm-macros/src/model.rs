@@ -5,10 +5,10 @@ use crate::plain_impls::Struct;
 use crate::secure::{apply_encrypts, inject_secure_fields, parse_secure_password, SecureDecl};
 use crate::{
     crate_tokens, format_ident, inject_implied_fields, parse_delegated, parse_field,
-    parse_model_args, parse_relation, pluralize, quote, replace_self_type, snake_case, static_sql,
-    DelegatedDecl, Error, Expr, Extras, FieldInfo, FieldKind, Fields, Ident, ItemStruct, ModelArgs,
-    RelationDecl, RelationKind, Result, Spanned, Stamp, ToTokens, Tokens, Type, Visibility,
-    RESERVED,
+    parse_model_args, parse_relation, pluralize, quote, quote_spanned, replace_self_type,
+    snake_case, static_sql, DelegatedDecl, Error, Expr, Extras, FieldInfo, FieldKind, Fields,
+    Ident, ItemStruct, ModelArgs, RelationDecl, RelationKind, Result, Spanned, Stamp, ToTokens,
+    Tokens, Type, Visibility, RESERVED,
 };
 
 pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
@@ -562,6 +562,14 @@ pub struct Parts<'a> {
     pub(crate) sti: Option<(&'a Ident, &'a [Expr])>,
 }
 
+/// `struct Name<generics> { fields }`, spanned at `name`. The compiler puts the span of a type into
+/// the code that drops it, and a span the macro makes changes with the arguments of `#[model]`:
+/// every unit that drops the type, shared ones included, would compile again after an edit of those.
+pub(crate) fn structure(name: &Ident, generics: Option<&Tokens>, fields: &Tokens) -> Tokens {
+    let generics = generics.map(|inside| quote_spanned!(name.span()=> <#inside>));
+    quote_spanned!(name.span()=> struct #name #generics { #fields })
+}
+
 impl<'a> Generator<'a> {
     pub(crate) fn new(item: &'a ItemStruct, args: &ModelArgs, parts: Parts<'a>) -> Self {
         let Parts {
@@ -598,8 +606,8 @@ impl<'a> Generator<'a> {
             model_name: model_name.clone(),
             table,
             module: Ident::new(&snake, model.span()),
-            changes_trait: format_ident!("{}Changeset", model_name),
-            loaded: format_ident!("Loaded{}", model_name),
+            changes_trait: format_ident!("{}Changeset", model_name, span = model.span()),
+            loaded: format_ident!("Loaded{}", model_name, span = model.span()),
             fields,
             transients,
             relations,
@@ -833,6 +841,15 @@ impl<'a> Generator<'a> {
             #attached
             #console
         })
+    }
+
+    /// The name of a type generated next to the model, at the model's own name in the source.
+    pub(crate) fn named(&self, before: &str, after: &str) -> Ident {
+        format_ident!(
+            "{before}{}{after}",
+            self.model_name,
+            span = self.model.span()
+        )
     }
 
     pub(crate) fn context_enum_name(&self) -> Ident {

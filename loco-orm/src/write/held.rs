@@ -3,7 +3,7 @@
 //! The console registers them for every model an app has, called or not, so what is here is
 //! compiled once: only the constructors and the `into_record`s know the model.
 
-use super::row::{Destroys, Edit, New, Sets, Values};
+use super::row::{Create as _, Destroys, Edit, New, Sets, Values};
 use super::{delete_boxed, delete_held, insert_row, started, update_boxed, Plan};
 use crate::ast::Node;
 use crate::error::Result;
@@ -77,7 +77,7 @@ impl Made {
             None => given,
         };
         started(kind, &mut given);
-        insert_row(&mut *self.0, given, tx).await?;
+        insert_row(&mut self.0, given, tx).await?;
         Ok(self)
     }
 

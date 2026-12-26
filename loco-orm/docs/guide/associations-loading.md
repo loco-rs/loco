@@ -1348,7 +1348,8 @@ the walk is `batch_size(n).in_batches().load(true).start(key).finish(key)`, and 
 
 Rails lets a record say which lock version the row must hold (`car.lock_version = 42; car.save`):
 here the changeset of a `#[lock_version]` model takes `expect_lock_version`, and a row holding
-another version is `Error::Stale`. A `#[polymorphic(A, B, touch)]` field touches its target the way
+another version is `Error::Stale`. A version other than the record's is a change: `changes()` has it, and an
+update that sets nothing else is sent. 0 is the version of a row that holds NULL. A `#[polymorphic(A, B, touch)]` field touches its target the way
 `belongs_to(.., touch)` does, and a move to another target (or another class) touches both. And
 a model with hooks gets `created_at` and `updated_at` set before `before_create` runs, so a hook
 can read them (`self.born_at = created_at`).
@@ -3671,7 +3672,7 @@ SQLite and PostgreSQL. What they added:
 
 ## 527. Association extensions through the proxy, `size` of any collection
 
-A `has_many :posts do def recent .. end` block is a trait implemented for the proxy of that one relation, `HasManyOf<'_, author::posts>`; `self.owner()` is Rails' `proxy_association.owner` and `self.query()` the scoped collection. `collection.size` is `size()` for every `has_many`: the owner's counter column when the relation has `counter_cache` and the column holds a number, a `COUNT` otherwise. An owner-reading scope (`scope_with = |q, author| q.filter(raw::condition("views > ?").bind(author.threshold))`) renders `(views > 5)` as Rails' `->(author) { where("views > ?", ..) }` does. `loco-orm-corpus/apps/assocext` runs it against ActiveRecord on SQLite and Postgres (0 differences); `tests/suite_f/grp_d1838_dy/d1927_assoc_ext.rs` pins `size` and `owner`.
+A `has_many :posts do def recent .. end` block is a trait implemented for the proxy of that one relation, `HasManyOf<'_, author::posts>`; `self.owner()` is Rails' `proxy_association.owner` and `self.query()` the scoped collection. The proxies of a `has_many .. through` and of a `has_and_belongs_to_many` have `owner()` and `proxy_association()` too. `collection.size` is `size()` for every `has_many`: the owner's counter column when the relation has `counter_cache` and the column holds a number, a `COUNT` otherwise. An owner-reading scope (`scope_with = |q, author| q.filter(raw::condition("views > ?").bind(author.threshold))`) renders `(views > 5)` as Rails' `->(author) { where("views > ?", ..) }` does. `loco-orm-corpus/apps/assocext` runs it against ActiveRecord on SQLite and Postgres (0 differences); `tests/suite_f/grp_d1838_dy/d1927_assoc_ext.rs` pins `size` and `owner`.
 
 ## 556. `reload` keeps strict loading
 

@@ -343,6 +343,9 @@ db.transaction_with(
   A write on such a handle (`Item::new().create(&scoped)`) runs in a transaction at that level, as Rails
   wraps `create!`. `db.with_lock(&row, TxOptions::new().isolation(..), async |tx, locked| ..)` re-reads
   the row `FOR UPDATE` in a transaction with those options (`record.with_lock(isolation:)`).
+  `TxOptions::lock_for_share()` reads it `FOR SHARE` (`record.with_lock("FOR SHARE")`) and `lock_nowait()` fails with
+  `Error::LockTimeout` in place of waiting for a held row; SQLite has no row locks. Where writes are
+  prevented (`preventing_writes`, a reading role) a locking read is `Error::ReadOnly`, as in Rails.
 - **Joinable** (`TxOptions::new().joinable(false)`, Rails `joinable: false`): `tx.is_joinable()` /
   `sp.is_joinable()` answer `true` unless the transaction or block was begun with `joinable(false)`
   (a harness's fixture transaction is not joinable either). A `transaction(..)` or
@@ -405,6 +408,7 @@ posts.foreign_key;                 // Some("author_id") (reflection.foreign_key)
 posts.association_primary_key;     // Some("id")
 posts.active_record_primary_key;   // Some("id")
 posts.collection;                  // true              (reflection.collection?)
+posts.scoped;                      // false: declared without a `scope` (reflection.scope)
 
 let comments = RelationInfo::describe(Author::comments);   // has_many :comments, through: :posts
 comments.through;                  // true              (a ThroughReflection)
@@ -757,7 +761,8 @@ columns, and a polymorphic one's type, differ); `saved.association_previously_ch
 
 **Raw connection.** `db.raw_connection()` takes the connection: lazy transactions are switched off for the pool
 (`disable_lazy_transactions!`), so an empty `transaction` block sends `BEGIN` and `COMMIT`; `db.enable_lazy_transactions()`
-switches them back. `tx.raw_connection().await?` first sends the `BEGIN` and every `SAVEPOINT`; `.execute(sql)` runs a statement.
+switches them back. `conn.raw_connection().await?` on a connection from `db.acquire()` does it for that connection alone,
+until it is given back, as in Rails. `tx.raw_connection().await?` first sends the `BEGIN` and every `SAVEPOINT`; `.execute(sql)` runs a statement.
 
 **Optimizer hints.** `Post::query().optimizer_hints("NO_INDEX(posts)")` renders `SELECT /*+ NO_INDEX(posts) */ ..`
 right after `SELECT` (before `DISTINCT`), joined by a space, deduplicated across `merge` (a blank hint is dropped), and sanitised as `annotate` is

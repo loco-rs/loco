@@ -397,17 +397,10 @@ async fn migration__change_table__test_change_null_changes_column() {
 
 #[tokio::test]
 async fn migration__change_table__test_remove_drops_multiple_columns() {
-    if known_gap(OracleDialect::Sqlite, "change-table-remove-options") {
-        return;
-    }
-    if known_gap(OracleDialect::Postgres, "change-table-remove-options") {
-        return;
-    }
     let _cx = Cx::new(&[]).await;
     // `remove_columns :delete_me, :bar, :baz` is one call for both columns.
     let args = recorded(|t| {
-        t.remove("bar");
-        t.remove("baz");
+        t.remove_columns(["bar", "baz"]);
     });
     let one_call = matches!(
         args.as_slice(),
@@ -419,17 +412,12 @@ async fn migration__change_table__test_remove_drops_multiple_columns() {
 #[tokio::test]
 async fn migration__change_table__test_remove_drops_multiple_columns_when_column_options_are_given()
 {
-    if known_gap(OracleDialect::Sqlite, "change-table-remove-options") {
-        return;
-    }
-    if known_gap(OracleDialect::Postgres, "change-table-remove-options") {
-        return;
-    }
     let _cx = Cx::new(&[]).await;
-    // `type: :string, null: false` is the definition the inverse adds back; `t.remove` takes none.
+    // `type: :string, null: false` is the definition the inverse adds back.
     let args = recorded(|t| {
-        t.remove("bar");
-        t.remove("baz");
+        t.remove_columns_with(["bar", "baz"], |c| {
+            c.string();
+        });
     });
     let one_typed_call = matches!(
         args.as_slice(),

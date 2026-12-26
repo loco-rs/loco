@@ -224,7 +224,7 @@ async fn irreversible_fails_before_any_statement() {
                 .add(2, "op", F(op));
             let err = migrations.check_reversible().unwrap_err();
             assert!(
-                matches!(&err, Error::Irreversible { version: 2, operation } if operation == description),
+                matches!(&err, Error::Irreversible { version: 2, operation, .. } if operation == description),
                 "{err:?}"
             );
             let m = Migrator::new(&db, migrations);
@@ -232,7 +232,7 @@ async fn irreversible_fails_before_any_statement() {
             let before = snapshot(&db).await;
             let err = m.down(1).await.unwrap_err();
             assert!(
-                matches!(&err, Error::Irreversible { version: 2, operation } if operation == description),
+                matches!(&err, Error::Irreversible { version: 2, operation, .. } if operation == description),
                 "{err:?}"
             );
             assert_eq!(snapshot(&db).await, before);

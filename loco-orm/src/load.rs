@@ -1483,10 +1483,12 @@ pub(crate) fn push_forward_joins<R: Relation>(
                 .zip(&hops)
                 .all(|(_, hop)| !hop.scope.joins.is_empty());
         if !hops.is_empty() && !found.is_empty() && shared {
-            if !left {
-                for &at in &found {
-                    ast.joins[at].left = false;
-                }
+            for &at in &found {
+                let join = &mut ast.joins[at];
+                join.left &= left;
+                // Only `joins` and `left_joins` alias their target.
+                join.asked |= alias_target;
+                join.eager |= !alias_target;
             }
             if found.len() == hops.len() {
                 return ast.joins[found[found.len() - 1]]
@@ -1547,6 +1549,7 @@ pub(crate) fn push_forward_joins<R: Relation>(
         }
         used.push(names[at]);
     }
+    let added = ast.joins.len();
     let mut from_name = resume;
     if target_taken {
         // The target is the table the query reads (or one it already joined) and cannot be
@@ -1609,6 +1612,11 @@ pub(crate) fn push_forward_joins<R: Relation>(
             }
         }
         from_name = name;
+    }
+    if !alias_target {
+        for join in &mut ast.joins[added..] {
+            (join.asked, join.eager) = (false, true);
+        }
     }
     from_name
 }
@@ -2192,6 +2200,9 @@ pub trait Relation: Copy + Send + Sync + 'static {
     /// The deprecated relations a `through` chain passes over.
     #[doc(hidden)]
     const NESTED_USES: Option<NestedUses> = None;
+    /// Whether the declaration has a `scope`, `scope_with` or `scope_on`.
+    #[doc(hidden)]
+    const HAS_SCOPE: bool = false;
     /// `autosave` / `autosave = false` on the declaration; `None` when not written.
     #[doc(hidden)]
     const AUTOSAVE: Option<bool> = None;
@@ -2625,7 +2636,7 @@ fn found_through<I: Relation>(row: &I::Source, owner: &I::Target) {
     if <I::Source as Model>::HOOKED
         && let Some(chain) = <I::Source as Model>::__chain()
     {
-        chain.__found_through::<I>(row, owner);
+        chain.found_through(std::any::TypeId::of::<I>(), row, owner);
     }
 }
 
@@ -3369,7 +3380,8 @@ pub struct RelationInfo {
     /// Whether a save checks the associated records first (Rails `reflection.validate?`): the
     /// declaration's `validate`, else on for `autosave` and for a collection.
     pub validates: bool,
-    /// The scope of the link filters or orders the target (Rails `reflection.scope.present?`).
+    /// Declared with a scope, whatever it does (Rails `reflection.scope.present?`). A default scope
+    /// of the target, or the scope of an association a `through` goes by, is not this one's.
     pub scoped: bool,
     /// [`Relation::INVERTIBLE`].
     #[doc(hidden)]
@@ -3403,6 +3415,7 @@ pub struct RelationFacts {
     association_primary_key: Option<RelColumn>,
     counter_cache: Option<RelColumn>,
     validates: bool,
+    scoped: bool,
 }
 
 impl RelationFacts {
@@ -3427,6 +3440,7 @@ impl RelationFacts {
                 association_primary_key: R::ASSOCIATION_PRIMARY_KEY,
                 counter_cache: R::COUNTER_CACHE,
                 validates: crate::write::graph::validates::<R>(),
+                scoped: R::HAS_SCOPE,
             }
         }
     }
@@ -3493,7 +3507,7 @@ impl RelationFacts {
             counter_cache_active: self.counter_active,
             autosave: self.autosave,
             validates: self.validates,
-            scoped: hops.iter().any(|h| !h.scope.is_empty()),
+            scoped: self.scoped,
             invertible: self.invertible,
             rest: first.filter(|_| direct).map_or(&[], |h| h.rest),
         }
@@ -6463,7 +6477,7 @@ fn missing_node(hops: &[Hop], target: &'static str) -> Node {
         query: Box::new(inner),
         negated: false,
     };
-    Node::Binary(Box::new(none), BinOp::Or, Box::new(some_dead_end))
+    none.joined(BinOp::Or, some_dead_end)
 }
 
 /// `where.associated` / `where.missing` as a join of `R`'s chain and a test of its last link's column

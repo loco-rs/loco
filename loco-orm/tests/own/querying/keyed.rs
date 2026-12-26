@@ -199,3 +199,61 @@ shut:
     let refused = wrong.composite_key::<Berth>("one").unwrap_err();
     assert!(refused.to_string().contains("`first`"), "{refused}");
 }
+
+#[db_enum]
+pub enum Firm {
+    #[stored("Large")]
+    Large,
+}
+
+#[model(table_name = "firms", sti(column = kind))]
+pub struct AnyFirm {
+    pub id: Id<AnyFirm>,
+    pub kind: Option<Firm>,
+    pub name: Option<String>,
+    #[transient]
+    pub note: Option<String>,
+}
+
+const fn fifty() -> i64 {
+    50
+}
+
+fn noted() -> String {
+    "large".to_owned()
+}
+
+#[model(table_name = "firms", sti(column = kind, kinds = [Firm::Large], within = [AnyFirm]))]
+pub struct LargeFirm {
+    pub id: Id<LargeFirm>,
+    pub kind: Firm,
+    pub name: Option<String>,
+    #[transient]
+    #[column(initial = fifty)]
+    pub size: i64,
+    #[transient]
+    #[column(initial = noted)]
+    pub note: String,
+}
+
+/// Rails `Company.new(..).becomes(LargeClient)`: what the first never had starts as in the second.
+#[tokio::test]
+async fn a_new_record_becomes_one_with_its_own_attributes() {
+    for options in targets("own_qk_becomes").await {
+        let db = Db::connect_with(options).await.unwrap();
+        run(
+            &db,
+            "CREATE TABLE firms (id bigint PRIMARY KEY, kind text, name text)",
+        )
+        .await;
+        let firm = AnyFirm::new()
+            .set(AnyFirm::name, "Acme")
+            .set(AnyFirm::note, "mine".to_owned());
+        let firm = firm.new_record(&db).await.unwrap();
+        assert_eq!(firm.get(AnyFirm::note).as_deref(), Some("mine"));
+        let large = firm.becomes::<LargeFirm>();
+        assert_eq!(large.get(LargeFirm::name).as_deref(), Some("Acme"));
+        assert_eq!(large.get(LargeFirm::size), Some(50));
+        assert_eq!(large.get(LargeFirm::note).as_deref(), Some("mine"));
+    }
+}

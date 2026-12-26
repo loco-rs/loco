@@ -1055,6 +1055,7 @@ impl Generator<'_> {
             }
         };
 
+        let name_hash = crate::rel_hash(&ident.unraw().to_string());
         quote! {
             #[derive(Clone, Copy, Debug)]
             pub struct #ident;
@@ -1069,6 +1070,10 @@ impl Generator<'_> {
             #(#morph_to_impls)*
 
             #null_conds
+
+            impl #p::MorphOf<#name_hash> for #model {
+                type Field = #ident;
+            }
 
             impl #p::Morph for #ident {
                 type Model = #model;
