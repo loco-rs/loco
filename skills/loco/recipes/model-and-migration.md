@@ -68,9 +68,6 @@ pub struct Post {
     pub published: Option<bool>,
     pub published_at: Option<Timestamp>,
 }
-
-// Finders and changes of state go here.
-impl Post {}
 ```
 
 The migration is the Rails DSL in Rust:

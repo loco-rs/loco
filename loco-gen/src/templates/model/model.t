@@ -67,6 +67,3 @@ pub struct {{model}} {
     pub {{m.name}}: {{m.enum_name}},
     {%- endfor %}
 }
-
-// Finders and changes of state go here.
-impl {{model}} {}

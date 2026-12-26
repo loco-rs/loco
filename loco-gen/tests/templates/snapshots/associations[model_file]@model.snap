@@ -1,6 +1,6 @@
 ---
 source: loco-gen/tests/templates/model.rs
-expression: "fs::read_to_string(tree_fs.root.join(\"src/models/post.rs\")).unwrap()"
+expression: "fs::read_to_string(tree_fs.root.join(\"src/models/posts.rs\")).unwrap()"
 ---
 use super::users::User;
 use loco_rs::prelude::*;
@@ -24,6 +24,3 @@ pub struct Post {
     pub body: String,
     pub status: Option<PostStatus>,
 }
-
-// Finders and changes of state go here.
-impl Post {}
