@@ -4,8 +4,8 @@
 //! `ActiveRecord::Base.connected_to?(role:)` / `preventing_writes?` read back from the routed executor.
 //!
 //! `Session` / `Resolver` / `SelectorContext` are Rails' `Resolver::Session`, `Resolver` and a subclass of the session
-//! (`custom_context`); the session store is a value the test holds. A request's verb chooses no role by itself
-//! (`role-by-request-verb`): the caller says whether the request reads.
+//! (`custom_context`); the session store is a value the test holds. A request's verb chooses the role
+//! through `DatabaseSelector::reading_request`, which `loco_rs::db::SelectDatabase` asks for each request.
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -13,9 +13,7 @@ use loco_orm::{
     Base, DatabaseSelector, Registry, Resolver, Role, Routed, Scope, SelectorContext, Session,
 };
 use loco_orm_conformance::models::People;
-use loco_orm_conformance::oracle::{
-    check_err, check_held, known_gap, rails_skipped, Dialect as TestDialect,
-};
+use loco_orm_conformance::oracle::{check_err, check_held, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
 const BASE: Base = Base("ActiveRecord::Base");
@@ -294,24 +292,37 @@ impl loco_orm_conformance::ser::Ser for Response {
     }
 }
 
+/// The app under the role a request with this verb runs in: whether that is `role`, and the response.
+async fn request(cx: &Cx, method: &str, role: Role) -> (bool, Response) {
+    let reg = registry(cx);
+    let reads = DatabaseSelector::reading_request(method);
+    let scope = DatabaseSelector::new(Duration::from_secs(2)).scope(now(), reads);
+    let routed = reg.route(BASE, &scope).unwrap();
+    let status = if ran(&routed).await { 200 } else { 500 };
+    let response = Response(status, serde_json::json!({}), vec!["body"]);
+    (routed.role() == role, response)
+}
+
 #[tokio::test]
 async fn database_selector__test_the_middleware_chooses_writing_role_with_post_request() {
-    if known_gap(TestDialect::Sqlite, "role-by-request-verb")
-        || known_gap(TestDialect::Postgres, "role-by-request-verb")
-    {
+    if rails_skipped() {
         return;
     }
-    unreachable!("a gap on both databases");
+    let cx = Cx::new(&["people"]).await;
+    let (writing, response) = request(&cx, "POST", Role::Writing).await;
+    check("L282", &writing);
+    check("L287", &response);
 }
 
 #[tokio::test]
 async fn database_selector__test_the_middleware_chooses_reading_role_with_get_request() {
-    if known_gap(TestDialect::Sqlite, "role-by-request-verb")
-        || known_gap(TestDialect::Postgres, "role-by-request-verb")
-    {
+    if rails_skipped() {
         return;
     }
-    unreachable!("a gap on both databases");
+    let cx = Cx::new(&["people"]).await;
+    let (reading, response) = request(&cx, "GET", Role::Reading).await;
+    check("L292", &reading);
+    check("L298", &response);
 }
 
 #[tokio::test]

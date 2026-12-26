@@ -1785,7 +1785,7 @@ turns a typed write into a compile error, `Routed` into a run-time `ReadOnly`.
 `DatabaseSelector::new(delay)` is Rails' `ActiveRecord::Middleware::DatabaseSelector` session as a value you
 keep (Rails keeps it in a cookie): `after_write(now)` after a write request, then `scope(now, read_request)`
 is the `Scope` to route with: a read within `delay` of the last write goes to the primary, any other read to
-the replica, a write request to the primary. In a Loco app `loco_rs::db::SelectDatabase` does this for each request
+the replica, a write request to the primary. `DatabaseSelector::reading_request("GET")` says which verbs read. In a Loco app `loco_rs::db::SelectDatabase` does this for each request
 ([connect a second database](https://loco.rs/docs/how-to/multi-database)). `routed.scope(fut)` runs `fut` with the
 routed executor as the one a statement uses when it names none.
 

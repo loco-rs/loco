@@ -925,6 +925,13 @@ impl DatabaseSelector {
         }
     }
 
+    /// Rails `Resolver#reading_request?`: whether a request with the HTTP verb `method` only reads. `GET`
+    /// and `HEAD` do.
+    #[must_use]
+    pub fn reading_request(method: &str) -> bool {
+        matches!(method, "GET" | "HEAD")
+    }
+
     /// The session after a write request at `at` (Rails `update_last_write_timestamp`).
     #[must_use]
     pub const fn after_write(self, at: Timestamp) -> Self {
