@@ -94,12 +94,32 @@ async fn associations__has_and_belongs_to_many_associations__test_destroy_associ
     let cx = Cx::new(&["parrots", "pirates", "parrots_pirates", "treasures"]).await;
     let tx = cx.tx().await;
     let george = CbParrot::find(380_982_691).on(&tx).await.expect("george");
+    // `parrots.yml` gives george `treasures: diamond, sapphire`; the recorded fixture sets leave those join rows out.
+    for name in ["diamond", "sapphire"] {
+        let treasure = CbTreasure::query()
+            .filter(CbTreasure::name.eq(name))
+            .first()
+            .on(&tx)
+            .await
+            .expect("treasure")
+            .expect("a treasure of the fixtures");
+        george
+            .assoc(CbParrot::treasures)
+            .push(&treasure)
+            .on(&tx)
+            .await
+            .expect("join row");
+    }
     let (pirates, sql) = capture(george.related(CbParrot::pirates).all().on(&tx)).await;
     check_relation_sql("L495", &sql);
-    pirates.expect("pirates");
+    if pirates.expect("pirates").is_empty() {
+        panic!("L495: george has no pirates before the clear");
+    }
     let (treasures, sql) = capture(george.related(CbParrot::treasures).all().on(&tx)).await;
     check_relation_sql("L496", &sql);
-    treasures.expect("treasures");
+    if treasures.expect("treasures").is_empty() {
+        panic!("L496: george has no treasures before the clear");
+    }
     let before = (
         CbPirate::query().count().on(&tx).await.expect("count"),
         CbTreasure::query().count().on(&tx).await.expect("count"),
@@ -197,6 +217,10 @@ async fn associations__has_and_belongs_to_many_associations__test_association_wi
     let graph = Graph::create(AuTreasure::new()).habtm(AuTreasure::rich_people, Graph::of(&person));
     graph.validate().expect("valid");
     check("L885", &graph.targets(AuTreasure::rich_people).len());
+    let person = AuRichPerson::find(person.id)
+        .on(&tx)
+        .await
+        .expect("read again");
     check("L886", &person.first_name);
 }
 
