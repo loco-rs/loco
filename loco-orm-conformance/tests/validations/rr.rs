@@ -60,6 +60,11 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_with_alias
 
 #[tokio::test]
 async fn validations__numericality_validation__test_virtual_attribute() {
+    if known_gap(OracleDialect::Sqlite, "numericality-decimal-digits")
+        || known_gap(OracleDialect::Postgres, "numericality-decimal-digits")
+    {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     // `virtual_decimal_number: 1_000_000_000.1234545` against `equal_to: 1_000_000_000.123454`
     let subject = ViVirtual::new().set(

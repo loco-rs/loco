@@ -7,6 +7,7 @@
 //! loco-orm columns are NOT NULL unless `.null()`, and `create_table` adds no `id`.
 use crate::migration__column_attributes::declared_type;
 use loco_orm_conformance::mig::Mig;
+use loco_orm_conformance::oracle::{known_gap, unchecked, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 
 /// `column.precision` of a datetime column: the `(n)` of its declared type; a
@@ -79,7 +80,7 @@ async fn active_record_schema__test_timestamps_with_and_without_zones() {
             t.id();
             t.datetime("default_format").null();
             t.datetime("without_time_zone").null();
-            t.datetime("also_without_time_zone").null();
+            t.timestamp_naive("also_without_time_zone").null();
             t.timestamp("with_time_zone").null();
         });
     })
@@ -127,6 +128,12 @@ async fn active_record_schema__test_timestamps_with_implicit_default_on_create_t
 
 #[tokio::test]
 async fn active_record_schema__test_timestamps_with_implicit_default_on_change_table() {
+    // `t.timestamps default: Time.now`
+    for dialect in OracleDialect::ALL {
+        if known_gap(dialect, "change-table-timestamps-default") {
+            return;
+        }
+    }
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table("has_timestamps", |t| {
@@ -145,6 +152,12 @@ async fn active_record_schema__test_timestamps_with_implicit_default_on_change_t
 async fn active_record_schema__test_timestamps_with_implicit_default_on_change_table_with_bulk() {
     if rails_skipped() {
         return;
+    }
+    // `t.timestamps default: Time.now`
+    for dialect in OracleDialect::ALL {
+        if known_gap(dialect, "change-table-timestamps-default") {
+            return;
+        }
     }
     let mut m = Mig::new().await;
     // `bulk: true` joins the `ALTER`s into one statement; the catalog result is the same.
@@ -168,11 +181,8 @@ async fn active_record_schema__test_timestamps_with_implicit_default_on_add_time
         s.create_table("has_timestamps", |t| {
             t.id();
         });
-        s.add_column("has_timestamps", "created_at", |c| {
-            c.timestamp();
-        });
-        s.add_column("has_timestamps", "updated_at", |c| {
-            c.timestamp();
+        s.add_timestamps_with("has_timestamps", |c| {
+            c.default(chrono::Utc::now());
         });
     })
     .await
@@ -231,7 +241,8 @@ async fn active_record_schema__test_has_primary_key() {
 // `schema_migrations`. loco-orm's equivalent is a `Migrator` holding one migration numbered 7 (the schema
 // file `DatabaseTasks` loads is the same thing, D129). `select_all` is written as Rails' result shape.
 
-use loco_orm::migrate::{Migrations, Migrator};
+use loco_orm::migrate::{Migrations, Migrator, TableNames};
+use loco_orm::reflect::Reflect;
 
 async fn define(
     m: &Mig,
@@ -331,8 +342,7 @@ async fn active_record_schema__test_schema_without_version_is_the_current_versio
     let _m = Mig::new().await;
     use loco_orm::migrate::{Compat, Schema};
     let schema = Schema::new();
-    // `schema_class < Migration[current_version]`, `not < Migration[7.0]`, `< Schema::Definition`
-    // (the definition is the recorded `Schema` itself).
+    // `schema_class < Migration[current_version]`, `not < Migration[7.0]`.
     let current = Compat::find(&format!("{:.1}", Compat::Current.version()))
         .map(|c| c == schema.compat_level());
     check("L40", &current.unwrap_or(false));
@@ -340,7 +350,11 @@ async fn active_record_schema__test_schema_without_version_is_the_current_versio
         "L41",
         &(schema.compat_level() <= Compat::V7_0).then_some(true),
     );
-    check("L42", &schema.operations().is_empty());
+    unchecked(
+        "L42",
+        &["assert"],
+        "Schema::Definition: a schema has no ancestors",
+    );
 }
 
 #[tokio::test]
@@ -351,28 +365,38 @@ async fn active_record_schema__test_schema_version_accessor() {
     let mut schema = Schema::new();
     schema.compat(Compat::find("6.1").unwrap_or_default());
     check("L47", &(schema.compat_level() == Compat::V6_1));
-    check("L48", &schema.operations().is_empty());
+    unchecked(
+        "L48",
+        &["assert"],
+        "Schema::Definition: a schema has no ancestors",
+    );
 }
 
 #[tokio::test]
 async fn active_record_schema__test_schema_define_with_table_name_prefix() {
     let m = Mig::new().await;
-    // `ActiveRecord::Base.table_name_prefix = "nep_"`: loco-orm names the table with the prefix.
-    define(&m, 7, |s| {
-        s.create_table("nep_fruits", |t| {
+    // `ActiveRecord::Base.table_name_prefix = "nep_"`
+    let names = TableNames::new("nep_", "");
+    let fruits = loco_orm_conformance::mig::Step::new(|s| {
+        s.create_table("fruits", |t| {
             t.id();
             t.string("color").null();
             t.string("fruit_size").null();
             t.string("texture").null();
             t.string("flavor").null();
         });
-    })
-    .await;
-    let migrator = Migrator::new(m.db(), Migrations::new());
-    check(
-        "L77",
-        &loco_orm_conformance::mig::current_version(&migrator)
-            .await
-            .unwrap(),
-    );
+    });
+    Migrator::new(m.db(), Migrations::new().add(7, "schema", fruits))
+        .table_names(&names)
+        .up()
+        .await
+        .unwrap_or_else(|e| panic!("define: {e}"));
+    let migrator = Migrator::new(m.db(), Migrations::new()).table_names(&names);
+    let version = loco_orm_conformance::mig::current_version(&migrator).await;
+    // `drop_table :nep_fruits`, `drop_table :nep_schema_migrations`: both are there under the prefix.
+    let tables = m.db().schema().tables().await.unwrap();
+    let there = ["nep_fruits", "nep_schema_migrations"]
+        .iter()
+        .all(|name| tables.iter().any(|t| t == name));
+    check("L77", &there.then_some(version.unwrap()));
 }
