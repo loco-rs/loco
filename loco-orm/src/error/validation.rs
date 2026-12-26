@@ -332,7 +332,7 @@ impl ValidationErrors {
         }
     }
 
-    /// [`details`](Self::details) with the refused value, where the rule recorded one (`unique`
+    /// [`details`](Self::details) with the refused value, where the rule recorded one (`uniqueness`
     /// does): Rails' `errors.details` entries `{error: :taken, value: "ann@example.com"}`.
     pub fn details_valued(
         &self,

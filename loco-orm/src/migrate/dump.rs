@@ -196,7 +196,7 @@ impl DumpOptions {
 
     /// Dump a foreign key without its name when `unnamed` answers `true` for the name
     /// (Rails `SchemaDumper.fk_ignore_pattern`). A name loco-orm derives
-    /// (`fk_<table>_<columns>`) is never dumped.
+    /// (`fk_rails_<hash>`) is never dumped.
     #[must_use]
     pub fn fk_ignore_where(
         mut self,

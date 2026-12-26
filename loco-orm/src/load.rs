@@ -4515,7 +4515,7 @@ impl<R: Relation, N> Include<R, N> {
     }
 
     /// At most `n` target rows for each parent, the first `n` in the include's `order`
-    /// (Rails `limit_per_parent`): one statement numbers the rows
+    /// (Active Record has no counterpart): one statement numbers the rows
     /// `ROW_NUMBER() OVER (PARTITION BY <owner key> ORDER BY ..)` and keeps the numbers `<= n`.
     #[must_use]
     pub const fn limit_per_parent(mut self, n: u64) -> Self {
@@ -4842,7 +4842,7 @@ where
 
 // ---- hop-by-hop through preload ------------------------------------------------------
 
-/// Whether a link is read by a plain statement of its own table: no polymorphic type, no
+/// Whether a link is read by a plain statement of its own table: no
 /// composite key, no scope part a single-table statement cannot hold, a key decoder stamped.
 fn hop_walkable(hop: &Hop) -> bool {
     hop.rest.is_empty()
@@ -6271,7 +6271,7 @@ pub trait RelationOps: Relation {
         Include::<Self, ()>::new().filter(condition)
     }
 
-    /// At most `n` target rows for each parent (Rails `limit_per_parent`): the first `n`
+    /// At most `n` target rows for each parent: the first `n`
     /// in the include's `order`, in one statement.
     fn limit_per_parent(self, n: u64) -> Include<Self, ()> {
         Include::<Self, ()>::new().limit_per_parent(n)
@@ -6442,8 +6442,8 @@ pub trait RelationOps: Relation {
         Ok(Cond::from_node(eq_sets(hop.from_table, sets)))
     }
 
-    /// Source rows that have no related row. One link is `NOT EXISTS`; a `through` chain follows
-    /// Rails' `where.missing`, a `LEFT OUTER JOIN` along the whole chain with the last table's
+    /// Source rows that have no related row. As Rails'
+    /// `where.missing`, a `LEFT OUTER JOIN` along the whole chain with the last table's
     /// key `IS NULL`: a row is reported when any link on some path dead-ends, so an owner with
     /// one empty middle row is missing even if its other middle rows lead somewhere.
     /// A query's `filter` writes exactly that join, so the rows repeat as Rails' do; inside

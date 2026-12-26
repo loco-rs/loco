@@ -1,10 +1,7 @@
 //! Renders `ast::ddl` into DDL text, all of it written here as text.
 //! Every statement is literal SQL with no binds, so `Migrator::plan` can print it.
 //!
-//! Quirks kept byte for byte: SQLite drops `CONSTRAINT "name"` before an inline
-//! foreign key (PostgreSQL keeps it); `CREATE TABLE` ends with ` )`; the rebuild's
-//! `DROP`/`RENAME` and `RENAME TABLE` quote `schema.t` as one identifier; a foreign
-//! key name containing `"` is `Unsupported`.
+//! A quirk kept byte for byte: PostgreSQL's `CREATE TABLE` ends with ` )`.
 
 use std::fmt::Write as _;
 

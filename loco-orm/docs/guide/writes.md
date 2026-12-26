@@ -10,21 +10,21 @@ Section numbers run across the topic pages; [the index](index.md#numbered-sectio
 - [28. Inserting without reading back](#28-inserting-without-reading-back)
 - [34. Insert from a select](#34-insert-from-a-select)
 - [51. Autosave: saving a record with what it owns](#51-autosave-saving-a-record-with-what-it-owns)
-- [59. Dirty tracking and `create_with`](#59-dirty-tracking-and-createwith)
+- [59. Dirty tracking and `create_with`](#59-dirty-tracking-and-create_with)
 - [60. Nested attributes: saving what a form sends](#60-nested-attributes-saving-what-a-form-sends)
 - [69. Forcing, clearing and locking a changed column](#69-forcing-clearing-and-locking-a-changed-column)
-- [71. Counter updates: `update_counters`, `increment_counter`, `reset_counters`](#71-counter-updates-updatecounters-incrementcounter-resetcounters)
-- [72. `annotate` and `create_all`](#72-annotate-and-createall)
-- [79. `to_sql`, grouped and joined `update_all`, row values](#79-tosql-grouped-and-joined-updateall-row-values)
+- [71. Counter updates: `update_counters`, `increment_counter`, `reset_counters`](#71-counter-updates-update_counters-increment_counter-reset_counters)
+- [72. `annotate` and `create_all`](#72-annotate-and-create_all)
+- [79. `to_sql`, grouped and joined `update_all`, row values](#79-to_sql-grouped-and-joined-update_all-row-values)
 - [81. Persistence recipes](#81-persistence-recipes)
-- [98. `excluding`, `in_order_of`, and a composite-key bulk delete](#98-excluding-inorderof-and-a-composite-key-bulk-delete)
-- [101. `new`, `build` and `first_or_initialize` on a relation, `find_or_create_by` that survives a race](#101-new-build-and-firstorinitialize-on-a-relation-findorcreateby-that-survives-a-race)
+- [98. `excluding`, `in_order_of`, and a composite-key bulk delete](#98-excluding-in_order_of-and-a-composite-key-bulk-delete)
+- [101. `new`, `build` and `first_or_initialize` on a relation, `find_or_create_by` that survives a race](#101-new-build-and-first_or_initialize-on-a-relation-find_or_create_by-that-survives-a-race)
 - [103. A draft that reads back, and a hook that writes](#103-a-draft-that-reads-back-and-a-hook-that-writes)
 - [115. Soft delete](#115-soft-delete)
 - [119. Rows that cannot be written, values that tidy themselves, tokens, and touches that wait](#119-rows-that-cannot-be-written-values-that-tidy-themselves-tokens-and-touches-that-wait)
 - [144. Write SQL, touches and the remaining STI rows](#144-write-sql-touches-and-the-remaining-sti-rows)
 - [150. Drafts from a record and table-name settings](#150-drafts-from-a-record-and-table-name-settings)
-- [178. A bulk expression update without the `updated_at` stamp](#178-a-bulk-expression-update-without-the-updatedat-stamp)
+- [178. A bulk expression update without the `updated_at` stamp](#178-a-bulk-expression-update-without-the-updated_at-stamp)
 - [208. Set a column from a subquery](#208-set-a-column-from-a-subquery)
 - [450. A record that is not stored yet](#450-a-record-that-is-not-stored-yet)
 
@@ -62,8 +62,8 @@ the rule off and let the index decide.
 
 A row that is found hashes no password: `Tag::new()..` is only hashed when it is inserted.
 
-Rails `find_or_initialize_by` is `find_or_initialize_by(condition, new, db)`
-([section 101](#101-new-build-and-firstorinitialize-on-a-relation-findorcreateby-that-survives-a-race)):
+Rails `find_or_initialize_by` is `find_or_initialize_by(condition, new).on(db)`
+([section 101](#101-new-build-and-first_or_initialize-on-a-relation-find_or_create_by-that-survives-a-race)):
 it answers the row, or the unsaved one to `create`.
 
 ## 28. Inserting without reading back
@@ -83,7 +83,7 @@ let one = Item::new()
     .set(Item::flags, 0)
     .insert().on(db)
     .await?;
-// Many rows: one statement (on the pool; a long list is chunked inside its own transaction).
+// Many rows: one statement; a list too long for one is several, all or nothing.
 let many = db
     .transaction(async |tx| {
         let rows = ["Spoon", "Fork", "Knife"].map(|name| {
@@ -107,25 +107,26 @@ a `NewRow` — and gives an `InsertMany`:
 
 | Method | Result |
 |---|---|
-| `.run().on(tx)` | `u64`, the rows inserted |
-| `.returning().on(tx)` | `Vec<Item>`, the stored rows in input order |
+| `.run().on(db)` | `u64`, the rows inserted |
+| `.returning().on(db)` | `Vec<Item>`, the stored rows in input order |
+| `.returning_keys().on(db)` | the keys of the rows inserted, in input order |
 | `.on_conflict_ignore()` | rows that would break a unique constraint are skipped (`ON CONFLICT DO NOTHING`) instead of failing the statement; they are not counted and not returned |
 
-Columns a row does not set are left to the database default, and `created_at` and
-`updated_at` are filled in as `create` does. Hooks do not run. No rows means no
+Every row sets the same columns as the first one, as in Rails; another list is
+`Error::Configuration` ("All objects being inserted must have the same keys"). The columns
+the rows do not set are left to the database default, and `created_at` and
+`updated_at` are filled in as `create` does. Hooks do not run. The `#[validate]` rules that need no
+query do (Rails runs none); `.skip_validation()` on a shape leaves them out. No rows means no
 statement and `Ok(0)`.
 
 The rows go out as `INSERT INTO … VALUES (…), (…), …`. One statement can carry
-32,766 binds on SQLite and 65,535 on PostgreSQL, so a long list is split, and so is
-a list whose rows set different optional columns (neighbouring rows with the same
-columns share a statement). Because that can be several statements, `run` and
-`returning` take a transaction or savepoint, not a `Db`: either every row is
-inserted or none is.
+32,766 binds on SQLite and 65,535 on PostgreSQL, so a long list is split. Several statements on a `Db` run in a transaction of their
+own, and inside a transaction they join it: either every row is inserted or none is.
 
 ## 34. Insert from a select
 
-Laravel's `insertUsing` and Rails' `insert_all` from a relation copy rows from one query
-into a table without bringing them into the program. Here it is
+Laravel's `insertUsing` copies rows from one query into a table without bringing them into the
+program (Rails has no such method). Here it is
 `Model::insert_select(columns, select)`: `columns` is one column of the target model or a
 tuple of up to eight, and `select` is a query projected onto one expression per column.
 The statement is a single `INSERT INTO … (…) SELECT …`.
@@ -156,8 +157,10 @@ select that does not fit does not compile. An expression is fine when its type f
 name (`created_at`, `updated_at`) are set to the clock's now, as `create` does; columns the
 statement does not name keep their database defaults. `run` returns the number of rows
 inserted, and a select that can return nothing sends nothing. Hooks and validations do
-not run, as with `insert_all`. There is no `on_conflict_ignore`: SQLite would read
-`ON CONFLICT` after the `SELECT` as part of a join.
+not run. `.on_conflict_ignore()` skips the rows that hit a unique
+constraint (`ON CONFLICT DO NOTHING`), and `run` counts the ones that went in. On SQLite the select
+then needs a condition, a group, an order or a limit of its own: right after a bare `FROM t`, SQLite reads `ON` as a
+join's and refuses the statement.
 
 ## 51. Autosave: saving a record with what it owns
 
@@ -184,20 +187,31 @@ without it. A record queued with `Destroy` is not validated. `.skip_validation()
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> {
+# let db = loco_orm::guide::bookstore::worlds::memory_db().await;
+# loco_orm::guide::bookstore::worlds::create_table::<Captain>(&db).await?;
+# loco_orm::guide::bookstore::worlds::create_table::<Ship>(&db).await?;
+# loco_orm::guide::bookstore::worlds::create_table::<Bird>(&db).await?;
+# run(&db).await }
+#[model(table_name = "captains")]
+#[has_one(ship: Ship, autosave)]
+#[has_many(birds: Bird, autosave)]
+pub struct Captain { pub id: Id<Captain>, pub name: Option<String> }
 # async fn run(db: &Db) -> Result<()> {
-# let ship: Ship = any();
-# let polly: Bird = any();
 let hook = Graph::create(Captain::new().set(Captain::name, "Hook"))
     .has_one(Captain::ship, Ship::new().set(Ship::name, "Jolly Roger"))
     .has_many(Captain::birds, Bird::new().set(Bird::name, "Polly").set(Bird::color, "green"))
     .save().on(db)
     .await?;
+# let ship = Ship::query().sole().on(db).await?;
+# let polly = Bird::query().sole().on(db).await?;
 Graph::of(&hook)
     .has_one(Captain::ship, Graph::update(ship.change().set(Ship::name, "Black Pearl")))
     .has_many(Captain::birds, Destroy(polly))
     .save().on(db)
     .await?;
+assert_eq!(Ship::query().sole().on(db).await?.name.as_deref(), Some("Black Pearl"));
+assert_eq!(Bird::query().count().on(db).await?, 0);
 # Ok(()) }
 ```
 
@@ -213,22 +227,27 @@ already has is not a change.
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> {
+# let db = loco_orm::guide::bookstore::worlds::memory_db().await;
+# loco_orm::guide::bookstore::worlds::create_table::<Bird>(&db).await?;
+# run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
-# let bird: Bird = any();
+# let bird = Bird::new().set(Bird::name, "hen").set(Bird::legs, 2).create().on(db).await?;
+let (hen, cock, grey) = (Some("hen".to_owned()), Some("cock".to_owned()), Some("grey".to_owned()));
 let change = bird.clone().change().set(Bird::name, "cock").set(Bird::legs, 2);   // legs already 2
-change.has_changes_to_save();                          // true
-change.changed();                             // [name] (typed ColumnRef, `.is(Bird::name)`)
-change.will_save_change_to(Bird::name);       // true
-change.attribute_was(Bird::name);             // Some("hen")
-change.attribute_change(Bird::name);          // Some((Some("hen"), Some("cock")))
+assert!(change.has_changes_to_save());
+assert!(change.changed().len() == 1 && change.changed()[0].is(Bird::name));      // typed ColumnRef
+assert!(change.will_save_change_to(Bird::name));
+assert_eq!(change.attribute_was(Bird::name), hen);
+assert_eq!(change.attribute_change(Bird::name), Some((hen.clone(), cock.clone())));
 let change = change.restore(Bird::name);      // take it back: nothing left to write
+assert!(!change.has_changes_to_save());
 
 let saved = bird.change().set(Bird::name, "cock").set(Bird::color, "grey").update_saved().on(db).await?;
-saved.has_saved_changes();                    // true
-saved.saved_change_to(Bird::color);           // Some((None, Some("grey")))
-saved.attribute_before_last_save(Bird::name); // Some("hen")
-saved.name.clone();                                   // the record, as stored
+assert!(saved.has_saved_changes());
+assert_eq!(saved.saved_change_to(Bird::color), Some((None, grey)));
+assert_eq!(saved.attribute_before_last_save(Bird::name), hen);
+assert_eq!(saved.name, cock);                 // the record, as stored
 # Ok(()) }
 ```
 
@@ -288,17 +307,22 @@ A query is also where a new row starts. Its equality conditions are the row's fi
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> {
+# let db = loco_orm::guide::bookstore::worlds::memory_db().await;
+# loco_orm::guide::bookstore::worlds::create_table::<Bird>(&db).await?;
+# run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
 let green = Bird::query().filter(Bird::color.eq("green"));
-let parrot = green.clone().create(Bird::new().set(Bird::name, "parrot")).on(db).await?;   // color green
+let parrot = green.clone().create(Bird::new().set(Bird::name, "parrot")).on(db).await?;
+assert_eq!(parrot.color.as_deref(), Some("green"));
 let scope = green.create_with(Bird::new().set(Bird::color, "red"));
-scope.scope_for_create().get(Bird::color);                // Some("red")
+assert_eq!(scope.scope_for_create().get(Bird::color).as_deref(), Some("red"));
 let (bird, created) = Bird::query()
     .filter(Bird::name.eq("bob"))
     .create_with(Bird::new().set(Bird::color, "teal"))
     .first_or_create(Bird::new()).on(db)                     // find bob, else create him teal
     .await?;
+assert!(created && bird.color.as_deref() == Some("teal"));
 # Ok(()) }
 ```
 
@@ -384,16 +408,18 @@ The rules are Rails' (`assign_nested_attributes_for_*`):
   owner as `birds.name` (`birds[1].name` with `index_errors`, the position in the params).
   Nothing is written when any of them fails, also inside your own transaction;
   `Graph::validate()` reports the owner and the new records together, an update by id is read
-  at `save`;
+  at `save`.
 
-Not provided: nested attributes on `has_and_belongs_to_many` (H1), nested attributes of nested
-attributes (`parts_attributes: [{trinkets_attributes: ..}]`), a `limit` that is a method or a
-proc, and `reject_if` that reads the owner (its parameter is the record's params).
+A `has_and_belongs_to_many` takes `nested(..)` too: a new record is created and linked. When the
+target has `nested` `has_many` or `has_one` relations of its own, its params carry them as `<relation>_attributes`
+(`parts_attributes: [{trinkets_attributes: ..}]`). `limit_fn = path` (`fn() -> usize`) computes the limit and
+`limit_of = path` (`fn(&Captain) -> usize`) reads it from the stored owner; `reject_if_of = path` is a
+`fn(Option<&Captain>, &BirdParams) -> bool` that sees the owner (`None` when it is new).
 
 ## 69. Forcing, clearing and locking a changed column
 
-`attribute_will_change!`, `clear_attribute_change` and `attr_readonly` are three small
-methods on the changeset. Every `update` here goes through `change()`; nothing mutates
+`attribute_will_change!` and `clear_attribute_change` are small methods on the changeset, and
+`attr_readonly` is a column option. Every `update` here goes through `change()`; nothing mutates
 the record.
 
 ```rust
@@ -401,7 +427,10 @@ the record.
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> {
+# let db = loco_orm::guide::bookstore::worlds::memory_db().await;
+# loco_orm::guide::bookstore::worlds::create_table::<Pirate>(&db).await?;
+# run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
 // `pirate.catchphrase_will_change!`: the column is a change with the same value on both sides,
 // and the update writes it (one statement, only that column).
@@ -437,8 +466,8 @@ A readonly foreign key is kept by the association writers too. `post.assoc(Post:
 move a stored record return `Error::ReadonlyAttribute` and write nothing. As in Rails, letting children of
 a `has_many` go (`remove`, `clear`, `dependent = nullify`) still sets the key to NULL.
 
-`Pirate::query_constraints_list()` is `None` (a model has one
-key column; `query_constraints` is a gap). A class-level verb inside `scoping { }` is an
+`Pirate::query_constraints_list()` is `None` for a model with one key column, and the columns of
+`#[model(query_constraints = (..))]` or of a composite key otherwise. A class-level verb inside `scoping { }` is an
 explicit query: `Topic::filter(scope).filter(Topic::id.eq(id)).first().on(db).await.required()`.
 Tested in `loco-orm/tests/suite_f/grp_d1838_dy/d2_features.rs`.
 
@@ -496,13 +525,14 @@ pub struct Topic { /* .. */
 Topic::counters([id]).reset(Topic::replies).touch().update().on(db).await?;
 
 // Topic.counter_cache_column?("replies_count")
-Topic::counter_cache_columns().contains(&"replies_count");
+assert!(Topic::counter_cache_columns().contains(&"replies_count"));
 # Ok(()) }
 ```
 
 `reset_counters(id, :undefined_count)` is a compile error (the relation is not an item of the
 model); a string name or a string id is not a form here. `increment_counter`/`decrement_counter`
-are `add(col, n)` with the sign of `n`. Counter caches over a composite-key relation are not covered: use a single-column key for a counter.
+are `add(col, n)` with the sign of `n`. A `counter_cache` over a composite foreign key is kept too
+(`tests/suite_h/grp_e3_filter/ea_composite_counter.rs`).
 
 ## 72. `annotate` and `create_all`
 
@@ -510,7 +540,7 @@ are `add(col, n)` with the sign of `n`. Counter caches over a composite-key rela
 `Select`) adds `/* note */` after the select's own clauses and before `ORDER BY`, `LIMIT` and a lock,
 as Rails does. Repeats and blank notes are dropped, `merge` appends the other query's notes, and `/*` or `*/`
 inside a note are spaced apart (`/ *`, `* /`); a note that is already a comment loses its own
-delimiters. Only selects carry the comment.
+delimiters. A query's `update_all` and `delete_all` carry the comment at the end of the statement.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -542,7 +572,7 @@ nest.related(Nest::birds_with_note).all().on(db).await?;
 ```
 
 **`create_all` is `create` over a list.** `relation.create([{..}, {..}])` in Rails is
-`query.create_all(shapes, db)`: one `create` per shape, in order, each starting with the query's
+`query.create_all(shapes).on(db)`: one `create` per shape, in order, each starting with the query's
 equality conditions and `create_with` values (so a `related(..)` query sets the owner's key). It
 answers the rows created; the first error stops the loop, rows already inserted stay.
 
@@ -620,7 +650,7 @@ PriceEstimate::filter(PriceEstimate::estimate_of.any_of([Estimated::Treasure(tre
 
 ## 81. Persistence recipes
 
-Rails' `Topic.destroy(1)` is a find and a `delete` of the record (its `dependent = delete` replies go
+Rails' `Topic.destroy(1)` is a find and a `destroy` of the record (its `dependent = delete` replies go
 with it); `Topic.delete(1)` is a delete by key that touches no dependents; `where("1=0").scoping { .. }` is the
 explicit query. A timestamp column that is not managed takes the instant you give it, which is Rails'
 `update_columns(.., updated_at: t)`:
@@ -710,8 +740,8 @@ value: `DELETE FROM t WHERE (a, b) IN (SELECT a, b FROM t JOIN ..)`. A grouped q
 `Query::build(new)` is Rails' `relation.new(attrs)`: an unsaved row that starts as `Query::create`
 would start it (the values you give, over `create_with`, over the query's equality conditions). It is a
 `Built<M>`: it reads what it holds (`get(Model::column)`), checks the model's `#[validate]` rules
-(`validate()`, Rails `valid?`), and `create(db)` writes it. `build_many` is `relation.new([..])`.
-`first_or_initialize(new, db)` and `find_or_initialize_by(condition, new, db)` answer an `OrNew<M>`:
+(`validate()`, Rails `valid?`), and `create().on(db)` writes it. `build_many` is `relation.new([..])`.
+`first_or_initialize(new).on(db)` and `find_or_initialize_by(condition, new).on(db)` answer an `OrNew<M>`:
 `Found(row)`, or `New(built)` when nothing matched (`new_record()` is Rails `new_record?`). `find_or_initialize_by`
 reads with no implicit order (Rails `find_by`), `first_or_initialize` orders by the key (Rails `first`).
 
@@ -806,8 +836,8 @@ impl Callbacks for Frog {
 
 ## 115. Soft delete
 
-A model with one `#[soft_delete] deleted_at: Option<Timestamp>` field is soft-deleted: `delete`
-sets the marker instead of removing the row, and every query leaves marked rows out. Rails has no
+A model with one `#[soft_delete] deleted_at: Option<Timestamp>` field is soft-deleted: `destroy`
+and `delete` set the marker instead of removing the row, and every query leaves marked rows out. Rails has no
 soft delete (people reach for `default_scope`, which leaks into every association); here it is
 built in, and a default scope you write stays a separate, explicit thing.
 
@@ -883,22 +913,24 @@ reads them from a record.
 - The unfiltered-write guard still holds: `Post::query().delete_all().on(db)` is
   `Error::UnfilteredWrite` even though the soft term is on the query; `.all_rows()` says it is meant.
 
-**Writes.** `delete` is one `UPDATE` setting `deleted_at` and `updated_at` to the connection's
-clock (`ConnectOptions::clock`, the one `created_at` uses), checked against `#[lock_version]` and
-bumping it. A row already marked is not stamped again (a second `delete` is `NotFound`/`Stale`,
-as deleting a deleted row is). `delete_all` does the same in bulk, and `restore` is an update
+**Writes.** `destroy` sets `deleted_at` and `updated_at` to the connection's clock
+(`ConnectOptions::clock`, the one `created_at` uses) in one `UPDATE`, checked against `#[lock_version]` and
+bumping it. A row already marked is not stamped again (a second `destroy` is `NotFound`/`Stale`,
+as destroying a deleted row is). `record.delete()` is the same `UPDATE` without callbacks, `dependent`, counters or
+the lock check, as Rails' `delete` is, and `Ok` for a row already marked. `delete_all` does it in bulk, and `restore` is an update
 that clears the marker and sets `updated_at`: its update hooks run, no validation does.
-`restore` moves a `counter_cache` back up by one, as `delete` moved it down. `force_destroy` and
+`restore` moves a `counter_cache` back up by one, as `destroy` moved it down. `force_destroy` and
 `force_delete_all` really delete; `force_delete_all` keeps the query's own filter, so a marked
 row is outside it unless the query says `with_deleted()`.
 `restore`, `force_destroy`, `force_delete_all` and `delete_all` need the primary: they do not
 compile on a `Replica`. `restore` and `with_deleted` exist only on a model with `#[soft_delete]`.
 
-**Callbacks and `dependent`.** A soft `delete` runs the delete callbacks (`before_destroy`,
-`after_delete`, commit hooks) and the `dependent` options, exactly like a plain delete, with one
-difference: a child that is itself soft-deleted is soft-deleted too (`dependent = delete` runs
-the child's `delete`, `dependent = delete_all` is one `UPDATE`), and `nullify` and `restrict`
-read live children only. `force_destroy`, and the delete of a model that is not soft, take the
+**Callbacks and `dependent`.** A soft `destroy` runs the destroy callbacks (`before_destroy`,
+`after_destroy`, commit hooks) like a plain one. Its row is still there, so of the `dependent` options only these act: a
+child that is itself soft-deleted is marked too (`dependent = delete` runs the child's `destroy`,
+`dependent = delete_all` is one `UPDATE`), and the `restrict` options refuse when there is a live child. Children
+of a model that is not soft are left as they are, and `nullify` does nothing.
+`force_destroy`, and the `destroy` of a model that is not soft, take the
 children with them for real (marked ones included), so a foreign key never points at a missing
 parent. `restore` does not restore the children: they were soft-deleted by their own marker, and
 restoring them is a decision for the caller.
@@ -928,7 +960,7 @@ Five Rails record features that a record-as-value model can state in types.
 **`readonly` is a row type.** `Query::readonly()` hands back `Readonly<M>` rows. A `Readonly` row can
 be read (`attribute(col)`, `Serialize`, `Debug`) and has no `change`, `delete`, `touch` or
 association writer, so Rails' `ReadOnlyRecord` is a compile error. `.writable()` is `readonly(false)`;
-`into_writable()` is Rails' `dup`, the one explicit way out.
+a `clone` stays readonly, as Rails' `dup` does, and `into_writable()` is the one explicit way out.
 
 <!-- no_run: needs rows or schema the fence does not set up (a seeded table, a unique index or other models) -->
 ```rust
@@ -995,7 +1027,7 @@ Widget::query().filter(Widget::code.eq(Widget::normalize_code(" ab1"))).sole().o
 
 A normalizer of a nullable column returns an `Option` (`None` stores NULL). Rails' `apply_to_nil: true` is
 `#[column(normalize = f, apply_to_nil)]` on an `Option` column, with `f: fn(Option<T>) -> Option<T>`: an explicit
-`.nick(None::<String>)` or a changeset that clears the column goes through `f`; a column the create shape never
+`.set(Model::nick, None::<String>)`, on a create shape or a changeset, goes through `f`; a column the create shape never
 sets stays NULL, and `Model::normalize_nick(None::<String>)` is `normalize_value_for(:nick, nil)`. `normalizes`
 over an `Option<Encrypted<S>>` column takes `fn(Encrypted<S>) -> Option<Encrypted<S>>` and runs before the value
 is sealed. `tests/suite_k/grp_xf_z1/xj_trial.rs`, corpus app `normalizes`.
@@ -1046,8 +1078,8 @@ let again = widget.regenerate(Widget::token).on(db).await?;
 # Ok(()) }
 ```
 
-**`touch(time:)` and `touch_later`.** `touch_at(time, db)` and `touch_columns_at(cols, time, db)` stamp
-`time`. `touch_later(db)` inside a transaction queues the `UPDATE`: it goes out once, just before the commit (a savepoint release sends nothing), and a rollback of the savepoint drops it; rows read meanwhile still hold the
+**`touch(time:)` and `touch_later`.** `touch_at(time).on(db)` and `touch_columns_at(cols, time).on(db)` stamp
+`time`. `touch_later().on(db)` inside a transaction queues the `UPDATE`: it goes out once, just before the commit (a savepoint release sends nothing), and a rollback of the savepoint drops it; rows read meanwhile still hold the
 old stamps, the row it returns holds the new ones. `belongs_to(.., touch = happy_at)` also stamps the
 parent's `happy_at`. `touch_columns` refuses a `#[column(readonly)]` column at compile time.
 
@@ -1066,7 +1098,7 @@ tx.commit().await?;                                  // the one UPDATE
 ```
 
 **Guards, not blocks.** `Model.no_touching { .. }` and `Model.suppress { .. }` are executors you hold:
-`let quiet = db.no_touching::<Widget>();` then `widget.touch(&quiet)` leaves the stamps alone, and
+`let quiet = db.no_touching::<Widget>();` then `widget.touch().on(&quiet)` leaves the stamps alone, and
 `db.suppress::<Widget>()` makes a `create`/`update` through it answer `Error::Suppressed`. Code that
 holds another executor is not affected, and there is no thread state to restore.
 
@@ -1076,8 +1108,9 @@ create or an update returns keeps the value, as in Rails, so `valid()` and a lat
 from the database holds the field's default.
 `#[has_many(frozen_toys: Toy, foreign_key = pet_id, readonly)]` (Rails `-> { readonly }`) loads
 `Readonly<Toy>` rows. `#[column(normalize = f)]` columns normalize in `eq`, `ne`, `in_list`, `update_all`
-and `insert_all` as well. A virtual `attribute :x, :decimal` with precision and scale, and a write from
-inside a hook, are known gaps (`transient-decimal-cast`, `hook-writes`). `tests/suite_l/rr_features.rs` runs this page on SQLite and
+and `insert_all` as well. A virtual `attribute :x, :decimal` with precision and scale is
+`#[transient(decimal(precision = p, scale = s))]`, and a hook that writes is
+[section 103](#103-a-draft-that-reads-back-and-a-hook-that-writes). `tests/suite_l/rr_features.rs` runs this page on SQLite and
 Postgres (`guide_record_page`); `tests/ui/rr_*.rs` are the programs that must not compile.
 
 ## 144. Write SQL, touches and the remaining STI rows
@@ -1088,7 +1121,7 @@ Postgres (`guide_record_page`); `tests/ui/rr_*.rs` are the programs that must no
 
 **Unbounded decimals.** `t.decimal_unbounded("value_of_e")` declares `numeric` (PostgreSQL) / `decimal` (SQLite) with no precision and scale, and a model declares the column as `Option<Decimal>`.
 
-**Queued parent touches.** In a transaction (a `Db::transaction` closure, a `transaction` block or a `begin_savepoint` guard) the `UPDATE` of a `belongs_to(touch)` parent is queued (Rails `touch_later`): several writes that touch one parent send one `UPDATE` before the outer commit, for a parent with no callbacks. A test harness's fixture transaction sends it with the write. Touches that name different columns are one `UPDATE` with their union and the latest stamp, and a parent deleted in the transaction is not touched. Inside the block the parent still reads its old stamp (`invoice.reload(&block)`), and the `UPDATE` goes out when the block commits; a parent with callbacks of its own is touched at once.
+**Queued parent touches.** In a transaction (a `Db::transaction` closure, a `transaction` block or a `begin_savepoint` guard) the `UPDATE` of a `belongs_to(touch)` parent is queued (Rails `touch_later`): several writes that touch one parent send one `UPDATE` before the outer commit, for a parent with no callbacks. A test harness's fixture transaction sends it with the write. Touches that name different columns are one `UPDATE` with their union and the latest stamp, and a parent deleted in the transaction is not touched. Inside the block the parent still reads its old stamp (`invoice.reload().on(&block)`), and the `UPDATE` goes out when the block commits; a parent with callbacks or `touch` parents of its own is touched at once.
 
 **Counter and touch in one `UPDATE`.** `belongs_to(topic, counter_cache = replies_count, touch)` (and `#[polymorphic(.., counter_cache = c, touch = col)]`) keeps the count, the stamps and the lock in one statement: `UPDATE cars SET wheels_count = COALESCE(wheels_count, 0) + 1, lock_version = COALESCE(lock_version, 0) + 1, updated_at = ?, wheels_owned_at = ? WHERE id = ?`. A wheel update that does not move its car (`size = 42`) touches alone, as before; moving the reference counts and stamps both cars, one `UPDATE` each.
 
@@ -1096,8 +1129,8 @@ Postgres (`guide_record_page`); `tests/ui/rr_*.rs` are the programs that must no
 
 ## 150. Drafts from a record and table-name settings
 
-`Model::new_from(&record)` is Rails' `dup`: a create shape with the record's values, ready to change and
-create. The create shape is `Clone`, as a new Rails record is. A column equal to its
+`Model::new_from(&record)` is Rails' `dup`: a create shape with the record's values but for the key, the managed timestamps
+and the lock version, ready to change and create. The create shape is `Clone`, as a new Rails record is. A column equal to its
 `#[column(initial = f)]` value is not a change, so `will_save_change_to` answers as Rails does for a column
 default.
 
@@ -1129,7 +1162,7 @@ pub struct Category2 { pub id: Id<Category2> }
 # fn main() {}
 ```
 
-There is no run-time setter and a subclass does not inherit a prefix; an explicit `table = ".."` wins.
+There is no run-time setter and a subclass does not inherit a prefix; an explicit `table_name = ".."` wins.
 
 `cast::<T>(e)` (`use loco_orm::sql::cast`) is `CAST(e AS T)`: `cast::<i64, _>(Client::account_id)` joins a 32-bit foreign key to a 64-bit key.
 
@@ -1137,7 +1170,7 @@ There is no run-time setter and a subclass does not inherit a prefix; an explici
 
 `loco_orm::after_all_commit(&[&outer, &inner], f)` is Rails' `ActiveRecord.after_all_transactions_commit`: the blocks (a `Transaction` or `Savepoint`, of any `Db`) are named because there is no ambient connection to ask; `f` runs once every one has committed, is dropped if any rolls back, and runs at once for an empty list.
 
-A hook that writes other rows (`before_save { Book.create; throw :abort }`) is `Callbacks::before_save_in`; it gets an executor that can write, and an `Err` stops the save and, inside a transaction, takes the rows the hook wrote back:
+A hook that writes other rows (`before_save { Book.create; throw :abort }`) is `Callbacks::before_save_in`; it gets an executor that can write, and an `Err` stops the save. On a pool the rows the hook wrote go back with it; for a `create` inside a transaction of yours they stay until you roll it back:
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -1231,8 +1264,8 @@ Visit::filter(Visit::ended_at.is_null())
 `Query::correlate::<Outer>()` opens a subquery that may read the outer table; `.scalar(expr)` closes it as one value,
 `(SELECT expr FROM child WHERE ..)`, of the expression's type and always nullable (NULL when no row matches). Call
 `correlate` before `filter`, since the filter is what reads the outer table. `seconds_between(later, earlier)` is whole
-seconds: `CAST((julianday(later) - julianday(earlier)) * 86400 AS INTEGER)` on SQLite (floating, truncating toward
-zero) and `CAST(FLOOR(EXTRACT(EPOCH FROM later - earlier)) AS BIGINT)` on PostgreSQL. NULL when either side is NULL.
+seconds: `CAST(ROUND((julianday(later) - julianday(earlier)) * 86400000.0) / 1000 AS INTEGER)` on SQLite (to the
+millisecond, then truncating toward zero) and `CAST(FLOOR(EXTRACT(EPOCH FROM later - earlier)) AS BIGINT)` on PostgreSQL. NULL when either side is NULL.
 
 ## 450. A record that is not stored yet
 
@@ -1266,12 +1299,12 @@ category_id`) reads like any other `through`.
 
 ## 529. update_attribute, toggle!, increment!
 
-`save(validate: false)` and `update_attribute` are `.skip_validation()` on the changeset: callbacks still run and every pending change is written. `toggle!` is that with the flag flipped. `increment!` / `decrement!` are `counters([id]).add(col, n)`: no callbacks, and `updated_at` moves only with `.touch()` or `.touch_columns(..)`. Saving a changeset with no change sends no statement. `loco-orm-corpus/apps/persistx` matches ActiveRecord on SQLite and PostgreSQL.
+`save(validate: false)` and `update_attribute` are `.skip_validation()` on the changeset: callbacks still run and every pending change is written. `toggle!` is `record.toggle_now(col).on(db)`: that with the flag flipped. `increment!` / `decrement!` are `record.increment_now(col, n).on(db)` and `decrement_now`, which answer the stored row; `counters([id]).add(col, n)` is the same statement for keys, where `updated_at` moves only with `.touch()` or `.touch_columns(..)`. Neither runs callbacks. `toggle`, `increment` and `decrement` without `_now` give the changeset. Saving a changeset with no change sends no statement. `loco-orm-corpus/apps/persistx` matches ActiveRecord on SQLite and PostgreSQL.
 
 ## 537. `normalizes` with `apply_to_nil`
 
 `#[column(normalize = f, apply_to_nil)]` is Rails' `normalizes :nickname, with: f, apply_to_nil: true`. `f` takes and returns an
-`Option` (`fn(Option<String>) -> Option<String>`), so it also runs when the value assigned is NULL: `.nickname(None::<String>)` stores
+`Option` (`fn(Option<String>) -> Option<String>`), so it also runs when the value assigned is NULL: `.set(User::nickname, None::<String>)` stores
 what `f(None)` returns (`"anon"`), and `User::normalize_nickname(None::<String>)` is Rails' `normalize_value_for(:nickname, nil)`.
 Like Rails, only an assigned value is normalized: a column the create shape never sets stays NULL, and a finder asked for `is_null()` looks
 for NULL. Without `apply_to_nil` a nil is never passed to `f`. A normalizer on an encrypted column takes and returns the column's type
@@ -1291,13 +1324,24 @@ same one `create` returns, with no row read back. `find_or_create_by` reads firs
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
 # #[model(table_name = "users")]
 # pub struct User { pub id: Id<User>, pub email: Option<String>, pub name: Option<String> }
-# fn main() {}
+# #[model(table_name = "tags")]
+# pub struct Tag { pub id: Id<Tag>, #[validate(uniqueness)] pub name: String }
+# #[tokio::main] async fn main() -> Result<()> {
+# let db = loco_orm::guide::bookstore::worlds::memory_db().await;
+# loco_orm::guide::bookstore::worlds::create_table::<User>(&db).await?;
+# loco_orm::guide::bookstore::worlds::create_table::<Tag>(&db).await?;
+# raw::execute("CREATE UNIQUE INDEX i_users ON users (email)").run().on(&db).await?;
+# raw::execute("CREATE UNIQUE INDEX i_tags ON tags (name)").run().on(&db).await?;
+# raw::execute("INSERT INTO users (email, name) VALUES ('a@x.io', 'Ann')").run().on(&db).await?;
+# raw::execute("INSERT INTO tags (name) VALUES ('rust')").run().on(&db).await?;
+# run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
-// Tag validates `unique` on `name`, and the table has a unique index on it.
+// Tag has `#[validate(uniqueness)]` on `name`, and the table has a unique index on it.
 let refused = Tag::query().create_or_find_by(Tag::name.eq("rust"), Tag::new()).on(db).await;
 assert!(refused.unwrap_err().validation().is_some());      // Rails: an invalid, unsaved Tag
 // A model with only the index: the INSERT fails and the row is read back.
 let (user, created) = User::query().create_or_find_by(User::email.eq("a@x.io"), User::new().set(User::name, "Dup")).on(db).await?;
+assert!(!created && user.name.as_deref() == Some("Ann"));
 # Ok(()) }
 ```
 
@@ -1322,12 +1366,17 @@ and the update writes it); `restore(col)` and `restore_all()` drop the assigned 
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# fn main() {}
-# async fn run(db: Db, note: Note) -> Result<()> {
+# #[tokio::main] async fn main() -> Result<()> {
+# let db = loco_orm::guide::bookstore::worlds::memory_db().await;
+# loco_orm::guide::bookstore::worlds::create_table::<Note>(&db).await?;
+# run(&db).await }
+# async fn run(db: &Db) -> Result<()> {
+# let note = Note::new().set(Note::title, "stored").set(Note::archived, false).set(Note::score, 1).create().on(db).await?;
 let c = note.change().set(Note::title, "memory").set(Note::score, 99).clear_changes();
 assert!(!c.has_changes_to_save());
 assert_eq!(c.attribute(Note::score), Some(99));
-c.update_saved().on(&db).await?;   // no UPDATE
+let saved = c.update_saved().on(db).await?;   // no UPDATE
+assert!(!saved.has_saved_changes());
 # Ok(()) }
 ```
 
@@ -1351,50 +1400,50 @@ Public names the topics of this page use that no earlier section names. Each is 
 | `AttributeHandler` | What an attribute method answers: the attribute's name and the call's arguments. |
 | `AttributeMethods` | Attribute methods called by name (Rails `attribute_method_prefix`, `attribute_method_suffix`, `attribute_method_affix`, `respond_to?`, `public_send`). |
 | `AttributeMethodMatch` | An attribute method name taken apart: the attribute and the method that answers for every attribute. |
-| `ChangeRow` | The `PostChanges` struct `#model` generates: the columns an update sets, for Model::update. |
-| `ChangeSet` | See its rustdoc. |
-| `ChangeSetMany` | See its rustdoc. |
-| `ChangeSetOne` | See its rustdoc. |
-| `JoinHooks` | See its rustdoc. |
-| `LoadedTarget` | See its rustdoc. |
+| `ChangeRow` | The `PostChanges` struct `#[model]` generates: the columns an update sets, for `Record::update`. |
+| `ChangeSet` | A model's changeset type: a `Changes` that carries the column setters. |
+| `ChangeSetMany` | The changeset of every row a query matches (`PostChangeset<ManyRows>`). |
+| `ChangeSetOne` | The changeset of one stored record (`PostChangeset<OneRow>`). |
+| `JoinHooks` | Hooks of a join model that has no primary key (`#[model(primary_key = none, join_hooks)]`), whose rows an association removes by their column values. |
+| `LoadedTarget` | What `Graph::load_target` answers: the stored rows, then the records built and not saved. |
 | `NewRecord` | A finished create shape — every required column set — as one row of InsertMany. |
-| `ScopedMany` | See its rustdoc. |
-| `Shared` | See its rustdoc. |
-| `Sibling` | See its rustdoc. |
-| `TargetMember` | See its rustdoc. |
+| `ScopedMany` | A `has_many` proxy narrowed by a scope (`post.comments.where(..)`). |
+| `Shared` | One new record that two paths of a graph reach: it is written once, by whichever path saves first. |
+| `Sibling` | A record another attachment of the same graph saves first; made with `Graph::saved_into`. |
+| `TargetMember` | A member of a collection's target: a stored row, or a new record built into it. |
 | `Tracked` | A record and the values it had when it was wrapped. |
 | `affix` | `attribute_method_affix prefix:, suffix:`. |
-| `after_find_with` | `after_find` of a row loaded through `inverse`'s owner (Rails sets the inverse instance before `after_find` runs, so the callback may read it): `callback` gets  |
+| `after_find_with` | `after_find` of a row loaded through `inverse`'s owner (Rails sets the inverse instance before `after_find` runs, so the callback may read it): `callback` gets the row and its owner. |
 | `after_initialize_with` | `after_initialize` of a row loaded through `inverse`'s owner; see after_find_with. |
 | `around_destroy_or_skip` | `around_destroy` that may not yield (Yield::Skip): the row stays and the destroy is `NotDestroyed`. |
-| `assigned_link` | See its rustdoc. |
-| `association_changed_on` | See its rustdoc. |
+| `assigned_link` | The foreign-key columns a `belongs_to` attachment sets on the owner, readable before any save. |
+| `association_changed_on` | `association_changed` as a call that reports a deprecated association to `db`. |
 | `association_previously_changed_on` | association_previously_changed as Rails' method call: a deprecated association reports `tire_previously_changed?` to `db`. |
-| `attribute_binds` | See its rustdoc. |
+| `attribute_binds` | Every column's value as the builder holds it, in column order (Rails `attributes_for_database` of an unsaved record). |
 | `attribute_changed` | Rails `title_changed?` for the column `C`. |
-| `build_through` | See its rustdoc. |
-| `contains_built` | See its rustdoc. |
-| `habtm_loaded` | See its rustdoc. |
-| `ids_with_built` | See its rustdoc. |
-| `inverse_loaded` | See its rustdoc. |
-| `inverse_size` | See its rustdoc. |
-| `last_entry` | See its rustdoc. |
+| `build_through` | A create shape for a target of a `through` over one singular link (Rails `organization.posts.build`). |
+| `contains_built` | Rails `include?` of a record added with `build`. |
+| `habtm_loaded` | Attach a record that is already one of the owner's `has_and_belongs_to_many` targets: it is saved when it changed and is not linked again. |
+| `ids_with_built` | Rails `ids_reader` of a collection with new records: a stored child's key, and `None` for each new record. |
+| `inverse_loaded` | Whether the records attached under a `has_one` / `has_many` have their parent set in memory. |
+| `inverse_size` | How many records the inverse collection of the parent attached under a `belongs_to` holds. |
+| `last_entry` | The last member of the target (Rails `last`). |
 | `match_name` | The attribute and the declared affix an attribute method name is made of (what Rails hands to `attribute_missing`). |
-| `morph_target` | See its rustdoc. |
-| `nested_morph` | See its rustdoc. |
-| `nested_target` | What the nested entries of the `has_many` / `has_one` / habtm relation `R` became when the graph saved, in the order they were given (Rails `association(:r).nes |
-| `normalize_changed_in_place` | Rails `normalize_changed_in_place_attributes` (run before `validate`): every attribute that changed in place since it was loaded or assigned (an in-place edit of a JSON document, sa |
+| `morph_target` | The record attached under a polymorphic `belongs_to` as a `T`, before the save; `None` when none was attached. |
+| `nested_morph` | Nested attributes for a polymorphic `belongs_to` (a delegated type): a new `T` built from the params and saved before the owner. |
+| `nested_target` | What the nested entries of the `has_many` / `has_one` / habtm relation `R` became when the graph saved, in the order they were given (Rails `association(:r).nested_attributes_target`); `None` for one that was rejected. |
+| `normalize_changed_in_place` | Rails `normalize_changed_in_place_attributes` (run before `validate`): every attribute that changed in place since it was loaded or assigned is normalized again. |
 | `patterns` | Rails `attribute_method_patterns`: the declared prefix and suffix pairs. |
-| `primary_key_values_present` | See its rustdoc. |
-| `replace_in_memory` | See its rustdoc. |
+| `primary_key_values_present` | Rails `primary_key_values_present?`: every part of the key is set. |
+| `replace_in_memory` | Rails' in-memory `replace` of a loaded target whose rows are the same records: no statement is sent. |
 | `responds_to` | Rails `respond_to?(name)` for the attribute methods. |
-| `run_dependent_async` | `dependent: :destroy_async` (Rails `DestroyAssociationAsyncJob`): the owner's children are not destroyed in its transaction; a DestroyJob naming them goes to th |
-| `run_dependent_async_ensuring` | `dependent: :destroy_async, ensuring_owner_was: :method`: like run_dependent_async, but the job first looks the owner up again, and destroys the children only w |
-| `save_built` | See its rustdoc. |
-| `saved_into` | See its rustdoc. |
-| `set_tracked` | See its rustdoc. |
-| `stale_target` | See its rustdoc. |
-| `through_one` | See its rustdoc. |
-| `through_parent` | See its rustdoc. |
-| `through_targets` | See its rustdoc. |
-| `touch_all_columns` | See its rustdoc. |
+| `run_dependent_async` | `dependent: :destroy_async` (Rails `DestroyAssociationAsyncJob`): the owner's children are not destroyed in its transaction; a DestroyJob naming them goes to the pool's destroyer once it commits. |
+| `run_dependent_async_ensuring` | `dependent: :destroy_async, ensuring_owner_was: :method`: like run_dependent_async, but an owner that still exists is no error when the method answers true for it. |
+| `save_built` | Save the new records of the target, each with its validations and callbacks. |
+| `saved_into` | Hand the record this graph saves to a `Sibling`, so another attachment of the same owner can refer to it. |
+| `set_tracked` | `pirate.ship = ship` for a `ship` changed in place: the changed attributes are written in one `UPDATE`. |
+| `stale_target` | Rails `stale_target?` of a collection through a `belongs_to`: the owner's link key changed since the target was loaded. |
+| `through_one` | Attach a record to a `has_one … through` over one plain link (Rails `member.club = club`): the target is saved, then the join row. |
+| `through_parent` | Assign the target of a `has_one … through` a `belongs_to`: the join record is built new and holds the target as its parent. |
+| `through_targets` | The records a `through` relation reaches among the new records of the graph. |
+| `touch_all_columns` | `touch_all(:created_at, time:)`: the named timestamp columns and `updated_at` set in one `UPDATE`. |

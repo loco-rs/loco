@@ -41,7 +41,7 @@ pub enum SchemaFormat {
     /// Loco migration source, `schema.rs` (Rails `:ruby`, `schema.rb`).
     Source,
     /// The database's own DDL, `structure.sql`. Dumping it needs the database's client
-    /// tools, which loco-orm does not drive: the path is named, the dump is `Unsupported`.
+    /// tools: `dump_schema` names the path and is `Unsupported`; [`structure::dump`](crate::structure::dump) runs them.
     Sql,
 }
 

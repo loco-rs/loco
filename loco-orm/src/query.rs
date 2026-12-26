@@ -2455,8 +2455,8 @@ impl<M: Model, S, L> Query<M, S, L> {
         scope(self)
     }
 
-    /// At most `n` rows for each value of `partition`, the first `n` in `order` (Rails
-    /// `limit_per_parent` of an eager load): the query's rows are numbered
+    /// At most `n` rows for each value of `partition`, the first `n` in `order`
+    /// (Active Record has no counterpart): the query's rows are numbered
     /// `ROW_NUMBER() OVER (PARTITION BY partition ORDER BY order)` in a derived table named for
     /// the model, so the rows keep the model's own columns, and the numbers `<= n` are kept.
     /// The result is ordered by `partition`, then by `order`. Call it after the filters and
@@ -5381,7 +5381,7 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
     /// index: without one, two callers at once both insert. The insert runs in a savepoint when the executor is a
     /// transaction, so the failed insert leaves it usable. The read back is `rewhere(condition)`
     /// and `take` (no implicit order); it takes no row lock, where Rails' `take!` locks the row
-    /// inside a transaction. A missing row is `Error::NotFound`. A failed validation (a `unique`
+    /// inside a transaction. A missing row is `Error::NotFound`. A failed validation (a `uniqueness`
     /// rule included) is the insert's own error and is returned as it is: Rails' `create` hands
     /// back the invalid record without raising, so no row is read back.
     pub async fn create_or_find_by<E, N, C, I>(

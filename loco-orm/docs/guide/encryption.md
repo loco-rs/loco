@@ -9,7 +9,7 @@ A `KeyProvider` hands out the key that encrypts and the keys that may decrypt a 
 
 | Rails | Loco ORM |
 |---|---|
-| `StoreKey` / `KeyProvider` | `StaticKeyProvider::new(keys)` |
+| `KeyProvider` | `StaticKeyProvider::new(keys)` |
 | `DerivedSecretKeyProvider` | `DerivedSecretKeyProvider::new(&passwords, salt)` |
 | `DeterministicKeyProvider` | `DeterministicKeyProvider::new(&passwords, salt)?` (exactly one password) |
 | `EnvelopeEncryptionKeyProvider` | `EnvelopeEncryptionKeyProvider::new(&passwords, salt)` (a random data key per message, wrapped by the primary key) |
@@ -26,7 +26,8 @@ assert!(provider.encryption_key().is_ok());
 ```
 
 An `Encryptor` is built from the `EncryptionConfig` (the `active_record_encryption:` settings;
-it deserialises from the config file), not from a provider; `Encryptor::new` returns a `Result`:
+it deserialises from the config file), and `Encryptor::new` returns a `Result`. To build one from providers, use
+`Encryptor::with_providers` (section 6):
 
 ```rust
 use loco_orm::encryption::{EncryptionConfig, Encryptor};
@@ -63,7 +64,7 @@ assert!(keys("old".into()).decrypt(&after, false).is_err());
 ```
 
 `.store_key_references(true)` writes the key id (the first four hex digits of the key's SHA-1, as
-Rails) in the message headers; decryption then picks the key by id before trying the others.
+Rails) in the message headers; decryption then tries only the keys with that id.
 
 Per attribute, a scheme names its provider (`encrypts :x, key_provider: ..`):
 
@@ -407,10 +408,9 @@ assert!(Reverse.encrypted("cba"));
 
 ## 7. Not covered
 
-(deferred: encryption) Default / opted-in uniqueness "mixing" with unencrypted data, which
-needs extended queries; old-scheme uniqueness (previous schemes); fixture
-`ignore_case`; Rails `TypeError` rows, impossible to write against typed
-columns; MessagePack on a text column (the type system routes it to `EncryptedBinary`).
+Rails tests that pass a value of the wrong type (`TypeError`) cannot be written against typed columns, and
+Rust strings carry no encoding, so nothing keeps or forces one (section 522). The cases are listed in
+`tests/enc_rows_*.impossible.txt`.
 
 ## 225. Encrypted attributes: the model-level API
 
@@ -524,22 +524,23 @@ gives the `in_list` candidates over previous schemes and unencrypted data.
 ## 230. Encryption row tests: messages, properties, serializer, unencrypted data
 
 `tests/suite_e/grp_correlated_d176/crypto_messages.rs` pins the `crypto` wire format: `Message` headers are add-only, `Properties` behave like a
-typed map with reserved keys, and `JsonSerializer::load` turns any malformed JSON, non-base64 payload or second level
-of nesting into `ErrorKind::Decryption`. `tests/suite_f/grp_d1838_dy/d973_unencrypted.rs` shows `EncryptionConfig::support_unencrypted_data`:
+typed map with reserved keys, and `JsonSerializer::load` refuses malformed JSON or a non-base64 payload with
+`ErrorKind::Encoding` and a second level of nesting with `ErrorKind::Decryption`; reading an attribute reports each of
+them as `ErrorKind::Decryption`. `tests/suite_f/grp_d1838_dy/d973_unencrypted.rs` shows `EncryptionConfig::support_unencrypted_data`:
 off, a plain stored value is refused; on, it is read as is and encrypted on the next write.
 
 ## 231. Names added by other units, as the guide now states them
 
 **Encryption** (`loco_orm::crypto`, `loco_orm::encryption`). `Cipher` is AES-256-GCM, whose `iv_length()`
 is its nonce size. A `Compressor` turns a payload into bytes with `deflate` and back with `inflate`;
-`Zlib` is the default. `Digest` names the hash of a key derivation, `Key::derive_from(password, salt)`
-derives a `Key`, and a `KeyGenerator` makes keys: `random_key(len)` bytes, `random_hex_key(len)` as hex,
+`Zlib` is the default. `Digest` names the hash of a key derivation (PBKDF2, 2^16 rounds, as Rails), `Key::derive_from(password, salt)`
+derives a `Key` with SHA-256, and a `KeyGenerator` makes keys: `random_key(len)` bytes, `random_hex_key(len)` as hex,
 `derive_key_from(password, len)` from a password. A `ContentEncryptor` encrypts with `encrypt_message`
 and reads with `decrypt_message`; `NullEncryptor` passes data through, `EncryptingOnly` encrypts and
 returns data to decrypt as it is, and `ReadOnlyNull` returns data as it is and refuses to encrypt. A
 `TextEncryptor` is what `encrypts` calls, with `encrypted(stored)`. A `Message` takes headers with
 `add_header` and `add_headers`; `Header` is one header value, and `Properties` reads them back (`iv`,
-`auth_tag`, `encrypted_data_key`, `encrypted_data_key_id`, `compressed`) and merges with `add_all`.
+`auth_tag`, `encrypted_data_key_id`, `compressed`, any other with `get(name)`) and merges with `add_all`.
 `EncryptionError` is the error and `Res<T>` the result of the module. In `loco_orm::encryption`, an
 `Encryptor` is a built key set, a `Scheme` says which keys a column uses (`Scheme::encryptor` builds
 its `Encryptor`), `OneOrMany` is one key or several, `Previous` is a scheme data may still be stored
@@ -564,8 +565,8 @@ Schemas: `schema.create_schema_if_not_exists(name)`, `create_schema_force(name)`
 
 ## 311. Encryption rows, protected mode and custom codecs
 
-Every Rails encryption test has a same-named test under `tests/enc_rows_*.rs`. Protected mode
-refuses writes to encrypted columns:
+The ports of Rails' encryption tests are the `enc_rows_*.rs` files under `tests/`. Protected mode refuses to save a
+record that changes an encrypted column (`update_all`, which runs no validation, is not stopped, as in Rails):
 
 ```rust
 # use loco_orm::prelude::*;
@@ -585,21 +586,16 @@ refuses writes to encrypted columns:
 # use loco_orm::encryption_context::protecting_encrypted_data;
 # #[model(table_name = "posts")]
 # pub struct Post { pub id: Id<Post>, pub secret: Option<Encrypted<Det>> }
-# fn main() {}
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
-protecting_encrypted_data(async {
-    // setting an encrypted column here fails with a validation error
-    Post::filter(Post::id.eq(Id::new(1))).change().set(Post::secret, Some(Encrypted::new("x"))).update_all().on(db).await
+# loco_orm::guide::bookstore::worlds::create_table::<Post>(db).await?;
+let post = Post::new().set(Post::secret, Some(Encrypted::new("a"))).create().on(db).await?;
+let refused = protecting_encrypted_data(async {
+    post.change().set(Post::secret, Some(Encrypted::new("x"))).update().on(db).await
 }).await;
+assert!(matches!(refused, Err(Error::Validation(_)))); // "can't be modified because it is encrypted"
 # Ok(()) }
 ```
-
-A schema dump is a program: load it into an empty database and dumping again gives the same dump. `tests/suite_h/rf_reflect_roundtrip.rs`
-builds `rf_all_types`, one column of every type a dialect has, reads it with `db.dump_schema(&DumpOptions::new().only(&["rf_all_types"]))`,
-checks `dump.render()` is the committed `tests/rf_reflect_roundtrip/schema_<dialect>.rs`, then runs that file's `schema` as a
-migration on a second database and compares the two `SchemaDump`s and their text. `xml`, `tsvector`, `oid` and `citext` columns now
-dump as `t.xml(..)`, `t.tsvector(..)`, `t.oid(..)` and `t.citext(..)` instead of a raw `ALTER TABLE`. `BLESS_RF_DUMP=1` rewrites the
-committed files.
 
 ## 312. Encrypted attributes by name, listeners and dump/load
 
@@ -682,8 +678,8 @@ match in the table: the ciphertext of each key and, when the scheme supports une
 **Text and serialized columns.** `TextCodec` is the trait a scheme names to store text some other way than
 Rails' JSON message (`Scheme::codec`, and `Scheme::previous_codecs` for the formats a table still holds).
 `EncryptedSerialized<T, S>` is the column type of a `serialize`d value: `T` is written as JSON and the JSON is
-encrypted. `declare_encrypted_attributes::<M>()` registers the encrypted columns of `M` for the dump and the
-query layer; every query on `M` calls it, so call it yourself only before a raw read.
+encrypted. `declare_encrypted_attributes::<M>()` announces the encrypted columns of `M` to the listeners of
+[section 312](#312-encrypted-attributes-by-name-listeners-and-dumpload); every query on `M` calls it.
 
 **Byte and JSON-byte columns.** `Encryptor::encrypt_bytes` / `decrypt_bytes` write a MessagePack message
 (a `bytea` or blob column); `encrypt_json_bytes` / `decrypt_json_bytes` write Rails' JSON message as bytes.
@@ -695,15 +691,15 @@ takes key providers instead of configured secrets, and `with_compressor::<C>(com
 compressor (Rails `compressor:`).
 
 **Scopes without `async`.** `with_encryption_context_sync`, `without_encryption_sync` and
-`protecting_encrypted_data_sync` are the blocking twins of the scope functions of [section 311](#311-encryption-rows-protected-mode-and-custom-codecs). Inside a scope
+`protecting_encrypted_data_sync` are the blocking twins of the scope functions of [section 2](#2-contexts). Inside a scope
 `EncryptionContext::current_mode()` answers the `Mode`: `Normal` encrypts and decrypts, `Null` passes values
 through both ways, `Protected` encrypts on write, returns stored text unread and refuses writes to encrypted
 attributes. `ensure_writable()` is the check a write makes; it returns an error in `Protected` mode.
 
 **Key providers.** A `KeyProvider` answers two questions: `encryption_key()` for a write and
 `decryption_keys(message)` for the keys a stored message may have been written with.
-`EnvelopeEncryptionKeyProvider::active_primary_key()` is the data key an envelope provider is currently
-writing with. `key_id(&key)` is the stable id a message header carries for a key.
+`EnvelopeEncryptionKeyProvider::active_primary_key()` is the key an envelope provider wraps
+new data keys with. `key_id(&key)` is the stable id a message header carries for a key.
 `ContentCodec` is what a provider's key is used with (build a message, open one, tell whether a text is
 one), and `encrypt_with(codec, provider, clear, deterministic)` / `decrypt_with(codec, provider, stored)` are
 the two functions that join a codec to a provider.
@@ -728,7 +724,7 @@ protecting_encrypted_data_sync(|| {
 
 ## 454. STI, encrypted columns, counters and callbacks together
 
-The `medrecords` corpus app (people as `Patient` and `Physician` over one table, visits, polymorphic notes, conditions through diagnoses) runs ten steps against ActiveRecord with no difference on SQLite and PostgreSQL. What it uses, all from this guide: `#[model(table, sti(column = kind, kinds = [..]))]` with `#[sti_enum]` and `AnyPerson::all`; `Encrypted<Scheme>` with `DETERMINISTIC = true`, so `where(ssn: ..)` is a lookup and `#[validate(uniqueness)]` works on the plaintext; `counter_cache` on `belongs_to` and `morph_to(.., counter_cache = notes_count)`, with `counters(..).add` and `.reset`; `has_many(.., as = ..)`; a `through` with `scope_on` (on the join) and `scope` (on the target); `#[lock_version]` and the `stale` outcome; `Callbacks` with every hook in Rails' order, a halt from `before_save`; `find_in_batches` and `find_each`.
+The `medrecords` corpus app (people as `Patient` and `Physician` over one table, visits, polymorphic notes, conditions through diagnoses) runs ten steps against ActiveRecord with no difference on SQLite and PostgreSQL. What it uses, all from this guide: `#[model(table_name = "people", sti(column = kind, kinds = [..]))]` with `#[sti_enum]` and `AnyPerson::all`; `Encrypted<Scheme>` with `DETERMINISTIC = true`, so `where(ssn: ..)` is a lookup and `#[validate(uniqueness)]` works on the plaintext; `counter_cache` on `belongs_to` and `morph_to(.., counter_cache = notes_count)`, with `counters(..).add` and `.reset`; `has_many(.., as = ..)`; a `through` with `scope_on` (on the join) and `scope` (on the target); `#[lock_version]` and the `stale` outcome; `Callbacks` with every hook in Rails' order, a halt from `before_save`; `find_in_batches` and `find_each`.
 
 Three things to know when the column text must equal Rails':
 
@@ -736,7 +732,8 @@ Three things to know when the column text must equal Rails':
 - `after_validation` runs whether or not the rules passed, as in Rails; the validation error is still what the write returns.
 - Table names and `through` source names use a port of Active Support's inflector: `Diagnosis` reads `diagnoses`, `courses` reads `course`, `person` is `people`, `equipment` and `series` stay as they are. The rules are Rails' own, in Rails' order, tested against its `inflector_test_cases`; a name Rails would inflect differently is a bug.
 
-Encrypted values compare equal as plaintext only: the stored ciphertext differs from Rails' because the keys are derived with HKDF, not PBKDF2.
+The keys are derived as Rails derives them, so with the same `active_record_encryption` settings and digest
+(`hash_digest_class`) a deterministic value has the same stored text in both, and each reads what the other wrote.
 
 ## 522. Lossy plaintext, SQLite pragma values
 
@@ -773,7 +770,7 @@ let book = Book::new()
 ```
 
 `ConnectOptions::pragma` checks the values Rails' `SQLite3::Pragmas` setters refuse: `journal_mode` must be
-one of `delete`, `truncate`, `persist`, `memory`, `wal`, `off` (`unrecognized journal_mode false`),
+one of `delete`, `truncate`, `persist`, `memory`, `wal`, `off` (else `unrecognized journal_mode false`),
 `synchronous` one of `off`, `normal`, `full`, `extra`, `0`..`3`, and `journal_size_limit`, `mmap_size`
 and `cache_size` an integer. Anything else is `Error::Configuration` when the pool opens.
 
@@ -787,10 +784,10 @@ names no variant, where Rails' plain assignment raises `ArgumentError` (`from_la
 
 `ExplainOptions` is Rails' `relation.explain(:analyze, :buffers)` / `explain("FORMAT JSON")`: `ExplainOptions::new().analyze().buffers()`, `.json()` or `.word("COSTS OFF")`. A word PostgreSQL does not know as an `EXPLAIN` option is
 `Error::Configuration`.
-`Query::explain_with(db, &options)` sends `EXPLAIN (ANALYZE, BUFFERS) <sql>` on PostgreSQL and ignores the options on SQLite (Rails' SQLite adapter does too: `EXPLAIN for:`). For a read that
-sends several statements (`includes(..)`, `count`, `first`), collect them on a registry and `explain_collected_with(&registry, db, &options)` writes one `EXPLAIN` entry per statement.
+`Post::query().explain_with(&options).on(db)` sends `EXPLAIN (ANALYZE, BUFFERS) <sql>` on PostgreSQL and ignores the options on SQLite (Rails' SQLite adapter does too: `EXPLAIN for:`). For a read that
+sends several statements (`includes(..)`, `count`, `first`), collect them on a registry and `explain_collected_with(&registry, &options).on(db)` writes one `EXPLAIN` entry per statement.
 
-A `#[column(generated)]` field keeps the value the record was loaded with when it is updated (Rails shows the new generated value only after `reload`), and after an insert it reads NULL on SQLite
+A `#[column(generated)]` field keeps the value the record was loaded with when it is updated (Rails shows the new generated value only after `reload`), and after an insert a nullable one reads NULL on SQLite
 (Rails' SQLite adapter does not read it back); PostgreSQL returns it. `Model::find` reads the current value.
 
 On SQLite a `Time` column is stored as Rails writes it, `2000-01-01 12:34:56.789000` (no fraction when the microseconds are zero), so a database both ORMs share reads the same; a bare `12:34:56` written earlier still reads.
@@ -839,17 +836,17 @@ Public names the topics of this page use that no earlier section names. Each is 
 | Name | What it is |
 |---|---|
 | `decrypting` | Rails `Encryptor#decrypt` rescues `Errors::Encoding` and raises `Errors::Decryption`. |
-| `derive_from_with` | Key::derive_from with the configured digest (Rails `Key.derive_from` goes through `ActiveRecord::Encryption.key_generator`, which uses `config.hash_digest_class |
+| `derive_from_with` | `Key::derive_from` with the configured digest (Rails `Key.derive_from` goes through `ActiveRecord::Encryption.key_generator`, which uses `config.hash_digest_class`). |
 
 **Encryption items**
 
 | Name | What it is |
 |---|---|
-| `EncryptedDocument` | A `json` column holding an encrypted document (Rails `encrypts :metadata` on a json column): `T` is written as JSON, the JSON text is encrypted, and the encrypt |
-| `auto_filtered_parameters` | The parameter names an application should filter from its logs for the encrypted columns of `M` (Rails `ActiveRecord::Encryption::AutoFilteredParameters`): `mod |
+| `EncryptedDocument` | A `json` column holding an encrypted document (Rails `encrypts :metadata` on a json column): `T` is written as JSON, the JSON text is encrypted, and the encrypted message (itself a JSON object) is stored as the column's value, so PostgreSQL accepts it for a `json` column where `Encrypted` (a text bind) would be refused. |
+| `auto_filtered_parameters` | The parameter names an application should filter from its logs for the encrypted columns of `M` (Rails `ActiveRecord::Encryption::AutoFilteredParameters`): `model.column` in the dot notation, the model's underscored name. |
 | `compressor_id` | The compressor of this key set (Rails `encryptor.compressor`), as its type: crate::crypto::Zlib unless Encryptor::with_compressor set another. |
-| `try_with_compressor` | Encryptor::with_compressor that reports the refused combination: a custom compressor with `compress` off is `Errors::Configuration` ("compressor: can't be used  |
-| `unique_forms` | The forms of `plaintext` one per key, the order Rails' uniqueness validator queries them in: the current ciphertext, each previous deterministic scheme's, then  |
+| `try_with_compressor` | `Encryptor::with_compressor` that reports the refused combination: a custom compressor with `compress` off is `Errors::Configuration` ("compressor: can't be used with compress: false", Rails `encryption/scheme.rb`). |
+| `unique_forms` | The forms of `plaintext` one per key, the order Rails' uniqueness validator queries them in: the current ciphertext, each previous deterministic scheme's, then the clear text when supported. |
 
 **Key providers**
 
@@ -861,5 +858,5 @@ Public names the topics of this page use that no earlier section names. Each is 
 
 | Name | What it is |
 |---|---|
-| `PasswordInput` | What an assignment of the virtual `password`, `password_confirmation` and `password_challenge` attributes of Rails' `has_secure_password` carries (`None`: not a |
+| `PasswordInput` | What an assignment of the virtual `password`, `password_confirmation` and `password_challenge` attributes of Rails' `has_secure_password` carries (`None`: not assigned). |
 | `validate_password` | Rails' `has_secure_password` validations, as `(attribute, message)` pairs in Rails' order. |

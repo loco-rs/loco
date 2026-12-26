@@ -426,12 +426,11 @@ impl ConnectOptions {
         self
     }
 
-    /// Ping a pooled connection before handing it out (default `false`). sqlx pings by
-    /// default, which costs one extra round trip on every acquire; with `false` a connection
-    /// that broke while idle (server restart, network drop, `idle_in_transaction` kill)
-    /// surfaces as an `Error::ConnectionLost` on its first use instead. `idle_timeout` and
-    /// `max_lifetime` bound how long a connection can sit broken. Turn it on when the
-    /// network between app and database drops idle connections silently.
+    /// Ping a pooled connection every time before handing it out, one extra round trip on every
+    /// acquire (default `false`). With `false` only a connection that sat idle for more than a
+    /// second is pinged; one that breaks sooner than that (server restart, network drop) surfaces
+    /// as an `Error::ConnectionLost` on its first use. `idle_timeout` and `max_lifetime` bound how
+    /// long a connection can sit broken.
     #[must_use]
     pub const fn test_before_acquire(mut self, on: bool) -> Self {
         self.test_before_acquire = on;
@@ -525,8 +524,8 @@ impl ConnectOptions {
     }
 
     /// Shorten `max_lifetime` by a random share of up to `fraction` (clamped to `0..=1`),
-    /// drawn once per pool, so pools started together do not retire their connections in
-    /// the same instant (Rails `max_age` jitter). Default `0`: no jitter.
+    /// drawn for each connection, so connections opened together do not retire in the same
+    /// instant (Rails `pool_jitter`). Default `0.2`; `0` is no jitter.
     #[must_use]
     pub const fn max_age_jitter(mut self, fraction: f64) -> Self {
         self.max_age_jitter = fraction;
@@ -711,7 +710,7 @@ impl ConnectOptions {
     }
 
     /// Rails `reaping_frequency`: how often the pool's reaper runs; `None` is no reaper (`reaping_frequency: nil`).
-    /// Unset, it is the least of 20 s, `idle_timeout` and `max_lifetime`.
+    /// Unset, it is the least of 20 s, `idle_timeout`, `max_lifetime` and the pool's `keepalive`.
     #[must_use]
     pub const fn reaping_frequency(mut self, every: Option<Duration>) -> Self {
         self.reaping = Some(every);
@@ -742,7 +741,7 @@ impl ConnectOptions {
     }
 
     /// SQLite: how many rows a connection's worker thread may run ahead of the caller
-    /// (default 50, sqlx's own; 512 measured no faster). Each row crosses a bounded channel, so a larger buffer means fewer
+    /// (default 50, sqlx's own). Each row crosses a bounded channel, so a larger buffer means fewer
     /// wake-ups on a wide result at the cost of memory held per in-flight query. `Error::Unsupported`
     /// on PostgreSQL.
     #[must_use]

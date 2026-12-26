@@ -1786,7 +1786,7 @@ pub fn pad_char_opt<const N: u32>(value: String) -> Option<String> {
     Some(pad_char::<N>(value))
 }
 
-/// What a `#[column(char = N)]` read does: drop the padding (ActiveRecord's `char` strips it too).
+/// What a `#[column(char = N)]` read does: drop the padding (Rails returns it as stored).
 #[doc(hidden)]
 #[must_use]
 pub fn trim_char(value: impl AsRef<str>) -> String {
