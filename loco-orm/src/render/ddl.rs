@@ -583,8 +583,15 @@ fn column_default(column: &ColumnDef, default: &DefaultDef, dialect: Dialect) ->
     Ok(format!("DEFAULT {text}"))
 }
 
+/// PostgreSQL's names for an integer column filled from a sequence.
+fn serial_type(ty: &ColType) -> bool {
+    matches!(ty, ColType::Raw(name) if ["serial", "bigserial", "smallserial"].contains(&name.as_str()))
+}
+
 fn column_type_sql(column: &ColumnDef, dialect: Dialect) -> Result<String> {
-    if column.identity && dialect == Dialect::Sqlite {
+    // SQLite fills the key whose type is `integer`, by that name.
+    let filled = column.identity || (column.primary_key && serial_type(&column.ty));
+    if filled && dialect == Dialect::Sqlite {
         return Ok("integer".to_owned());
     }
     if column.identity && column.serial && column.primary_key && dialect == Dialect::Postgres {

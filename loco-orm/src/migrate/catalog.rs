@@ -232,8 +232,8 @@ fn has_given(held: &ForeignKeyDef, wanted: &ForeignKeyDef) -> bool {
         && (!wanted.deferrable || (held.deferrable && held.immediate == wanted.immediate))
 }
 
-/// The serial type of a column `op` makes: PostgreSQL fills one from its sequence, and SQLite has
-/// nothing that would.
+/// The serial type of a column `op` makes: PostgreSQL fills one from its sequence, and SQLite fills
+/// only a primary key.
 fn serial_column(op: &DdlOp) -> Option<&'static str> {
     let columns = match op {
         DdlOp::CreateTable { def, .. } => &def.columns[..],
@@ -242,7 +242,8 @@ fn serial_column(op: &DdlOp) -> Option<&'static str> {
         }
         _ => &[],
     };
-    columns.iter().find_map(|column| match &column.ty {
+    let plain = columns.iter().filter(|column| !column.primary_key);
+    plain.map(|column| &column.ty).find_map(|ty| match ty {
         ColType::Raw(ty) if ty == "serial" => Some("serial columns"),
         ColType::Raw(ty) if ty == "bigserial" => Some("bigserial columns"),
         ColType::Raw(ty) if ty == "smallserial" => Some("smallserial columns"),

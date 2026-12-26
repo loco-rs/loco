@@ -2,9 +2,10 @@
 //! types and names are the ones ActiveRecord 8.1 gives.
 use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::DatetimeType::Timestamptz;
-use loco_orm::{Error, Reflect};
+use loco_orm::{raw, Error, Reflect};
 
 use super::common::{dbs, sqlite, F};
+use super::run;
 
 /// The statements of `call` in `direction`, after a table `posts (id, title, n)`.
 async fn plan_in(
@@ -418,6 +419,33 @@ async fn a_serial_column_is_unsupported_on_sqlite() {
             matches!(refused, Err(Error::Unsupported { .. })),
             "{refused:?}"
         );
+    }
+}
+
+/// A key is filled on SQLite too.
+#[tokio::test]
+async fn a_serial_key_is_filled_on_both() {
+    for db in dbs("own_mn_serial").await {
+        let keys: fn(&mut Schema) = |s| {
+            s.create_table("made", |t| {
+                t.bigserial("id").primary_key();
+                t.integer("n");
+            });
+            s.create_table("added", |t| {
+                t.integer("n");
+            });
+            s.add_column("added", "id", |c| {
+                c.bigserial().primary_key();
+            });
+        };
+        let one = Migrations::new().add(1, "one", F(keys));
+        Migrator::new(&db, one).up().await.unwrap();
+        for table in ["made", "added"] {
+            run(&db, &format!("INSERT INTO {table} (n) VALUES (7), (8)")).await;
+            let ids = raw::query::<(i64,)>(&format!("SELECT id FROM {table} ORDER BY id"));
+            let ids = ids.all().on(&db).await.unwrap();
+            assert_eq!(ids, [(1,), (2,)], "{table} {:?}", db.dialect());
+        }
     }
 }
 

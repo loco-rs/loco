@@ -1252,7 +1252,7 @@ s.remove_index("s.things", "name").name("s.things_idx"); // DROP INDEX "s"."thin
 ```
 
 `serial` / `bigserial` / `smallserial` and `ltree` are PostgreSQL only. On SQLite `ltree` is
-`Error::Unsupported`, and so is a serial column, which nothing would fill. `dump_schema` writes a serial column as `t.serial(..)` when its default draws from the sequence
+`Error::Unsupported`, and so is a serial column, which nothing would fill, unless it is the primary key: that is an `integer` key, which SQLite fills. `dump_schema` writes a serial column as `t.serial(..)` when its default draws from the sequence
 Postgres would have named (`<table>_<column>_seq`, Rails' `serial?`), and keeps a default that draws from any
 other sequence as `default_sql("nextval(..)")`, so a dump loads back into the same column. `remove_index`
 accepts a schema-qualified index name on PostgreSQL (Rails `remove_index "things", name: "s.things_Index"`): the
