@@ -2373,79 +2373,91 @@ where
             if R::KIND == "has_one" && !query.__in_exists(db).await? {
                 return Ok(());
             }
-            let hops = R::hops();
-            let [hop] = hops.as_slice() else {
-                return Err(Error::Unsupported {
-                    feature: "`dependent` on a `through` relation",
-                    dialect: db.dialect(),
-                });
-            };
-            // Rails nullifies the row of a `has_one` with `update_columns`, which refuses a readonly
-            // column, and those of a `has_many` with `update_all`, which does not.
-            if R::KIND == "has_one" && matches!(how, Dependent::Nullify) {
-                let link = hop
-                    .to_cols()
-                    .into_iter()
-                    .chain(hop.extra.map(|(_, c, _)| c));
-                crate::facts::facts::<R::Target>().writable(link)?;
-            }
-            let mut filter = hop.to_eq(hop.to_table, key.to_bind());
-            scope_writable(&hop.scope, db.dialect())?;
-            let scope = if really {
-                crate::query::lift_soft_node(
-                    crate::facts::facts::<R::Target>(),
-                    hop.scope.filter.clone(),
-                )
-            } else {
-                hop.scope.filter.clone()
-            };
-            if let Some(scope) = scope {
-                filter = filter.and(scope);
-            }
-            if let Some((table, column, stored)) = hop.extra {
-                filter = filter.and(
-                    Node::column(table, column)
-                        .binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned()))),
-                );
-            }
-            let soft = <R::Target as Model>::SOFT_DELETE.filter(|_| !really);
-            let statement = dependent_statement(
-                hop.to_table,
-                filter,
-                how,
-                soft.map(|marker| {
-                    soft_all_sets(crate::facts::facts::<R::Target>(), marker, db.now())
-                }),
-                || {
-                    let mut sets: Vec<(&'static str, Node)> = hop
-                        .to_cols()
-                        .into_iter()
-                        .map(|column| {
-                            let logical = <R::Target as Model>::COLUMNS
-                                .iter()
-                                .find(|c| c.name == column)
-                                .map_or(LogicalType::BigInt, |c| c.logical);
-                            (column, Node::Bind(Bind::Null(logical)))
-                        })
-                        .collect();
-                    if let Some((table, column, _)) = hop.extra
-                        && table == hop.to_table
-                    {
-                        sets.push((column, Node::Bind(Bind::Null(LogicalType::Text))));
-                    }
-                    // A `has_many` is `update_all`, which moves the version; a `has_one` is
-                    // `update_columns`, which does not.
-                    if R::KIND != "has_one" {
-                        sets.extend(lock_moved(crate::facts::facts::<R::Target>()));
-                    }
-                    sets
-                },
-                db.dialect(),
-            )?;
-            db.__execute(statement).await?;
-            Ok(())
+            take_out_all::<R, E>(how, &key, really, db)
+                .await
+                .map(|_| ())
         }
     }
+}
+
+/// The one statement that takes the rows of `R` out of `key`'s collection, deleted or nullified as
+/// `how` says; `really` deletes soft-deleted rows too. Answers how many rows it wrote.
+pub(crate) async fn take_out_all<R, E>(
+    how: Dependent,
+    key: &R::Key,
+    really: bool,
+    db: &E,
+) -> Result<u64>
+where
+    R: crate::load::Relation,
+    R::Target: Keyed,
+    E: Executor,
+{
+    let hops = R::hops();
+    let [hop] = hops.as_slice() else {
+        return Err(Error::Unsupported {
+            feature: "`dependent` on a `through` relation",
+            dialect: db.dialect(),
+        });
+    };
+    // Rails nullifies the row of a `has_one` with `update_columns`, which refuses a readonly
+    // column, and those of a `has_many` with `update_all`, which does not.
+    if R::KIND == "has_one" && matches!(how, Dependent::Nullify) {
+        let link = hop
+            .to_cols()
+            .into_iter()
+            .chain(hop.extra.map(|(_, c, _)| c));
+        crate::facts::facts::<R::Target>().writable(link)?;
+    }
+    let mut filter = hop.to_eq(hop.to_table, key.to_bind());
+    scope_writable(&hop.scope, db.dialect())?;
+    let scope = if really {
+        crate::query::lift_soft_node(crate::facts::facts::<R::Target>(), hop.scope.filter.clone())
+    } else {
+        hop.scope.filter.clone()
+    };
+    if let Some(scope) = scope {
+        filter = filter.and(scope);
+    }
+    if let Some((table, column, stored)) = hop.extra {
+        filter = filter.and(
+            Node::column(table, column)
+                .binary(BinOp::Eq, Node::Bind(Bind::Text(stored.to_owned()))),
+        );
+    }
+    let soft = <R::Target as Model>::SOFT_DELETE.filter(|_| !really);
+    let statement = dependent_statement(
+        hop.to_table,
+        filter,
+        how,
+        soft.map(|marker| soft_all_sets(crate::facts::facts::<R::Target>(), marker, db.now())),
+        || {
+            let mut sets: Vec<(&'static str, Node)> = hop
+                .to_cols()
+                .into_iter()
+                .map(|column| {
+                    let logical = <R::Target as Model>::COLUMNS
+                        .iter()
+                        .find(|c| c.name == column)
+                        .map_or(LogicalType::BigInt, |c| c.logical);
+                    (column, Node::Bind(Bind::Null(logical)))
+                })
+                .collect();
+            if let Some((table, column, _)) = hop.extra
+                && table == hop.to_table
+            {
+                sets.push((column, Node::Bind(Bind::Null(LogicalType::Text))));
+            }
+            // A `has_many` is `update_all`, which moves the version; a `has_one` is
+            // `update_columns`, which does not.
+            if R::KIND != "has_one" {
+                sets.extend(lock_moved(crate::facts::facts::<R::Target>()));
+            }
+            sets
+        },
+        db.dialect(),
+    )?;
+    db.__execute(statement).await
 }
 
 /// The write a `dependent` option sends to the rows `filter` selects: `delete_all` sets the

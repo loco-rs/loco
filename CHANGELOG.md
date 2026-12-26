@@ -268,6 +268,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 
 ### Fixed
 
+- `clear` of a `has_many` sends its one `UPDATE` or `DELETE` and answers how many rows that wrote; it counted them with a statement of its own first.
 - Creating through a many-to-many query (`post.related(Post::tags).create(..)`, `first_or_create`, ..) writes the join row, as `post.tags.create` does in Rails. It inserted a tag linked to nothing. A nested `through` and a bulk write there are refused.
 - Creating through a relation of an unsaved owner returns `orm::Error::OwnerNotSaved`, as Rails refuses it. It stored a child without an owner.
 - `Graph`, as Rails saves a record: a new `has_one` takes the old one out; a stored child joins a stored owner without `autosave`; a nested entry assigns to the record that was built; a `Sibling` under a `has_many` is linked; `belongs_to_morph` follows `primary_key`; `through` runs the add callbacks of its join; two `set_ids` over one table both stay on a new owner; `load_target` sees nested entries and assigned keys; the nested entries inside a `belongs_to` entry are saved; the saved owner has its new `counter_cache` values.

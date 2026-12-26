@@ -1572,7 +1572,7 @@ where
 
     /// Empty the collection without running the children's callbacks (`collection.clear`,
     /// `delete_all`): `delete` and `delete_all` delete the rows, anything else clears the
-    /// key. Answers how many children there were.
+    /// key. Answers how many children it took out: the rows of that one statement.
     pub async fn clear<E>(&self, db: &E) -> Result<u64>
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
@@ -1588,9 +1588,7 @@ where
         }
         let key = self.key();
         self.moves.lose();
-        let count = related_query::<R>(&key).__in_count(db).await?;
-        crate::write::run_dependent::<R, E>(how, self.owner, db).await?;
-        Ok(count.unsigned_abs())
+        crate::write::take_out_all::<R, E>(how, &key, false, db).await
     }
 
     /// Make the collection exactly `children` (`post.comments = [..]`): the current ones that
