@@ -370,6 +370,9 @@ pub type Kept = (&'static str, Arc<dyn Any + Send + Sync>);
 
 #[loco_orm_macros::terminals]
 impl<M: Model> Saved<M> {
+    pub(super) const fn __record_mut(&mut self) -> &mut M {
+        &mut self.record
+    }
     pub(crate) const fn new(record: M, changes: Vec<AttributeChange<M>>) -> Self {
         Self {
             record,

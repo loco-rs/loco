@@ -18,6 +18,7 @@ mod nested;
 pub(crate) mod probe;
 mod shapes;
 mod unsaved;
+mod watch;
 pub use assoc::{
     Assoc, BelongsToOf, Built, Collection, CollectionIds, Entry, HabtmOf, HasManyOf, HasOneOf,
     HookedRows, JoinHooks, JoinRows, Joined, KeyedRows, MorphVia, Owns, PartialRow, RelOf,
@@ -580,7 +581,23 @@ fn started(kind: &Kind, values: &mut Values) {
 
 /// [`insert_given`] without its model. `built`: the values come from a builder that has not been
 /// checked.
-fn insert_boxed(
+fn insert_boxed(new: New, built: bool, given: Values, db: Erased<'_>) -> steps::DynFuture<'_, New> {
+    let kind = new.kind();
+    let flow = insert_flow(new, built, given, db);
+    if !kind.hooked {
+        return flow;
+    }
+    Box::pin(async move {
+        let watch = watch::Watch::new(kind.facts.type_id);
+        let mut new = watch.over(flow).await?;
+        let written = watch.written(new.stored()?);
+        new.put_back(&written);
+        Ok(new)
+    })
+}
+
+/// [`insert_boxed`] without what callbacks write to the row.
+fn insert_flow(
     mut new: New,
     built: bool,
     given: Values,
@@ -1475,9 +1492,12 @@ where
     M: Model,
     E: Executor,
 {
-    let mut new = New::of::<M>();
-    insert_row(&mut *new, given, Erased::new(db)).await?;
-    new.taken()
+    watch::one(async {
+        let mut new = New::of::<M>();
+        insert_row(&mut *new, given, Erased::new(db)).await?;
+        new.taken()
+    })
+    .await
 }
 
 /// [`insert_in`], handing `kids` control at each `autosave(relation)` marker of the model's chain.
@@ -1487,9 +1507,12 @@ where
     E: Executor,
     K: callbacks::Interleaved<M>,
 {
-    let mut new = Creating::<M, K>::new(kids);
-    insert_steps(&mut new, given, Erased::new(db)).await?;
-    new.finish()
+    watch::one(async {
+        let mut new = Creating::<M, K>::new(kids);
+        insert_steps(&mut new, given, Erased::new(db)).await?;
+        new.finish()
+    })
+    .await
 }
 
 /// [`insert_steps`] of a row that is not part of a graph.
@@ -2637,7 +2660,13 @@ async fn settle_with<M: Model, E: Executor, K: callbacks::Interleaved<M>>(
         }
     }
     record.__after_write(op, db).await?;
-    record.__after_write_in(op, &AsPrimary::over(db)).await
+    // Rails' next `after_save` sees what the one before it wrote.
+    let refreshed = watch::refreshed(record);
+    refreshed
+        .as_ref()
+        .unwrap_or(record)
+        .__after_write_in(op, &AsPrimary::over(db))
+        .await
 }
 
 /// Run the runtime callbacks that apply to this write (`on:` filter), after the static ones.
@@ -3934,7 +3963,14 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         if rows.is_empty() {
             return Err(crate::model::record_gone(&record));
         }
-        decode_returned::<M>(&rows)
+        let stored = decode_returned::<M>(&rows)?;
+        let was = Row::id(&record);
+        watch::note(
+            &stored,
+            was.as_ref(),
+            ast.sets.iter().map(|(name, _)| *name),
+        );
+        Ok(stored)
     }
 
     /// Like [`update`](Self::update), and the result also says what the write changed
@@ -4299,9 +4335,12 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         track: bool,
     ) -> Result<(M, Vec<AttributeChange<M>>)> {
         let (record, plan) = self.planned(track)?;
-        let mut row = Updating::new(record, kids);
-        let changes = update_row(&mut row, plan, Erased::new(db)).await?;
-        Ok((row.finish(), row::typed(changes)))
+        let write = async {
+            let mut row = Updating::new(record, kids);
+            let changes = update_row(&mut row, plan, Erased::new(db)).await?;
+            Ok((row.finish(), row::typed(changes)))
+        };
+        watch::seen::<M, _>(write, |watch, (record, _)| watch.refresh(record)).await
     }
 }
 
@@ -4343,6 +4382,26 @@ type Changed = (&'static str, Bind, Option<Bind>);
 
 /// An update inside its transaction or savepoint, without its model.
 fn update_boxed(
+    row: Edit,
+    plan: Plan,
+    db: Erased<'_>,
+) -> steps::DynFuture<'_, (Edit, Vec<Changed>)> {
+    let kind = row.record().kind();
+    let flow = update_flow(row, plan, db);
+    if !kind.hooked {
+        return flow;
+    }
+    Box::pin(async move {
+        let watch = watch::Watch::new(kind.facts.type_id);
+        let (mut row, changes) = watch.over(flow).await?;
+        let written = watch.written(row.stored());
+        row.refresh(&written);
+        Ok((row, changes))
+    })
+}
+
+/// [`update_boxed`] without what callbacks write to the row.
+fn update_flow(
     mut row: Edit,
     mut plan: Plan,
     db: Erased<'_>,
@@ -4529,6 +4588,10 @@ async fn update_steps(row: &mut dyn Update, plan: Plan, db: Erased<'_>) -> Resul
     let record = row.record();
     let dialect = db.dialect();
     let unscoped = scope.is_none();
+    let noted = watch::watched(model.type_id).then(|| {
+        let columns: Vec<_> = sets.iter().map(|(name, _)| *name).collect();
+        (record.id(), columns)
+    });
     let mut statement = update_statement(
         model,
         sets,
@@ -4570,6 +4633,9 @@ async fn update_steps(row: &mut dyn Update, plan: Plan, db: Erased<'_>) -> Resul
             .filter_map(|(at, c)| Some((c.name, record.bound(at)?)))
             .collect();
         row.put_back(&held);
+    }
+    if let Some((was, columns)) = noted {
+        watch::note(row.stored(), was.as_ref(), columns.into_iter());
     }
     if let Some(count) = kind.count_parents {
         count(row.stored(), Some(row.record()), 0, !no_touch, db).await?;
@@ -5471,7 +5537,9 @@ where
     let mut statement = crate::render::update(&ast, db.dialect())?;
     statement.single = true;
     let rows = db.__fetch(statement).await?;
-    decode_returned::<M>(&rows)
+    let stored = decode_returned::<M>(&rows)?;
+    watch::note(&stored, None, ast.sets.iter().map(|(name, _)| *name));
+    Ok(stored)
 }
 
 /// The columns a touch stamps with `now`: `UPDATED_AT` and `named`, and what a `touch_later` of
@@ -5513,11 +5581,12 @@ where
     if M::HOOKED
         && let Some(pool) = db.__pool()
     {
-        return pool
-            .transaction(async |tx| touch_inner::<M, _>(record, named, time, tx).await)
-            .await;
+        return watch::one(
+            pool.transaction(async |tx| touch_inner::<M, _>(record, named, time, tx).await),
+        )
+        .await;
     }
-    touch_inner::<M, E>(record, named, time, db).await
+    watch::one(touch_inner::<M, E>(record, named, time, db)).await
 }
 
 pub(crate) async fn touch_inner<M, E>(
@@ -5559,6 +5628,7 @@ where
         None if M::LOCK_VERSION.is_some() => return Err(stale(record, "touch")),
         _ => decode_returned::<M>(&rows)?,
     };
+    watch::note(&stored, None, ast.sets.iter().map(|(name, _)| *name));
     if M::HOOKED {
         // `touch` runs no save callbacks, but the commit ones (as an update) and `after_touch`.
         if M::HOOKED
@@ -5625,7 +5695,9 @@ where
     if M::TOUCHES {
         steps::touch_on(record, db).await?;
     }
-    Ok(record.__with_binds(&stamped))
+    let stored = record.__with_binds(&stamped);
+    watch::note(&stored, None, stamped.iter().map(|(name, _)| *name));
+    Ok(stored)
 }
 
 /// Whether a `#[soft_delete]` record in hand carries its marker.

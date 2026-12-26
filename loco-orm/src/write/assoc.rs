@@ -9,7 +9,9 @@
 use std::collections::{HashMap, HashSet};
 use std::marker::PhantomData;
 
-use super::{delete_record, insert_in, ungrouped, Changes, Dependent, NewRow, OneRow, Writable};
+use super::{
+    delete_record, insert_in, ungrouped, watch, Changes, Dependent, NewRow, OneRow, Writable,
+};
 use crate::ast::{BinOp, DeleteAst, Node, SelectAst, UpdateAst};
 use crate::error::{Error, Op, Result};
 use crate::exec::{Executor, MultiStatement, Suits};
@@ -546,6 +548,11 @@ pub(super) fn null_bind(model: &crate::facts::Facts, column: &'static str) -> Bi
     )
 }
 
+/// Whether creating an `M` is one statement: no callback or query rule needs a transaction around it.
+const fn one_statement<M: Model>() -> bool {
+    !<M::Write as crate::exec::WriteKind>::MULTI && !M::QUERY_RULES
+}
+
 /// Run `body` inside a transaction when `db` is a pool, else on `db` itself.
 macro_rules! in_tx {
     ($db:expr, $body:expr ; $($arg:expr),*) => {
@@ -999,10 +1006,11 @@ where
         let built = Built::new(settled::<R::Target, _>(self.build(new).into_values()).await?);
         // The add callbacks, the insert and the owner's counter are one unit: an `after_add`
         // that fails undoes the row, and the counter moves with it.
-        if R::AFTER_ADD.is_empty() && owner_counter::<R>().is_none() {
+        if one_statement::<R::Target>() && R::AFTER_ADD.is_empty() && owner_counter::<R>().is_none()
+        {
             return run::<R, E>(self.owner, built, db).await;
         }
-        in_tx!(db, run::<R, _>; self.owner, built)
+        watch::one(async { in_tx!(db, run::<R, _>; self.owner, built) }).await
     }
 
     /// Rails `author.books.insert_all!(rows)`: one bulk insert whose rows all carry this
@@ -1064,7 +1072,7 @@ where
             super::graph::after_add::<R>(owner, super::graph::Member::Stored(&saved))?;
             Ok(saved)
         }
-        in_tx!(db, run::<R, _>; self.owner, child, sets)
+        watch::one(async { in_tx!(db, run::<R, _>; self.owner, child, sets) }).await
     }
 
     /// Take `child` out of the collection as `dependent` says (Rails `collection.delete`):
@@ -1205,7 +1213,11 @@ where
             Ok(found)
         }
         let key = self.key();
-        in_tx!(db, run::<R, _>; self.owner, &key, keys, given, how)
+        watch::seen::<R::Target, _>(
+            async { in_tx!(db, run::<R, _>; self.owner, &key, keys, given, how) },
+            |watch, records| records.iter_mut().for_each(|r| watch.refresh(r)),
+        )
+        .await
     }
 
     /// Empty the collection without running the children's callbacks (`collection.clear`,
@@ -1396,7 +1408,11 @@ where
             Ok((added, now))
         }
         let key = self.key();
-        in_tx_nested!(db, run::<R, _>; self.owner, &key, children, &fresh, read_back)
+        watch::seen::<R::Target, _>(
+            async { in_tx_nested!(db, run::<R, _>; self.owner, &key, children, &fresh, read_back) },
+            |watch, (_, records)| records.iter_mut().for_each(|r| watch.refresh(r)),
+        )
+        .await
     }
 
     /// `post.comment_ids = [..]`: find the rows (`NotFound` when one is missing) and
@@ -1592,7 +1608,7 @@ where
             created
         }
         let key = self.key();
-        in_tx!(db, run::<R, _>; self.owner, &key, values)
+        watch::one(async { in_tx!(db, run::<R, _>; self.owner, &key, values) }).await
     }
 
     /// Assign a new, unsaved target (`firm.account = Account.new(..)`): the current target leaves
@@ -1634,7 +1650,7 @@ where
         }
         let key = self.key();
         // Rails wraps the assignment in a transaction: a failed save restores the old target.
-        in_tx_nested!(db, run::<R, _>; self.owner, &key, values)
+        watch::one(async { in_tx_nested!(db, run::<R, _>; self.owner, &key, values) }).await
     }
 
     /// Make `target` this owner's one (`firm.account = account`): the current target, when
@@ -1688,7 +1704,7 @@ where
         }
         // The changes are written against the record as it was read, so the `UPDATE` sees them as changes.
         let record: R::Target = target.original().clone();
-        let written = in_tx!(db, run::<R, _>; &record, sets)?;
+        let written = watch::one(async { in_tx!(db, run::<R, _>; &record, sets) }).await?;
         if !already {
             self.__in_set(&written, db).await?;
         }
@@ -1763,7 +1779,11 @@ where
                 .map(|stored| (stored, was_linked))
         }
         let key = self.key();
-        in_tx_nested!(db, run::<R, _>; self.owner, &key, target)
+        watch::seen::<R::Target, _>(
+            async { in_tx_nested!(db, run::<R, _>; self.owner, &key, target) },
+            |watch, (record, _)| watch.refresh(record),
+        )
+        .await
     }
 
     /// [`set`](Self::set) for an owner that already holds its target (`firm.account` loaded):
@@ -1801,7 +1821,7 @@ where
             write_columns::<R::Target, E>(target, link_values::<R>(&hop, key), false, db).await
         }
         let key = self.key();
-        in_tx!(db, run::<R, _>; &key, held, target)
+        watch::one(async { in_tx!(db, run::<R, _>; &key, held, target) }).await
     }
 
     /// `firm.account = nil`: the current target leaves as `dependent` says. Answers whether
@@ -1983,8 +2003,10 @@ where
         let sets = linked_sets::<R>(&hop, target);
         match db.__pool() {
             Some(pool) => {
-                pool.transaction(async |tx| write_columns(self.owner, sets, false, tx).await)
-                    .await
+                watch::one(
+                    pool.transaction(async |tx| write_columns(self.owner, sets, false, tx).await),
+                )
+                .await
             }
             None => write_columns(self.owner, sets, false, db).await,
         }
@@ -2041,7 +2063,11 @@ where
         }
         let values = with_scope_defaults::<R>(new.__values());
         let values = settled::<R::Target, _>(values).await?;
-        in_tx!(db, run::<R, _>; &hop, self.owner, values)
+        let both = watch::seen::<R::Target, _>(
+            async { in_tx!(db, run::<R, _>; &hop, self.owner, values) },
+            |watch, (_, target)| watch.refresh(target),
+        );
+        watch::seen::<R::Source, _>(both, |watch, (owner, _)| watch.refresh(owner)).await
     }
 }
 
@@ -2070,8 +2096,10 @@ where
             .collect::<Vec<_>>();
         match db.__pool() {
             Some(pool) => {
-                pool.transaction(async |tx| write_columns(self.owner, sets, false, tx).await)
-                    .await
+                watch::one(
+                    pool.transaction(async |tx| write_columns(self.owner, sets, false, tx).await),
+                )
+                .await
             }
             None => write_columns(self.owner, sets, false, db).await,
         }
@@ -2737,7 +2765,7 @@ where
             &related_query::<R>(&key).scope_for_create().into_values(),
         );
         let values = settled::<R::Target, _>(values).await?;
-        in_tx!(db, run::<R, _>; self.owner, &hops, &key, values)
+        watch::one(async { in_tx!(db, run::<R, _>; self.owner, &hops, &key, values) }).await
     }
 
     /// Link `target` to this owner (`post.tags << tag`): insert the join row and answer it.
@@ -2792,11 +2820,14 @@ where
             super::graph::after_add::<R>(owner, super::graph::Member::Stored(target))?;
             Ok(joined)
         }
-        if R::AFTER_ADD.is_empty() && <R::JoinRel as Relation>::AFTER_ADD.is_empty() {
+        if one_statement::<R::Join>()
+            && R::AFTER_ADD.is_empty()
+            && <R::JoinRel as Relation>::AFTER_ADD.is_empty()
+        {
             return run::<R, E>(self.owner, target, values, db).await;
         }
         let values = settled::<R::Join, _>(values).await?;
-        in_tx!(db, run::<R, _>; self.owner, target, values)
+        watch::one(async { in_tx!(db, run::<R, _>; self.owner, target, values) }).await
     }
 
     /// [`push`](Self::push) with attributes on the join row
@@ -2865,7 +2896,7 @@ where
         let key = self.key();
         let values = settled::<R::Target, _>(new.__values()).await?;
         let join = settled::<R::Join, _>(join.__partial()).await?;
-        in_tx!(db, run::<R, _>; self.owner, &hops, &key, values, join)
+        watch::one(async { in_tx!(db, run::<R, _>; self.owner, &hops, &key, values, join) }).await
     }
 
     /// Unlink `target` (`post.tags.delete(tag)`): the join rows between the two are taken
@@ -3295,7 +3326,7 @@ where
         let target = join_target_bind::<R>(&to_target, target)?;
         let hops = (to_join, to_target);
         let key = self.writer_key();
-        in_tx!(db, run::<R, _>; &hops, &key, target)
+        watch::one(async { in_tx!(db, run::<R, _>; &hops, &key, target) }).await
     }
 
     /// Insert the target, then link it (`member.create_club(..)`). Answers the target.
@@ -4224,7 +4255,7 @@ where
             related_query::<R>(&key).scope_for_create().into_values(),
         );
         let values = settled::<R::Target, _>(values).await?;
-        in_tx!(db, run::<R, _>; self.owner, &hops, &key, values)
+        watch::one(async { in_tx!(db, run::<R, _>; self.owner, &hops, &key, values) }).await
     }
 
     /// Link `target` (`developer.projects << project`): one join row, as many times as asked.

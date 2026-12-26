@@ -21,6 +21,7 @@ mod connections;
 mod fixtures;
 mod handles;
 mod held;
+mod in_hand;
 mod options;
 mod pins;
 mod routed;
