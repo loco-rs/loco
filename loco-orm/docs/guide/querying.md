@@ -551,8 +551,7 @@ objects whose other attributes raise `MissingAttributeError` when read; Loco ret
 
 `pluck(..)` and `pick(..)` are methods of their own too. As in Rails, they read the relations of `includes` through a
 `LEFT JOIN`: `Author::query().includes(Author::books).pluck(Author::name)` has a name for each book, and one for an author
-without books, and a limit counts the authors. `select` and `preload` join nothing, so
-`includes(..).select(sum(..))` adds each row once, where Rails' `includes(..).sum(..)` adds the joined rows; `left_joins` does that.
+without books, and a limit counts the authors. `select` and `preload` join nothing.
 
 For wide rows, name the shape:
 

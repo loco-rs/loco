@@ -3130,3 +3130,6 @@ Findings and fixes are in `decisions/D1841.md`.
 | D4250 | dirty tracking (26 Dec) | in-place edits (4 rows of dirty_test, was na(R09) by D3607) and the row read with a column list (was compile-fail) are ports, over `Tracked` and `select_partial` | [D4250](decisions/D4250.md) |
 | D4251 | conformance rows (26 Dec) | corrects rows of D163, D262, D392, D395, D3611 and D3631: six exempt rows are ports, three ports check the real behaviour, two gaps are open again | [D4251](decisions/D4251.md) |
 | D4840 | `pluck` and `includes` (26 Dec) | `pluck` and `pick` join the includes as Rails does; `select` and `preload` do not | [D4840](decisions/D4840.md) |
+| D4841 | STI base class (26 Dec) | `sti(.., base = Self)`; a signed id names the base class | [D4841](decisions/D4841.md) |
+| D4842 | stored ciphertext (26 Dec) | `ciphertext_for` of an unchanged value is the stored text; `IgnoreCase::read` of a clear column | [D4842](decisions/D4842.md) |
+| D4843 | conformance rows (26 Dec) | four rows are `compile-fail` again, one is `na(R17)` | [D4843](decisions/D4843.md) |

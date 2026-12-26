@@ -267,6 +267,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - New apps have a `clippy.toml` and deny `unused_must_use` and `clippy::let_underscore_must_use`.
 - `#[db_enum(bool)]` stores an enum in a boolean column: Rails' `enum :status, { enabled: true, disabled: false }`.
 - `MessagePackRecord::dump` and `load` keep the relations a query loaded, and `RailsYaml` writes and reads a `Tracked` record with its changes (`dump_tracked`) and a record that is not saved (`dump_unsaved`).
+- `sti(.., base = Self)` for a subtype below an abstract class, which is its own `base_class`.
 - `destroy_all()` on a `has_many through`: every join row the association reads is destroyed through its own delete, and the targets stay.
 - `Built::owner` and `Validator::owner` give the record an association builds or creates a row for, as Rails' `inverse_of` does.
 - Migrations: `t.timestamps().default(..)` and `default_sql(..)`, and `s.remove_constraint(table, name)` on PostgreSQL. `db.schema().reset_pk_sequence_named(table, key, sequence)` resets a sequence the key does not own.
@@ -410,6 +411,12 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - Loading fixtures is one transaction, or a savepoint of the open one, as in Rails: `insert_fixtures_set`, `Fixtures::load` and `clear`, `FixtureFolder::load` and `FixtureCache::load`. A failed insert left the tables emptied and half written. On a PostgreSQL superuser connection triggers and foreign keys are now off during a load through the pool too, as they were in a transaction. A load on a held connection (`Conn`) without an open transaction is refused: call `begin_transaction` first.
 - `create`, `update`, `touch` and the writers of an association return what `after_write`, `after_write_in`, `before_commit_in` and `after_commit_in` wrote to the row, as in Rails. The record in hand was stale, its lock version too, so the next update failed with `Error::Stale`.
 - `owner.assoc(..).create(..)` of a `has_many`, and `push` of a `has_many through`, run in one transaction with the callbacks of the row they make. Outside a transaction a failing `after_write` left the row in the database, and `before_commit_in` did not run.
+- `includes(..)` of a table the query refers to is joined by every read, calculation and bulk write, nested and `through` includes too. Only `all` joined it; `first`, `find`, `count` and the others sent the condition without the table. `size`, `many` and `exactly_one` of an `eager_load` count records, not joined rows.
+- `sum`, `average`, `minimum` and `maximum` of a column join the `includes` of the query, as Rails does.
+- A grouped `count` after `distinct` counts distinct records.
+- A signed id names the base class of a single-table family, so `Animal::find_signed` finds the id a `Dog` issued. An id a subtype issued before is no longer valid.
+- `record.ciphertext_for(..)` of an unchanged attribute is the ciphertext the row holds.
+- `IgnoreCase::read` reads the column itself when it holds clear text and unencrypted data is supported.
 - `pluck` and `pick` read the relations of `includes` through a `LEFT JOIN`, as Rails does: `Post::query().includes(Post::comments).pluck(Post::title)` has a title for each comment. They left the include out. A limit counts the posts, with `eager_load` too. An include that cannot be joined (polymorphic, or with a filter, order or limit) is an error there. `preload` and `select` join nothing.
 - `preload(..)` stays a statement of its own when the query refers to the table; it became a join, as `includes` does.
 - `0.0..f64::INFINITY` in `in_range` is `>= 0.0`, and every other infinite end is no bound, also `infinity` of a PostgreSQL date, time or numeric, with the SQL Rails sends. The exclusive form left out the rows that hold infinity.

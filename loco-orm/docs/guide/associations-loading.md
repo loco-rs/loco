@@ -3722,7 +3722,13 @@ q.references_values();  // ["comments"]
 # }
 ```
 
-The model's own table is never a reference to load (`order("posts.title")` stays a preload), and a table the query joins itself is already read. `Query::references_values()` and `Query::eager_loading()` answer what Rails' do. An include with a filter, an order, nested loads or an owner-dependent scope stays a preload. `eager_load(..)` is unchanged (always a join).
+Every read, calculation and bulk write takes the join: `first`, `find`, `count`, `exists`, `ids`, `sum`, `group(..)`, `find_each`, `update_all`,
+`delete_all` and `destroy_all` as well as `all`. What counts or lists records takes each one once, and a limit counts records. What is nested in
+the include is joined too. A calculation on a column (`sum`, `average`, `minimum`, `maximum`), `pluck` and `pick` join the includes even when the
+query names none of their tables, as in Rails: `Post::query().includes(Post::comments).sum(Post::views)` adds a post once for each comment. `preload(..)`
+is never joined. `select(..)` does not join the includes: name the table with `left_joins`.
+
+The model's own table is never a reference to load (`order("posts.title")` stays a preload), and a table the query joins itself is already read. `Query::references_values()` and `Query::eager_loading()` answer what Rails' do. An include with a filter, an order or an owner-dependent scope stays a preload. `eager_load(..)` is unchanged (always a join).
 
 ## 588. Raw SQL text in order, joins and `from`
 

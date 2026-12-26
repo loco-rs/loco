@@ -1230,7 +1230,7 @@ A write whose value would come back changed now fails with `Error::UnstorableVal
 
 ## `pluck` joins what the query includes
 
-`Post::query().includes(Post::comments).pluck(Post::title)` answers a title for each comment, and one for a post without comments, as Rails does. It answered one for each post. For one row per post, leave out the `includes`, or write `preload(..)` or `select(..)`.
+`Post::query().includes(Post::comments).pluck(Post::title)` answers a title for each comment, and one for a post without comments, as Rails does. It answered one for each post. For one row per post, leave out the `includes`, or write `preload(..)` or `select(..)`. `sum`, `average`, `minimum` and `maximum` join in the same way: a sum adds a post once for each comment.
 
 ## Filtered values are hidden in `{:?}` too
 

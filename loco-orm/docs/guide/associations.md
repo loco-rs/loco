@@ -620,6 +620,10 @@ declares `sti(column = kind)` and holds every column; each subtype is its own mo
 `sti(column = kind, kinds = [Kind::X])` and a non-optional `kind`. A subtype's query carries the `kind IN (..)`
 condition, and `create` writes the subtype's own `kind`. `#[sti_enum]` is the closed family: what `Artwork.find` answers.
 
+A subtype below an abstract class is its own `base_class` in Rails. `sti(column = kind, kinds = [Kind::X], within = [Artwork], base = Self)` says
+so: `base_class_name()`, the type a polymorphic reference stores and the signed ids name the subtype. Of every other subtype they name the base,
+so `Artwork::find_signed` finds the record of a `Painting`'s signed id.
+
 ```rust
 # fn main() {}
 use loco_orm::prelude::*;
