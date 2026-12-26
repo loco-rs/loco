@@ -24,7 +24,7 @@ pub use merge::MergedInto;
 pub use readonly::{LazyReads, Readonly, ReadonlyQuery};
 mod scoping;
 mod values;
-pub use scoping::Scoped;
+pub use scoping::{Scoped, ScopedQuery};
 pub use values::QueryValues;
 
 pub use batches::{
