@@ -942,11 +942,6 @@ async fn scoping__default_scoping__test_create_attribute_overwrites_default_valu
 
 #[tokio::test]
 async fn scoping__default_scoping__test_default_scope_attribute() {
-    if known_gap(OracleDialect::Sqlite, "unsaved-default-scope")
-        || known_gap(OracleDialect::Postgres, "unsaved-default-scope")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `PoorDeveloperCalledJamis.new(name: "David").salary`: the unsaved record has the scope's value.

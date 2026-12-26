@@ -2011,9 +2011,6 @@ async fn associations__join_model__test_associating_unsaved_records_with_has_man
             .await
             .unwrap(),
     );
-    if gap("graph-includes-through") {
-        return;
-    }
     check_held(
         "L490",
         &["assert_includes"],

@@ -152,18 +152,6 @@ pub struct AfterTreasure {
 #[tokio::test]
 async fn associations__has_many_through_associations__test_child_is_visible_to_join_model_in_add_association_callbacks(
 ) {
-    if known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "graph-through-join-add-callbacks",
-    ) {
-        return;
-    }
-    if known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "graph-through-join-add-callbacks",
-    ) {
-        return;
-    }
     let cx = Cx::new(&["pets", "owners"]).await;
     let tx = cx.tx().await;
     let mochi = CbPet::find(3).on(&tx).await.unwrap();

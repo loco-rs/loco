@@ -1512,9 +1512,6 @@ async fn associations__belongs_to_associations__test_reload_the_belonging_object
     let account = Account::find(ODEGY_ACCOUNT).on(&cache).await.unwrap();
     let _ = account.related(Account::firm).first().on(&cache).await;
     check("L515", &i64::try_from(cache.len()).unwrap_or(-1));
-    if gap("association-reload-query-cache") {
-        return;
-    }
     // `reload_firm` empties the cache and reads; the plain read after it is cached.
     let (_, sql) = capture(account.assoc(Account::firm).reload().on(&cache)).await;
     check("L518", &sql.statements.len());

@@ -690,11 +690,6 @@ async fn autosave_association__test_should_be_invalid_when_nested_attributes_del
 #[tokio::test]
 async fn autosave_association__test_recognizes_inverse_polymorphic_association_changes_with_same_foreign_key(
 ) {
-    if known_gap(Dialect::Sqlite, "graph-links-stored-child")
-        || known_gap(Dialect::Postgres, "graph-links-stored-child")
-    {
-        return;
-    }
     use loco_orm_conformance::ar::assoc::hs::{HsCakeDesigner, HsChef, HsDrinkDesigner};
     let cx = Cx::new(&["chefs", "cake_designers", "drink_designers"]).await;
     let tx = cx.tx().await;

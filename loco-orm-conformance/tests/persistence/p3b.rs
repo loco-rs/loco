@@ -198,11 +198,6 @@ async fn stamped_topic(tx: &Transaction<'_>) -> StampedTopic {
 
 #[tokio::test]
 async fn persistence__test_update_column_touch_option() {
-    if known_gap(Dialect::Sqlite, "update-columns-touch")
-        || known_gap(Dialect::Postgres, "update-columns-touch")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let then = backdate(&tx).await;
@@ -211,8 +206,7 @@ async fn persistence__test_update_column_touch_option() {
         .await
         .change()
         .set(StampedTopic::title, "super_title")
-        // `touch: true` goes here: `update_columns` has no such option.
-        .update_columns()
+        .update_columns_touching(loco_orm::Stamps::now())
         .on(&tx)
         .await
         .unwrap();
@@ -221,11 +215,6 @@ async fn persistence__test_update_column_touch_option() {
 
 #[tokio::test]
 async fn persistence__test_update_columns_touch_option_updates_timestamps() {
-    if known_gap(Dialect::Sqlite, "update-columns-touch")
-        || known_gap(Dialect::Postgres, "update-columns-touch")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let then = backdate(&tx).await;
@@ -234,8 +223,7 @@ async fn persistence__test_update_columns_touch_option_updates_timestamps() {
         .await
         .change()
         .set(StampedTopic::title, "super_title")
-        // `touch: true` goes here: `update_columns` has no such option.
-        .update_columns()
+        .update_columns_touching(loco_orm::Stamps::now())
         .on(&tx)
         .await
         .unwrap();
@@ -244,11 +232,6 @@ async fn persistence__test_update_columns_touch_option_updates_timestamps() {
 
 #[tokio::test]
 async fn persistence__test_update_columns_touch_option_explicit_column_names() {
-    if known_gap(Dialect::Sqlite, "update-columns-touch")
-        || known_gap(Dialect::Postgres, "update-columns-touch")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let then = backdate(&tx).await;
@@ -257,8 +240,7 @@ async fn persistence__test_update_columns_touch_option_explicit_column_names() {
         .await
         .change()
         .set(StampedTopic::title, "super_title")
-        // `touch: :written_on` goes here: `update_columns` has no such option.
-        .update_columns()
+        .update_columns_touching(loco_orm::Stamps::now().and(StampedTopic::written_on))
         .on(&tx)
         .await
         .unwrap();
@@ -295,11 +277,6 @@ fn changed_to(key: &str, before: Option<NaiveDateTime>, stored: Option<NaiveDate
 
 #[tokio::test]
 async fn persistence__test_update_column_touch_option_with_specific_time() {
-    if known_gap(Dialect::Sqlite, "update-columns-touch")
-        || known_gap(Dialect::Postgres, "update-columns-touch")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `update_column(:title, "super_title", touch: { time: t })`
@@ -308,8 +285,7 @@ async fn persistence__test_update_column_touch_option_with_specific_time() {
     let topic = topic
         .change()
         .set(Topic::title, "super_title")
-        // `touch: { time: t }` goes here: `update_columns` has no such option.
-        .update_columns()
+        .update_columns_touching(loco_orm::Stamps::at(march_31().and_utc()))
         .on(&tx)
         .await
         .unwrap();
@@ -318,11 +294,6 @@ async fn persistence__test_update_column_touch_option_with_specific_time() {
 
 #[tokio::test]
 async fn persistence__test_update_columns_touch_option_with_specific_time() {
-    if known_gap(Dialect::Sqlite, "update-columns-touch")
-        || known_gap(Dialect::Postgres, "update-columns-touch")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `update_columns(title:, touch: { time: t })`
@@ -331,8 +302,7 @@ async fn persistence__test_update_columns_touch_option_with_specific_time() {
     let topic = topic
         .change()
         .set(Topic::title, "super_title")
-        // `touch: { time: t }` goes here: `update_columns` has no such option.
-        .update_columns()
+        .update_columns_touching(loco_orm::Stamps::at(march_31().and_utc()))
         .on(&tx)
         .await
         .unwrap();
@@ -341,11 +311,6 @@ async fn persistence__test_update_columns_touch_option_with_specific_time() {
 
 #[tokio::test]
 async fn persistence__test_update_columns_touch_option_not_overwrite_explicit_attribute() {
-    if known_gap(Dialect::Sqlite, "update-columns-touch")
-        || known_gap(Dialect::Postgres, "update-columns-touch")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `update_columns(title:, updated_at: t, touch: true)`: the stamp does not
@@ -356,8 +321,7 @@ async fn persistence__test_update_columns_touch_option_not_overwrite_explicit_at
         .change()
         .set(StampedTopic::title, "super_title")
         .set(StampedTopic::updated_at, march_31())
-        // `touch: true` goes here: `update_columns` has no such option.
-        .update_columns()
+        .update_columns_touching(loco_orm::Stamps::now())
         .on(&tx)
         .await
         .unwrap();
@@ -569,11 +533,6 @@ async fn persistence__test_create_with_custom_timestamps() {
 #[tokio::test]
 async fn persistence__test_update_columns_touch_option_not_overwrite_explicit_attribute_with_string_key(
 ) {
-    if known_gap(Dialect::Sqlite, "update-columns-touch")
-        || known_gap(Dialect::Postgres, "update-columns-touch")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `update_columns(title:, "updated_at" => t, touch: true)`: the stamp does not
@@ -584,8 +543,7 @@ async fn persistence__test_update_columns_touch_option_not_overwrite_explicit_at
         .change()
         .set(StampedTopic::title, "super_title")
         .set(StampedTopic::updated_at, march_31())
-        // `touch: true` goes here: `update_columns` has no such option.
-        .update_columns()
+        .update_columns_touching(loco_orm::Stamps::now())
         .on(&tx)
         .await
         .unwrap();

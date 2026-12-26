@@ -390,11 +390,6 @@ mod private_attributes {
 async fn am__attribute_methods__test_should_not_interfere_with_respond_to_if_the_attribute_has_a_private_protected_method(
 ) {
     use private_attributes::ModelWithPrivate;
-    if known_gap(Dialect::Sqlite, "private-field-constant")
-        || known_gap(Dialect::Postgres, "private-field-constant")
-    {
-        return;
-    }
     let _cx = Cx::active_model().await;
     check(
         "L331/0:refute",

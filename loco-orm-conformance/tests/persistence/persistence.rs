@@ -623,11 +623,6 @@ async fn update_many_invalid_id(tx: &Transaction<'_>, keys: [&str; 3]) {
 
 #[tokio::test]
 async fn persistence__test_update_many_with_invalid_id() {
-    if known_gap(OracleDialect::Sqlite, "update-ids-partial-write")
-        || known_gap(OracleDialect::Postgres, "update-ids-partial-write")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     update_many_invalid_id(&tx, ["L141", "L145", "L146"]).await;
@@ -635,11 +630,6 @@ async fn persistence__test_update_many_with_invalid_id() {
 
 #[tokio::test]
 async fn persistence__test_update_many_with_invalid_id_2() {
-    if known_gap(OracleDialect::Sqlite, "update-ids-partial-write")
-        || known_gap(OracleDialect::Postgres, "update-ids-partial-write")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     update_many_invalid_id(&tx, ["L223", "L227", "L228"]).await;

@@ -5,3 +5,4 @@
 | D4804 | l2_orm_a | a scope may not have the name of a query method | [D4804](../decisions/D4804.md) |
 | D4805 | l2_orm_a | a write empties the caches of the enclosing blocks, over any pool | [D4805](../decisions/D4805.md) |
 | D4806 | l2_orm_a | delete_ids leaves an absent key alone | [D4806](../decisions/D4806.md) |
+| D4807 | l2_orm_a | writing a private field from outside its module is a compile error; two rows are compile-fail | [D4807](../decisions/D4807.md) |

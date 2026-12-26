@@ -589,11 +589,6 @@ async fn associations__has_one_associations__test_assignment_before_child_saved(
 #[tokio::test]
 async fn associations__has_one_associations__test_reload_association_with_query_cache() {
     use loco_orm_conformance::fixtures::companies::ODEGY;
-    if known_gap(OracleDialect::Sqlite, "query-cache-reload")
-        || known_gap(OracleDialect::Postgres, "query-cache-reload")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);

@@ -1220,9 +1220,6 @@ async fn adapters__sqlite3__json__test_default() {
     if loco_orm_conformance::oracle::rails_skipped() {
         return;
     }
-    if known_gap(Dialect::Sqlite, "unsaved-json-default") {
-        return;
-    }
     let mut m = table().await;
     permissions_default(&mut m, ["L22", "L23"]).await;
     let new = NewRow::unsaved(PermissionsJson::new(), m.db())
@@ -1251,9 +1248,6 @@ async fn adapters__postgresql__json__test_default_before_type_cast() {
 #[tokio::test]
 async fn adapters__sqlite3__json__test_default_before_type_cast() {
     if loco_orm_conformance::oracle::rails_skipped() {
-        return;
-    }
-    if known_gap(Dialect::Sqlite, "unsaved-json-default") {
         return;
     }
     let m = table().await;

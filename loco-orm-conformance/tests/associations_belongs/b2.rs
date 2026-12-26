@@ -868,9 +868,6 @@ async fn associations__belongs_to_associations__test_polymorphic_assignment_with
         .await
         .unwrap();
     check("L1167", &stored.writer_id);
-    if gap("graph-morph-primary-key") {
-        return;
-    }
     let essay = Graph::create(AhEssay::new())
         .belongs_to_morph(AhEssay::writer, Graph::of(&author))
         .save()
