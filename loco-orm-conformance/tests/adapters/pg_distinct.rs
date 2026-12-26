@@ -2,8 +2,8 @@
 //! D3300): `loco_orm::pg::columns_for_distinct`. Rails' `with_arel_order` passes an Arel
 //! node: `columns_for_distinct_by`.
 use loco_orm::pg::{columns_for_distinct, columns_for_distinct_by};
-use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::models::Post;
+use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
