@@ -3161,7 +3161,7 @@ mod tests {
     #[test]
     fn the_skill_names_flags_that_exist() {
         /// Flags of `loco new`, which `loco-new` checks.
-        const NEW: [&str; 5] = ["db", "bg", "assets", "embedded-assets", "name"];
+        const NEW: [&str; 6] = ["db", "bg", "assets", "embedded-assets", "kamal", "name"];
 
         fn flags(command: &clap::Command, into: &mut std::collections::BTreeSet<String>) {
             for arg in command.get_arguments() {
