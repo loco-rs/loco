@@ -36,10 +36,12 @@ pub fn underscore(name: &str) -> String {
     out
 }
 
+/// Rails `combine_signed_id_purposes`: the base class and the purpose, so a family accepts the ids of its subtypes.
 fn combined_purpose<M: Keyed>(purpose: Option<&str>) -> String {
+    let base = underscore(M::base_class_name());
     match purpose {
-        Some(purpose) if !purpose.is_empty() => format!("{}/{purpose}", underscore(M::NAME)),
-        _ => underscore(M::NAME),
+        Some(purpose) if !purpose.is_empty() => format!("{base}/{purpose}"),
+        _ => base,
     }
 }
 
@@ -145,7 +147,7 @@ impl<M: crate::model::Model> crate::exec::SignedFamily for M {
         M::base_class()
     }
     fn base_name() -> &'static str {
-        M::base_class_name()
+        M::__sti_family_name()
     }
 }
 
@@ -271,8 +273,8 @@ fn full_purpose<M: Keyed, P: TokenFor<M>>() -> String {
     let expires = P::EXPIRES_IN
         .map(|d| d.as_secs().to_string())
         .unwrap_or_default();
-    // Rails keys a token to the family's base class, so a subtype accepts what its base issued.
-    format!("{}\n{}\n{expires}", M::base_class_name(), P::NAME)
+    // Rails keys a token to the class that declares it, so a subtype accepts what its family issued.
+    format!("{}\n{}\n{expires}", M::__sti_family_name(), P::NAME)
 }
 
 fn payload<M: Keyed, P: TokenFor<M>>(record: &M) -> Result<serde_json::Value>

@@ -560,8 +560,9 @@ let again = loaded.reload().on(db).await?.len();    // `reload`: read them again
 author.related(Author::books).batch_size(100).find_each(async |book: Book| { let _ = book.title; Ok(()) }).on(db).await?;
 author.related(Author::books).batch_size(100).find_in_batches(async |rows: Vec<Book>| { let _ = rows.len(); Ok(()) }).on(db).await?;
 
-// `delete_all(:destroy)`: the strategy is an argument, whatever `dependent` says.
-books.delete_all(Dependent::Delete).on(db).await?;
+// `delete_all(:nullify)`: the strategy is an argument, whatever `dependent` says. As in Rails it is
+// `Nullify` or `DeleteAll`, anything else an error; `destroy_all` destroys each record.
+books.delete_all(Dependent::DeleteAll).on(db).await?;
 # assert_eq!((n, any, ids.len(), first.title.as_str(), inside, size, again), (1, true, 1, "One", true, 3, 3));
 # assert_eq!(Book::query().count().on(db).await?, 0); Ok(()) }
 ```
@@ -1161,6 +1162,9 @@ let all: Vec<Client> = clients.destroy_all().on(&tx).await?;
 clients.delete(&client).on(&tx).await?;                  // dependent: clear the key (or delete)
 # Ok(()) }
 ```
+
+On a `has_many through`, `destroy` and `destroy_all` destroy the join rows, each through its own `DELETE`, and answer how many. The
+targets stay.
 
 A `before_destroy` that returns `Error::aborted` stops the destroy: the call is `Error::NotDestroyed` (Rails `RecordNotDestroyed`), the row stays.
 `tests/suite_e/grp_correlated_d176/d176_features.rs` runs this page on SQLite and Postgres.
@@ -1827,7 +1831,7 @@ pub struct Pin {
 Pin::new().set(Pin::note, "loose").create().on(db).await?;                   // both columns NULL: `target` is None
 Pin::new().set(Pin::note, "on a post").set(Pin::target, post.id).create().on(db).await?;
 pin.change().set(Pin::target, None).update().on(db).await?;                  // clears kind and key together
-Pin::filter(Pin::target.none()).all().on(db).await?;               // WHERE target_id IS NULL
+Pin::filter(Pin::target.none()).all().on(db).await?;               // WHERE target_id IS NULL, also `is_null()`
 Pin::query().includes(Pin::target).all().on(db).await?;                // pin.target(): Option<&SubjectRecord>; a gone target is None too
 # Ok(()) }
 ```
@@ -3910,7 +3914,13 @@ q.references_values();  // ["comments"]
 # }
 ```
 
-The model's own table is never a reference to load (`order("posts.title")` stays a preload), and a table the query joins itself is already read. `Query::references_values()` and `Query::eager_loading()` answer what Rails' do. An include with a filter, an order, nested loads or an owner-dependent scope stays a preload. `eager_load(..)` is unchanged (always a join).
+Every read, calculation and bulk write takes the join: `first`, `find`, `count`, `exists`, `ids`, `sum`, `group(..)`, `find_each`, `update_all`,
+`delete_all` and `destroy_all` as well as `all`. What counts or lists records takes each one once, and a limit counts records. What is nested in
+the include is joined too. A calculation on a column (`sum`, `average`, `minimum`, `maximum`), `pluck` and `pick` join the includes even when the
+query names none of their tables, as in Rails: `Post::query().includes(Post::comments).sum(Post::views)` adds a post once for each comment. `preload(..)`
+is never joined. `select(..)` does not join the includes: name the table with `left_joins`.
+
+The model's own table is never a reference to load (`order("posts.title")` stays a preload), and a table the query joins itself is already read. `Query::references_values()` and `Query::eager_loading()` answer what Rails' do. An include with a filter, an order or an owner-dependent scope stays a preload. `eager_load(..)` is unchanged (always a join).
 
 ## 588. Raw SQL text in order, joins and `from`
 

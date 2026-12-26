@@ -5,7 +5,7 @@ use loco_orm::msgpack::wire::{
 };
 use loco_orm_conformance::ar::assoc::xg::round_trip::Topic;
 use loco_orm_conformance::ar::assoc::xg::WireBinary;
-use loco_orm_conformance::oracle::{check_held, check_sequence_ids, known_gap, Dialect};
+use loco_orm_conformance::oracle::{check_held, check_sequence_ids};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::record;
 
@@ -165,49 +165,116 @@ async fn message_pack__test_roundtrips_time_attribute() {
     check("L73", &same.then(|| unsaved_attributes(&loaded)));
 }
 
-/// Rails' document holds the loaded associations too (L41 to L48 compare them); the format here
-/// is the record's columns.
-#[tokio::test]
-async fn message_pack__test_roundtrips_record_and_cached_associations() {
-    if known_gap(Dialect::Sqlite, "messagepack-associations")
-        || known_gap(Dialect::Postgres, "messagepack-associations")
-    {
-        return;
-    }
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let topic = Topic::find(1).on(&tx).await.unwrap();
-    // Dumping and loading a record sends no statement.
-    let (loaded, sql) = loco_orm_conformance::sql::capture(async {
-        MessagePackRecord::load::<Topic>(&MessagePackRecord::dump(&topic).unwrap()).unwrap()
-    })
-    .await;
-    check("L38", &(loaded == topic).then_some(sql.statements.len()));
+/// `Post`, `Author` and `Comment` of `message_pack_test.rb`.
+#[model(table_name = "posts", wire)]
+#[belongs_to(author: WireAuthor)]
+#[has_many(comments: WireComment, foreign_key = post_id)]
+pub struct WirePost {
+    pub id: Id<WirePost>,
+    pub author_id: Option<Id<WireAuthor>>,
+    pub title: String,
+    pub body: String,
 }
 
-/// `create_author!` on a new post saves the post, so `new_record?` is false on both sides; what the
-/// row needs besides the columns is the loaded author.
-#[tokio::test]
-async fn message_pack__test_roundtrips_new_record_status() {
-    if known_gap(Dialect::Sqlite, "messagepack-associations")
-        || known_gap(Dialect::Postgres, "messagepack-associations")
+#[model(table_name = "authors", wire)]
+pub struct WireAuthor {
+    pub id: Id<WireAuthor>,
+    pub name: String,
+}
+
+#[model(table_name = "comments", wire)]
+#[belongs_to(author: WireAuthor)]
+pub struct WireComment {
+    pub id: Id<WireComment>,
+    pub post_id: Id<WirePost>,
+    pub author_id: Option<Id<WireAuthor>>,
+    pub body: String,
+}
+
+/// A post with its author, and `comments` rows of it, the second by the post's author.
+async fn post_with_author(tx: &loco_orm::Transaction<'_>, comments: usize) -> Id<WirePost> {
+    let author = WireAuthor::new()
+        .set(WireAuthor::name, "An Author")
+        .create()
+        .on(tx)
+        .await
+        .unwrap();
+    let post = WirePost::new()
+        .set(WirePost::title, "A Title")
+        .set(WirePost::body, "A body.")
+        .set(WirePost::author_id, author.id)
+        .create()
+        .on(tx)
+        .await
+        .unwrap();
+    for (body, by) in [("A comment.", None), ("Another comment.", Some(author.id))]
+        .into_iter()
+        .take(comments)
     {
-        return;
+        WireComment::new()
+            .set(WireComment::post_id, post.id)
+            .set(WireComment::author_id, by)
+            .set(WireComment::body, body)
+            .create()
+            .on(tx)
+            .await
+            .unwrap();
     }
+    post.id
+}
+
+/// The document holds the loaded associations too: L41 to L45 compare the post, its author, its comments and their
+/// authors. The records are values, so L47 to L49 (`assert_same`) are the equality of the copies. Dumping and loading
+/// send no statement.
+#[tokio::test]
+async fn message_pack__test_roundtrips_record_and_cached_associations() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = Topic::new()
-        .set(Topic::title, "A Title")
-        .set(Topic::content, Coded(String::new()))
-        .create()
+    let id = post_with_author(&tx, 2).await;
+    let post = WirePost::query()
+        .includes(WirePost::author)
+        .includes(WirePost::comments.includes(WireComment::author))
+        .find(id)
         .on(&tx)
         .await
         .unwrap();
-    let (loaded, sql) = loco_orm_conformance::sql::capture(async {
-        MessagePackRecord::load::<Topic>(&MessagePackRecord::dump(&topic).unwrap()).unwrap()
+    let mut read = [post.clone()];
+    let ((), sql) = loco_orm_conformance::sql::capture(async {
+        read[0] = MessagePackRecord::load(&MessagePackRecord::dump(&post).unwrap()).unwrap();
     })
     .await;
-    check("L56", &(loaded == topic).then_some(sql.statements.len()));
+    let [read] = read;
+    let same = *read == *post
+        && read.author() == post.author()
+        && read.comments().len() == 2
+        && read
+            .comments()
+            .iter()
+            .zip(post.comments())
+            .all(|(read, old)| **read == **old && read.author() == old.author())
+        && read.comments()[1].author() == read.author();
+    check("L38", &same.then_some(sql.statements.len()));
+}
+
+/// `create_author!` on a new post saves the post, so `new_record?` is false on both sides.
+#[tokio::test]
+async fn message_pack__test_roundtrips_new_record_status() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let id = post_with_author(&tx, 0).await;
+    let post = WirePost::query()
+        .includes(WirePost::author)
+        .find(id)
+        .on(&tx)
+        .await
+        .unwrap();
+    let mut read = [post.clone()];
+    let ((), sql) = loco_orm_conformance::sql::capture(async {
+        read[0] = MessagePackRecord::load(&MessagePackRecord::dump(&post).unwrap()).unwrap();
+    })
+    .await;
+    let same = *read[0] == *post && read[0].author() == post.author() && post.author().is_some();
+    check("L56", &same.then_some(sql.statements.len()));
 }
 
 #[tokio::test]

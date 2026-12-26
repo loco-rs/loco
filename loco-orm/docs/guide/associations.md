@@ -636,6 +636,10 @@ declares `sti(column = kind)` and holds every column; each subtype is its own mo
 `sti(column = kind, kinds = [Kind::X])` and a non-optional `kind`. A subtype's query carries the `kind IN (..)`
 condition, and `create` writes the subtype's own `kind`. `#[sti_enum]` is the closed family: what `Artwork.find` answers.
 
+A subtype below an abstract class is its own `base_class` in Rails. `sti(column = kind, kinds = [Kind::X], within = [Artwork], base = Self)` says
+so: `base_class_name()`, the type a polymorphic reference stores and the signed ids name the subtype. Of every other subtype they name the base,
+so `Artwork::find_signed` finds the record of a `Painting`'s signed id.
+
 ```rust
 # fn main() {}
 use loco_orm::prelude::*;
@@ -686,7 +690,10 @@ data, run the query again. To hold a collection on purpose, `author.assoc(Author
 
 A relation name shares the struct's namespace with column names and model verbs.
 `#[has_many(filter: Filter)]` is rejected by the macro with a message naming the
-collision; rename the relation (`filters`).
+collision; rename the relation (`filters`). So is a name that a record has as a
+method, such as `destroy` or `valid`, where Rails raises `ArgumentError`: on a loaded
+record the association would answer in place of the method. The same holds for an
+attachment and a polymorphic reference.
 
 ### 7.3 The schema is yours
 

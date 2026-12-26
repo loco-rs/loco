@@ -455,8 +455,8 @@ person.decrypt().on(db).await?;                     // Rails `decrypt`: rewrite 
 
 `encrypt` and `decrypt` write by key with no callbacks, validation or timestamps (Rails
 `update_columns`), and can be repeated. `decrypt` leaves plaintext in the column, so reading the row
-back needs `support_unencrypted_data: true`, as in Rails. `ciphertext_for` on a non-deterministic
-column seals the current value afresh; it does not return the ciphertext already stored.
+back needs `support_unencrypted_data: true`, as in Rails. `ciphertext_for` is the
+ciphertext the row holds while the value is as it was read, and that of the value now once it changed.
 `EncryptedRecord` is in the prelude.
 
 **Binary columns.** `Option<EncryptedBytes<S>>` on a `bytea`/`blob` column encrypts raw bytes (the

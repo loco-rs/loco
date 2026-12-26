@@ -1308,9 +1308,18 @@ not the primary key), `source = relation` and `source_type = Model` (for `throug
 It applies to the rows the link reaches in every consumer: `joins` (in the `ON`, where order is
 ignored, as Rails), `includes`, `related`, `exists`/`any`/`missing` and `dependent`. A scope with a `limit` or an `offset` shapes one owner's
 rows, so it applies to `record.related(..)` only, and `joins`, `includes` and `exists` over such a relation are
+`order_by = expr`, `distinct`, `counter_cache = field` (on `belongs_to`), `touch`,
+`dependent = delete | delete_all | nullify | restrict | restrict_with_error` (on `has_*`, §6.6; `restrict_with_error` answers `Err(Error::Validation)` carrying Rails' base message).
+`scope = <fn(Query<Target>) -> Query<Target>>` is a closure or a named function:
+`filter`, `order_by` and `distinct` are kept; `limit`, `offset`, joins and the like are `Unsupported`.
+It applies to the rows the link reaches in every consumer: `join` (in the `ON`, where order is
+ignored, as Rails), `with`, `related`, `exists`/`any`/`missing` and `dependent`. A scope may also `limit`, `offset` and `join` / `left_join`: those read one owner's
+rows, so they apply to `record.related(..)`, its writers and `dependent`, and `join`, `with` and `exists` over such a relation are
 `Unsupported`. `scope_with = |q, owner| ..` (Rails `->(owner) { .. }`) also receives the owner
 record: `record.related(..)` applies it, and `includes` reads one statement per distinct owner scope; `eager_load` and `joins` refuse it, as Rails does. Scope functions may return a query over a wider
 scope (a join), which `related` hands back as the target's rows; a write along such a relation is `Unsupported`. On a `through`
+record and is read through `record.related(..)`; scope functions may return a query over a wider
+scope (a join), which `related` hands back as the target's rows. On a `through`
 chain the scope of each named relation applies to its own link. `has_and_belongs_to_many` takes `join_table = "<table>"` (the one string
 name, there is no join model), optional `foreign_key = ".."` / `association_foreign_key = ".."`;
 `record.assoc(Rel).push(&target, db)` inserts a join row, `.delete(&target, db)` deletes it (§5.2.4),
@@ -1385,6 +1394,21 @@ writer proxy of §5.2.1 (`post.assoc(Post::tags).push(&tag, db)`); there is no s
 is injected into a `PartialRow`; `delete` follows `dependent`, `clear` does so for every child; `destroy` runs the child's own
 delete whatever `dependent` says (`ThroughManyOf::destroy` destroys join rows). Each call is one transaction. `HasManyOf::replace` answers the
 collection as it now is; `set_ids`, and `replace` on a `through` or habtm, answer how many links they added; `first_or_create` / `find_or_create_by` answer `(row, created)`.
+is injected into a `PartialRow`; `delete` follows `dependent`, `clear` is `delete_all`; a child
+is destroyed with `child.destroy(db)` (no `destroy` on `HasManyOf`; `ThroughManyOf::destroy`
+destroys join rows whatever `dependent` says). Each call is one transaction. `db` is the last
+argument of every writer; `replace` and `set_ids` answer how many links they added
+(read the collection with `related` afterwards); `first_or_create` / `find_or_create_by` answer
+`(row, created)`.
+
+A writer that takes rows out (`clear`, `delete_all`, `delete`, `replace`, `set_ids`, and `dependent`
+when the owner is destroyed) reaches the rows `related` reads and no others: the relation's own scope,
+the target's default scope, a `limit`, an owner argument and a join all count. A `has_one` lets go of
+the one record it holds, also when more rows have the owner's key. For a `has_many … through` or a
+habtm the members' join rows go: one whose target the relation does not read stays, and `replace`
+links such a target again. This is one statement with an `EXISTS` over the target; a scope with a
+`limit`, a grouping or an owner argument reads the members' keys first, as Rails always does.
+
 
 `reload(db)` on `HasOneOf`, `BelongsToOf` and `ThroughOneOf` reads the current target
 again (`Option<Target>`); `BelongsToOf::build` is a create shape for the target (nothing is
@@ -1861,7 +1885,7 @@ change inside an update is `change().set(Col, Col + n)`.
 
 - Store-accessor dirty tracking (guide §141): `Key::<M, T, V>::new(M::settings, |s| s.color.clone())` (a const next to the model) is a typed field of a `Json<T>` column, `T: Default`; a changeset, the create shape and a `Saved` answer `will_save_change_to_key(K)` / `attribute_change_key(K) -> Option<(V, V)>` / `attribute_was_key(K) -> Option<V>` (`None` for an unchanged column) and `saved_change_to_key(K)` / `saved_key_change(K)` / `key_before_last_save(K) -> Option<V>` (Rails `color_changed?`, `color_change`, `color_was`, `saved_change_to_color?`, `saved_change_to_color`, `color_before_last_save`). A NULL document reads as `T::default()`; a whole new document that reads the same value leaves the key unchanged. A key of a non-`Json<T>` column or of another model does not compile.
 - Attribute predicates and `composed_of` assignment (guide §141): `Attribute::present()` / `predicate()` (Rails `attribute_present?` / `attr?`) on every column type and `Option` of one; `row.present(col)` / `row.predicate(col)` (`Attributes`, every model) and the same two on a create shape; a computed select-list column is a typed projection whose value answers `predicate()`. `impl ComposedWrite<M> for V` (`decompose() -> Vec<Part<M>>`, `Part::new` / `null` / `opt` over an assignable column of `M`), `ComposedNil` (`allow_nil: true`), `Convert<M, In>` / `ConvertNil<M, In>` (`converter:`, one impl per input type) give a changeset `compose(&v)`, `compose_none::<V>()`, `compose_from::<V, _>(input)`, `compose_from_nil::<V, _>(input)` and `composed::<V>()` (the aggregate as written); nil for an aggregate without `allow_nil` and a value with no converter do not compile (Rails `NoMethodError`).
-- `filter_attributes` (guide §141): a model's `Debug` (and `{:#?}`) shows a filtered non-NULL column as `[FILTERED]`. `#[model(filter_attributes = [AttrFilter::column(M::col), AttrFilter::name_contains("token"), AttrFilter::name_where(|n| ..), AttrFilter::rewrite::<M>(|col, text| ..)])]` replaces the process-wide default (`filter::set_default([..])`, a guard that restores the previous one; `[]` filters nothing); `record.attribute_for_inspect(M::col)` is the shown text. `Debug` is generated by `#[model]` and is the derived output when nothing is filtered.
+- `filter_attributes` (guide §141): a model's `Debug` (and `{:#?}`) shows a filtered non-NULL column as `[FILTERED]`. `#[model(filter_attributes = [AttrFilter::column(M::col), AttrFilter::name_contains("token"), AttrFilter::name_where(|n| ..), AttrFilter::rewrite::<M>(|col, text| ..)])]` replaces the process-wide default (`filter::set_default([..])`, a guard that restores the previous one; `[]` filters nothing); `record.attribute_for_inspect(M::col)` is the shown text. `Debug` is generated by `#[model]` and is the derived output when nothing is filtered. A `#[model(inspect)]` model's `Debug` is its own `inspect` text; new, changed and partly read records follow its `impl Inspect` too, and show each value as `[FILTERED]` where no record can be made of them (D4551).
 - `Serialized<T>` / `SerializedBlob<T>` (guide §143): Rails' `serialize :content, type: Hash`; `Option<Serialized<Hash>>` is a `Json<T>` column (text/JSON) and `Option<SerializedBlob<Array>>` the document as JSON bytes in a `binary` column, and a NULL, the JSON text `null` or a blank blob reads `Some(Serialized(T::default()))` (`T: Default`); a document of another type is `Error::Decode`; the write side is `Json<T>`'s (`None` is NULL, `Serialized(T::default())` is the document, so Rails' empty-is-NULL write is not built). `AsText<Json<T>>` / `AsText<Serialized<T>>` is the same document in a `text` column: it binds as the JSON text, so `eq` / `in_list` compare `text` with `text` on PostgreSQL, where a bare `Json<T>` binds `jsonb`.
 - `Composed` and `implicit_order`: `impl Composed<M> for Value` (`matches`, `blank`, `compose`) is Rails'
   `composed_of`; `filter(v.matches())`, `filter(V::blank())` and `filter(V::matches_any(&values))` are
@@ -3758,6 +3782,8 @@ hstore keys and edits: `has_all_keys`, `has_any_key`, `merge`, `without_key` on 
 SQLite connection settings: shared cache, read uncommitted and strict strings are supported; `tests/suite_f/grp_d1838_dy/d970_sqlite_config.rs` checks them with encoding and `lock_timeout`.
 PostgreSQL type reflection: `DbColumn::pg_kind() -> Option<PgKind>` names each PG-only type (point .. daterange, bit, citext, hstore); `array` flags arrays.
 tsvector, domains and advisory locks (guide §515, §228): `Tsvector` (`t.tsvector`, text form, positions/weights kept), `create_domain`/`drop_domain` migration ops (PG only), tests for the existing `Connection::advisory_lock`/`release_advisory_lock`; loco-orm-level tests `d1151_tsvector`, `d1152_pg_domain`, `d1153_advisory_lock`.
+PostgreSQL type reflection: `DbColumn::pg_kind() -> Option<PgKind>` names each PG-only type (point .. daterange, bit, citext, hstore); `array` flags arrays. An array column keeps the length and the precision of its element (`varchar(10)[]`, `timestamp(3)[]`) in migrations and in the schema dump (D4552).
+tsvector, domains and advisory locks (guide §183): `Tsvector` (`t.tsvector`, text form, positions/weights kept), `create_domain`/`drop_domain` migration ops (PG only), tests for the existing `Connection::advisory_lock`/`release_advisory_lock`; loco-orm-level tests `d1151_tsvector`, `d1152_pg_domain`, `d1153_advisory_lock`.
 Encrypted ignore_case: `IgnoreCase<Folded, Original>::{pair, query, queries, read}` ties the downcased queryable column to its `original_*` sibling.
 Encryption row tests: `tests/suite_e/grp_correlated_d176/crypto_messages.rs` (16) and `tests/suite_f/grp_d1838_dy/d973_unencrypted.rs` (2) cover message, properties, serializer and `support_unencrypted_data` rows.
 Protected mode: `protecting_encrypted_data` refuses writes that set an encrypted column (Validation) and `encrypt`/`decrypt` (Configuration).

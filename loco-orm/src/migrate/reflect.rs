@@ -1685,18 +1685,47 @@ impl SchemaReader<'_> {
     #[boxed]
     pub async fn reset_pk_sequence(&self, table: &str) -> Result<()> {
         if let Some(seq) = self.pk_and_sequence_for(table).await? {
-            let sql = format!(
-                "SELECT setval($1::regclass, COALESCE((SELECT MAX({}) FROM {}) + \
-                 (SELECT seqincrement FROM pg_sequence WHERE seqrelid = $1::regclass), \
-                 (SELECT seqmin FROM pg_sequence WHERE seqrelid = $1::regclass)), false)",
-                crate::render::ddl::quote(&seq.column),
-                crate::render::ddl::quote_table(table),
-            );
-            crate::raw::query::<(Option<i64>,)>(&sql)
-                .bind(seq.qualified())
-                .__in_first(&self.exec)
+            self.reset_sequence(table, &seq.column, &seq.qualified())
                 .await?;
         }
+        Ok(())
+    }
+
+    /// Rails `reset_pk_sequence!(table, primary_key, sequence)` (PostgreSQL):
+    /// [`reset_pk_sequence`](Self::reset_pk_sequence) for a key whose sequence the database does not know to
+    /// be its own. `sequence` is its name, `schema.name` outside the search path. SQLite has no sequences
+    /// and does nothing.
+    #[boxed]
+    pub async fn reset_pk_sequence_named(
+        &self,
+        table: &str,
+        primary_key: &str,
+        sequence: &str,
+    ) -> Result<()> {
+        if !self.postgres() {
+            return Ok(());
+        }
+        self.reset_sequence(
+            table,
+            primary_key,
+            &crate::render::ddl::quote_table(sequence),
+        )
+        .await
+    }
+
+    /// `sequence` is a quoted name.
+    async fn reset_sequence(&self, table: &str, column: &str, sequence: &str) -> Result<()> {
+        let sql = format!(
+            "SELECT setval($1::regclass, COALESCE((SELECT MAX({}) FROM {}) + \
+                 (SELECT seqincrement FROM pg_sequence WHERE seqrelid = $1::regclass), \
+                 (SELECT seqmin FROM pg_sequence WHERE seqrelid = $1::regclass)), false)",
+            crate::render::ddl::quote(column),
+            crate::render::ddl::quote_table(table),
+        );
+        crate::raw::query::<(Option<i64>,)>(&sql)
+            .bind(sequence.to_owned())
+            .__in_first(&self.exec)
+            .await?;
         Ok(())
     }
 
@@ -2158,7 +2187,7 @@ impl SchemaReader<'_> {
         }
         for r in rows {
             let def = st(&r, 2)?;
-            let body = def.split(" NOT VALID").next().unwrap_or(&def);
+            let body = def.strip_suffix(" NOT VALID").unwrap_or(&def);
             out.push(DbCheck {
                 name: Some(st(&r, 1)?),
                 table: st(&r, 0)?,
@@ -2291,8 +2320,8 @@ pub(super) fn unquote(name: &str) -> String {
         .map_or_else(|| name.to_owned(), |n| n.replace("\"\"", "\""))
 }
 
-/// A CHECK definition as PostgreSQL prints it, without `CHECK`, the outer parentheses and
-/// the casts it adds to numbers.
+/// A CHECK definition as PostgreSQL prints it, without `CHECK` and the outer parentheses. Its
+/// casts stay, as in Rails: `price > 5::numeric / 2` is not `price > 5 / 2`.
 fn strip_check(def: &str) -> String {
     let mut text = def.trim();
     if let Some(rest) = text.strip_prefix("CHECK") {
@@ -2301,41 +2330,7 @@ fn strip_check(def: &str) -> String {
     while let Some(inner) = unwrap_parens(text) {
         text = inner;
     }
-    // `(0)::numeric` is how PostgreSQL spells a number it cast; it is `0` to the reader.
-    let mut out = String::new();
-    let mut rest = text.trim();
-    while let Some(at) = rest.find('(') {
-        let tail = &rest[at + 1..];
-        let number: String = tail
-            .chars()
-            .take_while(|c| c.is_ascii_digit() || *c == '.' || *c == '-')
-            .collect();
-        let cast = tail[number.len()..].strip_prefix(")::").and_then(|after| {
-            [
-                "numeric",
-                "integer",
-                "bigint",
-                "smallint",
-                "double precision",
-            ]
-            .iter()
-            .find(|ty| after.starts_with(**ty))
-            .map(|ty| after.len() - ty.len())
-        });
-        match cast {
-            Some(left) if !number.is_empty() => {
-                out.push_str(&rest[..at]);
-                out.push_str(&number);
-                rest = &tail[tail.len() - left..];
-            }
-            _ => {
-                out.push_str(&rest[..=at]);
-                rest = tail;
-            }
-        }
-    }
-    out.push_str(rest);
-    out.trim().to_owned()
+    text.trim().to_owned()
 }
 
 /// `(a)` -> `a` when the first `(` closes at the end.

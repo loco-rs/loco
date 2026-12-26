@@ -146,10 +146,6 @@ async fn filter_attributes__test_filter_attributes_could_be_overwritten_by_model
 
 #[tokio::test]
 async fn filter_attributes__test_filter_attributes_should_not_filter_nil_value() {
-    if known_gap(Dialect::Sqlite, "unsaved-debug") || known_gap(Dialect::Postgres, "unsaved-debug")
-    {
-        return;
-    }
     let _one = DEFAULTS.lock().await;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
@@ -157,17 +153,13 @@ async fn filter_attributes__test_filter_attributes_should_not_filter_nil_value()
     // `Admin::Account.new`
     let account = AdminAccount::new().unsaved(&tx).await.unwrap();
     let text = format!("{account:?}");
-    check_match("L101", &text, r"name: None");
+    check_match("L101", &text, r"name: nil");
     check_match("L102", &text, r"name: \[FILTERED\]");
     check("L103", &filtered(&text));
 }
 
 #[tokio::test]
 async fn filter_attributes__test_filter_attributes_should_handle_filtered_value_properly() {
-    if known_gap(Dialect::Sqlite, "unsaved-debug") || known_gap(Dialect::Postgres, "unsaved-debug")
-    {
-        return;
-    }
     let _one = DEFAULTS.lock().await;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
@@ -180,7 +172,7 @@ async fn filter_attributes__test_filter_attributes_should_handle_filtered_value_
         .unwrap();
     let text = format!("{user:?}");
     check_match("L110", &text, r"auth_token: \[FILTERED\]");
-    check_match("L111", &text, r#"token: Some\("\[FILTERED\]"\)"#);
+    check_match("L111", &text, r#"token: "\[FILTERED\]""#);
 }
 
 #[tokio::test]
@@ -197,17 +189,13 @@ async fn filter_attributes__test_filter_attributes_on_pretty_print() {
 
 #[tokio::test]
 async fn filter_attributes__test_filter_attributes_on_pretty_print_should_not_filter_nil_value() {
-    if known_gap(Dialect::Sqlite, "unsaved-debug") || known_gap(Dialect::Postgres, "unsaved-debug")
-    {
-        return;
-    }
     let _one = DEFAULTS.lock().await;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let _default = set_default([AttrFilter::name_contains("name")]);
     let user = AdminUser::new().unsaved(&tx).await.unwrap();
     let text = format!("{user:#?}");
-    check_match("L130", &text, r"name: None");
+    check_match("L130", &text, r"name: nil");
     check_match("L131", &text, r"name: \[FILTERED\]");
     check("L132", &filtered(&text));
 }
@@ -215,10 +203,6 @@ async fn filter_attributes__test_filter_attributes_on_pretty_print_should_not_fi
 #[tokio::test]
 async fn filter_attributes__test_filter_attributes_on_pretty_print_should_handle_filtered_value_properly(
 ) {
-    if known_gap(Dialect::Sqlite, "unsaved-debug") || known_gap(Dialect::Postgres, "unsaved-debug")
-    {
-        return;
-    }
     let _one = DEFAULTS.lock().await;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;

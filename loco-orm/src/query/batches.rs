@@ -14,6 +14,7 @@
 use crate::ast::{BinOp, Node, OrderAst, SelectAst};
 use crate::error::{Error, Result};
 use crate::exec::{Executor, Suits};
+use crate::load::LoadSet;
 use crate::model::Column;
 use crate::model::{Keyed, Record, Writable};
 use crate::query::{fetch_models, Query};
@@ -225,7 +226,11 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     /// [`each_record`](InBatches::each_record), [`delete_all`](InBatches::delete_all) and so
     /// on. The query's own order is ignored (see
     /// [`error_on_ignore`](InBatches::error_on_ignore)); a limit bounds the total.
-    pub fn in_batches(mut self) -> InBatches<M, S, L> {
+    pub fn in_batches(mut self) -> InBatches<M, S, L>
+    where
+        L: LoadSet<M>,
+    {
+        self = self.resolved();
         self.ast.refined();
         InBatches {
             of: self.ast.batch_size.take().unwrap_or(1000),

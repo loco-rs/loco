@@ -269,15 +269,13 @@ impl<M: Model, S, L> Query<M, S, L> {
 
     /// The statement `all` sends: with an `eager_load` the model's columns and the joined tables', each aliased
     /// `tN_rM` as Rails does (`to_sql` of an eager-loading relation is that statement).
-    fn sent(&self) -> SelectAst
+    pub(super) fn sent(&self) -> SelectAst
     where
         L: LoadSet<M>,
     {
         let mut ast = self.ast.clone();
         let mut loads = self.loads.clone();
-        if loads.size() > 0 && super::references::names_unjoined_table(&ast) {
-            loads.promote(&mut ast);
-        }
+        super::promote_loads::<M, L>(&mut ast, &mut loads);
         let extra = loads.eager_columns();
         if !extra.is_empty() {
             let mut columns = model_columns(crate::facts::facts::<M>());
@@ -666,12 +664,23 @@ impl TableName {
 
 /// A common table expression as a value (Arel's `Nodes::Cte`): `"name" AS [MATERIALIZED ](<body>)`,
 /// compared by what it renders.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct Cte {
     name: &'static str,
     body: String,
     binds: Vec<Value>,
     materialized: Option<bool>,
+}
+
+impl std::fmt::Debug for Cte {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let body = crate::exec::Sent(&self.body, &self.binds, crate::error::Dialect::Postgres);
+        f.debug_struct("Cte")
+            .field("name", &self.name)
+            .field("body", &body)
+            .field("materialized", &self.materialized)
+            .finish()
+    }
 }
 
 impl Cte {
@@ -1032,10 +1041,10 @@ pub trait Subquery {
     fn into_subquery(self) -> SelectAst;
 }
 
-impl<M, S, L> Subquery for Query<M, S, L> {
+impl<M: Model, S, L: LoadSet<M>> Subquery for Query<M, S, L> {
     type Out = ();
     fn into_subquery(self) -> SelectAst {
-        self.ast
+        self.resolved().ast
     }
 }
 

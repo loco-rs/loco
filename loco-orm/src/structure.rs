@@ -33,7 +33,7 @@ impl IgnoreTable {
 }
 
 /// Options of a structure dump.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Default)]
 pub struct StructureDump {
     /// Tables to leave out.
     pub ignore_tables: Vec<IgnoreTable>,
@@ -51,6 +51,21 @@ pub struct StructureDump {
     pub driver_flags: Vec<(Dialect, Vec<String>)>,
     /// Environment variables for `pg_dump` (`PGSSLMODE`, `PGSSLCERT`, ..); ignored on SQLite.
     pub env: Vec<(String, String)>,
+}
+
+impl std::fmt::Debug for StructureDump {
+    /// Without the passwords of the environment.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("StructureDump")
+            .field("ignore_tables", &self.ignore_tables)
+            .field("schemas", &self.schemas)
+            .field("search_path", &self.search_path)
+            .field("all_schemas", &self.all_schemas)
+            .field("extra_flags", &self.extra_flags)
+            .field("driver_flags", &self.driver_flags)
+            .field("env", &crate::exec::without_passwords(&self.env))
+            .finish()
+    }
 }
 
 impl StructureDump {
@@ -113,7 +128,7 @@ impl StructureLoad {
 }
 
 /// Options of a structure load.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Default)]
 pub struct StructureLoad {
     /// Extra `psql` flags (ignored on SQLite).
     pub extra_flags: Vec<String>,
@@ -122,6 +137,17 @@ pub struct StructureLoad {
     pub driver_flags: Vec<(Dialect, Vec<String>)>,
     /// Environment variables for `psql` (`PGSSLMODE`, ..); ignored on SQLite.
     pub env: Vec<(String, String)>,
+}
+
+impl std::fmt::Debug for StructureLoad {
+    /// Without the passwords of the environment.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("StructureLoad")
+            .field("extra_flags", &self.extra_flags)
+            .field("driver_flags", &self.driver_flags)
+            .field("env", &crate::exec::without_passwords(&self.env))
+            .finish()
+    }
 }
 
 fn flags_for(

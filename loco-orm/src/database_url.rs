@@ -48,7 +48,7 @@ impl std::fmt::Debug for DatabaseUrl {
             .field("user", &self.user)
             .field("password", &self.password.as_ref().map(|_| "***"))
             .field("database", &self.database)
-            .field("params", &self.params)
+            .field("params", &crate::exec::without_passwords(&self.params))
             .field(
                 "verbatim",
                 &self.verbatim.as_deref().map(crate::exec::redact_url),
@@ -352,7 +352,7 @@ pub struct DatabaseConfigs {
 }
 
 /// One named configuration of one environment (Rails `DatabaseConfigurations::HashConfig`).
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct EnvConfig {
     /// The environment it belongs to (`development`, `test`, ..).
     pub env_name: String,
@@ -370,6 +370,27 @@ pub struct EnvConfig {
     pub custom: Option<CustomConfig>,
     /// It was given as a URL: no environment variable is laid over it.
     pub(crate) from_url: bool,
+}
+
+impl std::fmt::Debug for EnvConfig {
+    /// Without the values of passwords.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let extra: Vec<(&str, String)> = (self.extra.iter())
+            .map(|(name, value)| match crate::exec::is_password(name) {
+                true => (name.as_str(), "***".to_owned()),
+                false => (name.as_str(), value.to_string()),
+            })
+            .collect();
+        f.debug_struct("EnvConfig")
+            .field("env_name", &self.env_name)
+            .field("name", &self.name)
+            .field("url", &self.url)
+            .field("replica", &self.replica)
+            .field("database_tasks", &self.database_tasks)
+            .field("extra", &extra)
+            .field("custom", &self.custom)
+            .finish()
+    }
 }
 
 /// What a config handler made for a configuration; read it back with [`CustomConfig::get`].
@@ -857,7 +878,7 @@ mod adapter_tests {
 
 /// The program, arguments and environment `rails dbconsole` runs for a configuration (Rails
 /// `PostgreSQLAdapter.dbconsole` / `SQLite3Adapter.dbconsole`, which then `exec` the command).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct DbConsoleCommand {
     /// The command line program (`psql`, `sqlite3`, or the configured alternative such as `pgcli`).
     pub program: String,
@@ -865,6 +886,17 @@ pub struct DbConsoleCommand {
     pub args: Vec<String>,
     /// The environment variables it needs (`PGUSER`, `PGHOST`, ..), in the order Rails sets them.
     pub env: Vec<(String, String)>,
+}
+
+impl std::fmt::Debug for DbConsoleCommand {
+    /// Without the password.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DbConsoleCommand")
+            .field("program", &self.program)
+            .field("args", &self.args)
+            .field("env", &crate::exec::without_passwords(&self.env))
+            .finish()
+    }
 }
 
 impl DbConsoleCommand {

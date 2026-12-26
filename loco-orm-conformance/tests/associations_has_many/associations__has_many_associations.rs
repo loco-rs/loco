@@ -3743,7 +3743,8 @@ async fn associations__has_many_associations__test_default_scope_on_relations_is
 /// `car.bulbs.build` sets the bulb's `car` to the car in hand (`:307`).
 #[tokio::test]
 async fn associations__has_many_associations__test_build_from_association_sets_inverse_instance() {
-    // The owner read from the built record itself is what this row is about; `Built` has no such read.
+    // This row reads the owner from the built record. `Built::owner` gives it for a stored owner; this one is
+    // new, and a new record has no association to build from.
     if loco_orm_conformance::oracle::known_gap(
         loco_orm_conformance::oracle::Dialect::Sqlite,
         "built-record-inverse",
@@ -3778,7 +3779,8 @@ async fn associations__has_many_associations__test_build_from_association_sets_i
 #[tokio::test]
 async fn associations__has_many_associations__test_build_from_polymorphic_association_sets_inverse_instance(
 ) {
-    // The owner read from the built record itself is what this row is about; `Built` has no such read.
+    // This row reads the owner from the built record. `Built::owner` gives it for a stored owner; this one is
+    // new, and a new record has no association to build from.
     if loco_orm_conformance::oracle::known_gap(
         loco_orm_conformance::oracle::Dialect::Sqlite,
         "built-record-inverse",
@@ -3981,18 +3983,6 @@ async fn associations__has_many_associations__test_create_with_bang_on_habtm_whe
 #[tokio::test]
 async fn associations__has_many_associations__test_delete_all_accepts_limited_parameters() {
     // Rails raises ArgumentError for a strategy that is not `:nullify` or `:delete_all`.
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "delete-all-destroy",
-    ) {
-        return;
-    }
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "delete-all-destroy",
-    ) {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = CFirm::find(1).on(&tx).await.unwrap();
@@ -4003,44 +3993,4 @@ async fn associations__has_many_associations__test_delete_all_accepts_limited_pa
         .on(&tx)
         .await;
     check_err("L1671", &deleted);
-}
-
-// Rails refuses an association named like any method of a record. `destroy` and `valid` are
-// accepted here, and on a loaded record the reader of that name hides the verb.
-#[tokio::test]
-async fn associations__has_many_associations__test_dangerous_association_name_raises_argumenterror()
-{
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "association-name-not-refused",
-    ) {
-        return;
-    }
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "association-name-not-refused",
-    ) {
-        return;
-    }
-    unreachable!("the gap is built: check it here, or make the row `compile-fail` again (D4001)");
-}
-
-// Rails names every valid option in the message. The unknown option is refused here, and the
-// message names no valid one.
-#[tokio::test]
-async fn associations__has_many_associations__test_invalid_key_raises_with_message_including_all_default_options(
-) {
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "option-list-in-message",
-    ) {
-        return;
-    }
-    if loco_orm_conformance::oracle::known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "option-list-in-message",
-    ) {
-        return;
-    }
-    unreachable!("the gap is built: check it here, or make the row `compile-fail` again (D4001)");
 }

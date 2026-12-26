@@ -137,9 +137,7 @@ async fn unsafe_raw_sql__test_pluck_allows_column_names_with_includes() {
     // comment, so a post with two comments appears twice.
     let values = Post::query()
         .includes(Post::comments)
-        .order(Post::id.asc())
-        .select((Post::title, Post::id))
-        .all()
+        .pluck((Post::title, Post::id))
         .on(&tx)
         .await;
     // The statement has no order the test names; Rails' own two reads agree, the recorded list is
@@ -187,9 +185,7 @@ async fn unsafe_raw_sql__test_pluck_always_allows_arel() {
     // `Post.includes(:comments).pluck(:title, Arel.sql("length(title)"))`.
     let values = Post::query()
         .includes(Post::comments)
-        .order(Post::id.asc())
-        .select((Post::title, raw_expr::<i64>("length(title)")))
-        .all()
+        .pluck((Post::title, raw_expr::<i64>("length(title)")))
         .on(&tx)
         .await;
     check_unordered("L293", &values);

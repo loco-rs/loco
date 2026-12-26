@@ -1104,6 +1104,11 @@ pub struct SelectAst {
     pub eager_parent: Option<EagerParent>,
     /// Tables named with `references` (Rails `references_values`); the others are read from the conditions and order.
     pub references: Vec<String>,
+    /// The polymorphic references a `preload` keeps out of the statement.
+    pub separate: Vec<&'static str>,
+    /// The joins a grouped `sum`, `average`, `minimum` or `maximum` adds for the includes of the query (Rails
+    /// `has_include?`), or why it cannot.
+    pub value_joins: Option<Box<(Vec<JoinAst>, Option<String>)>>,
     /// The model's implicit order (what `reverse_order` reverses when the query has none), kept when the
     /// query becomes a `Select`, with the model's name.
     pub reverse_fallback: Option<(&'static str, Vec<OrderAst>)>,
@@ -1300,6 +1305,8 @@ impl SelectAst {
             irreversible_text: None,
             eager_parent: None,
             references: Vec::new(),
+            separate: Vec::new(),
+            value_joins: None,
             reverse_fallback: None,
             eager_lead: 0,
             extending: Vec::new(),
@@ -1403,8 +1410,9 @@ impl SelectAst {
         }
     }
 
-    /// The joins of an `eager_load` of `model` were added after the first `before`: none when it reads one
-    /// that was there. `many` when one of them can match several rows.
+    /// The joins of an `eager_load` of `model` were added after the first `before`; `many` when
+    /// one of them can match several rows. A load that shares the join the query already asked for
+    /// adds none, and the query's records are still counted once each.
     pub(crate) fn eager_joined(
         &mut self,
         model: &'static crate::facts::Facts,

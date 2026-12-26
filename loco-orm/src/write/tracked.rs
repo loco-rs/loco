@@ -130,6 +130,15 @@ impl<M: Model + Clone> Tracked<M> {
         }
     }
 
+    /// `record`, changed from what `original` was.
+    #[cfg(feature = "msgpack")]
+    pub(crate) fn changed_from(original: M, record: M) -> Self {
+        let mut tracked = Self::new(original);
+        tracked.assigned = values(&record);
+        tracked.record = record;
+        tracked
+    }
+
     /// The record as it was when wrapped: `tracked.original().change().set(..).update().on(&db)` writes
     /// the in-place change (Rails `save`).
     #[must_use]
