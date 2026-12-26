@@ -4,7 +4,7 @@
 
 use loco_orm::sql::raw_expr;
 use loco_orm_conformance::mig::Sym;
-use loco_orm_conformance::oracle::{Dialect as OracleDialect, check_held, unchecked, use_test};
+use loco_orm_conformance::oracle::{check_held, unchecked, use_test, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 
 #[model(table_name = "foo")]

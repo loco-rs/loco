@@ -7,7 +7,7 @@ use loco_orm::migrate::{DefaultValue, Schema};
 use loco_orm::reflect::Reflect;
 use loco_orm_conformance::catalog::{Catalog, Column};
 use loco_orm_conformance::mig::{rails_column, Mig};
-use loco_orm_conformance::oracle::{Dialect as OracleDialect, Dialect as TestDialect, unchecked};
+use loco_orm_conformance::oracle::{unchecked, Dialect as OracleDialect, Dialect as TestDialect};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
