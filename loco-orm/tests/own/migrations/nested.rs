@@ -2,9 +2,9 @@
 //! types and names are the ones ActiveRecord 8.1 gives.
 use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::DatetimeType::Timestamptz;
-use loco_orm::Error;
+use loco_orm::{Error, Reflect};
 
-use super::common::{sqlite, F};
+use super::common::{dbs, sqlite, F};
 
 /// The statements of `call` in `direction`, after a table `posts (id, title, n)`.
 async fn plan_in(
@@ -418,5 +418,47 @@ async fn a_serial_column_is_unsupported_on_sqlite() {
             matches!(refused, Err(Error::Unsupported { .. })),
             "{refused:?}"
         );
+    }
+}
+
+/// At 4.2 a reference had no index of its own: removing it takes the column with whatever index it has.
+#[tokio::test]
+async fn at_4_2_a_reference_goes_with_or_without_an_index() {
+    for db in dbs("own_mn_reference").await {
+        let first: fn(&mut Schema) = |s| {
+            for table in ["bare", "indexed", "bare_too", "indexed_too"] {
+                s.create_table(table, |t| {
+                    t.id();
+                    let column = t.bigint("a_id").null();
+                    if table.starts_with("indexed") {
+                        column.index();
+                    }
+                });
+            }
+        };
+        let second: fn(&mut Schema) = |s| {
+            s.compat(Compat::V4_2);
+            for table in ["bare", "indexed"] {
+                s.remove_reference(table, "a_id", "authors").null();
+            }
+            for table in ["bare_too", "indexed_too"] {
+                s.change_table(table, |t| {
+                    t.remove_reference("a_id", "authors").null();
+                });
+            }
+        };
+        let both = || {
+            Migrations::new()
+                .add(1, "one", F(first))
+                .add(2, "two", F(second))
+        };
+        Migrator::new(&db, both()).up().await.unwrap();
+        for table in ["bare", "indexed", "bare_too", "indexed_too"] {
+            assert!(!db.schema().column_exists(table, "a_id").await.unwrap());
+        }
+        Migrator::new(&db, both()).down(1).await.unwrap();
+        for table in ["bare", "indexed", "bare_too", "indexed_too"] {
+            assert!(db.schema().column_exists(table, "a_id").await.unwrap());
+        }
     }
 }

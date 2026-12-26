@@ -229,8 +229,8 @@ END $function$
     s.create_table("scratch", |t| {
         t.id();
         t.string("z").null().default("zed");
-        t.timestamp("created_at").null();
-        t.timestamp("updated_at").null();
+        t.datetime("created_at").null();
+        t.datetime("updated_at").null();
         t.bigint("book_id").null();
         t.bigint("review_id").null();
         t.string("owner_type").null();
