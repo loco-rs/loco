@@ -20,6 +20,7 @@ use std::{
 };
 
 use axum::extract::{Path, Query, State};
+use futures_util::{FutureExt as _, StreamExt as _};
 use loco_rs::{
     app::{AppContext, Hooks},
     boot::{create_app, BootResult, StartMode},
@@ -128,6 +129,17 @@ async fn cast_shown(State(ctx): State<AppContext>, Query(p): Query<Lookup>) -> R
     format::text(&error.to_string())
 }
 
+/// Breaks off after its first piece, once the status is sent.
+async fn cast_in_body(State(ctx): State<AppContext>, Query(p): Query<Lookup>) -> Result<Response> {
+    let failing = async move {
+        let done = run_cast(&ctx, p.secret).await;
+        done.map(|()| "").map_err(|err| format!("cut off: {err}"))
+    };
+    let pieces = [async { Ok("first") }.boxed(), failing.boxed()];
+    let body = futures_util::stream::iter(pieces).then(|piece| piece);
+    Ok(axum::body::Body::from_stream(body).into_response())
+}
+
 async fn run_cast(ctx: &AppContext, secret: String) -> loco_rs::orm::Result<()> {
     let sql = if ctx.db.dialect() == loco_rs::orm::Dialect::Postgres {
         "UPDATE patients SET id = id WHERE api_key = $1 AND id = ($1::text)::bigint"
@@ -211,6 +223,7 @@ impl Hooks for App {
         routes.get("/panic/value", panic_value);
         routes.get("/cast", cast);
         routes.get("/cast/shown", cast_shown);
+        routes.get("/cast/body", cast_in_body);
         routes.post("/letters", enqueue);
         routes.get("/passwords/{token}", reset);
     }
@@ -454,7 +467,7 @@ fn assert_shown(what: &str, text: &str, values: &[&str]) {
 
 // ---------------------------------------------------------------- the test
 
-const SECRETS: [&str; 11] = [
+const SECRETS: [&str; 12] = [
     "qz-diagnosis-untouched",
     "qz-diagnosis-first",
     "+4915550001",
@@ -465,6 +478,7 @@ const SECRETS: [&str; 11] = [
     "qz-panic-value",
     "qz-cast-value",
     "qz-cast-shown",
+    "qz-cast-body",
     "qz-card-holder",
 ];
 
@@ -529,6 +543,12 @@ async fn secrets_stay_hidden(site: &Site) {
     assert_eq!(status, 200, "{body}");
     pages += &body;
 
+    // The same in a body that is already on its way.
+    let cut = reqwest::get(server.url("/cast/body?secret=qz-cast-body")).await;
+    let cut = cut.expect("a response");
+    assert_eq!(cut.status().as_u16(), 200);
+    assert!(cut.text().await.is_err());
+
     // The same token in a routed path and in one no route takes.
     server.get("/passwords/qz-routed-token").await;
     let (status, _) = server.get("/passwords/visible-unrouted/nope").await;
@@ -575,6 +595,8 @@ async fn secrets_stay_hidden(site: &Site) {
             "visible-page",
             "visible-panic",
             "visible-letter",
+            "response failed",
+            "cut off: ",
             "/passwords/visible-unrouted/nope",
         ],
     );

@@ -284,6 +284,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `credentials edit` writes the encrypted file with ordinary permissions, not `0600`, so the app's own account can read it. A credentials file that cannot be read is named in the error.
 - Generated encryption keys are random in all of their bits. Six bits of every 16 bytes were fixed.
 - `config show` and `doctor --config` mask a password that holds a `/`, one in a connection string or in SQL, and `notifications.webhook.url`. `server.timeouts.headers` is shown.
+- A response body that breaks off, such as a streamed export whose query fails, is logged as an error (`response failed`) in the request's span. Nothing told of it once the status was sent.
 - `server.hosts` checks every `Host` and `X-Forwarded-Host` header when one is sent more than once.
 - `auth.session.store: redis` without the `redis` feature stops the start, not the first sign-in.
 - Raw SQL given to a SQL function is written as it is, without parentheses, as in Rails: `omg(*)`, `LOWER(a || b)`. A raw subquery there must bring its own.

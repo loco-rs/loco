@@ -116,7 +116,8 @@ type Layer = TraceLayer<
     fn(ServerErrorsFailureClass, Duration, &tracing::Span),
 >;
 
-/// Says that a request failed, unless its line does.
+/// Says that a request failed, unless its line does. A body that breaks off is
+/// told of in any case: the line is written by then.
 fn failed(class: ServerErrorsFailureClass, latency: Duration, span: &tracing::Span) {
     let answered = matches!(class, ServerErrorsFailureClass::StatusCode(_));
     if !answered || instrumentation::readers_of_an_error(true).event {
@@ -142,17 +143,26 @@ fn says_more() -> bool {
 }
 
 /// `response` with a body that app code may still have to make polled inside
-/// `span`, for its lines to say which request they are of.
-fn in_span(response: Response, span: Span) -> Response {
+/// `span`, for its lines to say which request they are of, and told of when it
+/// breaks off, which the layer does not do.
+fn in_span(response: Response, span: Span, started: Instant) -> Response {
     if is_complete(response.body()) {
         return response;
     }
-    response.map(|inner| Body::new(BodyInSpan { inner, span }))
+    response.map(|inner| {
+        Body::new(BodyInSpan {
+            inner,
+            span,
+            started: Some(started),
+        })
+    })
 }
 
 struct BodyInSpan {
     inner: Body,
     span: Span,
+    /// When the request came in, until its body breaks off.
+    started: Option<Instant>,
 }
 
 impl HttpBody for BodyInSpan {
@@ -165,7 +175,14 @@ impl HttpBody for BodyInSpan {
     ) -> Poll<Option<std::result::Result<Frame<Bytes>, axum::Error>>> {
         let this = self.get_mut();
         let _entered = this.span.enter();
-        Pin::new(&mut this.inner).poll_frame(cx)
+        let polled = Pin::new(&mut this.inner).poll_frame(cx);
+        if let Poll::Ready(Some(Err(err))) = &polled
+            && let Some(started) = this.started.take()
+        {
+            let class = ServerErrorsFailureClass::Error(err.to_string());
+            failed(class, started.elapsed(), &this.span);
+        }
+        polled
     }
 
     fn is_end_stream(&self) -> bool {
@@ -185,8 +202,9 @@ impl Step for Trace {
         let entered = span.enter();
         if says_more() {
             drop(entered);
-            req.extensions_mut().insert(Made(span));
-            return Box::pin(steps::through(&self.layer, req, next));
+            req.extensions_mut().insert(Made(span.clone()));
+            let run = steps::through(&self.layer, req, next);
+            return Box::pin(async move { in_span(run.await, span, started) });
         }
         let run = next.run(req);
         drop(entered);
@@ -197,7 +215,7 @@ impl Step for Trace {
                 let class = ServerErrorsFailureClass::StatusCode(status);
                 span.in_scope(|| failed(class, started.elapsed(), &span));
             }
-            in_span(response, span)
+            in_span(response, span, started)
         })
     }
 }
@@ -207,6 +225,7 @@ mod tests {
     use std::sync::{Arc, Mutex};
 
     use axum::{response::IntoResponse, routing::get};
+    use futures_util::StreamExt as _;
     use tower::ServiceExt as _;
     use tracing_subscriber::{layer::SubscriberExt as _, registry::LookupSpan, EnvFilter};
 
@@ -246,11 +265,22 @@ mod tests {
 
     /// What a request for a streamed page writes, at the levels `filter` has.
     async fn events(filter: &str) -> Vec<String> {
+        let (events, page) = streamed(filter, vec![Ok("page")]).await;
+        assert_eq!(page.unwrap(), "page");
+        events
+    }
+
+    /// What a request for a page of `frames` writes, and the page.
+    async fn streamed(
+        filter: &str,
+        frames: Vec<std::result::Result<&'static str, &'static str>>,
+    ) -> (Vec<String>, std::result::Result<Bytes, axum::Error>) {
         let action = || async {
             tracing::info!("in the action");
-            let frames = futures_util::stream::once(async {
-                tracing::info!("in the body");
-                Ok::<_, std::convert::Infallible>("page")
+            let frames = futures_util::stream::iter(frames).inspect(|frame| {
+                if frame.is_ok() {
+                    tracing::info!("in the body");
+                }
             });
             Body::from_stream(frames).into_response()
         };
@@ -268,9 +298,9 @@ mod tests {
         let guard = tracing::subscriber::set_default(subscriber);
         let response = app.oneshot(Request::new(Body::empty())).await.unwrap();
         let body = axum::body::to_bytes(response.into_body(), 100).await;
-        assert_eq!(body.unwrap(), "page");
         drop(guard);
-        std::mem::take(&mut *events.0.lock().unwrap())
+        let events = std::mem::take(&mut *events.0.lock().unwrap());
+        (events, body)
     }
 
     const OWN: [&str; 2] = ["http-request: in the action", "http-request: in the body"];
@@ -291,6 +321,17 @@ mod tests {
         ];
         for filter in ["info,tower_http=debug", "info,[http-request]=debug"] {
             assert_eq!(events(filter).await, all, "{filter}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_body_that_breaks_off_is_told_of_once() {
+        for filter in ["info,tower_http=debug", "info"] {
+            let (events, page) = streamed(filter, vec![Ok("page"), Err("gone")]).await;
+            assert!(page.is_err());
+            let failures = events.iter().filter(|event| event.contains("failed"));
+            let failures: Vec<_> = failures.collect();
+            assert_eq!(failures, ["http-request: response failed"], "{filter}");
         }
     }
 }
