@@ -4,5 +4,6 @@ use loco_orm::prelude::*;
 use loco_orm_conformance::arel::User;
 
 fn main() {
-    let _ = loco_orm::sql::val("foo").grouping().grouping();
+    let _ = loco_orm::sql::val("foo".to_owned()).grouping().grouping();
 }
+// probe-expects: E0599

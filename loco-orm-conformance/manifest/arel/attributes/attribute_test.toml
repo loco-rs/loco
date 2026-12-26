@@ -517,6 +517,7 @@ ruby = "test_#eq_any should not eat input"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "na(R09)"
+decision = "D4227"
 tags = ["recon:was:na(R09)", "g2:was:na(R12)"]
 
 [[test]]
@@ -547,6 +548,7 @@ ruby = "test_#eq_all should not eat input"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "na(R09)"
+decision = "D4227"
 tags = ["recon:was:na(R09)", "g2:was:na(R12)"]
 
 [[test]]
@@ -688,7 +690,7 @@ ruby = "test_#between can be constructed with a range starting from -Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
-decision = "D3528"
+decision = "D4225"
 tags = ["g2:was:na(R12)", "pp:was:port", "d3528:was:na(R12)", "obs:node-sql"]
 
 [[test]]
@@ -699,7 +701,7 @@ ruby = "test_#between can be constructed with a quoted range starting from -Infi
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
-decision = "D3528"
+decision = "D4225"
 tags = ["g2:was:na(R12)", "pp:was:port", "d3528:was:na(R12)", "obs:node-sql"]
 
 [[test]]
@@ -710,7 +712,7 @@ ruby = "test_#between can be constructed with an exclusive range starting from -
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
-decision = "D3528"
+decision = "D4225"
 tags = ["g2:was:na(R12)", "pp:was:port", "d3528:was:na(R12)", "obs:node-sql"]
 
 [[test]]
@@ -721,7 +723,7 @@ ruby = "test_#between can be constructed with a quoted exclusive range starting 
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
-decision = "D3528"
+decision = "D4225"
 tags = ["g2:was:na(R12)", "pp:was:port", "d3528:was:na(R12)", "obs:node-sql"]
 
 [[test]]
@@ -754,7 +756,7 @@ ruby = "test_#between can be constructed with a range ending at Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
-decision = "D3528"
+decision = "D4225"
 tags = ["g2:was:na(R12)", "pp:was:port", "d3528:was:na(R12)", "obs:node-sql"]
 
 [[test]]
@@ -798,7 +800,7 @@ ruby = "test_#between can be constructed with a quoted range ending at Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
-decision = "D3528"
+decision = "D4225"
 tags = ["g2:was:na(R12)", "pp:was:port", "d3528:was:na(R12)", "obs:node-sql"]
 
 [[test]]
@@ -945,7 +947,7 @@ ruby = "test_#not_between can be constructed with a range starting from -Infinit
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
-decision = "D3528"
+decision = "D4225"
 tags = ["g2:was:na(R12)", "pp:was:port", "d3528:was:na(R12)", "obs:node-sql"]
 
 [[test]]
@@ -956,7 +958,7 @@ ruby = "test_#not_between can be constructed with a quoted range starting from -
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
-decision = "D3528"
+decision = "D4225"
 tags = ["g2:was:na(R12)", "pp:was:port", "d3528:was:na(R12)", "obs:node-sql"]
 
 [[test]]
@@ -967,7 +969,7 @@ ruby = "test_#not_between can be constructed with an exclusive range starting fr
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
-decision = "D3528"
+decision = "D4225"
 tags = ["g2:was:na(R12)", "pp:was:port", "d3528:was:na(R12)", "obs:node-sql"]
 
 [[test]]
@@ -978,7 +980,7 @@ ruby = "test_#not_between can be constructed with a quoted exclusive range start
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
-decision = "D3528"
+decision = "D4225"
 tags = ["g2:was:na(R12)", "pp:was:port", "d3528:was:na(R12)", "obs:node-sql"]
 
 [[test]]
@@ -989,7 +991,7 @@ ruby = "test_#not_between can be constructed with an infinite range"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
-decision = "D3528"
+decision = "D4225"
 tags = ["g2:was:na(R12)", "pp:was:port", "d3528:was:na(R12)", "obs:node-sql"]
 
 [[test]]
@@ -1000,7 +1002,7 @@ ruby = "test_#not_between can be constructed with a quoted infinite range"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
-decision = "D3528"
+decision = "D4225"
 tags = ["g2:was:na(R12)", "pp:was:port", "d3528:was:na(R12)", "obs:node-sql"]
 
 [[test]]
@@ -1011,7 +1013,7 @@ ruby = "test_#not_between can be constructed with a range ending at Infinity"
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
-decision = "D3528"
+decision = "D4225"
 tags = ["g2:was:na(R12)", "pp:was:port", "d3528:was:na(R12)", "obs:node-sql"]
 
 [[test]]
@@ -1044,7 +1046,7 @@ ruby = "test_#not_between can be constructed with a quoted range ending at Infin
 class = "Arel::Attributes::AttributeTest"
 kind = "it"
 status = "port"
-decision = "D3528"
+decision = "D4225"
 tags = ["g2:was:na(R12)", "pp:was:port", "d3528:was:na(R12)", "obs:node-sql"]
 
 [[test]]

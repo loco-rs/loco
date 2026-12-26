@@ -238,3 +238,41 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_a
     n.expect("update");
     check("L136", &retryable_once());
 }
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_as_non_retryable_when_visiting_sql_literal(
+) {
+    let cx = Cx::arel().await;
+    // `Arel.sql("COUNT(*)")`
+    let q = User::query().select(raw_expr::<i64>("COUNT(*)"));
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
+    rows.expect("query");
+    check_sql("L86", &sql);
+    check("L88", &retryable_once());
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_not_change_retryable_if_sql_literal_is_marked_as_retryable(
+) {
+    let cx = Cx::arel().await;
+    // `Arel.sql("COUNT(*)", retryable: true)`
+    let count = loco_orm::raw::condition("COUNT(*)")
+        .retryable()
+        .expr::<i64>();
+    let (rows, sql) = capture(User::query().select(count).all().on(cx.db())).await;
+    rows.expect("query");
+    check_sql("L95", &sql);
+    let retryable = loco_orm_conformance::sql::captured_allow_retry() == [true];
+    check_held("L97", &["assert"], retryable);
+    check_held("L97", &["assert"], retryable);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_as_non_retryable_when_visiting_delete_statement_node(
+) {
+    let cx = Cx::arel().await;
+    let (n, sql) = capture(User::query().all_rows().delete_all().on(cx.db())).await;
+    n.expect("delete");
+    check_sql("L143", &sql);
+    check("L145", &retryable_once());
+}

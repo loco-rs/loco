@@ -350,7 +350,8 @@ area = "arel"
 ruby = "test_the to_sql visitor should quote LIMIT without column type coercion"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "compile-fail"
+status = "port"
+decision = "D4226"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -398,7 +399,8 @@ area = "arel"
 ruby = "test_the to_sql visitor should visit_As"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "compile-fail"
+status = "port"
+decision = "D4226"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_integer"
@@ -441,7 +443,7 @@ ruby = "test_the to_sql visitor should visit_BigDecimal"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
 status = "na(R12)"
-decision = "D2159"
+decision = "D4227"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -509,7 +511,8 @@ area = "arel"
 ruby = "test_the to_sql visitor should visit_Arel_Nodes_Assignment"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "compile-fail"
+status = "port"
+decision = "D4226"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_trueclass"
@@ -743,7 +746,8 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::InfixOperation should handle Contains"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "compile-fail"
+status = "port"
+decision = "D4226"
 dialects = ["postgres"]
 tags = ["pp:was:port"]
 
@@ -754,7 +758,8 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::InfixOperation should handle Overlaps"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "compile-fail"
+status = "port"
+decision = "D4226"
 dialects = ["postgres"]
 tags = ["pp:was:port"]
 
@@ -815,7 +820,8 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::InfixOperation should handle arbitrary operators"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "compile-fail"
+status = "port"
+decision = "D4226"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_unaryoperation_should_handle_bitwisenot"
@@ -834,7 +840,8 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::UnaryOperation should handle arbitrary operators"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "compile-fail"
+status = "port"
+decision = "D4226"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_union_squashes_parenthesis_on_multiple_unions"
@@ -1081,7 +1088,8 @@ area = "arel"
 ruby = "test_the to_sql visitor Table should compile node names"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "compile-fail"
+status = "port"
+decision = "D4226"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_table_should_compile_literal_sql"
@@ -1121,7 +1129,8 @@ area = "arel"
 ruby = "test_the to_sql visitor TableAlias should use the underlying table for checking columns"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "compile-fail"
+status = "port"
+decision = "D4226"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_distinct_on_raises_not_implemented_error"
@@ -1130,8 +1139,8 @@ area = "arel"
 ruby = "test_the to_sql visitor distinct on raises not implemented error"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
-decision = "D2159"
+status = "port"
+decision = "D4226"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_regexp_raises_not_implemented_error"
@@ -1140,8 +1149,8 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::Regexp raises not implemented error"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
-decision = "D2159"
+status = "port"
+decision = "D4226"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_notregexp_raises_not_implemented_error"
@@ -1150,8 +1159,8 @@ area = "arel"
 ruby = "test_the to_sql visitor Nodes::NotRegexp raises not implemented error"
 class = "Arel::Visitors::ToSQLTest"
 kind = "it"
-status = "na(R12)"
-decision = "D2159"
+status = "port"
+decision = "D4226"
 
 [[test]]
 id = "arel__visitors__to_sql__test_the_to_sql_visitor_nodes_case_supports_simple_case_expressions"
