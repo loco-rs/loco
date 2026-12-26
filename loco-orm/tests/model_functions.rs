@@ -98,12 +98,80 @@ fn rules_add_few_functions_to_a_model() {
         "{bare} functions, {checked} with rules"
     );
 }
+
+/// A model whose writes take every step, written from more than one module.
+mod stepped {
+    use super::*;
+
+    #[model(callbacks)]
+    #[has_many(stepkids: Stepkid, dependent = delete)]
+    pub struct Steppedrecord {
+        pub id: i64,
+        #[validate(uniqueness)]
+        pub title: String,
+        pub password_digest: Option<String>,
+    }
+
+    impl Callbacks for Steppedrecord {}
+
+    #[model]
+    #[belongs_to(steppedrecord: Steppedrecord)]
+    pub struct Stepkid {
+        pub id: i64,
+        pub steppedrecord_id: i64,
+    }
+}
+
+macro_rules! writers {
+    ($($module:ident),*) => {$(
+        mod $module {
+            use super::stepped::Steppedrecord;
+            use super::*;
+
+            pub async fn write() -> loco_orm::Result<()> {
+                let new = Steppedrecord::new().set(Steppedrecord::title, stringify!($module));
+                let row = new.create().await?;
+                let row = row.change().set(Steppedrecord::title, "u").update().await?;
+                row.destroy().await
+            }
+        }
+    )*};
+}
+writers!(first_writer, second_writer, third_writer);
+
+/// The steps of a write are named by a table: each is compiled in the model's unit, once, however
+/// many modules write the model.
+#[test]
+fn the_steps_of_a_write_are_compiled_once() {
+    let writers: [std::pin::Pin<Box<dyn Future<Output = loco_orm::Result<()>>>>; 3] = [
+        Box::pin(first_writer::write()),
+        Box::pin(second_writer::write()),
+        Box::pin(third_writer::write()),
+    ];
+    let _ = std::hint::black_box(writers);
+    let mut steps: Vec<_> = symbols_naming("Steppedrecord")
+        .into_iter()
+        .filter(|name| name.contains("Steps") || name.contains("5write5steps"))
+        .collect();
+    assert!(steps.iter().any(|name| name.contains("every_phase")));
+    assert!(steps.iter().any(|name| name.contains("dependents")));
+    steps.sort();
+    let all = steps.len();
+    steps.dedup();
+    assert_eq!(all, steps.len(), "a step is compiled more than once");
+}
+
 fn functions_naming(marker: &str) -> usize {
+    symbols_naming(marker).len()
+}
+
+fn symbols_naming(marker: &str) -> Vec<String> {
     let program = std::fs::read(std::env::current_exe().unwrap()).unwrap();
     program
         .split(|byte| *byte == 0)
         .filter_map(|name| std::str::from_utf8(name).ok())
         .filter(|name| name.starts_with("_ZN") || name.starts_with("_R"))
         .filter(|name| name.contains(marker))
-        .count()
+        .map(str::to_owned)
+        .collect()
 }

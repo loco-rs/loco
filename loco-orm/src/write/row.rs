@@ -15,7 +15,7 @@ use crate::facts::{facts, Facts};
 use crate::model::{Bound, ColumnInfo, Keyed, Model, Writable};
 use crate::prelude::Draft;
 use crate::types::{Bind, SqlType};
-use steps::DynFuture;
+use steps::{DynFuture, Steps};
 
 /// What the shared bodies ask of a model before they take a step.
 #[allow(clippy::struct_excessive_bools, reason = "the model's own constants")]
@@ -71,11 +71,6 @@ macro_rules! when {
     };
 }
 
-#[inline(always)]
-fn only_before<M: Model>(op: Op) -> bool {
-    M::__chain().is_none_or(|chain| chain.only_before(op))
-}
-
 const fn any_op(_: Op) -> bool {
     true
 }
@@ -84,55 +79,67 @@ const fn never() -> bool {
     false
 }
 
-#[inline(always)]
-fn hashed<M: Model>(values: Values) -> DynFuture<'static, Values> {
-    Box::pin(crate::password::settled::<M, _>(values))
+/// The steps a [`Kind`] and a decoder name, methods for the reason [`Steps`] are.
+trait RowSteps: Model {
+    fn only_before(op: Op) -> bool {
+        Self::__chain().is_none_or(|chain| chain.only_before(op))
+    }
+
+    fn hashed(values: Values) -> DynFuture<'static, Values> {
+        Box::pin(crate::password::settled::<Self, _>(values))
+    }
+
+    fn hashed_change<'a>(record: &'a dyn Row, sets: Sets) -> DynFuture<'a, Sets> {
+        Box::pin(
+            async move { crate::password::settled_change::<Self, _>(own(record)?, sets).await },
+        )
+    }
+
+    fn check_generated(values: &mut Values) -> Result<()> {
+        Self::__check_generated(&Draft::creating(values))
+    }
+
+    fn defer(
+        record: &dyn Row,
+        op: Op,
+        written: Option<crate::exec::Written>,
+        db: &Erased<'_>,
+    ) -> Result<()> {
+        super::defer_write::<Self, _>(own(record)?, op, written, db)
+    }
+
+    fn before_delete<'a>(record: &'a dyn Row, db: Erased<'a>) -> DynFuture<'a, ()> {
+        Box::pin(async move {
+            let record: &Self = own(record)?;
+            record.__before_delete()?;
+            record
+                .__before_delete_in(&crate::exec::AsPrimary::over(&db))
+                .await
+        })
+    }
+
+    fn destroying(
+        record: &dyn Row,
+        by_association: bool,
+    ) -> Result<Box<dyn DestroyCallbacks + '_>> {
+        Ok(Box::new(Destroying::<Self> {
+            record: own(record)?,
+            by_association,
+            pending: callbacks::Staged::none(),
+            marker: None,
+            begun: false,
+        }))
+    }
+
+    fn decode(rows: &[crate::driver::Row]) -> Result<Box<dyn Row>> {
+        match super::decode_returned::<Self>(rows) {
+            Ok(record) => Ok(Box::new(record)),
+            Err(failed) => Err(failed),
+        }
+    }
 }
 
-#[inline(always)]
-fn hashed_change<'a, M: Model>(record: &'a dyn Row, sets: Sets) -> DynFuture<'a, Sets> {
-    Box::pin(async move { crate::password::settled_change::<M, _>(own(record)?, sets).await })
-}
-
-#[inline(always)]
-fn check_generated<M: Model>(values: &mut Values) -> Result<()> {
-    M::__check_generated(&Draft::creating(values))
-}
-
-#[inline(always)]
-fn defer<M: Model>(
-    record: &dyn Row,
-    op: Op,
-    written: Option<crate::exec::Written>,
-    db: &Erased<'_>,
-) -> Result<()> {
-    super::defer_write::<M, _>(own(record)?, op, written, db)
-}
-
-#[inline(always)]
-fn before_delete<'a, M: Model>(record: &'a dyn Row, db: Erased<'a>) -> DynFuture<'a, ()> {
-    Box::pin(async move {
-        let record: &M = own(record)?;
-        record.__before_delete()?;
-        record
-            .__before_delete_in(&crate::exec::AsPrimary::over(&db))
-            .await
-    })
-}
-
-#[inline(always)]
-fn destroying<M: Model>(
-    record: &dyn Row,
-    by_association: bool,
-) -> Result<Box<dyn DestroyCallbacks + '_>> {
-    Ok(Box::new(Destroying::<M> {
-        record: own(record)?,
-        by_association,
-        pending: callbacks::Staged::none(),
-        marker: None,
-        begun: false,
-    }))
-}
+impl<M: Model> RowSteps for M {}
 
 /// The record as its model, in a function its [`Kind`] names.
 #[inline(always)]
@@ -160,24 +167,24 @@ impl Kind {
                 dependents: M::DEPENDENTS,
                 dependents_after: M::DEPENDENTS_AFTER,
                 normalize: when!(M::NORMALIZES, M::__normalize),
-                only_before: if M::HOOKED { only_before::<M> } else { any_op },
+                only_before: if M::HOOKED { M::only_before } else { any_op },
                 may_fill: if M::HOOKED {
                     super::may_fill::<M>
                 } else {
                     never
                 },
-                hash: when!(!M::PASSWORDS.is_empty(), hashed::<M>),
-                hash_change: when!(!M::PASSWORDS.is_empty(), hashed_change::<M>),
+                hash: when!(!M::PASSWORDS.is_empty(), M::hashed),
+                hash_change: when!(!M::PASSWORDS.is_empty(), M::hashed_change),
                 scope: when!(M::SCOPED || M::STI_DEFAULTS, super::scope_defaults::<M>),
                 check: steps::check_of::<M>(),
-                check_generated: when!(M::GENERATED, check_generated::<M>),
-                count_parents: when!(M::COUNTS, steps::count_parents::<M>),
-                touch_parents: when!(M::TOUCHES, steps::touch_parents::<M>),
-                cascade: when!(M::DEPENDENTS, steps::dependents::<M>),
-                cascade_after: when!(M::DEPENDENTS_AFTER, steps::dependents_after::<M>),
-                before_delete: when!(M::HOOKED, before_delete::<M>),
-                destroying: when!(M::HOOKED, destroying::<M>),
-                defer: when!(M::HOOKED, defer::<M>),
+                check_generated: when!(M::GENERATED, M::check_generated),
+                count_parents: when!(M::COUNTS, M::count_parents),
+                touch_parents: when!(M::TOUCHES, M::touch_parents),
+                cascade: when!(M::DEPENDENTS, M::dependents),
+                cascade_after: when!(M::DEPENDENTS_AFTER, M::dependents_after),
+                before_delete: when!(M::HOOKED, M::before_delete),
+                destroying: when!(M::HOOKED, M::destroying),
+                defer: when!(M::HOOKED, M::defer),
             }
         }
     }
@@ -493,7 +500,7 @@ fn hooked_create<M: Model>() -> New {
 fn plain_create<M: Model>() -> New {
     New::Plain(PlainCreate {
         kind: Kind::of::<M>(),
-        decode: decode::<M>,
+        decode: M::decode,
         stored: None,
     })
 }
@@ -522,14 +529,6 @@ pub(super) struct PlainCreate {
     kind: &'static Kind,
     decode: fn(&[crate::driver::Row]) -> Result<Box<dyn Row>>,
     stored: Option<Box<dyn Row>>,
-}
-
-#[inline(always)]
-fn decode<M: Model>(rows: &[crate::driver::Row]) -> Result<Box<dyn Row>> {
-    match super::decode_returned::<M>(rows) {
-        Ok(record) => Ok(Box::new(record)),
-        Err(failed) => Err(failed),
-    }
 }
 
 /// Set `values` on a record in memory.
@@ -710,7 +709,7 @@ fn hooked_update<M: Keyed + Writable>(record: M) -> Edit {
 fn plain_update<M: Keyed + Writable>(record: M) -> Edit {
     Edit::Plain(PlainUpdate {
         record: Box::new(record),
-        decode: decode::<M>,
+        decode: M::decode,
         stored: None,
     })
 }

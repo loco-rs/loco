@@ -31,9 +31,9 @@ pub(super) type Check =
 /// not compiled for it.
 pub(super) const fn check_of<M: Model>() -> Option<Check> {
     if M::HOOKED || M::DEFAULTS || M::QUERY_RULES {
-        Some(every_phase::<M>)
+        Some(M::every_phase)
     } else if M::VALIDATED {
-        Some(own_rules::<M>)
+        Some(M::own_rules)
     } else {
         None
     }
@@ -52,42 +52,84 @@ pub(super) fn validation<'a>(
     }
 }
 
-/// The callbacks, the defaults, and the rules that ask the database.
-#[inline(always)]
-fn every_phase<'a, M: Model>(
-    core: DraftCore<'a>,
-    record: Option<&'a dyn Row>,
-    db: Erased<'a>,
-) -> DynFuture<'a, ()> {
-    Box::pin(async move {
-        let mut draft = Draft::over(core, record.map(own).transpose()?);
-        validation_phase::<M, _>(&mut draft, &db).await
-    })
+/// The steps a [`Kind`] names. They are methods of the model, so that each is compiled in the
+/// model's own unit: a free function goes to a unit all models of the application share, and one
+/// that is `#[inline]` to every unit that names the table.
+pub(super) trait Steps: Model {
+    /// The callbacks, the defaults, and the rules that ask the database.
+    fn every_phase<'a>(
+        core: DraftCore<'a>,
+        record: Option<&'a dyn Row>,
+        db: Erased<'a>,
+    ) -> DynFuture<'a, ()> {
+        Box::pin(async move {
+            let mut draft = Draft::over(core, record.map(own).transpose()?);
+            validation_phase::<Self, _>(&mut draft, &db).await
+        })
+    }
+
+    /// Rules that need nothing but the values.
+    fn own_rules<'a>(
+        core: DraftCore<'a>,
+        record: Option<&'a dyn Row>,
+        _db: Erased<'a>,
+    ) -> DynFuture<'a, ()> {
+        let record = match record {
+            Some(record) => match own(record) {
+                Ok(record) => Some(record),
+                Err(other) => return Box::pin(std::future::ready(Err(other))),
+            },
+            None => None,
+        };
+        let draft = Draft::<Self> {
+            __core: core,
+            record,
+        };
+        let mut errors = ValidationErrors::new();
+        super::protected_encryption_rule(&draft.__core, &mut errors);
+        Self::__validate(&draft, &mut errors);
+        super::validation_checked(&draft.__core, errors)
+    }
+
+    fn count_parents<'a>(
+        record: &'a dyn Row,
+        was: Option<&'a dyn Row>,
+        by: i8,
+        touch: bool,
+        db: Erased<'a>,
+    ) -> DynFuture<'a, ()> {
+        Box::pin(async move {
+            let was = was.map(own::<Self>).transpose()?;
+            own::<Self>(record)?
+                .__count_parents(was, by, touch, &db)
+                .await
+        })
+    }
+
+    fn touch_parents<'a>(
+        record: &'a dyn Row,
+        was: Option<&'a dyn Row>,
+        counted: bool,
+        db: Erased<'a>,
+    ) -> DynFuture<'a, ()> {
+        Box::pin(async move {
+            let was = was.map(own::<Self>).transpose()?;
+            own::<Self>(record)?
+                .__touch_parents(was, counted, &db)
+                .await
+        })
+    }
+
+    fn dependents<'a>(record: &'a dyn Row, db: Erased<'a>, force: bool) -> DynFuture<'a, ()> {
+        Box::pin(async move { own::<Self>(record)?.__dependents(&db, force).await })
+    }
+
+    fn dependents_after<'a>(record: &'a dyn Row, db: Erased<'a>) -> DynFuture<'a, ()> {
+        Box::pin(async move { own::<Self>(record)?.__dependents_after(&db).await })
+    }
 }
 
-/// Rules that need nothing but the values.
-#[inline(always)]
-fn own_rules<'a, M: Model>(
-    core: DraftCore<'a>,
-    record: Option<&'a dyn Row>,
-    _db: Erased<'a>,
-) -> DynFuture<'a, ()> {
-    let record = match record {
-        Some(record) => match own(record) {
-            Ok(record) => Some(record),
-            Err(other) => return Box::pin(std::future::ready(Err(other))),
-        },
-        None => None,
-    };
-    let draft = Draft::<M> {
-        __core: core,
-        record,
-    };
-    let mut errors = ValidationErrors::new();
-    super::protected_encryption_rule(&draft.__core, &mut errors);
-    M::__validate(&draft, &mut errors);
-    super::validation_checked(&draft.__core, errors)
-}
+impl<M: Model> Steps for M {}
 
 pub(super) fn before_write_in<'a, M: Model>(
     draft: &'a mut Draft<'_, M>,
@@ -104,58 +146,14 @@ pub(super) fn before_write_in<'a, M: Model>(
 pub(super) type CountParents =
     for<'a> fn(&'a dyn Row, Option<&'a dyn Row>, i8, bool, Erased<'a>) -> DynFuture<'a, ()>;
 
-#[inline(always)]
-pub(super) fn count_parents<'a, M: Model>(
-    record: &'a dyn Row,
-    was: Option<&'a dyn Row>,
-    by: i8,
-    touch: bool,
-    db: Erased<'a>,
-) -> DynFuture<'a, ()> {
-    Box::pin(async move {
-        let was = was.map(own::<M>).transpose()?;
-        own::<M>(record)?.__count_parents(was, by, touch, &db).await
-    })
-}
-
 /// Touch the parents of a record, which was `was` before an update.
 pub(super) type TouchParents =
     for<'a> fn(&'a dyn Row, Option<&'a dyn Row>, bool, Erased<'a>) -> DynFuture<'a, ()>;
-
-#[inline(always)]
-pub(super) fn touch_parents<'a, M: Model>(
-    record: &'a dyn Row,
-    was: Option<&'a dyn Row>,
-    counted: bool,
-    db: Erased<'a>,
-) -> DynFuture<'a, ()> {
-    Box::pin(async move {
-        let was = was.map(own::<M>).transpose()?;
-        own::<M>(record)?.__touch_parents(was, counted, &db).await
-    })
-}
 
 /// Touch what `record` points at, for a record that was touched itself. A model may point at itself:
 /// the box ends the type of the future, which would otherwise contain itself.
 pub(super) fn touch_on<'a, M: Model, E: Executor>(record: &'a M, db: &'a E) -> DynFuture<'a, ()> {
     Box::pin(record.__touch_parents(None, false, db))
-}
-
-#[inline(always)]
-pub(super) fn dependents<'a, M: Model>(
-    record: &'a dyn Row,
-    db: Erased<'a>,
-    force: bool,
-) -> DynFuture<'a, ()> {
-    Box::pin(async move { own::<M>(record)?.__dependents(&db, force).await })
-}
-
-#[inline(always)]
-pub(super) fn dependents_after<'a, M: Model>(
-    record: &'a dyn Row,
-    db: Erased<'a>,
-) -> DynFuture<'a, ()> {
-    Box::pin(async move { own::<M>(record)?.__dependents_after(&db).await })
 }
 
 /// The after halves of a create or an update, of a model with callbacks.
