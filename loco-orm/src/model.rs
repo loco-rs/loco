@@ -785,6 +785,11 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const STRICT_BY_DEFAULT: bool = false;
 
+    /// The strict-loading mode of a plain record (Rails `self.strict_loading_mode`): what
+    /// `#[model(strict_loading_by_default, strict_loading_mode = "n_plus_one_only")]` declares.
+    #[doc(hidden)]
+    type StrictMode: crate::load::StrictMode;
+
     /// Run the `dependent` options of the relations, before the record's own `DELETE`.
     /// `force` is false for a soft delete: a `has_and_belongs_to_many` join row stays.
     #[doc(hidden)]
@@ -3305,7 +3310,7 @@ pub trait Record: Keyed {
     where
         R: Relation<Source = Self>,
     {
-        related_of(
+        related_of::<crate::load::ModeAll, _, _>(
             self,
             relation,
             Self::STRICT_BY_DEFAULT || crate::load::strict_loading_by_default(),
@@ -3331,7 +3336,7 @@ pub trait Record: Keyed {
     where
         R: Relation<Source = Self>,
     {
-        related_unscoped_of(
+        related_unscoped_of::<crate::load::ModeAll, _, _>(
             self,
             relation,
             Self::STRICT_BY_DEFAULT || crate::load::strict_loading_by_default(),
@@ -3377,9 +3382,10 @@ pub trait Record: Keyed {
 }
 
 /// A record in Rails' `strict_loading!(mode: :n_plus_one_only)`. It may lazy-load any
-/// association; the rows a lazily read `has_many` returns come back strict, so the N+1 one level down
-/// (reading an association of each of them) is the violation. Rails has no query-level form of this
-/// mode. Reads like the record it wraps (`Deref`), and answers `is_strict_loading()` `true`.
+/// association; the rows read through a `has_many` come back strict, so the N+1 one level down
+/// (reading an association of each of them) is the violation. The row of a `belongs_to` or `has_one` is not
+/// strict and is in the mode itself, so a `has_many` read further down gives strict rows too. Rails
+/// has no query-level form of this mode. Reads like the record it wraps (`Deref`), and answers `is_strict_loading()` `true`.
 #[derive(Clone, Debug)]
 pub struct NPlusOneRecord<T>(pub T);
 
@@ -3413,88 +3419,112 @@ where
         true
     }
 
-    /// [`Record::related`] for this mode: a collection comes back with every row strict.
+    /// [`Record::related`] for this mode: a collection comes back with every row strict, a single row
+    /// in the mode.
     pub fn related<R>(&self, relation: R) -> <R::Card as crate::load::Cardinality>::RowsInN<R>
     where
         R: Relation<Source = M>,
     {
-        use crate::load::Cardinality;
-        let model: &M = &self.0;
-        let query = match R::source_key(model) {
-            Some(key) => crate::query::related_query_of::<R>(model, &key),
-            None => Query::<R::Target>::new().none(),
-        };
-        let _ = relation;
-        R::Card::rows_in_n::<R>(query, Some(model))
+        related_of::<crate::load::ModeNPlusOne, M, R>(&self.0, relation, false)
+    }
+
+    /// [`Record::related_unscoped`] for this mode.
+    pub fn related_unscoped<R>(
+        &self,
+        relation: R,
+    ) -> <R::Card as crate::load::Cardinality>::RowsInN<R>
+    where
+        R: Relation<Source = M>,
+    {
+        related_unscoped_of::<crate::load::ModeNPlusOne, M, R>(&self.0, relation, false)
+    }
+
+    /// [`Record::related_through`] for this mode.
+    pub fn related_through<R>(
+        &self,
+        relation: R,
+    ) -> Query<R::Target, R::Scope, (crate::load::CollectionMark, crate::load::LazyLoads<R>)>
+    where
+        R: crate::load::ThroughScope<Source = M, Card = crate::load::Many>,
+    {
+        related_through_of::<crate::load::ModeNPlusOne, M, R>(&self.0, relation, false)
     }
 }
 
-/// The lazy read of `R` from `model`, its query shaped by `shape` (the default scope kept or lifted).
-fn related_scoped<M, R>(
+#[loco_orm_macros::terminals]
+impl<T, M> NPlusOneRecord<T>
+where
+    T: std::ops::Deref<Target = M>,
+    M: Record,
+{
+    /// Rails `reload`: the row read again, in the mode, with nothing loaded.
+    pub async fn reload<E: Executor>(&self, db: &E) -> Result<NPlusOneRecord<M::Loaded<()>>> {
+        let model: &M = &self.0;
+        let row = model.__in_reload(db).await?;
+        Ok(row.strict_loading_n_plus_one())
+    }
+}
+
+/// The lazy read of `R` from `model`, a record in the mode `X`, its query shaped by `shape` (the
+/// default scope kept or lifted).
+fn related_scoped<X, M, R>(
     model: &M,
     strict: bool,
     shape: impl FnOnce(Query<R::Target>) -> Query<R::Target>,
-) -> <R::Card as crate::load::Cardinality>::RowsIn<R>
+) -> X::Rows<R>
 where
+    X: crate::load::StrictMode,
     M: Model,
     R: Relation<Source = M>,
 {
-    use crate::load::{Cardinality, Inverse};
+    use crate::load::Inverse;
     let strict = strict || <R::Inv as Inverse<R>>::strict_lazy();
     let query = match R::source_key(model) {
         Some(key) => shape(crate::query::related_query_of::<R>(model, &key)),
+        // Without a key nothing is read, and so nothing refused (Rails `BelongsToAssociation#find_target?`).
         None => Query::<R::Target>::new().none(),
     };
-    R::Card::rows_in::<R>(
+    X::rows::<R>(
         if (strict && !R::STRICT_LAZY_OFF) || R::STRICT_LAZY {
             query.strict_violation(M::NAME, R::NAME, <R::Target as Model>::NAME)
         } else {
             query
         },
-        Some(model),
+        model,
     )
 }
 
-/// [`Record::related`], refusing to run when `strict` (a strict-loading record).
+/// [`Record::related`] of a record in the mode `X`, refusing to run when `strict`.
 #[doc(hidden)]
-pub fn related_of<M, R>(
-    model: &M,
-    _relation: R,
-    strict: bool,
-) -> <R::Card as crate::load::Cardinality>::RowsIn<R>
+pub fn related_of<X, M, R>(model: &M, _relation: R, strict: bool) -> X::Rows<R>
 where
+    X: crate::load::StrictMode,
     M: Model,
     R: Relation<Source = M>,
 {
-    related_scoped::<M, R>(model, strict, |q| q)
+    related_scoped::<X, M, R>(model, strict, |q| q)
 }
 
-/// [`Record::related_unscoped`], refusing to run when `strict`.
+/// [`Record::related_unscoped`] of a record in the mode `X`, refusing to run when `strict`.
 #[doc(hidden)]
-pub fn related_unscoped_of<M, R>(
-    model: &M,
-    _relation: R,
-    strict: bool,
-) -> <R::Card as crate::load::Cardinality>::RowsIn<R>
+pub fn related_unscoped_of<X, M, R>(model: &M, _relation: R, strict: bool) -> X::Rows<R>
 where
+    X: crate::load::StrictMode,
     M: Model,
     R: Relation<Source = M>,
 {
-    related_scoped::<M, R>(model, strict, Query::unscoped_default)
+    related_scoped::<X, M, R>(model, strict, Query::unscoped_default)
 }
 
-/// [`Record::related_through`], refusing to run when `strict`.
+/// [`Record::related_through`] of a record in the mode `X`, refusing to run when `strict`.
 #[doc(hidden)]
-pub fn related_through_of<M, R>(
-    model: &M,
-    relation: R,
-    strict: bool,
-) -> Query<R::Target, R::Scope, crate::load::LazyLoads<R>>
+pub fn related_through_of<X, M, R>(model: &M, relation: R, strict: bool) -> X::Through<R>
 where
+    X: crate::load::StrictMode,
     M: Model,
     R: crate::load::ThroughScope<Source = M, Card = crate::load::Many>,
 {
-    related_of(model, relation, strict).rescope()
+    X::through::<R>(related_of::<X, M, R>(model, relation, strict))
 }
 
 impl<M: Keyed> Record for M {}

@@ -23,6 +23,7 @@ mod listed;
 mod retry;
 mod scoped;
 mod select;
+mod strict;
 mod text;
 
 use loco_orm::prelude::*;

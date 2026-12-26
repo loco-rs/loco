@@ -2740,7 +2740,6 @@ impl<M: Model, S, L> Query<M, S, L> {
     {
         default_order(crate::facts::facts::<M>(), &mut self.ast);
         self.ast.cap(1);
-        self.loads.single();
         Ok(self.__in_all(db).await?.into_iter().next())
     }
 
@@ -3397,7 +3396,6 @@ impl<M: Keyed, S, L> Query<M, S, L> {
         let conditions = self.conditions_text(db);
         self.ast.and_filter(crate::model::key_filter::<M>(&key));
         self.ast.cap(1);
-        self.loads.single();
         // Rails `record.assoc.find(id)` reads one row of a strict record's association.
         self.ast.strict_violation = None;
         self.__in_all(db)

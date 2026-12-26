@@ -690,6 +690,7 @@ impl Generator<'_> {
 
             impl #p::Load<#model> for #seeded_ident {
                 type Value = #record_enum;
+                type Mode<__T: #p::StrictMode> = __T;
 
                 #[inline]
                 fn load<E: #p::Executor>(
@@ -736,6 +737,7 @@ impl Generator<'_> {
 
             impl #p::Load<#model> for #optional_ident {
                 type Value = ::core::option::Option<#record_enum>;
+                type Mode<__T: #p::StrictMode> = __T;
 
                 #[inline]
                 fn load<E: #p::Executor>(
@@ -978,6 +980,7 @@ impl Generator<'_> {
                     #(#bounds,)*
                 {
                     type Value = #nested_value;
+                    type Mode<__T: #p::StrictMode> = __T;
 
                     #[inline]
                     fn load<E: #p::Executor>(
@@ -1122,6 +1125,7 @@ impl Generator<'_> {
 
             impl #p::Load<#model> for #ident {
                 type Value = #value_ty;
+                type Mode<__T: #p::StrictMode> = __T;
 
                 #[inline]
                 fn load<E: #p::Executor>(

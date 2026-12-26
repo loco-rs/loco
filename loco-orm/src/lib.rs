@@ -417,7 +417,7 @@ pub mod __private {
         owner_only_last, same_str, scope_last, scope_link, through_owner_scope, uses_inside,
         uses_of_type, Adopt, AdoptHead, AutoInverse, Cardinality, CollectionMark, CountName,
         Counted, CountedAs, Declared, DeclaredStrict, Habtm, Here, Holds, HoldsCount, Hop,
-        HopScope, Include, InfoInverseOf, Inverse, InverseOf, KeyComponent, KeyField, KeyProbe,
+        HopScope, Include, InfoInverseOf, Inverse, InverseOf, KeptMark, KeyComponent, KeyField, KeyProbe, ModeAll, ModeNPlusOne, ModeNPlusOneDeclared, NPlusOneMark, StrictMode,
         LazyLoads, LinkScope, Load, LoadSet, LoadedRow, LooseMark, Many, MarkHead, MarkSet,
         MarkUnders, MorphLoaded, MorphProbe, MorphProbeSub, MorphSeed, MorphTarget, MorphVariant,
         MorphView, MorphWith, NestedUses, NoInverse, One, OptionalOne, OwnerScope,

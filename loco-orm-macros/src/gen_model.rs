@@ -1196,6 +1196,11 @@ impl Generator<'_> {
         } else {
             quote!(#model)
         };
+        let strict_mode = if self.n_plus_one {
+            quote!(#p::ModeNPlusOneDeclared)
+        } else {
+            quote!(#p::ModeAll)
+        };
         let destroy_async_batch_size = self.destroy_async_batch_size.map(|size| {
             quote!(const DESTROY_ASYNC_BATCH_SIZE: ::core::option::Option<usize> = ::core::option::Option::Some(#size);)
         });
@@ -1353,6 +1358,7 @@ impl Generator<'_> {
             impl #p::Model for #model {
                 type __Tag = #tag;
                 type Cols = (#(#spike_groups,)*);
+                type StrictMode = #strict_mode;
                 const COLUMN_NAMES: &'static [&'static str] = &[#(#spike_names),*];
                 const NAME: &'static str = #model_name;
                 const TABLE: &'static str = #table;

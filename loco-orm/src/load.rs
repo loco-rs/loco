@@ -386,9 +386,11 @@ pub trait Cardinality: Send + Sync + 'static {
     ) -> Self::LazySeed<I, L>
     where
         Self: Sized;
-    /// [`Cardinality::RowsIn`] read lazily by a record in `strict_loading!(mode: :n_plus_one_only)`:
-    /// a collection's rows come back strict (Rails `Association#set_strict_loading`), a
-    /// single row's are as ever.
+    /// The mark a row carries when a record in `strict_loading!(mode: :n_plus_one_only)` read it lazily
+    /// (Rails `Association#set_strict_loading`): a collection's rows are strict, a single row takes the mode on.
+    #[doc(hidden)]
+    type Below<M: Model>: Load<M> + Default;
+    /// [`Cardinality::RowsIn`] with [`Cardinality::Below`] on every row.
     #[doc(hidden)]
     type RowsInN<R: Relation<Card = Self>>;
     #[doc(hidden)]
@@ -446,12 +448,17 @@ macro_rules! single_rows {
         ) -> (Seeded<I>, L) {
             (Seeded::lazy(owner), loads)
         }
-        type RowsInN<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
+        type Below<M: Model> = NPlusOneMark;
+        type RowsInN<R: Relation<Card = Self>> =
+            Query<R::Target, R::Target, (NPlusOneMark, LazyLoads<R>)>;
         fn rows_in_n<R: Relation<Card = Self>>(
             query: Query<R::Target>,
             owner: Option<&R::Source>,
         ) -> Self::RowsInN<R> {
-            Self::rows_in::<R>(query, owner)
+            query.with_loads((
+                NPlusOneMark,
+                <R::Inv as Inverse<R>>::lazy(owner, <R::Target as Model>::__default_loads()),
+            ))
         }
         type RowsIn<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
         fn rows_in<R: Relation<Card = Self>>(
@@ -534,12 +541,14 @@ impl<C: Cardinality> Cardinality for Frozen<C> {
     ) -> L {
         loads
     }
-    type RowsInN<R: Relation<Card = Self>> = crate::query::ReadonlyQuery<R::Target>;
+    type Below<M: Model> = C::Below<M>;
+    type RowsInN<R: Relation<Card = Self>> =
+        crate::query::ReadonlyQuery<R::Target, R::Target, (C::Below<R::Target>, ())>;
     fn rows_in_n<R: Relation<Card = Self>>(
         query: Query<R::Target>,
         _owner: Option<&R::Source>,
     ) -> Self::RowsInN<R> {
-        query.readonly()
+        query.with_loads((C::Below::default(), ())).readonly()
     }
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = C::Wrap<crate::query::Readonly<T>>;
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Self::Wrap<T> {
@@ -578,6 +587,7 @@ impl Cardinality for Many {
     ) -> L {
         loads
     }
+    type Below<M: Model> = CollectionMark;
     type RowsInN<R: Relation<Card = Self>> =
         Query<R::Target, R::Target, (CollectionMark, LazyLoads<R>)>;
     fn rows_in_n<R: Relation<Card = Self>>(
@@ -585,7 +595,7 @@ impl Cardinality for Many {
         owner: Option<&R::Source>,
     ) -> Self::RowsInN<R> {
         query.with_loads((
-            CollectionMark::default(),
+            CollectionMark,
             <R::Inv as Inverse<R>>::lazy(owner, <R::Target as Model>::__default_loads()),
         ))
     }
@@ -2312,6 +2322,7 @@ impl<P: MorphSeed<S>, S: Model> Clone for SeededMorph<P, S> {
 
 impl<P: MorphSeed<S>, S: Model> Load<P::Target> for SeededMorph<P, S> {
     type Value = P::Record;
+    type Mode<T: StrictMode> = T;
     fn load<E: Executor>(
         &self,
         parents: &[P::Target],
@@ -2559,6 +2570,7 @@ fn found_through<I: Relation>(row: &I::Source, owner: &I::Target) {
 
 impl<I: Relation> Load<I::Source> for Seeded<I> {
     type Value = <I::Card as Cardinality>::Wrap<I::Target>;
+    type Mode<T: StrictMode> = T;
     fn load<E: Executor>(
         &self,
         parents: &[I::Source],
@@ -2753,6 +2765,7 @@ impl<R: Relation, A: 'static> WithCount<R, A> {
 
 impl<R: Relation, A: 'static> Load<R::Source> for WithCount<R, A> {
     type Value = i64;
+    type Mode<T: StrictMode> = T;
     fn load<E: Executor>(
         &self,
         parents: &[R::Source],
@@ -2829,6 +2842,7 @@ impl<M: crate::model::Record, R> Strict<'_, M, R> {
 
 impl<M: Model> Load<M> for StrictMark {
     type Value = ();
+    type Mode<T: StrictMode> = ModeAll;
     const STRICT: bool = true;
     fn load<E: Executor>(
         &self,
@@ -2840,31 +2854,120 @@ impl<M: Model> Load<M> for StrictMark {
     }
 }
 
-/// The strict mark of a collection a record in `n_plus_one_only` mode read (Rails `Association#set_strict_loading`
-/// runs in `load_target`): every row of the loaded collection is strict, but a single row read through the
-/// collection (`first`, `find`) is not.
+/// The strict mark of a collection a record in `n_plus_one_only` mode read (Rails `Association#set_strict_loading`):
+/// every row read through the collection is strict, one row (`first`, `find`) like a whole list.
+/// What the same query includes is not marked.
+#[doc(hidden)]
 #[derive(Clone, Copy, Debug, Default)]
-pub struct CollectionMark {
-    single: bool,
-}
+pub struct CollectionMark;
 
 impl<M: Model> Load<M> for CollectionMark {
-    type Value = bool;
-    fn strict_value(value: &bool) -> bool {
-        *value
-    }
-    fn single(&mut self) {
-        self.single = true;
-    }
+    type Value = ();
+    type Mode<T: StrictMode> = ModeAll;
+    const STRICT: bool = true;
     fn load<E: Executor>(
         &self,
         parents: &[M],
         _db: &E,
-    ) -> impl Future<Output = Result<Vec<bool>>> + Send {
-        let strict = !self.single;
+    ) -> impl Future<Output = Result<Vec<()>>> + Send {
         let count = parents.len();
-        async move { Ok(vec![strict; count]) }
+        async move { Ok(vec![(); count]) }
     }
+}
+
+/// The mark of a single row a record in `n_plus_one_only` mode read (Rails
+/// `strict_loading!(false, mode: owner.strict_loading_mode)`): the row is not strict, and what it
+/// reads lazily is marked as the owner's reads are.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct NPlusOneMark;
+
+impl<M: Model> Load<M> for NPlusOneMark {
+    type Value = ();
+    type Mode<T: StrictMode> = ModeNPlusOne;
+    const LOOSE: bool = true;
+    fn load<E: Executor>(
+        &self,
+        parents: &[M],
+        _db: &E,
+    ) -> impl Future<Output = Result<Vec<()>>> + Send {
+        let count = parents.len();
+        async move { Ok(vec![(); count]) }
+    }
+}
+
+/// A mark that a row read again keeps (Rails `reload` leaves `strict_loading?` and its mode alone).
+#[doc(hidden)]
+pub trait KeptMark<M: Model>: Load<M, Value = ()> {}
+impl<M: Model> KeptMark<M> for StrictMark {}
+impl<M: Model> KeptMark<M> for CollectionMark {}
+impl<M: Model> KeptMark<M> for NPlusOneMark {}
+
+/// The strict-loading mode of a row (Rails `strict_loading_mode`): what its lazy reads answer.
+#[doc(hidden)]
+pub trait StrictMode: 'static {
+    /// Rails `strict_loading_n_plus_one_only?`.
+    const N_PLUS_ONE: bool;
+    /// The row is `strict_loading?` though its own reads are allowed.
+    const MARKED: bool;
+    /// What `record.related(rel)` answers.
+    type Rows<R: Relation>;
+    #[doc(hidden)]
+    fn rows<R: Relation>(query: Query<R::Target>, owner: &R::Source) -> Self::Rows<R>;
+    /// What `record.related_through(rel)` answers.
+    type Through<R: ThroughScope<Card = Many>>;
+    #[doc(hidden)]
+    fn through<R: ThroughScope<Card = Many>>(rows: Self::Rows<R>) -> Self::Through<R>;
+}
+
+/// `strict_loading!(mode: :all)`, the default: the mode ends with the row.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug)]
+pub struct ModeAll;
+/// The mode of a single row that a record in `n_plus_one_only` mode read.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug)]
+pub struct ModeNPlusOne;
+/// The mode of a row whose model declares `strict_loading_mode = "n_plus_one_only"`.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug)]
+pub struct ModeNPlusOneDeclared;
+
+impl StrictMode for ModeAll {
+    const N_PLUS_ONE: bool = false;
+    const MARKED: bool = false;
+    type Rows<R: Relation> = <R::Card as Cardinality>::RowsIn<R>;
+    fn rows<R: Relation>(query: Query<R::Target>, owner: &R::Source) -> Self::Rows<R> {
+        <R::Card as Cardinality>::rows_in::<R>(query, Some(owner))
+    }
+    type Through<R: ThroughScope<Card = Many>> = Query<R::Target, R::Scope, LazyLoads<R>>;
+    fn through<R: ThroughScope<Card = Many>>(rows: Self::Rows<R>) -> Self::Through<R> {
+        rows.rescope()
+    }
+}
+
+/// The two forms of the mode read alike: they differ in what the row says of itself.
+macro_rules! n_plus_one_mode {
+    ($($mode:ty, $marked:literal;)+) => {$(
+        impl StrictMode for $mode {
+            const N_PLUS_ONE: bool = true;
+            const MARKED: bool = $marked;
+            type Rows<R: Relation> = <R::Card as Cardinality>::RowsInN<R>;
+            fn rows<R: Relation>(query: Query<R::Target>, owner: &R::Source) -> Self::Rows<R> {
+                <R::Card as Cardinality>::rows_in_n::<R>(query, Some(owner))
+            }
+            type Through<R: ThroughScope<Card = Many>> =
+                Query<R::Target, R::Scope, (CollectionMark, LazyLoads<R>)>;
+            fn through<R: ThroughScope<Card = Many>>(rows: Self::Rows<R>) -> Self::Through<R> {
+                rows.rescope()
+            }
+        }
+    )+};
+}
+
+n_plus_one_mode! {
+    ModeNPlusOne, false;
+    ModeNPlusOneDeclared, true;
 }
 
 /// The off switch of strict loading (Rails `strict_loading!(false)` on a record, `strict_loading(false)`
@@ -2876,6 +2979,7 @@ pub struct LooseMark;
 
 impl<M: Model> Load<M> for LooseMark {
     type Value = ();
+    type Mode<T: StrictMode> = ModeAll;
     const LOOSE: bool = true;
     fn load<E: Executor>(
         &self,
@@ -2913,6 +3017,8 @@ macro_rules! adopt_unchanged {
 
 mark_unchanged! {
     [M: Model] M, LooseMark;
+    [M: Model] M, CollectionMark;
+    [M: Model] M, NPlusOneMark;
     [M: Model] M, StrictMark;
     [R: Relation, A: 'static] R::Source, WithCount<R, A>;
     [I: Relation] I::Source, Seeded<I>;
@@ -2920,6 +3026,8 @@ mark_unchanged! {
 
 adopt_unchanged! {
     [M: Model] M, LooseMark;
+    [M: Model] M, CollectionMark;
+    [M: Model] M, NPlusOneMark;
     [R: Relation, N] R::Source, Include<R, N>, where [Include<R, N>: Load<R::Source>];
     [R: Relation, N] R::Source, JoinedNested<Include<R, N>>,
         where [JoinedNested<Include<R, N>>: Load<R::Source>];
@@ -3550,6 +3658,10 @@ where
 pub trait Load<M: Model>: Clone + Send + Sync + 'static {
     /// What is attached to each row.
     type Value: Clone + Debug + Send + Sync + 'static;
+    /// The strict-loading mode of a row whose set holds this load in front of loads of mode `T`: `T`
+    /// itself, unless this load is a mark.
+    #[doc(hidden)]
+    type Mode<T: StrictMode>: StrictMode;
     /// Whether this load marks the rows strict (`strict_loading`): only [`StrictMark`].
     #[doc(hidden)]
     const STRICT: bool = false;
@@ -3557,16 +3669,6 @@ pub trait Load<M: Model>: Clone + Send + Sync + 'static {
     /// only [`LooseMark`]. It wins over every strict mark behind it in the set.
     #[doc(hidden)]
     const LOOSE: bool = false;
-    /// Whether the row carrying `value` is strict at run time:
-    /// a mark whose value is decided at run time.
-    #[doc(hidden)]
-    fn strict_value(_value: &Self::Value) -> bool {
-        false
-    }
-    /// The read is of one row (`first`, `find`), not of a collection: a mark that
-    /// applies to a loaded collection only ([`CollectionMark`]) stands down.
-    #[doc(hidden)]
-    fn single(&mut self) {}
     /// Load the values for `parents`, one per parent and in the same order.
     #[doc(hidden)]
     fn load<E: Executor>(
@@ -3644,6 +3746,9 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
     type Values: Clone + Debug + Send + Sync + 'static;
     /// What the query returns per row: `M` when nothing is loaded.
     type Output: Clone + Debug + Send + Sync + 'static;
+    /// The strict-loading mode of the rows: the first mark's, or the model's own.
+    #[doc(hidden)]
+    type Mode: StrictMode;
     /// Whether the set carries a [`StrictMark`]: the rows are strict-loading.
     #[doc(hidden)]
     const STRICT: bool;
@@ -3651,9 +3756,6 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
     /// set.
     #[doc(hidden)]
     fn strict_in(values: &Self::Values) -> bool;
-    /// [`Load::single`] for every load of the set.
-    #[doc(hidden)]
-    fn single(&mut self) {}
     #[doc(hidden)]
     fn wrap(model: M, values: Self::Values) -> Self::Output;
     /// The rows of `ast`, each with the values this set loads.
@@ -3746,6 +3848,7 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
 impl<M: Model> LoadSet<M> for () {
     type Values = ();
     type Output = M;
+    type Mode = M::StrictMode;
     const STRICT: bool = false;
     fn strict_in(_values: &()) -> bool {
         strict_loading_by_default()
@@ -3824,18 +3927,13 @@ where
 {
     type Values = (H::Value, T::Values);
     type Output = M::Loaded<(H, T)>;
+    type Mode = H::Mode<T::Mode>;
     const STRICT: bool = <H as Load<M>>::STRICT || <T as LoadSet<M>>::STRICT;
-    fn single(&mut self) {
-        <H as Load<M>>::single(&mut self.0);
-        <T as LoadSet<M>>::single(&mut self.1);
-    }
     fn strict_in(values: &Self::Values) -> bool {
         if <H as Load<M>>::LOOSE {
             return false;
         }
-        <H as Load<M>>::STRICT
-            || <H as Load<M>>::strict_value(&values.0)
-            || <T as LoadSet<M>>::strict_in(&values.1)
+        <H as Load<M>>::STRICT || <T as LoadSet<M>>::strict_in(&values.1)
     }
     fn wrap(model: M, values: Self::Values) -> Self::Output {
         M::__loaded::<(H, T)>(model, values)
@@ -3998,6 +4096,7 @@ where
     N: LoadSet<R::Target>,
 {
     type Value = <Include<R, N> as Load<R::Source>>::Value;
+    type Mode<T: StrictMode> = T;
 
     fn load<E: Executor>(
         &self,
@@ -4394,6 +4493,7 @@ where
     N: LoadSet<R::Target>,
 {
     type Value = <R::Card as Cardinality>::Wrap<Reached<R, N>>;
+    type Mode<T: StrictMode> = T;
 
     fn load<E: Executor>(
         &self,
@@ -6775,6 +6875,7 @@ where
     N: UnderSet<B::Value>,
 {
     type Value = MorphLoaded<B::Value, N::Values>;
+    type Mode<T: StrictMode> = T;
 
     fn load<E: Executor>(
         &self,

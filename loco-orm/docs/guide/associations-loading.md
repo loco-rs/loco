@@ -3114,6 +3114,7 @@ aggregates, `ids`, `find` and `find_by` still run, and so does a query built on 
 `author.related(Author::books).filter(..)`, `.order(..)`, `.limit(..)` or `.select(..)` is a relation of its
 own (Rails `AssociationRelation`), and only the load of the association itself is refused. The same holds
 for a `belongs_to` or `has_one`, whose `related(..)` is a query here and has no counterpart in Rails.
+An association read through a NULL key sends nothing, so it answers no row on a strict record too.
 Rails reads the rows of such a query as not strict when the record is not `n_plus_one_only`, even for a
 target declared `strict_loading_by_default`; here the target's own declaration keeps deciding.
 
@@ -3358,6 +3359,7 @@ statements and the rows.
 `strict_loading()` refuses every lazy association read. Rails' `strict_loading!(mode: :n_plus_one_only)` is
 `record.strict_loading_n_plus_one()`: the record may lazy-load anything, and the rows a lazily read `has_many`
 returns come back strict, so the N+1 one level down (reading an association of each of them) is the violation.
+Every read of the collection marks what it returns, `first`, `find` and a query built on it included.
 It is a form of one record, as in Rails (there is no query-level mode):
 
 ```rust
@@ -3374,7 +3376,25 @@ assert!(matches!(
 # Ok(()) }
 ```
 
-A `belongs_to` or `has_one` read is as ever. `strict_loading_n_plus_one()` replaced a query-level form of the same
+The row a `belongs_to` or `has_one` read returns is not strict, and it carries the mode on (Rails
+`strict_loading!(false, mode: owner.strict_loading_mode)`), so the N+1 is caught however many single rows are
+read on the way:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn f(db: &Db, review: Review) -> Result<(), Error> {
+let review = review.strict_loading_n_plus_one();
+let book = review.related(Review::book).sole().on(db).await?;   // one row: allowed, not strict
+assert!(!book.is_strict_loading());
+assert!(book.is_strict_loading_n_plus_one_only());              // the mode went along
+let reviews = book.related(Book::reviews).all().on(db).await?;  // a collection of it: strict rows
+assert!(reviews.iter().all(|r| r.is_strict_loading()));
+# Ok(()) }
+```
+
+A row that was preloaded with `includes(..)` before the record was marked does not carry the mode, as in Rails.
+
+`strict_loading_n_plus_one()` replaced a query-level form of the same
 name that marked the rows of a multi-row read (not Rails; removed).
 
 **Propagation.** `Query::strict_loading()` also marks the nested includes the
@@ -3580,9 +3600,7 @@ A record read through `strict_loading()` (a relation or `record.strict_loading()
 
 `record.strict_loading_off()` is Rails' `strict_loading!(false)`: it answers the loaded form with strictness switched off, whose `related(..)` lazy-loads like a plain record's, also for a model declared `strict_loading_by_default` and for a record that was `.strict_loading()`. What was preloaded with `includes(..)` stays readable. `Book::query().strict_loading_off()` is the relation's `strict_loading(false)`: its rows are not strict (after `.strict_loading()` too; what the query preloads keeps the marks it had). `is_strict_loading()` answers `false` on both.
 
-The class-level mode is `#[model(strict_loading_by_default, strict_loading_mode = "n_plus_one_only")]` (Rails `strict_loading_mode = :n_plus_one_only`; `"all"` is the default). A row of such a model reads any association lazily, the rows a lazily read `has_many` returns come back strict (so the N+1 one level down is the violation), and `is_strict_loading()` is `true`; the model's own `related(..)` is the `n_plus_one_only` one (the inherent method shadows `Record::related`; `related_unscoped(..)` and `related_through(..)` stay the plain ones). `loco-orm-corpus/apps/nplusonex` (N06) matches ActiveRecord on SQLite and PostgreSQL.
-
-A record read through `strict_loading()` (a relation or `record.strict_loading()`) stays strict after `reload()`: Rails keeps `strict_loading?` across `reload`, and so does the loaded form (`reload` answers a strict record). What was preloaded with `includes(..)` is gone after a reload, as Rails replaces the association cache. A lazy `related(..)` on the reloaded record is still `Error::StrictLoading`. `strict_loading!(false)` and the class-level `strict_loading_mode` are not provided (strictness is part of the record's type). `loco-orm-corpus/apps/nplusonex` matches ActiveRecord on SQLite and PostgreSQL.
+The class-level mode is `#[model(strict_loading_by_default, strict_loading_mode = "n_plus_one_only")]` (Rails `strict_loading_mode = :n_plus_one_only`; `"all"` is the default). A row of such a model reads any association lazily, the rows a lazily read `has_many` returns come back strict (so the N+1 one level down is the violation), and `is_strict_loading()` is `true`; the model's own `related(..)`, `related_unscoped(..)` and `related_through(..)` are the `n_plus_one_only` ones (the inherent methods shadow those of `Record`). `loco-orm-corpus/apps/nplusonex` (N06) matches ActiveRecord on SQLite and PostgreSQL.
 
 ## 567. `counter_cache` with `touch` touches in the counter's `UPDATE`
 
@@ -3664,7 +3682,7 @@ Public names the topics of this page use that no earlier section names. Each is 
 
 | Name | What it is |
 |---|---|
-| `CollectionMark` | The strict mark of a collection a record in `n_plus_one_only` mode read (Rails `Association#set_strict_loading` runs in `load_target`): every row of the loaded  |
+| `CollectionMark` | The strict mark of the rows a record in `n_plus_one_only` mode read from a `has_many` (Rails `Association#set_strict_loading`). |
 | `CountAlias` | A marker type naming one `with_count_as` count. |
 | `LooseMark` | The off switch of strict loading (Rails `strict_loading!(false)` on a record, `strict_loading(false)` on a relation): a set with it at its head is not st |
 | `before_add_count` | How many `before_add` callbacks the relation declares (Rails `Model.before_add_for_&lt;name>.length`): a relation with the same name on another model has |

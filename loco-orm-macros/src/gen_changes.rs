@@ -359,33 +359,33 @@ impl Generator<'_> {
                 pub fn related_through<R>(
                     &self,
                     relation: R,
-                ) -> #p::Query<R::Target, R::Scope, #p::LazyLoads<R>>
+                ) -> <<L as #p::LoadSet<#model>>::Mode as #p::StrictMode>::Through<R>
                 where
                     R: #p::ThroughScope<Source = #model, Card = #p::Many>,
                 {
-                    #p::related_through_of(&self.model, relation, <L as #p::LoadSet<#model>>::strict_in(&self.values))
+                    #p::related_through_of::<<L as #p::LoadSet<#model>>::Mode, _, _>(&self.model, relation, <L as #p::LoadSet<#model>>::strict_in(&self.values))
                 }
         });
-        let strict = quote!(#loaded<(#p::StrictMark, ())>);
-        let run = crate::terminals::run_of(p, &quote!(#p::Result<#strict>));
+        let kept = quote!(#loaded<(__K, ())>);
+        let run = crate::terminals::run_of(p, &quote!(#p::Result<#kept>));
         let reload_impl = self.has_key().then(|| {
             quote! {
-                impl #strict {
-                    /// `model`, read again: strict, with nothing loaded.
+                impl<__K: #p::KeptMark<#model>> #kept {
+                    /// `model`, read again: marked as before, with nothing loaded.
                     #[inline]
                     fn __reloaded(model: #model) -> Self {
                         Self { model, values: ((), ()) }
                     }
                 }
 
-                impl<L2: #p::LoadSet<#model>> #loaded<(#p::StrictMark, L2)> {
+                impl<__K: #p::KeptMark<#model>, L2: #p::LoadSet<#model>> #loaded<(__K, L2)> {
                     /// Rails `reload`: the row read again. The strict-loading mark stays and what was
                     /// preloaded goes (Rails clears the association cache), so the record comes back
                     /// strict with nothing loaded.
                     #[inline]
                     #[track_caller]
                     pub fn reload(&self) -> #run {
-                        #p::Strict(&self.model, <#strict>::__reloaded).reload()
+                        #p::Strict(&self.model, <#kept>::__reloaded).reload()
                     }
                 }
             }
@@ -437,6 +437,7 @@ impl Generator<'_> {
 
             impl<L: #p::LoadSet<#model>> #p::LazyReads for #loaded<L> {
                 type Model = #model;
+                type Mode = <L as #p::LoadSet<#model>>::Mode;
                 #[inline]
                 fn __model(&self) -> &#model {
                     &self.model
@@ -482,7 +483,23 @@ impl Generator<'_> {
                 /// came from a query marked `strict_loading()` or was marked itself.
                 #[inline]
                 pub fn is_strict_loading(&self) -> bool {
-                    <L as #p::LoadSet<#model>>::strict_in(&self.values)
+                    <<L as #p::LoadSet<#model>>::Mode as #p::StrictMode>::MARKED
+                        || <L as #p::LoadSet<#model>>::strict_in(&self.values)
+                }
+
+                /// Rails `strict_loading_all?`: the mode of the record is `:all`.
+                #[must_use]
+                #[inline]
+                pub const fn is_strict_loading_all(&self) -> bool {
+                    !<<L as #p::LoadSet<#model>>::Mode as #p::StrictMode>::N_PLUS_ONE
+                }
+
+                /// Rails `strict_loading_n_plus_one_only?`: a record in that mode, or the row of a
+                /// `belongs_to` or `has_one` that such a record read, came back in it.
+                #[must_use]
+                #[inline]
+                pub const fn is_strict_loading_n_plus_one_only(&self) -> bool {
+                    <<L as #p::LoadSet<#model>>::Mode as #p::StrictMode>::N_PLUS_ONE
                 }
 
                 /// This record marked `strict_loading` (Rails `strict_loading!`).
@@ -510,20 +527,20 @@ impl Generator<'_> {
                 /// a strict-loading record's query fails with `Error::StrictLoading` and sends
                 /// nothing.
                 #[inline]
-                pub fn related<R>(&self, relation: R) -> <R::Card as #p::Cardinality>::RowsIn<R>
+                pub fn related<R>(&self, relation: R) -> <<L as #p::LoadSet<#model>>::Mode as #p::StrictMode>::Rows<R>
                 where
                     R: #p::Relation<Source = #model>,
                 {
-                    #p::related_of(&self.model, relation, <L as #p::LoadSet<#model>>::strict_in(&self.values))
+                    #p::related_of::<<L as #p::LoadSet<#model>>::Mode, _, _>(&self.model, relation, <L as #p::LoadSet<#model>>::strict_in(&self.values))
                 }
 
                 /// [`Self::related`] without the target's default scope.
                 #[inline]
-                pub fn related_unscoped<R>(&self, relation: R) -> <R::Card as #p::Cardinality>::RowsIn<R>
+                pub fn related_unscoped<R>(&self, relation: R) -> <<L as #p::LoadSet<#model>>::Mode as #p::StrictMode>::Rows<R>
                 where
                     R: #p::Relation<Source = #model>,
                 {
-                    #p::related_unscoped_of(&self.model, relation, <L as #p::LoadSet<#model>>::strict_in(&self.values))
+                    #p::related_unscoped_of::<<L as #p::LoadSet<#model>>::Mode, _, _>(&self.model, relation, <L as #p::LoadSet<#model>>::strict_in(&self.values))
                 }
 
                 #related_through

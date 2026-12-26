@@ -881,13 +881,38 @@ impl Generator<'_> {
         let n_plus_one_impl = self.n_plus_one.then(|| {
             quote! {
                 impl #model {
-                    /// The mode's `related`: reads any association; a collection comes back strict.
+                    /// The mode's `related`: reads any association; a collection's rows come back strict, a single row in the mode.
                     #[inline]
                     pub fn related<R>(&self, relation: R) -> <R::Card as #krate::__private::Cardinality>::RowsInN<R>
                     where
                         R: #krate::__private::Relation<Source = #model>,
                     {
-                        #krate::__private::NPlusOneRecord(self).related(relation)
+                        #krate::__private::related_of::<#krate::__private::ModeNPlusOneDeclared, _, _>(self, relation, false)
+                    }
+
+                    /// [`Self::related`] without the target's default scope.
+                    #[inline]
+                    pub fn related_unscoped<R>(&self, relation: R) -> <R::Card as #krate::__private::Cardinality>::RowsInN<R>
+                    where
+                        R: #krate::__private::Relation<Source = #model>,
+                    {
+                        #krate::__private::related_unscoped_of::<#krate::__private::ModeNPlusOneDeclared, _, _>(self, relation, false)
+                    }
+
+                    /// [`Self::related`] of a `through` relation.
+                    #[inline]
+                    pub fn related_through<R>(
+                        &self,
+                        relation: R,
+                    ) -> #krate::__private::Query<
+                        R::Target,
+                        R::Scope,
+                        (#krate::__private::CollectionMark, #krate::__private::LazyLoads<R>),
+                    >
+                    where
+                        R: #krate::__private::ThroughScope<Source = #model, Card = #krate::__private::Many>,
+                    {
+                        #krate::__private::related_through_of::<#krate::__private::ModeNPlusOneDeclared, _, _>(self, relation, false)
                     }
 
                     /// Rails `strict_loading?`: a row of this model is strict-loading (`n_plus_one_only`).

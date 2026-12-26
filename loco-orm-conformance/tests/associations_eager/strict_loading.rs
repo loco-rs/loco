@@ -803,7 +803,7 @@ async fn strict_loading__test_strict_loading_violation_can_log_instead_of_raise(
 }
 
 /// `strict_loading!(mode: :n_plus_one_only)`, then `projects.first` (one row, not a loaded collection) and `.firm` of it
-/// (`:99`): the row is not strict, so its own association reads; a loaded collection's rows are.
+/// (`:99`): the row is strict, but its `firm_id` is NULL, so there is nothing to read and nothing is refused.
 #[tokio::test]
 async fn strict_loading__test_strict_loading_n_plus_one_only_mode_does_not_eager_load_child_associations(
 ) {
