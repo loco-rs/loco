@@ -92,7 +92,15 @@ pub(super) fn run(command: &AppCommands, flags: OutputArgs) -> Result<Reply, Cli
         run_fixes(&root, mode, &mut prompt)
     } else {
         let plan = app_update::plan(&root, *all, &templates()?).map_err(failed)?;
-        run_files(&root, &plan, mode, &mut prompt).map_err(|e| unanswered(e, *all))
+        // Before the command, `src/app.rs` may be about to get its `main` with `--all`.
+        let left_out = app_update::main_left_out(&root);
+        let mut reply =
+            run_files(&root, &plan, mode, &mut prompt).map_err(|e| unanswered(e, *all))?;
+        if let Some(why) = left_out {
+            reply.text = format!("{}\n\n{why}", reply.text);
+            reply.json["left_out"] = json!([{ "path": "src/bin/main.rs", "reason": why }]);
+        }
+        Ok(reply)
     }
 }
 

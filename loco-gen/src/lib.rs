@@ -11,6 +11,8 @@ use serde_json::{json, Value};
 mod authentication;
 mod controller;
 mod files;
+#[cfg(feature = "with-db")]
+mod frontend;
 use colored::Colorize;
 use std::fmt::Write;
 use std::{

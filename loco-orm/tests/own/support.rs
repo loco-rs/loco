@@ -58,7 +58,10 @@ pub async fn run(db: &Db, sql: &str) {
 
 /// The connection options of each database under test; `name` is the PostgreSQL schema.
 pub async fn targets(name: &str) -> Vec<ConnectOptions> {
-    let mut out = vec![ConnectOptions::new("sqlite::memory:")];
+    let mut out = Vec::new();
+    if common::has_sqlite().await {
+        out.push(ConnectOptions::new("sqlite::memory:"));
+    }
     if let Some(db) = common::pg(name).await {
         db.close().await;
         let url = common::pg_server_url().unwrap();

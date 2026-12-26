@@ -50,6 +50,19 @@ pub async fn sqlite() -> Db {
     Db::connect("sqlite::memory:").await.unwrap()
 }
 
+/// Whether loco-orm was built with its `sqlite` feature. Asked of the driver: the conformance crate mounts this file
+/// and has no such feature of its own. Any other failure to open SQLite is one of the test.
+pub async fn has_sqlite() -> bool {
+    match Db::connect("sqlite::memory:").await {
+        Ok(db) => {
+            db.close().await;
+            true
+        }
+        Err(e) if e.to_string().contains("built without the `sqlite` feature") => false,
+        Err(e) => panic!("{e}"),
+    }
+}
+
 /// A Postgres database whose `search_path` is a fresh schema named `name`.
 pub async fn pg(name: &str) -> Option<Db> {
     let Ok(url) = std::env::var("ORM_PG_URL") else {
@@ -227,9 +240,12 @@ pub fn pg_server_url() -> Result<String, std::env::VarError> {
     std::env::var("ORM_PG_URL")
 }
 
-/// SQLite, then Postgres when configured.
+/// SQLite when it is built in, then Postgres when configured.
 pub async fn dbs(name: &str) -> Vec<Db> {
-    let mut out = vec![sqlite().await];
+    let mut out = Vec::new();
+    if has_sqlite().await {
+        out.push(sqlite().await);
+    }
     out.extend(pg(name).await);
     out
 }

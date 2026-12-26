@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-use super::database::{db_connect_timeout, db_idle_timeout, db_max_conn, db_min_conn};
+#[cfg(feature = "sqlite")]
+use super::database::db_max_conn;
+use super::database::{db_connect_timeout, db_idle_timeout, db_min_conn};
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(tag = "kind")]

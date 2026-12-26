@@ -2494,7 +2494,7 @@ pub enum End {
 impl<C: SlotConn> Flight<'_, C> {
     /// Dropping this statement leaves the connection out of step for good.
     #[must_use]
-    #[cfg(any(feature = "postgres", test))]
+    #[cfg(feature = "postgres")]
     pub(crate) const fn fatal(mut self) -> Self {
         self.fatal = true;
         self
