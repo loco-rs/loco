@@ -1166,6 +1166,7 @@ whose meaning or default changed:
 | `server.host` | set the public address: links in mails, OAuth callbacks and `url_for` use it |
 | `logger.filter_parameters` | personal data and secrets are now filtered from the log; extend the list if you have more |
 | `errors.validation_response` | `unprocessable_entity` (`422`) by default; `bad_request` keeps the answer of 1.x (step 7) |
+| `queue.max_connections` | 10 by default on PostgreSQL, 20 in 1.x; set it to keep more |
 | `errors.pages` | on by default; `false` keeps JSON errors for browsers when `assets/views/errors/` has templates |
 | `.env` | read in development and test; production does not read it unless `LOCO_DOTENV=1` is set |
 
