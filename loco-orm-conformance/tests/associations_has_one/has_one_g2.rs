@@ -10,8 +10,8 @@ use loco_orm_conformance::ar::assoc::AsRails;
 use loco_orm_conformance::ar::aw::{AwAccount, AwFirm};
 use loco_orm_conformance::oracle::{check_held, check_relation_sql, check_sql_tail, unchecked};
 use loco_orm_conformance::prelude::*;
-use loco_orm_conformance::sql::capture_counted;
 use loco_orm_conformance::ser::Ser;
+use loco_orm_conformance::sql::capture_counted;
 
 const FIXTURES: &[&str] = &[
     "accounts",
