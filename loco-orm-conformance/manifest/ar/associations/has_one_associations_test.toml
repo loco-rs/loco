@@ -82,8 +82,8 @@ area = "associations"
 ruby = "test_proxy_assignment"
 class = "HasOneAssociationsTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3611"
+status = "port"
+decision = "D4251"
 
 [[test]]
 id = "associations__has_one_associations__test_type_mismatch"

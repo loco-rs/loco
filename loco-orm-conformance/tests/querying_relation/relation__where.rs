@@ -3,7 +3,7 @@
 
 use loco_orm_conformance::ar::assoc::{Author, Comment, Post};
 use loco_orm_conformance::ar::kq::{KqBook, KqOrder};
-use loco_orm_conformance::models::CpkBook;
+use loco_orm_conformance::models::{Binary, CpkBook};
 use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::sql::Sql;
@@ -821,4 +821,22 @@ async fn relation__where__test_rewhere_on_root() {
         .await
         .unwrap();
     check("L92", &first);
+}
+
+#[tokio::test]
+async fn relation__where__test_where_with_emoji_for_binary_column() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    Binary::new()
+        .set(Binary::data, "🥦".as_bytes().to_vec())
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
+    let sql =
+        Binary::filter(Binary::data.in_list(["🥦", "🍦"].map(|text| text.as_bytes().to_vec())))
+            .to_sql_inline(tx.dialect())
+            .unwrap();
+    check("L439", &sql.to_lowercase().contains("f09fa5a6"));
+    check("L440", &sql.to_lowercase().contains("f09f8da6"));
 }

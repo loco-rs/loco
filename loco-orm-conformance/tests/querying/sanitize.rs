@@ -2,7 +2,7 @@
 
 use loco_orm::{sanitize_like, LikePattern};
 use loco_orm_conformance::ar::assoc::Post;
-use loco_orm_conformance::oracle::{check_holds, check_match};
+use loco_orm_conformance::oracle::{check_holds, check_match, unchecked};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -38,6 +38,10 @@ async fn sanitize__test_sanitize_sql_like_example_use_case() {
 
 use loco_orm::raw::{condition, RawCond};
 
+/// Why the `assert_deprecated` around a `mb_chars` bind has no check here.
+const MB_CHARS: &str =
+    "`String#mb_chars` is deprecated in Rails; a Rust `&str` has no such wrapper to pass";
+
 fn sanitized(cx: &Cx, cond: RawCond) -> loco_orm::Result<String> {
     cond.sanitized(cx.db().dialect())
 }
@@ -51,8 +55,10 @@ async fn sanitize__test_sanitize_sql_array_handles_string_interpolation() {
     let cx = Cx::new(&[]).await;
     let s = |v: &str| sanitized(&cx, condition("name='%s'").bind(v.to_owned())).unwrap();
     check("L15", &s("Bambi"));
+    unchecked("L16", &["assert"], MB_CHARS);
     check("L17", &s("Bambi"));
     check("L21", &s("Bambi\nand\nThumper"));
+    unchecked("L23", &["assert"], MB_CHARS);
     check("L24", &s("Bambi\nand\nThumper"));
 }
 
@@ -61,8 +67,10 @@ async fn sanitize__test_sanitize_sql_array_handles_bind_variables() {
     let cx = Cx::new(&[]).await;
     let s = |v: &str| sanitized(&cx, condition("name=?").bind(v.to_owned())).unwrap();
     check("L30", &s("Bambi"));
+    unchecked("L31", &["assert"], MB_CHARS);
     check("L32", &s("Bambi"));
     check("L35", &s("Bambi\nand\nThumper"));
+    unchecked("L36", &["assert"], MB_CHARS);
     check("L37", &s("Bambi\nand\nThumper"));
 }
 
@@ -236,7 +244,9 @@ async fn sanitize__test_bind_chars() {
     let (bambi, thumper) = ("Bambi", "Bambi\nand\nThumper");
     check("L235", &b(bambi));
     check("L236", &b(thumper));
+    unchecked("L237", &["assert"], MB_CHARS);
     check("L238", &b(bambi));
+    unchecked("L241", &["assert"], MB_CHARS);
     check("L242", &b(thumper));
 }
 

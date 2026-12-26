@@ -198,9 +198,12 @@ async fn sanitize__test_disallow_raw_sql_with_unknown_attribute_sql_literal() {
     let built = Post::query()
         .order(raw_expr::<String>("field(id, ?)"))
         .to_sql(loco_orm::Dialect::Sqlite);
-    // The `?` has no value, which is the statement's arity, not the guard: only a guard error would be a refusal.
-    check_holds(
-        "L128",
-        !matches!(built, Err(loco_orm::Error::UnknownAttribute { .. })),
-    );
+    // Any refusal of the raw text counts. The one error left is the missing value of its `?`, which Rails' check does not read.
+    let allowed = match &built {
+        Ok(_) => true,
+        Err(error) => error
+            .to_string()
+            .contains("too few binds for `field(id, ?)`"),
+    };
+    check_holds("L128", allowed);
 }

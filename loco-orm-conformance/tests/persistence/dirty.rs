@@ -4,16 +4,22 @@
 //! `pirate.change().catchphrase("arrr")`, and `catchphrase_changed?` / `catchphrase_change`
 //! / `changes` are `will_save_change_to`, `attribute_change` and `changes()` of that
 //! changeset. What `save` changed (`saved_change_to_*`, `saved_changes`) is read from the
-//! `Saved` that `update_saved` / `create_saved` return. A Rails test on a brand-new
-//! `Pirate.new` reads the same answers from a stored row that has not been touched.
+//! `Saved` that `update_saved` / `create_saved` return. A brand-new `Pirate.new` is the
+//! create shape `Pirate::new()`, which answers the same questions, and a record edited in place
+//! (`pirate.catchphrase << " matey!"`) is a `Tracked` one.
 
-use loco_orm::types::DbIntEnum;
+use loco_orm::coded::{Coded, Yaml};
+use loco_orm::serialized::SerializedBlob;
+use loco_orm::types::{Attr, DbIntEnum};
+use loco_orm::write::tracked::Tracked;
+use loco_orm::zone::{with_zone, TimeZone, ZonedAttr};
 use loco_orm::AttributeChange;
 use loco_orm_conformance::ar::cd::{CdAircraft, CdLiveParrot, CdTopic, ZdBreed};
 use loco_orm_conformance::ar::cr::CrIdentity;
 use loco_orm_conformance::ar::Person;
 use loco_orm_conformance::grouped;
 use loco_orm_conformance::models::{Parrot, Pirate};
+use loco_orm_conformance::oracle::{check_held, check_pair_equal, unchecked};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :pirates, :parrots, :treasures, :people, ...` (`dirty_test.rb:15`).
@@ -33,22 +39,22 @@ fn catchphrase_changes(changes: &[AttributeChange<Pirate>]) -> serde_json::Value
 async fn dirty__test_attribute_changes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let pirate = Pirate::new().create().on(&tx).await.unwrap();
     // New record: no changes.
-    let change = pirate.clone().change();
-    check("L26", &change.will_save_change_to(Pirate::catchphrase));
+    let pirate = Pirate::new();
+    check("L26", &pirate.will_save_change_to(Pirate::catchphrase));
     check(
         "L27",
-        &change.will_save_change_to(Pirate::non_validated_parrot_id),
+        &pirate.will_save_change_to(Pirate::non_validated_parrot_id),
     );
     // Change catchphrase.
-    let change = pirate.change().set(Pirate::catchphrase, "arrr");
-    check("L31", &change.will_save_change_to(Pirate::catchphrase));
-    check("L32", &change.attribute_was(Pirate::catchphrase));
-    check("L33", &change.attribute_change(Pirate::catchphrase));
+    let pirate = pirate.set(Pirate::catchphrase, "arrr");
+    check("L31", &pirate.will_save_change_to(Pirate::catchphrase));
+    let change = pirate.attribute_change(Pirate::catchphrase);
+    check("L32", &change.clone().and_then(|(was, _)| was));
+    check("L33", &change);
     // Saved: no changes.
-    let saved = change.update().on(&tx).await.unwrap();
-    let change = saved.change();
+    let saved = pirate.create().on(&tx).await.unwrap();
+    let change = saved.clone().change();
     check("L37", &!change.will_save_change_to(Pirate::catchphrase));
     check("L38", &change.attribute_change(Pirate::catchphrase));
     // Same value: no changes.
@@ -124,31 +130,27 @@ async fn dirty__test_integer_zero_to_integer_zero_not_marked_as_changed() {
 async fn dirty__test_object_should_be_changed_if_any_attribute_is_changed() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let pirate = Pirate::new().create().on(&tx).await.unwrap();
-    let change = pirate.clone().change();
-    check("L298", &!change.has_changes_to_save());
-    check(
-        "L299",
-        &change
-            .changed()
+    let names = |changes: &[AttributeChange<Pirate>]| {
+        changes
             .iter()
-            .map(loco_orm::ColumnRef::name)
-            .collect::<Vec<_>>(),
-    );
-    check("L300", &catchphrase_changes(&change.changes()));
-    let change = pirate.change().set(Pirate::catchphrase, "arrr");
-    check("L303", &change.has_changes_to_save());
-    check("L304", &change.attribute_was(Pirate::catchphrase));
+            .map(|c| c.column().name())
+            .collect::<Vec<_>>()
+    };
+    let pirate = Pirate::new();
+    check("L298", &pirate.changes().is_empty());
+    check("L299", &names(&pirate.changes()));
+    check("L300", &catchphrase_changes(&pirate.changes()));
+    let pirate = pirate.set(Pirate::catchphrase, "arrr");
+    check("L303", &!pirate.changes().is_empty());
     check(
-        "L305",
-        &change
-            .changed()
-            .iter()
-            .map(loco_orm::ColumnRef::name)
-            .collect::<Vec<_>>(),
+        "L304",
+        &pirate
+            .attribute_change(Pirate::catchphrase)
+            .and_then(|(was, _)| was),
     );
-    check("L306", &catchphrase_changes(&change.changes()));
-    let saved = change.update().on(&tx).await.unwrap().change();
+    check("L305", &names(&pirate.changes()));
+    check("L306", &catchphrase_changes(&pirate.changes()));
+    let saved = pirate.create().on(&tx).await.unwrap().change();
     check("L309", &!saved.has_changes_to_save());
     check(
         "L310",
@@ -353,76 +355,132 @@ async fn dirty__test_saved_changes_returns_a_hash_of_all_the_changes_that_occurr
 
 // ---- unit D2 (D163): time zones, aliases, will_change, previous_changes ---------------------
 //
-// A time column holds one UTC instant: there is no `Time.zone` and no `TimeWithZone` to
-// configure, so the zone-aware rows below keep the assertions about *change* and leave out
-// `assert_kind_of TimeWithZone` / `assert_instance_of Time` (the class of a Ruby time object).
+// `Attr<ZonedAttr>` is a zone-aware column, `NaiveDateTime` one that skips the conversion.
 
-use loco_orm_conformance::ar::assoc::d2::{D2Topic, StampedPirate};
+use loco_orm_conformance::ar::assoc::d2::StampedPirate;
 
-/// The body of the three `created_on` rows: `keys` are the lines of the assertions in the order
-/// new-unchanged, new-nil, saved-unchanged, saved-nil, changed, was-equals-old, restored.
-async fn created_on_changes(keys: [&str; 6], restored: Option<&str>, delta: chrono::Duration) {
+/// `pirates` with a zone-aware `created_on`. A managed stamp cannot have that type, so the create
+/// names it.
+#[model(table_name = "pirates")]
+struct ZonedPirate {
+    id: Id<ZonedPirate>,
+    catchphrase: Option<String>,
+    #[timestamp(none)]
+    created_on: Option<Attr<ZonedAttr>>,
+}
+
+/// `Time.zone = "Paris"`.
+fn paris() -> TimeZone {
+    TimeZone::named("Paris").unwrap()
+}
+
+/// A fixed UTC time.
+fn noon() -> NaiveDateTime {
+    chrono::NaiveDate::from_ymd_opt(2012, 12, 1)
+        .unwrap()
+        .and_hms_opt(12, 0, 0)
+        .unwrap()
+}
+
+/// The UTC time `at` as a zone-aware attribute.
+fn zoned(at: NaiveDateTime) -> Attr<ZonedAttr> {
+    Attr::cast(at).unwrap().unwrap()
+}
+
+/// Why `assert_instance_of Time` has no check.
+const NAIVE: &str =
+    "the field's type is `NaiveDateTime`, so no value of another class can be in it";
+
+/// The body of the two rows over a `created_on` that is not zone-aware: `keys` are the lines
+/// new-unchanged, new-nil, saved-unchanged, saved-nil, changed, was-is-a-Time, was-equals-old.
+async fn created_on_changes(keys: [&str; 7]) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let pirate = StampedPirate::new()
+    let pirate = StampedPirate::new();
+    check(
+        keys[0],
+        &!pirate.will_save_change_to(StampedPirate::created_on),
+    );
+    check(keys[1], &pirate.attribute_change(StampedPirate::created_on));
+    let pirate = pirate
         .set(StampedPirate::catchphrase, "arrrr, time zone!!")
         .create()
         .on(&tx)
         .await
         .unwrap();
-    // A row nobody touched: nothing changes.
+    let old = pirate.created_on.unwrap();
     let change = pirate.change();
-    check(
-        keys[0],
-        &!change.will_save_change_to(StampedPirate::created_on),
-    );
-    check(keys[1], &change.attribute_change(StampedPirate::created_on));
     check(
         keys[2],
         &!change.will_save_change_to(StampedPirate::created_on),
     );
     check(keys[3], &change.attribute_change(StampedPirate::created_on));
-    let old = pirate.created_on.unwrap();
-    let change = pirate.change().set(StampedPirate::created_on, old + delta);
+    let change = change.set(StampedPirate::created_on, old + chrono::Duration::days(1));
     check(
         keys[4],
         &change.will_save_change_to(StampedPirate::created_on),
     );
-    check(keys[5], &change.attribute_was(StampedPirate::created_on));
-    if let Some(key) = restored {
-        let change = change.set(StampedPirate::created_on, old);
-        check(key, &!change.will_save_change_to(StampedPirate::created_on));
-    }
+    unchecked(keys[5], &["assert_instance_of"], NAIVE);
+    let was = change.attribute_was(StampedPirate::created_on).unwrap();
+    check_pair_equal(keys[6], &old, &was);
 }
 
 #[tokio::test]
 async fn dirty__test_time_attributes_changes_with_time_zone() {
-    created_on_changes(
-        ["L53", "L54", "L59", "L60", "L65", "L67"],
-        Some("L69"),
-        -chrono::Duration::days(1),
-    )
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    with_zone(paris(), async {
+        let pirate = ZonedPirate::new();
+        check("L53", &!pirate.will_save_change_to(ZonedPirate::created_on));
+        check(
+            "L54",
+            &pirate
+                .attribute_change(ZonedPirate::created_on)
+                .is_some()
+                .then_some(true),
+        );
+        let pirate = pirate
+            .set(ZonedPirate::catchphrase, "arrrr, time zone!!")
+            .set(ZonedPirate::created_on, zoned(noon()))
+            .create()
+            .on(&tx)
+            .await
+            .unwrap();
+        let old = pirate.created_on.clone().unwrap();
+        let change = pirate.change();
+        check("L59", &!change.will_save_change_to(ZonedPirate::created_on));
+        check(
+            "L60",
+            &change
+                .attribute_change(ZonedPirate::created_on)
+                .is_some()
+                .then_some(true),
+        );
+        let yesterday = zoned(old.0.utc().naive_utc() - chrono::Duration::days(1));
+        let change = change.set(ZonedPirate::created_on, yesterday);
+        check("L65", &change.will_save_change_to(ZonedPirate::created_on));
+        let was = change.attribute_was(ZonedPirate::created_on).unwrap();
+        // The value before reads in the current zone, as a `TimeWithZone` does.
+        check_held("L66", &["assert_kind_of"], was.0.time_zone() == paris());
+        check_pair_equal("L67", &old.0.utc(), &was.0.utc());
+        let change = change.set(ZonedPirate::created_on, old);
+        check("L69", &!change.will_save_change_to(ZonedPirate::created_on));
+    })
     .await;
 }
 
 #[tokio::test]
 async fn dirty__test_time_attributes_changes_without_time_zone_by_skip() {
-    created_on_changes(
-        ["L93", "L94", "L99", "L100", "L105", "L109"],
-        None,
-        chrono::Duration::days(1),
+    with_zone(
+        paris(),
+        created_on_changes(["L93", "L94", "L99", "L100", "L105", "L108", "L109"]),
     )
     .await;
 }
 
 #[tokio::test]
 async fn dirty__test_time_attributes_changes_without_time_zone() {
-    created_on_changes(
-        ["L120", "L121", "L126", "L127", "L132", "L136"],
-        None,
-        chrono::Duration::days(1),
-    )
-    .await;
+    created_on_changes(["L120", "L121", "L126", "L127", "L132", "L135", "L136"]).await;
 }
 
 #[tokio::test]
@@ -430,55 +488,75 @@ async fn dirty__test_setting_time_attributes_with_time_zone_field_to_itself_shou
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let pirate = StampedPirate::new().create().on(&tx).await.unwrap();
-    let same = pirate.created_on.unwrap();
-    check(
-        "L80",
-        &!pirate
-            .change()
-            .set(StampedPirate::created_on, same)
-            .will_save_change_to(StampedPirate::created_on),
-    );
+    with_zone(paris(), async {
+        let pirate = ZonedPirate::new()
+            .set(ZonedPirate::created_on, zoned(noon()))
+            .create()
+            .on(&tx)
+            .await
+            .unwrap();
+        let same = pirate.created_on.clone().unwrap();
+        check(
+            "L80",
+            &!pirate
+                .change()
+                .set(ZonedPirate::created_on, same)
+                .will_save_change_to(ZonedPirate::created_on),
+        );
+    })
+    .await;
+}
+
+/// `topics` with a zone-aware `written_on`.
+#[model(table_name = "topics")]
+struct ZonedTopic {
+    id: Id<ZonedTopic>,
+    #[timestamp(none)]
+    written_on: Option<Attr<ZonedAttr>>,
 }
 
 #[tokio::test]
 async fn dirty__test_datetime_attribute_can_be_updated_with_fractional_seconds() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let at = chrono::NaiveDate::from_ymd_opt(2012, 12, 1)
-        .unwrap()
-        .and_hms_opt(12, 0, 0)
-        .unwrap();
-    let topic = D2Topic::new()
-        .set(D2Topic::written_on, at)
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let later = at + chrono::Duration::milliseconds(300);
-    check(
-        "L630",
-        &topic
-            .change()
-            .set(D2Topic::written_on, later)
-            .will_save_change_to(D2Topic::written_on),
-    );
+    with_zone(paris(), async {
+        let topic = ZonedTopic::new()
+            .set(ZonedTopic::written_on, zoned(noon()))
+            .create()
+            .on(&tx)
+            .await
+            .unwrap();
+        let later = zoned(noon() + chrono::Duration::milliseconds(300));
+        check(
+            "L630",
+            &topic
+                .change()
+                .set(ZonedTopic::written_on, later)
+                .will_save_change_to(ZonedTopic::written_on),
+        );
+    })
+    .await;
+}
+
+/// `Parrot` with `alias_attribute :title, :name` (`parrot.rb`).
+#[model(table_name = "parrots", alias_attribute(title = "name"))]
+struct TitledParrot {
+    id: Id<TitledParrot>,
+    name: Option<String>,
 }
 
 #[tokio::test]
 async fn dirty__test_aliased_attribute_changes() {
-    // `alias_attribute :title, :name` is a second Rust name for one column: `Parrot::name`
-    // is also what `title` reads and writes.
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let parrot = Parrot::new().create().on(&tx).await.unwrap();
-    let change = parrot.change();
-    check("L144", &!change.will_save_change_to(Parrot::name));
-    check("L145", &change.attribute_change(Parrot::name));
-    let change = parrot.change().set(Parrot::name, "Sam");
-    check("L148", &change.will_save_change_to(Parrot::name));
-    check("L149", &change.attribute_was(Parrot::name));
-    check("L150", &change.attribute_change(Parrot::name));
+    let _cx = Cx::new(FIXTURES).await;
+    let parrot = TitledParrot::new();
+    check("L144", &!parrot.will_save_change_to(TitledParrot::title));
+    check("L145", &parrot.attribute_change(TitledParrot::title));
+    let parrot = parrot.set(TitledParrot::name, "Sam");
+    check("L148", &parrot.will_save_change_to(TitledParrot::title));
+    let title = parrot.attribute_change(TitledParrot::title);
+    check("L149", &title.clone().and_then(|(was, _)| was));
+    let same = title == parrot.attribute_change(TitledParrot::name);
+    check("L150", &title.filter(|_| same));
 }
 
 #[tokio::test]
@@ -574,16 +652,15 @@ fn stamps(
     )
 }
 
+/// Why the empty `previous_changes` of a new and of a reloaded record are not compared.
+const UNSAVED: &str =
+    "only the `Saved` a write returns has previous changes; a create shape and a record read again have none to ask";
+
 #[tokio::test]
 async fn dirty__test_previous_changes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // A record nobody saved has no previous changes (`Pirate.new`): a fresh find.
-    let none = |keys: &[&'static str]| {
-        let _ = keys;
-        grouped::map(Vec::<(String, bool)>::new())
-    };
-    check("L519", &none(&[]));
+    unchecked("L519", &["assert_equal"], UNSAVED);
     let saved = StampedPirate::new()
         .set(StampedPirate::catchphrase, "arrr")
         .create_saved()
@@ -596,7 +673,12 @@ async fn dirty__test_previous_changes() {
         "L525",
         &saved.attribute_before_last_save(StampedPirate::catchphrase),
     );
-    // L526 compares the new id with Rails' (a sequence value); it is checked as present.
+    let id = saved.saved_change_to(StampedPirate::id).unwrap();
+    check_held(
+        "L526",
+        &["assert_equal"],
+        id.0.is_none() && id.1 == Some(saved.id),
+    );
     let updated = saved.saved_change_to(StampedPirate::updated_on);
     check("L527", &updated.as_ref().and_then(|c| c.0));
     check("L528", &updated.as_ref().and_then(|c| c.1));
@@ -608,7 +690,7 @@ async fn dirty__test_previous_changes() {
         &saved.saved_change_to_attribute(StampedPirate::parrot_id),
     );
 
-    check("L536", &none(&[]));
+    unchecked("L536", &["assert_equal"], UNSAVED);
     let saved = StampedPirate::new()
         .set(StampedPirate::catchphrase, "arrr")
         .create_saved()
@@ -621,13 +703,27 @@ async fn dirty__test_previous_changes() {
         "L542",
         &saved.attribute_before_last_save(StampedPirate::catchphrase),
     );
-    // L544 / L545 record the whole `previous_changes` hash, ids and instants included.
+    let id = saved.saved_change_to(StampedPirate::id).unwrap();
+    check_held(
+        "L543",
+        &["assert_equal"],
+        id.0.is_none() && id.1 == Some(saved.id),
+    );
+    check_held(
+        "L544",
+        &["assert_includes"],
+        saved.saved_change_to_attribute(StampedPirate::updated_on),
+    );
+    check_held(
+        "L545",
+        &["assert_includes"],
+        saved.saved_change_to_attribute(StampedPirate::created_on),
+    );
     check(
         "L546",
         &saved.saved_change_to_attribute(StampedPirate::parrot_id),
     );
-    // `pirate.reload` finds the row again: no save has happened on it.
-    check("L550", &none(&[]));
+    unchecked("L550", &["assert_equal"], UNSAVED);
 
     // One update after another, each read from a fresh find (`find_by_catchphrase`).
     let steps: [(&str, &str, [&str; 7]); 4] = [
@@ -708,25 +804,57 @@ async fn dirty__test_partial_insert() {
             .next()
             .is_some_and(|cols| cols.contains("followers_count"))
     });
-    check("L645", &wrote_followers.then_some(true));
+    // The nested `assert_queries_match(/first_name/)` has no line of its own in the trace.
+    let wrote_name = sql.statements.iter().any(|s| s.contains("first_name"));
+    check("L645", &(wrote_followers || !wrote_name).then_some(true));
     let jon = CountedPerson::find(jon.id).on(&tx).await.unwrap();
     check("L652", &jon.first_name);
     check("L653", &jon.followers_count);
-    // L654 is the new id, a sequence value.
+    check_held("L654", &["refute_nil"], *jon.id.get() > 0);
+}
+
+/// `people` with the `after_save` of the test, which raises when a change is still pending.
+#[model(table_name = "people", callbacks)]
+struct SettledPerson {
+    id: Id<SettledPerson>,
+    first_name: String,
+    #[timestamp(created)]
+    created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    updated_at: NaiveDateTime,
+}
+
+/// How often the `after_save` of [`SettledPerson`] ran.
+static SETTLED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+impl Callbacks for SettledPerson {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.after_save_changes(|person, saved| {
+            SETTLED.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let pending = person.clone().change().has_changes_to_save();
+            // `id_in_database.nil?`: a stored row's key is not the default 0.
+            if pending || !saved.changed(Self::first_name) || *person.id.get() == 0 {
+                return Err(loco_orm::Error::aborted::<Self>(
+                    loco_orm::model::Op::Create,
+                ));
+            }
+            Ok(())
+        });
+    }
 }
 
 #[tokio::test]
 async fn dirty__test_changed_in_after_callbacks_returns_false() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // The row an after-callback and the caller get back is the stored one: nothing to save.
-    let person = CountedPerson::new()
-        .set(CountedPerson::first_name, "Sean")
+    let person = SettledPerson::new()
+        .set(SettledPerson::first_name, "Sean")
         .create()
         .on(&tx)
         .await
         .unwrap();
-    check("L919", &!person.change().has_changes_to_save());
+    let ran = SETTLED.load(std::sync::atomic::Ordering::SeqCst) == 1;
+    check("L919", &(ran && !person.change().has_changes_to_save()));
 }
 
 /// `parrot.breed = :australian` after `create!(breed: :african)`: the change reads from African to
@@ -843,10 +971,8 @@ async fn dirty__test_save_always_should_update_timestamps_when_serialized_attrib
     check("L494", &content_key(&saved, "hello"));
 }
 
-/// `Topic.select("id, author_name").find(id).update_columns(author_name: "John")`. The port
-/// differs: a model read always carries every column (`partial-select`), so there is no partial
-/// record; the write is `update_all` of `author_name` alone, which names only the columns it sets,
-/// and the check is that `content` is still there afterwards.
+/// `Topic.select("id, author_name").find(id).update_columns(author_name: "John")`: the row read
+/// with two columns has no `content`, and the write names `author_name` alone.
 #[tokio::test]
 async fn dirty__test_save_should_not_save_serialized_attribute_with_partial_writes_if_not_present()
 {
@@ -860,17 +986,51 @@ async fn dirty__test_save_should_not_save_serialized_attribute_with_partial_writ
         .on(&tx)
         .await
         .unwrap();
-    CdTopic::filter(CdTopic::id.eq(topic.id))
+    let partial = CdTopic::filter(CdTopic::id.eq(topic.id))
+        .select_partial((CdTopic::id, CdTopic::author_name))
+        .one()
+        .on(&tx)
+        .await
+        .unwrap();
+    let id = partial.get(CdTopic::id).unwrap();
+    let written = CdTopic::filter(CdTopic::id.eq(id))
         .change()
         .set(CdTopic::author_name, Some("John".to_owned()))
         .update_all()
         .on(&tx)
         .await
         .unwrap();
-    let reloaded = CdTopic::find(topic.id).on(&tx).await.unwrap();
-    let content: serde_json::Value =
-        serde_json::from_str(reloaded.content.as_deref().unwrap()).unwrap();
+    let reloaded = topic.reload().on(&tx).await.unwrap();
+    let wrote = written == 1 && reloaded.author_name.as_deref() == Some("John");
+    let content: Option<serde_json::Value> = reloaded
+        .content
+        .as_deref()
+        .filter(|_| wrote)
+        .map(|c| serde_json::from_str(c).unwrap());
     check("L503", &content);
+}
+
+/// `topics` whose `content` is a serialized list of hashes.
+#[model(table_name = "topics")]
+struct ListTopic {
+    id: Id<ListTopic>,
+    author_name: Option<String>,
+    content: Option<Coded<Yaml<Vec<std::collections::BTreeMap<String, String>>>>>,
+}
+
+#[tokio::test]
+async fn dirty__test_changes_to_save_should_not_mutate_array_of_hashes() {
+    let _cx = Cx::new(FIXTURES).await;
+    let hash = std::collections::BTreeMap::from([("a".to_owned(), "a".to_owned())]);
+    let topic = ListTopic::new()
+        .set(ListTopic::author_name, "Bill")
+        .set(ListTopic::content, Coded(vec![hash]));
+    let listed = topic.changes().len();
+    let content = topic.attribute(ListTopic::content).filter(|_| listed == 2);
+    check(
+        "L512",
+        &content.map(|c| c.0.into_iter().map(grouped::map).collect::<Vec<_>>()),
+    );
 }
 
 /// `Aircraft.create!` with no attributes (`partial_inserts`): every column takes its default.
@@ -907,8 +1067,10 @@ async fn dirty__test_partial_insert_off_with_changed_composite_identity_primary_
     );
 }
 
-/// With partial writes on, saving a record nobody changed sends nothing. (The partial-writes-off
-/// half of `test_partial_update` has no counterpart: a write names only the changed columns.)
+/// Why the saves with partial writes off have no check.
+const ALWAYS_PARTIAL: &str =
+    "a write names the changed columns; there is no switch that writes them all";
+
 #[tokio::test]
 async fn dirty__test_partial_update() {
     let cx = Cx::new(FIXTURES).await;
@@ -919,24 +1081,47 @@ async fn dirty__test_partial_update() {
         .on(&tx)
         .await
         .unwrap();
-    let (_, sql) = Box::pin(capture(async {
-        let once = pirate.clone().change().update().on(&tx).await?;
+    unchecked("L365", &["assert_queries_count"], ALWAYS_PARTIAL);
+    // `1.hour.ago.beginning_of_day`.
+    let old = (pirate.updated_on.unwrap() - chrono::Duration::hours(1))
+        .date()
+        .and_hms_opt(0, 0, 0)
+        .unwrap();
+    StampedPirate::filter(StampedPirate::id.eq(pirate.id))
+        .change()
+        .set(StampedPirate::updated_on, Some(old))
+        .update_all()
+        .on(&tx)
+        .await
+        .unwrap();
+    let (kept, sql) = Box::pin(capture(async {
+        let once = pirate.change().update().on(&tx).await?;
         once.change().update().on(&tx).await
     }))
     .await;
+    let kept = kept.unwrap();
     check("L370", &sql.statements.len());
+    let reloaded = kept.reload().on(&tx).await.unwrap();
+    check_pair_equal("L371", &old, &reloaded.updated_on.unwrap());
     // `pirate.catchphrase = "bar"; pirate.save!` under `assert_queries_count(3)`: one `UPDATE`
     // of the changed column and the stamp, in a savepoint (`WRAP`, D170).
     let (saved, sql) = capture(
-        pirate
+        reloaded
             .change()
             .set(StampedPirate::catchphrase, "bar")
             .update()
             .on(&tx),
     )
     .await;
-    saved.unwrap();
+    let saved = saved.unwrap();
     check("L373", &(sql.statements.len() + WRAP));
+    let reloaded = saved.reload().on(&tx).await.unwrap();
+    check_instants(
+        "L374",
+        Instants::NotEqual,
+        old,
+        reloaded.updated_on.unwrap(),
+    );
 }
 
 /// `assert_queries_count(3)` counts the `SAVEPOINT` and `RELEASE` around the one write (the test
@@ -953,13 +1138,32 @@ async fn dirty__test_partial_update_with_optimistic_locking() {
         .on(&tx)
         .await
         .unwrap();
-    let (_, sql) = Box::pin(capture(async {
-        let once = person.clone().change().update().on(&tx).await?;
+    // With partial writes off Rails inserts and then updates, so its lock version starts at 1;
+    // one change takes the port there. The `update_all` below moves it to 2.
+    unchecked("L382", &["assert_queries_count"], ALWAYS_PARTIAL);
+    let person = person
+        .change()
+        .set(CountedPerson::first_name, "fo")
+        .update()
+        .on(&tx)
+        .await
+        .unwrap();
+    CountedPerson::filter(CountedPerson::id.eq(person.id))
+        .change()
+        .set(CountedPerson::first_name, "baz".to_owned())
+        .update_all()
+        .on(&tx)
+        .await
+        .unwrap();
+    let old_lock_version = person.lock_version + 1;
+    let (kept, sql) = Box::pin(capture(async {
+        let once = person.change().update().on(&tx).await?;
         once.change().update().on(&tx).await
     }))
     .await;
-    // L390 reads a lock version that the partial-writes-off saves before it moved.
     check("L389", &sql.statements.len());
+    let person = kept.unwrap().reload().on(&tx).await.unwrap();
+    check("L390", &person.lock_version);
     // `person.first_name = "bar"; person.save!`: one `UPDATE` (the name, the stamp and the lock
     // version), in a savepoint (`WRAP`).
     let (saved, sql) = capture(
@@ -970,8 +1174,14 @@ async fn dirty__test_partial_update_with_optimistic_locking() {
             .on(&tx),
     )
     .await;
-    saved.unwrap();
+    let saved = saved.unwrap();
     check("L392", &(sql.statements.len() + WRAP));
+    let person = saved.reload().on(&tx).await.unwrap();
+    check_held(
+        "L393",
+        &["refute_equal"],
+        old_lock_version != person.lock_version,
+    );
 }
 
 /// `pirate.catchphrase = "*hic*"` then back to the stored phrase: the change is gone.
@@ -1032,4 +1242,132 @@ async fn dirty__test_reverted_changes_are_not_dirty_going_from_nil_to_value_and_
     check("L456", &!change.has_changes_to_save());
     check("L457", &!change.will_save_change_to(Pirate::parrot_id));
     check("L458", &!change.will_save_change_to(Pirate::catchphrase));
+}
+
+/// `binaries` with `serialize :data`.
+#[model(table_name = "binaries")]
+struct SerializedBinary {
+    id: Id<SerializedBinary>,
+    data: Option<SerializedBlob<String>>,
+}
+
+/// `pirate.catchphrase << " matey!"`: a `Tracked` record is edited in place and lists what changed;
+/// a save writes the edit over the record it was wrapped around.
+#[tokio::test]
+async fn dirty__test_in_place_mutation_detection() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let created = Pirate::new()
+        .set(Pirate::catchphrase, "arrrr")
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
+    let mut pirate = Tracked::new(created);
+    pirate.catchphrase.as_mut().unwrap().push_str(" matey!");
+    check("L670", &pirate.attribute_changed(Pirate::catchphrase));
+    let change = pirate.attribute_change(Pirate::catchphrase);
+    check(
+        "L674",
+        &grouped::map(
+            pirate
+                .changed_names()
+                .into_iter()
+                .map(|name| (name.to_owned(), change.clone().unwrap())),
+        ),
+    );
+    let was = change.and_then(|(was, _)| was);
+    check("L675", &was);
+    check("L676", &(was.as_deref() == Some("arrrr")));
+    check("L677", &(was.as_deref() == Some("anything else")));
+    check_held(
+        "L678",
+        &["assert_includes"],
+        pirate
+            .changed_attributes()
+            .iter()
+            .any(|(name, _)| *name == "catchphrase"),
+    );
+    let phrase = pirate.catchphrase.clone();
+    let saved = pirate
+        .original()
+        .clone()
+        .change()
+        .set(Pirate::catchphrase, phrase)
+        .update()
+        .on(&tx)
+        .await
+        .unwrap();
+    let pirate = Tracked::new(saved.reload().on(&tx).await.unwrap());
+    check("L683", &pirate.catchphrase);
+    check("L684", &!pirate.changed());
+}
+
+#[tokio::test]
+async fn dirty__test_in_place_mutation_for_binary() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let created = SerializedBinary::new()
+        .set(SerializedBinary::data, SerializedBlob("\\\\foo".to_owned()))
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
+    let mut binary = Tracked::new(created);
+    check("L695", &!binary.changed());
+    // `binary.data = binary.data.dup`.
+    let same = binary.data.clone();
+    binary.set(SerializedBinary::data, same);
+    check("L699", &!binary.changed());
+    let last = SerializedBinary::query()
+        .last()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let mut binary = Tracked::new(last);
+    check("L703", &!binary.changed());
+    binary.data.as_mut().unwrap().0.push_str("bar");
+    check("L707", &binary.changed());
+}
+
+#[tokio::test]
+async fn dirty__test_mutating_and_then_assigning_doesn_t_remove_the_change() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let created = Pirate::new()
+        .set(Pirate::catchphrase, "arrrr")
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
+    let mut pirate = Tracked::new(created);
+    pirate.catchphrase.as_mut().unwrap().push_str(" matey!");
+    pirate.set(Pirate::catchphrase, "arrrr matey!");
+    let change = pirate.attribute_change(Pirate::catchphrase);
+    let expected = (Some("arrrr".to_owned()), Some("arrrr matey!".to_owned()));
+    check("L802", &(change == Some(expected)));
+}
+
+/// `Person.select(:id).first`: a row read with one column has no `first_name`, not a nil one, also
+/// after another column was given a value.
+#[tokio::test]
+async fn dirty__test_attributes_not_selected_are_still_missing_after_save() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let mut person = Person::query()
+        .select_partial(Person::id)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check_err("L834", &person.get(Person::first_name));
+    unchecked(
+        "L835",
+        &["assert"],
+        "a row read with a column list of its own has no save",
+    );
+    person.set(Person::gender, "M".to_owned());
+    check_err("L836", &person.get(Person::first_name));
 }

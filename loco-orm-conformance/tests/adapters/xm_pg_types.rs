@@ -3,6 +3,7 @@
 use loco_orm::migrate::reflect::{DbColumn, DbColumnType};
 use loco_orm::pg::{Ltree as LtreeValue, Tsvector as TsvectorValue};
 use loco_orm::raw;
+use loco_orm::types::cast::decimal;
 use loco_orm::Decimal;
 use loco_orm_conformance::ar::assoc::s2::rails_type;
 use loco_orm_conformance::mig::Sym;
@@ -56,8 +57,13 @@ async fn adapters__postgresql__domain__test_domain_acts_like_basetype() {
     }
     let cx = Cx::isolated(&[]).await;
     domain_setup(&cx).await;
-    // `create price: ""`: a blank price casts to nil.
-    PostgresqlDomain::new().create().on(cx.db()).await.unwrap();
+    // `create price: ""`: the text is cast as the column casts it.
+    PostgresqlDomain::new()
+        .set(PostgresqlDomain::price, decimal(""))
+        .create()
+        .on(cx.db())
+        .await
+        .unwrap();
     let record = PostgresqlDomain::query()
         .first()
         .on(cx.db())
@@ -67,7 +73,7 @@ async fn adapters__postgresql__domain__test_domain_acts_like_basetype() {
     check("L42", &record.price);
     let record = record
         .change()
-        .set(PostgresqlDomain::price, "34.15".parse::<Decimal>().unwrap())
+        .set(PostgresqlDomain::price, decimal("34.15"))
         .update()
         .on(cx.db())
         .await

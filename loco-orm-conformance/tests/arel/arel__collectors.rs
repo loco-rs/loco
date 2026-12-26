@@ -117,9 +117,8 @@ async fn arel__collectors__substitute_bind_collector__test_compile() {
     let text = substitute_binds(sql.only(), &sql.binds[0], |v| {
         v.as_str().unwrap_or_default().to_owned()
     });
-    // The recorded statement is the one with its placeholders (the literal text is the collector's own).
     check_sql("L34", &sql);
-    let _ = text;
+    check("L35", &text);
 }
 
 #[tokio::test]
@@ -130,5 +129,5 @@ async fn arel__collectors__substitute_bind_collector__test_quoting_is_delegated_
         format!("\"{}\"", v.as_str().unwrap_or_default())
     });
     check_sql("L43", &sql);
-    let _ = text;
+    check("L44", &text);
 }

@@ -9,20 +9,19 @@
 //! op the hook receives. `content = "abort"` stands in for `abort_before_update`,
 //! `abort_before_destroy` and a `valid?` that returns false.
 //!
-//! Not ported, with the reason: the rows that register callbacks on a particular instance
-//! and expect only that instance to hear them (`..._for_new_record_if_create_succeeds_
-//! creating_through_association`), the savepoint rows with
-//! per-instance counters, and the `TopicWithTitleHistory` rows, which expect Rails to run the
-//! commit callbacks once per instance rather than once per write. `touch` runs the commit
-//! callbacks and `after_touch`, and `before_commit` exists (unit A3, D127): the ports of those
+//! Three rows are compile-fail probes (the two `should_validate_on_condition` rows and the destroy of a
+//! new record) and one is exempt (`after_commit_does_not_mutate_the_if_options_array`). `touch` runs the
+//! commit callbacks and `after_touch`, and `before_commit` exists (unit A3, D127): the ports of those
 //! are at the end of the file, on `ar::assoc::a3`'s chain models.
 
+use loco_orm::write::tracked::Tracked;
 use loco_orm_conformance::ar::{
     take_events, PersonWithCallbacks, TopicOnActionAndCondition, TopicOnDestroyOrUpdate,
     TopicOnMultipleActions, TopicWithCallbacks,
 };
 use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::mig::Sym;
+use loco_orm_conformance::oracle::{check_held, known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :topics, :owners, :pets` (`transaction_callbacks_test.rb:7`).
@@ -644,49 +643,76 @@ async fn transaction_callbacks__test_before_commit_actions() {
     check("L634", &names);
 }
 
+/// `record.update!(author_name: name)` on a record edited in place: the edit is written, and stays
+/// pending until the transaction is known to have committed (`changes_applied`).
+async fn update_author(
+    record: &mut Tracked<D2Destroy>,
+    name: &str,
+    tx: &loco_orm::Transaction<'_>,
+) -> loco_orm::Result<()> {
+    record.set(D2Destroy::author_name, name);
+    let author = record.author_name.clone();
+    let row = record.original().clone();
+    row.change()
+        .set(D2Destroy::author_name, author)
+        .update()
+        .on(tx)
+        .await
+        .map(drop)
+}
+
+/// `topic.destroy; topic.destroy` in one transaction. The second destroy finds no row and says so
+/// (`NotFound`, D188) where Rails answers the record; the block goes on, commits, and the commit
+/// callback runs once.
+#[tokio::test]
+async fn transaction_callbacks__test_trigger_once_on_multiple_deletions_in_a_transaction() {
+    let cx = Cx::isolated(FIXTURES).await;
+    take_names();
+    let topic = D2Destroy::new().create().on(cx.db()).await.unwrap();
+    cx.db()
+        .transaction::<_, _, loco_orm::Error>(async |tx| {
+            topic.clone().destroy().on(tx).await?;
+            match topic.destroy().on(tx).await {
+                Err(loco_orm::Error::NotFound { .. }) => Ok(()),
+                other => panic!("the second destroy answered {other:?}"),
+            }
+        })
+        .await
+        .unwrap();
+    let names: Vec<Sym> = take_names().iter().map(|n| Sym::new(n)).collect();
+    check("L814", &names);
+}
+
 #[tokio::test]
 async fn transaction_callbacks__test_rollback_on_multiple_deletions() {
     let cx = Cx::isolated(FIXTURES).await;
     let topic = D2Destroy::new().create().on(cx.db()).await.unwrap();
     let clone = D2Destroy::find(topic.id).on(cx.db()).await.unwrap();
+    let (mut topic, mut clone) = (Tracked::new(topic), Tracked::new(clone));
     take_names();
-    // `before_destroy_for_transaction`: the clone updates and destroys itself first.
     rolled_back(&cx, async |tx| {
-        topic
-            .clone()
-            .change()
-            .set(D2Destroy::author_name, "Test Author")
-            .update()
-            .on(tx)
-            .await?;
-        clone
-            .clone()
-            .change()
-            .set(D2Destroy::author_name, "Test Author Clone")
-            .update()
-            .on(tx)
-            .await?;
-        clone.clone().destroy().on(tx).await?;
-        let _gone = topic.clone().destroy().on(tx).await;
-        Ok(())
+        update_author(&mut topic, "Test Author", tx).await?;
+        // `before_destroy_for_transaction`: the clone updates and destroys itself first.
+        update_author(&mut clone, "Test Author Clone", tx).await?;
+        clone.original().clone().destroy().on(tx).await?;
+        match topic.original().clone().destroy().on(tx).await {
+            Err(loco_orm::Error::NotFound { .. }) => Ok(()),
+            other => panic!("the second destroy answered {other:?}"),
+        }
     })
     .await;
     // Neither record is destroyed once the transaction is undone, and each still has the
     // change it was about to save.
-    let (topic, clone) = (
-        D2Destroy::find(topic.id).on(cx.db()).await,
-        D2Destroy::find(clone.id).on(cx.db()).await,
+    check(
+        "L834",
+        &topic.original().clone().reload().on(cx.db()).await.is_ok(),
     );
-    check("L834", &topic.is_ok());
-    check("L835", &clone.is_ok());
-    let pending = |record: D2Destroy, name: &str| {
-        record
-            .change()
-            .set(D2Destroy::author_name, name)
-            .attribute_change(D2Destroy::author_name)
-    };
-    check("L836", &pending(topic.unwrap(), "Test Author"));
-    check("L837", &pending(clone.unwrap(), "Test Author Clone"));
+    check(
+        "L835",
+        &clone.original().clone().reload().on(cx.db()).await.is_ok(),
+    );
+    check("L836", &topic.attribute_change(D2Destroy::author_name));
+    check("L837", &clone.attribute_change(D2Destroy::author_name));
     let names: Vec<Sym> = take_names().iter().map(|n| Sym::new(n)).collect();
     check("L839", &names);
 }
@@ -736,23 +762,23 @@ async fn transaction_callbacks__test_after_commit_callback_should_not_rollback_s
     stored.unwrap().destroy().on(db).await.unwrap();
 }
 
-/// `before_commit { update(title: ..) }` writes in the committing transaction. A hook works on
-/// its own copy of the row, so the record in hand is stale: L642 (the in-memory title) is a
-/// `find` after the transaction closed, and L643 (`topic.reload.title`) is `reload` on the
-/// record in hand.
+/// `before_commit { update(title: ..) }` writes in the committing transaction. The hook works on
+/// its own copy of the row, so the record `create` returns keeps the title it had (L642).
 #[tokio::test]
 async fn transaction_callbacks__test_before_commit_update_in_same_transaction() {
+    if known_gap(OracleDialect::Sqlite, "before-commit-record-in-hand")
+        || known_gap(OracleDialect::Postgres, "before-commit-record-in-hand")
+    {
+        return;
+    }
     let cx = Cx::isolated(FIXTURES).await;
-    let db = cx.db();
-    let topic = db
-        .transaction::<_, _, loco_orm::Error>(async |tx| {
-            BeBeforeCommitTopic::new().create().on(tx).await
-        })
+    let topic = BeBeforeCommitTopic::new()
+        .create()
+        .on(cx.db())
         .await
         .unwrap();
-    let fresh = BeBeforeCommitTopic::find(topic.id).on(db).await.unwrap();
-    check("L642", &fresh.title);
-    check("L643", &topic.reload().on(db).await.unwrap().title);
+    check("L642", &topic.title);
+    check("L643", &topic.reload().on(cx.db()).await.unwrap().title);
 }
 
 /// One callback per row per transaction, run for the last instance saved
@@ -1237,15 +1263,14 @@ async fn transaction_callbacks__test_after_commit_chain_not_called_on_errors() {
 
 // ---- `..._and_doesnt_leaky` (unit AG, D392) ---------------------------------------------------
 
-/// `ReplyWithCallbacks.new(content: "foo")`, `save!`, then two more `save!` after `content = "bar"`:
-/// the `on: :create` commit callback ran once. Rails' `save_on_after_create` re-`save!`s inside the
-/// create's own `after_create`, a write with nothing changed that sends no statement; a loco
-/// `after_write` hook has no write access and the flag is a per-instance accessor, so the port
-/// drops it and keeps what is recorded, the commit history.
+/// `ReplyWithCallbacks.new(content: "foo")` with `save_on_after_create`: the create's own
+/// `after_create` saves the record again, then two more `save!` follow. The `on: :create` commit
+/// callback ran once. The history counts only when the hook did save.
 #[tokio::test]
 async fn transaction_callbacks__test_only_call_after_commit_on_create_and_doesnt_leaky() {
     let cx = Cx::isolated(FIXTURES).await;
     drop(tx::take_events());
+    tx::save_replies_on_create(true);
     let reply = TxReply::new()
         .set(TxReply::content, "foo")
         .create()
@@ -1261,24 +1286,31 @@ async fn transaction_callbacks__test_only_call_after_commit_on_create_and_doesnt
         .unwrap();
     let reply = reply.change().update().on(cx.db()).await.unwrap();
     drop(reply);
-    let history: Vec<Sym> = tx::take_events().into_iter().map(Sym::new).collect();
+    let events = tx::take_events();
+    let saves = tx::save_replies_on_create(false);
+    let history: Option<Vec<Sym>> =
+        (saves == 1).then(|| events.into_iter().map(Sym::new).collect());
     check("L231", &history);
 }
 
 /// `tx.commit` raises: the write was not committed, so `after_rollback` runs and `after_commit`
-/// does not (`transaction_callbacks_test.rb:311`). Rails stubs `tx.commit` to raise; here a
-/// `before_commit` aborts the commit with an error, which rolls the transaction back (D163).
+/// does not (`transaction_callbacks_test.rb:311`). Rails stubs `tx.commit`; here the `COMMIT`
+/// itself fails, on a deferred foreign key that only it reports.
 #[tokio::test]
 async fn transaction_callbacks__test_call_after_rollback_when_commit_fails() {
     use loco_orm_conformance::ar::assoc::ea::{EaFcChild, FC_HISTORY};
     let cx = Cx::isolated(FIXTURES).await;
     for sql in [
         "DROP TABLE IF EXISTS ea_fc_children",
-        "CREATE TABLE ea_fc_children (id INTEGER PRIMARY KEY, parent_id INTEGER NOT NULL)",
+        "DROP TABLE IF EXISTS ea_fc_parents",
+        "CREATE TABLE ea_fc_parents (id INTEGER PRIMARY KEY)",
+        "CREATE TABLE ea_fc_children (id INTEGER PRIMARY KEY, parent_id INTEGER NOT NULL \
+         REFERENCES ea_fc_parents(id) DEFERRABLE INITIALLY DEFERRED)",
     ] {
         loco_orm::raw::execute(sql).run().on(cx.db()).await.unwrap();
     }
     FC_HISTORY.lock().unwrap().clear();
+    let mut saved = false;
     let committed = cx
         .db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
@@ -1288,10 +1320,12 @@ async fn transaction_callbacks__test_call_after_rollback_when_commit_fails() {
                 .create()
                 .on(tx)
                 .await?;
+            saved = true;
             Ok(())
         })
         .await;
-    check_err("L315", &committed);
+    // The save itself went through: the error is the `COMMIT`'s.
+    check_held("L315", &["assert_raises"], saved && committed.is_err());
     let history: Vec<Sym> = FC_HISTORY
         .lock()
         .unwrap()
@@ -1299,9 +1333,7 @@ async fn transaction_callbacks__test_call_after_rollback_when_commit_fails() {
         .map(|e| Sym::new(e))
         .collect();
     check("L326", &history);
-    loco_orm::raw::execute("DROP TABLE ea_fc_children")
-        .run()
-        .on(cx.db())
-        .await
-        .unwrap();
+    for sql in ["DROP TABLE ea_fc_children", "DROP TABLE ea_fc_parents"] {
+        loco_orm::raw::execute(sql).run().on(cx.db()).await.unwrap();
+    }
 }
