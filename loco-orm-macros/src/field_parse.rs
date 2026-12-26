@@ -1,10 +1,10 @@
 //! Field attributes: `#[polymorphic]`, `#[column(..)]`, `delegate`, and the fields `#[model]` adds itself.
 
 use crate::{
-    crate_tokens, format_ident, int_value, is_date, is_integer, is_naive_datetime, is_string,
-    is_timestamp, last_ident, option_ident, option_inner, parse_validate, path_value, quote,
-    string_value, Attribute, Error, Expr, FieldInfo, FieldKind, Generate, Ident, IdentExt, Meta,
-    MorphInfo, MorphTarget, ParseStream, Parser, PasswordCost, Punctuated, RelationDecl,
+    args::Given, crate_tokens, format_ident, int_value, is_date, is_integer, is_naive_datetime,
+    is_string, is_timestamp, last_ident, option_ident, option_inner, parse_validate, path_value,
+    quote, string_value, Attribute, Error, Expr, FieldInfo, FieldKind, Generate, Ident, IdentExt,
+    Meta, MorphInfo, MorphTarget, ParseStream, Parser, PasswordCost, Punctuated, RelationDecl,
     RelationKind, Result, Rule, RuleNames, SecureDigest, Spanned, Stamp, ToTokens, Token, Tokens,
     Type, RESERVED,
 };
@@ -358,6 +358,7 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
     // Read last: a rule names its column, which `#[column(name = ..)]` may set after it.
     let mut validate_attrs = Vec::new();
     let mut kept = Vec::new();
+    let mut given = Given::default();
     for attr in std::mem::take(&mut field.attrs) {
         if attr.path().is_ident("column") {
             let metas = attr.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
@@ -367,6 +368,7 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
                     .get_ident()
                     .map(std::string::ToString::to_string)
                     .unwrap_or_default();
+                given.once(&option, meta.span())?;
                 match (option.as_str(), &meta) {
                     ("default", Meta::Path(_)) => has_default = true,
                     ("default_function", Meta::Path(_)) => {
@@ -534,8 +536,6 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
                         secure_token = Some(length);
                     }
                     ("name", Meta::NameValue(pair)) => column = string_value(&pair.value)?,
-                    // The width of char(n) and max_len goes into the schema only: a value that
-                    // is too long is the database's to refuse.
                     ("char", Meta::NameValue(pair)) => {
                         let width: u32 =
                             int_value(&pair.value, "`char` takes the column width, `char = 8`")?;
@@ -569,7 +569,18 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
                             }
                         }
                     }
-                    ("char", Meta::List(_)) | ("max_len", Meta::NameValue(_)) => {}
+                    ("char", _) => {
+                        return Err(Error::new(
+                            meta.span(),
+                            "`char` takes the column width, `char = 8`",
+                        ));
+                    }
+                    ("max_len", _) => {
+                        return Err(Error::new(
+                            meta.span(),
+                            "a model does not hold a column's length: the migration does (`t.string(\"code\").limit(n)`), and `#[validate(length(maximum = n))]` checks a value",
+                        ));
+                    }
                     _ => {
                         return Err(Error::new(meta.span(), "unknown `#[column]` option"));
                     }
@@ -577,7 +588,9 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
             }
         } else if attr.path().is_ident("transient") {
             transient = true;
-            if matches!(attr.meta, Meta::List(_)) {
+            if !matches!(attr.meta, Meta::List(_)) {
+                attr.meta.require_path_only()?;
+            } else {
                 attr.parse_nested_meta(|m| {
                     if !m.path.is_ident("decimal") {
                         return Err(m.error("expected `decimal(precision = p, scale = s)`"));
@@ -603,13 +616,20 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
                 })?;
             }
         } else if attr.path().is_ident("primary_key") {
+            attr.meta.require_path_only()?;
             key_attr = true;
         } else if attr.path().is_ident("polymorphic") || attr.path().is_ident("morph_to") {
             morph_attr = Some(attr);
         } else if attr.path().is_ident("timestamp") {
             let which: Ident = attr.parse_args()?;
             match which.to_string().as_str() {
-                "none" => unmanaged = true,
+                "none" if name == "created_at" || name == "updated_at" => unmanaged = true,
+                "none" => {
+                    return Err(Error::new(
+                        which.span(),
+                        "only `created_at` and `updated_at` are managed by their name: this field needs no `#[timestamp(none)]`",
+                    ));
+                }
                 "created" => declared = Some(Stamp::Created),
                 "updated" => declared = Some(Stamp::Updated),
                 _ => {
@@ -620,10 +640,12 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
                 }
             }
         } else if attr.path().is_ident("lock_version") {
+            attr.meta.require_path_only()?;
             lock_version = true;
         } else if attr.path().is_ident("validate") {
             validate_attrs.push(attr);
         } else if attr.path().is_ident("soft_delete") {
+            attr.meta.require_path_only()?;
             soft_delete = true;
         } else if attr.path().is_ident("param") {
             let which: Ident = attr.parse_args()?;
@@ -654,6 +676,31 @@ pub fn parse_field(field: &mut syn::Field, krate: &Tokens) -> Result<FieldInfo> 
         )?);
     }
     field.attrs = kept;
+    if transient {
+        given.refuse(
+            &[
+                "default",
+                "default_function",
+                "stored",
+                "readonly",
+                "generated",
+                "generate",
+                "normalize",
+                "secure_token",
+                "precision",
+                "char",
+                "decimal",
+            ],
+            |name| {
+                format!("`{name}` is for a column, and a `#[transient]` attribute has none: a value it starts with is `initial = f`")
+            },
+        )?;
+    }
+    if normalize.is_none() {
+        given.refuse(&["apply_to_nil"], |_| {
+            "`apply_to_nil` goes with `normalize = f`: it hands `f` a NULL too".into()
+        })?;
+    }
     let (ty, nullable) = match option_inner(&field.ty) {
         Some(inner) => (inner.clone(), true),
         None => (field.ty.clone(), false),

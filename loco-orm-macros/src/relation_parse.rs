@@ -1,8 +1,8 @@
 //! Relation attributes (`#[belongs_to]`, `#[has_many]`, ..): `RelationDecl` and `parse_relation`.
 
 use crate::{
-    format_ident, quote, Attribute, Error, Expr, ExprLit, Ident, IdentExt, Lit, Parse, ParseStream,
-    Punctuated, Result, Spanned, Token, Tokens, Type,
+    args::Given, format_ident, quote, Attribute, Error, Expr, ExprLit, Ident, IdentExt, Lit, Parse,
+    ParseStream, Punctuated, Result, Spanned, Token, Tokens, Type,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -274,8 +274,13 @@ pub fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDe
         habtm_other: None,
     };
     let has = !matches!(kind, RelationKind::BelongsTo | RelationKind::Habtm);
+    let mut given = Given::default();
     for (key, value) in body.options {
         let name = key.to_string();
+        // The callbacks of a collection add up.
+        if !["before_add", "after_add", "before_remove", "after_remove"].contains(&name.as_str()) {
+            given.once(&name, key.span())?;
+        }
         let literal = |value: &Expr| match value {
             Expr::Lit(syn::ExprLit {
                 lit: syn::Lit::Str(text),
@@ -592,6 +597,19 @@ pub fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDe
                         "`update_only` is for a `has_one` or `belongs_to`: a collection has no single record to update",
                     ));
                 }
+                let limited = nested.limit.is_some() || nested.limit_fn.is_some() || nested.limit_of.is_some();
+                if limited && matches!(kind, RelationKind::HasOne | RelationKind::BelongsTo) {
+                    return Err(Error::new(
+                        key.span(),
+                        "a limit is for the records of a collection: a `has_one` or `belongs_to` takes one",
+                    ));
+                }
+                if nested.index_errors && kind != RelationKind::HasMany {
+                    return Err(Error::new(
+                        key.span(),
+                        "`index_errors` numbers the records of a `has_many`",
+                    ));
+                }
                 if decl.autosave.is_none() {
                     decl.autosave = Some(true);
                 }
@@ -694,6 +712,7 @@ pub fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDe
         for (set, what) in [
             (decl.foreign_key.is_some(), "foreign_key"),
             (decl.morph_as.is_some(), "as"),
+            (decl.primary_key.is_some(), "primary_key"),
         ] {
             if set {
                 return Err(Error::new(
@@ -719,6 +738,9 @@ pub fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDe
         // `foreign_key` here only state them (Rails spells them out on both sides), and a
         // mismatch with the field is a compile error.
         decl.morph_key = decl.foreign_key.take();
+        given.refuse(&["inverse_of", "inverse"], |name| {
+            format!("`{name}` does not go with `as`, which names the field that points back")
+        })?;
     } else if decl.morph_type.is_some() {
         return Err(Error::new(
             decl.name.span(),

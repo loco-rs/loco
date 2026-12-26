@@ -57,19 +57,14 @@ loco_orm_conformance::ser_model!(FilteredAccount);
 pub struct FilteredUser {
     pub id: Id<FilteredUser>,
     pub name: Option<String>,
-    #[column(max_len = 1024)]
     pub settings: Option<String>,
-    #[column(max_len = 1024)]
     pub parent: Option<String>,
-    #[column(max_len = 1024)]
     pub spouse: Option<String>,
-    #[column(max_len = 1024)]
     pub configs: Option<String>,
-    #[column(max_len = 1024, default)]
+    #[column(default)]
     pub preferences: Option<String>,
-    #[column(max_len = 1024)]
     pub json_data: Option<String>,
-    #[column(max_len = 1024, default)]
+    #[column(default)]
     pub json_data_empty: Option<String>,
     pub params: Option<String>,
     pub account_id: Option<i64>,

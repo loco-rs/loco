@@ -48,9 +48,7 @@ pub struct Pirate {
     pub catchphrase: Option<String>,
     pub parrot_id: Option<i32>,
     pub non_validated_parrot_id: Option<i32>,
-    #[timestamp(none)]
     pub created_on: Option<NaiveDateTime>,
-    #[timestamp(none)]
     pub updated_on: Option<NaiveDateTime>,
 }
 crate::ser_model!(Pirate);

@@ -259,6 +259,40 @@ where
     }
 }
 
+/// The options of one list by name: one given twice is an error, as the first would do nothing.
+#[derive(Default)]
+pub struct Given(Vec<(String, Span)>);
+
+impl Given {
+    pub(crate) fn once(&mut self, name: &str, span: Span) -> Result<()> {
+        if self.span(name).is_some() {
+            return Err(Error::new(span, format!("`{name}` is given twice")));
+        }
+        self.0.push((name.to_owned(), span));
+        Ok(())
+    }
+
+    /// Where the option stands, when it was given.
+    pub(crate) fn span(&self, name: &str) -> Option<Span> {
+        self.0
+            .iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, span)| *span)
+    }
+
+    /// An error with `message` at the first of `names` that was given.
+    pub(crate) fn refuse(&self, names: &[&str], message: impl Fn(&str) -> String) -> Result<()> {
+        match self
+            .0
+            .iter()
+            .find(|(name, _)| names.contains(&name.as_str()))
+        {
+            Some((name, span)) => Err(Error::new(*span, message(name))),
+            None => Ok(()),
+        }
+    }
+}
+
 pub fn string_value(expr: &Expr) -> Result<String> {
     match expr {
         Expr::Lit(ExprLit {
@@ -321,12 +355,24 @@ pub fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
         return Ok(out);
     }
     let metas = syn::parse::Parser::parse2(Punctuated::<Meta, Token![,]>::parse_terminated, args)?;
+    let mut given = Given::default();
     for meta in metas {
         let name = meta
             .path()
             .get_ident()
             .map(std::string::ToString::to_string)
             .unwrap_or_default();
+        // These add up.
+        if ![
+            "validate",
+            "default_scope",
+            "default_scope_all_queries",
+            "alias_attribute",
+        ]
+        .contains(&name.as_str())
+        {
+            given.once(&name, meta.span())?;
+        }
         match (name.as_str(), &meta) {
             ("table_name", Meta::NameValue(pair)) => out.table = Some(string_value(&pair.value)?),
             ("database", Meta::NameValue(pair)) => out.database = Some(string_value(&pair.value)?),
@@ -703,6 +749,21 @@ pub fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                 ));
             }
         }
+    }
+    if out.table.is_some() {
+        given.refuse(&["table_prefix", "table_suffix", "singular"], |name| {
+            format!("`{name}` shapes the table name Loco derives; `table_name` is used as written")
+        })?;
+    }
+    if !out.keyless {
+        given.refuse(&["join_hooks"], |_| {
+            "`join_hooks` is for a join model without a key (`primary_key = none`); one with a key takes `callbacks`".into()
+        })?;
+    }
+    if out.strict_by_default != Some(true) {
+        given.refuse(&["strict_loading_mode"], |_| {
+            "`strict_loading_mode` is the mode of `strict_loading_by_default`, which this model does not have".into()
+        })?;
     }
     Ok(out)
 }

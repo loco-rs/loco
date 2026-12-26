@@ -38,11 +38,9 @@ pub struct OverloadedType {
     #[column(default)]
     pub overloaded_float: Option<f64>,
     pub unoverloaded_float: Option<f64>,
-    #[column(max_len = 255)]
     pub overloaded_string_with_limit: Option<String>,
     #[column(default)]
     pub string_with_default: Option<String>,
-    #[column(max_len = 255)]
     pub inferred_string: Option<String>,
     #[column(default)]
     pub overloaded_boolean: Option<bool>,

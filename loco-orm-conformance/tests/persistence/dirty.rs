@@ -368,7 +368,6 @@ use loco_orm_conformance::ar::assoc::d2::StampedPirate;
 struct ZonedPirate {
     id: Id<ZonedPirate>,
     catchphrase: Option<String>,
-    #[timestamp(none)]
     created_on: Option<Attr<ZonedAttr>>,
 }
 
@@ -514,7 +513,6 @@ async fn dirty__test_setting_time_attributes_with_time_zone_field_to_itself_shou
 #[model(table_name = "topics")]
 struct ZonedTopic {
     id: Id<ZonedTopic>,
-    #[timestamp(none)]
     written_on: Option<Attr<ZonedAttr>>,
 }
 

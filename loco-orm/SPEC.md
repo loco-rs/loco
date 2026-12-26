@@ -174,8 +174,8 @@ The derived table name follows Rails' inflector: a word already ending in `s` is
 | `#[column(precision = n)]` | Rails `precision: n` on a `datetime`/`time` column: the value is truncated to `n` (≤ 6, a compile error beyond) fractional digits on assignment, via `normalize` and `types::Precision` |
 | `#[column(initial = f)]`, `Model::column_defaults()` | Rails `attribute :x, default: -> { .. }`: `f` is a path to a `fn() -> T`, called for every `new()` (also on `#[transient]`); `column_defaults()` lists them |
 | `Attr<T: AttributeType>` (`IntegerAttr`, `FloatAttr`, `StringAttr<L>`, `DateTimeAttr<P, L, S>`) | Rails `attribute :x, :integer` over a column: the field type does the user-input cast (`Attr::cast`) and carries the options Rails forwards to the type (`limit`, `precision`, `scale`) |
-| `#[column(char = 8)]` | `char(n)` of a `String`: a written or compared value is padded with spaces to 8 characters, a value read has them removed (§9.3, querying guide §190). `char(8)` is accepted and does nothing |
-| `#[column(max_len = 255)]` | accepted and does nothing: the length is the database's to refuse (`Error::ValueTooLong` on PostgreSQL). To check it before the statement, use `#[validate(length(maximum = 255))]` |
+| `#[column(char = 8)]` | `char(n)` of a `String`: a written or compared value is padded with spaces to 8 characters, a value read has them removed (§9.3, querying guide §190). `char(8)` does not compile |
+| `#[column(max_len = 255)]` | does not compile: the length is the migration's (`t.string(..).limit(255)`) and the database's to refuse (`Error::ValueTooLong` on PostgreSQL). To check it before the statement, use `#[validate(length(maximum = 255))]` |
 | `#[column(decimal(12, 2))]` | precision and scale of a `Decimal` field; an assigned value is rounded to the scale, half away from zero, as Rails' decimal cast does (guide §545); the precision is the database's to enforce; without it a `Decimal` field is an unbounded `numeric` column (`t.decimal_unbounded`) |
 | `#[primary_key]` | this field is the primary key (when it is not called `id`) |
 | `#[column(generate = Uuid::now_v7)]` on the key | key produced by the application at `create` when not set. Without it a key that is not set is the database's to generate. `#[primary_key(..)]` reads no options |
@@ -2884,7 +2884,7 @@ model it once described has changed or gone. The DSL names no model (§1.3); a d
 | `add_foreign_key(table, ref_table)` / `remove_foreign_key(..)` | each other (columns inferred, `.column(..)` / `.primary_key(..)` to name them, §10.3) |
 | `add_reference(table, name, ref_table)` / `remove_reference(..)` | each other (column + index + foreign key) |
 | `add_morph(table, name, \|r\| …)` / `remove_morph(..)` | each other (`<name>_type` string + `<name>_id` + index on both; `r.uuid()` / `r.string()` key, `r.null()`, `r.type_default(v)`, `r.index(false)`, `r.index_with(\|i\| ..)`) — Rails `add_reference polymorphic: true` |
-| `add_timestamps(table)` / `remove_timestamps(table)` | each other (`created_at` + `updated_at`, `timestamptz NOT NULL`); `_with(table, \|c\| …)` applies the closure to both columns |
+| `add_timestamps(table)` / `remove_timestamps(table)` | each other (`created_at` + `updated_at`, `datetime NOT NULL`); `_with(table, \|c\| …)` applies the closure to both columns |
 | `add_check_constraint(table, name, sql)` / `remove_check_constraint(table, name, sql)` | each other; `remove_check_constraint_if_exists(..)` skips a missing one |
 | `create_enum(name, values)` / `drop_enum(name, values)` | each other |
 | `add_enum_value(name, value)`; `add_enum_value_with(name, value, \|v\| …)` takes `before`, `after` and `if_not_exists` | none (PostgreSQL cannot remove one) |
