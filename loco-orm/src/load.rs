@@ -3653,6 +3653,36 @@ pub trait Load<M: Model>: Clone + Send + Sync + 'static {
     /// `eager_loading?`): the statement's join is pushed. Only a plain include with no nested loads can.
     #[doc(hidden)]
     fn promote(&mut self, _ast: &mut SelectAst) {}
+    /// Whether this load came with `includes`, which a query may read through a join.
+    #[doc(hidden)]
+    fn may_join(&self) -> bool {
+        false
+    }
+    /// The name of the polymorphic reference this loads: no one table can be joined for it.
+    #[doc(hidden)]
+    const POLYMORPHIC: Option<&'static str> = None;
+    /// Keep this load a statement of its own (Rails `preload`): no query turns it into a join.
+    #[doc(hidden)]
+    fn separate(&mut self, ast: &mut SelectAst) {
+        ast.separate.extend(Self::POLYMORPHIC);
+    }
+    /// Join the include for a `pluck` (Rails `has_include?`), what is nested in it too. `from` is the name the
+    /// table it starts from is read under.
+    #[doc(hidden)]
+    fn join_values(&mut self, ast: &mut SelectAst, _from: Option<&'static str>) {
+        if Self::POLYMORPHIC.is_some_and(|name| !ast.separate.contains(&name)) {
+            self.mark_joined(ast);
+        }
+    }
+    /// Mark the include and what is nested in it as joined. What a join cannot do makes the query invalid.
+    #[doc(hidden)]
+    fn mark_joined(&mut self, ast: &mut SelectAst) {
+        if let Some(name) = Self::POLYMORPHIC {
+            ast.invalid = Some(format!(
+                "Cannot eagerly load the polymorphic association :{name}: `pluck` reads `includes({name})` through a join, use `preload` or leave it out"
+            ));
+        }
+    }
     /// Join the tables of an `eager_load` this load reads from the parent statement.
     #[doc(hidden)]
     fn eager_joins(&self, _ast: &mut SelectAst, _from: Option<&'static str>) {}
@@ -3725,6 +3755,17 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
     /// [`Load::promote`] for every load of the set.
     #[doc(hidden)]
     fn promote(&mut self, _ast: &mut SelectAst) {}
+    /// [`Load::may_join`] of any load of the set.
+    #[doc(hidden)]
+    fn may_join(&self) -> bool {
+        false
+    }
+    /// [`Load::join_values`] for every load of the set, the oldest first.
+    #[doc(hidden)]
+    fn join_values(&mut self, _ast: &mut SelectAst, _from: Option<&'static str>) {}
+    /// [`Load::mark_joined`] for every load of the set.
+    #[doc(hidden)]
+    fn mark_joined(&mut self, _ast: &mut SelectAst) {}
     /// Plan the members that group (see [`Load::groups`]).
     #[doc(hidden)]
     fn plan_grouped(&self, parents: &[M], plan: &mut Plan);
@@ -3909,6 +3950,17 @@ where
         Load::promote(&mut self.0, ast);
         self.1.promote(ast);
     }
+    fn may_join(&self) -> bool {
+        self.0.may_join() || self.1.may_join()
+    }
+    fn join_values(&mut self, ast: &mut SelectAst, from: Option<&'static str>) {
+        self.1.join_values(ast, from);
+        self.0.join_values(ast, from);
+    }
+    fn mark_joined(&mut self, ast: &mut SelectAst) {
+        self.1.mark_joined(ast);
+        self.0.mark_joined(ast);
+    }
     fn plan_grouped(&self, parents: &[M], plan: &mut Plan) {
         // Oldest include first: the set nests the newest `includes` at the head, and Rails reads in
         // the order the includes were written.
@@ -4070,6 +4122,9 @@ where
     fn eager_joins(&self, ast: &mut SelectAst, from: Option<&'static str>) {
         self.0.eager_joins(ast, from);
     }
+    fn join_values(&mut self, ast: &mut SelectAst, from: Option<&'static str>) {
+        self.0.join_values(ast, from);
+    }
     fn load_rows<E: Executor>(
         &self,
         parents: &[R::Source],
@@ -4135,6 +4190,8 @@ pub struct Include<R: Relation, N = ()> {
     order: Vec<OrderAst>,
     /// Read from the parent statement's own JOIN (`Query::eager_load`).
     joined: bool,
+    /// Always a statement of its own (`Query::preload`).
+    separate: bool,
     /// The alias the joined target is read under (`Query::eager_load_as`).
     alias: Option<&'static str>,
     /// The alias a nested `eager_load` chose for a table the statement already read (Rails'
@@ -4161,6 +4218,7 @@ impl<R: Relation, N: Clone> Clone for Include<R, N> {
             filter: self.filter.clone(),
             order: self.order.clone(),
             joined: self.joined,
+            separate: self.separate,
             alias: self.alias,
             auto_alias: self.auto_alias.clone(),
             pool: self.pool.clone(),
@@ -4182,6 +4240,7 @@ impl<R: Relation> Include<R, ()> {
             filter: None,
             order: Vec::new(),
             joined: false,
+            separate: false,
             alias: None,
             auto_alias: std::sync::OnceLock::new(),
             pool: Vec::new(),
@@ -4196,6 +4255,7 @@ impl<R: Relation> Include<R, ()> {
     pub(crate) fn joined_as(alias: &'static str) -> Self {
         Self {
             joined: true,
+            separate: false,
             alias: Some(alias),
             ..Self::new()
         }
@@ -4212,6 +4272,7 @@ impl<R: Relation> Include<R, ()> {
     pub(crate) fn joined(deleted: Option<Deleted>) -> Self {
         Self {
             joined: true,
+            separate: false,
             deleted,
             ..Self::new()
         }
@@ -4245,6 +4306,7 @@ impl<R: Relation, N> Include<R, N> {
             filter: self.filter,
             order: self.order,
             joined: self.joined,
+            separate: self.separate,
             alias: self.alias,
             auto_alias: self.auto_alias,
             pool: self.pool,
@@ -4577,8 +4639,47 @@ where
         self.joined && (!<R::Card as Cardinality>::SINGLE || self.nested.eager_many())
     }
 
+    fn may_join(&self) -> bool {
+        !self.joined && !self.separate
+    }
+
+    fn separate(&mut self, _ast: &mut SelectAst) {
+        self.separate = true;
+    }
+
+    fn mark_joined(&mut self, ast: &mut SelectAst) {
+        if self.separate {
+            return;
+        }
+        if self.filter.is_some()
+            || !self.order.is_empty()
+            || !self.pool.is_empty()
+            || self.per_parent.is_some()
+        {
+            ast.invalid = Some(format!(
+                "`pluck` reads `includes({})` through a join, which has no `filter`, `order`, `available` or limit of its own: use `preload`, or leave it out",
+                R::NAME
+            ));
+        }
+        self.joined = true;
+        self.nested.mark_joined(ast);
+    }
+
+    fn join_values(&mut self, ast: &mut SelectAst, from: Option<&'static str>) {
+        if self.joined {
+            let name = self.read_alias().unwrap_or(<R::Target as Model>::TABLE);
+            self.nested.join_values(ast, Some(name));
+        } else if !self.separate {
+            self.mark_joined(ast);
+            if ast.invalid.is_none() {
+                self.eager_joins(ast, from);
+            }
+        }
+    }
+
     fn promote(&mut self, ast: &mut SelectAst) {
-        let plain = self.filter.is_none()
+        let plain = !self.separate
+            && self.filter.is_none()
             && self.order.is_empty()
             && self.pool.is_empty()
             && self.alias.is_none()
@@ -6818,6 +6919,7 @@ where
     N: UnderSet<B::Value>,
 {
     type Value = MorphLoaded<B::Value, N::Values>;
+    const POLYMORPHIC: Option<&'static str> = B::POLYMORPHIC;
 
     fn load<E: Executor>(
         &self,

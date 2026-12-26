@@ -973,6 +973,8 @@ pub struct SelectAst {
     pub eager_key: Option<&'static str>,
     /// Tables named with `references` (Rails `references_values`); the others are read from the conditions and order.
     pub references: Vec<String>,
+    /// The polymorphic references a `preload` keeps out of the statement.
+    pub separate: Vec<&'static str>,
     /// The model's implicit order (what `reverse_order` reverses when the query has none), kept when the
     /// query becomes a `Select`, with the model's name.
     pub reverse_fallback: Option<(&'static str, Vec<OrderAst>)>,
@@ -1165,6 +1167,7 @@ impl SelectAst {
             irreversible_text: None,
             eager_key: None,
             references: Vec::new(),
+            separate: Vec::new(),
             reverse_fallback: None,
             eager_lead: 0,
             extending: Vec::new(),

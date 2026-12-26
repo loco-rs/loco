@@ -228,6 +228,7 @@ fn merge_joins(ast: &mut SelectAst, joins: Vec<JoinAst>, filter_tables: &[&'stat
 /// Merge `other` into `ast` (Rails `Relation::Merger#merge`).
 fn merge_ast(ast: &mut SelectAst, other: SelectAst) {
     ast.joins_collection |= other.joins_collection;
+    ast.separate.extend(&other.separate);
     // Rails `relation.none! if other.null_relation?`.
     ast.none |= other.none;
     // Rails `relation.extending!(*other.extensions)`: a union, in order.

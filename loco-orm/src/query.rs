@@ -845,6 +845,9 @@ pub trait PreloadArg<M: Model, L, I> {
     type Out;
     #[doc(hidden)]
     fn add(self, loads: L) -> Self::Out;
+    /// [`add`](Self::add), and the load stays a statement of its own (Rails `preload`).
+    #[doc(hidden)]
+    fn add_separate(self, loads: L, ast: &mut SelectAst) -> Self::Out;
 }
 
 /// Witness: a preload.
@@ -859,12 +862,22 @@ impl<M: Model, L: crate::load::Adopt<M, P::Spec>, P: Preload<M>> PreloadArg<M, L
     fn add(self, loads: L) -> Self::Out {
         (loads.adopt(self.into_load()), loads)
     }
+
+    fn add_separate(self, loads: L, ast: &mut SelectAst) -> Self::Out {
+        let mut load = self.into_load();
+        crate::load::Load::separate(&mut load, ast);
+        (loads.adopt(load), loads)
+    }
 }
 
 impl<M: Model, L> PreloadArg<M, L, ()> for () {
     type Out = L;
 
     fn add(self, loads: L) -> L {
+        loads
+    }
+
+    fn add_separate(self, loads: L, _ast: &mut SelectAst) -> L {
         loads
     }
 }
@@ -1457,7 +1470,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadSet<M>,
     {
         !self.loads.eager_columns().is_empty()
-            || (self.loads.size() > 0 && references::names_unjoined_table(&self.ast))
+            || (self.loads.may_join() && references::names_unjoined_table(&self.ast))
     }
 
     /// The query with its `includes(..)` includes turned into joins when it refers to a table it does not read.
@@ -1465,7 +1478,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     where
         L: LoadSet<M>,
     {
-        if self.loads.size() > 0 && references::names_unjoined_table(&self.ast) {
+        if self.loads.may_join() && references::names_unjoined_table(&self.ast) {
             self.loads.promote(&mut self.ast);
         }
         self
@@ -1912,14 +1925,20 @@ impl<M: Model, S, L> Query<M, S, L> {
         }
     }
 
-    /// Load a relation with the rows in a separate statement (Rails `preload`): the same loading as
-    /// [`includes`](Self::includes), which already reads each relation with a statement of its own.
+    /// Load a relation with the rows in a separate statement (Rails `preload`): as
+    /// [`includes`](Self::includes), but never through a join, whatever the query refers to.
     pub fn preload<P, I>(mut self, preload: P) -> Query<M, S, P::Out>
     where
         P: PreloadArg<M, L, I>,
     {
         self.ast.refined();
-        self.includes(preload)
+        let loads = preload.add_separate(self.loads, &mut self.ast);
+        Query {
+            ast: self.ast,
+            loads,
+            create_with: self.create_with,
+            _marker: PhantomData,
+        }
     }
 
     /// Load the number of rows a `has_many` relation reaches from each row, next to the rows: one
@@ -2129,13 +2148,22 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// The values of columns or expressions, one per matching row, without building records
     /// (Rails `pluck`): `Post::query().pluck(Post::title).on(&db)` is `Vec<String>`, a tuple
     /// reads several. The query's order, limit and grouping stay.
-    pub async fn pluck<P, I, E>(self, projection: P, db: &E) -> Result<Vec<P::Output>>
+    ///
+    /// As in Rails, relations of `includes` and `eager_load` are read through a `LEFT JOIN`, so
+    /// `Post::query().includes(Post::comments).pluck(Post::title)` has a title for each comment (and one for a post
+    /// without comments); a limit counts the posts. `preload` and [`select`](Self::select) join nothing.
+    pub async fn pluck<P, I, E>(mut self, projection: P, db: &E) -> Result<Vec<P::Output>>
     where
+        L: LoadSet<M>,
         P: Projection<S, I>,
         E: Executor,
     {
         // The association's own values, not a query built on it: a strict record refuses.
         let mark = self.ast.strict_violation;
+        self.loads.join_values(&mut self.ast, None);
+        if !self.window_joined(db).await? {
+            return Ok(Vec::new());
+        }
         let mut select = self.select(projection);
         select.ast.strict_violation = mark;
         select.__in_all(db).await
@@ -2144,15 +2172,33 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// The values of the first matching row, or `None` (Rails `pick`, which is
     /// `limit(1).pluck(..).first`): `LIMIT 1` and no order added, so without an order of its
     /// own the row is whichever the database returns.
-    pub async fn pick<P, I, E>(self, projection: P, db: &E) -> Result<Option<P::Output>>
+    pub async fn pick<P, I, E>(mut self, projection: P, db: &E) -> Result<Option<P::Output>>
     where
+        L: LoadSet<M>,
         P: Projection<S, I>,
         E: Executor,
     {
         let mark = self.ast.strict_violation;
+        self.loads.join_values(&mut self.ast, None);
+        if self.loads.eager_many() {
+            self.ast.cap(1);
+            return Ok(self.__in_pluck(projection, db).await?.into_iter().next());
+        }
         let mut select = self.select(projection);
         select.ast.strict_violation = mark;
         select.__in_first(db).await
+    }
+
+    /// [`window_to_parents`](Self::window_to_parents) for a query that reads values: only its loaded relations count, and a
+    /// grouped query keeps its limit (Rails `apply_join_dependency(eager_loading: group_values.empty?)`).
+    async fn window_joined<E: Executor>(&mut self, db: &E) -> Result<bool>
+    where
+        L: LoadSet<M>,
+    {
+        if self.loads.eager_columns().is_empty() || !self.ast.group_by.is_empty() {
+            return Ok(true);
+        }
+        self.window_to_parents(db).await
     }
 
     /// Select the columns and expressions a `#[projection(M)]` struct declares, and read each row

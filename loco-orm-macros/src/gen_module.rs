@@ -359,6 +359,7 @@ impl Generator<'_> {
         let id_columns = morph.key_columns(&field.column);
         let key_enum = &morph.key_enum;
         let record_enum = &morph.record_enum;
+        let label = ident.unraw().to_string();
         let target_trait = format_ident!("__{}_target", ident.unraw());
 
         let id_arity = id_columns.len();
@@ -736,6 +737,7 @@ impl Generator<'_> {
 
             impl #p::Load<#model> for #optional_ident {
                 type Value = ::core::option::Option<#record_enum>;
+                const POLYMORPHIC: ::core::option::Option<&'static str> = ::core::option::Option::Some(#label);
 
                 #[inline]
                 fn load<E: #p::Executor>(
@@ -978,6 +980,7 @@ impl Generator<'_> {
                     #(#bounds,)*
                 {
                     type Value = #nested_value;
+                    const POLYMORPHIC: ::core::option::Option<&'static str> = ::core::option::Option::Some(#label);
 
                     #[inline]
                     fn load<E: #p::Executor>(
@@ -1136,6 +1139,7 @@ impl Generator<'_> {
 
             impl #p::Load<#model> for #ident {
                 type Value = #value_ty;
+                const POLYMORPHIC: ::core::option::Option<&'static str> = ::core::option::Option::Some(#label);
 
                 #[inline]
                 fn load<E: #p::Executor>(
