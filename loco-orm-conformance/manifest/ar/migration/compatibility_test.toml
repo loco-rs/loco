@@ -562,8 +562,8 @@ area = "migrations"
 ruby = "test_legacy_bigint_primary_key_should_be_auto_incremented"
 class = "LegacyPrimaryKeyTestCases"
 kind = "def"
-status = "na(R16)"
-decision = "only recorded on the MySQL branch (not in the SQLite or PostgreSQL traces); no PG/SQLite behaviour to compare (D3104)"
+status = "na(R15)"
+decision = "Rails defines this test for MySQL only (`current_adapter?(:Mysql2Adapter, :TrilogyAdapter)`)"
 
 [[test]]
 id = "migration__compatibility__test_legacy_bigint_primary_key_should_not_be_auto_incremented"

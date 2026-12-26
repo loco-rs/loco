@@ -12,6 +12,7 @@ use loco_orm_conformance::ar::assoc::{Account, Company};
 use loco_orm_conformance::ar::ms::{MsComment, MsGroupedComment};
 use loco_orm_conformance::ar::Minivan;
 use loco_orm_conformance::models::{Author, Bird, Post, Topic};
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :authors, ... :cars, :minivans, :cpk_orders` (`relations_test.rb:36`).
@@ -35,6 +36,10 @@ const FIXTURES: &[&str] = &[
     "cars",
     "minivans",
 ];
+
+/// Why `assert_not_predicate relation, :loaded?` is not asked.
+const NO_ROWS: &str =
+    "a `Query` holds no rows to have loaded; the loaded form is the separate `Loaded` type";
 
 #[tokio::test]
 async fn relations__test_do_not_double_quote_string_id() {
@@ -127,11 +132,18 @@ async fn relations__test_scoped_all() {
 async fn relations__test_loaded_all() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    unchecked("L101", &["refute_predicate"], NO_ROWS);
+    unchecked("L102", &["refute_predicate"], NO_ROWS);
     // One load serves `to_a.size` twice (D178: the load is what Rails counts).
     let (topics, sql) = capture(Topic::query().load().on(&tx)).await;
     check("L104", &sql.statements.len());
     check_sql("L104", &sql);
-    topics.unwrap();
+    let topics = topics.unwrap();
+    for key in ["L104/0:assert_equal", "L104/2:assert_equal"] {
+        check(key, &topics.records().len());
+    }
+    check_held("L108", &["assert_predicate"], topics.loaded());
+    check_held("L109", &["assert_predicate"], topics.loaded());
 }
 
 #[tokio::test]
@@ -140,7 +152,8 @@ async fn relations__test_reload() {
     let tx = cx.tx().await;
     let (first, sql) = capture(Topic::query().load().on(&tx)).await;
     check_sql("L159", &sql);
-    first.unwrap();
+    let topics = first.unwrap();
+    check_held("L163", &["assert_predicate"], topics.loaded());
     let (second, sql) = Box::pin(capture(async {
         Topic::new()
             .set(Topic::title, "fake")
@@ -152,7 +165,9 @@ async fn relations__test_reload() {
     }))
     .await;
     check_sql("L168", &sql);
-    check("L169", &second.unwrap().size());
+    let topics = second.unwrap();
+    check("L169", &topics.size());
+    check_held("L170", &["assert_predicate"], topics.loaded());
 }
 
 #[tokio::test]

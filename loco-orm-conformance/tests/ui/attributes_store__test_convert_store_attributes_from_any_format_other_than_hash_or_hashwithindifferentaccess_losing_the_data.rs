@@ -7,12 +7,12 @@ use loco_orm::Json;
 #[model(table_name = "topics")]
 pub struct Topic {
     pub id: Id<Topic>,
-    pub title: Option<String>,
+    pub title: Option<Json<serde_json::Map<String, serde_json::Value>>>,
 }
 
 fn probe() {
-    let _ = Json::<serde_json::Value>::with_indifferent_access();
+    let _ = Topic::new().set(Topic::title, "somedata");
 }
 
 fn main() {}
-// probe-expects: E0599
+// probe-expects: E0277

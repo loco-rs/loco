@@ -62,10 +62,15 @@ async fn associations__callbacks__test_dont_add_if_before_callback_raises_except
     check("L18", &take_cb_log());
     let david = CbAuthor::find(1).on(&tx).await.expect("david");
     let authorless = CbPost::find(3).on(&tx).await.expect("authorless");
+    let held = |rows: &[CbPost]| rows.iter().any(|p| p.id == authorless.id);
     let members = || david.related(CbAuthor::unchangeable_posts);
     let (rows, sql) = capture(members().all().on(&tx)).await;
     check_relation_sql("L198", &sql);
-    rows.expect("posts");
+    loco_orm_conformance::oracle::check_held(
+        "L198#0",
+        &["refute_includes"],
+        !held(&rows.expect("posts")),
+    );
     // `before_add` raises: the add is refused and nothing is logged or written.
     let refused = david
         .assoc(CbAuthor::unchangeable_posts)
@@ -79,11 +84,19 @@ async fn associations__callbacks__test_dont_add_if_before_callback_raises_except
     check("L203", &take_cb_log());
     let (rows, sql) = capture(members().all().on(&tx)).await;
     check_relation_sql("L204", &sql);
-    rows.expect("posts");
+    loco_orm_conformance::oracle::check_held(
+        "L204#0",
+        &["refute_includes"],
+        !held(&rows.expect("posts")),
+    );
     let david = CbAuthor::find(1).on(&tx).await.expect("david reloaded");
     let (rows, sql) = capture(david.related(CbAuthor::unchangeable_posts).all().on(&tx)).await;
     check_relation_sql("L206", &sql);
-    rows.expect("posts");
+    loco_orm_conformance::oracle::check_held(
+        "L206#0",
+        &["refute_includes"],
+        !held(&rows.expect("posts")),
+    );
 }
 
 #[tokio::test]
@@ -350,7 +363,7 @@ async fn associations__join_model__test_set_polymorphic_has_one_on_new_record() 
     // associations/join_model_test.rb:145: a stored tagging is assigned to a new post
     // (`post.tagging = tagging; post.save!`); the post save writes the pair, and `taggable` reads
     // the post back. Every value Rails asserts is the stored row after the save.
-    use loco_orm_conformance::ar::assoc::ah::{AhOnePost, AhOneTagging};
+    use loco_orm_conformance::ar::assoc::ah::{AhOnePost, AhOneTaggableRecord, AhOneTagging};
     use loco_orm_conformance::ar::assoc::j1::{Post, Tagging};
     let cx = Cx::new(&["tags", "taggings", "posts"]).await;
     let tx = cx.tx().await;
@@ -376,11 +389,16 @@ async fn associations__join_model__test_set_polymorphic_has_one_on_new_record() 
         .unwrap();
     check("L151", &stored.taggable_type);
     check("L152", &stored.taggable_id);
-    let owner = Post::find(i64::from(stored.taggable_id.unwrap()))
+    let stored = AhOneTagging::query()
+        .includes(AhOneTagging::taggable)
+        .find(tagging.id)
         .on(&tx)
         .await
         .unwrap();
-    check("L153", &owner);
+    // The loaded target, read again through the model that has every column.
+    let AhOneTaggableRecord::AhOnePost(target) = stored.taggable().unwrap();
+    let post = Post::find(target.id.into_inner()).on(&tx).await.unwrap();
+    check("L153", &post);
 }
 
 #[tokio::test]

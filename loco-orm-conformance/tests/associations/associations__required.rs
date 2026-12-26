@@ -1,8 +1,8 @@
-//! `associations/required_test.rb` (unit HY, D242): the two rows where nothing is required.
-//! Whether a `belongs_to` is required is the type of its key column (`Id` or `Option<Id>`), so
-//! the `required: true` rows are compile-fail probes; the tables are the test's own.
+//! `associations/required_test.rb` (D242, D4050); the tables are the test's own.
+//! A `belongs_to` is required by the type of its key (`Id`, not `Option<Id>`), or, where the column
+//! can be NULL, by `required`. The second is checked when the record is saved, as in Rails.
 
-use loco_orm_conformance::ar::assoc::hy::{ReqChild, ReqParent};
+use loco_orm_conformance::ar::assoc::hy::{ReqChild, ReqMustChild, ReqParent};
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
@@ -89,4 +89,58 @@ async fn associations__required__test_required_has_one_associations_have_a_corre
         other => panic!("expected a validation error, got {other:?}"),
     };
     check("L106", &errors.full_messages());
+}
+
+#[tokio::test]
+async fn associations__required__test_required_belongs_to_associations_have_presence_validated() {
+    let cx = Cx::isolated(&[]).await;
+    tables(&cx).await;
+    // `record = model.new; assert_not record.save`.
+    let saved = ReqMustChild::new().create().on(cx.db()).await;
+    check("L49", &saved.is_ok());
+    let errors = match saved {
+        Err(loco_orm::Error::Validation(errors)) => errors,
+        other => panic!("expected a validation error, got {other:?}"),
+    };
+    check("L50", &errors.full_messages());
+    // `record.parent = Parent.new; assert record.save`.
+    let adopted = Graph::create(ReqMustChild::new())
+        .belongs_to(ReqMustChild::parent, ReqParent::new())
+        .save()
+        .on(cx.db())
+        .await;
+    check("L53", &adopted.is_ok());
+}
+
+#[tokio::test]
+async fn associations__required__test_belongs_to_associations_can_be_required_by_default() {
+    let cx = Cx::isolated(&[]).await;
+    tables(&cx).await;
+    // `record = model.new; assert_not record.save`.
+    let saved = ReqMustChild::new().create().on(cx.db()).await;
+    check("L66", &saved.is_ok());
+    let errors = match saved {
+        Err(loco_orm::Error::Validation(errors)) => errors,
+        other => panic!("expected a validation error, got {other:?}"),
+    };
+    check("L67", &errors.full_messages());
+    // `record.parent = Parent.new; assert record.save`.
+    let adopted = Graph::create(ReqMustChild::new())
+        .belongs_to(ReqMustChild::parent, ReqParent::new())
+        .save()
+        .on(cx.db())
+        .await;
+    check("L70", &adopted.is_ok());
+}
+
+#[tokio::test]
+async fn associations__required__test_required_belongs_to_associations_have_a_correct_error_message(
+) {
+    let cx = Cx::isolated(&[]).await;
+    tables(&cx).await;
+    let errors = match ReqMustChild::new().create().on(cx.db()).await {
+        Err(loco_orm::Error::Validation(errors)) => errors,
+        other => panic!("expected a validation error, got {other:?}"),
+    };
+    check("L116", &errors.full_messages());
 }

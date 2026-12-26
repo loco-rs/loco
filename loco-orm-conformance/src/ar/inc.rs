@@ -94,3 +94,9 @@ pub struct PostWithIncludesDefaultScope {
     pub body: String,
 }
 crate::ser_model!(PostWithIncludesDefaultScope);
+
+/// `def extension_method; end`, the block of `has_many :posts_with_extension_and_instance` (`author.rb`).
+pub trait PostsExtension {
+    fn extension_method(&self) {}
+}
+impl PostsExtension for loco_orm::Query<InPostByTitle, InPostByTitle, ()> {}

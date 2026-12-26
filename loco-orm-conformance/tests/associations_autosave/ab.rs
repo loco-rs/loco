@@ -575,45 +575,61 @@ async fn autosave_association__test_should_not_load_the_associated_models_if_the
     macro_rules! habtm_variant {
         ($class:literal, $Pirate:ty, $Parrot:ty, $rel:expr) => {{
             use_class($class);
-            let pirate = <$Pirate>::new().set(<$Pirate>::catchphrase, CATCH).create().on(&tx).await.unwrap();
+            let pirate = <$Pirate>::new()
+                .set(<$Pirate>::catchphrase, CATCH)
+                .create()
+                .on(&tx)
+                .await
+                .unwrap();
             for name in ["Posideons Killer", "Killer bandita Dionne"] {
                 Graph::of(&pirate)
                     .habtm($rel, <$Parrot>::new().set(<$Parrot>::name, name))
-                    .save().on(&tx)
+                    .save()
+                    .on(&tx)
                     .await
                     .unwrap();
             }
-            let parrots = pirate.related($rel).order(<$Parrot>::id).all().on(&tx).await.unwrap();
-            let (saved, sql) =
-                capture(Graph::update(pirate.clone().change().set(<$Pirate>::catchphrase, "Arr")).save().on(&tx)).await;
+            let parrots = pirate
+                .related($rel)
+                .order(<$Parrot>::id)
+                .all()
+                .on(&tx)
+                .await
+                .unwrap();
+            let (saved, sql) = capture(
+                Graph::update(pirate.clone().change().set(<$Pirate>::catchphrase, "Arr"))
+                    .save()
+                    .on(&tx),
+            )
+            .await;
             let pirate = saved.unwrap();
             check("L2164", &(sql.statements.len() + WRAP));
             let (saved, sql) = capture(
                 Graph::update(pirate.change().set(<$Pirate>::catchphrase, "Yarr"))
-                    .habtm(
+                    .habtm_loaded(
                         $rel,
-                        Graph::update(parrots[0].clone().change().set(<$Parrot>::name, "Grace OMalley")),
+                        Graph::update(
+                            parrots[0]
+                                .clone()
+                                .change()
+                                .set(<$Parrot>::name, "Grace OMalley"),
+                        ),
                     )
-                    .habtm(
+                    .habtm_loaded(
                         $rel,
-                        Graph::update(parrots[1].clone().change().set(<$Parrot>::name, "Privateers Greed")),
+                        Graph::update(
+                            parrots[1]
+                                .clone()
+                                .change()
+                                .set(<$Parrot>::name, "Privateers Greed"),
+                        ),
                     )
-                    .save().on(&tx),
+                    .save()
+                    .on(&tx),
             )
             .await;
             saved.unwrap();
-            // Rails counts 5 here (UPDATE pirate, UPDATE x2 parrot, BEGIN, COMMIT). Graph's
-            // habtm re-link additionally probes the join row of each saved parrot (2 SELECTs),
-            // so the count excludes those probes (D1251): the three writes are the whole Rails count.
-            check(
-                "L2168",
-                &(sql
-                    .statements
-                    .iter()
-                    .filter(|s| !s.contains("parrots_pirates"))
-                    .count()
-                    + WRAP),
-            );
+            check("L2168", &(sql.statements.len() + WRAP));
         }};
     }
     habtm_variant!(

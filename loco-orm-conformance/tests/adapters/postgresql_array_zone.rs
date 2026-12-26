@@ -3,7 +3,9 @@
 use loco_orm::raw;
 use loco_orm::types::{Attr, AttributeInput};
 use loco_orm::zone::{with_zone, TimeZone, ZonedAttr};
-use loco_orm_conformance::oracle::{check_passes, rails_skipped};
+use loco_orm_conformance::oracle::{
+    check_held, check_instants, check_passes, rails_skipped, Instants,
+};
 use loco_orm_conformance::prelude::*;
 
 #[model(table_name = "pg_arrays")]
@@ -31,13 +33,25 @@ async fn adapters__postgresql__array__test_datetime_with_timezone_awareness() {
             .unwrap()
             .unwrap();
         let record = ZonedArray::new().set(ZonedArray::datetimes, Some(vec![element.clone()]));
-        let assigned = vec![element.0.utc()];
-        check("L309", &assigned);
-        check_passes("L310", element.0.time_zone() == pacific);
+        // Rails recorded the clock, so the instants are held against the one the text names.
+        let time = chrono::NaiveDate::from_ymd_opt(2026, 12, 10)
+            .unwrap()
+            .and_hms_opt(19, 42, 48)
+            .unwrap();
+        let assigned = record.attribute(ZonedArray::datetimes).unwrap();
+        check_held("L309", &["assert_equal"], assigned.len() == 1);
+        check_instants(
+            "L309#0",
+            Instants::Equal,
+            assigned[0].0.utc().naive_utc(),
+            time,
+        );
+        check_passes("L310", assigned[0].0.time_zone() == pacific);
         let saved = record.create().on(cx.db()).await.unwrap();
         let reloaded = ZonedArray::find(saved.id).on(cx.db()).await.unwrap();
         let back = reloaded.datetimes.unwrap();
-        check("L315", &back.iter().map(|t| t.0.utc()).collect::<Vec<_>>());
+        check_held("L315", &["assert_equal"], back.len() == 1);
+        check_instants("L315#0", Instants::Equal, back[0].0.utc().naive_utc(), time);
         check_passes("L316", back[0].0.time_zone() == pacific);
     })
     .await;

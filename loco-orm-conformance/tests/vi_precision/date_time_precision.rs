@@ -348,6 +348,10 @@ async fn date_time_precision__test_writing_a_date_attribute() {
         .await
         .unwrap();
     check("L190", &made.happened_at.map(|t| t.date().to_string()));
+    loco_orm_conformance::oracle::check_passes(
+        "L190#0",
+        made.happened_at == date.and_hms_opt(0, 0, 0),
+    );
 }
 
 async fn foos_happened_at_tz() -> Option<Mig> {
@@ -409,6 +413,10 @@ async fn date_time_precision__test_writing_a_date_attribute_timestamptz() {
     check(
         "L212",
         &made.happened_at.map(|t| t.date_naive().to_string()),
+    );
+    loco_orm_conformance::oracle::check_passes(
+        "L212#0",
+        made.happened_at.map(|t| t.naive_utc()) == date.and_hms_opt(0, 0, 0),
     );
 }
 
@@ -526,11 +534,17 @@ async fn date_time_precision__test_writing_a_time_with_zone_attribute_timestampt
     with_zone(pacific, async {
         // `Time.zone.now`, written to an aware attribute and read back from the draft.
         let now = pacific.show(chrono::Utc::now());
-        let cast = Attr::<ZonedAttr>::cast(now).unwrap().unwrap().0;
-        check("L224", &cast.zone());
-        let _ = ZoneHappened::new().set(
+        let zone = now.zone();
+        let foo = ZoneHappened::query().build(ZoneHappened::new().set(
             ZoneHappened::happened_at,
             Attr::<ZonedAttr>::cast(now).unwrap().unwrap(),
+        ));
+        let happened_at = foo.read(ZoneHappened::happened_at).unwrap();
+        // The zone is that of the day (PST or PDT), so Rails recorded it as volatile.
+        loco_orm_conformance::oracle::check_held(
+            "L224",
+            &["assert_equal"],
+            happened_at.0.zone() == zone && ["PST", "PDT"].contains(&zone.as_str()),
         );
     })
     .await;

@@ -1,6 +1,6 @@
 // primary_keys_test.rb:426 `Cpk::Book.select(:title).first.author_id` is nil after a partial
-// select. A partial select is typed: it yields the selected column only, so the key columns are
-// not fields of what the query returns.
+// select. A typed `select` yields the selected column only, so the key columns are not fields of
+// what the query returns; the port reads them as nil through `select_partial`.
 
 use loco_orm::prelude::*;
 

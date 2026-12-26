@@ -1,9 +1,13 @@
-// reflection_test.rb:145 `ActiveSupport::Inflector.inflections { |inflect| inflect.irregular "plural_irregular", "plurales_irregulares" }` registers an irregular inflection at run time, and `Reflection.create(:has_many, "plurales_irregulares", ..).class_name` is then "PluralIrregular". A relation names its target type (`#[has_many(name: Target)]`) instead of deriving a class from the association's name, and the table-name inflections are fixed at compile time: there is no run-time inflection registry to add an irregular word to.
+// reflection_test.rb:145 `Reflection.create(:has_many, "plurales_irregulares", ..).class_name` is "PluralIrregular" once
+// the inflector knows the word: Rails derives the class from the association's name. A relation always names its
+// target type (`#[has_many(name: Target)]`), so no inflection is asked for one: a name alone does not compile.
 
-use loco_orm_conformance::prelude::*;
+use loco_orm::prelude::*;
 
-fn main() {
-    loco_orm::inflections::irregular("plural_irregular", "plurales_irregulares");
+#[model(table_name = "firms")]
+#[has_many(plurales_irregulares)]
+pub struct Firm {
+    pub id: Id<Firm>,
 }
 
-// probe-expects: E0433
+fn main() {}

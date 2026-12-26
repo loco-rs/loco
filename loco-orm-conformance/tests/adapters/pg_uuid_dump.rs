@@ -2,6 +2,7 @@
 //! column default, the shorthand dump, the uuid primary key's reflection and its dumped default.
 use loco_orm::raw;
 use loco_orm::reflect::DbDefault;
+use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::oracle::{check_match, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
@@ -27,18 +28,19 @@ async fn adapters__postgresql__uuid__test_uuid_column_default() {
     if rails_skipped() {
         return;
     }
-    let cx = Cx::isolated(&[]).await;
-    run(
-        &cx,
-        "CREATE TABLE uuid_data_type (id bigserial PRIMARY KEY, guid uuid)",
-    )
-    .await;
-    run(
-        &cx,
-        "ALTER TABLE uuid_data_type ADD COLUMN thingy uuid NOT NULL DEFAULT gen_random_uuid()",
-    )
-    .await;
-    let column = cx
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("uuid_data_type", |t| {
+            t.id();
+            t.uuid("guid").null();
+        });
+        s.add_column("uuid_data_type", "thingy", |c| {
+            c.uuid().not_null().default_sql("gen_random_uuid()");
+        });
+    })
+    .await
+    .unwrap();
+    let column = m
         .db()
         .schema()
         .column("uuid_data_type", "thingy")

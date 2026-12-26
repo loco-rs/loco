@@ -28,10 +28,22 @@ pub struct NilOkBook {
     pub status: Option<Status1>,
 }
 
-/// `enum :status_1, [:id], prefix: true`: a variant named `Id` is fine.
-#[db_enum(int)]
+/// `enum :status_1, [:id], prefix: true` and `enum :status_2, [:id], suffix: true`.
+#[db_enum(
+    int,
+    on(IdBook::status_1, prefix = true),
+    on(IdBook::status_2, suffix = true)
+)]
 pub enum StatusWithId {
     Id = 0,
+}
+
+/// The class of the two enums.
+#[model(table_name = "books")]
+pub struct IdBook {
+    pub id: Id<IdBook, i32>,
+    pub status_1: Option<StatusWithId>,
+    pub status_2: Option<StatusWithId>,
 }
 
 #[tokio::test]
@@ -61,6 +73,9 @@ async fn enum__test_validation_with_validate_hash_option() {
 async fn enum__test_can_use_id_as_a_value_with_a_prefix_or_suffix() {
     let cx = Cx::new(&[]).await;
     let _tx = cx.tx().await;
-    // Declaring the enum compiled: no generated scope or method name can clash with `id`.
+    // Declaring them compiled, and `id` is part of a longer name in each: `IdBook::id` stays the
+    // column.
+    let _ = (IdBook::status_1_id(), IdBook::id_status_2());
+    let _ = (IdBook::is_status_1_id, IdBook::is_id_status_2, IdBook::id);
     check_holds("L573", StatusWithId::from_int(0).is_some());
 }

@@ -173,7 +173,8 @@ area = "migrations"
 ruby = "test_invert_drop_table_with_multiple_tables"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+decision = "D4353"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -183,7 +184,8 @@ area = "migrations"
 ruby = "test_invert_drop_table_with_multiple_tables_and_options"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+decision = "D4353"
 tags = ["t1e:was:port"]
 
 [[test]]
@@ -267,8 +269,8 @@ area = "migrations"
 ruby = "test_invert_change_column_default"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "compile-fail"
-decision = "change_default takes both from and to, so the one-default call does not compile (as columns_test change_column_null)"
+status = "port"
+decision = "D4353"
 tags = ["pp:was:port"]
 
 [[test]]
@@ -787,7 +789,7 @@ ruby = "test_invert_remove_check_constraint_without_expression"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
 status = "compile-fail"
-decision = "pp:was:port: Schema::remove_check requires the expression, so the call without it does not compile"
+decision = "pp:was:port: Schema::remove_check_constraint requires the expression, so the call without it does not compile"
 tags = ["pp:was:port"]
 
 [[test]]
@@ -966,6 +968,7 @@ area = "migrations"
 ruby = "test_invert_drop_virtual_table_without_values"
 class = "ActiveRecord::Migration::CommandRecorderTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+decision = "D4353"
 dialects = ["sqlite"]
 tags = ["t1e:was:port"]

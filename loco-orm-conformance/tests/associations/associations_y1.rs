@@ -73,12 +73,19 @@ async fn associations__has_many_associations__test_creation_respects_hash_condit
         firm.related(WFirm::clients_of_firm)
             .filter(WClient::name.eq("Microsoft"))
     };
-    let ms_client = like_ms().create(WClient::new()).on(&tx).await;
-    check("L1748", &ms_client.is_ok());
-    check("L1749", &ms_client.unwrap().name);
-    let another = like_ms().create(WClient::new()).on(&tx).await;
-    check("L1753", &another.is_ok());
-    check("L1754", &another.unwrap().name);
+    let ms_client = like_ms().build(WClient::new());
+    let name = ms_client.get(WClient::name);
+    let saved = ms_client.create().on(&tx).await;
+    check("L1748", &saved.is_ok());
+    // The name is there before the save and stays.
+    check(
+        "L1749",
+        &name.filter(|n| saved.unwrap().name.as_ref() == Some(n)),
+    );
+    let another = like_ms().create(WClient::new()).on(&tx).await.unwrap();
+    let stored = WClient::find(another.id).on(&tx).await;
+    check("L1753", &stored.is_ok());
+    check("L1754", &another.name);
 }
 
 #[tokio::test]

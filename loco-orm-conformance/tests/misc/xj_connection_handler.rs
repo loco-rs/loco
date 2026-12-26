@@ -25,7 +25,8 @@ async fn connection_adapters__connection_handler__test_remove_connection_should_
 {
     let cx = Cx::new(&[]).await;
     let registry = Registry::new().connect(ACTIVE_RECORD_BASE, ShardKey::DEFAULT, cx.db().clone());
-    // `klass2.remove_connection`: a class that declared no database of its own is on the parent's.
+    // `klass2.remove_connection`: a class that declared no database of its own is on the parent's, and has no pool to remove.
+    let registry = registry.remove_connection_pool(Base("Klass2"), ShardKey::DEFAULT);
     let klass2 = Klass2::routed(&registry, &Scope::new());
     let base = registry.route(ACTIVE_RECORD_BASE, &Scope::new());
     check_held("L330", &["refute_nil"], base.is_ok());

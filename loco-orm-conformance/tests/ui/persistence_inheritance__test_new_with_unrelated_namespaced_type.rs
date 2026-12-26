@@ -1,6 +1,6 @@
 // inheritance_test.rb:356 `Namespaced::Company.new(type: "Firm")`: Rails raises `SubclassNotFound`.
-// Here a kind of another model's enum (`Account`'s) is a different type, not a kind of this hierarchy (E0308),
-// and a runtime string never reaches the column.
+// `Firm` is no kind of that family. Here the kind of another family (`WhichAccount`) is no value of the
+// `type` column (E0277), and a runtime string never reaches it.
 
 use loco_orm::prelude::*;
 

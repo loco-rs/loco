@@ -4,6 +4,7 @@
 //! rows check values.
 use loco_orm::{AggregateInfo, Composed, ComposedNil, ComposedWrite, Convert, ConvertNil, Part};
 use loco_orm_conformance::ar::assoc::q3::{Address, Customer, GpsLocation, Money};
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["customers"];
@@ -262,37 +263,59 @@ async fn aggregations__test_hash_mapping() {
 struct PersonValue;
 struct DifferentName;
 
+/// `Person`, `composed_of :composed_of, mapping: %w(person_first_name first_name)`.
+#[model(table_name = "people")]
+pub struct Person {
+    pub id: Id<Person>,
+    pub person_first_name: Option<String>,
+}
+
+/// `DifferentPerson`, `mapping: %w(different_person_first_name first_name)`.
+#[model(table_name = "people")]
+pub struct DifferentPerson {
+    pub id: Id<DifferentPerson>,
+    pub different_person_first_name: Option<String>,
+}
+
 macro_rules! reflected {
-    ($t:ty, $col:ident, $attr:literal) => {
-        impl Composed<Customer> for $t {
-            fn matches(&self) -> Cond<Customer> {
-                Customer::$col.is_null()
+    ($model:ident, $t:ty, $col:ident) => {
+        impl Composed<$model> for $t {
+            fn matches(&self) -> Cond<$model> {
+                $model::$col.is_null()
             }
-            fn blank() -> Cond<Customer> {
-                Customer::$col.is_null()
+            fn blank() -> Cond<$model> {
+                $model::$col.is_null()
             }
-            fn compose(_: &Customer) -> Option<Self> {
+            fn compose(_: &$model) -> Option<Self> {
                 None
             }
             fn aggregate() -> AggregateInfo {
-                AggregateInfo::new::<Customer, Self>("composed_of").map(Customer::$col, $attr)
+                AggregateInfo::new::<$model, Self>("composed_of").map($model::$col, "first_name")
             }
         }
     };
 }
-reflected!(PersonValue, address_street, "first_name");
-reflected!(DifferentName, address_city, "first_name");
+reflected!(Person, PersonValue, person_first_name);
+reflected!(DifferentPerson, DifferentName, different_person_first_name);
 
 #[tokio::test]
 async fn aggregations__test_composed_of_aggregation_redefinition_reflections_should_differ_and_not_inherited(
 ) {
-    // `assert_not_equal Person.reflect_on_aggregation(:composed_of), DifferentPerson....`: the
-    // oracle holds the second reflection's `class_name`; the two reflections differ in class.
+    // `assert_not_equal Person.reflect_on_aggregation(:composed_of), DifferentPerson....`
     let _cx = Cx::new(FIXTURES).await;
-    let person = loco_orm::aggregate_of::<Customer, PersonValue>();
-    let different = loco_orm::aggregate_of::<Customer, DifferentName>();
-    check("L183", &different.class);
-    let _ = person;
+    let person = loco_orm::aggregate_of::<Person, PersonValue>();
+    let different = loco_orm::aggregate_of::<DifferentPerson, DifferentName>();
+    // They have one name; the class and the column differ.
+    check_held(
+        "L183",
+        &["refute_equal"],
+        person != different
+            && person.name == different.name
+            && person.class != different.class
+            && person.mapping != different.mapping,
+    );
+    // The recorded side is the second one's class.
+    check("L183#0", &different.class);
 }
 
 // ---- assignment through the aggregate (`composed_of` writers; D256, composed-assign) --------
@@ -418,6 +441,33 @@ async fn aggregations__test_change_single_value_object() {
         .expect("save");
     let balance = Money::compose(&customer(&tx, DAVID).await).expect("balance");
     check("L25", &balance.amount);
+}
+
+/// Whether changing the balance read from `row` leaves the row, and what it composes, as they were.
+fn balance_is_apart(row: &Customer, amount: i32) -> bool {
+    let mut balance = Money::compose(row).expect("balance");
+    balance.amount = 20;
+    balance.amount != amount
+        && row.balance == Some(amount)
+        && Money::compose(row) == Some(Money { amount })
+}
+
+#[tokio::test]
+async fn aggregations__test_immutable_value_objects() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    // `balance.instance_eval { @amount = 20 }` raises FrozenError. Here the balance is a value of its own:
+    // it can be changed, and the customer does not change with it.
+    let david = customer(&tx, DAVID).await;
+    check_held("L29", &["assert_raises"], balance_is_apart(&david, 50));
+    let david = david
+        .change()
+        .compose(&Money { amount: 100 })
+        .update()
+        .on(&tx)
+        .await
+        .expect("update");
+    check_held("L32", &["assert_raises"], balance_is_apart(&david, 100));
 }
 
 #[tokio::test]

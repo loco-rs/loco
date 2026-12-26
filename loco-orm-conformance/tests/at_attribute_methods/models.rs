@@ -158,3 +158,44 @@ pub struct AtEpoch {
     pub id: Id<AtEpoch>,
     pub expires_at: Option<loco_orm::types::Attr<EpochTimestamp>>,
 }
+
+/// `EpochTimestamp` of a zone-aware attribute: the same column, read in the current zone.
+pub struct ZonedEpoch;
+
+impl loco_orm::types::AttributeType for ZonedEpoch {
+    type Value = loco_orm::zone::TimeWithZone;
+    type Db = i64;
+    fn cast(input: loco_orm::types::AttributeInput) -> Result<Option<Self::Value>> {
+        Ok(EpochTimestamp::cast(input)?.map(|t| loco_orm::zone::current().show(t.and_utc())))
+    }
+    fn deserialize(db: i64) -> Self::Value {
+        loco_orm::zone::current().show(EpochTimestamp::deserialize(db).and_utc())
+    }
+    fn serialize(value: &Self::Value) -> i64 {
+        value.utc().timestamp()
+    }
+}
+
+/// `model.attribute :expires_at, :epoch_timestamp` declared again inside `in_time_zone`.
+#[model(table_name = "minimalistics")]
+pub struct AtZonedEpoch {
+    pub id: Id<AtZonedEpoch>,
+    pub expires_at: Option<loco_orm::types::Attr<ZonedEpoch>>,
+}
+
+/// `Topic` with the attributes the predicate rows define (`attribute :user_defined_text, :text`, ..).
+#[model(table_name = "topics")]
+pub struct AtUserDefined {
+    pub id: Id<AtUserDefined>,
+    #[transient]
+    pub user_defined_text:
+        Option<loco_orm::types::Attr<loco_orm::types::StringAttr<{ usize::MAX }>>>,
+    #[transient]
+    pub user_defined_date: Option<Date>,
+    #[transient]
+    pub user_defined_datetime: Option<NaiveDateTime>,
+    #[transient]
+    pub user_defined_time: Option<Time>,
+    #[transient]
+    pub user_defined_json: Option<serde_json::Value>,
+}

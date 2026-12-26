@@ -3,7 +3,7 @@
 //! `has_one … through` is `related(..).first(..)`; `includes` is `.includes(..)`. Rails counts a
 //! through preload as three statements (owners, join rows, targets); loco-orm loads one
 //! relation in one statement joined back along the links (D95), so the
-//! `assert_queries_count(3)` half of the eager rows is not compared. `assert_no_queries`
+//! eager rows assert loco-orm's own count of one where Rails asserts three. `assert_no_queries`
 //! reading a preloaded relation is the accessor on the loaded row, which cannot send one.
 //!
 //! The rows that go through `current_membership` (`has_one :current_membership` is an STI
@@ -20,6 +20,7 @@ use loco_orm_conformance::ar::na::{
     Author as NaAuthor, Club as NaClub, Member as Na, Membership as NaMembership,
 };
 use loco_orm_conformance::fixtures::{clubs, memberships};
+use loco_orm_conformance::oracle::check_member;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :member_types, :members, :clubs, :memberships, :sponsors, :organizations,
@@ -83,17 +84,18 @@ async fn associations__has_one_through_associations__test_has_one_through_polymo
 async fn associations__has_one_through_associations__test_has_one_through_eager_loading() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let members = Na::query()
-        .filter(Na::name.eq("Groucho Marx"))
-        .includes(Na::club)
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
+    let (members, sql) = capture(
+        Na::query()
+            .filter(Na::name.eq("Groucho Marx"))
+            .includes(Na::club)
+            .all()
+            .on(&tx),
+    )
+    .await;
+    let members = members.unwrap();
+    check("L170", &sql.statements.len());
     check("L173", &members.len());
     check("L174#1", &members[0].club());
-    // `assert_queries_count(3)` (L170) is Rails' preload plan; loco-orm reads the relation in
-    // one statement (D95), so the count is waived.
 }
 
 #[tokio::test]
@@ -234,13 +236,15 @@ async fn associations__has_one_through_associations__test_preloading_has_one_thr
         .on(&tx)
         .await
         .unwrap();
-    // The `assert_queries_count(3)` is not compared (see the file header).
-    let details = MemberDetail::query()
-        .includes(MemberDetail::member_type)
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
+    let (details, sql) = capture(
+        MemberDetail::query()
+            .includes(MemberDetail::member_type)
+            .all()
+            .on(&tx),
+    )
+    .await;
+    let details = details.unwrap();
+    check("L297", &sql.statements.len());
     let loaded: Option<&MemberType> = details[0].member_type();
     check("L301", &loaded.is_some());
 }
@@ -345,9 +349,7 @@ async fn associations__has_one_through_associations__test_has_one_through_with_p
 
 // ---- through writers (W2, D122) ---------------------------------------------------------------
 // `member.organization = org` is `member.assoc(MemberRow::organization).set(..)`: the join row
-// (`member_details`) is retargeted, so its other columns stay. `assert_difference` and
-// `assert_includes @organization.members` record a count and a relation with its SQL text, so
-// they have no key and are not asserted here.
+// (`member_details`) is retargeted, so its other columns stay.
 
 #[tokio::test]
 async fn associations__has_one_through_associations__test_assigning_to_has_one_through_preserves_decorated_join_record(
@@ -363,6 +365,7 @@ async fn associations__has_one_through_associations__test_assigning_to_has_one_t
         .await
         .unwrap()
         .unwrap();
+    let before = DetailRow::query().count().on(&tx).await.unwrap();
     member
         .assoc(MemberRow::member_detail)
         .create(DetailRow::new().set(DetailRow::extra_data, "Extra"))
@@ -375,6 +378,8 @@ async fn associations__has_one_through_associations__test_assigning_to_has_one_t
         .on(&tx)
         .await
         .unwrap();
+    let after = DetailRow::query().count().on(&tx).await.unwrap();
+    check("L257", &(after - before));
     check(
         "L262",
         &member
@@ -384,6 +389,12 @@ async fn associations__has_one_through_associations__test_assigning_to_has_one_t
             .await
             .unwrap(),
     );
+    let members = nsa.related(OrgRow::members).all().on(&tx).await.unwrap();
+    let members: Vec<_> = members
+        .iter()
+        .map(loco_orm_conformance::ser::record)
+        .collect();
+    check_member("L263", &members);
     let detail = member
         .related(MemberRow::member_detail)
         .first()
@@ -413,6 +424,7 @@ async fn associations__has_one_through_associations__test_reassigning_has_one_th
         .await
         .unwrap()
         .unwrap();
+    let before = DetailRow::query().count().on(&tx).await.unwrap();
     member
         .assoc(MemberRow::member_detail)
         .create(DetailRow::new().set(DetailRow::extra_data, "Extra"))
@@ -425,6 +437,8 @@ async fn associations__has_one_through_associations__test_reassigning_has_one_th
         .on(&tx)
         .await
         .unwrap();
+    let after = DetailRow::query().count().on(&tx).await.unwrap();
+    check("L271", &(after - before));
     check(
         "L276",
         &member
@@ -441,6 +455,25 @@ async fn associations__has_one_through_associations__test_reassigning_has_one_th
         .await
         .unwrap();
     check("L277", &detail.and_then(|d| d.extra_data));
+    let members = nsa.related(OrgRow::members).all().on(&tx).await.unwrap();
+    let members: Vec<_> = members
+        .iter()
+        .map(loco_orm_conformance::ser::record)
+        .collect();
+    check_member("L278", &members);
+    let members = discordians
+        .related(OrgRow::members)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
+    check_held(
+        "L279",
+        &["refute_includes"],
+        members.iter().all(|m| m.id != member.id),
+    );
+
+    let before = DetailRow::query().count().on(&tx).await.unwrap();
 
     member
         .assoc(MemberRow::organization)
@@ -448,6 +481,8 @@ async fn associations__has_one_through_associations__test_reassigning_has_one_th
         .on(&tx)
         .await
         .unwrap();
+    let after = DetailRow::query().count().on(&tx).await.unwrap();
+    check("L281", &(after - before));
     check(
         "L284",
         &member
@@ -464,6 +499,23 @@ async fn associations__has_one_through_associations__test_reassigning_has_one_th
         .await
         .unwrap();
     check("L285", &detail.and_then(|d| d.extra_data));
+    let members = nsa.related(OrgRow::members).all().on(&tx).await.unwrap();
+    check_held(
+        "L286",
+        &["refute_includes"],
+        members.iter().all(|m| m.id != member.id),
+    );
+    let members = discordians
+        .related(OrgRow::members)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
+    let members: Vec<_> = members
+        .iter()
+        .map(loco_orm_conformance::ser::record)
+        .collect();
+    check_member("L287", &members);
 }
 
 // ---- rows W2 leaves as gaps (D122, GAPS-PP): each slug names what is missing -----------------
@@ -1266,26 +1318,44 @@ async fn associations__has_one_through_associations__test_has_one_through_do_not
 #[tokio::test]
 async fn associations__has_one_through_associations__test_building_multiple_associations_builds_through_record(
 ) {
-    use loco_orm_conformance::ar::assoc::xi::{XiMemberDetail, XiMemberType};
+    use loco_orm_conformance::ar::assoc::xi::{
+        XiMember, XiMemberAdmittable, XiMemberDetail, XiMemberType,
+    };
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let member_type = XiMemberType::new().create().on(&tx).await.unwrap();
-    let build = || {
-        Graph::create(XiMemberDetail::new())
-            .through_parent(XiMemberDetail::member_type, Graph::of(&member_type))
-    };
-    let one = build();
+    let member = XiMember::new().create().on(&tx).await.unwrap();
+    let one = Graph::create(XiMemberDetail::new())
+        .through_parent(XiMemberDetail::member_type, Graph::of(&member_type));
     let through = one.targets(XiMemberDetail::member);
     check_held(
         "L100",
         &["assert_predicate"],
         through.len() == 1 && through[0].key_text().is_none(),
     );
-    let two = build();
+    // `admittable` is polymorphic and goes `through: :member` as well. `through_parent` does not take
+    // a relation with a `source_type`, so the one through record is written out with both targets.
+    let two = Graph::create(XiMemberDetail::new()).belongs_to(
+        XiMemberDetail::member,
+        Graph::create(XiMember::new())
+            .belongs_to(XiMember::member_type, Graph::of(&member_type))
+            .belongs_to_morph(XiMember::admittable, Graph::of(&member)),
+    );
     let through = two.targets(XiMemberDetail::member);
+    let one_new = through.len() == 1 && through[0].key_text().is_none();
+    // Both targets are on that one record.
+    let before = XiMember::query().count().on(&tx).await.unwrap();
+    let detail = two.save().on(&tx).await.unwrap();
+    let after = XiMember::query().count().on(&tx).await.unwrap();
+    let built = XiMember::find(detail.member_id.unwrap())
+        .on(&tx)
+        .await
+        .unwrap();
+    let both = built.member_type_id == Some(member_type.id)
+        && matches!(built.admittable, Some(XiMemberAdmittable::XiMember(id)) if id == member.id);
     check_held(
         "L102",
         &["assert_predicate"],
-        through.len() == 1 && through[0].key_text().is_none(),
+        one_new && both && after == before + 1,
     );
 }

@@ -11,9 +11,9 @@ area = "fixtures"
 ruby = "test_use_transactional_tests_defaults_to_true"
 class = "TestFixturesTest"
 kind = "def"
-status = "port"
-decision = "D3052"
-tags = ["was:na(R14)"]
+status = "na(R14)"
+decision = "D4903"
+tags = ["was:port"]
 
 [[test]]
 id = "test_fixtures__test_use_transactional_tests_can_be_overridden"
@@ -52,7 +52,7 @@ ruby = "test_run_successfully"
 class = "TestFixturesTest"
 kind = "def"
 status = "na(R14)"
-decision = "D2706"
+decision = "D4056"
 
 [[test]]
 id = "test_fixtures__test_teardown_shared_connection_pool_disconnects_pool_configs_for_removed_roles"
@@ -83,7 +83,7 @@ ruby = "test_run_successfully"
 class = "TestFixturesTest"
 kind = "def"
 status = "na(R14)"
-decision = "D2706"
+decision = "D4056"
 
 [[test]]
 id = "test_fixtures__test_transactional_tests_per_db_explicitly_enabled"
@@ -104,7 +104,7 @@ ruby = "test_run_successfully"
 class = "TestFixturesTest"
 kind = "def"
 status = "na(R14)"
-decision = "D2706"
+decision = "D4056"
 
 [[test]]
 id = "test_fixtures__test_transactional_tests_per_db_default_enabled"
@@ -125,7 +125,7 @@ ruby = "test_run_successfully"
 class = "TestFixturesTest"
 kind = "def"
 status = "na(R14)"
-decision = "D2706"
+decision = "D4056"
 
 [[test]]
 id = "test_fixtures__test_transactional_tests_per_db_default_disabled"
@@ -146,4 +146,4 @@ ruby = "test_run_successfully"
 class = "TestFixturesTest"
 kind = "def"
 status = "na(R14)"
-decision = "D2706"
+decision = "D4056"

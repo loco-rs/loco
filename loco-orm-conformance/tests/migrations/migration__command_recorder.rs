@@ -961,3 +961,41 @@ async fn migration__command_recorder__test_send_delegates_to_record() {
     let commands: Vec<_> = s.operations().iter().map(|o| mig::command(o)).collect();
     check("L32", &commands);
 }
+
+// `drop_table :musics, :artists`: here `drop_tables_if_exists`, the only way to name several
+// tables. It has no definitions, so it has no inverse either.
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_drop_table_with_multiple_tables() {
+    let _cx = Cx::new(&[]).await;
+    let r = mig::check_reversible(|s| s.drop_tables_if_exists(["musics", "artists"]));
+    check_err("L181", &r);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_drop_table_with_multiple_tables_and_options() {
+    let _cx = Cx::new(&[]).await;
+    // `id: false` is an option of the definition; `if_exists` is the one a drop itself takes.
+    let r = mig::check_reversible(|s| s.drop_tables_if_exists(["musics", "artists"]));
+    check_err("L187", &r);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_change_column_default() {
+    let _cx = Cx::new(&[]).await;
+    let r = mig::check_reversible(|s| {
+        s.change_column_default_to("table", "column", "default_value");
+    });
+    check_err("L238", &r);
+}
+
+#[tokio::test]
+async fn migration__command_recorder__test_invert_drop_virtual_table_without_values() {
+    // SQLite only.
+    if rails_skipped() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let r = mig::check_reversible(|s| s.drop_virtual_table("searchables"));
+    check_err("L642", &r);
+}

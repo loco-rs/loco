@@ -10,9 +10,8 @@ use loco_orm::zone::{
     ZonedTstzRangeAttr, ZonedTstzRangesAttr,
 };
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::rails_skipped;
+use loco_orm_conformance::oracle::{check_held, rails_skipped};
 use loco_orm_conformance::prelude::*;
-use loco_orm_conformance::ser::Ser;
 use serde_json::{json, Value};
 use std::ops::Bound;
 
@@ -103,12 +102,11 @@ fn same(expected: &ZonedRange, actual: &Option<ZonedRange>, exclude_end: bool) -
     }
 }
 
-/// `assert_equal ActiveSupport::TimeZone[tz], bound.time_zone`.
-struct ZoneIs(bool);
-impl Ser for ZoneIs {
-    fn ser(&self) -> Value {
-        json!({ "__opaque": if self.0 { "ActiveSupport::TimeZone" } else { "Unequal" } })
-    }
+/// `assert_equal ActiveSupport::TimeZone[tz], bound.time_zone`. Rails records the zone as an object, which `check`
+/// skips, so the comparison is made here.
+#[track_caller]
+fn zone_is(key: &str, got: Option<TimeZone>, zone: TimeZone) {
+    check_held(key, &["assert_equal"], got == Some(zone));
 }
 
 #[allow(
@@ -224,16 +222,10 @@ async fn single(
             keys[0],
             &same(&expected, &Some(assigned.clone()), exclude_end),
         );
-        check(
-            keys[1],
-            &ZoneIs(zone_of(&Some(assigned.clone()), end_zone) == Some(zone)),
-        );
+        zone_is(keys[1], zone_of(&Some(assigned.clone()), end_zone), zone);
         let read = round(&m, col, assigned).await;
         check(keys[2], &same(&expected, &Some(read.clone()), exclude_end));
-        check(
-            keys[3],
-            &ZoneIs(zone_of(&Some(read), end_zone) == Some(zone)),
-        );
+        zone_is(keys[3], zone_of(&Some(read), end_zone), zone);
     })
     .await;
 }
@@ -374,10 +366,10 @@ async fn array(col: Col, keys: [&str; 6]) {
         let zones = |v: &[ZonedRange], begin_key: &str, end_key: &str| {
             for r in v {
                 if let Some(z) = zone_of(&Some(r.clone()), false) {
-                    check(begin_key, &ZoneIs(z == zone));
+                    zone_is(begin_key, Some(z), zone);
                 }
                 if let Some(z) = zone_of(&Some(r.clone()), true) {
-                    check(end_key, &ZoneIs(z == zone));
+                    zone_is(end_key, Some(z), zone);
                 }
             }
         };
@@ -442,17 +434,11 @@ async fn adapters__postgresql__range__test_timezone_awareness_tsrange_preserve_u
             _ => -1,
         };
         check("L440", &same(&expected, &Some(assigned.clone()), false));
-        check(
-            "L441",
-            &ZoneIs(zone_of(&Some(assigned.clone()), false) == Some(zone)),
-        );
+        zone_is("L441", zone_of(&Some(assigned.clone()), false), zone);
         check("L442", &usec(&assigned));
         let read = round(&m, Col::Ts, assigned).await;
         check("L447", &same(&expected, &Some(read.clone()), false));
-        check(
-            "L448",
-            &ZoneIs(zone_of(&Some(read.clone()), false) == Some(zone)),
-        );
+        zone_is("L448", zone_of(&Some(read.clone()), false), zone);
         check("L449", &usec(&read));
     })
     .await;

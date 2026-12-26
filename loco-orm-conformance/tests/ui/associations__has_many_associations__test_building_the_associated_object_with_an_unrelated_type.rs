@@ -1,5 +1,5 @@
 // has_many_associations_test.rb:374/379: Rails raises `SubclassNotFound` for `firm.companies.build(type: ...)`.
-// Here a kind of another model's enum (`Account`'s) is a different type, not a kind of this hierarchy (E0308), and a runtime string never reaches the column.
+// Here a kind of another model's enum (`Account`'s) is a different type, not a kind of this hierarchy (E0277), and a runtime string never reaches the column.
 
 use loco_orm::prelude::*;
 

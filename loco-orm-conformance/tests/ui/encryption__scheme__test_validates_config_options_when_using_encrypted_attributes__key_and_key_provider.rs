@@ -1,4 +1,4 @@
-// scheme_test.rb:8 `assert_invalid_declaration key: "1234", key_provider: ..`: a scheme has one source of keys,
+// scheme_test.rb:9 `assert_invalid_declaration key: "1234", key_provider: ..`: a scheme has one source of keys,
 // `key_provider()`. There is no `key` option to combine with it.
 
 use loco_orm::key_provider::KeyProvider;

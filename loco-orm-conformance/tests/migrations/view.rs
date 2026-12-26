@@ -6,9 +6,10 @@
 //! so `does_not_assume_id_column_as_primary_key` and `does_not_have_a_primary_key`
 //! read the key flags of the generated columns. `UpdateableViewTest` writes through
 //! a PostgreSQL updatable view, which to loco-orm is a table: a plain
-//! `#[model(table_name = "printed_books")]`. The schema-reflection and schema-dump rows
-//! stay deferred (manifest).
+//! `#[model(table_name = "printed_books")]`.
 use loco_orm::raw;
+use loco_orm_conformance::oracle::check_match;
+use loco_orm_conformance::oracle::{use_class, Dialect};
 use loco_orm_conformance::prelude::*;
 
 /// `ViewBehavior::Ebook`: `self.primary_key = "id"`.
@@ -53,6 +54,26 @@ const PAPERBACKS: &str = "CREATE VIEW paperbacks AS \
 const PRINTED_BOOKS: &str = "CREATE VIEW printed_books AS \
                              SELECT id, name, status, format FROM books WHERE format = 'paperback'";
 
+/// `ViewBehavior` runs for a plain view and, on PostgreSQL, again for a materialized one
+/// (`MaterializedViewTest`). Each kind: the statement that creates the view.
+fn ebook_views() -> Vec<String> {
+    let mut kinds = vec![EBOOKS.to_owned()];
+    if Dialect::current() == Dialect::Postgres {
+        kinds.push(EBOOKS.replace("CREATE VIEW", "CREATE MATERIALIZED VIEW"));
+    }
+    kinds
+}
+
+/// Create the view of one kind in its own transaction, and read that kind's recorded answers.
+async fn ebooks<'c>(cx: &'c Cx, sql: &str) -> loco_orm::Transaction<'c> {
+    if sql.contains("MATERIALIZED") {
+        use_class("MaterializedViewTest");
+    }
+    let tx = cx.tx().await;
+    view(&tx, sql).await;
+    tx
+}
+
 async fn view(db: &loco_orm::Transaction<'_>, sql: &str) {
     raw::execute(sql)
         .run()
@@ -74,31 +95,33 @@ fn attributes<M: Model>(m: &M) -> serde_json::Value {
 #[tokio::test]
 async fn view__test_reading() {
     let cx = Cx::new(&["books"]).await;
-    let tx = cx.tx().await;
-    view(&tx, EBOOKS).await;
-    let books = Ebook::all()
-        .on(&tx)
-        .await
-        .unwrap_or_else(|e| panic!("Ebook.all: {e}"));
-    check("L35", &books.iter().map(|b| b.id).collect::<Vec<_>>());
-    check(
-        "L36",
-        &books.iter().map(|b| b.name.clone()).collect::<Vec<_>>(),
-    );
+    for sql in ebook_views() {
+        let tx = ebooks(&cx, &sql).await;
+        let books = Ebook::all()
+            .on(&tx)
+            .await
+            .unwrap_or_else(|e| panic!("Ebook.all: {e}"));
+        check("L35", &books.iter().map(|b| b.id).collect::<Vec<_>>());
+        check(
+            "L36",
+            &books.iter().map(|b| b.name.clone()).collect::<Vec<_>>(),
+        );
+    }
 }
 
 #[tokio::test]
 async fn view__test_attributes() {
     let cx = Cx::new(&["books"]).await;
-    let tx = cx.tx().await;
-    view(&tx, EBOOKS).await;
-    let first = Ebook::query()
-        .first()
-        .on(&tx)
-        .await
-        .required()
-        .unwrap_or_else(|e| panic!("Ebook.first: {e}"));
-    check("L66", &attributes(&first));
+    for sql in ebook_views() {
+        let tx = ebooks(&cx, &sql).await;
+        let first = Ebook::query()
+            .first()
+            .on(&tx)
+            .await
+            .required()
+            .unwrap_or_else(|e| panic!("Ebook.first: {e}"));
+        check("L66", &attributes(&first));
+    }
 }
 
 #[tokio::test]
@@ -206,53 +229,58 @@ async fn column_types(db: &loco_orm::Transaction<'_>, view: &str) -> Vec<(String
 #[tokio::test]
 async fn view__test_views() {
     let cx = Cx::new(&["books"]).await;
-    let tx = cx.tx().await;
-    view(&tx, EBOOKS).await;
-    let views = tx
-        .schema()
-        .views()
-        .await
-        .unwrap_or_else(|e| panic!("views: {e}"));
-    check("L40", &views);
+    for sql in ebook_views() {
+        let tx = ebooks(&cx, &sql).await;
+        let views = tx
+            .schema()
+            .views()
+            .await
+            .unwrap_or_else(|e| panic!("views: {e}"));
+        check("L40", &views);
+    }
 }
 
 #[tokio::test]
 async fn view__test_view_exists() {
     let cx = Cx::new(&["books"]).await;
-    let tx = cx.tx().await;
-    view(&tx, EBOOKS).await;
-    let exists = tx.schema().view_exists("ebooks'").await.unwrap_or(false);
-    check("L45", &exists);
+    for sql in ebook_views() {
+        let tx = ebooks(&cx, &sql).await;
+        let exists = tx.schema().view_exists("ebooks'").await.unwrap_or(false);
+        check("L45", &exists);
+    }
 }
 
 #[tokio::test]
 async fn view__test_table_exists() {
     let cx = Cx::new(&["books"]).await;
-    let tx = cx.tx().await;
-    view(&tx, EBOOKS).await;
-    let exists = tx.schema().table_exists("ebooks'").await.unwrap_or(true);
-    check("L50", &exists);
+    for sql in ebook_views() {
+        let tx = ebooks(&cx, &sql).await;
+        let exists = tx.schema().table_exists("ebooks'").await.unwrap_or(true);
+        check("L50", &exists);
+    }
 }
 
 #[tokio::test]
 async fn view__test_views_ara_valid_data_sources() {
     let cx = Cx::new(&["books"]).await;
-    let tx = cx.tx().await;
-    view(&tx, EBOOKS).await;
-    let exists = tx
-        .schema()
-        .data_source_exists("ebooks'")
-        .await
-        .unwrap_or(false);
-    check("L55", &exists);
+    for sql in ebook_views() {
+        let tx = ebooks(&cx, &sql).await;
+        let exists = tx
+            .schema()
+            .data_source_exists("ebooks'")
+            .await
+            .unwrap_or(false);
+        check("L55", &exists);
+    }
 }
 
 #[tokio::test]
 async fn view__test_column_definitions() {
     let cx = Cx::new(&["books"]).await;
-    let tx = cx.tx().await;
-    view(&tx, EBOOKS).await;
-    check("L59", &column_types(&tx, "ebooks'").await);
+    for sql in ebook_views() {
+        let tx = ebooks(&cx, &sql).await;
+        check("L59", &column_types(&tx, "ebooks'").await);
+    }
 }
 
 #[tokio::test]
@@ -325,12 +353,72 @@ async fn dump_view(sql: &str, view: &str) -> (loco_orm_conformance::mig::Mig, St
 
 #[tokio::test]
 async fn view__test_does_not_dump_view_as_table() {
-    let (_m, schema) = dump_view(EBOOKS, "ebooks'").await;
-    check_match("L79", &schema, r#"create_table\("ebooks'""#);
+    // One database holds a view of either kind in turn.
+    for sql in ebook_views() {
+        let (_m, schema) = dump_view(&sql, "ebooks'").await;
+        if sql.contains("MATERIALIZED") {
+            use_class("MaterializedViewTest");
+        }
+        check_match("L79", &schema, r#"create_table\("ebooks'""#);
+    }
 }
 
 #[tokio::test]
 async fn view__test_does_not_dump_view_as_table_2() {
     let (_m, schema) = dump_view(PAPERBACKS, "paperbacks").await;
     check_match("L152", &schema, r#"create_table\("paperbacks""#);
+}
+
+#[tokio::test]
+async fn view__test_update_record() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&["books"]).await;
+    let tx = cx.tx().await;
+    view(&tx, PRINTED_BOOKS).await;
+    let book = PrintedBook::query()
+        .first()
+        .on(&tx)
+        .await
+        .required()
+        .unwrap_or_else(|e| panic!("PrintedBook.first: {e}"));
+    let book = book
+        .change()
+        .set(PrintedBook::name, "AWDwR")
+        .update()
+        .on(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("save!: {e}"));
+    let book = book
+        .reload()
+        .on(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("reload: {e}"));
+    check("L183", &book.name);
+}
+
+#[tokio::test]
+async fn view__test_insert_record() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::new(&["books"]).await;
+    let tx = cx.tx().await;
+    view(&tx, PRINTED_BOOKS).await;
+    PrintedBook::new()
+        .set(PrintedBook::name, "Rails in Action")
+        .set(PrintedBook::status, 0)
+        .set(PrintedBook::format, "paperback")
+        .create()
+        .on(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("PrintedBook.create!: {e}"));
+    let last = PrintedBook::query()
+        .last()
+        .on(&tx)
+        .await
+        .required()
+        .unwrap_or_else(|e| panic!("PrintedBook.last: {e}"));
+    check("L190", &last.name);
 }

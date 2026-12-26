@@ -700,19 +700,30 @@ async fn validations__uniqueness_validation__test_uniqueness_on_custom_relation_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `validates_uniqueness_of :keyboard` is the key of the keyboard it names (`name`).
-    LessonKeyboard::new()
+    let keyboard = LessonKeyboard::new()
         .set(LessonKeyboard::key_number, 1)
         .set(LessonKeyboard::name, "Keyboard #1")
         .create()
         .on(&tx)
         .await
         .unwrap();
-    LessonWithUniqKeyboard::new()
+    let lesson = LessonWithUniqKeyboard::new()
         .set(LessonWithUniqKeyboard::name, "Keyboard #1")
         .create()
         .on(&tx)
         .await
         .unwrap();
+    // The key of the relation is the keyboard's name, not its primary key.
+    let named = lesson
+        .related(LessonWithUniqKeyboard::keyboard)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    (named.key_number == keyboard.key_number)
+        .then_some(())
+        .expect("the lesson's keyboard");
     let another = LessonWithUniqKeyboard::new()
         .set(LessonWithUniqKeyboard::name, "Keyboard #1")
         .validate_with()

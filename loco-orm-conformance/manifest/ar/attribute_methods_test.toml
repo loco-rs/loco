@@ -498,7 +498,7 @@ area = "attributes"
 ruby = "test_read_attribute_raises_ActiveModel::MissingAttributeError_when_the_attribute_isn't_selected"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "compile-fail"
+status = "port"
 decision = "D254"
 
 [[test]]
@@ -1000,7 +1000,7 @@ area = "attributes"
 ruby = "test_bulk_updates_respect_access_control"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "compile-fail"
+status = "port"
 decision = "D3609"
 
 [[test]]

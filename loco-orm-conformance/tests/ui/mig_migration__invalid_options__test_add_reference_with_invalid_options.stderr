@@ -1,11 +1,23 @@
 error[E0599]: no method named `boring_key` found for mutable reference `&mut ReferenceBuilder` in the current scope
-  --> tests/ui/mig_migration__invalid_options__test_add_reference_with_invalid_options.rs:11:51
+  --> tests/ui/mig_migration__invalid_options__test_add_reference_with_invalid_options.rs:12:51
    |
-11 |         t.references("some_table", "some_tables").boring_key(true);
+12 |         t.references("some_table", "some_tables").boring_key(true);
    |                                                   ^^^^^^^^^^
    |
 help: there is a method `foreign_key` with a similar name
    |
-11 -         t.references("some_table", "some_tables").boring_key(true);
-11 +         t.references("some_table", "some_tables").foreign_key(true);
+12 -         t.references("some_table", "some_tables").boring_key(true);
+12 +         t.references("some_table", "some_tables").foreign_key(true);
+   |
+
+error[E0599]: no method named `boring_key` found for mutable reference `&mut ReferenceBuilder` in the current scope
+  --> tests/ui/mig_migration__invalid_options__test_add_reference_with_invalid_options.rs:14:66
+   |
+14 |     s.add_reference("some_table", "some_column", "some_columns").boring_key(true);
+   |                                                                  ^^^^^^^^^^
+   |
+help: there is a method `foreign_key` with a similar name
+   |
+14 -     s.add_reference("some_table", "some_column", "some_columns").boring_key(true);
+14 +     s.add_reference("some_table", "some_column", "some_columns").foreign_key(true);
    |

@@ -71,6 +71,19 @@ pub struct Account {
     #[timestamp(none)]
     pub updated_at: Option<NaiveDateTime>,
 }
+/// `account.rb`: `scope :open, -> { where("firm_name = ?", "37signals") }` and
+/// `scope :available, -> { open }`.
+#[scopes]
+impl Account {
+    #[scope]
+    pub fn open(q: Query<Account>) -> Query<Account> {
+        q.filter(Account::firm_name.eq("37signals"))
+    }
+    #[scope]
+    pub fn available(q: Query<Account>) -> Query<Account> {
+        q.open()
+    }
+}
 impl crate::ser::Ser for Account {
     fn ser(&self) -> serde_json::Value {
         crate::ser::record_wide_null(self)

@@ -391,7 +391,7 @@ ruby = "test_joins_and_includes_from_through_models_not_included_in_association"
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D217"
+decision = "D4235"
 tags = ["was:na(R06)", "d217:was:deferred(default-scope)"]
 
 [[test]]
@@ -478,7 +478,7 @@ ruby = "test_has_many_through_with_sti_on_through_reflection"
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D393"
+decision = "D4235"
 tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
@@ -489,7 +489,7 @@ ruby = "test_has_many_through_with_sti_on_nested_through_reflection"
 class = "NestedThroughAssociationsTest"
 kind = "def"
 status = "port"
-decision = "D393"
+decision = "D4235"
 tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]

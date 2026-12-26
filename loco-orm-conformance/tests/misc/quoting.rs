@@ -14,10 +14,12 @@ use loco_orm_conformance::ar::assoc::bm_b::{
 use loco_orm_conformance::ar::assoc::sr;
 use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::oracle::{
-    check_holds, check_instants, check_quoted_instant, check_relation_sql, check_today, Instants,
+    check_holds, check_instants, check_quoted_instant, check_relation_sql, check_today, known_gap,
+    Dialect, Instants,
 };
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
+use loco_orm_conformance::sql::capture;
 
 // ---- quoting_test.rb ----------------------------------------------------------------------
 //
@@ -249,15 +251,16 @@ fn stamp(at: Option<NaiveDateTime>) -> NaiveDateTime {
     at.unwrap_or_default()
 }
 
-// `assert_nil stamped.updated_at` / `created_at` before `save` (L18, L19, L34, L35, L55) read an
-// unsaved record: a loco-orm draft has no stamp to read until `create` returns the row, so those
-// assertions have no counterpart; the stamps the row holds after the write are checked.
+// `Mixin.new` before `save` (L18, L19, L34, L35, L55) is the draft: `attribute` reads what it holds.
 
 #[tokio::test]
 async fn mixin__test_update() {
     let cx = Cx::at(MIXIN_FIXTURES, now()).await;
     let tx = cx.tx().await;
-    let (created, sql) = capture(Mixin::new().create().on(&tx)).await;
+    let new = Mixin::new();
+    check("L18", &new.attribute(Mixin::updated_at));
+    check("L19", &new.attribute(Mixin::created_at));
+    let (created, sql) = capture(new.create().on(&tx)).await;
     let stamped = Mixin::find(created.unwrap().id).on(&tx).await.unwrap();
     let time_now = now().naive_utc();
     check_instants("L21", Instants::Equal, time_now, stamp(stamped.updated_at));
@@ -284,7 +287,10 @@ async fn mixin__test_many_updates() {
     let cx = Cx::frozen_travelling(MIXIN_FIXTURES).await;
     let tx = cx.tx().await;
     let start = cx.db().now().naive_utc();
-    let (created, sql) = capture(Mixin::new().create().on(&tx)).await;
+    let new = Mixin::new();
+    check("L34", &new.attribute(Mixin::updated_at));
+    check("L35", &new.attribute(Mixin::created_at));
+    let (created, sql) = capture(new.create().on(&tx)).await;
     let stamped = Mixin::find(created.unwrap().id).on(&tx).await.unwrap();
     check_instants("L37", Instants::Equal, start, stamp(stamped.updated_at));
     check_instants("L38", Instants::Equal, start, stamp(stamped.created_at));
@@ -319,7 +325,9 @@ async fn mixin__test_create_turned_off() {
     let cx = Cx::at(MIXIN_FIXTURES, now()).await;
     let tx = cx.tx().await;
     // `Mixin.record_timestamps = false`: the model that leaves its stamps alone.
-    let created = UnstampedMixin::new().create().on(&tx).await;
+    let new = UnstampedMixin::new();
+    check("L55", &new.attribute(UnstampedMixin::updated_at));
+    let created = new.create().on(&tx).await;
     let mixin = UnstampedMixin::find(created.unwrap().id)
         .on(&tx)
         .await
@@ -653,6 +661,13 @@ async fn statement_invalid__test_statement_and_binds_are_set_on_select() {
         binds: sent.binds,
     };
     check_relation_sql("L42", &error_sql);
+    // L43: `error.binds` holds the values that were sent with it.
+    if known_gap(Dialect::Sqlite, "database-error-binds")
+        || known_gap(Dialect::Postgres, "database-error-binds")
+    {
+        return;
+    }
+    panic!("L43: compare the values the error carries with the ones sent");
 }
 
 // ---- modules_test.rb ---------------------------------------------------------------------------
@@ -726,6 +741,91 @@ async fn modules__test_module_spanning_has_and_belongs_to_many_associations() {
     check("L42", &last.and_then(|d| d.name));
 }
 
+/// The modules of `company_in_module.rb`: three classes named `Firm`, each found by its own path.
+mod my_application {
+    pub mod business {
+        use loco_orm::prelude::*;
+
+        #[model(table_name = "companies")]
+        pub struct Firm {
+            #[primary_key]
+            pub id: i64,
+            pub name: Option<String>,
+        }
+    }
+
+    pub mod billing {
+        use loco_orm::prelude::*;
+
+        #[model(table_name = "companies")]
+        pub struct Firm {
+            #[primary_key]
+            pub id: i64,
+            pub name: Option<String>,
+        }
+
+        pub mod nested {
+            use loco_orm::prelude::*;
+
+            #[model(table_name = "companies")]
+            pub struct Firm {
+                #[primary_key]
+                pub id: i64,
+                pub name: Option<String>,
+            }
+        }
+
+        #[model(table_name = "accounts")]
+        #[belongs_to(firm: super::business::Firm, foreign_key = firm_id)]
+        #[belongs_to(qualified_billing_firm: crate::quoting::my_application::billing::Firm, foreign_key = firm_id)]
+        #[belongs_to(unqualified_billing_firm: Firm, foreign_key = firm_id)]
+        #[belongs_to(nested_qualified_billing_firm: crate::quoting::my_application::billing::nested::Firm, foreign_key = firm_id)]
+        #[belongs_to(nested_unqualified_billing_firm: nested::Firm, foreign_key = firm_id)]
+        pub struct Account {
+            pub id: Id<Account>,
+            pub firm_id: Option<i64>,
+        }
+    }
+}
+
+/// The class of a loaded record, as its Rust path names it (`billing::nested::Firm`).
+fn class_of<M>(record: Option<&M>) -> Option<InModule> {
+    record?;
+    let path = std::any::type_name::<M>();
+    let (module, name) = path.split_once("my_application::")?.1.rsplit_once("::")?;
+    let module = match module {
+        "business" => "MyApplication::Business",
+        "billing" => "MyApplication::Billing",
+        "billing::nested" => "MyApplication::Billing::Nested",
+        _ => return None,
+    };
+    Some(InModule(module, name.to_owned()))
+}
+
+#[tokio::test]
+async fn modules__test_associations_spanning_cross_modules() {
+    use my_application::billing::Account;
+    let cx = Cx::new(MODULES_FIXTURES).await;
+    let tx = cx.tx().await;
+    let account = Account::query()
+        .includes(Account::firm)
+        .includes(Account::qualified_billing_firm)
+        .includes(Account::unqualified_billing_firm)
+        .includes(Account::nested_qualified_billing_firm)
+        .includes(Account::nested_unqualified_billing_firm)
+        .order(Account::id)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L47", &class_of(account.firm()));
+    check("L48", &class_of(account.qualified_billing_firm()));
+    check("L49", &class_of(account.unqualified_billing_firm()));
+    check("L50", &class_of(account.nested_qualified_billing_firm()));
+    check("L51", &class_of(account.nested_unqualified_billing_firm()));
+}
+
 #[tokio::test]
 async fn modules__test_find_account_and_include_company() {
     let cx = Cx::new(MODULES_FIXTURES).await;
@@ -789,15 +889,17 @@ async fn modules__test_eager_loading_in_modules() {
     let cx = Cx::new(MODULES_FIXTURES).await;
     let tx = cx.tx().await;
     // Rails' first read is `references(:accounts).merge!(includes: { firm: :account },
-    // where: "accounts.id IS NOT NULL")`, a join forced by a raw condition on the nested table;
-    // loco-orm has no nested `eager_load` and no raw condition, so both reads are preloads.
-    let joined = ModClient::query()
-        .includes(ModClient::firm.includes(ModFirm::account))
-        .filter(ModClient::id.eq(Id::new(3)))
-        .first()
-        .on(&tx)
-        .await
-        .unwrap();
+    // where: "accounts.id IS NOT NULL")`: the condition on the nested table makes it one joined statement.
+    let (joined, sql) = capture(
+        ModClient::query()
+            .eager_load(ModClient::firm.eager_load(ModFirm::account))
+            .filter(raw::condition("accounts.id IS NOT NULL"))
+            .filter(ModClient::id.eq(Id::new(3)))
+            .first()
+            .on(&tx),
+    )
+    .await;
+    let joined = joined.unwrap().filter(|_| sql.statements.len() == 1);
     let preloaded = ModClient::query()
         .includes(ModClient::firm.includes(ModFirm::account))
         .filter(ModClient::id.eq(Id::new(3)))

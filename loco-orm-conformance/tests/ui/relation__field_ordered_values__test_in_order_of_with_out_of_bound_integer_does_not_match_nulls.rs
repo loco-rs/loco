@@ -2,14 +2,14 @@
 
 use loco_orm::prelude::*;
 
-#[model(table_name = "posts")]
-pub struct Post {
-    pub id: Id<Post>,
-    pub title: String,
+#[model(table_name = "books")]
+pub struct Book {
+    pub id: Id<Book>,
+    pub format_record_id: Option<i32>,
 }
 
 fn f() {
-    let _ = Post::query().in_order_of(Post::id, [Id::new(9223372036854775808_i64)]);
+    let _ = Book::query().in_order_of(Book::format_record_id, [i64::from(i32::MAX) + 1, 5]);
 }
 
 fn main() {}

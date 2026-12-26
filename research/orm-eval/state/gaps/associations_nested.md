@@ -1,0 +1,7 @@
+# Gaps, group associations_nested
+
+| area | row id | missing capability | suggested API | SPEC |
+|---|---|---|---|---|
+| associations | nested_attributes__test_reuse_already_built_new_record, nested_attributes__test_do_not_allow_assigning_foreign_key_when_reusing_existing_new_record | `nested-reuse-built-record`: a nested entry for a `has_one` that already has an unsaved record attached makes a second record; both are saved. Rails assigns the entry to the built record | a `has_one` / `belongs_to` slot of `Graph` holds one record: `.nested(..)` after `.has_one(..)`, or a second `.nested(..)`, assigns to it | - |
+| associations | nested_attributes__test_should_not_overwrite_unsaved_updates_when_loading_association, nested_attributes__test_should_not_remove_scheduled_destroys_when_loading_association | `load-target-nested-entries`: `Graph::load_target` leaves out nested entries that name a stored row: the row comes back with its stored values and not marked for destruction | `load_target` matches entries by `id` as it matches attached records, sets the mark, and shows the pending values | - |
+| associations | nested_attributes__test_if_association_is_not_loaded_and_child_doesn_t_change_and_i_am_saving_a_grandchild_then_in_memory_record_should_be_used (L1121) | `nested-target-second-level`: the records nested in a nested entry cannot be read before the save | `Attached::targets(relation)` | - |

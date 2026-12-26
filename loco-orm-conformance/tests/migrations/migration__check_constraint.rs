@@ -223,9 +223,9 @@ async fn migration__check_constraint__test_add_invalid_check_constraint() {
     }
     // SQLite's branch of the test: `validate: false` is ignored, so the constraint is valid.
     let mut m = setup().await;
-    m.apply(|s| s.add_check_constraint("trades", "quantity_check", "quantity > 0"))
+    m.apply(|s| s.add_check_constraint_not_valid("trades", "quantity_check", "quantity > 0"))
         .await
-        .unwrap_or_else(|e| panic!("add_check_constraint: {e}"));
+        .unwrap_or_else(|e| panic!("add_check_constraint_not_valid: {e}"));
     let found = reflected(&m, "trades").await;
     check("L215", &found.len());
     check("L218", &found.first().map(|c| c.validated));
@@ -251,6 +251,12 @@ async fn migration__check_constraint__test_check_constraint_exists() {
 
 #[tokio::test]
 async fn migration__check_constraint__test_check_constraints() {
+    if known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "check-constraint-pretty",
+    ) {
+        return;
+    }
     // The fixture `products` table declares `products_price_check` itself.
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
@@ -264,6 +270,32 @@ async fn migration__check_constraint__test_check_constraints() {
     check("L48", &first.map(|c| c.table.clone()));
     check("L49", &first.and_then(|c| c.name.clone()));
     check("L54", &first.map(|c| c.expression.clone()));
+    let postgres = cx.db().dialect() == loco_orm::Dialect::Postgres;
+    drop(tx);
+    // `Mig` opens its own database, one at a time.
+    drop(cx);
+    if postgres {
+        // A complex expression is read back whole from the catalog.
+        let mut m = setup().await;
+        m.apply(|s| {
+            s.add_check_constraint(
+                "trades",
+                "price_is_required",
+                "CASE WHEN price IS NOT NULL THEN true ELSE false END",
+            )
+        })
+        .await
+        .unwrap_or_else(|e| panic!("add_check_constraint: {e}"));
+        let found = reflected(&m, "trades").await;
+        let required = found
+            .iter()
+            .find(|c| c.name.as_deref() == Some("price_is_required"));
+        check_held(
+            "L79",
+            &["assert_includes"],
+            required.is_some_and(|c| c.expression.contains("WHEN price IS NOT NULL")),
+        );
+    }
 }
 
 #[tokio::test]

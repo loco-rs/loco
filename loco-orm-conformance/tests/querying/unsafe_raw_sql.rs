@@ -1,8 +1,9 @@
 //! `unsafe_raw_sql_test.rb` (unit HY, D242): the rows that pass typed columns where Rails passes
 //! symbols. The string and `Arel.sql` rows are `na(R03)` and the "disallows" rows are compile-fail
-//! probes. A direction is `.asc()` / `.desc()`, so the spellings Rails coerces (`:ASC`, `"asc"`)
-//! have no typed form (`na(R17)`, D205 `spec:type-guaranteed:order-direction`).
+//! probes. A direction is `.asc()` / `.desc()`; the spellings Rails coerces (`:ASC`, `"asc"`) are
+//! that same call, or the text of a raw expression.
 
+use loco_orm::sql::raw_expr;
 use loco_orm_conformance::ar::assoc::{Comment, Post};
 use loco_orm_conformance::prelude::*;
 
@@ -34,6 +35,35 @@ async fn unsafe_raw_sql__test_order_allows_downcase_symbol_direction() {
         .on(&tx)
         .await;
     check("L31", &ids);
+}
+
+/// `Post.order(title: direction).pluck(:id)`: a direction that arrives as text picks the typed
+/// order, or is written out as SQL. Rails compares one with the other; so does the last line, and
+/// the ids it keeps are the recorded ones.
+async fn order_with_direction(key: &str, direction: &str) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let column = if direction.eq_ignore_ascii_case("asc") {
+        Post::title.asc()
+    } else {
+        Post::title.desc()
+    };
+    let typed = Post::query().order(column).select(Post::id).all().on(&tx);
+    let typed = typed.await.unwrap();
+    let text = raw_expr::<String>(&format!("title {direction}"));
+    let raw = Post::query().order(text).select(Post::id).all().on(&tx);
+    let raw = raw.await.unwrap();
+    check(key, &(typed == raw).then_some(typed));
+}
+
+#[tokio::test]
+async fn unsafe_raw_sql__test_order_allows_upcase_symbol_direction() {
+    order_with_direction("L39", "ASC").await;
+}
+
+#[tokio::test]
+async fn unsafe_raw_sql__test_order_allows_string_direction() {
+    order_with_direction("L47", "asc").await;
 }
 
 #[tokio::test]

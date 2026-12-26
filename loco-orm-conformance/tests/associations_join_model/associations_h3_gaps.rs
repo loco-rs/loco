@@ -2,7 +2,9 @@
 //! and `associations_test` that need a feature loco-orm does not have. Each stops on a `known_gap`
 //! whose slug has a row in GAPS-PP.md; the KPIs count it as not passing.
 use crate::common::relation;
+use loco_orm::{Member, Owner};
 use loco_orm_conformance::ar::assoc::bk::BkDeveloper;
+use loco_orm_conformance::ar::assoc::cb::{CbPet, CbPetTreasure};
 use loco_orm_conformance::ar::assoc::f3::AuthorFavorite;
 use loco_orm_conformance::ar::assoc::nq::{NqAuthor, NqBook, NqPost};
 use loco_orm_conformance::ar::au::{AuAuthor, AuCategorization, AuCategory, StrictCategory};
@@ -105,43 +107,84 @@ async fn associations__has_many_through_associations__test_save_returns_falsy_wh
     check("L1298", &saved);
 }
 
+/// The pet of each join row a `check_pet!` was called with.
+static CHECKED: std::sync::Mutex<Vec<Option<Id<CbPet>>>> = std::sync::Mutex::new(Vec::new());
+
+/// `raise "No pet!" if added.pet.nil?`
+fn check_pet<T>(_: Owner<'_, T>, added: Member<'_, CbPetTreasure>) -> Result<()> {
+    let pet = match added {
+        Member::New(values) => values.get(CbPetTreasure::pet_id),
+        Member::Stored(row) => row.pet_id,
+    };
+    CHECKED.lock().unwrap().push(pet);
+    if pet.is_none() {
+        return Err(Error::aborted::<CbPetTreasure>(loco_orm::model::Op::Create));
+    }
+    Ok(())
+}
+
+/// The callback ran once since the last call, on a join row that holds `pet`.
+fn callback_saw(pet: &CbPet) {
+    let checked = std::mem::take(&mut *CHECKED.lock().unwrap());
+    if checked != [Some(pet.pet_id)] {
+        panic!("check_pet! was called with the pets {checked:?}");
+    }
+}
+
+/// `SentientTreasure` with `before_add: :check_pet!` on the join association.
+#[model(table_name = "treasures")]
+#[has_many(pet_treasures: CbPetTreasure, foreign_key = treasure_id, before_add = check_pet)]
+#[has_many(pets: CbPet, through = pet_treasures, source = pet)]
+pub struct BeforeTreasure {
+    pub id: Id<BeforeTreasure>,
+    pub name: Option<String>,
+}
+
+/// `SentientTreasure` with `after_add: :check_pet!`.
+#[model(table_name = "treasures")]
+#[has_many(pet_treasures: CbPetTreasure, foreign_key = treasure_id, after_add = check_pet)]
+#[has_many(pets: CbPet, through = pet_treasures, source = pet)]
+pub struct AfterTreasure {
+    pub id: Id<AfterTreasure>,
+    pub name: Option<String>,
+}
+
 #[tokio::test]
 async fn associations__has_many_through_associations__test_child_is_visible_to_join_model_in_add_association_callbacks(
 ) {
-    // the callback is on the join association (`has_many :pet_treasures, before_add:` / `after_add:`)
-    // and reads the join row's pet; a through `<<` runs the join relation's callbacks on the join
-    // row it writes (D460). The owner is stored: an unsaved owner has no typed form.
-    use loco_orm_conformance::ar::assoc::cb::{CbPet, CbTreasure, CbTreasureAfter};
+    if known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "graph-through-join-add-callbacks",
+    ) {
+        return;
+    }
+    if known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "graph-through-join-add-callbacks",
+    ) {
+        return;
+    }
     let cx = Cx::new(&["pets", "owners"]).await;
     let tx = cx.tx().await;
     let mochi = CbPet::find(3).on(&tx).await.unwrap();
-    let before = CbTreasure::new()
-        .set(CbTreasure::name, "sentient")
-        .create()
+    // `treasure = sentient_treasure.new; treasure.pets << pets(:mochi)`
+    let treasure = Graph::create(BeforeTreasure::new())
+        .through(BeforeTreasure::pets, Graph::of(&mochi))
+        .save()
         .on(&tx)
         .await
         .unwrap();
-    before
-        .assoc(CbTreasure::pets)
-        .push(&mochi)
-        .on(&tx)
-        .await
-        .unwrap();
-    let pets = before.related(CbTreasure::pets).all().on(&tx).await;
+    callback_saw(&mochi);
+    let pets = treasure.related(BeforeTreasure::pets).all().on(&tx).await;
     check("L1652", &relation("Pet", &pets));
-    let after = CbTreasureAfter::new()
-        .set(CbTreasureAfter::name, "sentient")
-        .create()
+    let treasure = Graph::create(AfterTreasure::new())
+        .through(AfterTreasure::pets, Graph::of(&mochi))
+        .save()
         .on(&tx)
         .await
         .unwrap();
-    after
-        .assoc(CbTreasureAfter::pets)
-        .push(&mochi)
-        .on(&tx)
-        .await
-        .unwrap();
-    let pets = after.related(CbTreasureAfter::pets).all().on(&tx).await;
+    callback_saw(&mochi);
+    let pets = treasure.related(AfterTreasure::pets).all().on(&tx).await;
     check("L1652", &relation("Pet", &pets));
 }
 

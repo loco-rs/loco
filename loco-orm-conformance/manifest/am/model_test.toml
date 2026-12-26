@@ -65,7 +65,8 @@ area = "activemodel"
 ruby = "test_mixin_initializer_when_args_dont_exist"
 class = "ModelTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+decision = "D4103"
 
 [[test]]
 id = "am__model__test_load_hook_is_called"

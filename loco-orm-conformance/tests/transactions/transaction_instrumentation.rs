@@ -12,11 +12,12 @@
 use std::sync::{Arc, Mutex};
 
 use loco_orm::{TransactionEvent as Ev, TransactionKind, TransactionOutcome as Out};
+use loco_orm_conformance::ar::be::{note_order, take_order, BeOrderTopic};
 use loco_orm_conformance::ar::rr::RrTopic;
 use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::models::Topic;
-use loco_orm_conformance::oracle::Dialect;
+use loco_orm_conformance::oracle::{check_held, Dialect};
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
@@ -76,6 +77,15 @@ fn finished(log: &Log) -> Vec<Out> {
         .collect()
 }
 
+/// `assert_same`: the only transaction that finished is the one that started.
+fn same_transaction(log: &Log) -> bool {
+    let all = events(log);
+    let [Ev::Started { id: began, .. }, Ev::Finished { id: ended, .. }] = all[..] else {
+        panic!("expected one start and one end, got {all:?}");
+    };
+    began == ended
+}
+
 fn sym(o: Out) -> Sym {
     Sym::new(match o {
         Out::Commit => "commit",
@@ -118,7 +128,15 @@ async fn transaction_instrumentation__test_start_transaction_is_triggered_when_t
             // A transaction call, per se, does not trigger the event.
             check("L18", &started(&log));
             first.touch().on(tx).await?;
-            check("L20", &started(&log));
+            // The first statement starts one real transaction.
+            let real = matches!(
+                events(&log)[..],
+                [Ev::Started {
+                    kind: TransactionKind::Real,
+                    ..
+                }]
+            );
+            check("L20", &real.then(|| started(&log)));
             Ok(())
         })
         .await
@@ -141,10 +159,14 @@ async fn transaction_instrumentation__test_start_transaction_is_not_triggered_fo
         .transaction::<_, _, loco_orm::Error>(async |t1| {
             first.touch().on(t1).await?;
             check("L35", &started(&log).len());
-            // A plain nested `transaction` joins its parent: the port reuses the parent's handle.
-            first.touch().on(t1).await?;
-            check("L39", &started(&log).len());
-            Ok(())
+            // `Topic.transaction` inside the block: a plain nested call joins its parent.
+            cx.db()
+                .transaction::<_, _, loco_orm::Error>(async |t2| {
+                    first.touch().on(t2).await?;
+                    check("L39", &started(&log).len());
+                    Ok(())
+                })
+                .await
         })
         .await
         .unwrap();
@@ -176,9 +198,21 @@ async fn transaction_instrumentation__test_start_transaction_is_triggered_for_re
         })
         .await
         .unwrap();
+    let starts: Vec<_> = events(&log)
+        .into_iter()
+        .filter_map(|e| match e {
+            Ev::Started { id, kind } => Some((id, kind)),
+            Ev::Finished { .. } => None,
+        })
+        .collect();
+    // A real one and a savepoint, each with an id of its own.
+    let two = matches!(
+        starts[..],
+        [(a, TransactionKind::Real), (b, TransactionKind::Savepoint)] if a != b
+    );
     for e in events(&log) {
         if matches!(e, Ev::Started { .. }) {
-            check("L49", &matches!(e, Ev::Started { .. }));
+            check("L49", &two);
         }
     }
 }
@@ -201,7 +235,7 @@ async fn transaction_instrumentation__test_transaction_instrumentation_on_commit
         check("L74", &transaction());
         check("L75", &sym(*outcome));
     }
-    check("L84", &!ends.is_empty());
+    check("L84", &(!ends.is_empty() && same_transaction(&log)));
 }
 
 #[tokio::test]
@@ -223,7 +257,7 @@ async fn transaction_instrumentation__test_transaction_instrumentation_on_rollba
         check("L97", &transaction());
         check("L98", &sym(*outcome));
     }
-    check("L108", &!ends.is_empty());
+    check("L108", &(!ends.is_empty() && same_transaction(&log)));
 }
 
 #[tokio::test]
@@ -444,23 +478,15 @@ async fn transaction_instrumentation__test_transaction_instrumentation_only_fire
 async fn transaction_instrumentation__test_transaction_instrumentation_fires_before_after_commit_callbacks(
 ) {
     let cx = Cx::isolated(FIXTURES).await;
-    let order: Arc<Mutex<Vec<&'static str>>> = Arc::default();
-    let sink = Arc::clone(&order);
+    let _ = take_order();
     cx.db().on_transaction(move |e| {
         if matches!(e, Ev::Finished { .. }) {
-            sink.lock().unwrap().push("notified");
+            note_order("notified");
         }
     });
-    let after = Arc::clone(&order);
-    cx.db()
-        .transaction::<_, _, loco_orm::Error>(async |tx| {
-            tx.after_commit(move || after.lock().unwrap().push("after_commit"));
-            Topic::query().all().on(tx).await?;
-            Ok(())
-        })
-        .await
-        .unwrap();
-    let seen = order.lock().unwrap().clone();
+    // `topic_model.create!`, with the model's own `after_commit`.
+    BeOrderTopic::new().create().on(cx.db()).await.unwrap();
+    let seen = take_order();
     // "Transaction notification fired after the after_commit callback" (L329).
     check("L329", &(seen.first() == Some(&"after_commit")));
     check("L335", &seen.contains(&"notified"));
@@ -471,24 +497,21 @@ async fn transaction_instrumentation__test_transaction_instrumentation_fires_bef
 async fn transaction_instrumentation__test_transaction_instrumentation_fires_before_after_rollback_callbacks(
 ) {
     let cx = Cx::isolated(FIXTURES).await;
-    let order: Arc<Mutex<Vec<&'static str>>> = Arc::default();
-    let sink = Arc::clone(&order);
+    let _ = take_order();
     cx.db().on_transaction(move |e| {
         if matches!(e, Ev::Finished { .. }) {
-            sink.lock().unwrap().push("notified");
+            note_order("notified");
         }
     });
-    let after = Arc::clone(&order);
     cx.db()
         .transaction::<_, _, loco_orm::Error>(async |tx| {
-            tx.after_rollback(move || after.lock().unwrap().push("after_rollback"));
-            Topic::query().all().on(tx).await?;
+            BeOrderTopic::new().create().on(tx).await?;
             tx.set_rollback_only();
             Ok(())
         })
         .await
         .unwrap();
-    let seen = order.lock().unwrap().clone();
+    let seen = take_order();
     check("L354", &(seen.first() == Some(&"after_rollback")));
     check("L363", &seen.contains(&"notified"));
     check("L364", &seen.contains(&"after_rollback"));
@@ -520,10 +543,7 @@ async fn transaction_instrumentation__test_transaction_instrumentation_on_failed
             Ok(())
         })
         .await;
-    committed
-        .is_err()
-        .then_some(())
-        .expect("the COMMIT must fail");
+    check_held("L378", &["assert_raises"], committed.is_err());
     let notified = events(&log).iter().any(|e| {
         matches!(
             e,

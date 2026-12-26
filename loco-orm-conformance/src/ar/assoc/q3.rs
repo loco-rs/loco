@@ -284,6 +284,18 @@ pub struct CoolCar {
 }
 crate::ser_model!(CoolCar);
 
+fn fast_name_desc(q: Query<FastCar>) -> Query<FastCar> {
+    q.order(FastCar::name.desc())
+}
+
+/// `FastCar < Car`: `default_scope { order("name desc") }`.
+#[model(table_name = "cars", default_scope = fast_name_desc)]
+pub struct FastCar {
+    pub id: Id<FastCar>,
+    pub name: Option<String>,
+}
+crate::ser_model!(FastCar);
+
 impl CoolCar {
     /// `scope :order_using_new_style, -> { order("name asc") }`.
     #[must_use]

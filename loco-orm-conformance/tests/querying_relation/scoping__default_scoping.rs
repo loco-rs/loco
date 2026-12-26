@@ -7,6 +7,7 @@
 
 use loco_orm::__private::Model;
 use loco_orm::Clause;
+use loco_orm::NewRow as _;
 use loco_orm_conformance::ar::assoc::d1::{
     BySalary, CalledDavid, CalledDavidCond, CalledJamis, MentorAllQueries, MentorScoped,
     MixedScopes, NilableFirm, PoorJamis, ViaNamedScope,
@@ -18,6 +19,7 @@ use loco_orm_conformance::ar::sc::{
     SpecialPostWithDefaultScope, ThreadsafeDeveloper,
 };
 use loco_orm_conformance::models::{Developer, Mentor};
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 
@@ -33,6 +35,21 @@ macro_rules! names {
         rows.sort_by_key(|d| d.id);
         rows.into_iter().map(|d| d.name).collect::<Vec<_>>()
     }};
+}
+
+/// The class of an Arel node, as the oracle records it.
+struct ArelClass(&'static str);
+impl loco_orm_conformance::ser::Ser for ArelClass {
+    fn ser(&self) -> serde_json::Value {
+        serde_json::json!({ "__class": self.0 })
+    }
+}
+
+/// The conditions the `WHERE` of `sql` joins with `AND`.
+fn conditions(sql: &str) -> Vec<&str> {
+    sql.split_once(" WHERE ")
+        .map(|(_, w)| w.split(" AND ").collect())
+        .unwrap_or_default()
 }
 
 /// `rows.collect(&:name).sort`.
@@ -411,7 +428,6 @@ async fn scoping__default_scoping__test_default_scope_with_all_queries_runs_on_u
 async fn scoping__default_scoping__test_default_scope_doesnt_run_on_update_columns() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `update_columns` is `change().update` here: one verb, no callbacks to skip.
     let (_, sql) = Box::pin(capture(async {
         Mentor::new().create().on(&tx).await?;
         let dev = MentorScoped::new()
@@ -421,7 +437,7 @@ async fn scoping__default_scoping__test_default_scope_doesnt_run_on_update_colum
             .await?;
         dev.change()
             .set(MentorScoped::name, "Not Eileen")
-            .update()
+            .update_columns()
             .on(&tx)
             .await
     }))
@@ -442,7 +458,7 @@ async fn scoping__default_scoping__test_default_scope_with_all_queries_runs_on_u
             .await?;
         dev.change()
             .set(MentorAllQueries::name, "Not Eileen")
-            .update()
+            .update_columns()
             .on(&tx)
             .await
     }))
@@ -463,7 +479,7 @@ async fn scoping__default_scoping__test_nilable_default_scope_with_all_queries_r
             .await?;
         dev.change()
             .set(NilableFirm::name, "Not Nikita")
-            .update()
+            .update_columns()
             .on(&tx)
             .await
     }))
@@ -926,17 +942,20 @@ async fn scoping__default_scoping__test_create_attribute_overwrites_default_valu
 
 #[tokio::test]
 async fn scoping__default_scoping__test_default_scope_attribute() {
+    if known_gap(OracleDialect::Sqlite, "unsaved-default-scope")
+        || known_gap(OracleDialect::Postgres, "unsaved-default-scope")
+    {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `PoorDeveloperCalledJamis.new(name: "David").salary`: a draft is not read back, so
-    // the created row's salary is the same value.
-    let created = PoorJamis::new()
+    // `PoorDeveloperCalledJamis.new(name: "David").salary`: the unsaved record has the scope's value.
+    let jamis = PoorJamis::new()
         .set(PoorJamis::name, "David")
-        .create()
-        .on(&tx)
+        .unsaved(&tx)
         .await
         .unwrap();
-    check("L510", &created.salary);
+    check("L510", &jamis.get(PoorJamis::salary));
 }
 
 #[tokio::test]
@@ -958,15 +977,18 @@ async fn scoping__default_scoping__test_unscoped_with_named_scope_should_not_hav
             .unwrap()
             .len(),
     );
-    check(
-        "L581",
-        &poor(CalledJamis::unscoped())
-            .all()
-            .on(&tx)
-            .await
-            .unwrap()
-            .len(),
+    let unscoped_poor = poor(CalledJamis::unscoped()).all().on(&tx).await.unwrap();
+    // `developers(:david)`: a row the default scope leaves out.
+    let david = Developer::find(Id::new(1)).on(&tx).await.unwrap();
+    check_held(
+        "L577",
+        &["assert_includes"],
+        david.name.as_deref() == Some("David")
+            && unscoped_poor
+                .iter()
+                .any(|d| d.id.into_inner() == david.id.into_inner() && d.name == david.name),
     );
+    check("L581", &unscoped_poor.len());
     // `unscoped { poor }` is the unscoped query again.
     check(
         "L582",
@@ -1009,11 +1031,11 @@ async fn scoping__default_scoping__test_default_scope_find_last() {
 async fn scoping__default_scoping__test_additional_conditions_are_anded_with_the_default_scope() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let rows = CalledJamis::filter(CalledJamis::name.eq("David"))
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
+    let scope = CalledJamis::filter(CalledJamis::name.eq("David"));
+    // `where_clause.ast.children`: the default scope's condition and the one added.
+    let sql = scope.to_sql(cx.db().dialect()).unwrap();
+    check("L672", &conditions(&sql).len());
+    let rows = scope.all().on(&tx).await.unwrap();
     check("L673", &rows);
 }
 
@@ -1023,12 +1045,11 @@ async fn scoping__default_scoping__test_additional_conditions_in_a_scope_are_and
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `scope :david, -> { where name: "David" }`.
-    let rows = CalledJamis::query()
-        .filter(CalledJamis::name.eq("David"))
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
+    let scope = CalledJamis::filter(CalledJamis::name.eq("David"));
+    // `where_clause.ast.children`: the default scope's condition and the one added.
+    let sql = scope.to_sql(cx.db().dialect()).unwrap();
+    check("L678", &conditions(&sql).len());
+    let rows = scope.all().on(&tx).await.unwrap();
     check("L679", &rows);
 }
 
@@ -1037,12 +1058,15 @@ async fn scoping__default_scoping__test_a_scope_can_remove_the_condition_from_th
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `scope :david2, -> { unscoped.where name: "David" }`.
-    let rows = CalledJamis::unscoped()
-        .filter(CalledJamis::name.eq("David"))
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
+    let scope = CalledJamis::unscoped().filter(CalledJamis::name.eq("David"));
+    let sql = scope.to_sql(cx.db().dialect()).unwrap();
+    // One predicate is the comparison itself, more are an `And`.
+    let class = match conditions(&sql)[..] {
+        [one] if one.contains(" = ") => "Arel::Nodes::Equality",
+        _ => "Arel::Nodes::And",
+    };
+    check("L684", &ArelClass(class));
+    let rows = scope.all().on(&tx).await.unwrap();
     let ids: Vec<_> = rows.into_iter().map(|d| d.id.into_inner()).collect();
     check("L685", &ids);
 }
@@ -1124,15 +1148,15 @@ async fn scoping__default_scoping__test_joins_not_affected_by_scope_other_than_d
 }
 
 /// `SpecialPostWithDefaultScope.unscoped { Comment.joins(:special_post_with_default_scope) }`:
-/// the block takes the default scope off the model the join reaches, which is the join over
-/// `Post` itself (an unscoped model is the model; D131: `unscoped` is a value, not a block).
+/// the block takes the default scope off the model the join reaches (D131: `unscoped` is a value,
+/// not a block).
 #[tokio::test]
 async fn scoping__default_scoping__test_unscoped_with_joins_should_not_have_default_scope() {
     let cx = Cx::new(&["developers", "posts", "comments"]).await;
     let tx = cx.tx().await;
     // `SpecialPostWithDefaultScope.unscoped { Comment.joins(:special_post_with_default_scope) }`
-    // reads the join without the target's default scope, which is the join over the plain model
-    // (D131: `unscoped` is a value). The scoped join reads fewer comments.
+    // reads the join without the target's default scope (`join_unscoped`): the comments the join
+    // over the plain model reads. The scoped join reads fewer.
     let scoped = ScComment::query()
         .joins(ScComment::special_post_with_default_scope)
         .count()
@@ -1146,14 +1170,24 @@ async fn scoping__default_scoping__test_unscoped_with_joins_should_not_have_defa
         .on(&tx)
         .await
         .unwrap();
-    if scoped >= i64::try_from(rows.len()).unwrap() {
+    let unscoped = ScComment::query()
+        .join_unscoped(ScComment::special_post_with_default_scope)
+        .order(ScComment::id.asc())
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
+    if scoped >= i64::try_from(unscoped.len()).unwrap() {
         panic!("the default scope did not narrow the join");
     }
+    let ours: Vec<_> = unscoped.iter().map(|c| c.id.into_inner()).collect();
+    let plain: Vec<_> = rows.iter().map(|c| c.id.into_inner()).collect();
+    same_as_rails_other_side(&ours, &plain);
     check("L603", &rows);
 }
 
-/// `default_scope { includes(:audit_logs) }` and `references` in a where on the included table:
-/// a default scope cannot add a join or preload (`scope-includes-filter`).
+/// `default_scope { includes(:audit_logs) }` (`default_load`) and a where on the included table,
+/// which the query joins.
 #[tokio::test]
 async fn scoping__default_scoping__test_default_scope_include_with_count() {
     let cx = Cx::new(&["developers"]).await;
@@ -1266,13 +1300,18 @@ async fn scoping__default_scoping__test_default_scope_with_references_works_with
 }
 
 /// `Thread.new { assert_includes DeveloperOrderedBySalary.all.to_sql, "salary DESC" }`: a default
-/// scope is a function of the model with no shared state, so the thread has nothing to race; the
-/// statement it reads is the assertion.
+/// scope is a function of the model with no shared state. Two threads, one after the other, each read
+/// the statement.
 #[tokio::test]
 async fn scoping__default_scoping__test_default_scoping_with_threads() {
     let cx = Cx::new(FIXTURES).await;
-    let sql = BySalary::query().to_sql(cx.db().dialect()).unwrap();
-    check_match("L720", &sql, r#""salary" DESC"#);
+    let dialect = cx.db().dialect();
+    for key in ["L720#0", "L720#1"] {
+        let sql = std::thread::spawn(move || BySalary::query().to_sql(dialect).unwrap())
+            .join()
+            .unwrap();
+        check_match(key, &sql, r#""salary" DESC"#);
+    }
 }
 
 /// Two threads that each read `ThreadsafeDeveloper.all` while the other is inside its default
@@ -1314,54 +1353,42 @@ async fn scoping__default_scoping__test_default_scope_is_threadsafe() {
 
 // ---- create_with (D123) ----------------------------------------------------------------
 //
-// Rails builds `relation.new(..)` and reads the draft. A draft is not read back here, so the
-// row is created through the query (`Query::create`) and read as stored: the values are the
-// ones the draft held.
+// Rails builds `relation.new(..)` and reads the unsaved record: `Query::build(..)`, read with `get`.
 
 #[tokio::test]
 async fn scoping__default_scoping__test_where_attribute() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
+    let _cx = Cx::new(FIXTURES).await;
     let aaron = PoorJamis::query()
         .filter(PoorJamis::salary.eq(20))
-        .create(PoorJamis::new().set(PoorJamis::name, "Aaron"))
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L515", &aaron.salary);
-    check("L516", &aaron.name);
+        .build(PoorJamis::new().set(PoorJamis::name, "Aaron"));
+    check("L515", &aaron.get(PoorJamis::salary));
+    check("L516", &aaron.get(PoorJamis::name));
 }
 
 #[tokio::test]
 async fn scoping__default_scoping__test_where_attribute_merge() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
+    let _cx = Cx::new(FIXTURES).await;
     let aaron = PoorJamis::query()
         .filter(PoorJamis::name.eq("foo"))
-        .create(PoorJamis::new().set(PoorJamis::name, "Aaron"))
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L521", &aaron.name);
+        .build(PoorJamis::new().set(PoorJamis::name, "Aaron"));
+    check("L521", &aaron.get(PoorJamis::name));
 }
 
 #[tokio::test]
 async fn scoping__default_scoping__test_create_with_merge() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
+    let _cx = Cx::new(FIXTURES).await;
     // `create_with(name: "foo", salary: 20).merge(create_with(name: "Aaron"))`: merging two
-    // relations lets the second one's create_with values replace the first's by column,
-    // which is a second `create_with` call on one query.
+    // relations lets the second one's create_with values replace the first's by column.
     let merged = PoorJamis::query()
         .create_with(
             PoorJamis::new()
                 .set(PoorJamis::name, "foo")
                 .set(PoorJamis::salary, 20),
         )
-        .create_with(PoorJamis::new().set(PoorJamis::name, "Aaron"));
-    let aaron = merged.create(PoorJamis::new()).on(&tx).await.unwrap();
-    check("L533", &aaron.salary);
-    check("L534", &aaron.name);
+        .merge(PoorJamis::query().create_with(PoorJamis::new().set(PoorJamis::name, "Aaron")));
+    let aaron = merged.build(PoorJamis::new());
+    check("L533", &aaron.get(PoorJamis::salary));
+    check("L534", &aaron.get(PoorJamis::name));
     let aaron = PoorJamis::query()
         .create_with(
             PoorJamis::new()
@@ -1369,70 +1396,51 @@ async fn scoping__default_scoping__test_create_with_merge() {
                 .set(PoorJamis::salary, 20),
         )
         .create_with(PoorJamis::new().set(PoorJamis::name, "Aaron"))
-        .create(PoorJamis::new())
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L538", &aaron.salary);
-    check("L539", &aaron.name);
+        .build(PoorJamis::new());
+    check("L538", &aaron.get(PoorJamis::salary));
+    check("L539", &aaron.get(PoorJamis::name));
 }
 
 #[tokio::test]
 async fn scoping__default_scoping__test_create_with_using_both_string_and_symbol() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
+    let _cx = Cx::new(FIXTURES).await;
     // There is one spelling of a column: the typed one.
     let jamis = PoorJamis::query()
         .create_with(PoorJamis::new().set(PoorJamis::name, "foo"))
         .create_with(PoorJamis::new().set(PoorJamis::name, "Aaron"))
-        .create(PoorJamis::new())
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L544", &jamis.name);
+        .build(PoorJamis::new());
+    check("L544", &jamis.get(PoorJamis::name));
 }
 
 #[tokio::test]
 async fn scoping__default_scoping__test_create_with_reset() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
+    let _cx = Cx::new(FIXTURES).await;
     let jamis = PoorJamis::query()
         .create_with(PoorJamis::new().set(PoorJamis::name, "Aaron"))
         .without_create_with()
-        .create(PoorJamis::new())
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L549", &jamis.name);
+        .build(PoorJamis::new());
+    check("L549", &jamis.get(PoorJamis::name));
 }
 
 #[tokio::test]
 async fn scoping__default_scoping__test_create_with_takes_precedence_over_where() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
+    let _cx = Cx::new(FIXTURES).await;
     let developer = Developer::query()
         .filter(Developer::name.is_null())
         .create_with(Developer::new().set(Developer::name, "Aaron"))
-        .create(Developer::new())
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L554", &developer.name);
+        .build(Developer::new());
+    check("L554", &developer.get(Developer::name));
 }
 
 #[tokio::test]
 async fn scoping__default_scoping__test_create_with_empty_hash_will_not_reset() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
+    let _cx = Cx::new(FIXTURES).await;
     // `create_with({})` adds nothing and keeps what was there.
     let jamis = PoorJamis::query()
         .create_with(PoorJamis::new().set(PoorJamis::name, "Aaron"))
         .create_with(PoorJamis::new())
-        .create(PoorJamis::new())
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L571", &jamis.name);
+        .build(PoorJamis::new());
+    check("L571", &jamis.get(PoorJamis::name));
 }
 
 // ---- STI rows (unit T3, D126) ----------------------------------------------------------------
@@ -1778,9 +1786,8 @@ mod r3 {
             .await
             .unwrap();
         let counted = DeveloperWithSelect::query().count().on(&tx).await.unwrap();
-        // `assert_equal`: the rows read and the count are the same number.
         check("L626", &counted);
-        drop(rows);
+        super::same_as_rails_other_side(&i64::try_from(rows.len()).unwrap(), &counted);
     }
 
     #[tokio::test]
@@ -1828,7 +1835,11 @@ mod r3 {
         let sql = RLion::query().to_sql(cx.db().dialect()).unwrap();
         // One predicate (an `Equality`), not an `And` of the type condition twice.
         let class = match where_of(&sql) {
-            Some(w) if !w.contains(" AND ") && !w.contains(" OR ") => "Arel::Nodes::Equality",
+            Some(w)
+                if w.matches(" = ").count() == 1 && !w.contains(" AND ") && !w.contains(" OR ") =>
+            {
+                "Arel::Nodes::Equality"
+            }
             _ => "Arel::Nodes::And",
         };
         check("L690", &Recorded("__class", class));

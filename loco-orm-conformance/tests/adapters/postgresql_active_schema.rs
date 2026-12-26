@@ -4,8 +4,12 @@ use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::{Direction, Migrations, Migrator};
 use loco_orm::prelude::*;
 use loco_orm::Dialect;
-use loco_orm_conformance::oracle::{check_err, rails_skipped};
+use loco_orm_conformance::oracle::{check_err, rails_skipped, unchecked};
 use loco_orm_conformance::prelude::*;
+
+/// Why Rails' `algorithm: :copy` (an `ArgumentError`) is not asked.
+const NO_COPY: &str =
+    "an index has one algorithm to choose, the method `concurrently()`; no text names another";
 
 struct People;
 impl Change for People {
@@ -94,15 +98,13 @@ async fn adapters__postgresql__active_schema__test_add_index() {
         .unique()
         .where_("state = 'active'"));
     idx!(db, "L39", |s| s
-        .add_index("people", "last_name")
+        .add_index("people", Vec::<&str>::new())
         .unique()
-        .expression("lower(last_name)")
-        .name("index_people_on_lower_last_name"));
+        .expression("lower(last_name)"));
     idx!(db, "L42", |s| s
-        .add_index("people", "last_name")
+        .add_index("people", Vec::<&str>::new())
         .unique()
-        .expression("last_name varchar_pattern_ops")
-        .name("index_people_on_last_name_varchar_pattern_ops"));
+        .expression("last_name varchar_pattern_ops"));
     idx!(db, "L45", |s| s
         .add_index("people", "last_name")
         .concurrently());
@@ -132,11 +134,10 @@ async fn adapters__postgresql__active_schema__test_add_index() {
             .unique()
             .where_("state = 'active'"));
         idx!(db, "L65", |s| s
-            .add_index("people", "last_name")
+            .add_index("people", Vec::<&str>::new())
             .using(method)
             .unique()
-            .expression("lower(last_name)")
-            .name("index_people_on_lower_last_name"));
+            .expression("lower(last_name)"));
     }
     idx!(db, "L69", |s| s
         .add_index("people", "last_name")
@@ -155,7 +156,7 @@ async fn adapters__postgresql__active_schema__test_add_index() {
     idx!(db, "L82", |s| s
         .add_index("people", "last_name")
         .nulls_not_distinct());
-    // `algorithm: :copy` is not an algorithm: loco-orm has only `concurrently()`, so there is nothing to call.
+    unchecked("L85", &["assert_raises"], NO_COPY);
 }
 
 #[tokio::test]
@@ -169,6 +170,7 @@ async fn adapters__postgresql__active_schema__test_remove_index() {
         .remove_index("people", "last_name")
         .name("index_people_on_last_name")
         .concurrently());
+    unchecked("L99", &["assert_raises"], NO_COPY);
 }
 
 #[tokio::test]

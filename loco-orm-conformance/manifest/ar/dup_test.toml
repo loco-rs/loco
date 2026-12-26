@@ -166,7 +166,7 @@ ruby = "test_dup_after_initialize_callbacks"
 class = "ActiveRecord::DupTest"
 kind = "def"
 status = "port"
-decision = "D148"
+decision = "D743"
 tags = ["was:na(R09)", "t1f:was:na(R09)"]
 
 [[test]]

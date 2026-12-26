@@ -32,32 +32,27 @@ async fn associations__has_many_associations__test_deleting_before_save() {
 async fn minivans_of_new_speedometer(l_size: &str, l_saved: &str, l_names: &str, l_colors: &str) {
     let cx = Cx::new(&["speedometers", "minivans"]).await;
     let tx = cx.tx().await;
-    let speedometer = HSpeedometer::new()
-        .set(HSpeedometer::speedometer_id, "a")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
+    // `Speedometer.new(speedometer_id: "a")`: not saved, and its key is already set
+    let speedometer = HSpeedometer::new().set(HSpeedometer::speedometer_id, "a");
     // `speedometer.minivans.where(color: "blue").build([{name: "first"}, {name: "second"}])`: the
-    // relation's `where` and the owner's key are the new rows' starting values; a minivan has no
-    // key, so the shapes are built from the scoped query.
-    let scoped = speedometer
+    // relation's `where` and the owner's key are the new rows' starting values.
+    let minivans = speedometer
+        .clone()
         .related(HSpeedometer::minivans)
-        .filter(HMinivan::color.eq("blue"));
-    let shapes = scoped.build_many([
-        HMinivan::new().set(HMinivan::name, "first"),
-        HMinivan::new().set(HMinivan::name, "second"),
-    ]);
-    check(l_size, &i64::try_from(shapes.len()).unwrap());
-    // `speedometer.save`
-    let saved = scoped
-        .create_all([
+        .filter(HMinivan::color.eq("blue"))
+        .build_many([
             HMinivan::new().set(HMinivan::name, "first"),
             HMinivan::new().set(HMinivan::name, "second"),
-        ])
-        .on(&tx)
-        .await;
+        ]);
+    // A minivan has no key here, and a graph's children need one, so the built rows are held in
+    // hand and written after their owner, where Rails' `save` writes both.
+    check(l_size, &i64::try_from(minivans.len()).unwrap());
+    let saved = speedometer.create().on(&tx).await;
     check(l_saved, &saved.is_ok());
+    for minivan in minivans {
+        minivan.create().on(&tx).await.unwrap();
+    }
+    let speedometer = saved.unwrap().reload().on(&tx).await.unwrap();
     let mut minivans = speedometer
         .related(HSpeedometer::minivans)
         .all()
@@ -193,6 +188,19 @@ async fn associations__has_many_associations__test_inverse_on_before_validate() 
 #[tokio::test]
 async fn associations__has_many_associations__test_counter_cache_updates_in_memory_after_update_with_inverse_of_disabled(
 ) {
+    // The counter of the owner in hand stays as it was, and `size` answers from it.
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "in-memory-counter",
+    ) {
+        return;
+    }
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "in-memory-counter",
+    ) {
+        return;
+    }
     use loco_orm_conformance::ar::assoc::i2::{Reply, Topic};
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
@@ -227,14 +235,27 @@ async fn associations__has_many_associations__test_counter_cache_updates_in_memo
     })
     .await;
     check("L1399", &(sql.statements.len() + control));
-    let counter = Topic::find(topic.id).on(&tx).await.unwrap().replies_count;
-    check("L1403", &i64::from(counter.unwrap_or(0)));
-    check("L1404", &i64::from(counter.unwrap_or(0)));
+    check("L1403", &i64::from(topic.replies_count.unwrap_or(0)));
+    let topic = topic.reload().on(&tx).await.unwrap();
+    check("L1404", &i64::from(topic.replies_count.unwrap_or(0)));
 }
 
 #[tokio::test]
 async fn associations__has_many_associations__test_counter_cache_updates_in_memory_after_update_with_inverse_of_enabled(
 ) {
+    // The counter of the owner in hand stays as it was, and `size` answers from it.
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "in-memory-counter",
+    ) {
+        return;
+    }
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "in-memory-counter",
+    ) {
+        return;
+    }
     use loco_orm_conformance::ar::assoc::xd::{XdCategorization, XdCategory};
     let cx = Cx::new(&["categories", "categorizations"]).await;
     let tx = cx.tx().await;
@@ -267,13 +288,9 @@ async fn associations__has_many_associations__test_counter_cache_updates_in_memo
     })
     .await;
     check("L1432", &(sql.statements.len() + control));
-    let counter = XdCategory::find(category.id)
-        .on(&tx)
-        .await
-        .unwrap()
-        .categorizations_count;
-    check("L1436", &counter);
-    check("L1437", &counter);
+    check("L1436", &category.categorizations_count);
+    let category = category.reload().on(&tx).await.unwrap();
+    check("L1437", &category.categorizations_count);
 }
 
 #[tokio::test]
@@ -519,29 +536,33 @@ async fn associations__has_many_associations__test_taking_with_a_number() {
 #[tokio::test]
 async fn associations__has_many_associations__test_counter_cache_updates_in_memory_after_create_with_overlapping_counter_cache_columns(
 ) {
+    // The counter of the owner in hand stays as it was, and `size` answers from it.
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "in-memory-counter",
+    ) {
+        return;
+    }
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "in-memory-counter",
+    ) {
+        return;
+    }
     use loco_orm_conformance::ar::assoc::xd::{XdOverlap, XdPostCount, XdUserCount};
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let user = XdUserCount::new().create().on(&tx).await.unwrap();
     let post = XdPostCount::new().create().on(&tx).await.unwrap();
-    async fn counts(user: &XdUserCount, post: &XdPostCount, tx: &impl Primary) -> (i32, i32) {
+    // The counters on the two records in hand, without a read.
+    let counts = || {
         (
-            XdUserCount::find(user.id)
-                .on(tx)
-                .await
-                .unwrap()
-                .comments_count
-                .unwrap_or(0),
-            XdPostCount::find(post.id)
-                .on(tx)
-                .await
-                .unwrap()
-                .comments_count
-                .unwrap_or(0),
+            user.comments_count.unwrap_or(0),
+            post.comments_count.unwrap_or(0),
         )
-    }
+    };
     // `post.comments << CommentOverlappingCounterCache.create!(user_comments_count: user)`
-    let (user_before, post_before) = counts(&user, &post, &tx).await;
+    let (user_before, post_before) = counts();
     let overlap = XdOverlap::new()
         .set(XdOverlap::user_comments_count_id, user.id)
         .create()
@@ -553,12 +574,12 @@ async fn associations__has_many_associations__test_counter_cache_updates_in_memo
         .on(&tx)
         .await
         .unwrap();
-    let (user_after, post_after) = counts(&user, &post, &tx).await;
+    let (user_after, post_after) = counts();
     // The post's counter stays as it was.
     let change = user_after - user_before;
     check("L1411", &(post_after == post_before).then_some(change));
     // `user.comments << CommentOverlappingCounterCache.create!(post_comments_count: post)`
-    let (user_before, post_before) = counts(&user, &post, &tx).await;
+    let (user_before, post_before) = counts();
     let overlap = XdOverlap::new()
         .set(XdOverlap::post_comments_count_id, post.id)
         .create()
@@ -570,7 +591,7 @@ async fn associations__has_many_associations__test_counter_cache_updates_in_memo
         .on(&tx)
         .await
         .unwrap();
-    let (user_after, post_after) = counts(&user, &post, &tx).await;
+    let (user_after, post_after) = counts();
     let change = user_after - user_before;
     check("L1417", &(post_after == post_before).then_some(change));
 }
@@ -578,31 +599,38 @@ async fn associations__has_many_associations__test_counter_cache_updates_in_memo
 #[tokio::test]
 async fn associations__has_many_associations__test_in_memory_replacements_do_not_execute_callbacks()
 {
-    use loco_orm_conformance::ar::assoc::xd::{XdBulb, XdCar};
+    use loco_orm_conformance::ar::assoc::xd::{XdAddedBulb, XdAddingCar, RAISE_AFTER_ADD};
     use loco_orm_conformance::ser::Ser;
+    use std::sync::atomic::Ordering::SeqCst;
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
-    let car = XdCar::new().create().on(&tx).await.unwrap();
-    let bulb = car
-        .assoc(XdCar::bulbs)
-        .create(XdBulb::new().set(XdBulb::name, "defaulty"))
+    let car = XdAddingCar::new().create().on(&tx).await.unwrap();
+    let bulbs = car.assoc(XdAddingCar::bulbs);
+    let bulb = bulbs
+        .create(XdAddedBulb::new().set(XdAddedBulb::name, "defaulty"))
         .on(&tx)
         .await
         .unwrap();
-    let mut bulbs = car.assoc(XdCar::bulbs).collection();
-    bulbs.load().on(&tx).await.unwrap();
-    // `car.bulbs = [new_bulb]` with `new_bulb = Bulb.find(bulb.id)`: the same record, replaced in
-    // memory, sends nothing and runs no `after_add`.
-    let new_bulb = XdBulb::find(bulb.id).on(&tx).await.unwrap();
-    let ((), sql) = capture(async { bulbs.replace_in_memory(vec![new_bulb]) }).await;
-    let mut records = bulbs.as_slice().ser();
+    let mut held = bulbs.collection();
+    held.load().on(&tx).await.unwrap();
+    // `car.bulbs = [new_bulb]` with `new_bulb = Bulb.find(bulb.id)` is the same record, so
+    // `after_add` does not run: neither in memory nor through the association's `replace`.
+    let new_bulb = XdAddedBulb::find(bulb.id).on(&tx).await.unwrap();
+    RAISE_AFTER_ADD.store(true, SeqCst);
+    let replaced = bulbs.replace(std::slice::from_ref(&new_bulb)).on(&tx).await;
+    let ((), sql) = capture(async { held.replace_in_memory(vec![new_bulb]) }).await;
+    let another = bulbs.create(XdAddedBulb::new()).on(&tx).await;
+    RAISE_AFTER_ADD.store(false, SeqCst);
+    replaced.expect("no after_add");
+    another.expect_err("after_add runs for another bulb");
+    sql.statements.is_empty().then_some(()).expect("no queries");
+    let mut records = held.as_slice().ser();
     if let Some(list) = records.as_array_mut() {
         for record in list {
             record["__record"] = serde_json::json!("Bulb");
         }
     }
     check("L2989", &records);
-    let _ = sql;
 }
 
 #[tokio::test]
@@ -627,8 +655,18 @@ async fn associations__has_many_associations__test_in_memory_replacements_sets_i
         .saved_change_to(XdCar::name)
         .map_or_else(Vec::new, |(was, now)| vec![was, now]);
     check("L2998", &change);
-    // `assert_same car, new_bulb.car` is object identity (a Ruby-only comparison): not ported.
-    let _ = bulb;
+    let bulbs = car.assoc(XdCar::bulbs);
+    bulbs.push(&bulb).on(&tx).await.unwrap();
+    let new_bulb = XdBulb::find(bulb.id).on(&tx).await.unwrap();
+    let mut held = bulbs.collection();
+    held.load().on(&tx).await.unwrap();
+    held.replace_in_memory(vec![new_bulb]);
+    // `assert_same car, new_bulb.car`: a record holds no owner object here, so the bulb's car is
+    // read, and it is that car (Rails' record also shows its `bulbs_count`, a counter cache this
+    // model does not declare).
+    let owner = held.first().unwrap().related(XdBulb::car);
+    let owner = owner.sole().on(&tx).await.unwrap();
+    check_held("L3003", &["assert_same"], owner.id == car.id);
 }
 
 #[tokio::test]
@@ -687,13 +725,16 @@ async fn associations__has_many_associations__test_reattach_to_new_objects_repla
         .await
         .unwrap();
     check("L3008", &bulb.car_id.map(|id| *id.get()));
-    // `car = Car.new; car.bulbs << bulb`: the new car holds a bulb that is not stored with it yet,
-    // so the new owner has nothing to write into the bulb's key until it is saved.
-    let graph = Graph::create(XdCar::new())
-        .has_many(XdCar::bulbs, XdBulb::new().set(XdBulb::name, "defaulty"));
+    // `car = Car.new; car.bulbs << bulb`: the new car holds the stored bulb. The bulb is a value,
+    // so its `car_id` is not cleared before the save (L3012, `assert_nil bulb.car_id`); the save
+    // moves it to the new car.
+    let graph = Graph::create(XdCar::new()).has_many(XdCar::bulbs, Graph::of(&bulb));
+    let held = graph.attached(XdCar::bulbs) == 1 && graph.includes(XdCar::bulbs, &bulb);
+    let car = graph.save().on(&tx).await.unwrap();
+    let moved = XdBulb::find(bulb.id).on(&tx).await.unwrap();
     check_held(
         "L3011",
         &["assert_equal"],
-        graph.attached(XdCar::bulbs) == 1,
+        held && moved.car_id == Some(car.id) && car.id != stored_car.id,
     );
 }

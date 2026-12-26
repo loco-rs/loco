@@ -48,11 +48,10 @@ const fn sql_payload<'a>(sql: &'a str, binds: &'a [Value]) -> ExplainPayload<'a>
 async fn explain_subscriber__test_collects_nothing_if_the_payload_has_an_exception() {
     let _cx = Cx::new(&[]).await;
     let r = registry();
+    // An explainable statement, so that only the failure keeps it out.
     r.finish(&ExplainPayload {
-        name: None,
-        sql: "",
-        binds: &[],
         failed: true,
+        ..sql_payload("select 1 from users", &[])
     });
     check("L17", &pairs(&r));
 }

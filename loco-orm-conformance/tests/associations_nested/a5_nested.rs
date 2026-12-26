@@ -19,8 +19,23 @@ fn autosaves<R: Relation>(_relation: R) -> bool {
     R::AUTOSAVE == Some(true)
 }
 
-fn trinket_params(json: &str) -> NestedTrinketParams {
-    serde_json::from_str(json).unwrap()
+/// `{ ship_attributes: { id:, parts_attributes: [{ id:, trinkets_attributes: [trinket] }] } }`.
+fn ship_params(ship: &NestedShip, part: &NestedPart, trinket: &str) -> NestedShipParams {
+    serde_json::from_str(&format!(
+        r#"{{"id": {}, "parts_attributes": [{{"id": {}, "trinkets_attributes": [{trinket}]}}]}}"#,
+        ship.id.get(),
+        part.id.get()
+    ))
+    .unwrap()
+}
+
+/// `{ parts_attributes: [{ id:, trinkets_attributes: [trinket] }] }`.
+fn part_params(part: &NestedPart, trinket: &str) -> Vec<NestedPartParams> {
+    serde_json::from_str(&format!(
+        r#"[{{"id": {}, "trinkets_attributes": [{trinket}]}}]"#,
+        part.id.get()
+    ))
+    .unwrap()
 }
 
 async fn pirate_with_hierarchy(
@@ -131,18 +146,9 @@ async fn nested_attributes__test_when_great_grandchild_changed_via_attributes_sa
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (pirate, ship, part, trinket) = pirate_with_hierarchy(&tx).await;
-    let params = trinket_params(&format!(
-        r#"{{"id": {}, "name": "changed"}}"#,
-        trinket.id.get()
-    ));
+    let params = format!(r#"{{"id": {}, "name": "changed"}}"#, trinket.id.get());
     Graph::of(&pirate)
-        .has_one(
-            NestedPirate::ship,
-            Graph::of(&ship).has_many(
-                NestedShip::parts,
-                Graph::of(&part).nested(NestedPart::trinkets, params),
-            ),
-        )
+        .nested(NestedPirate::ship, ship_params(&ship, &part, &params))
         .save()
         .on(&tx)
         .await
@@ -160,18 +166,9 @@ async fn nested_attributes__test_when_great_grandchild_marked_for_destruction_vi
     let tx = cx.tx().await;
     let (pirate, ship, part, trinket) = pirate_with_hierarchy(&tx).await;
     let before = trinkets(&part, &tx).await;
-    let params = trinket_params(&format!(
-        r#"{{"id": {}, "_destroy": true}}"#,
-        trinket.id.get()
-    ));
+    let params = format!(r#"{{"id": {}, "_destroy": true}}"#, trinket.id.get());
     Graph::of(&pirate)
-        .has_one(
-            NestedPirate::ship,
-            Graph::of(&ship).has_many(
-                NestedShip::parts,
-                Graph::of(&part).nested(NestedPart::trinkets, params),
-            ),
-        )
+        .nested(NestedPirate::ship, ship_params(&ship, &part, &params))
         .save()
         .on(&tx)
         .await
@@ -187,15 +184,9 @@ async fn nested_attributes__test_when_great_grandchild_added_via_attributes_savi
     let (pirate, ship, part, _trinket) = pirate_with_hierarchy(&tx).await;
     let before = trinkets(&part, &tx).await;
     Graph::of(&pirate)
-        .has_one(
+        .nested(
             NestedPirate::ship,
-            Graph::of(&ship).has_many(
-                NestedShip::parts,
-                Graph::of(&part).nested(
-                    NestedPart::trinkets,
-                    trinket_params(r#"{"name": "created"}"#),
-                ),
-            ),
+            ship_params(&ship, &part, r#"{"name": "created"}"#),
         )
         .save()
         .on(&tx)
@@ -236,15 +227,9 @@ async fn nested_attributes__test_when_grandchild_changed_via_attributes_saving_p
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (ship, part, trinket) = ship_with_hierarchy_of(None, &tx).await;
-    let params = trinket_params(&format!(
-        r#"{{"id": {}, "name": "changed"}}"#,
-        trinket.id.get()
-    ));
+    let params = format!(r#"{{"id": {}, "name": "changed"}}"#, trinket.id.get());
     Graph::of(&ship)
-        .has_many(
-            NestedShip::parts,
-            Graph::of(&part).nested(NestedPart::trinkets, params),
-        )
+        .nested(NestedShip::parts, part_params(&part, &params))
         .save()
         .on(&tx)
         .await
@@ -262,15 +247,9 @@ async fn nested_attributes__test_when_grandchild_marked_for_destruction_via_attr
     let tx = cx.tx().await;
     let (ship, part, trinket) = ship_with_hierarchy_of(None, &tx).await;
     let before = trinkets(&part, &tx).await;
-    let params = trinket_params(&format!(
-        r#"{{"id": {}, "_destroy": true}}"#,
-        trinket.id.get()
-    ));
+    let params = format!(r#"{{"id": {}, "_destroy": true}}"#, trinket.id.get());
     Graph::of(&ship)
-        .has_many(
-            NestedShip::parts,
-            Graph::of(&part).nested(NestedPart::trinkets, params),
-        )
+        .nested(NestedShip::parts, part_params(&part, &params))
         .save()
         .on(&tx)
         .await
@@ -286,12 +265,9 @@ async fn nested_attributes__test_when_grandchild_added_via_attributes_saving_par
     let (ship, part, _trinket) = ship_with_hierarchy_of(None, &tx).await;
     let before = trinkets(&part, &tx).await;
     Graph::of(&ship)
-        .has_many(
+        .nested(
             NestedShip::parts,
-            Graph::of(&part).nested(
-                NestedPart::trinkets,
-                trinket_params(r#"{"name": "created"}"#),
-            ),
+            part_params(&part, r#"{"name": "created"}"#),
         )
         .save()
         .on(&tx)
@@ -439,6 +415,7 @@ async fn nested_attributes__test_when_extra_records_exist_for_associations_valid
     let (pirate, ship, part, trinket) = pirate_with_hierarchy(&tx).await;
     NestedShip::new()
         .set(NestedShip::name, "The Black Rock")
+        .set(NestedShip::pirate_id, pirate.id)
         .create()
         .on(&tx)
         .await
@@ -515,11 +492,20 @@ async fn nested_attributes__test_if_association_is_not_loaded_and_association_re
 }
 
 /// `@ship.parts_attributes = [{ id: @part.id, trinkets_attributes: [{ id: @trinket.id, name: "Ruby" }] }]`: the part is
-/// unchanged ("Mast"), the one target stays one, and the grandchild is saved with the ship (`:1114`). The grandchild is
-/// read after the save: a draft holds one level.
+/// unchanged ("Mast"), the one target stays one, and the grandchild is saved with the ship (`:1114`). Rails also reads the
+/// grandchild before the save (L1121); a draft of `targets` holds one level, so here it is read after it.
 #[tokio::test]
 async fn nested_attributes__test_if_association_is_not_loaded_and_child_doesn_t_change_and_i_am_saving_a_grandchild_then_in_memory_record_should_be_used(
 ) {
+    if known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "nested-target-second-level",
+    ) || known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "nested-target-second-level",
+    ) {
+        return;
+    }
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (ship, part, trinket) = ship_with_hierarchy_of(None, &tx).await;
@@ -532,16 +518,20 @@ async fn nested_attributes__test_if_association_is_not_loaded_and_child_doesn_t_
     let graph = Graph::of(&ship).nested(NestedShip::parts, params);
     let targets = graph.targets(NestedShip::parts);
     check("L1116", &targets.len());
-    check(
-        "L1117",
-        &targets[0]
-            .get(NestedPart::name)
-            .or_else(|| part.name.clone()),
-    );
+    let loaded = graph.load_target(NestedShip::parts).on(&tx).await.unwrap();
+    check("L1117", &loaded.stored[0].0.name);
     let again = graph.targets(NestedShip::parts).len();
     check_held("L1118", &["assert_no_difference"], again == 1);
     graph.save().on(&tx).await.unwrap();
-    let ruby = NestedTrinket::find(trinket.id).on(&tx).await.unwrap().name;
+    let parts = ship.related(NestedShip::parts).all().on(&tx).await.unwrap();
+    let ruby = parts[0]
+        .related(NestedPart::trinkets)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap()[0]
+        .name
+        .clone();
     check("L1121", &ruby);
     check("L1123", &ruby);
 }
@@ -557,6 +547,8 @@ async fn nested_attributes__test_should_not_assign_destroy_key_to_a_record() {
         serde_json::from_str(r#"{"foo": {"_destroy": "0"}}"#).unwrap();
     let graph = Graph::of(&ship).nested(NestedShip::parts, params);
     let targets = graph.targets(NestedShip::parts);
-    let plain = targets.iter().all(|t| t.get(NestedPart::name).is_none());
+    // One part is built, and it has no name.
+    let plain =
+        targets.len() == 1 && targets[0].new_record() && targets[0].get(NestedPart::name).is_none();
     check_held("L769", &["assert_nothing_raised"], plain);
 }

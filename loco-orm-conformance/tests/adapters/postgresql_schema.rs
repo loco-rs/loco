@@ -1410,7 +1410,19 @@ async fn adapters__postgresql__schema__test_pk_and_sequence_for_with_schema_spec
     }
     let m = setup().await;
     unmatched_pk(&m).await;
-    // `pk, seq = pk_and_sequence_for(given)`; the sequence's `Name` is a Rails object (opaque).
+    // `pk, seq = pk_and_sequence_for(given)`; `PostgreSQL::Name.new(schema, sequence)` is recorded by its state.
+    let name = |p: &Option<loco_orm::migrate::reflect::PkSequence>| {
+        p.as_ref().map(|p| {
+            serde_json::json!({
+                "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+                "ivars": {
+                    "@schema": p.schema,
+                    "@identifier": p.name,
+                    "@parts": [p.schema, p.name],
+                },
+            })
+        })
+    };
     let first = m
         .db()
         .schema()
@@ -1421,6 +1433,7 @@ async fn adapters__postgresql__schema__test_pk_and_sequence_for_with_schema_spec
         "L496",
         &first.as_ref().map(|p| p.column.clone()).unwrap_or_default(),
     );
+    check("L497", &name(&first));
     let second = m
         .db()
         .schema()
@@ -1434,6 +1447,7 @@ async fn adapters__postgresql__schema__test_pk_and_sequence_for_with_schema_spec
             .map(|p| p.column.clone())
             .unwrap_or_default(),
     );
+    check("L498", &name(&second));
     teardown(&m).await;
 }
 

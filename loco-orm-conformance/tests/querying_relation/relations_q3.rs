@@ -445,6 +445,15 @@ async fn relations__test_order_using_scoping() {
         .await
         .unwrap();
     check("L1820", &car1.and_then(|c| c.name));
+    let scope = FastCar::query().order(FastCar::id.desc()).scoping();
+    let car2 = scope
+        .all()
+        .order(FastCar::id.asc())
+        .first()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L1825", &car2.and_then(|c| c.name));
 }
 
 /// `Developer.all.select { |d| d.id % 2 == 0 }`: a block `select` is iterator filtering over the
