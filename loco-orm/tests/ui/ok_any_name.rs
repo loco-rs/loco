@@ -170,9 +170,9 @@ macro_rules! words {
 
 words! {
     w_on on w_db db w_self_ self_ w_value value w_id_ id_ w_row row w_out out w_changes changes
-    w_draft draft w_errors errors w_name name w_model model w_table table w_column column
+    w_draft draft w_name name w_model model w_table table w_column column
     w_index index w_field field w_result result w_some some w_ok ok w_f f w_s s w_e e w_x x
-    w_record record w_with with w_set set w_clone clone w_default default w_core core w_std std
+    w_record record w_with with w_set set w_default default w_core core w_std std
 }
 
 fn main() {}
