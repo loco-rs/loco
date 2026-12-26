@@ -483,11 +483,6 @@ async fn locking__test_lock_with_custom_column_without_default_queries_count() {
 
 #[tokio::test]
 async fn locking__test_explicit_update_lock_column_raise_error() {
-    if known_gap(OracleDialect::Sqlite, "lock-assignment-no-change")
-        || known_gap(OracleDialect::Postgres, "lock-assignment-no-change")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let person = Person::find(Id::new(1)).on(&tx).await.unwrap();
@@ -930,14 +925,14 @@ async fn locking__test_custom_lock_when_preventing_writes() {
 
 /// Rails `while_preventing_writes { person.with_lock { } }`: a scope that prevents writes, and the
 /// `with_lock` of the block it is in.
-async fn with_lock_prevented(cx: &Cx, person: &People) -> Result<()> {
+async fn with_lock_prevented(cx: &Cx, person: &People, options: TxOptions) -> Result<()> {
     let base = Base("primary");
     Registry::new()
         .connect(base, ShardKey::DEFAULT, cx.db().clone())
         .route(base, &Scope::new().preventing_writes(true))?
         .transaction(async |_| {
             Current::get()?
-                .with_lock(person, TxOptions::default(), async |_, _| Ok(()))
+                .with_lock(person, options, async |_, _| Ok(()))
                 .await
         })
         .await
@@ -952,24 +947,28 @@ async fn locking__test_with_lock_when_preventing_writes() {
     }
     let cx = Cx::isolated(FIXTURES).await;
     let person = People::last().on(cx.db()).await.unwrap().unwrap();
-    check_err("L916", &with_lock_prevented(&cx, &person).await);
+    check_err(
+        "L916",
+        &with_lock_prevented(&cx, &person, TxOptions::new()).await,
+    );
+}
+
+/// `CUSTOM_LOCK`: `FOR SHARE` on PostgreSQL, the plain lock on SQLite.
+fn custom_lock() -> TxOptions {
+    match OracleDialect::current() {
+        OracleDialect::Postgres => TxOptions::new().lock_for_share(),
+        OracleDialect::Sqlite => TxOptions::new(),
+    }
 }
 
 #[tokio::test]
 async fn locking__test_custom_with_lock_when_preventing_writes() {
-    // `CUSTOM_LOCK` is `FOR UPDATE` on SQLite, which `with_lock` takes, and `FOR SHARE` on PostgreSQL.
-    if known_gap(OracleDialect::Sqlite, "with-lock-write-guard")
-        || known_gap(OracleDialect::Postgres, "with-lock-custom-mode")
-    {
-        return;
-    }
     let cx = Cx::isolated(FIXTURES).await;
     let person = People::last().on(cx.db()).await.unwrap().unwrap();
-    // `while_preventing_writes { person.with_lock(CUSTOM_LOCK) { } }`
+    // `person.with_lock(CUSTOM_LOCK) { }`, where writes are allowed, sends the lock it was given.
     let (sent, sql) = capture(
-        person
-            .with_lock(async |_, _| Ok::<_, Error>(()))
-            .on(cx.db()),
+        cx.db()
+            .with_lock(&person, custom_lock(), async |_, _| Ok::<_, Error>(())),
     )
     .await;
     sent.unwrap();
@@ -979,7 +978,11 @@ async fn locking__test_custom_with_lock_when_preventing_writes() {
         &["assert_raises"],
         share == (OracleDialect::current() == OracleDialect::Postgres),
     );
-    check_err("L938#0", &with_lock_prevented(&cx, &person).await);
+    // `while_preventing_writes { person.with_lock(CUSTOM_LOCK) { } }`
+    check_err(
+        "L938#0",
+        &with_lock_prevented(&cx, &person, custom_lock()).await,
+    );
 }
 
 #[tokio::test]

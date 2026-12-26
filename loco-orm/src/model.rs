@@ -3732,7 +3732,7 @@ pub struct DelegatedInfo {
 impl crate::exec::Transaction<'_> {
     /// Rails `record.with_lock(requires_new: true, joinable: ..) { .. }` inside this
     /// transaction: a savepoint block with `options` that re-reads `record`'s row `FOR UPDATE`
-    /// (`lock!`) and runs `f` with the savepoint and the row it got back.
+    /// (`lock!`; `options.lock_for_share()` for `FOR SHARE`) and runs `f` with the savepoint and the row it got back.
     pub async fn with_lock<M, F, T, Er>(
         &self,
         record: &M,
@@ -3761,7 +3761,7 @@ impl crate::exec::Transaction<'_> {
         Er: From<Error>,
     {
         self.core.check_nested(&options)?;
-        lock_in(&self.core, record, 1, options.is_joinable(), prevent, f).await
+        lock_in(&self.core, record, 1, &options, prevent, f).await
     }
 }
 
@@ -3823,15 +3823,7 @@ impl crate::exec::Savepoint<'_> {
         Er: From<Error>,
     {
         self.core.check_nested(&options)?;
-        lock_in(
-            &self.core,
-            record,
-            self.depth + 1,
-            options.is_joinable(),
-            false,
-            f,
-        )
-        .await
+        lock_in(&self.core, record, self.depth + 1, &options, false, f).await
     }
 }
 
@@ -3839,7 +3831,7 @@ async fn lock_in<M, F, T, Er>(
     core: &std::sync::Arc<crate::exec::TxCore>,
     record: &M,
     depth: u32,
-    joinable: bool,
+    options: &crate::exec::TxOptions,
     prevent: bool,
     f: F,
 ) -> std::result::Result<T, Er>
@@ -3851,12 +3843,12 @@ where
     core.savepoint(
         async |sp: &crate::exec::Savepoint<'_>| {
             let guarded = crate::exec::PreventWrites::over_if(sp, prevent);
-            let row = Query::<M>::new().lock();
+            let row = Query::<M>::new().lock_as(options.row_lock());
             let locked = row.__in_find(record.key(), &guarded).await?;
             f(sp, locked).await
         },
         depth,
-        joinable,
+        options.is_joinable(),
     )
     .await
 }

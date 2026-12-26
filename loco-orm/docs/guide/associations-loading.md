@@ -1291,7 +1291,8 @@ the walk is `batch_size(n).in_batches().load(true).start(key).finish(key)`, and 
 
 Rails lets a record say which lock version the row must hold (`car.lock_version = 42; car.save`):
 here the changeset of a `#[lock_version]` model takes `expect_lock_version`, and a row holding
-another version is `Error::Stale`. A `#[polymorphic(A, B, touch)]` field touches its target the way
+another version is `Error::Stale`. A version other than the record's is a change: `changes()` has it, and an
+update that sets nothing else is sent. 0 is the version of a row that holds NULL. A `#[polymorphic(A, B, touch)]` field touches its target the way
 `belongs_to(.., touch)` does, and a move to another target (or another class) touches both. And
 a model with hooks gets `created_at` and `updated_at` set before `before_create` runs, so a hook
 can read them (`self.born_at = created_at`).

@@ -591,7 +591,8 @@ does, whatever the SET (`hits(Counter::hits + 1)` is a column expression). Call
 string form (`update_all("hits = hits + 1")`) does (see `tests/suite_i/grp_aw_correlate/cm_update_all_expr.rs`).
 
 The lock field can be an `Option<i32>` over a nullable column with no default; a NULL
-counts as 0 and the first update leaves 1 (see `tests/suite_d/grp_st_w4/w2c_locking.rs`):
+counts as 0 and the first update leaves 1. The field holds what the row holds, so it reads
+`None` where Rails' `lock_version` answers 0 (see `tests/suite_d/grp_st_w4/w2c_locking.rs`):
 
 ```rust
 # use loco_orm::prelude::*;

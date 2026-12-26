@@ -146,7 +146,9 @@ impl Generator<'_> {
                     impl #changes<#p::OneRow> {
                         /// Expect the row to hold this lock version, not the one the record was
                         /// read with (Rails `record.lock_version = n; record.save`): the write is
-                        /// `Error::Stale` unless the row holds `n`.
+                        /// `Error::Stale` unless the row holds `n`. Another version than the
+                        /// record's is a change: it is in `changes()`, and an update that sets
+                        /// nothing else is sent.
                         #[must_use]
                         #[inline]
                         pub fn expect_lock_version(self, version: i64) -> Self {
