@@ -4,6 +4,7 @@ use loco_orm::raw;
 use loco_orm::sql::lower;
 use loco_orm::types::Bind;
 use loco_orm::Dialect;
+use loco_orm_conformance::ar::rq::expect_eq;
 use loco_orm_conformance::models::Post;
 use loco_orm_conformance::oracle::{check_match, rails_skipped};
 use loco_orm_conformance::prelude::*;
@@ -46,7 +47,11 @@ async fn adapters__postgresql__connection__test_prepare_false_with_binds() {
     let cx = Cx::isolated(&[]).await;
     // `prepared_statements` stubbed to false: a pool that prepares nothing.
     let db = connect_same_db(cx.db(), |o| o.prepared_statements(false)).await;
-    assert!(!db.prepared_statements_enabled());
+    expect_eq(
+        "prepared_statements",
+        &db.prepared_statements_enabled(),
+        &false,
+    );
     // `exec_query("SELECT $1::integer", "SQL", [42], prepare: false).rows`
     let rows = raw::query::<(i32,)>("SELECT $1::integer")
         .bind(42_i32)
@@ -55,7 +60,11 @@ async fn adapters__postgresql__connection__test_prepare_false_with_binds() {
         .await
         .unwrap();
     // `prepare: false`: the statement did not enter the registry.
-    assert_eq!(db.prepared_statements(), Vec::<String>::new());
+    expect_eq(
+        "the registry",
+        &db.prepared_statements(),
+        &Vec::<String>::new(),
+    );
     check(
         "L148",
         &rows.into_iter().map(|r| vec![r.0]).collect::<Vec<_>>(),

@@ -168,8 +168,8 @@ async fn adapters__postgresql__network__test_invalid_network_address() {
     check("L79", &cidr.before_type_cast());
     check("L80", &inet.before_type_cast());
     let saved = PostgresqlNetworkAddress::new()
-        .set(PostgresqlNetworkAddress::cidr_address, cidr.value().clone())
-        .set(PostgresqlNetworkAddress::inet_address, inet.value().clone())
+        .set(PostgresqlNetworkAddress::cidr_address, *cidr.value())
+        .set(PostgresqlNetworkAddress::inet_address, *inet.value())
         .create()
         .on(m.db())
         .await;

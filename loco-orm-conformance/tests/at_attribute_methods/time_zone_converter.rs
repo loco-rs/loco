@@ -1,6 +1,7 @@
 //! `attribute_methods/time_zone_converter_test.rb`.
 use loco_orm::types::Attr;
 use loco_orm::zone::{with_zone, TimeZone, ZonedTimeOfDayAttr};
+use loco_orm_conformance::ar::rq::expect_eq;
 use loco_orm_conformance::prelude::*;
 
 /// `topics` has `bonus_time`, a `time` column.
@@ -33,8 +34,9 @@ async fn attribute_methods__time_zone_converter__test_time_attribute_dirty_track
             .await
             .unwrap();
         // The zone is at work: 08:00 in Tokyo is 23:00 in UTC.
-        assert_eq!(
-            topic
+        expect_eq(
+            "08:00 in Tokyo, in UTC",
+            &topic
                 .bonus_time
                 .as_ref()
                 .unwrap()
@@ -42,7 +44,7 @@ async fn attribute_methods__time_zone_converter__test_time_attribute_dirty_track
                 .utc()
                 .format("%H:%M")
                 .to_string(),
-            "23:00"
+            &"23:00".to_owned(),
         );
         let pending = topic.change().set(TokyoTopic::bonus_time, eight());
         check("L62", &!pending.will_save_change_to(TokyoTopic::bonus_time));

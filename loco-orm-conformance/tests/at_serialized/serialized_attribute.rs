@@ -9,6 +9,7 @@
 use loco_orm::raw;
 use loco_orm::types::Attr;
 use loco_orm::NewRow;
+use loco_orm_conformance::ar::rq::expect_eq;
 use loco_orm_conformance::fixtures;
 use loco_orm_conformance::models::{Post, Topic};
 use loco_orm_conformance::oracle::unchecked;
@@ -564,7 +565,11 @@ async fn serialized_attribute__test_unexpected_serialized_type() {
     let loaded = ArrayTopic::find(rekey(&topic.id)).on(&tx).await;
     check_err("L351", &loaded);
     let message = loaded.err().map(|e| e.to_string()).unwrap_or_default();
-    assert!(message.contains("ArrayTopic.content"), "{message}");
+    expect_eq(
+        "the error names the column",
+        &message.contains("ArrayTopic.content"),
+        &true,
+    );
     unchecked(
         "L355",
         &["assert_equal"],
@@ -850,7 +855,11 @@ async fn serialized_attribute__test_unexpected_serialized_type_2() {
     let loaded = ArrayTopic::find(rekey(&topic.id)).on(&tx).await;
     check_err("L681", &loaded);
     let message = loaded.err().map(|e| e.to_string()).unwrap_or_default();
-    assert!(message.contains("ArrayTopic.content"), "{message}");
+    expect_eq(
+        "the error names the column",
+        &message.contains("ArrayTopic.content"),
+        &true,
+    );
     unchecked(
         "L685",
         &["assert_equal"],
@@ -1217,5 +1226,9 @@ async fn serialized_attribute__test_supports_permitted_classes_for_default_colum
         .await;
     check("L715", &saved.is_ok());
     let found = TimeTopic::find(saved.unwrap().id).on(&tx).await.unwrap();
-    assert_eq!(found.content.map(|j| j.0), Some(now));
+    expect_eq(
+        "the time read back",
+        &found.content.map(|j| j.0),
+        &Some(now),
+    );
 }

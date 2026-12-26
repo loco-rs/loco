@@ -6,6 +6,7 @@ use loco_orm::raw;
 use loco_orm::types::cast::Casted;
 use loco_orm::types::{Attr, AttributeInput, SqlType, UuidAttr};
 use loco_orm::NewRow;
+use loco_orm_conformance::ar::rq::expect_eq;
 use loco_orm_conformance::mig::{Mig, Sym};
 use loco_orm_conformance::oracle::check_err;
 use loco_orm_conformance::oracle::{check_passes, check_random_set, rails_skipped};
@@ -286,14 +287,9 @@ async fn adapters__postgresql__uuid__test_uniqueness_validation_ignores_uuid() {
             .await
     })
     .await;
-    assert_eq!(sql.statements.len(), 1);
-    match duplicate {
-        Ok(_) => check("L209", &false),
-        Err(e) => {
-            assert!(e.validation().is_some(), "{e}");
-            check("L209", &true);
-        }
-    }
+    expect_eq("one uniqueness query", &sql.statements.len(), &1);
+    let invalid = duplicate.is_err_and(|e| e.validation().is_some());
+    check("L209", &invalid);
 }
 
 #[tokio::test]
