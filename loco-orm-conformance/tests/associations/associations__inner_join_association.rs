@@ -577,12 +577,10 @@ async fn associations__inner_join_association__test_find_with_implicit_inner_joi
     let tx = cx.tx().await;
     // `.select("authors.*")`: what a query reads through a join, always.
     let (authors, sql) = Box::pin(capture(joined_authors(&tx))).await;
-    sql.statements[0]
-        .split(" FROM ")
-        .next()
-        .is_some_and(|list| list.contains(r#""authors"."#) && !list.contains(r#""posts"."#))
-        .then_some(())
-        .unwrap_or_else(|| panic!("only the authors' columns: {}", sql.statements[0]));
+    let list = sql.statements[0].split(" FROM ").next().unwrap_or_default();
+    if !list.contains(r#""authors"."#) || list.contains(r#""posts"."#) {
+        panic!("only the authors' columns: {}", sql.statements[0]);
+    }
     check("L143", &authors.is_empty());
     check("L144", &authors.iter().all(|a| !a.readonly_p()));
 }
