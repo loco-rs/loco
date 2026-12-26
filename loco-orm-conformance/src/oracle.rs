@@ -481,12 +481,7 @@ fn use_trace(what: &str, wanted: impl Fn(&Value) -> bool) {
         .iter()
         .find(|t| t["line"].as_u64() == Some(line) && wanted(t))
         .cloned()
-        .unwrap_or_else(|| {
-            panic!(
-                "oracle: `{}`: no trace on line {line} of {what}",
-                st.id
-            )
-        });
+        .unwrap_or_else(|| panic!("oracle: `{}`: no trace on line {line} of {what}", st.id));
     st.trace = picked;
     st.seen.clear();
 }

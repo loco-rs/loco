@@ -9,7 +9,9 @@ use loco_orm::KeyedRows;
 use loco_orm_conformance::ar::assoc::bm_d::*;
 use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
-use loco_orm_conformance::oracle::{Instants, check_held, check_match, check_pair_equal, known_gap};
+use loco_orm_conformance::oracle::{
+    check_held, check_match, check_pair_equal, known_gap, Instants,
+};
 use loco_orm_conformance::prelude::*;
 
 /// The timestamp a key ends in (`...-20261208043729164723`), or the epoch for a key without one.

@@ -17,7 +17,7 @@ use loco_orm_conformance::fixtures::{
     authors, categories as cat, comments, developers, posts as post_fx,
 };
 use loco_orm_conformance::mig::Sym;
-use loco_orm_conformance::oracle::{Dialect, check_held, check_passes, known_gap};
+use loco_orm_conformance::oracle::{check_held, check_passes, known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 use std::sync::atomic::Ordering;
