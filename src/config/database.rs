@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 ///   dangerously_truncate: false
 ///   dangerously_recreate: false
 /// ```
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[allow(clippy::struct_excessive_bools)]
 pub struct Database {
     /// The URI for connecting to the database. For example:
@@ -103,6 +103,13 @@ pub struct Database {
     /// slower.
     #[serde(default)]
     pub query_log_request_id: bool,
+}
+
+/// The secrets do not show.
+impl std::fmt::Debug for Database {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        crate::credentials::masked_debug(f, "Database", self)
+    }
 }
 
 /// `SQLite` settings shared by the database and the `SQLite` queue.

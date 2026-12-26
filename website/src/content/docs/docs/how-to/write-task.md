@@ -111,6 +111,8 @@ General form:
 cargo loco task <TASK_NAME> [KEY:VALUE ...]
 ```
 
+Read a password or a token with `vars.secret_arg("password").await?` in place of `cli_arg`: then `password:-` takes it from standard input. An argument is in the shell's history, and any user of the machine can see it while the task runs.
+
 ## 5. List all registered tasks
 
 ```sh

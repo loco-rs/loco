@@ -332,7 +332,8 @@ impl Worker {
             (record.await, Ran::Recorded)
         };
         if let Err(err) = recorded {
-            error!(err = err.to_string(), job = ?job, "cannot record the result of the job");
+            // Not its arguments: a mail's can hold a sign-in link.
+            error!(err = err.to_string(), job_id = %job.id, job_name = %job.name, "cannot record the result of the job");
         }
         ran
     }

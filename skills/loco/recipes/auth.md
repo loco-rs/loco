@@ -29,10 +29,10 @@ sign-in with an email address and a password, and a password reset.
 
 It also wires `src/app.rs` and `config/*.yaml`. There is no registration,
 email verification or magic link: `User::register` creates a user, and the
-tasks do it from the command line:
+tasks do it from the command line (`password:-` reads the password from standard input):
 
 ```sh
-cargo loco task user:create email:ann@example.com password:securepassword
+cargo loco task user:create email:ann@example.com password:-
 cargo loco task user:delete email:ann@example.com --yes
 ```
 

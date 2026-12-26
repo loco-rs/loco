@@ -43,7 +43,7 @@ impl QueueConfig {
     }
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct RedisQueueConfig {
     pub uri: String,
@@ -67,7 +67,14 @@ pub struct RedisQueueConfig {
     pub process: WorkerProcessConfig,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+/// The secrets do not show.
+impl std::fmt::Debug for RedisQueueConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        crate::credentials::masked_debug(f, "RedisQueueConfig", self)
+    }
+}
+
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct PostgresQueueConfig {
     pub uri: String,
@@ -113,6 +120,13 @@ pub struct PostgresQueueConfig {
     /// `NOTIFY`, which costs each one a connection. They look every `poll_interval_sec` either way.
     #[serde(default = "enable_listen_notify")]
     pub enable_listen_notify: bool,
+}
+
+/// The secrets do not show.
+impl std::fmt::Debug for PostgresQueueConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        crate::credentials::masked_debug(f, "PostgresQueueConfig", self)
+    }
 }
 
 const fn enable_listen_notify() -> bool {
