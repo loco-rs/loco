@@ -3,6 +3,7 @@
 use loco_orm::migrate::DumpOptions;
 use loco_orm::reflect::{DbVirtualTable, Reflect};
 use loco_orm_conformance::mig::Mig;
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::oracle::{check_match, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
@@ -85,7 +86,7 @@ async fn adapters__sqlite3__virtual_table__test_virtual_table_regex_matches_empt
     }
     let _m = Mig::new().await;
     let table = DbVirtualTable::parse("foo", "CREATE VIRTUAL TABLE foo USING bar()");
-    check("L47", &table.is_some());
+    check_held("L47", &["refute_nil"], table.is_some());
     check("L48", &table.as_ref().map(|t| t.module.clone()));
     check("L49", &table.map(|t| t.values.join(", ")));
 }

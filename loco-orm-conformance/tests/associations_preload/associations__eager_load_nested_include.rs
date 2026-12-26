@@ -1,5 +1,6 @@
 //! `associations/eager_load_nested_include_test.rb` (unit HY, D242): the missing-data row and the polymorphic include row (D449).
 
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -91,12 +92,11 @@ async fn associations__eager_load_nested_include__test_include_query() {
         })
     })
     .await;
-    if !seen {
-        panic!("a loaded row lacks its nested record");
-    }
-    if !sql.statements.is_empty() {
-        panic!("reading the loaded rows queried");
-    }
+    check_held(
+        "L96",
+        &["assert_no_queries"],
+        seen && sql.statements.is_empty(),
+    );
 }
 
 #[tokio::test]
@@ -146,12 +146,10 @@ async fn associations__eager_load_nested_include__test_missing_data_in_a_nested_
         .unwrap();
     let authors = NiAuthor::query()
         .filter(NiAuthor::name.eq("Davey McDave"))
-        .eager_load(NiAuthor::posts.includes(NiPost::comments))
-        .eager_load(NiAuthor::categorizations.includes(NiCategorization::category))
-        .eager_load(NiAuthor::author_favorites.includes(NiAuthorFavorite::favorite_author))
-        // Rails orders by `categories.name`, a nested-include table; the query scope offers only
-        // the top level, and the one author makes any order the same.
-        .order(NiAuthor::id)
+        .eager_load(NiAuthor::posts.eager_load(NiPost::comments))
+        .eager_load(NiAuthor::categorizations.eager_load(NiCategorization::category))
+        .eager_load(NiAuthor::author_favorites.eager_load(NiAuthorFavorite::favorite_author))
+        .order(loco_orm::sql::raw_expr::<String>("categories.name"))
         .all()
         .on(&tx)
         .await

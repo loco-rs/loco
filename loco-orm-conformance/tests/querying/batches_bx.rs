@@ -22,9 +22,26 @@ const fn sent(sql: &Sql) -> usize {
     sql.statements.len()
 }
 
+/// `assert_raise(.., match: text)`: where `text` is in the message, without the label our `Display` leads with.
+fn matched_at<T>(result: &Result<T>, text: &str) -> Option<usize> {
+    let error = result.as_ref().err()?;
+    let message = error.to_string();
+    let bare = message
+        .strip_prefix(&format!("{}: ", error.label()))
+        .unwrap_or(&message);
+    bare.find(text)
+}
+
 /// `assert_nothing_raised`: Rails records `nil`; an `Err` is its message.
 fn raised<T>(r: &Result<T>) -> Option<String> {
     r.as_ref().err().map(ToString::to_string)
+}
+
+/// `assert_kind_of Array, batch; assert_kind_of Post, batch.first` in the `nth` block: the type says the rest, the
+/// first row has to be there.
+fn check_first<T>(key: &str, nth: &mut usize, first: Option<&T>) {
+    check(&format!("{key}/{}:assert", 2 * *nth + 1), &first.is_some());
+    *nth += 1;
 }
 
 /// `assert_queries_match(/ORDER BY "posts"."id" DESC/)`: `None` when a statement matches.
@@ -77,13 +94,17 @@ async fn batches__test_warn_if_order_scope_is_set() {
 async fn batches__test_find_in_batches_should_start_from_the_start_option() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    let mut nth = 0;
     let (walked, sql) = capture(
         Post::query()
             .batch_size(1)
             .in_batches()
             .load(true)
             .start(2)
-            .each(async |_| Ok(()))
+            .each(|batch| {
+                check_first("L126", &mut nth, batch.rows().unwrap_or_default().first());
+                async { Ok(()) }
+            })
             .on(&tx),
     )
     .await;
@@ -95,13 +116,17 @@ async fn batches__test_find_in_batches_should_start_from_the_start_option() {
 async fn batches__test_find_in_batches_should_quote_batch_order_with_desc_order() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    let mut nth = 0;
     let (walked, sql) = capture(
         Post::query()
             .batch_size(1)
             .in_batches()
             .load(true)
             .order(BatchOrder::Desc)
-            .each(async |_| Ok(()))
+            .each(|batch| {
+                check_first("L163", &mut nth, batch.rows().unwrap_or_default().first());
+                async { Ok(()) }
+            })
             .on(&tx),
     )
     .await;
@@ -158,9 +183,7 @@ async fn batches__test_find_in_batches_should_not_error_by_default() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let walked = PostWithDefaultScope::query()
-        .in_batches()
-        .load(true)
-        .each(async |_| Ok(()))
+        .find_in_batches(async |_| Ok(()))
         .on(&tx)
         .await;
     check("L243", &raised(&walked));
@@ -185,7 +208,12 @@ async fn batches__test_in_batches_with_custom_columns_raises_when_non_unique_col
     let db = cx.db();
     db.clear_schema_cache();
     // Non unique column.
-    check_err("L845", &by_title(&tx).await);
+    let refused = by_title(&tx).await;
+    check_err("L845", &refused);
+    check(
+        "L845/2:assert",
+        &matched_at(&refused, "must include a primary key"),
+    );
     // Primary key column.
     let by_id = Post::query()
         .in_batches()
@@ -201,7 +229,12 @@ async fn batches__test_in_batches_with_custom_columns_raises_when_non_unique_col
         .unwrap();
     db.clear_schema_cache();
     // Non unique indexed column.
-    check_err("L859", &by_title(&tx).await);
+    let refused = by_title(&tx).await;
+    check_err("L859", &refused);
+    check(
+        "L859/2:assert",
+        &matched_at(&refused, "must include a primary key"),
+    );
     loco_orm::raw::execute("DROP INDEX index_posts_on_title")
         .run()
         .on(&tx)
@@ -217,7 +250,12 @@ async fn batches__test_in_batches_with_custom_columns_raises_when_non_unique_col
         .unwrap();
         db.clear_schema_cache();
         // Column having a unique, but partial, index.
-        check_err("L870", &by_title(&tx).await);
+        let refused = by_title(&tx).await;
+        check_err("L870", &refused);
+        check(
+            "L870/2:assert",
+            &matched_at(&refused, "must include a primary key"),
+        );
         loco_orm::raw::execute("DROP INDEX index_posts_on_title")
             .run()
             .on(&tx)
@@ -300,7 +338,8 @@ async fn batches__test_in_batches_should_start_from_the_start_option_when_using_
         .unwrap()
         .unwrap();
     let first = batch.relation().first().on(&tx).await.unwrap().unwrap();
-    check("L1067", &AsOrder(&first));
+    check("L1067#0", &AsOrder(&order));
+    check("L1067#0", &AsOrder(&first));
 }
 
 #[tokio::test]
@@ -326,7 +365,8 @@ async fn batches__test_in_batches_should_end_at_the_finish_option_when_using_com
         .on(&tx)
         .await
         .unwrap();
-    check("L1073", &AsOrder(last.last().unwrap()));
+    check("L1073#0", &AsOrder(order));
+    check("L1073#0", &AsOrder(last.last().unwrap()));
 }
 
 #[tokio::test]
@@ -334,6 +374,7 @@ async fn batches__test_find_each_with_multiple_column_ordering_and_using_composi
     let cx = Cx::new(&["posts"]).await;
     let tx = cx.tx().await;
     insert_books(&tx, [(1, 1), (2, 1), (2, 2)]).await;
+    let books = books_by_key().all().on(&tx).await.unwrap();
     let mut seen: Vec<CpkBook> = Vec::new();
     CpkBook::query()
         .batch_size(1)
@@ -347,9 +388,11 @@ async fn batches__test_find_each_with_multiple_column_ordering_and_using_composi
         .await
         .unwrap();
     for (i, book) in seen.iter().enumerate() {
+        check(&format!("L1093#{i}"), &AsBook(&books[i]));
         check(&format!("L1093#{i}"), &AsBook(book));
     }
-    check("L1096", &seen.len());
+    check("L1096#0", &books.len());
+    check("L1096#0", &seen.len());
 }
 
 #[tokio::test]
@@ -370,7 +413,8 @@ async fn batches__test_in_batches_should_start_from_the_start_option_when_using_
         .unwrap()
         .unwrap();
     let first = batch.relation().first().on(&tx).await.unwrap().unwrap();
-    check("L1107", &AsBook(&first));
+    check("L1107#0", &AsBook(&second));
+    check("L1107#0", &AsBook(&first));
 }
 
 #[tokio::test]
@@ -398,7 +442,8 @@ async fn batches__test_in_batches_should_end_at_the_finish_option_when_using_com
         .await
         .unwrap()
         .unwrap();
-    check("L1118", &AsBook(&first));
+    check("L1118#0", &AsBook(&second));
+    check("L1118#0", &AsBook(&first));
 }
 
 #[tokio::test]
@@ -424,5 +469,6 @@ async fn batches__test_in_batches_with_scope_and_multiple_column_ordering_and_us
         .unwrap()
         .unwrap();
     let first = batch.relation().first().on(&tx).await.unwrap().unwrap();
-    check("L1130", &AsBook(&first));
+    check("L1130#0", &AsBook(&firsts[1]));
+    check("L1130#0", &AsBook(&first));
 }

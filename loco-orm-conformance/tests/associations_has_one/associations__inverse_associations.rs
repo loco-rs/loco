@@ -656,14 +656,10 @@ async fn associations__inverse_associations__test_find_on_child_instance_with_id
         .on(&tx)
         .await
         .unwrap();
-    let proxy = human.assoc(Human::interests);
-    human
-        .related(Human::interests)
-        .find(interest.id)
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L608", &!proxy.collection().loaded());
+    let interests = human.assoc(Human::interests);
+    let target = interests.collection();
+    interests.query().find(interest.id).on(&tx).await.unwrap();
+    check("L608", &!target.loaded());
 }
 
 /// `interest = interests(:trainspotting)` and `created_human = Human.create!(name: "wrong human")`.
