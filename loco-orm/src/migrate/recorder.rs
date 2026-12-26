@@ -8,7 +8,10 @@ use crate::ast::ddl::DdlOp;
 use super::recorded::{
     ColumnSpec, IndexSpec, JoinTableSpec, MorphSpec, RecordedOp, TimestampsSpec,
 };
-use super::schema::{modes_swapped, ColumnBuilder, Compat, DefaultValue, Op, Schema, TableBuilder};
+use super::schema::{
+    modes_swapped, morph_defaults, morph_index_name, ColumnBuilder, Compat, DefaultValue, Op,
+    Schema, TableBuilder,
+};
 
 /// One `Op` from `ops`: their steps in order, and their inverse steps in reverse
 /// order (none when one of them has no inverse).
@@ -203,7 +206,8 @@ impl<'s, C: Fn(&mut ColumnBuilder)> JoinTable<'s, C> {
     }
 }
 
-/// The options of `add_morph` / `remove_morph`: the key type (`bigint` by default),
+/// The options of `add_morph` / `remove_morph`: the key type (a reference's by default,
+/// `bigint`, or `integer` on SQLite),
 /// `null()`, a default for the `_type` column, and `index(false)`.
 #[derive(Clone, Debug)]
 pub struct MorphBuilder {
@@ -216,17 +220,19 @@ pub struct MorphBuilder {
 
 #[derive(Clone, Copy, Debug)]
 enum Key {
-    BigInt,
+    /// What a reference is: `bigint`, SQLite's `integer`.
+    Reference,
     Uuid,
     String,
 }
 
 impl MorphBuilder {
-    const fn new() -> Self {
+    fn new(compat: Compat) -> Self {
+        let (_, index, _) = morph_defaults(compat);
         Self {
-            key: Key::BigInt,
+            key: Key::Reference,
             null: false,
-            index: true,
+            index,
             type_default: DefaultValue::none(),
             if_exists: false,
         }
@@ -279,6 +285,7 @@ impl MorphBuilder {
     fn op(&self, table: &str, name: &str, schema: &mut Schema) -> Op {
         let kind = format!("{name}_type");
         let id = format!("{name}_id");
+        let (key, _, legacy_name) = morph_defaults(schema.compat);
         let mut inner = Schema::new();
         let kind_column = |c: &mut ColumnBuilder| {
             c.string().default(self.type_default.clone());
@@ -288,7 +295,7 @@ impl MorphBuilder {
         };
         let id_column = |c: &mut ColumnBuilder| {
             match self.key {
-                Key::BigInt => c.bigint(),
+                Key::Reference => c.reference(key.clone()),
                 Key::Uuid => c.uuid(),
                 Key::String => c.string(),
             };
@@ -305,6 +312,9 @@ impl MorphBuilder {
         }
         if self.index {
             let index = inner.add_index(table, [kind.as_str(), id.as_str()]);
+            if !legacy_name {
+                index.default_name(morph_index_name(table, name));
+            }
             if self.if_exists {
                 index.if_not_exists();
             }
@@ -425,9 +435,10 @@ impl Schema {
     }
 
     /// A polymorphic reference on an existing table: `<name>_type varchar`, then `<name>_id
-    /// bigint`, both NOT NULL, and an index on the pair; inverse `remove_morph`.
+    /// bigint` (`integer` on SQLite), both NOT NULL, and an index on the pair named
+    /// `index_<table>_on_<name>`; inverse `remove_morph`.
     pub fn add_morph(&mut self, table: &str, name: &str, f: impl FnOnce(&mut MorphBuilder)) {
-        let mut m = MorphBuilder::new();
+        let mut m = MorphBuilder::new(self.compat);
         f(&mut m);
         let op = m.op(table, name, self);
         self.push(op);
@@ -436,7 +447,7 @@ impl Schema {
     /// Remove a polymorphic reference: the index, `<name>_id` and `<name>_type`
     /// (give the same options as `add_morph`); inverse `add_morph`.
     pub fn remove_morph(&mut self, table: &str, name: &str, f: impl FnOnce(&mut MorphBuilder)) {
-        let mut m = MorphBuilder::new();
+        let mut m = MorphBuilder::new(self.compat);
         f(&mut m);
         let op = flip(m.op(table, name, self));
         let op = if m.if_exists { modes_swapped(op) } else { op };

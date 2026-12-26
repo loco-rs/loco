@@ -978,6 +978,25 @@ impl Generator<'_> {
                 }
             })
         };
+        let transient_values = {
+            let pairs: Vec<Tokens> = self
+                .transients
+                .iter()
+                .filter_map(|f| {
+                    let path = f.initial.as_ref()?;
+                    let name = f.ident.unraw().to_string();
+                    Some(quote! { (#name, #p::SqlType::to_bind(&#path())) })
+                })
+                .collect();
+            (!pairs.is_empty() && self.writable).then(|| {
+                quote! {
+                    #[inline]
+                    fn __transient_initial() -> ::std::vec::Vec<(&'static str, #p::Bind)> {
+                        ::std::vec![#(#pairs),*]
+                    }
+                }
+            })
+        };
         let set_bind = {
             let arms = self.fields.iter().chain(self.transients.iter()).filter(|f| matches!(f.kind, FieldKind::Plain)).map(|f| {
                 let ident = &f.ident;
@@ -1370,6 +1389,7 @@ impl Generator<'_> {
                 #composite_order
                 #database_const
                 #initial_values
+                #transient_values
                 #integration
 
                 #filters

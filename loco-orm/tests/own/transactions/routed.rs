@@ -3,12 +3,13 @@ use std::time::Duration;
 
 use loco_orm::prelude::*;
 use loco_orm::{
-    exec::Deferred, raw, Base, ConnectOptions, DatabaseSelector, Db, DeprecatedAssociations,
-    DeprecationMode, Error, Executor, FixedClock, Registry, Resolver, Role, RoleConfig, Scope,
-    SelectorContext, Session, ShardKey, ShardSelector,
+    exec::Deferred, raw, Base, ConnectOptions, Current, DatabaseSelector, Db,
+    DeprecatedAssociations, DeprecationMode, Error, Executor, FixedClock, Registry, Resolver, Role,
+    RoleConfig, Scope, SelectorContext, Session, ShardKey, ShardSelector, TxOptions,
 };
 
 use super::blocks::{carts, Cart};
+use super::handles::Entry;
 use super::{count, dbs, run, statements, targets, Log};
 
 const ONE: ShardKey = ShardKey("one");
@@ -410,4 +411,37 @@ async fn a_route_says_what_it_refuses() {
     let scope = Scope::new().preventing_writes(true);
     let quiet = registry.route(Base::ROOT, &scope).unwrap();
     assert!(prevents(&quiet));
+}
+
+/// Rails `with_lock` under `while_preventing_writes`: a locking read is refused as a write is.
+#[tokio::test]
+async fn with_lock_is_refused_where_writes_are() {
+    for db in dbs("own_rt_lock").await {
+        run(&db, ADD).await;
+        let entry = Entry::query().first().on(&db).await.unwrap().unwrap();
+        let registry = Registry::new().connect(Base::ROOT, ShardKey::DEFAULT, db.clone());
+        let scope = Scope::new().preventing_writes(true);
+        let guarded = registry.route(Base::ROOT, &scope).unwrap();
+        let sent = statements(&db);
+        let (in_block, nested) = guarded
+            .transaction::<_, _, Error>(async |_| {
+                let ran = async |_: &Current, _: Entry| Ok::<_, Error>(());
+                let current = Current::get()?;
+                let in_block = current.with_lock(&entry, TxOptions::new(), ran).await;
+                let nested = current
+                    .transaction(async |inner| inner.with_lock(&entry, TxOptions::new(), ran).await)
+                    .await;
+                Ok((in_block, nested))
+            })
+            .await
+            .unwrap();
+        for refused in [in_block, nested] {
+            assert!(
+                matches!(refused, Err(Error::ReadOnly { .. })),
+                "{:?}: {refused:?}",
+                db.dialect()
+            );
+        }
+        assert_eq!(sent.count("SELECT"), 0, "{:?}", sent.all());
+    }
 }

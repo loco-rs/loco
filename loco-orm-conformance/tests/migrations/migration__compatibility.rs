@@ -222,8 +222,8 @@ async fn migration__compatibility__test_change_table_with_polymorphic_reference_
         m.apply(move |s| {
             s.compat(level);
             s.change_table("testings", |t| {
-                t.morph("widget").null();
-                t.morph("gizmo").null();
+                t.morph("widget").null().index(true);
+                t.morph("gizmo").null().index(true);
             });
         })
         .await
@@ -249,8 +249,8 @@ async fn migration__compatibility__test_create_join_table_with_polymorphic_refer
         m.apply(move |s| {
             s.compat(level);
             s.create_join_table("more", "testings", |t| {
-                t.morph("widget").null();
-                t.morph("gizmo").null();
+                t.morph("widget").null().index(true);
+                t.morph("gizmo").null().index(true);
             });
         })
         .await
@@ -288,10 +288,10 @@ async fn migration__compatibility__test_polymorphic_add_reference_uses_all_colum
         m.apply(move |s| {
             s.compat(level);
             s.add_morph("testings", "widget", |r| {
-                r.null();
+                r.null().index(true);
             });
             s.add_morph("testings", "gizmo", |r| {
-                r.null();
+                r.null().index(true);
             });
         })
         .await
@@ -1120,8 +1120,8 @@ async fn migration__compatibility__test_create_table_with_polymorphic_reference_
             s.compat(level);
             s.create_table("more_testings", |t| {
                 t.id();
-                t.morph("widget").null();
-                t.morph("gizmo").null();
+                t.morph("widget").null().index(true);
+                t.morph("gizmo").null().index(true);
             });
         })
         .await

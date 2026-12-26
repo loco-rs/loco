@@ -191,7 +191,8 @@ impl<M: Model> Unsaved<M> {
     }
 
     /// Rails `becomes` of a new record: the same values read as another model over the same
-    /// table. A column `T` has and `M` lacks is NULL; the discriminator is `T`'s own, not carried
+    /// table. An attribute `T` has and `M` lacks starts as in `T::new()`, else it is NULL; the
+    /// discriminator is `T`'s own, not carried
     /// (`T::new` writes it), and `changed` still counts from the table's defaults.
     #[must_use]
     pub fn becomes<T: Model>(&self) -> Unsaved<T> {
@@ -208,10 +209,28 @@ impl<M: Model> Unsaved<M> {
                 })
                 .collect()
         };
+        let mut binds = pick(&self.binds);
+        for (name, value) in T::__initial() {
+            if crate::model::column_index(M::COLUMNS, name).is_none()
+                && let Some(at) = crate::model::column_index(T::COLUMNS, name)
+            {
+                binds[at] = value;
+            }
+        }
+        let initial = T::__transient_initial();
+        let extra = T::ATTRIBUTES
+            .iter()
+            .filter(|name| crate::model::column_index(T::COLUMNS, name).is_none())
+            .map(|name| {
+                let held = self.extra.iter().chain(&initial).find(|(n, _)| n == name);
+                let bind = held.map_or(Bind::Null(LogicalType::Text), |(_, bind)| bind.clone());
+                (*name, bind)
+            })
+            .collect();
         Unsaved {
-            binds: pick(&self.binds),
+            binds,
             base: pick(&self.base),
-            extra: Vec::new(),
+            extra,
             instance: NEXT.fetch_add(1, Ordering::Relaxed),
             // Rails `becomes` shares `@errors`: the new view starts with the errors found so far.
             errors: self.errors.clone(),
@@ -223,10 +242,14 @@ impl<M: Model> Unsaved<M> {
     /// what the shape set, else the table's default, else `None`.
     #[must_use]
     pub fn get<C: crate::model::Column<Model = M>>(&self, _column: C) -> Option<C::Type> {
-        let at = M::COLUMNS.iter().position(|c| c.name == C::NAME)?;
-        self.binds
-            .get(at)
-            .and_then(<C::Type as crate::types::SqlType>::from_bind)
+        // A `#[transient]` attribute's name starts with `~`.
+        let held = match C::NAME.strip_prefix('~') {
+            Some(name) => &self.extra.iter().find(|(n, _)| *n == name)?.1,
+            None => self
+                .binds
+                .get(crate::model::column_index(M::COLUMNS, C::NAME)?)?,
+        };
+        <C::Type as crate::types::SqlType>::from_bind(held)
     }
 
     /// The key's binds when every part of it is set (Rails `id` present), else `None`.

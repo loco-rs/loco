@@ -110,20 +110,13 @@ fn or_terms(left: Option<Node>, right: Option<Node>) -> Option<Node> {
         left.map(Node::terms).unwrap_or_default(),
         right.map(Node::terms).unwrap_or_default(),
     );
-    let only_left: Vec<Node> = left
-        .iter()
-        .filter(|t| !right.contains(t))
-        .cloned()
-        .collect();
     let only_right: Vec<Node> = right
         .iter()
         .filter(|t| !left.contains(t))
         .cloned()
         .collect();
-    let mut common: Vec<Node> = left
-        .into_iter()
-        .filter(|t| !only_left.contains(t))
-        .collect();
+    let (mut common, only_left): (Vec<Node>, Vec<Node>) =
+        left.into_iter().partition(|t| right.contains(t));
     if !only_left.is_empty() && !only_right.is_empty() {
         let join = |terms: Vec<Node>| Node::from_terms(terms);
         if let (Some(a), Some(b)) = (join(only_left), join(only_right)) {
@@ -159,6 +152,7 @@ fn tables_of(node: &Node, out: &mut Vec<&'static str>) {
             tables_of(a, out);
             tables_of(b, out);
         }
+        Node::Logic(long) => long.items.iter().for_each(|n| tables_of(n, out)),
         Node::Not(a)
         | Node::BitNot(a)
         | Node::IsNull(a)

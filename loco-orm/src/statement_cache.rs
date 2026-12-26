@@ -168,6 +168,7 @@ struct Template {
     sql: SqlText,
     binds: Vec<Slot>,
     skip_cache: bool,
+    locked: bool,
     reports: Vec<crate::ast::AssociationUse>,
 }
 
@@ -255,6 +256,7 @@ impl<M: Model, A: Params> StatementCache<M, A> {
             sql: rendered.sql,
             binds,
             skip_cache: rendered.skip_cache,
+            locked: rendered.locked,
             reports: rendered.reports,
         }))
     }
@@ -269,6 +271,7 @@ impl<M: Model, A: Params> StatementCache<M, A> {
         let statement = Statement {
             reports: template.reports.clone(),
             skip_cache: template.skip_cache,
+            locked: template.locked,
             ..Statement::new(
                 template.sql.clone(),
                 template

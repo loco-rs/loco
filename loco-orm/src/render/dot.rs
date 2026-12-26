@@ -115,6 +115,9 @@ fn flatten<'a>(node: &'a Node, op: BinOp, out: &mut Vec<&'a Node>) {
             flatten(l, op, out);
             flatten(r, op, out);
         }
+        Node::Logic(long) if long.op == op => {
+            long.items.iter().for_each(|n| flatten(n, op, out));
+        }
         other => out.push(other),
     }
 }
@@ -231,6 +234,9 @@ pub fn node(n: &Node) -> DotNode {
         Node::Star => leaf("Arel::Nodes::SqlLiteral", "*"),
         Node::TableStar(t) => leaf("Arel::Nodes::SqlLiteral", &format!("{t}.*")),
         Node::Binary(l, op, r) => binary_node(n, l, *op, r),
+        Node::Logic(long) if long.items.len() == 1 => node(&long.items[0]),
+        Node::Logic(long) => logic_node(n, long.op),
+        Node::TooDeep => leaf("Arel::Nodes::SqlLiteral", ""),
         Node::Not(e) => match &**e {
             // `not_in` / `does_not_match`: Arel has a node of its own for each.
             Node::In {
@@ -431,20 +437,46 @@ const fn bit_symbol(op: BinOp) -> Option<&'static str> {
 }
 
 /// The graph of a binary node `n` (`l op r`).
+/// The text of a graph over `conditions`. The graph is made and written with a call per level, so
+/// conditions nested deep get a thread with the room for it.
+pub fn text<'n>(
+    conditions: impl IntoIterator<Item = &'n Node>,
+    graph: impl Fn() -> DotNode + Sync,
+) -> String {
+    const LEVEL: usize = 16 * 1024;
+    let levels = conditions.into_iter().map(Node::levels).max().unwrap_or(0);
+    if levels <= 32 {
+        return write(&graph());
+    }
+    std::thread::scope(|scope| {
+        std::thread::Builder::new()
+            .stack_size((levels + 64) * LEVEL)
+            .spawn_scoped(scope, || write(&graph()))
+            .ok()
+            .and_then(|thread| thread.join().ok())
+    })
+    // No thread to be had: the graph is only for reading.
+    .unwrap_or_default()
+}
+
+fn logic_node(n: &Node, op: BinOp) -> DotNode {
+    let mut items = Vec::new();
+    flatten(n, op, &mut items);
+    let class = if op == BinOp::And {
+        "Arel::Nodes::And"
+    } else {
+        "Arel::Nodes::Or"
+    };
+    let mut d = DotNode::new(class);
+    for (i, item) in items.into_iter().enumerate() {
+        d.edges.push((i.to_string(), node(item)));
+    }
+    d
+}
+
 fn binary_node(n: &Node, l: &Node, op: BinOp, r: &Node) -> DotNode {
     if matches!(op, BinOp::And | BinOp::Or) {
-        let mut items = Vec::new();
-        flatten(n, op, &mut items);
-        let class = if op == BinOp::And {
-            "Arel::Nodes::And"
-        } else {
-            "Arel::Nodes::Or"
-        };
-        let mut d = DotNode::new(class);
-        for (i, item) in items.into_iter().enumerate() {
-            d.edges.push((i.to_string(), node(item)));
-        }
-        return d;
+        return logic_node(n, op);
     }
     if let Some(class) = comparison_class(op) {
         return binary(class, node(l), node(r));
@@ -635,7 +667,7 @@ fn emit(n: &DotNode, next: &mut usize, nodes: &mut String, edges: &mut String) -
 }
 
 /// The Graphviz text of a graph.
-pub fn write(root: &DotNode) -> String {
+fn write(root: &DotNode) -> String {
     let mut nodes = String::new();
     let mut edges = String::new();
     let mut next = 0;

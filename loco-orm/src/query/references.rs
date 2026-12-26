@@ -42,6 +42,7 @@ fn columns(n: &Node, out: &mut Vec<&'static str>) {
             columns(a, out);
             columns(b, out);
         }
+        Node::Logic(long) => long.items.iter().for_each(|n| columns(n, out)),
         Node::Not(a)
         | Node::BitNot(a)
         | Node::IsNull(a)

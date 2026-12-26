@@ -164,7 +164,7 @@ On an existing table: `s.add_reference(table, name, ref_table)` and
 `s.remove_reference(table, name, ref_table)`; for a polymorphic reference (Rails
 `add_reference .., polymorphic: true`), `s.add_morph(table, name, |m| ..)` and
 `s.remove_morph(..)`, each one operation that inverts to the other. Its builder takes
-`m.null()`, `m.uuid()` or `m.string()` for the key type (default `bigint`),
+`m.null()`, `m.uuid()` or `m.string()` for the key type (default `bigint`, `integer` on SQLite),
 `m.type_default(v)` and `m.index(false)`. `s.add_timestamps(table)` and
 `s.remove_timestamps(table)` add or remove `created_at` and `updated_at` as one
 operation; `add_timestamps_with(table, |c| ..)` applies a modifier to both. [section 3.4](#34-creating-a-join-table) has
@@ -311,9 +311,20 @@ does), `if_not_exists()` and `if_exists()`. Deferrable keys work on both databas
 `add_foreign_key :books, :authors` does: `books.author_id` references `authors.id`.
 `.column(..)` and `.primary_key(..)` name either side; for a composite key,
 `.primary_key(["tenant_id", "id"])` alone infers `author_tenant_id` and `author_id`.
+A single `.primary_key("code")` does not change the column, which is still `author_id`.
 `s.remove_foreign_key("books", "authors")` removes it; if the key to `authors` is
 on other columns, it is still the one removed. The key is looked up by its columns in
 the database, so it is found when its name there is not the one it was created with.
+
+**A removal takes only what has every option it was given.** `s.remove_foreign_key("books",
+"authors").name("by_editor")` removes that key and no other on the column, and with
+`.on_delete(OnDelete::Cascade)` a key that does not cascade stays: the migration fails with
+`Error::Configuration`, as with Rails' `ArgumentError`. `validate_foreign_key` picks its key the
+same way. `s.remove_index("books", "title")` removes the index on the column whatever its name, and
+fails when there are several; `.name(..)`, `.unique()`, `.include(..)` and `.nulls_not_distinct()`
+tell them apart. `remove_unique_constraint` compares the columns, the name and `deferrable`. A check
+is found by its name alone, and so is an exclusion constraint that is given one. A table the
+migrations did not make, or that `execute()` changed, is read from the database first.
 
 ```rust
 # use loco_orm::migrate::prelude::*;
@@ -1282,7 +1293,8 @@ impl Change for AddEvents {
 }
 ```
 
-`Schema::compat(Compat::V6_1)` sets the level inside a migration. 4.2: `timestamps` null, `references` without index. 6.1 and
+`Schema::compat(Compat::V6_1)` sets the level inside a migration. 4.2: `timestamps` null, `references` and `morph` without index. 6.0
+and older: a polymorphic reference's index is `index_<table>_on_<name>_type_and_<name>_id`. 6.1 and
 older: no default datetime precision. 7.0 and older: long table and index names are not checked and indexes keep the
 `index_<table>_on_<cols>` name. 8.0: `remove_foreign_key(to_table)` finds no key.
 
