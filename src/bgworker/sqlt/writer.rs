@@ -1,15 +1,18 @@
 //! Writes the jobs that are queued at the same time together.
 //!
 //! `SQLite` has one writer at a time. The others look again after a pause, which grows to a tenth of
-//! a second. So one enqueue of this process writes at a time, and the jobs that arrive meanwhile are
-//! written by one statement after it.
+//! a second. So one task of this process writes at a time, and the jobs that arrive meanwhile are
+//! written by one statement after it. A caller may stop running at any time, so none writes for others.
 use std::{
     fmt::Write as _,
-    sync::{Arc, Mutex, MutexGuard, PoisonError},
+    sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError},
 };
 
 use sqlx::{AssertSqlSafe, SqliteExecutor, SqlitePool};
-use tokio::{runtime::Handle, sync::oneshot};
+use tokio::{
+    runtime::{Handle, Runtime, RuntimeFlavor},
+    sync::oneshot,
+};
 
 use super::{JobData, JobId};
 
@@ -36,42 +39,39 @@ pub(super) struct Writer(Arc<Mutex<State>>);
 
 #[derive(Default)]
 struct State {
-    /// Somebody writes, and sees to those who wait when done.
+    /// A task writes, and sees to those who wait before it ends.
     writing: bool,
     waiting: Vec<Waiting>,
-    /// How many statements wrote for others.
+    /// How many statements were done.
     #[cfg(test)]
     statements: usize,
 }
 
-/// A job, and whom to tell once it is written.
-type Waiting = (Arc<Row>, oneshot::Sender<()>);
+/// A job, and whom to tell once it is written, or why it alone was not.
+type Waiting = (Arc<Row>, oneshot::Sender<sqlx::Result<()>>);
 
 impl Writer {
     /// Adds `row` to the table. It is there once this returns.
     pub(super) async fn add(&self, pool: &SqlitePool, row: Row) -> sqlx::Result<()> {
-        let written = {
+        let row = Arc::new(row);
+        let (sender, written) = oneshot::channel();
+        let first = {
             let mut state = self.state();
-            if state.writing {
-                let row = Arc::new(row);
-                let (sender, written) = oneshot::channel();
-                state.waiting.push((row.clone(), sender));
-                Ok((row, written))
-            } else {
-                state.writing = true;
-                Err(row)
-            }
+            state.waiting.push((row.clone(), sender));
+            !std::mem::replace(&mut state.writing, true)
         };
-        match written {
-            Err(row) => {
-                let _turn = Turn { writer: self, pool };
-                insert(&[&row], "", pool).await
-            }
-            Ok((row, written)) => match written.await {
-                Ok(()) => Ok(()),
-                // Not written, or nobody can tell. An error is that of the caller's own job.
-                Err(_) => insert(&[&row], UNLESS_THERE, pool).await,
-            },
+        if first {
+            // Made here, since a runtime that shuts down drops the task before it starts.
+            let task = Task {
+                writer: self.clone(),
+                done: false,
+            };
+            runtime().spawn(task.write(pool.clone()));
+        }
+        // No answer: not written, or nobody can tell. An error is then that of the caller's own job.
+        match written.await {
+            Ok(written) => written,
+            Err(_) => insert(&[&row], UNLESS_THERE, pool).await,
         }
     }
 
@@ -80,50 +80,46 @@ impl Writer {
     }
 }
 
-/// Held by the caller that writes its own job. Then the others are written, also when it gave up.
-struct Turn<'a> {
-    writer: &'a Writer,
-    pool: &'a SqlitePool,
-}
-
-impl Drop for Turn<'_> {
-    fn drop(&mut self) {
-        let mut state = self.writer.state();
-        if state.waiting.is_empty() {
-            state.writing = false;
-            return;
-        }
-        drop(state);
-        // Made here, since a runtime that shuts down drops the task before it starts.
-        let rest = Rest {
-            writer: self.writer.clone(),
-            done: false,
-        };
-        if let Ok(runtime) = Handle::try_current() {
-            runtime.spawn(rest.write(self.pool.clone()));
-        }
+/// The runtime to write on: the caller's if it runs by itself. One of a single thread runs only while
+/// somebody waits in it, so a thread of the queue's own stands in for that.
+fn runtime() -> Handle {
+    static OWN: LazyLock<Runtime> = LazyLock::new(|| {
+        tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(1)
+            .thread_name("loco-queue-sqlite")
+            .enable_all()
+            .build()
+            .expect("the runtime that writes jobs starts")
+    });
+    match Handle::try_current() {
+        Ok(here) if here.runtime_flavor() == RuntimeFlavor::MultiThread => here,
+        _ => OWN.handle().clone(),
     }
 }
 
-/// Has the jobs that wait to write. If it goes before they are written, their callers write them.
-struct Rest {
+/// Writes the jobs that wait. If it goes before that is done, their callers write them.
+struct Task {
     writer: Writer,
-    /// None waited, and somebody else may write by now.
+    /// None waited, and another task may write by now.
     done: bool,
 }
 
-impl Rest {
+impl Task {
     async fn write(mut self, pool: SqlitePool) {
         while let Ok(mut conn) = pool.acquire().await {
             for _ in 0..TURNS {
                 let Some(batch) = self.next() else { return };
                 let rows: Vec<&Row> = batch.iter().map(|(row, _)| &**row).collect();
-                if insert(&rows, "", &mut *conn).await.is_ok() {
-                    #[cfg(test)]
-                    (self.writer.state().statements += 1);
-                    for (_, caller) in batch {
-                        let _ = caller.send(());
-                    }
+                let written = insert(&rows, "", &mut *conn).await;
+                #[cfg(test)]
+                (self.writer.state().statements += 1);
+                if written.is_err() && batch.len() > 1 {
+                    // Of one of them, or of all: each caller tries its own.
+                    continue;
+                }
+                let mut written = Some(written);
+                for (_, caller) in batch {
+                    let _ = caller.send(written.take().unwrap_or(Ok(())));
                 }
             }
         }
@@ -135,14 +131,14 @@ impl Rest {
         // Whoever gave up does not want the job any more.
         state.waiting.retain(|(_, caller)| !caller.is_closed());
         let count = state.waiting.len().min(ROWS);
-        // Under the lock: the next to come writes its own.
+        // Under the lock: the next to come starts a task.
         state.writing = count > 0;
         self.done = count == 0;
         (count > 0).then(|| state.waiting.drain(..count).collect())
     }
 }
 
-impl Drop for Rest {
+impl Drop for Task {
     fn drop(&mut self) {
         if self.done {
             return;
@@ -194,6 +190,7 @@ mod tests {
         let config = serde_json::json!({
             "uri": format!("sqlite://{}?mode=rwc", at.join("queue.sqlite").display()),
             "max_connections": 4,
+            "pragmas": { "busy_timeout": "1000" },
         });
         let pool = super::super::connect(&serde_json::from_value(config).unwrap())
             .await
@@ -266,7 +263,7 @@ mod tests {
             call.await.unwrap().unwrap();
         }
         assert_eq!(names(&pool).await.len(), 101);
-        assert_eq!(writer.state().statements, 2, "64 jobs and then 36");
+        assert_eq!(writer.state().statements, 3, "1 job, 64, and then 36");
         let stored: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM sqlt_loco_queue WHERE status = 'ready' AND \
              json_extract(task_data, '$.name') = name",
@@ -275,6 +272,137 @@ mod tests {
         .await
         .unwrap();
         assert_eq!(stored, 101);
+    }
+
+    #[tokio::test]
+    async fn nobody_is_answered_before_the_commit() {
+        let dir = dir();
+        let (pool, writer) = (queue(&dir.root).await, Writer::default());
+        let other = queue(&dir.root).await;
+        let locked = lock(&pool).await;
+        let first = add(&writer, &pool, "0");
+        wait_for(&writer, 0).await;
+        let mut calls = vec![(0, first)];
+        calls.extend((1..=20).map(|n| (n, add(&writer, &pool, &n.to_string()))));
+        wait_for(&writer, 20).await;
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert!(calls.iter().all(|(_, call)| !call.is_finished()));
+        let seen = calls.into_iter().map(|(n, call)| {
+            let other = other.clone();
+            async move {
+                call.await.unwrap().unwrap();
+                // Another connection sees only what is committed.
+                assert!(names(&other).await.contains(&n.to_string()), "{n}");
+            }
+        });
+        let seen = futures_util::future::join_all(seen);
+        unlock(locked).await;
+        seen.await;
+    }
+
+    #[tokio::test]
+    async fn when_the_database_stays_locked_each_caller_gets_the_error() {
+        let dir = dir();
+        let (pool, writer) = (queue(&dir.root).await, Writer::default());
+        let other = queue(&dir.root).await;
+        let locked = lock(&other).await;
+        let mut calls = vec![add(&writer, &pool, "Lost")];
+        wait_for(&writer, 0).await;
+        calls.extend((0..5).map(|_| add(&writer, &pool, "Lost")));
+        for call in calls {
+            let err = call.await.unwrap().unwrap_err();
+            assert!(err.to_string().contains("database is locked"), "{err}");
+        }
+        unlock(locked).await;
+        add(&writer, &pool, "Next").await.unwrap().unwrap();
+        assert_eq!(names(&pool).await, ["Next"]);
+    }
+
+    #[tokio::test]
+    async fn when_the_disk_is_full_each_caller_gets_the_error() {
+        let dir = dir();
+        let (pool, writer) = (queue(&dir.root).await, Writer::default());
+        // The limit is that of a connection.
+        let mut conns = Vec::new();
+        for _ in 0..4 {
+            conns.push(pool.acquire().await.unwrap());
+        }
+        for conn in &mut conns {
+            sqlx::query("PRAGMA max_page_count = 1")
+                .execute(&mut **conn)
+                .await
+                .unwrap();
+        }
+        drop(conns);
+        let large = "x".repeat(100_000);
+        let locked = lock(&pool).await;
+        let mut calls = vec![add(&writer, &pool, &large)];
+        wait_for(&writer, 0).await;
+        calls.extend((0..5).map(|_| add(&writer, &pool, &large)));
+        wait_for(&writer, 5).await;
+        unlock(locked).await;
+        for call in calls {
+            let err = call.await.unwrap().unwrap_err();
+            assert!(err.to_string().contains("full"), "{err}");
+        }
+        let space = queue(&dir.root).await;
+        assert!(names(&space).await.is_empty());
+        add(&writer, &space, "Next").await.unwrap().unwrap();
+        assert_eq!(names(&space).await, ["Next"]);
+    }
+
+    #[tokio::test]
+    async fn a_runtime_that_nobody_runs_any_more_holds_up_nobody() {
+        let dir = dir();
+        let (pool, writer) = (queue(&dir.root).await, Writer::default());
+        let locked = lock(&pool).await;
+        let (left, is_left) = oneshot::channel();
+        let (end, ended) = std::sync::mpsc::channel::<()>();
+        let helper = std::thread::spawn({
+            let (pool, writer) = (pool.clone(), writer.clone());
+            move || {
+                let runtime = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build()
+                    .unwrap();
+                runtime.block_on(async { add(&writer, &pool, "A").await.unwrap().unwrap() });
+                let _ = left.send(());
+                // It is still there, but does not run its tasks.
+                let _ = ended.recv();
+            }
+        });
+        wait_for(&writer, 0).await;
+        let waits = add(&writer, &pool, "B");
+        wait_for(&writer, 1).await;
+        unlock(locked).await;
+        is_left.await.unwrap();
+        let written = tokio::time::timeout(Duration::from_secs(10), waits).await;
+        let _ = end.send(());
+        helper.join().unwrap();
+        written.expect("it is written").unwrap().unwrap();
+        assert_eq!(names(&pool).await, ["A", "B"]);
+    }
+
+    #[tokio::test]
+    async fn a_caller_that_is_not_polled_holds_up_nobody() {
+        let dir = dir();
+        let (pool, writer) = (queue(&dir.root).await, Writer::default());
+        let row = Row {
+            id: super::super::super::new_job_id(),
+            data: serde_json::Value::Null,
+            name: "A".to_string(),
+            run_at: super::super::timestamp(chrono::Utc::now()),
+            interval: None,
+            tags: None,
+            priority: 0,
+        };
+        let mut started = Box::pin(writer.add(&pool, row));
+        assert!(futures_util::poll!(&mut started).is_pending());
+        let other = add(&writer, &pool, "B");
+        let written = tokio::time::timeout(Duration::from_secs(10), other).await;
+        written.expect("it is written").unwrap().unwrap();
+        started.await.unwrap();
+        assert_eq!(names(&pool).await, ["A", "B"]);
     }
 
     #[tokio::test]

@@ -27,6 +27,7 @@ use sqlx::{
 };
 use std::fmt::Write;
 use std::{sync::Arc, task::Poll};
+use tokio::runtime::{Handle, RuntimeFlavor};
 use tokio::task::JoinSet;
 use tokio::time::timeout;
 use tokio_util::sync::CancellationToken;
@@ -509,12 +510,15 @@ fn logins() -> &'static tokio::runtime::Runtime {
 
 /// `login`, for [`logins`] to run: its connections stay with the runtime this is called on. That one
 /// hears of what the server answers, so its workers go on with a statement themselves. On the thread
-/// of [`logins`], every answer would first wake that thread, for it to wake a worker.
+/// of [`logins`], every answer would first wake that thread, for it to wake a worker. Not so for a
+/// runtime of a single thread: it hears nothing unless somebody waits in it, and the connection can
+/// be in use elsewhere by then.
 fn answering_here<F: Future>(login: F) -> impl Future<Output = F::Output> + use<F> {
-    let here = tokio::runtime::Handle::current();
+    let here =
+        Some(Handle::current()).filter(|here| here.runtime_flavor() == RuntimeFlavor::MultiThread);
     let mut login = Box::pin(login);
     std::future::poll_fn(move |cx| {
-        let _here = here.enter();
+        let _here = here.as_ref().map(Handle::enter);
         login.as_mut().poll(cx)
     })
 }
@@ -2201,6 +2205,68 @@ mod tests {
             thread.await.unwrap(),
             "the jobs waited for the thread that opens connections"
         );
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_queue_outlives_the_runtimes_it_was_used_on() {
+        let (pg_url, _container) = setup_postgres_database().await;
+        let config = serde_json::json!({
+            "uri": pg_url, "min_connections": 1, "max_connections": 4, "connect_timeout": 5000,
+        });
+        let config: PostgresQueueConfig = serde_json::from_value(config).unwrap();
+        async fn add(queue: &PgQueue) {
+            queue
+                .enqueue("Job".to_string(), None, JobData::Null, None, None)
+                .await
+                .unwrap();
+        }
+        for one_thread in [false, true] {
+            // One runtime that ends, and one that is there but that nobody runs.
+            for ends in [true, false] {
+                let (made, queue) = tokio::sync::oneshot::channel();
+                let (end, ended) = std::sync::mpsc::channel::<()>();
+                let config = config.clone();
+                let owner = std::thread::spawn(move || {
+                    let mut builder = if one_thread {
+                        tokio::runtime::Builder::new_current_thread()
+                    } else {
+                        tokio::runtime::Builder::new_multi_thread()
+                    };
+                    let runtime = builder.worker_threads(1).enable_all().build().unwrap();
+                    let queue = runtime.block_on(async {
+                        let queue = build_provider(&config, Duration::from_secs(5)).await;
+                        let queue = Arc::new(queue.unwrap());
+                        add(&queue).await;
+                        while queue.pool.num_idle() == 0 {
+                            tokio::time::sleep(Duration::from_millis(1)).await;
+                        }
+                        queue
+                    });
+                    let runtime = (!ends).then_some(runtime);
+                    let _ = made.send(queue);
+                    let _ = ended.recv();
+                    drop(runtime);
+                });
+                let queue = queue.await.unwrap();
+                let started = std::time::Instant::now();
+                for _ in 0..3 {
+                    add(&queue).await;
+                }
+                let took = started.elapsed();
+                let _ = end.send(());
+                owner.join().unwrap();
+                assert!(
+                    took < Duration::from_secs(2),
+                    "one thread: {one_thread}, ends: {ends}: {took:?}"
+                );
+            }
+        }
+        let pool = PgPool::connect(&pg_url).await.unwrap();
+        let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM pg_loco_queue")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(count, 16);
     }
 
     #[tokio::test]

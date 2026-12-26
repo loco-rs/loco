@@ -752,6 +752,48 @@ mod tests {
         .await;
     }
 
+    /// In the queue's own database a job goes with the transaction's connection: another one
+    /// could not write before the commit.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn jobs_of_a_transaction_are_not_written_with_those_of_others() {
+        let dir = folder();
+        let url = sqlite_url(&dir, "app.sqlite");
+        let queue = sqlite_queue(&url).await;
+        let app = App::new("SQLite", &url, queue, true, vec![Box::new(dir)]).await;
+        let ctx = &app.ctx;
+        ctx.db_scope(async || later(ctx).await.unwrap()).await;
+        app.clear().await;
+        for commit in [false, true] {
+            ctx.db_scope(async || {
+                let mut outside = None;
+                let done = loco_orm::transaction(async |_tx| -> Result<()> {
+                    write().await?;
+                    let theirs = ctx.clone();
+                    // Waits for the lock this transaction has.
+                    outside = Some(tokio::spawn(async move { later(&theirs).await }));
+                    tokio::time::sleep(Duration::from_millis(200)).await;
+                    let started = std::time::Instant::now();
+                    later(ctx).await?;
+                    assert!(started.elapsed() < Duration::from_secs(1));
+                    assert!(!outside.as_ref().unwrap().is_finished());
+                    assert_eq!(app.count().await, 0);
+                    if commit {
+                        Ok(())
+                    } else {
+                        stop()
+                    }
+                })
+                .await;
+                assert_eq!(done.is_ok(), commit);
+                outside.unwrap().await.unwrap().unwrap();
+            })
+            .await;
+            // The one from outside, and that of the transaction if it is committed.
+            assert_eq!(app.count().await, 1 + usize::from(commit));
+            app.clear().await;
+        }
+    }
+
     /// SQLite has one writer at a time: a job queued on a second connection
     /// waited for the transaction that queued it.
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
