@@ -48,7 +48,7 @@ impl std::fmt::Debug for DatabaseUrl {
             .field("user", &self.user)
             .field("password", &self.password.as_ref().map(|_| "***"))
             .field("database", &self.database)
-            .field("params", &self.params)
+            .field("params", &crate::exec::Settings(&self.params))
             .field(
                 "verbatim",
                 &self.verbatim.as_deref().map(crate::exec::redact_url),
@@ -105,8 +105,12 @@ impl DatabaseUrl {
 
     /// [`DatabaseUrl::parse`] that also knows the scheme aliases of `adapters`.
     pub fn parse_with(url: &str, adapters: &Adapters) -> Result<Self> {
-        let (scheme, rest) = split_scheme(url)
-            .ok_or_else(|| bad(format!("`{url}` is not a database URL: it has no scheme")))?;
+        let (scheme, rest) = split_scheme(url).ok_or_else(|| {
+            bad(format!(
+                "`{}` is not a database URL: it has no scheme",
+                crate::exec::redact_url(url)
+            ))
+        })?;
         if scheme.eq_ignore_ascii_case("jdbc")
             || ((scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https"))
                 && rest.starts_with("//"))
@@ -189,9 +193,9 @@ impl DatabaseUrl {
             // `[::1]:5454`: an IPv6 host is bracketed, its colons are not a port separator, and the
             // brackets are not part of the host (Rails `host: "::1"`).
             let (host, port) = if let Some(inner) = hostport.strip_prefix('[') {
-                let (host, after) = inner
-                    .split_once(']')
-                    .ok_or_else(|| bad(format!("`{hostport}` has an unclosed IPv6 bracket")))?;
+                let (host, after) = inner.split_once(']').ok_or_else(|| {
+                    bad("the host of the database URL has an unclosed IPv6 bracket")
+                })?;
                 (host, after.strip_prefix(':'))
             } else {
                 hostport
@@ -202,7 +206,10 @@ impl DatabaseUrl {
             if let Some(port) = port {
                 out.port = Some(
                     port.parse()
-                        .map_err(|_| bad(format!("`{port}` is not a port number")))?,
+                        .map_err(|_| bad(
+                            // Not quoted: a `/` that is not encoded in a password ends up here.
+                            "the database URL has something after the host that is not a port number; write a `/`, `?` or `#` in a password as `%2F`, `%3F` or `%23`",
+                        ))?,
                 );
             }
             out.database = (!path.is_empty()).then(|| decode(path));
@@ -857,7 +864,7 @@ mod adapter_tests {
 
 /// The program, arguments and environment `rails dbconsole` runs for a configuration (Rails
 /// `PostgreSQLAdapter.dbconsole` / `SQLite3Adapter.dbconsole`, which then `exec` the command).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct DbConsoleCommand {
     /// The command line program (`psql`, `sqlite3`, or the configured alternative such as `pgcli`).
     pub program: String,
@@ -865,6 +872,17 @@ pub struct DbConsoleCommand {
     pub args: Vec<String>,
     /// The environment variables it needs (`PGUSER`, `PGHOST`, ..), in the order Rails sets them.
     pub env: Vec<(String, String)>,
+}
+
+/// Without the password in the environment.
+impl std::fmt::Debug for DbConsoleCommand {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DbConsoleCommand")
+            .field("program", &self.program)
+            .field("args", &self.args)
+            .field("env", &crate::exec::Settings(&self.env))
+            .finish()
+    }
 }
 
 impl DbConsoleCommand {
