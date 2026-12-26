@@ -10,7 +10,7 @@ use std::{
 };
 
 use sqlx::{pool::PoolConnection, PgPool, Postgres};
-use tokio::{sync::oneshot, time::timeout};
+use tokio::{sync::oneshot, task::JoinSet, time::timeout};
 
 /// After so many enqueues in a row a connection goes back to the pool, where others wait for it too.
 const TURNS: u8 = 16;
@@ -43,10 +43,15 @@ impl Relay {
             waiting.push_back(sender);
         }
         let either = async {
+            let mut login = JoinSet::new();
             tokio::select! {
                 biased;
-                Ok(passed) = passed => Ok(passed),
-                opened = super::wait_or_open(pool) => opened.map(from_pool),
+                Ok(passed) = passed => {
+                    // The connection it had opened goes to the pool, which would stay small otherwise.
+                    login.detach_all();
+                    Ok(passed)
+                }
+                opened = super::wait_or_open(pool, &mut login) => opened.map(from_pool),
             }
         };
         timeout(limit, either)

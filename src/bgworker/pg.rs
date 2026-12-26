@@ -27,6 +27,7 @@ use sqlx::{
 };
 use std::fmt::Write;
 use std::{sync::Arc, task::Poll};
+use tokio::task::JoinSet;
 use tokio::time::timeout;
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, error, trace};
@@ -537,15 +538,19 @@ async fn checkout_within(pool: &PgPool, limit: Duration) -> sqlx::Result<PoolCon
             // Its server is gone; the next one may be newer.
             drop(conn.detach().close_hard().await);
         }
-        wait_or_open(pool).await
+        // A set, because dropping one ends its task: no caller, no login.
+        wait_or_open(pool, &mut JoinSet::new()).await
     };
     tokio::time::timeout(limit, ready)
         .await
         .unwrap_or(Err(sqlx::Error::PoolTimedOut))
 }
 
-/// Waits for a connection somebody gives back, or has one opened on [`logins`].
-async fn wait_or_open(pool: &PgPool) -> sqlx::Result<PoolConnection<Postgres>> {
+/// Waits for a connection somebody gives back, or has one opened on [`logins`], by a task in `login`.
+async fn wait_or_open(
+    pool: &PgPool,
+    login: &mut JoinSet<sqlx::Result<PoolConnection<Postgres>>>,
+) -> sqlx::Result<PoolConnection<Postgres>> {
     let mut acquiring = Box::pin({
         let pool = pool.clone();
         async move { pool.acquire().await }
@@ -564,8 +569,6 @@ async fn wait_or_open(pool: &PgPool) -> sqlx::Result<PoolConnection<Postgres>> {
             return given;
         }
     }
-    // A set, because dropping one ends its task: no caller, no login.
-    let mut login = tokio::task::JoinSet::new();
     login.spawn_on(answering_here(acquiring), logins().handle());
     match login.join_next().await {
         Some(Ok(opened)) => opened,
@@ -2126,6 +2129,36 @@ mod tests {
         relay.pass(held);
         let limit = Duration::from_secs(5);
         relay.take(&pool, limit).await.unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn an_enqueue_that_is_passed_a_connection_leaves_the_one_it_had_opened_to_others() {
+        let (pool, _container) = setup_pg_test().await;
+        let pool = PgPoolOptions::new()
+            .max_connections(2)
+            .connect_with((*pool.connect_options()).clone())
+            .await
+            .unwrap();
+        let relay = Arc::new(relay::Relay::default());
+        let limit = Duration::from_secs(5);
+        let held = relay.take(&pool, limit).await.unwrap();
+        let waits = tokio::spawn({
+            let (pool, relay) = (pool.clone(), relay.clone());
+            async move { relay.take(&pool, limit).await }
+        });
+        while pool.size() < 2 {
+            tokio::task::yield_now().await;
+        }
+        relay.pass(held);
+        let _passed = waits.await.unwrap().unwrap();
+        let opened = async {
+            while pool.num_idle() == 0 {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+        };
+        tokio::time::timeout(limit, opened)
+            .await
+            .expect("the pool has its second connection");
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
