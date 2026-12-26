@@ -114,8 +114,8 @@ async fn comment__test_blank_indexes_created_in_block() {
         .await
         .unwrap_or_else(|e| panic!("indexes: {e}"));
     // The four indexes of the table, one by one: a fifth or a missing one has no recorded value.
-    for n in 0..4 {
-        check(&format!("L76#{n}"), &indexes[n].comment);
+    for (n, index) in indexes[..4].iter().enumerate() {
+        check(&format!("L76#{n}"), &index.comment);
     }
     check("L76#3", &indexes.get(4).map(|extra| &extra.name));
 }
