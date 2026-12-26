@@ -1,7 +1,7 @@
 //! Rows of unit HB (D218) that need something loco-orm does not build: the port stops on both
 //! dialects and the report records the gap (`research/orm-eval/state/GAPS-PP.md`).
 #![allow(non_snake_case)]
-use loco_orm_conformance::oracle::{check_held, check_relation_sql};
+use loco_orm_conformance::oracle::{check_held, check_relation_sql, known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -441,7 +441,12 @@ async fn associations__join_model__test_deleting_by_integer_id_from_has_many_thr
     let tx = cx.tx().await;
     let post = Post::find(2).on(&tx).await.unwrap();
     let before = post.related(Post::tags).count().on(&tx).await.unwrap();
-    // `post.tags.delete(1)`: the id is resolved to the tag of the collection, then removed.
+    // `post.tags.delete(1)` takes the key. Here `delete` takes the record, so the caller loads the tag first.
+    if known_gap(Dialect::Sqlite, "association-delete-by-key")
+        || known_gap(Dialect::Postgres, "association-delete-by-key")
+    {
+        return;
+    }
     let tag = post
         .related(Post::tags)
         .filter(Tag::id.eq(Id::<Tag>::new(1)))

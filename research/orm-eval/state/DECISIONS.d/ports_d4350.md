@@ -10,3 +10,4 @@
 | D4355 | encryptable_record | dumping a record is ported; the row about a kept encoding is `na(R17)` | decisions/D4355.md |
 | D4356 | update_manager, json_shared_test_cases | the reasons of four rows are brought up to date | decisions/D4356.md |
 | D4357 | tasks/database_tasks | the ports compare each database, table and warning; what differs is a gap | decisions/D4357.md |
+| D4358 | merge_and_resolve_default_url_config, join_model | two rows about the URL of an adapter that does not exist are `na(R17)`; deleting by key through a join is a gap | decisions/D4358.md |
