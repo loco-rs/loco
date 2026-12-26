@@ -214,8 +214,9 @@ pub enum DatePart {
     DayOfYear,
     /// Seconds since the Unix epoch.
     Epoch,
-    /// Arel's `extract("date")`: spelled `EXTRACT(DATE FROM x)`; PostgreSQL has no such field
-    /// and rejects it, SQLite renders `date(x)`.
+    /// Arel's `extract("date")`, `EXTRACT(DATE FROM x)`: PostgreSQL has no such field and refuses it, and
+    /// on SQLite, where it is `date(x)`, the value is no integer.
+    #[deprecated(note = "no database reads a `DATE` field: use `date(x)`, the calendar date")]
     Date,
 }
 

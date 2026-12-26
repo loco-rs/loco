@@ -1,6 +1,8 @@
 //! Unit XC (sprint): `arel/nodes/*` rows whose node compiles to SQL. A node is read as the SQL it
 //! renders: the recording (`observed: node_sql`) holds Rails' text for the node an assertion compares.
 
+#![allow(deprecated, reason = "Arel's `extract(\"date\")`")]
+
 use loco_orm::sql::{extract, raw_expr, DatePart};
 use loco_orm_conformance::arel::{Named, User, UserClock};
 use loco_orm_conformance::oracle::check_node_sql;
