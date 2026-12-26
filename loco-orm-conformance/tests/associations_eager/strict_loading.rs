@@ -938,8 +938,18 @@ use loco_orm_conformance::oracle::{known_gap, unchecked, Dialect};
 
 /// The class, the message Rails builds for it, and the error itself: `(owner, association, target)`.
 fn violation<T: std::fmt::Debug>(key: &str, read: Result<T, Error>, message: &str) {
-    assert_eq!(read.as_ref().unwrap_err().to_string(), message, "{key}");
+    let ours = read.as_ref().unwrap_err().to_string();
+    if ours != message {
+        panic!("{key}: `{ours}` is not `{message}`");
+    }
     check_err(key, &read);
+}
+
+/// The association is strict, not its owner.
+fn plain(dev: &sl::Developer) {
+    if dev.is_strict_loading() {
+        panic!("the developer itself is strict");
+    }
 }
 
 fn refused(owner: &str, target: &str, association: &str) -> String {
@@ -968,7 +978,9 @@ async fn give_mentor(tx: &Transaction<'_>) {
     let id = developer(tx).await.id;
     let update = sl::Developer::filter(sl::Developer::id.eq(id)).change();
     let update = update.set(sl::Developer::mentor_id, Some(mentor.id));
-    assert_eq!(update.update_all().on(tx).await.unwrap(), 1);
+    if update.update_all().on(tx).await.unwrap() != 1 {
+        panic!("the developer was not updated");
+    }
 }
 
 /// `Ship.first.update_column(:developer_id, developer.id)`.
@@ -978,7 +990,9 @@ async fn give_ship(tx: &Transaction<'_>) -> sl::Ship {
     let id = developer(tx).await.id.into_inner();
     let update = sl::Ship::filter(sl::Ship::id.eq(ship.id)).change();
     let update = update.set(sl::Ship::developer_id, Some(id)).update_all();
-    assert_eq!(update.on(tx).await.unwrap(), 1);
+    if update.on(tx).await.unwrap() != 1 {
+        panic!("the ship was not updated");
+    }
     ship
 }
 
@@ -1109,11 +1123,11 @@ async fn strict_loading__test_strict_loading_by_default_is_inheritable() {
     let model1 = sl::Inherits::query().first().on(&tx).await;
     let model2 = sl::OptsOut::query().first().on(&tx).await;
     let (model1, model2) = (model1.unwrap().unwrap(), model2.unwrap().unwrap());
-    assert!(!model1.is_strict_loading(), "off before the switch");
+    let before = model1.is_strict_loading();
     loco_orm::load::set_strict_loading_by_default(true);
     let strict = (model1.is_strict_loading(), model2.is_strict_loading());
     loco_orm::load::set_strict_loading_by_default(false);
-    check_held("L163", &["assert_predicate"], strict.0);
+    check_held("L163", &["assert_predicate"], !before && strict.0);
     check_held("L164", &["refute_predicate"], !strict.1);
 }
 
@@ -1237,7 +1251,7 @@ async fn strict_loading__test_raises_on_lazy_loading_a_strict_loading_belongs_to
     let tx = cx.tx().await;
     give_mentor(&tx).await;
     let dev = developer(&tx).await;
-    assert!(!dev.is_strict_loading());
+    plain(&dev);
     let mentor = dev.related(sl::Developer::strict_loading_mentor);
     let read = mentor.sole().on(&tx).await;
     violation(
@@ -1274,7 +1288,7 @@ async fn strict_loading__test_raises_on_lazy_loading_a_strict_loading_has_one_re
     let tx = cx.tx().await;
     give_ship(&tx).await;
     let dev = developer(&tx).await;
-    assert!(!dev.is_strict_loading());
+    plain(&dev);
     let ship = dev.related(sl::Developer::strict_loading_ship);
     let read = ship.sole().on(&tx).await;
     violation(
@@ -1303,7 +1317,7 @@ async fn strict_loading__test_raises_on_lazy_loading_a_strict_loading_has_many_r
     let tx = cx.tx().await;
     give_logs(&tx).await;
     let dev = developer(&tx).await;
-    assert!(!dev.is_strict_loading());
+    plain(&dev);
     let logs = dev.related(sl::Developer::strict_loading_opt_audit_logs);
     let read = logs.first().on(&tx).await;
     violation(

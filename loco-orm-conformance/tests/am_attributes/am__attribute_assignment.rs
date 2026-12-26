@@ -151,6 +151,7 @@ async fn am__attribute_assignment__test_assigning_no_attributes_should_not_raise
     class.attribute("name", Text::new());
     let mut model = class.default_attributes();
     let none: [(&str, &str); 0] = [];
-    check("L149", &model.assign(none).map(|()| None::<bool>));
-    assert!(matches!(model.fetch_value("name"), Ok(AttributeInput::Nil)));
+    let assigned = model.assign(none);
+    let changed = !matches!(model.fetch_value("name"), Ok(AttributeInput::Nil));
+    check("L149", &assigned.map(|()| changed.then_some(true)));
 }

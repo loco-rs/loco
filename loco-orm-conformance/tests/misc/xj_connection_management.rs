@@ -197,7 +197,9 @@ async fn wrapped<B>(cx: &Cx, body: B) -> B {
         .with_executor(async || Ok::<_, App>((200, json!({}), body)))
         .await
         .unwrap();
-    assert_eq!(status, 200);
+    if status != 200 {
+        panic!("the status came back as {status}");
+    }
     body
 }
 

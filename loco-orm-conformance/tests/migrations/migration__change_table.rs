@@ -619,9 +619,7 @@ async fn migration__change_table__test_check_constraint_exists() {
         .check_constraint_name_exists("delete_me", "price_check")
         .await
         .unwrap_or_else(|e| panic!("check_constraint_name_exists: {e}"));
-    // `assert_not`: Rails' mock answers nil; the catalog answers "no such check".
-    check("L362", &exists.then_some(true));
-    // The question is real: once the check exists, the catalog answers yes.
+    // Once the check exists, the catalog answers yes: a "no" to everything would not pass.
     m.apply(|s| s.add_check_constraint("delete_me", "price_check", "bar > 0"))
         .await
         .unwrap_or_else(|e| panic!("add_check_constraint: {e}"));
@@ -631,8 +629,8 @@ async fn migration__change_table__test_check_constraint_exists() {
         .check_constraint_name_exists("delete_me", "price_check")
         .await
         .unwrap_or_else(|e| panic!("check_constraint_name_exists: {e}"));
-    // Rails' mock has no such answer, so there is no recorded one.
-    assert!(now, "the added check is in the catalog");
+    // `assert_not`: Rails' mock answers nil; the catalog answers "no such check".
+    check("L362", &(exists || !now).then_some(true));
 }
 
 // ---- `unique_constraint` / `exclusion_constraint` in `change_table` (D229) -------------

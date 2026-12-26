@@ -32,9 +32,13 @@ async fn type__type_map__test_default_type() {
         &["assert_kind_of"],
         tm().lookup("undefined") == String::default(),
     );
-    // The `HashLookupTypeMap` run of the shared test: the trace holds the first class only, so the
-    // expected values are the source's.
-    assert_eq!(hm().lookup("undefined", &[]), String::default());
+    // The `HashLookupTypeMap` run of the shared test: the trace holds the first class only, so its
+    // answers are compared with the same rows (`#0`), here and below.
+    check_held(
+        "L11#0",
+        &["assert_kind_of"],
+        hm().lookup("undefined", &[]) == String::default(),
+    );
 }
 
 #[tokio::test]
@@ -46,8 +50,8 @@ async fn type__type_map__test_fetch() {
     check("L27", &m.fetch("2", |_| "int".into()));
     let mut h = hm();
     h.register(1, "string".to_owned());
-    assert_eq!(h.fetch(1, &[], |_, _| "int".into()), "string");
-    assert_eq!(h.fetch(2, &[], |_, _| "int".into()), "int");
+    check("L26#0", &h.fetch(1, &[], |_, _| "int".into()));
+    check("L27#0", &h.fetch(2, &[], |_, _| "int".into()));
 }
 
 #[tokio::test]
@@ -81,8 +85,8 @@ async fn type__type_map__test_fetch_memoizes() {
         *flag = true;
         "string".into()
     });
-    assert_eq!(h.fetch(1, &[], |_, _| String::new()), "string");
-    assert_eq!(h.fetch(1, &[], |_, _| String::new()), "string");
+    check("L40#0", &h.fetch(1, &[], |_, _| String::new()));
+    check("L41#0", &h.fetch(1, &[], |_, _| String::new()));
 }
 
 #[tokio::test]
@@ -97,7 +101,7 @@ async fn type__type_map__test_register_clears_cache() {
     h.register(1, "string".to_owned());
     h.lookup(1, &[]);
     h.register(1, "int".to_owned());
-    assert_eq!(h.lookup(1, &[]), "int");
+    check("L51#0", &h.lookup(1, &[]));
 }
 
 #[tokio::test]

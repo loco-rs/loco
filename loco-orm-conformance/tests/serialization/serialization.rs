@@ -1615,11 +1615,11 @@ async fn coders__yaml_column__test_type_mismatch_on_different_classes() {
         "Rails' message names Ruby classes (\"supposed to be a Array, but was a String\")",
     );
     let message = read.unwrap_err().to_string();
-    assert!(
-        message.starts_with("cannot decode TagsTopic.content: ")
-            && message.contains("expected a sequence"),
-        "{message}"
-    );
+    let names_both = message.starts_with("cannot decode TagsTopic.content: ")
+        && message.contains("expected a sequence");
+    if !names_both {
+        panic!("the error names neither the column nor the shape: {message}");
+    }
 }
 
 /// `YAMLColumn.new("attr_name", SerializationTypeMismatch).load("--- ").class`: an empty document is

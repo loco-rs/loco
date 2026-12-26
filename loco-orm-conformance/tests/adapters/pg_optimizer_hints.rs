@@ -43,7 +43,9 @@ async fn hinted_explain(cx: &Cx, hint: &'static str) -> Sql {
     )
     .await;
     let plan = plan.unwrap_or_else(|e| panic!("explain: {e}")).to_string();
-    assert!(plan.contains("Seq Scan on posts"), "{plan}");
+    if !plan.contains("Seq Scan on posts") {
+        panic!("the hint did not reach the planner: {plan}");
+    }
     sql
 }
 
@@ -76,12 +78,10 @@ async fn adapters__postgresql__optimizer_hints__test_optimizer_hints_with_count_
     // `posts.select(:id)...count` counts the selected column (`COUNT(count_column)`).
     let count = count.unwrap_or_else(|e| panic!("count: {e}"));
     // Rails asserts the pattern; its derived table and column have other alias names than ours.
-    assert_eq!(sql.statements.len(), 1, "{:?}", sql.statements);
-    check_match(
-        "L23",
-        &sql.statements.join("\n"),
-        r"\ASELECT /\*\+ SeqScan\(posts\) \*/",
-    );
+    let [statement] = &sql.statements[..] else {
+        panic!("one count, one statement: {:?}", sql.statements);
+    };
+    check_match("L23", statement, r"\ASELECT /\*\+ SeqScan\(posts\) \*/");
     check("L23/0:assert_equal", &count);
 }
 

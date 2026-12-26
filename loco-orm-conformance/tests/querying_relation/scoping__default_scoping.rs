@@ -952,7 +952,7 @@ async fn scoping__default_scoping__test_default_scope_attribute() {
         .on(&tx)
         .await
         .unwrap();
-    assert_eq!(created.salary, given.get(PoorJamis::salary));
+    same_as_rails_other_side(&created.salary, &given.get(PoorJamis::salary));
 }
 
 #[tokio::test]
@@ -1174,18 +1174,13 @@ async fn scoping__default_scoping__test_unscoped_with_joins_should_not_have_defa
         .on(&tx)
         .await
         .unwrap();
-    assert!(
-        scoped < i64::try_from(unscoped.len()).unwrap(),
-        "the default scope did not narrow the join"
-    );
+    if scoped >= i64::try_from(unscoped.len()).unwrap() {
+        panic!("the default scope did not narrow the join");
+    }
+    let ours: Vec<_> = unscoped.iter().map(|c| c.id.into_inner()).collect();
+    let plain: Vec<_> = rows.iter().map(|c| c.id.into_inner()).collect();
+    same_as_rails_other_side(&ours, &plain);
     check("L603", &rows);
-    assert!(
-        unscoped
-            .iter()
-            .map(|c| c.id.into_inner())
-            .eq(rows.iter().map(|c| c.id.into_inner())),
-        "`join_unscoped` read other comments than the join over the plain model"
-    );
 }
 
 /// `default_scope { includes(:audit_logs) }` (`default_load`) and a where on the included table,
@@ -1814,7 +1809,7 @@ mod r3 {
             .unwrap();
         let counted = DeveloperWithSelect::query().count().on(&tx).await.unwrap();
         check("L626", &counted);
-        assert_eq!(Ok(rows.len()), usize::try_from(counted));
+        super::same_as_rails_other_side(&i64::try_from(rows.len()).unwrap(), &counted);
     }
 
     #[tokio::test]

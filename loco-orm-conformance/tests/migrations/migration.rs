@@ -452,6 +452,15 @@ async fn migration__test_create_table_with_binary_column() {
     check("L921", &data.and_then(|c| c.default));
 }
 
+/// The refusal's own words, where Rails' differ and the oracle has none to compare.
+#[track_caller]
+fn own_message<T: std::fmt::Debug>(result: &loco_orm::Result<T>, words: &str) {
+    let message = result.as_ref().unwrap_err().to_string();
+    if !message.contains(words) {
+        panic!("`{message}` does not say `{words}`");
+    }
+}
+
 #[tokio::test]
 async fn migration__test_out_of_range_integer_limit_should_raise() {
     // PostgreSQL only: Rails records no SQLite run.
@@ -473,10 +482,9 @@ async fn migration__test_out_of_range_integer_limit_should_raise() {
         &["assert_includes"],
         "an integer's size is its method (`small_integer`, `big_integer`): `limit` is refused as such",
     );
-    let message = r.unwrap_err().to_string();
-    assert!(
-        message.contains("column bigone: limit() applies to string, char, text and binary columns"),
-        "{message}"
+    own_message(
+        &r,
+        "column bigone: limit() applies to string, char, text and binary columns",
     );
 }
 
@@ -500,11 +508,7 @@ async fn migration__test_out_of_range_text_limit_should_raise() {
         &["assert_includes"],
         "a limit is a `u32`: Rails' 0xfffffffff does not fit, so the number in the message is another",
     );
-    let message = r.unwrap_err().to_string();
-    assert!(
-        message.contains("No text type has byte size 4294967295"),
-        "{message}"
-    );
+    own_message(&r, "No text type has byte size 4294967295");
 }
 
 #[tokio::test]
@@ -527,11 +531,7 @@ async fn migration__test_out_of_range_binary_limit_should_raise() {
         &["assert_includes"],
         "a limit is a `u32`: Rails' 0xfffffffff does not fit, so the number in the message is another",
     );
-    let message = r.unwrap_err().to_string();
-    assert!(
-        message.contains("No binary type has byte size 4294967295"),
-        "{message}"
-    );
+    own_message(&r, "No binary type has byte size 4294967295");
 }
 
 /// `assert_nothing_raised { remove_index .. }` records the (empty) result of the
@@ -1118,8 +1118,8 @@ async fn migration__test_updating_an_existing_entry_into_internal_metadata() {
     set("foo").await;
     let (value, again) = read().await;
     check("L780", &value);
-    assert!(updated_at.is_some(), "the entry has an updated_at");
-    check_held("L781", &["assert_equal"], again == updated_at);
+    let kept = updated_at.is_some() && again == updated_at;
+    check_held("L781", &["assert_equal"], kept);
     // A new value does.
     set("not_foo").await;
     let (value, changed) = read().await;
