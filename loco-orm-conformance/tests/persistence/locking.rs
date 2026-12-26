@@ -10,7 +10,7 @@
 
 use loco_orm_conformance::ar::Person;
 use loco_orm_conformance::models::People;
-use loco_orm_conformance::oracle::{check_err, check_instants, Instants};
+use loco_orm_conformance::oracle::{check_err, check_held, check_instants, Instants};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["people"];
@@ -967,7 +967,7 @@ async fn locking__test_with_lock_configures_transaction() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let person = People::find(Id::new(1)).on(&tx).await.unwrap();
-    let joinable: Result<bool, Error> = tx
+    let inner: Result<(bool, bool), Error> = tx
         .transaction(async |outer| {
             // `Person.transaction { current_transaction.joinable? }`.
             check("L783", &outer.is_joinable());
@@ -975,14 +975,18 @@ async fn locking__test_with_lock_configures_transaction() {
                 .with_lock(
                     &person,
                     TxOptions::new().joinable(false),
-                    async |inner, _locked| Ok(inner.is_joinable()),
+                    async |inner, _locked| {
+                        let own = inner.savepoint_name() != outer.savepoint_name();
+                        Ok((own, inner.is_joinable()))
+                    },
                 )
                 .await
         })
         .await;
-    // L786 `refute_equal outer, current_transaction` compares two Rails transaction objects
-    // (opaque in the trace): the block is its own savepoint, as `requires_new: true` makes it.
-    check("L787", &joinable.unwrap());
+    let (own, joinable) = inner.unwrap();
+    // `refute_equal outer_transaction, current_transaction`: the block has a savepoint of its own.
+    check_held("L786", &["refute_equal"], own);
+    check("L787", &joinable);
 }
 
 #[tokio::test]

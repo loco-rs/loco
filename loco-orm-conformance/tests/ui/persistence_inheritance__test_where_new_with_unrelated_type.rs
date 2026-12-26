@@ -1,5 +1,5 @@
 // inheritance_test.rb:336 `Company.where(type: "Account").new`: Rails raises `SubclassNotFound`.
-// Here a kind of another model's enum (`Account`'s) is a different type, not a kind of this hierarchy (E0308),
+// Here a kind of another model's enum (`Account`'s) is a different type, not a kind of this hierarchy (E0277),
 // and a runtime string never reaches the column.
 
 use loco_orm::prelude::*;

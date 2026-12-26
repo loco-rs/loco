@@ -1,30 +1,31 @@
 //! Unit EA (D575 re-triage): the `locking_test.rb` rows over a NULL lock column, once ruled
 //! `na(R04)` ("a coercion with no single expression") before `#[lock_version]` took an
 //! `Option` (D88): a NULL counts as 0, the check is `IS NULL`, the bump is `COALESCE(.., 0) + 1`.
-//! `lock_version_before_type_cast` and `t1.lock_version = t1.lock_version` (a dirty marker on an
-//! unchanged value) have no counterpart: the column is read as `Option<i32>`.
+//! `lock_version_before_type_cast` of an unsaved record has no counterpart; `t1.lock_version = t1.lock_version`
+//! (a dirty marker on an unchanged value) has no counterpart.
 
 use loco_orm::raw;
 use loco_orm_conformance::ar::{LockedWithCustomColumn, LockedWithoutDefault};
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
+
+/// Why the raw nil of an unsaved lock column is not compared.
+const BEFORE_CAST: &str =
+    "a draft gives an unset lock column its value 0; it has no reader for the nil behind it";
 
 #[tokio::test]
 async fn locking__test_lock_without_default_sets_version_to_zero() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    // L283-L284 read the lock of an unsaved record, which has no counterpart.
     let t1 = LockedWithoutDefault::new().create().on(&tx).await.unwrap();
     let t1 = LockedWithoutDefault::find(t1.id).on(&tx).await.unwrap();
     check("L289", &t1.lock_version.unwrap_or_default());
     check("L290", &t1.lock_version);
-    // L283 on `LockWithoutDefault.new` (L284, `lock_version_before_type_cast`, has no counterpart).
+    // `LockWithoutDefault.new`: an unset lock column reads as version 0.
     let unsaved = LockedWithoutDefault::new();
-    check(
-        "L283",
-        &unsaved
-            .attribute(LockedWithoutDefault::lock_version)
-            .unwrap_or_default(),
-    );
+    let held = unsaved.attribute(LockedWithoutDefault::lock_version);
+    check("L283", &held);
+    unchecked("L284", &["assert_nil"], BEFORE_CAST);
 }
 
 #[tokio::test]
@@ -39,14 +40,11 @@ async fn locking__test_lock_with_custom_column_without_default_sets_version_to_z
     let t1 = LockedWithCustomColumn::find(t1.id).on(&tx).await.unwrap();
     check("L433", &t1.custom_lock_version.unwrap_or_default());
     check("L434", &t1.custom_lock_version);
-    // L427 on `LockWithCustomColumn.new` (L428, before type cast, has no counterpart).
+    // The same of an unsaved record with the renamed column.
     let unsaved = LockedWithCustomColumn::new();
-    check(
-        "L427",
-        &unsaved
-            .attribute(LockedWithCustomColumn::custom_lock_version)
-            .unwrap_or_default(),
-    );
+    let held = unsaved.attribute(LockedWithCustomColumn::custom_lock_version);
+    check("L427", &held);
+    unchecked("L428", &["assert_nil"], BEFORE_CAST);
 }
 
 #[tokio::test]
