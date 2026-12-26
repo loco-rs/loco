@@ -92,7 +92,9 @@ const fn no_id() -> Id<BmcContact> {
 /// The text `rails_time` writes, read by the attribute cast.
 fn de_time<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<NaiveDateTime>, D::Error> {
     let text: Option<String> = serde::Deserialize::deserialize(d)?;
-    Ok(text.and_then(|t| loco_orm::types::cast::datetime(&t)).map(|t| t.naive_utc()))
+    Ok(text
+        .and_then(|t| loco_orm::types::cast::datetime(&t))
+        .map(|t| t.naive_utc()))
 }
 
 fn de_json<'de, D: serde::Deserializer<'de>>(

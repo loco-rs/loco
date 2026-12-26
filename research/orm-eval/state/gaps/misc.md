@@ -13,3 +13,19 @@
 | encryption | `header-float-null`: encryption__properties__test_validate_allowed_types_on_creation, encryption__properties__test_validate_allowed_types_setting_headers | a header value cannot be a float or nil | `Header::Float`, `Header::Null` | n/a |
 | transactions | `keyless-callbacks`: transactions__test_transaction_rollback_with_primarykeyless_tables | commit callbacks on a model without a key (`Callbacks` needs a key) | callbacks that get the row and no key | §6.9 |
 | transactions | `raw-connection-lazy-again`: transactions__test_checking_in_connection_reenables_lazy_transactions | `Db::raw_connection()` turns lazy transactions off for the pool, and nothing turns them on again | on again when the connection is given back | n/a |
+
+`ported_rows_b.tsv` has the verdict of every row read again. A note says what was found before the fix, so a
+`weaker` or `reachable` row is mended unless it is in this list:
+
+- `base__test_attribute_names_on_abstract_class`: test through a real abstract model, or say so in the reason.
+- `base__test_column_types_typecast`: `ResultSet::cast_values_with` may give a port.
+- `base__test_scoped_can_take_a_values_hash`: the merge is not exercised.
+- `test_fixtures__test_use_transactional_tests_defaults_to_true`: tests the harness, not `boot_test`.
+- `transactions__test_connection_removed_from_pool_when_thread_killed_in_begin_after_successfully_beginning_a_transaction`:
+  a task aborted during `BEGIN` may be the counterpart (D3608 keeps it exempt).
+- `relation__test_multi_values_deduplication_with_merge`: not checked whether `includes` merged with itself loads twice.
+
+Not marked in a test: a reading role renamed with `with_default_roles` ignores a database added with `connect_named`
+and reads from the writing one
+(`connection_adapters__connection_handlers_multi_db__test_establish_connection_using_3_levels_config_with_non_default_handlers`
+uses the `replica_url` form, which is right).
