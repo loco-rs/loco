@@ -1984,6 +1984,14 @@ impl<T> Infinitable<T> {
     pub const fn is_infinite(&self) -> bool {
         !matches!(self, Self::Finite(_))
     }
+    /// The infinities as they are, a finite value changed by `finite`.
+    pub fn map<U>(self, finite: impl FnOnce(T) -> U) -> Infinitable<U> {
+        match self {
+            Self::NegInfinity => Infinitable::NegInfinity,
+            Self::Finite(v) => Infinitable::Finite(finite(v)),
+            Self::Infinity => Infinitable::Infinity,
+        }
+    }
     /// PostgreSQL text, a finite value written by `finite`.
     fn text_with(&self, finite: impl FnOnce(&T) -> String) -> String {
         match self {
@@ -1999,6 +2007,12 @@ impl<T> Infinitable<T> {
             "infinity" | "+infinity" => Some(Self::Infinity),
             _ => finite(text).map(Self::Finite),
         }
+    }
+}
+
+impl<T: crate::types::Precision> crate::types::Precision for Infinitable<T> {
+    fn truncated(self, digits: u32) -> Self {
+        self.map(|v| v.truncated(digits))
     }
 }
 

@@ -2192,6 +2192,7 @@ Public names the topics of this page use that no earlier section names. Each is 
 | Name | What it is |
 |---|---|
 | `Zoned` | A zone-aware `datetime` field. |
+| `InfinitableZoned` | A zone-aware `datetime` field that may be PostgreSQL's `infinity` or `-infinity`. |
 | `ZonedRange` | A range of zone-aware times (`self.time_zone_aware_types += :tsrange, :tstzrange`): each bound is a TimeWithZone in current, and an open end stays open. |
 | `ZonedTimeOfDayAttr` | A time-zone-aware attribute over a database `time` column (no date): the column holds the UTC time of day, read as that time on `2000-01-01` in the current zone |
 | `ZonedTsRangeAttr` | A zone-aware `tsrange` column: the column holds UTC wall times. |

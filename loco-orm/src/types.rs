@@ -2488,6 +2488,7 @@ impl<const P: u32, const L: usize, const S: u32> AttributeType for DateTimeAttr<
     const PRECISION: Option<u32> = Some(P);
     const SCALE: Option<u32> = if S == 0 { None } else { Some(S) };
     fn cast(input: AttributeInput) -> Result<Option<NaiveDateTime>> {
+        cast::refuse_infinity(&input, "pg::Infinitable<NaiveDateTime>")?;
         Ok(match input {
             AttributeInput::Time(t) => Some(t.truncated(P)),
             AttributeInput::Date(d) => d.and_hms_opt(0, 0, 0),

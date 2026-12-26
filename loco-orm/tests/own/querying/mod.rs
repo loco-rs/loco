@@ -18,6 +18,7 @@ mod catalog;
 mod counted;
 mod events;
 mod functions;
+mod infinite;
 mod keyed;
 mod listed;
 mod retry;
