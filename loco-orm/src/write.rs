@@ -3393,8 +3393,6 @@ impl<M: Writable> InsertMany<M> {
         self
     }
 
-    #[doc(hidden)]
-    #[must_use]
     pub(crate) fn __refused(mut self, refused: Option<Error>) -> Self {
         self.refused = refused;
         self
