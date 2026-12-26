@@ -117,6 +117,21 @@ pub trait ModelTag: 'static {
     type Model: Model<__Tag = Self>;
 }
 
+/// What `Fixtures::get` answers: the model itself, or for a model declared `strict_loading_by_default` its loaded
+/// form with strict loading off. `#[model]` implements it.
+#[diagnostic::on_unimplemented(
+    message = "a fixture of `{Self}` is not read as `{Self}`",
+    note = "strict loading is off for a fixture's record: for a model declared `strict_loading_by_default` use `Model::fixture(&fixtures, label)`, or the type `<Model as loco_orm::Model>::OfFixture`"
+)]
+pub trait FixtureRecord: Send + Sized {
+    /// The model the row is read from.
+    type Model: Model;
+
+    /// The record of a fixture, from the row.
+    #[doc(hidden)]
+    fn of_fixture(row: Self::Model) -> Self;
+}
+
 /// A struct that maps to one table.
 #[loco_orm_macros::terminals]
 pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
@@ -843,9 +858,9 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const STRICT_BY_DEFAULT: Option<bool> = None;
 
-    /// What a record of a fixture is ([`Fixture`](crate::fixtures::Fixture)): the model, or for a model that is
+    /// What a record of a fixture is (feature `fixtures`): the model, or for a model that is
     /// strict by default the loaded form with strict loading off (Rails `FixtureSet#find`).
-    type OfFixture: crate::fixtures::FixtureRecord<Model = Self>;
+    type OfFixture: FixtureRecord<Model = Self>;
 
     /// The strict-loading mode of a plain record (Rails `self.strict_loading_mode`): what
     /// `#[model(strict_loading_by_default, strict_loading_mode = "n_plus_one_only")]` declares.

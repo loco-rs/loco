@@ -247,9 +247,9 @@ pub(crate) fn redact_url(url: &str) -> String {
     let mut out = scheme.map_or_else(String::new, |scheme| format!("{scheme}://"));
     if let Some((credentials, host)) = address.rsplit_once('@') {
         match credentials.split_once(':') {
-            Some((user, _)) => out.push_str(&format!("{user}:***@{host}")),
+            Some((user, _)) => out.extend([user, ":***@", host]),
             None if scheme.is_some() => out.push_str(address),
-            None => out.push_str(&format!("***@{host}")),
+            None => out.extend(["***@", host]),
         }
     } else {
         let host = address.split('/').next().unwrap_or(address);
@@ -260,7 +260,7 @@ pub(crate) fn redact_url(url: &str) -> String {
                     && !host.starts_with('[')
                     && !after.bytes().all(|b| b.is_ascii_digit()) =>
             {
-                out.push_str(&format!("{user}:***"));
+                out.extend([user, ":***"]);
             }
             _ => out.push_str(address),
         }
@@ -268,7 +268,7 @@ pub(crate) fn redact_url(url: &str) -> String {
     for (i, pair) in query.into_iter().flat_map(|q| q.split('&')).enumerate() {
         out.push(if i == 0 { '?' } else { '&' });
         match pair.split_once('=') {
-            Some((key, _)) if names_secret(key) => out.push_str(&format!("{key}=***")),
+            Some((key, _)) if names_secret(key) => out.extend([key, "=***"]),
             _ => out.push_str(pair),
         }
     }
@@ -1949,6 +1949,7 @@ where
 /// `f` as one block of `db` (Rails `transaction(requires_new: true)`): in a transaction of its own,
 /// or in a savepoint of the open one. A held connection has no savepoint to give: `f` runs in the
 /// transaction open on it, and is refused without one.
+#[cfg(feature = "fixtures")]
 pub(crate) async fn atomically<F, T>(db: Erased<'_>, f: F) -> Result<T>
 where
     F: AsyncFnOnce(&Current) -> Result<T>,
