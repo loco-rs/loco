@@ -133,7 +133,7 @@ pub fn projection_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     }
     let name = &item.ident;
     let (impl_generics, ty_generics, where_clause) = item.generics.split_for_impl();
-    Ok(quote! {
+    Ok(crate::own_scope::move_impls(quote! {
         #item
 
         impl #impl_generics #name #ty_generics #where_clause {
@@ -150,5 +150,5 @@ pub fn projection_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                 ::core::result::Result::Ok(Self { #(#reads,)* })
             }
         }
-    })
+    }))
 }

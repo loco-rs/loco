@@ -345,7 +345,7 @@ pub fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         .iter()
         .map(|binding| enum_methods(binding, name, &idents, &method_names, &krate))
         .collect::<Result<_>>()?;
-    Ok(quote! {
+    Ok(crate::own_scope::move_impls(quote! {
         #core
         #(#methods)*
         impl #krate::__private::EnumLabels for #name {
@@ -362,7 +362,7 @@ pub fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                 }
             }
         }
-    })
+    }))
 }
 
 pub fn db_enum_core(args: Tokens, input: Tokens) -> Result<Tokens> {
@@ -894,7 +894,7 @@ pub fn sti_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             }),
         }
     });
-    Ok(quote! {
+    Ok(crate::own_scope::move_impls(quote! {
         #[derive(Clone, Debug)]
         #item
 
@@ -998,5 +998,5 @@ pub fn sti_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                 Self::from_base(#p::Query::<#base>::new().__in_find(__key, __db).await?)
             }
         }
-    })
+    }))
 }

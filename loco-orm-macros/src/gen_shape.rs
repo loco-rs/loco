@@ -1,5 +1,6 @@
 //! The create shape (`NewPost`) and the params struct.
 
+use crate::plain_impls::Struct;
 use crate::{
     format_ident, quote, FieldInfo, FieldKind, Generate, Generator, Ident, IdentExt, RelationKind,
     Tokens,
@@ -127,9 +128,7 @@ impl Generator<'_> {
             if field.required() && !field.param_skip && !field.transient {
                 fields.push(quote!(pub #ident: #ty,));
                 reads.push(quote!(#ident: __m.req(#key)?,));
-                binds.push(
-                    quote!(#p::put(&mut __v, #column, ::core::option::Option::Some(&self.#ident));),
-                );
+                binds.push(quote!(#p::put(&mut __v, #column, __Some(&self.#ident));));
                 bounds.push(quote!(#ty: ::core::default::Default));
             } else {
                 fields.push(quote!(pub #ident: ::core::option::Option<#ty>,));
@@ -190,12 +189,16 @@ impl Generator<'_> {
             impl ::core::default::Default for #name where #(for<'__d> #bounds,)* {
                 #[inline]
                 fn default() -> Self {
-                    Self { #(#idents: ::core::default::Default::default(),)* }
+                    #[allow(unused_imports)]
+                    use ::core::default::Default as __D;
+                    Self { #(#idents: __D::default(),)* }
                 }
             }
             impl #name {
                 #[inline]
                 fn __binds(&self) -> ::std::vec::Vec<(&'static str, #p::Bind)> {
+                    #[allow(unused_imports)]
+                    use ::core::option::Option::Some as __Some;
                     let mut __v = ::std::vec::Vec::new();
                     #(#binds)*
                     __v
@@ -295,12 +298,14 @@ impl Generator<'_> {
             }
         }
         let de = self.de_impl(&name, &reads, &bounds);
+        let item: syn::ItemStruct = syn::parse_quote!(#vis struct #name { #(#fields)* });
+        let default = Struct::new(&name, &item.fields).default();
         quote! {
             /// The columns an update sets (Rails `post.update(title: ..)`): `post.update(PostChanges { .. }).on(&db)`,
             /// or deserialized from PATCH params. A `None` field is left as it is.
             #[allow(dead_code)]
-            #[derive(::core::default::Default)]
-            #vis struct #name { #(#fields)* }
+            #item
+            #default
             #de
             impl #p::ChangeRow<#model> for #name {
                 #[inline]
@@ -473,10 +478,10 @@ impl Generator<'_> {
                 }
             }
         };
-        quote! {
+        let item: syn::ItemStruct = syn::parse_quote! {
             /// One nested record as it arrives from a form or JSON: its `id` (an existing
             /// record), `_destroy`, and the columns to set. Unknown keys are an error.
-            #[derive(::core::clone::Clone, ::core::fmt::Debug, ::core::default::Default, ::core::cmp::PartialEq, #p::serde::Deserialize)]
+            #[derive(#p::serde::Deserialize)]
             #[serde(crate = #serde_crate, deny_unknown_fields)]
             #vis struct #name {
                 #[serde(default, deserialize_with = #nested_key)]
@@ -486,6 +491,16 @@ impl Generator<'_> {
                 #(#fields)*
                 #(#child_fields)*
             }
+        };
+        let plain = Struct::new(&name, &item.fields);
+        let (clone, debug) = (plain.clone(), plain.debug());
+        let (default, partial_eq) = (plain.default(), plain.partial_eq());
+        quote! {
+            #item
+            #clone
+            #debug
+            #default
+            #partial_eq
 
             impl #name {
                 /// An empty record: `new()` adds a record, `.id(..)` names an existing one.

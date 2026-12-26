@@ -1,6 +1,7 @@
 //! `#[model]`: the entry (`model_impl`), the `Debug` impl and the `Generator` that writes the items.
 
 use crate::attached::{accessors, framework_path, parse_attached, AttachedDecl};
+use crate::plain_impls::Struct;
 use crate::secure::{apply_encrypts, inject_secure_fields, parse_secure_password, SecureDecl};
 use crate::{
     crate_tokens, format_ident, inject_implied_fields, parse_delegated, parse_field,
@@ -345,15 +346,12 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         }
     }
 
+    let plain = Struct::new(&item.ident, &item.fields);
+    let (clone, partial_eq) = (plain.clone(), plain.partial_eq());
     let debug = if args.filter_debug {
         debug_impl(&item, &fields, args.krate.as_ref())
     } else {
-        quote!()
-    };
-    let derive_debug = if args.filter_debug {
-        quote!()
-    } else {
-        quote!(::core::fmt::Debug,)
+        plain.debug()
     };
     let generator = Generator::new(
         &item,
@@ -374,14 +372,15 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     // Every generated function is written with `#[inline]`: compiled where it is called, not as a
     // root of the model's crate. `every_generated_function_is_inline` holds it to that.
     let generated = generator.generate()?;
-    Ok(quote! {
+    Ok(crate::own_scope::move_impls(quote! {
         #[allow(clippy::use_self, clippy::derive_partial_eq_without_eq)]
-        #[derive(::core::clone::Clone, #derive_debug ::core::cmp::PartialEq)]
         #item
-        #target_aliases
+        #clone
         #debug
+        #partial_eq
+        #target_aliases
         #generated
-    })
+    }))
 }
 
 /// A relation target written relative to this module (`super::authors::Author`) is named
@@ -888,17 +887,25 @@ impl<'a> Generator<'a> {
         let snakes: Vec<String> = named.iter().map(|n| snake_case(&n.to_string())).collect();
         let indexes: Vec<u32> = (2..).take(named.len()).collect();
         let p = &self.private;
+        let home = format_ident!("__{}_context", snake_case(&self.model_name));
         Some(quote! {
-            /// The validation contexts of this model (`on = ..`).
-            #[allow(dead_code)]
-            #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-            #vis enum #name {
-                /// An insert.
-                Create,
-                /// An update of a stored row.
-                Update,
-                #(#[doc = "A named context."] #named,)*
+            // In a module for its derived impls, which would be in the user's own otherwise.
+            #[doc(hidden)]
+            mod #home {
+                /// The validation contexts of this model (`on = ..`).
+                #[allow(dead_code)]
+                #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+                pub enum #name {
+                    /// An insert.
+                    Create,
+                    /// An update of a stored row.
+                    Update,
+                    #(#[doc = "A named context."] #named,)*
+                }
             }
+            #[doc(inline)]
+            #[allow(unused_imports)]
+            #vis use #home::#name;
 
             impl #p::ValidationContext for #name {
                 #[inline]

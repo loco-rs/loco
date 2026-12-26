@@ -178,6 +178,8 @@ pub fn migrations(input: TokenStream) -> TokenStream {
 }
 
 mod migration_list;
+mod own_scope;
+mod plain_impls;
 
 /// On an `impl Model` block: the methods marked `#[console]` can be called in the console.
 ///
@@ -599,6 +601,53 @@ mod tests {
         ] {
             let out: Tokens = expand(args, item).parse().unwrap();
             assert_eq!(out.to_string(), inline_fns::inline_fns(out).to_string());
+        }
+    }
+
+    /// An `impl` beside the user's own is numbered after them, so writing one more would make an
+    /// incremental build take every generated one for new. A derive's is always beside its struct.
+    #[test]
+    fn no_generated_impl_is_beside_the_users_own() {
+        let mut outs = vec![
+            expand("", POST),
+            expand("params, callbacks, timestamps, to_param = title", RICH),
+        ];
+        let block = |mark: &str| -> Tokens {
+            format!(
+                "impl Post {{ {mark} fn live(q: ModelQuery<Post>) -> ModelQuery<Post> {{ q }} }}"
+            )
+            .parse()
+            .unwrap()
+        };
+        outs.push(
+            scopes::expand(Tokens::new(), block("#[scope]"))
+                .unwrap()
+                .to_string(),
+        );
+        outs.push(
+            gen_console::expand(Tokens::new(), block(""))
+                .unwrap()
+                .to_string(),
+        );
+        let status = "pub enum Status { Draft, Live }".parse().unwrap();
+        outs.push(db_enum_impl(Tokens::new(), status).unwrap().to_string());
+        for out in &outs {
+            let file: syn::File = syn::parse_str(out).unwrap();
+            for item in &file.items {
+                let text = quote!(#item).to_string();
+                assert!(
+                    !matches!(item, syn::Item::Impl(_) | syn::Item::Macro(_)),
+                    "{text}"
+                );
+                let syn::Item::Struct(item) = item else {
+                    continue;
+                };
+                for word in ["Clone", "Debug", "Default", "PartialEq"] {
+                    let derives = item.attrs.iter().filter(|a| a.path().is_ident("derive"));
+                    let mut words = derives.map(|a| quote!(#a).to_string());
+                    assert!(!words.any(|w| w.contains(word)), "{word} of {}", item.ident);
+                }
+            }
         }
     }
 

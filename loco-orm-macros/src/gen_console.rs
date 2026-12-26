@@ -140,7 +140,7 @@ pub fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
         }
     }
     if !cfg!(feature = "console") {
-        return Ok(quote!(#block));
+        return Ok(crate::own_scope::move_impls(quote!(#block)));
     }
     let model = &block.self_ty;
     let registrations = marked
@@ -157,7 +157,7 @@ pub fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
             .then(|| quote!(__console.hidden(#name, #taken);))
     });
     let traits = argument_traits(&krate);
-    Ok(quote! {
+    Ok(crate::own_scope::move_impls(quote! {
         #block
         #krate::__console_items! {
             impl #model {
@@ -176,7 +176,7 @@ pub fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
                 }
             }
         }
-    })
+    }))
 }
 
 /// The registration of one marked method.

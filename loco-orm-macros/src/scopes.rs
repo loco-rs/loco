@@ -186,7 +186,7 @@ pub fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
             }
         }
     });
-    Ok(quote! {
+    Ok(crate::own_scope::move_impls(quote! {
         #block
         #console
         impl #model {
@@ -197,7 +197,7 @@ pub fn expand(args: Tokens, input: Tokens) -> Result<Tokens> {
         #[allow(dead_code)]
         #trait_vis trait #trait_name { #(#decls)* }
         impl #trait_name for #query_ty { #(#defs)* }
-    })
+    }))
 }
 
 /// The type arguments of a query type (`Query<Post>`: one), `None` when it has none.

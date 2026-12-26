@@ -5,11 +5,11 @@ error[E0277]: relation `post::comments` is not loaded; add `.includes(Post::comm
   |                      ^^^^^^^^ `comments` was not asked for with `.includes(..)`
   |
   = help: the trait `__has_comments<loco_orm::load::There<_>>` is not implemented for `(Include<post::user>, ())`
-note: required by a bound in `LoadedPost::<L>::comments`
+note: required by a bound in `_::<impl LoadedPost<L>>::comments`
  --> tests/ui/support/models.rs
   |
   | #[model]
-  | ^^^^^^^^ required by this bound in `LoadedPost::<L>::comments`
+  | ^^^^^^^^ required by this bound in `_::<impl LoadedPost<L>>::comments`
   | #[belongs_to(user: User)]
   | #[has_many(comments: Comment)]
   |            -------- required by a bound in this associated function
