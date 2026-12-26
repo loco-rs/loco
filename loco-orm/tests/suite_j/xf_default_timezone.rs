@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex, Once};
 
 use loco_orm::prelude::*;
 use loco_orm::raw;
+use loco_orm::NewRow as _;
 use loco_orm::{ConnectOptions, Db, DefaultTimezone, Dialect};
 
 #[model(table_name = "xfz_events")]
@@ -260,6 +261,59 @@ async fn postgres_session_zone_follows_the_option() {
                 Ev::find(made.id).on(&db).await.unwrap().at,
                 at("2026-07-15T12:00:00Z")
             );
+        }
+    }
+}
+
+#[model(table_name = "xfz_defaults")]
+pub struct Dated {
+    pub id: Id<Dated>,
+    pub day: Option<loco_orm::prelude::Date>,
+    pub wall: Option<Timestamp>,
+    pub naive: Option<NaiveDateTime>,
+    pub instant: Option<Timestamp>,
+    pub loose: Option<loco_orm::pg::Infinitable<Timestamp>>,
+}
+
+/// Rails `base_test.rb` `test_default_in_local_time`, `test_default_in_utc` and `test_switching_default_time_zone`: a
+/// default without an offset is a wall time in the pool's zone, one with an offset names its own instant.
+#[tokio::test]
+async fn a_new_record_reads_a_default_in_the_pools_zone() {
+    for (name, setting, wall) in [
+        (
+            "xf_tz_new_utc",
+            DefaultTimezone::Utc,
+            "2004-01-01T00:00:00Z",
+        ),
+        (
+            "xf_tz_new_local",
+            DefaultTimezone::Local,
+            "2004-01-01T05:00:00Z",
+        ),
+    ] {
+        for db in sessions(name, |o| o.default_timezone(setting)).await {
+            let (pk, tz) = match db.dialect() {
+                Dialect::Sqlite => ("INTEGER PRIMARY KEY", "datetime"),
+                _ => ("bigserial PRIMARY KEY", "timestamptz"),
+            };
+            raw::execute(&format!(
+                "CREATE TABLE xfz_defaults (id {pk}, day date DEFAULT '2004-01-01', \
+                 wall timestamp DEFAULT '2004-01-01 00:00:00', naive timestamp DEFAULT '2004-01-01 00:00:00', \
+                 instant {tz} DEFAULT '2004-01-01 00:00:00-08:00', loose timestamp DEFAULT '2004-01-01 00:00:00')"
+            ))
+            .run()
+            .on(&db)
+            .await
+            .unwrap();
+            let draft = Dated::new().unsaved(&db).await.unwrap();
+            let midnight = Date::from_ymd_opt(2004, 1, 1).unwrap();
+            assert_eq!(draft.get(Dated::day), Some(midnight));
+            assert_eq!(draft.get(Dated::wall), Some(at(wall)));
+            assert_eq!(draft.get(Dated::naive), midnight.and_hms_opt(0, 0, 0));
+            assert_eq!(draft.get(Dated::instant), Some(at("2004-01-01T08:00:00Z")));
+            if db.dialect() != Dialect::Sqlite {
+                assert_eq!(draft.get(Dated::loose), Some(at(wall).into()));
+            }
         }
     }
 }

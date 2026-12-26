@@ -2282,7 +2282,9 @@ Naming a model no link of the relation reaches panics the first time the relatio
 ## 154. Unsaved records, translated names, and `belongs_to default:`
 
 **`unsaved`.** `Post::new().set(Post::title, "x").unsaved(&db)` is Rails' `Post.new(title: "x")` held as a value
-(`Unsaved<Post>`): each column as the shape sets it, else the table's own default, else NULL. Two unsaved
+(`Unsaved<Post>`): each column as the shape sets it, else the table's own literal default, else NULL. The default is read as the column's
+type, whatever that is (a date, `jsonb`, an array, a range); a time without an offset is a wall time in the pool's
+`default_timezone`; a default the database computes (`now()`) is not known before the insert, so it is NULL. Two unsaved
 records are equal when their columns are. The table defaults are read once per table per `Db`, cached, and
 kept out of statement hooks and logs; a migration clears the cache.
 

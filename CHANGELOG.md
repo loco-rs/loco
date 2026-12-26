@@ -264,6 +264,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 
 ### Fixed
 
+- `Post::new().unsaved(&db)` holds the literal default of a column of any type: dates, times, timestamps (read in the pool's `default_timezone`), UUIDs, JSON, bytes, enums, arrays and the PostgreSQL types. Only booleans, numbers and text were read; the others were NULL.
 - Generators find the places they add code to by parsing the file. A `draw(` or `jobs(` signature over several lines, a body on one line, a missing marker comment, or a missing `Hooks` method no longer breaks the app or stops the generator. A generator that fails writes nothing.
 - Generators refuse a name that would not compile or migrate, and say which would: Rust keywords, a leading digit, a field given twice, a type the generated code already uses, an array column on SQLite, a reference to a table the app does not have. `generate model user` in an app that has a `User` is refused too; it wrote a second `create_users` migration.
 - A migration whose name says nothing about its change is written empty, as in Rails. It panicked in `db migrate` until it was edited.
