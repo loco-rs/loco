@@ -1908,11 +1908,7 @@ where
             }) if matches!(how, Some(Dependent::Delete)) => {
                 return Err(Error::NotDestroyed {
                     model: <R::Target as Model>::NAME,
-                    key: format!(
-                        "{}={}",
-                        <R::Target as Keyed>::KEY_COLUMNS.join(", "),
-                        key_text(&child.key().to_bind())
-                    ),
+                    key: key_named(<R::Target as Keyed>::KEY_COLUMNS, &child.key().to_bind()),
                 });
             }
             other => other?,
@@ -5283,6 +5279,22 @@ pub(super) fn key_text(bind: &crate::types::Bind) -> String {
         Bind::Uuid(v) => v.to_string(),
         other => format!("{other:?}"),
     }
+}
+
+/// `id=5`, or `["shop_id", "id"]=[1, 5]` for a composite key: how Rails' `RecordNotDestroyed` names
+/// a record.
+pub(super) fn key_named(columns: &[&str], key: &crate::types::Bind) -> String {
+    use crate::types::Bind;
+    let Bind::Row(parts) = key else {
+        return format!("{}={}", columns.join(", "), key_text(key));
+    };
+    let part = |bind: &Bind| match bind {
+        Bind::Text(text) => format!("{text:?}"),
+        Bind::Null(_) => "nil".to_owned(),
+        other => key_text(other),
+    };
+    let parts: Vec<String> = parts.iter().map(part).collect();
+    format!("{columns:?}=[{}]", parts.join(", "))
 }
 
 /// The target's `after_build` callbacks, once the owner's key is set on its values.

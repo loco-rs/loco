@@ -66,10 +66,7 @@ async fn adapters__postgresql__postgresql_adapter__test_partial_index_on_column_
     if rails_skipped() {
         return;
     }
-    // `where: "primary"`: Rails quotes a condition that is a column's name, `where_` writes it as it is.
-    if known_gap(OracleDialect::Postgres, "index-where-column-name") {
-        return;
-    }
+    // `where: "primary"`: a condition that is a column's name is quoted.
     let mut m = Mig::new().await;
     let index = indexed(
         &mut m,
@@ -273,9 +270,6 @@ async fn adapters__postgresql__postgresql_adapter__test_index_escaped_quotes_col
 #[tokio::test]
 async fn adapters__postgresql__postgresql_adapter__test_index_with_comment_on_table_with_schema() {
     if rails_skipped() {
-        return;
-    }
-    if known_gap(OracleDialect::Postgres, "index-comment-other-schema") {
         return;
     }
     let mut m = Mig::new().await;

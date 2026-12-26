@@ -295,11 +295,6 @@ async fn persistence__test_populates_non_primary_key_autoincremented_column_for_
 
 #[tokio::test]
 async fn persistence__test_destroy_for_a_failed_to_destroy_cpk_record() {
-    if known_gap(OracleDialect::Sqlite, "composite-key-destroy-bang")
-        || known_gap(OracleDialect::Postgres, "composite-key-destroy-bang")
-    {
-        return;
-    }
     let cx = Cx::new(&["cpk_books"]).await;
     let tx = cx.tx().await;
     // `book.fail_destroy = true` makes `before_destroy` abort; `FcpFailBook` aborts every destroy.

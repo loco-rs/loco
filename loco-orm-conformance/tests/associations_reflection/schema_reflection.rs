@@ -9,6 +9,7 @@ use loco_orm::types::{AttributeInput, StringAttr};
 use loco_orm::Column;
 use loco_orm_conformance::ar::assoc::s2::rails_type;
 use loco_orm_conformance::ar::assoc::xq::YamlTopic as AliasedTopic;
+use loco_orm_conformance::ar::dj::CpkBook;
 use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::models::Topic;
 use loco_orm_conformance::oracle::{check_passes, known_gap, unchecked, Dialect};
@@ -75,19 +76,21 @@ async fn reflection__test_columns_are_returned_in_the_order_they_were_declared()
     check("L66", &names);
 }
 
-/// `Model.content_columns` has no counterpart (`content-columns` in `gaps/associations.md`).
-fn no_content_columns() -> bool {
-    known_gap(Dialect::Sqlite, "content-columns") || known_gap(Dialect::Postgres, "content-columns")
-}
-
 #[tokio::test]
 async fn reflection__test_content_columns() {
-    let _ = no_content_columns();
+    let _cx = Cx::new(FIXTURES).await;
+    let columns = Topic::content_columns();
+    check("L72", &columns.len());
+    let mut names: Vec<&str> = columns.iter().map(|c| c.name).collect();
+    names.sort_unstable();
+    check("L73", &names);
 }
 
 #[tokio::test]
 async fn reflection__test_content_columns_excludes_all_composite_primary_key_components() {
-    let _ = no_content_columns();
+    let _cx = Cx::new(FIXTURES).await;
+    let names: Vec<&str> = CpkBook::content_columns().iter().map(|c| c.name).collect();
+    check("L77", &names);
 }
 
 #[tokio::test]

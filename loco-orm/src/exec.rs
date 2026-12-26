@@ -2185,6 +2185,8 @@ fn connect_error(e: Error, url: &str) -> Error {
     if let Error::ConnectionNotEstablished(failure) = &e
         && failure.reason == crate::error::ConnectReason::UnknownDatabase
         && let Ok((_, name)) = postgres_admin(url)
+        // Rails' `new_client`: without `postgres` there is nothing to create a database from.
+        && name != "postgres"
     {
         return Error::NoDatabase {
             name,
@@ -4930,6 +4932,25 @@ mod savepoint_view_tests {
 #[cfg(test)]
 mod classifier_tests {
     use super::writes;
+
+    #[test]
+    fn a_missing_database_is_named_unless_it_is_postgres() {
+        use crate::error::{ConnectFailure, ConnectReason, Error};
+        let failed = |database: &str| {
+            let failure = ConnectFailure {
+                reason: ConnectReason::UnknownDatabase,
+                host: "db".to_owned(),
+                port: 5432,
+                database: database.to_owned(),
+                message: "no such database".to_owned(),
+            };
+            let error = Error::ConnectionNotEstablished(Box::new(failure));
+            super::connect_error(error, &format!("postgres://db/{database}"))
+        };
+        assert!(matches!(failed("app"), Error::NoDatabase { name, .. } if name == "app"));
+        let postgres = failed("postgres");
+        assert!(matches!(postgres, Error::ConnectionNotEstablished(_)));
+    }
 
     #[test]
     fn what_writes() {

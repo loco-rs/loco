@@ -1413,8 +1413,8 @@ where
 
 /// A JSON column read the way Rails reads one: stored text that is not valid JSON (or not the
 /// shape `T`) is `value: None`, and the text stays in `raw` (`payload` is `nil`,
-/// `payload_before_type_cast` is the text), where [`Json`] fails the load. Writing it back
-/// replaces the text (`update(payload: ..)`).
+/// `payload_before_type_cast` is the text), where [`Json`] fails the load; the failure goes to
+/// [`error_reporter`](crate::error_reporter). Writing it back replaces the text (`update(payload: ..)`).
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct LenientJson<T> {
     /// The document, or `None` when the stored text did not decode.
@@ -1459,7 +1459,21 @@ where
                 Some(doc) => doc.to_string(),
             },
         };
-        let value = serde_json::from_str(&raw).ok();
+        let value = match serde_json::from_str(&raw) {
+            Ok(value) => Some(value),
+            Err(e) => {
+                // The message of a value of the wrong shape quotes the value.
+                let message = if e.is_data() {
+                    let of = std::any::type_name::<T>();
+                    format!("not a `{of}` at line {} column {}", e.line(), e.column())
+                } else {
+                    e.to_string()
+                };
+                let message = format!("invalid JSON read as `None`: {message}");
+                crate::error_reporter::report(&Error::decode(index, message));
+                None
+            }
+        };
         Ok(Some(Self { value, raw }))
     }
     fn from_bind(bind: &Bind) -> Option<Self> {

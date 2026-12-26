@@ -192,6 +192,7 @@ pub use integration::{
 pub use model::{access, naming};
 pub use model::{bind_is_blank, secure_token, ByKey, SecureToken};
 pub use password::{password, Passwords, ResetToken, ResetsPassword, SecurePassword};
+pub mod error_reporter;
 pub mod locale;
 pub mod messages;
 pub mod types;

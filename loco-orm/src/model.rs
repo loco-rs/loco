@@ -215,6 +215,22 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// carries it (Rails reads `id` as nil when `select` left it out).
     #[doc(hidden)]
     const SINGLE_KEY: Option<&'static str> = None;
+    /// The column that names the subtype (Rails `inheritance_column`): `sti(column = ..)`, else `type`.
+    #[doc(hidden)]
+    const INHERITANCE_COLUMN: &'static str = "type";
+
+    /// Rails `content_columns`: the columns without the primary key, the inheritance column and
+    /// those named `.._id` or `.._count`.
+    #[must_use]
+    fn content_columns() -> Vec<&'static ColumnInfo> {
+        let content = |c: &&ColumnInfo| {
+            !c.primary_key
+                && c.name != Self::INHERITANCE_COLUMN
+                && !c.name.ends_with("_id")
+                && !c.name.ends_with("_count")
+        };
+        Self::COLUMNS.iter().filter(content).collect()
+    }
 
     /// `#[model(filter_attributes = [..])]`: the model's own filters, replacing the default.
     /// Rails `has_attribute?`: a column, a `#[transient]` attribute or an `alias_attribute`

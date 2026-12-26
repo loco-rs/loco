@@ -833,7 +833,7 @@ fn create_index_with_comment(
     {
         out.push(format!(
             "COMMENT ON INDEX {} IS {}",
-            quote(&index.name),
+            index_ref(&index.table, &index.name),
             comment_literal(Some(text))
         ));
     }
@@ -934,9 +934,24 @@ fn create_index(index: &IndexDef, dialect: Dialect, if_not_exists: bool) -> Resu
         sql.push_str(" NULLS NOT DISTINCT");
     }
     if let Some(predicate) = &index.where_ {
-        let _ = write!(sql, " WHERE {predicate}");
+        // Rails' PostgreSQL `add_index` quotes a condition that is the name of a column. A condition
+        // of one bare word can be nothing else, so no table has to be read to know.
+        if pg && is_bare_word(predicate) {
+            let _ = write!(sql, " WHERE {}", quote(predicate));
+        } else {
+            let _ = write!(sql, " WHERE {predicate}");
+        }
     }
     Ok(sql)
+}
+
+/// An identifier that PostgreSQL reads the same quoted and unquoted, a keyword apart. The boolean
+/// constants stay constants.
+fn is_bare_word(text: &str) -> bool {
+    let start = |b: u8| b.is_ascii_lowercase() || b == b'_';
+    text.bytes().next().is_some_and(start)
+        && text.bytes().all(|b| start(b) || b.is_ascii_digit())
+        && !matches!(text, "true" | "false" | "null")
 }
 
 /// An index name, in the schema of its table when the table is `schema.table`: an index
@@ -1811,6 +1826,41 @@ mod tests {
             undo: false,
             any_column: false,
         }
+    }
+
+    #[test]
+    fn an_index_condition_of_one_word_is_a_column() {
+        let sql = |predicate: &str, dialect| {
+            let index = IndexDef {
+                name: "ix".to_owned(),
+                table: "s.posts".to_owned(),
+                columns: vec!["id".to_owned()],
+                where_: Some(predicate.to_owned()),
+                comment: Some("why".to_owned()),
+                ..Default::default()
+            };
+            render(&DdlOp::AddIndex(index), dialect).unwrap()
+        };
+        let pg = |predicate| sql(predicate, Dialect::Postgres);
+        let quoted = pg("primary");
+        assert!(quoted[0].ends_with(r#"WHERE "primary""#), "{quoted:?}");
+        // The comment names the index in the schema of its table.
+        assert_eq!(quoted[1], r#"COMMENT ON INDEX "s"."ix" IS 'why'"#);
+        for as_written in [
+            "true",
+            "false",
+            "null",
+            "Primary",
+            "a > 1",
+            "\"primary\"",
+            "not a",
+            "1",
+        ] {
+            let sql = pg(as_written);
+            assert!(sql[0].ends_with(&format!("WHERE {as_written}")), "{sql:?}");
+        }
+        let lite = sql("active", Dialect::Sqlite);
+        assert!(lite[0].ends_with("WHERE active"), "{lite:?}");
     }
 
     fn posts(fk_name: &str) -> TableDef {

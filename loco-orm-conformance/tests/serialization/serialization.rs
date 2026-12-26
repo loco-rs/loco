@@ -1247,12 +1247,24 @@ async fn adapters__sqlite3__json__test_default_before_type_cast() {
     check_with_defaults("L27").await;
 }
 
+/// The record of `found`, and how many errors reading it reported.
+async fn reported(
+    found: impl std::future::IntoFuture<Output = loco_orm::Result<BmcLenientJsonData>>,
+) -> (BmcLenientJsonData, usize) {
+    let count = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let seen = std::sync::Arc::clone(&count);
+    let _subscription = loco_orm::error_reporter::subscribe(move |error, source| {
+        assert!(error.to_string().contains("invalid JSON"), "{error}");
+        assert_eq!(source, "application.active_record");
+        seen.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    });
+    let record = found.await.unwrap();
+    (record, count.load(std::sync::atomic::Ordering::Relaxed))
+}
+
 #[tokio::test]
 async fn adapters__sqlite3__json__test_invalid_json_can_be_updated() {
     if loco_orm_conformance::oracle::rails_skipped() {
-        return;
-    }
-    if known_gap(Dialect::Sqlite, "json-parse-report") {
         return;
     }
     let m = table().await;
@@ -1260,14 +1272,12 @@ async fn adapters__sqlite3__json__test_invalid_json_can_be_updated() {
     m.execute("UPDATE json_data_type SET payload = '---'")
         .await
         .unwrap_or_else(|e| panic!("update: {e}"));
-    let model = BmcLenientJsonData::find(model.id).on(m.db()).await.unwrap();
+    let (model, reports) = reported(BmcLenientJsonData::find(model.id).on(m.db())).await;
     let payload = model.payload.clone().unwrap();
     // `payload_before_type_cast`.
     check("L35", &payload.raw);
-    // `assert_error_reported(JSON::ParserError) { assert_nil model.payload }`: the load does not
-    // fail, the document is `None`, and there is no error reporter, so the report is the
-    // `None` itself.
-    check("L36", &payload.value.is_none());
+    // `assert_error_reported(JSON::ParserError) { assert_nil model.payload }`
+    check("L36", &(payload.value.is_none() && reports == 1));
     let model = model
         .change()
         .set(
@@ -1283,23 +1293,21 @@ async fn adapters__sqlite3__json__test_invalid_json_can_be_updated() {
 
 #[tokio::test]
 async fn json_attribute__test_invalid_json_can_be_updated() {
-    if known_gap(Dialect::Sqlite, "json-parse-report")
-        || known_gap(Dialect::Postgres, "json-parse-report")
-    {
-        return;
-    }
     let m = text_table().await;
     let model = BmcLenientJsonData::new().create().on(m.db()).await.unwrap();
     m.execute("UPDATE json_data_type SET payload = '---'")
         .await
         .unwrap_or_else(|e| panic!("update: {e}"));
-    let model = BmcLenientJsonData::find(model.id).on(m.db()).await.unwrap();
+    let (model, reports) = reported(BmcLenientJsonData::find(model.id).on(m.db())).await;
     let payload = model.payload.clone().unwrap();
     // `assert_equal "---", model.payload_before_type_cast`
     check("L33", &payload.raw);
-    // `assert_error_reported(JSON::ParserError) { assert_nil model.payload }`: the load does not fail
-    // and the document is `None` (Rails wins: invalid JSON reads as nil).
-    check_held("L34", &["assert_nothing_raised"], payload.value.is_none());
+    // `assert_error_reported(JSON::ParserError) { assert_nil model.payload }`
+    check_held(
+        "L34",
+        &["assert_nothing_raised"],
+        payload.value.is_none() && reports == 1,
+    );
     let model = model
         .change()
         .set(

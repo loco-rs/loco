@@ -334,6 +334,14 @@ impl<M: crate::model::Keyed, S, L> Query<M, S, L> {
     }
 }
 
+impl<T: crate::raw::FromRow + Send + 'static> crate::raw::RawQuery<T> {
+    /// Start the statement in the background (Rails `async_find_by_sql`; `async_count_by_sql` is this
+    /// over `(i64,)`).
+    pub fn load_async(self) -> Run<impl Future<Output = Result<Loading<'static, Vec<T>>>> + Send> {
+        spawn_or_lazy!(true, |ex| self.__in_all(ex).await)
+    }
+}
+
 impl<S: Send + 'static, T: Send + 'static> crate::query::Select<S, T> {
     /// Start reading the selected values in the background (Rails `async_pluck`).
     pub fn load_async(self) -> Run<impl Future<Output = Result<Loading<'static, Vec<T>>>> + Send>

@@ -685,23 +685,14 @@ async fn finder__test_exists_with_large_number() {
 
 #[tokio::test]
 async fn finder__test_find_with_entire_select_statement() {
-    if known_gap(OracleDialect::Sqlite, "raw-query-async") {
-        return;
-    }
-    if known_gap(OracleDialect::Postgres, "raw-query-async") {
-        return;
-    }
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
     let sql = "SELECT * FROM topics WHERE author_name = 'Mary'";
     let topics = raw::query::<ReplyTopic>(sql).all().on(&tx).await.unwrap();
     check("L756", &topics.len());
     check("L757", &topics.first().map(|t| t.title.clone()));
-    // `async_find_by_sql`: a raw read has no `load_async`, so no promise is started.
-    let promise: Option<loco_orm::Loading<'_, Vec<ReplyTopic>>> = None;
-    check("L759", &promise.is_some_and(|p| p.is_async()));
-    let again = raw::query::<ReplyTopic>(sql).all().on(&tx).await;
-    check("L759#1", &again);
+    let promise = raw::query::<ReplyTopic>(sql).load_async().on(&tx).await;
+    check_async("L759", promise).await;
 }
 
 #[tokio::test]
@@ -723,12 +714,6 @@ async fn finder__test_find_with_prepared_select_statement() {
 
 #[tokio::test]
 async fn finder__test_count_by_sql() {
-    if known_gap(OracleDialect::Sqlite, "raw-query-async") {
-        return;
-    }
-    if known_gap(OracleDialect::Postgres, "raw-query-async") {
-        return;
-    }
     let cx = Cx::new(&["entrants"]).await;
     let tx = cx.tx().await;
     let none = raw::query::<(i64,)>("SELECT COUNT(*) FROM entrants WHERE id > 3")
@@ -748,10 +733,15 @@ async fn finder__test_count_by_sql() {
     };
     check("L1660", &above(2).await.map(|(n,)| n));
     check("L1661", &above(1).await.map(|(n,)| n));
-    // `async_count_by_sql`: a raw read has no `load_async`, so no promise is started.
-    let promise: Option<loco_orm::Loading<'_, i64>> = None;
-    check("L1663", &promise.is_some_and(|p| p.is_async()));
-    check("L1663#1", &above(1).await.map(|(n,)| n));
+    let promise = raw::query::<(i64,)>(&format!(
+        "SELECT COUNT(*) FROM entrants WHERE id > {}",
+        first_bind()
+    ))
+    .bind(1_i64)
+    .load_async()
+    .on(&tx)
+    .await;
+    check_async("L1663", promise.map(|p| p.then(|rows| rows[0].0))).await;
 }
 
 // ---- find_by / sole ----

@@ -6,9 +6,9 @@ use crate::secure::{apply_encrypts, inject_secure_fields, parse_secure_password,
 use crate::{
     crate_tokens, format_ident, inject_implied_fields, parse_delegated, parse_field,
     parse_model_args, parse_relation, pluralize, quote, replace_self_type, snake_case, static_sql,
-    DelegatedDecl, Error, Expr, Extras, FieldInfo, FieldKind, Fields, Ident, ItemStruct, ModelArgs,
-    RelationDecl, RelationKind, Result, Spanned, Stamp, ToTokens, Tokens, Type, Visibility,
-    RESERVED,
+    string_value, DelegatedDecl, Error, Expr, Extras, FieldInfo, FieldKind, Fields, Ident,
+    ItemStruct, ModelArgs, RelationDecl, RelationKind, Result, Spanned, Stamp, ToTokens, Tokens,
+    Type, Visibility, RESERVED,
 };
 
 pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
@@ -235,7 +235,7 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                     format!("The query constraints on the `{owner}` model does not include the primary key so loco-orm is unable to derive the foreign key constraints for the association `{}`. You need to explicitly define the query constraints for this association.", relation.name),
                 ));
             };
-            let derived = format_ident!("{}_id", snake_case(&owner));
+            let derived = format_ident!("{}_id", key_stem(&args, &owner));
             let fks: Vec<Ident> = args
                 .constraints
                 .iter()
@@ -443,6 +443,17 @@ fn alias_relative_targets(model: &syn::Ident, relations: &mut [RelationDecl]) ->
     })
 }
 
+/// What a foreign key that points at a model is named by (Rails `model_name.to_s.foreign_key`): the
+/// last part of `model_name = ".."`, else the struct. A `model_name` that is a function is not known
+/// here.
+fn key_stem(args: &ModelArgs, model: &str) -> String {
+    let named = args.extras.model_name.as_ref();
+    let named = named.and_then(|name| string_value(name).ok());
+    let last = named.as_deref().and_then(|name| name.rsplit("::").next());
+    let is_name = |name: &&str| syn::parse_str::<Ident>(name).is_ok();
+    snake_case(last.map(str::trim).filter(is_name).unwrap_or(model))
+}
+
 /// The `Debug` of a model: the derived output, one `Show` hook per column for `filter_attributes`.
 pub fn debug_impl(item: &ItemStruct, fields: &[FieldInfo], krate: Option<&syn::Path>) -> Tokens {
     let krate = crate_tokens(krate);
@@ -483,6 +494,8 @@ pub struct Generator<'a> {
     pub(crate) model_name: String,
     pub(crate) table: String,
     pub(crate) module: Ident,
+    /// `post` of the foreign key `post_id` that points at this model.
+    pub(crate) key_stem: Ident,
     pub(crate) changes_trait: Ident,
     pub(crate) loaded: Ident,
     pub(crate) fields: &'a [FieldInfo],
@@ -598,6 +611,7 @@ impl<'a> Generator<'a> {
             model_name: model_name.clone(),
             table,
             module: Ident::new(&snake, model.span()),
+            key_stem: format_ident!("{}", key_stem(args, &model_name)),
             changes_trait: format_ident!("{}Changeset", model_name),
             loaded: format_ident!("Loaded{}", model_name),
             fields,

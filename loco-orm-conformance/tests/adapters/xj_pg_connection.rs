@@ -112,10 +112,7 @@ async fn adapters__postgresql__postgresql_adapter__test_bad_connection_to_postgr
     if rails_skipped() {
         return;
     }
-    // A missing database named `postgres` is `ConnectionNotEstablished` in Rails, and `NoDatabase` like any other here.
-    if known_gap(OracleDialect::Postgres, "missing-postgres-database") {
-        return;
-    }
+    // A missing database named `postgres` is `ConnectionNotEstablished` ; any other is `NoDatabase`.
     let _cx = Cx::isolated(&[]).await;
     let url = std::env::var("ORM_PG_URL").expect("ORM_PG_URL");
     let (base, _) = url.rsplit_once('/').unwrap();

@@ -475,10 +475,10 @@ impl Generator<'_> {
                             },
                             |join| quote!(#join),
                         );
-                        let self_col = relation.habtm_self.as_ref().map_or_else(
-                            || format!("{}_id", self.module.unraw()),
-                            syn::LitStr::value,
-                        );
+                        let self_col = relation
+                            .habtm_self
+                            .as_ref()
+                            .map_or_else(|| format!("{}_id", self.key_stem), syn::LitStr::value);
                         let other_col = relation.habtm_other.as_ref().map_or_else(
                             || {
                                 let last = match target {
@@ -561,7 +561,7 @@ impl Generator<'_> {
                             let fk = relation
                                 .foreign_key
                                 .clone()
-                                .unwrap_or_else(|| format_ident!("{}_id", self.module));
+                                .unwrap_or_else(|| format_ident!("{}_id", self.key_stem));
                             // The target's column, by its typed constant: a name the target lacks is a
                             // compile error (Rails: `UnknownAttributeError` at the first write), and a
                             // renamed column (`#[column(name = ..)]`) is read by its database name.
