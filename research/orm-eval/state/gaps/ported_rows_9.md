@@ -1,20 +1,13 @@
-# Ported rows with a decision or no port, group 9 (work in progress)
+# Ported rows with a decision or no port, group 9
 
 `ported_rows_9.tsv` has one line for each of the 623 rows: id, verdict, manifest status, note. "weaker" and "reachable" are
-the state before the edit; the edits are in the tests except where the note says TO EDIT or not compiled. Notes of `ok`
+the state before the edit; the edits are in the tests. Notes of `ok`
 rows that list lines name the recorded assertions of the Rails test.
 
-Verdicts: ok 431, weaker 164, missing 14, reachable 11, reason 3.
+Verdicts: ok 409, weaker 185, missing 15, reachable 11, reason 3.
 
-## Still to edit
-
-- `associations__test_preload_groups_queries_with_same_scope`: L893 is left out with a comment only.
-- `associations__test_preload_with_some_records_already_loaded`: L1340 is left out silently.
-- `associations__test_preload_with_available_records_with_through_association`: L1361 is left out silently.
-- `associations__test_preload_with_scope`: L838 added in `associations_a6.rs`, not run.
-- `..._destroy_associations_destroys_multiple_associations`: L498 is a plain panic, not a check against the record.
-- `associations__test_preload_with_grouping_sets_inverse_association`: the row Rails creates at L1148 is not created.
-- The text of D706 is out of date, and so is `loaded?` in the header of `associations_pl.rs`.
+An opaque or volatile recorded value makes `check` skip the assertion without failing. The skips of a run
+(`--show-output`, lines `oracle: SKIP`) name them: none is left in these rows.
 
 ## Missing behaviour
 
@@ -30,7 +23,7 @@ Verdicts: ok 431, weaker 164, missing 14, reachable 11, reason 3.
 | associations | `scoped-habtm-clear`: habtm `test_associations_with_conditions` | `clear()` and `replace(..)` through a `has_and_belongs_to_many` with a `scope` delete the join rows of every target, also of those the scope leaves out; the same `clear()` through a scoped `has_many .. through` does too. Rails deletes the join rows of the targets the relation reads. No error | the delete of join rows joined to (or limited to the keys of) the scoped targets | - |
 | associations | `graph-set-ids-same-join-table`: habtm `test_habtm_saving_multiple_relationships` | two `Graph::set_ids` on two relations of one owner over the same join table: the second replaces the first's rows, so two of the four developers are linked. Rails adds both lists to a new record. No error | `set_ids` on a new owner inserts and deletes nothing | - |
 | persistence | `partial-inserts-setting`: habtm `test_has_and_belongs_to_many_while_partial_inserts_false` | `partial_inserts = false` (an insert that names every column) has no setting; an insert names the columns it was given | a model or connection setting that writes every column | - |
+| validations | `uniqueness-of-a-kind-sees-siblings`: validations__uniqueness_validation__test_validate_uniqueness_scoped_to_defining_class | the query of a `uniqueness` rule on an STI kind has no condition on the kind: a row of a sibling or parent kind (a plain `Reply`) counts as "taken" for a `UniqueReply`, on both databases. Rails looks among the kind that declares the rule and its descendants (`type IN ('UniqueReply', 'SillyUniqueReply')`), so it accepts the record | `unique_taken` in `write.rs` adds the kinds of the model that declares the rule to its query | - |
 
-Without a row that fails for them: the uniqueness rule of a parent class accepts a plain row of a sibling kind as "taken"
-although its own query counts 0 (both databases); `HabtmOf` and `ThroughManyOf` have no `proxy_association`;
+Without a row that fails for them: `HabtmOf` and `ThroughManyOf` have no `proxy_association`;
 `Fixtures::get_composite` reads integer keys only; a scoped has_many through `replace(..)` is by reading the code only.
