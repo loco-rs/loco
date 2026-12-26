@@ -7,10 +7,20 @@
 //! into the log context, allowing environment-specific logging (e.g.,
 //! "development", "production").
 
-use std::time::Duration;
+use std::{
+    pin::Pin,
+    task::{Context, Poll},
+    time::{Duration, Instant},
+};
 
-use axum::{extract::Request, response::Response, Router as AXRouter};
+use axum::{
+    body::{Body, Bytes, HttpBody},
+    extract::Request,
+    response::Response,
+    Router as AXRouter,
+};
 use futures_util::future::BoxFuture;
+use http_body::{Frame, SizeHint};
 use serde::{Deserialize, Serialize};
 use tower_http::{
     classify::{ServerErrorsAsFailures, ServerErrorsFailureClass, SharedClassifier},
@@ -19,12 +29,16 @@ use tower_http::{
         OnFailure as _, TraceLayer,
     },
 };
+use tracing::{enabled, Instrument as _, Level, Span};
 
 use crate::{
     app::AppContext,
-    controller::middleware::{
-        steps::{self, Next, Step},
-        MiddlewareLayer,
+    controller::{
+        middleware::{
+            steps::{self, Next, Step},
+            MiddlewareLayer,
+        },
+        scoped_body::is_complete,
     },
     environment::Environment,
     instrumentation,
@@ -74,7 +88,7 @@ impl MiddlewareLayer for Middleware {
         Ok(Some(Box::new(Trace {
             environment: self.environment.clone(),
             layer: TraceLayer::new_for_http()
-                .make_span_with(request_span as fn(&Request) -> tracing::Span)
+                .make_span_with(made_span as fn(&Request) -> Span)
                 .on_failure(failed as fn(ServerErrorsFailureClass, Duration, &tracing::Span)),
         })))
     }
@@ -102,8 +116,7 @@ type Layer = TraceLayer<
     fn(ServerErrorsFailureClass, Duration, &tracing::Span),
 >;
 
-/// Says that a request failed, unless its line does. A body that breaks off is
-/// told of here in any case: the line is written by then.
+/// Says that a request failed, unless its line does.
 fn failed(class: ServerErrorsFailureClass, latency: Duration, span: &tracing::Span) {
     let answered = matches!(class, ServerErrorsFailureClass::StatusCode(_));
     if !answered || instrumentation::readers_of_an_error(true).event {
@@ -111,9 +124,173 @@ fn failed(class: ServerErrorsFailureClass, latency: Duration, span: &tracing::Sp
     }
 }
 
+/// The span [`Trace`] made for a request that it hands to the layer.
+#[derive(Clone)]
+struct Made(Span);
+
+fn made_span(req: &Request) -> Span {
+    let made = req.extensions().get::<Made>();
+    made.map_or_else(|| request_span(req), |made| made.0.clone())
+}
+
+/// Whether the lines the layer has for each request, all at DEBUG, are read.
+/// Asked inside the request's span, which a filter may name.
+fn says_more() -> bool {
+    enabled!(target: "tower_http::trace::on_request", Level::DEBUG)
+        || enabled!(target: "tower_http::trace::on_response", Level::DEBUG)
+        || enabled!(target: "tower_http::trace::on_eos", Level::DEBUG)
+}
+
+/// `response` with a body that app code may still have to make polled inside
+/// `span`, for its lines to say which request they are of.
+fn in_span(response: Response, span: Span) -> Response {
+    if is_complete(response.body()) {
+        return response;
+    }
+    response.map(|inner| Body::new(BodyInSpan { inner, span }))
+}
+
+struct BodyInSpan {
+    inner: Body,
+    span: Span,
+}
+
+impl HttpBody for BodyInSpan {
+    type Data = Bytes;
+    type Error = axum::Error;
+
+    fn poll_frame(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+    ) -> Poll<Option<std::result::Result<Frame<Bytes>, axum::Error>>> {
+        let this = self.get_mut();
+        let _entered = this.span.enter();
+        Pin::new(&mut this.inner).poll_frame(cx)
+    }
+
+    fn is_end_stream(&self) -> bool {
+        self.inner.is_end_stream()
+    }
+
+    fn size_hint(&self) -> SizeHint {
+        self.inner.size_hint()
+    }
+}
+
 impl Step for Trace {
     fn call<'a>(&'a self, mut req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
         req.extensions_mut().insert(self.environment.clone());
-        Box::pin(steps::through(&self.layer, req, next))
+        let started = Instant::now();
+        let span = request_span(&req);
+        let entered = span.enter();
+        if says_more() {
+            drop(entered);
+            req.extensions_mut().insert(Made(span));
+            return Box::pin(steps::through(&self.layer, req, next));
+        }
+        let run = next.run(req);
+        drop(entered);
+        Box::pin(async move {
+            let response = run.instrument(span.clone()).await;
+            let status = response.status();
+            if status.is_server_error() {
+                let class = ServerErrorsFailureClass::StatusCode(status);
+                span.in_scope(|| failed(class, started.elapsed(), &span));
+            }
+            in_span(response, span)
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, Mutex};
+
+    use axum::{response::IntoResponse, routing::get};
+    use tower::ServiceExt as _;
+    use tracing_subscriber::{layer::SubscriberExt as _, registry::LookupSpan, EnvFilter};
+
+    use super::*;
+    use crate::tests_cfg::app::get_app_context;
+
+    /// The events written, each after the spans it was written in.
+    #[derive(Clone, Default)]
+    struct Events(Arc<Mutex<Vec<String>>>);
+
+    impl<S: tracing::Subscriber + for<'a> LookupSpan<'a>> tracing_subscriber::Layer<S> for Events {
+        fn on_event(
+            &self,
+            event: &tracing::Event<'_>,
+            ctx: tracing_subscriber::layer::Context<'_, S>,
+        ) {
+            struct Message(String);
+            impl tracing::field::Visit for Message {
+                fn record_debug(
+                    &mut self,
+                    field: &tracing::field::Field,
+                    value: &dyn std::fmt::Debug,
+                ) {
+                    if field.name() == "message" {
+                        self.0 = format!("{value:?}");
+                    }
+                }
+            }
+            let mut message = Message(String::new());
+            event.record(&mut message);
+            let spans = ctx.event_scope(event).into_iter().flatten();
+            let mut told: Vec<_> = spans.map(|span| span.name().to_string()).collect();
+            told.push(message.0);
+            self.0.lock().unwrap().push(told.join(": "));
+        }
+    }
+
+    /// What a request for a streamed page writes, at the levels `filter` has.
+    async fn events(filter: &str) -> Vec<String> {
+        let action = || async {
+            tracing::info!("in the action");
+            let frames = futures_util::stream::once(async {
+                tracing::info!("in the body");
+                Ok::<_, std::convert::Infallible>("page")
+            });
+            Body::from_stream(frames).into_response()
+        };
+        let config = Config { enable: true };
+        let app = AXRouter::new().route("/", get(action));
+        let app = new(&config, &Environment::Test).apply(app).unwrap();
+        let app: AXRouter = app.with_state(get_app_context().await);
+
+        let events = Events::default();
+        // See `the_log_names_the_setting` of `host_authorization`.
+        let _second = tracing::Dispatch::new(tracing_subscriber::registry());
+        let subscriber = tracing_subscriber::registry()
+            .with(EnvFilter::new(filter))
+            .with(events.clone());
+        let guard = tracing::subscriber::set_default(subscriber);
+        let response = app.oneshot(Request::new(Body::empty())).await.unwrap();
+        let body = axum::body::to_bytes(response.into_body(), 100).await;
+        assert_eq!(body.unwrap(), "page");
+        drop(guard);
+        std::mem::take(&mut *events.0.lock().unwrap())
+    }
+
+    const OWN: [&str; 2] = ["http-request: in the action", "http-request: in the body"];
+
+    #[tokio::test]
+    async fn a_line_of_the_action_or_of_its_body_is_in_the_span_of_the_request() {
+        assert_eq!(events("info").await, OWN);
+    }
+
+    #[tokio::test]
+    async fn the_debug_lines_are_written_when_a_filter_asks_for_them() {
+        let all = [
+            "http-request: started processing request",
+            OWN[0],
+            "http-request: finished processing request",
+            OWN[1],
+            "http-request: end of stream",
+        ];
+        for filter in ["info,tower_http=debug", "info,[http-request]=debug"] {
+            assert_eq!(events(filter).await, all, "{filter}");
+        }
     }
 }
