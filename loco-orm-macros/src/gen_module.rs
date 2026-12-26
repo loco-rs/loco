@@ -400,7 +400,7 @@ impl Generator<'_> {
             }
             let held = target.primary_key.as_ref().map_or_else(
                 || quote!(*__id == #p::Keyed::key(__owner)),
-                |column| quote!(*__id == __owner.#column),
+                |column| quote!(#p::is_text(__id, &__owner.#column)),
             );
             let named = if nullable {
                 quote!(::core::option::Option::Some(#key_enum::#variant(__id)))

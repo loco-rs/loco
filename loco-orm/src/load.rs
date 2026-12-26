@@ -6590,6 +6590,13 @@ pub const fn morph_id_column<S: Keyed, P: MorphTo<S>>(_field: P) -> &'static str
     P::ID_COLUMN
 }
 
+/// Whether the column a reference names holds the text `id`. A column that is no `String` has its own compile error.
+#[doc(hidden)]
+#[must_use]
+pub fn is_text<T: std::any::Any>(id: &str, column: &T) -> bool {
+    <dyn std::any::Any>::downcast_ref::<String>(column).is_some_and(|text| text == id)
+}
+
 /// `a == b`, for a compile-time check.
 #[doc(hidden)]
 #[must_use]
