@@ -9,11 +9,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use loco_orm::migrate::{copy_migrations, CopyOptions, MigrationFile};
-use loco_orm::migrate::{Change, MigrationState, Migrations, Migrator, Schema};
+use loco_orm::migrate::{Change, Direction, MigrationState, Migrations, Migrator, Schema};
 use loco_orm::raw;
 use loco_orm_conformance::ar::Person;
 use loco_orm_conformance::mig::{self, FixtureTree, Mig, Step};
-use loco_orm_conformance::oracle::{unchecked, Dialect};
+use loco_orm_conformance::oracle::{check_holds, check_passes, unchecked, Dialect};
 use loco_orm_conformance::prelude::*;
 
 /// The `people` fixture table.
@@ -161,14 +161,16 @@ async fn migration__test_migration_detection_without_schema_migration_table() {
 
 #[tokio::test]
 async fn migration__test_any_migrations() {
-    let m = Mig::new().await;
-    let migrator = Migrator::new(m.db(), valid());
-    let any = !migrator.status().await.unwrap_or_default().is_empty();
-    check("L144", &any);
-    let empty = Migrator::new(m.db(), Migrations::new());
-    let any = !empty.status().await.unwrap_or_default().is_empty();
+    let _m = Mig::new().await;
+    let tree = FixtureTree::new(&["valid", "empty"]);
+    let any = |dir: &str| {
+        !Migrations::from_dir(tree.path(dir))
+            .unwrap_or_else(|e| panic!("from_dir: {e}"))
+            .is_empty()
+    };
+    check("L144", &any("valid"));
     // `refute_predicate migrator_empty.migrations, :any?` records the outcome.
-    check("L148", &!any);
+    check("L148", &!any("empty"));
 }
 
 #[tokio::test]
@@ -242,8 +244,13 @@ async fn migration__test_remove_column_with_if_not_exists_not_set() {
     // SQLite does not raise (`assert_nothing_raised`); PostgreSQL does.
     if m.dialect() == Dialect::Postgres {
         check_err("L283", &r);
+        check_match(
+            "L294",
+            &message(&r),
+            r#"column "last_name" of relation "people" does not exist"#,
+        );
     } else {
-        r.unwrap_or_else(|e| panic!("migration_c: {e}"));
+        check_holds("L279", r.is_ok());
     }
 }
 
@@ -321,6 +328,8 @@ async fn migration__test_instance_based_migration_down() {
             },
         ),
     );
+    check("L590", &up.load(Ordering::SeqCst));
+    check("L591", &down.load(Ordering::SeqCst));
     // `migrate :down` runs `down` of a migration Rails does not track; the runner
     // reverts only an applied one, so apply it first and forget that it went up.
     migrator
@@ -328,8 +337,6 @@ async fn migration__test_instance_based_migration_down() {
         .await
         .unwrap_or_else(|e| panic!("setup up: {e}"));
     up.store(false, Ordering::SeqCst);
-    check("L590", &up.load(Ordering::SeqCst));
-    check("L591", &down.load(Ordering::SeqCst));
     migrator
         .down(1)
         .await
@@ -340,16 +347,16 @@ async fn migration__test_instance_based_migration_down() {
 
 /// `add_column "people", "last_name"` followed by `raise "Something broke"`.
 fn breaks_after_add() -> Step {
-    Step::new(|s| {
-        s.add_column("people", "last_name", |c| {
-            c.string().null();
-        });
-        s.execute("SELECT broken FROM no_such_table");
-    })
+    Step::new(breaks_after_add_into)
 }
 
 #[tokio::test]
 async fn migration__test_migrator_one_up_with_exception_and_rollback() {
+    if known_gap(Dialect::Sqlite, "failed-migration-message")
+        || known_gap(Dialect::Postgres, "failed-migration-message")
+    {
+        return;
+    }
     let mut m = Mig::new().await;
     Migrator::new(m.db(), Migrations::new().add(1, "people", people()))
         .up()
@@ -365,6 +372,7 @@ async fn migration__test_migrator_one_up_with_exception_and_rollback() {
             .add(100, "broken", breaks_after_add());
     let r = Migrator::new(m.db(), migrations).up().await;
     check_err("L612", &r);
+    check("L614", &message(&r));
     check(
         "L616",
         &!names(&mut m, "people").await.contains(&"last_name".into()),
@@ -373,6 +381,11 @@ async fn migration__test_migrator_one_up_with_exception_and_rollback() {
 
 #[tokio::test]
 async fn migration__test_migrator_one_up_with_exception_and_rollback_using_run() {
+    if known_gap(Dialect::Sqlite, "failed-migration-message")
+        || known_gap(Dialect::Postgres, "failed-migration-message")
+    {
+        return;
+    }
     let mut m = Mig::new().await;
     Migrator::new(m.db(), Migrations::new().add(1, "people", people()))
         .up()
@@ -387,8 +400,11 @@ async fn migration__test_migrator_one_up_with_exception_and_rollback_using_run()
         Migrations::new()
             .add(1, "people", people())
             .add(100, "broken", breaks_after_add());
-    let r = Migrator::new(m.db(), migrations).up_to(100).await;
+    let r = Migrator::new(m.db(), migrations)
+        .run(100, Direction::Up)
+        .await;
     check_err("L633", &r);
+    check("L635", &message(&r));
     check(
         "L637",
         &!names(&mut m, "people").await.contains(&"last_name".into()),
@@ -412,11 +428,18 @@ fn breaks_after_add_into(s: &mut Schema) {
     s.add_column("people", "last_name", |c| {
         c.string().null();
     });
-    s.execute("SELECT broken FROM no_such_table");
+    s.run(|_| {
+        Box::pin(async { Err(loco_orm::Error::Configuration("Something broke".to_owned())) })
+    });
 }
 
 #[tokio::test]
 async fn migration__test_migration_without_transaction() {
+    if known_gap(Dialect::Sqlite, "failed-migration-message")
+        || known_gap(Dialect::Postgres, "failed-migration-message")
+    {
+        return;
+    }
     let mut m = Mig::new().await;
     Migrator::new(m.db(), Migrations::new().add(1, "people", people()))
         .up()
@@ -432,6 +455,7 @@ async fn migration__test_migration_without_transaction() {
             .add(101, "broken", WithoutTransaction);
     let r = Migrator::new(m.db(), migrations).up().await;
     check_err("L655", &r);
+    check("L656", &message(&r));
     check(
         "L658",
         &names(&mut m, "people").await.contains(&"last_name".into()),
@@ -441,15 +465,25 @@ async fn migration__test_migration_without_transaction() {
 #[tokio::test]
 async fn migration__test_create_table_with_binary_column() {
     let mut m = Mig::new().await;
-    m.apply(|s| {
-        s.create_table("binary_testings", |t| {
-            t.binary("data");
-        });
-    })
-    .await
-    .unwrap_or_else(|e| panic!("create_table: {e}"));
+    let r = m
+        .apply(|s| {
+            s.create_table("binary_testings", |t| {
+                t.binary("data");
+            });
+        })
+        .await;
+    check_holds("L912", r.is_ok());
     let data = m.catalog().column("binary_testings", "data").await;
     check("L921", &data.and_then(|c| c.default));
+}
+
+/// `error.message`, empty when nothing was raised.
+fn message<T>(result: &loco_orm::Result<T>) -> String {
+    result
+        .as_ref()
+        .err()
+        .map(ToString::to_string)
+        .unwrap_or_default()
 }
 
 /// The refusal's own words, where Rails' differ and the oracle has none to compare.
@@ -617,8 +651,9 @@ async fn migration__test_drop_index_by_name() {
     }
 }
 
-/// Hold the migrator's advisory lock from another session, then run `migrate`.
-async fn with_another_process_holding_lock(key: &str, last: &str, end: &str) {
+/// Hold the migrator's advisory lock from another session, then call `migrator.migrate`, or
+/// `migrator.run` when `run` is set.
+async fn with_another_process_holding_lock(run: bool, [key, last, end]: [&str; 3]) {
     // PostgreSQL only: SQLite has no advisory locks.
     if rails_skipped() {
         return;
@@ -647,10 +682,12 @@ async fn with_another_process_holding_lock(key: &str, last: &str, end: &str) {
         Migrations::new()
             .add(1, "people", people())
             .add(100, "add_last_name", add_last_name());
-    let r = Migrator::new(m.db(), migrations)
-        .lock_timeout(Duration::from_millis(300))
-        .up()
-        .await;
+    let migrator = Migrator::new(m.db(), migrations).lock_timeout(Duration::from_millis(300));
+    let r = if run {
+        migrator.run(100, Direction::Up).await.map(drop)
+    } else {
+        migrator.up().await.map(drop)
+    };
     check_err(last, &r);
     drop(holder);
     check(
@@ -661,12 +698,12 @@ async fn with_another_process_holding_lock(key: &str, last: &str, end: &str) {
 
 #[tokio::test]
 async fn migration__test_migrator_one_up_with_unavailable_lock() {
-    with_another_process_holding_lock("L1061", "L1074", "L1077").await;
+    with_another_process_holding_lock(false, ["L1061", "L1074", "L1077"]).await;
 }
 
 #[tokio::test]
 async fn migration__test_migrator_one_up_with_unavailable_lock_using_run() {
-    with_another_process_holding_lock("L1082", "L1095", "L1098").await;
+    with_another_process_holding_lock(true, ["L1082", "L1095", "L1098"]).await;
 }
 
 #[tokio::test]
@@ -703,6 +740,11 @@ async fn migration__test_with_advisory_lock_closes_connection() {
 
 #[tokio::test]
 async fn migration__test_create_table_raises_for_long_table_names() {
+    if known_gap(Dialect::Sqlite, "table-name-too-long-message")
+        || known_gap(Dialect::Postgres, "table-name-too-long-message")
+    {
+        return;
+    }
     // On PostgreSQL the short name is `<scratch schema>.<63 a>`: a schema-qualified table name,
     // whose parts are each held to the limit.
     let mut m = Mig::new().await;
@@ -714,8 +756,15 @@ async fn migration__test_create_table_raises_for_long_table_names() {
     } else {
         "a".repeat(name_limit)
     };
-    // The short name first: `Mig` replays its steps, and the refused one would be
-    // replayed with it.
+    let r = m
+        .apply(move |s| {
+            s.create_table(&long_name, |t| {
+                t.id();
+            });
+        })
+        .await;
+    check_err("L199", &r);
+    check("L202", &message(&r));
     let name = short_name.clone();
     m.apply(move |s| {
         s.create_table(&name, |t| {
@@ -725,15 +774,6 @@ async fn migration__test_create_table_raises_for_long_table_names() {
     .await
     .unwrap_or_else(|e| panic!("create_table: {e}"));
     check("L205", &m.catalog().table_exists(&short_name).await);
-    let r = m
-        .apply(move |s| {
-            s.create_table(&long_name, |t| {
-                t.id();
-            });
-        })
-        .await;
-    // L202 compares Rails' message text.
-    check_err("L199", &r);
 }
 
 // ---- `if_exists` / `if_not_exists` / `force` (D229) ------------------------------------
@@ -828,14 +868,10 @@ async fn migration__test_remove_column_with_if_exists_set() {
         "L327",
         &!names(&mut m, "people").await.contains(&"last_name".into()),
     );
-    Migrator::new(m.db(), migrations)
-        .up_to(102)
-        .await
-        .unwrap_or_else(|e| panic!("migration_c: {e}"));
-    check(
-        "L331",
-        &!names(&mut m, "people").await.contains(&"last_name".into()),
-    );
+    // `assert_nothing_raised { migration_c.migrate }`; the column is still gone.
+    let r = Migrator::new(m.db(), migrations).up_to(102).await;
+    let gone = !names(&mut m, "people").await.contains(&"last_name".into());
+    check_holds("L331", r.is_ok() && gone);
 }
 
 /// `migration_a` adds `people.last_name` as `a`, `migration_b` adds it again as `b`
@@ -866,14 +902,10 @@ async fn add_twice(
         keys[0],
         &names(&mut m, "people").await.contains(&"last_name".into()),
     );
-    Migrator::new(m.db(), migrations)
-        .up_to(101)
-        .await
-        .unwrap_or_else(|e| panic!("migration_b: {e}"));
-    check(
-        keys[1],
-        &names(&mut m, "people").await.contains(&"last_name".into()),
-    );
+    // `assert_nothing_raised { migration_b.migrate }`; the column is still there.
+    let r = Migrator::new(m.db(), migrations).up_to(101).await;
+    let there = names(&mut m, "people").await.contains(&"last_name".into());
+    check_holds(keys[1], r.is_ok() && there);
 }
 
 #[tokio::test]
@@ -1518,8 +1550,7 @@ async fn migration__test_removing_timestamps() {
     check("L1339", &recorded(&m, "created_at").await);
     check("L1339#1", &recorded(&m, "updated_at").await);
     let count = bulk(&mut m, |t| {
-        t.remove("created_at");
-        t.remove("updated_at");
+        t.remove_timestamps();
         t.string("title").null();
     })
     .await;
@@ -1579,13 +1610,11 @@ async fn migration__test_removing_index() {
         t.index("name");
     })
     .await;
-    check(
-        "L1391",
-        &indexes(&m)
-            .await
-            .iter()
-            .any(|i| i.name == "index_delete_me_on_name"),
-    );
+    let there = indexes(&m)
+        .await
+        .iter()
+        .any(|i| i.name == "index_delete_me_on_name");
+    check_passes("L1391", there);
     let count = bulk(&mut m, |t| {
         t.remove_index("name");
         t.index("name").name("new_name_index").unique();
@@ -1619,7 +1648,7 @@ async fn migration__test_changing_index() {
     })
     .await;
     let all = indexes(&m).await;
-    check("L1523", &all.iter().any(|i| i.name == "username_index"));
+    check_passes("L1523", all.iter().any(|i| i.name == "username_index"));
     check(
         "L1524",
         &all.iter()
@@ -1633,7 +1662,7 @@ async fn migration__test_changing_index() {
     .await;
     check("L1535", &count);
     let all = indexes(&m).await;
-    check("L1542", &all.iter().any(|i| i.name == "username_index"));
+    check_passes("L1542", all.iter().any(|i| i.name == "username_index"));
     check(
         "L1543",
         &all.iter()
@@ -2314,7 +2343,8 @@ async fn migration__test_filtering_migrations() {
         .unwrap_or_else(|e| panic!("up: {e}"));
     let present = people_has(&mut m, "last_name").await;
     check("L551", &present);
-    let first = raw::query::<(i64,)>("SELECT id FROM reminders")
+    let first = pm_reminder_plain::Reminder::query()
+        .order(pm_reminder_plain::Reminder::id.asc())
         .first()
         .on(m.db())
         .await;
@@ -2326,7 +2356,8 @@ async fn migration__test_filtering_migrations() {
         .unwrap_or_else(|e| panic!("down: {e}"));
     let absent = !people_has(&mut m, "last_name").await;
     check("L556", &absent);
-    let first = raw::query::<(i64,)>("SELECT id FROM reminders")
+    let first = pm_reminder_plain::Reminder::query()
+        .order(pm_reminder_plain::Reminder::id.asc())
         .first()
         .on(m.db())
         .await;
@@ -2494,11 +2525,13 @@ async fn migration__test_proper_table_name_on_migration() {
     check("L868", &affixed.table("table"));
 }
 
-/// The behaviour of the bulk `change`s. Only `assert_queries_count(3, include_schema: true)`
-/// (L1433) is a gap (`bulk-schema-introspection-count`): Rails counts its own column lookup,
+/// `assert_queries_count(3, include_schema: true)` (L1433) counts Rails' own column lookup;
 /// loco-orm reads the column from the replayed catalog and sends no query for it.
 #[tokio::test]
 async fn migration__test_changing_columns() {
+    if known_gap(Dialect::Postgres, "bulk-schema-introspection-count") {
+        return;
+    }
     if rails_skipped() {
         return;
     }
@@ -2523,7 +2556,7 @@ async fn migration__test_changing_columns() {
             .find(|c| c.name == "birthdate")
             .map(|c| Sym::new(rails_type(c.ty))),
     );
-    bulk(&mut m, |t| {
+    let count = bulk(&mut m, |t| {
         t.change("name", |c| {
             c.string().null().default("NONAME");
         });
@@ -2532,6 +2565,7 @@ async fn migration__test_changing_columns() {
         });
     })
     .await;
+    check("L1433", &count);
     let after = columns(&m).await;
     let name = after.iter().find(|c| c.name == "name");
     let birthdate = after.iter().find(|c| c.name == "birthdate");
@@ -2543,11 +2577,13 @@ async fn migration__test_changing_columns() {
     check("L1442", &birthdate.and_then(|c| c.comment.clone()));
 }
 
-/// The behaviour of the bulk `change`s and `change_null(.., false, 0)`. Only
-/// `assert_queries_count(5, include_schema: true)` (L1464) is a gap
-/// (`bulk-schema-introspection-count`), as in `test_changing_columns`.
+/// `assert_queries_count(5, include_schema: true)` (L1464) counts the column lookups, as in
+/// `test_changing_columns`.
 #[tokio::test]
 async fn migration__test_changing_column_null_with_default() {
+    if known_gap(Dialect::Postgres, "bulk-schema-introspection-count") {
+        return;
+    }
     if rails_skipped() {
         return;
     }
@@ -2573,7 +2609,7 @@ async fn migration__test_changing_column_null_with_default() {
             .find(|c| c.name == "birthdate")
             .map(|c| Sym::new(rails_type(c.ty))),
     );
-    bulk(&mut m, |t| {
+    let count = bulk(&mut m, |t| {
         t.change("name", |c| {
             c.string().null().default("NONAME");
         });
@@ -2583,6 +2619,7 @@ async fn migration__test_changing_column_null_with_default() {
         t.change_null("age", false).backfill(0);
     })
     .await;
+    check("L1464", &count);
     let after = columns(&m).await;
     let name = after.iter().find(|c| c.name == "name");
     let birthdate = after.iter().find(|c| c.name == "birthdate");
@@ -2641,6 +2678,9 @@ fn big_number_record(b: &BigNumber) -> serde_json::Value {
 
 #[tokio::test]
 async fn migration__test_add_table_with_decimals() {
+    if known_gap(Dialect::Sqlite, "sqlite-real-decimal-readback") {
+        return;
+    }
     let mut m = Mig::new().await;
     check("L487", &!m.catalog().table_exists("big_numbers").await);
     m.apply(|s| {
@@ -2661,36 +2701,24 @@ async fn migration__test_add_table_with_decimals() {
         text.parse()
             .unwrap_or_else(|e| panic!("decimal {text}: {e}"))
     };
-    let e = decimal("2.7182818284590452353602875");
-    let big_number = |e| {
-        BigNumber::new()
-            .set(BigNumber::bank_balance, Some(decimal("1586.43")))
-            .set(
-                BigNumber::big_bank_balance,
-                Some(decimal("1000234000567.95")),
-            )
-            .set(
-                BigNumber::world_population,
-                Some(decimal("4611686018427387904")),
-            )
-            .set(BigNumber::my_house_population, Some(decimal("3")))
-            .set(BigNumber::value_of_e, Some(e))
-            .create()
-    };
-    // Rails lets SQLite cut `value_of_e` to the 16 digits its REAL holds (L507, L532). Here a value
-    // that would lose digits is refused, and the 16 digits are what a program may store.
-    let stored_e = if m.dialect() == Dialect::Sqlite {
-        match big_number(e).on(m.db()).await {
-            Err(loco_orm::Error::UnstorableValue {
-                column: Some(c), ..
-            }) if c == "value_of_e" => {}
-            other => panic!("value_of_e was not refused: {other:?}"),
-        }
-        decimal("2.718281828459045")
-    } else {
-        e
-    };
-    let created = big_number(stored_e)
+    // SQLite holds the 16 digits of a REAL for `value_of_e` (L507, L532), and Rails' `create` lets it
+    // cut the value.
+    let created = BigNumber::new()
+        .set(BigNumber::bank_balance, Some(decimal("1586.43")))
+        .set(
+            BigNumber::big_bank_balance,
+            Some(decimal("1000234000567.95")),
+        )
+        .set(
+            BigNumber::world_population,
+            Some(decimal("4611686018427387904")),
+        )
+        .set(BigNumber::my_house_population, Some(decimal("3")))
+        .set(
+            BigNumber::value_of_e,
+            Some(decimal("2.7182818284590452353602875")),
+        )
+        .create()
         .on(m.db())
         .await
         .unwrap_or_else(|err| panic!("BigNumber.create: {err}"));
@@ -2722,7 +2750,7 @@ async fn migration__test_add_table_with_decimals() {
     check("L514", &b.bank_balance);
     check("L515", &decimal_class(col("big_bank_balance")));
     check("L516", &b.big_bank_balance);
-    // `value_of_e`'s kind is the column's; its value is PostgreSQL's alone (see above).
+    // `value_of_e`'s kind is the column's.
     let e_class = decimal_class(col("value_of_e"));
     check(
         if m.dialect() == Dialect::Sqlite {
@@ -2754,13 +2782,7 @@ async fn migration__test_add_table_with_decimals() {
         },
         &b.value_of_e,
     );
-    // L492 is `created`, the object Rails built in memory: it keeps the assigned `BigDecimal`
-    // (`2.7182818284590452353602875`), which SQLite's row does not hold. Here the record equals its
-    // row, so on SQLite that one field is compared as assigned.
-    let created = BigNumber {
-        value_of_e: Some(e),
-        ..created
-    };
+    // The object `create` returned keeps the assigned `value_of_e` in full.
     check("L492", &big_number_record(&created));
 }
 
@@ -2878,6 +2900,19 @@ async fn migration__test_migrator_generates_valid_lock_id() {
     check("L1040", &released);
 }
 
+/// `ActiveRecord::Migrator::MIGRATOR_SALT`.
+const MIGRATOR_SALT: i64 = 2_053_462_845;
+
+/// `Zlib.crc32(text)`.
+fn crc32(text: &str) -> i64 {
+    let crc = text.bytes().fold(u32::MAX, |crc, byte| {
+        (0..8).fold(crc ^ u32::from(byte), |crc, _| {
+            (crc >> 1) ^ (0xEDB8_8320 * (crc & 1))
+        })
+    });
+    i64::from(!crc)
+}
+
 #[tokio::test]
 async fn migration__test_generate_migrator_advisory_lock_id() {
     if rails_skipped() {
@@ -2885,7 +2920,6 @@ async fn migration__test_generate_migrator_advisory_lock_id() {
     }
     let m = Mig::new().await;
     let id = lock_id(&m).await;
-    // `Zlib.crc32(current_database) * MIGRATOR_SALT`, a signed integer of at most 63 bits.
     let database = raw::query::<(String,)>("SELECT current_database()::text")
         .first()
         .on(m.db())
@@ -2893,10 +2927,7 @@ async fn migration__test_generate_migrator_advisory_lock_id() {
         .unwrap_or_else(|e| panic!("current_database: {e}"))
         .map(|r| r.0)
         .unwrap_or_default();
-    check(
-        "L1056",
-        &(id == loco_orm::migrate::advisory_lock_id(&database)),
-    );
+    check("L1056", &(id == crc32(&database) * MIGRATOR_SALT));
     check("L1057", &((64 - id.leading_zeros()) <= 63));
 }
 

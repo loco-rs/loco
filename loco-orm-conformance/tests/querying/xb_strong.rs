@@ -22,6 +22,11 @@ async fn relation__where__test_where_with_strong_parameters() {
         .await
         .unwrap();
     check("L505", &first);
+    unchecked(
+        "L504",
+        &["assert_raises"],
+        "a condition names a column and a value; no call takes a hash of request parameters",
+    );
 }
 
 #[tokio::test]

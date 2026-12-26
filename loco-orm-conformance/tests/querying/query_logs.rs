@@ -428,7 +428,7 @@ async fn query_logs__test_connection_is_passed_to_tagging_proc() {
         })),
     );
     let (_, sql) = capture(raw::execute("SELECT 1").run().on(&connection)).await;
-    matched("L164", &sql, r"SELECT 1 /\*same_connection:true\*/");
+    matched("L164", &sql, r"^SELECT 1 /\*same_connection:true\*/$");
 }
 
 #[tokio::test]
@@ -450,7 +450,7 @@ async fn query_logs__test_connection_does_not_override_already_existing_connecti
         })),
     );
     let (_, sql) = capture(raw::execute("SELECT 1").run().on(&connection)).await;
-    matched("L174", &sql, r"SELECT 1 /\*fake_connection:true\*/");
+    matched("L174", &sql, r"^SELECT 1 /\*fake_connection:true\*/$");
 }
 
 #[tokio::test]

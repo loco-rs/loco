@@ -1,11 +1,9 @@
 //! `persistence_test.rb`, unit P3 (D177).
 use chrono::Timelike;
-use loco_orm::{Clock, FixedClock};
 use loco_orm_conformance::ar::assoc::p3b::{
     Reply, StampedDeveloper, StampedParrot, StampedTopic, Topic,
 };
 use loco_orm_conformance::fixtures::topics;
-use loco_orm_conformance::models::Parrot;
 use loco_orm_conformance::oracle::{check_instants, Instants};
 use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
@@ -50,7 +48,8 @@ async fn persistence__test_class_level_destroy() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let reply = reply_of_first(&tx).await;
-    // `Topic.destroy(1)`: find, then destroy; the replies go with it (`dependent: :destroy`).
+    // `Topic.destroy(1)`: there is no class-level destroy by key, so find, then destroy; the replies go
+    // with it (`dependent: :destroy`).
     let topic = Topic::find(Id::new(topics::FIRST)).on(&tx).await.unwrap();
     topic.destroy().on(&tx).await.unwrap();
     // `assert_predicate topic, :destroyed?`: the row is gone from the table.
@@ -143,7 +142,7 @@ async fn persistence__test_update_column_with_one_changed_and_one_updated() {
         .clone()
         .change()
         .set(Topic::title, "super_title")
-        .update()
+        .update_columns()
         .on(&tx)
         .await
         .unwrap();
@@ -371,6 +370,7 @@ async fn updated_at_on(keys: [&str; 3], tx: &Transaction<'_>) {
     let dev = dev
         .change()
         .set(StampedDeveloper::legacy_updated_at, prev)
+        .skip_validation()
         .update()
         .on(tx)
         .await
@@ -384,6 +384,7 @@ async fn updated_at_on(keys: [&str; 3], tx: &Transaction<'_>) {
     let dev = dev
         .change()
         .set(StampedDeveloper::salary, 80001)
+        .skip_validation()
         .update()
         .on(tx)
         .await
@@ -418,15 +419,20 @@ async fn persistence__test_update_attribute_for_updated_at_on_2() {
     updated_at_on(["L1128", "L1131", "L1134"], &tx).await;
 }
 
-/// `update_column(s)(:updated_at, prev_month)` then `(:salary, ..)`: neither write restamps.
-async fn no_restamp(keys: [&str; 3], salary_keys: Option<&str>, tx: &Transaction<'_>) {
+/// `update_column(s)(:updated_at, prev_month)` then `(:salary, salary)`: neither write restamps.
+/// `salary_keys` are the checks of the salary, in hand and after the reload.
+async fn no_restamp(
+    keys: [&str; 3],
+    salary: i32,
+    salary_keys: Option<[&str; 2]>,
+    tx: &Transaction<'_>,
+) {
     let prev = prev_month(tx);
     let dev = StampedDeveloper::find(Id::new(1)).on(tx).await.unwrap();
     let dev = dev
         .change()
         .set(StampedDeveloper::legacy_updated_at, prev)
-        .no_touch()
-        .update()
+        .update_columns()
         .on(tx)
         .await
         .unwrap();
@@ -438,9 +444,8 @@ async fn no_restamp(keys: [&str; 3], salary_keys: Option<&str>, tx: &Transaction
     );
     let dev = dev
         .change()
-        .set(StampedDeveloper::salary, 80000)
-        .no_touch()
-        .update()
+        .set(StampedDeveloper::salary, salary)
+        .update_columns()
         .on(tx)
         .await
         .unwrap();
@@ -450,15 +455,16 @@ async fn no_restamp(keys: [&str; 3], salary_keys: Option<&str>, tx: &Transaction
         prev,
         dev.legacy_updated_at.unwrap(),
     );
-    if let Some(key) = salary_keys {
-        check(key, &dev.salary);
+    let reloaded = dev.reload().on(tx).await.unwrap();
+    if let Some([in_hand, stored]) = salary_keys {
+        check(in_hand, &dev.salary);
+        check(stored, &reloaded.salary);
     }
-    let dev = dev.reload().on(tx).await.unwrap();
     check_instants(
         keys[2],
         Instants::Equal,
         prev,
-        dev.legacy_updated_at.unwrap(),
+        reloaded.legacy_updated_at.unwrap(),
     );
 }
 
@@ -466,14 +472,20 @@ async fn no_restamp(keys: [&str; 3], salary_keys: Option<&str>, tx: &Transaction
 async fn persistence__test_update_column_should_not_modify_updated_at() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    no_restamp(["L1238", "L1241", "L1244"], None, &tx).await;
+    no_restamp(["L1238", "L1241", "L1244"], 80001, None, &tx).await;
 }
 
 #[tokio::test]
 async fn persistence__test_update_columns_should_not_modify_updated_at() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    no_restamp(["L1382", "L1385", "L1389"], Some("L1386"), &tx).await;
+    no_restamp(
+        ["L1382", "L1385", "L1389"],
+        80000,
+        Some(["L1386", "L1390"]),
+        &tx,
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -485,20 +497,16 @@ async fn persistence__test_save_touch_false() {
         .with_nanosecond(0)
         .unwrap();
     // `Parrot.create!(name: "Bob", created_at: 1.day.ago, updated_at: 1.day.ago)`.
-    let bob = Parrot::new()
-        .set(Parrot::name, "Bob")
-        .set(Parrot::created_at, day_ago)
-        .set(Parrot::updated_at, day_ago)
+    let parrot = StampedParrot::new()
+        .set(StampedParrot::name, "Bob")
+        .set(StampedParrot::created_at, day_ago)
+        .set(StampedParrot::updated_at, day_ago)
         .create()
-        .on(&tx)
-        .await;
-    let bob = bob.unwrap();
-    // `parrot.name = "Barb"; parrot.save!(touch: false)`.
-    let parrot = StampedParrot::find(Id::new(*bob.id.get()))
         .on(&tx)
         .await
         .unwrap();
-    parrot
+    // `parrot.name = "Barb"; parrot.save!(touch: false)`.
+    let saved = parrot
         .change()
         .set(StampedParrot::name, "Barb")
         .no_touch()
@@ -506,64 +514,56 @@ async fn persistence__test_save_touch_false() {
         .on(&tx)
         .await
         .unwrap();
-    let after = StampedParrot::find(Id::new(*bob.id.get()))
-        .on(&tx)
-        .await
-        .unwrap();
-    check_instants("L1659", Instants::Equal, day_ago, after.created_at.unwrap());
-    check_instants("L1660", Instants::Equal, day_ago, after.updated_at.unwrap());
+    let same = |key: &str, was: Option<NaiveDateTime>, now: Option<NaiveDateTime>| {
+        check_instants(key, Instants::Equal, was.unwrap(), now.unwrap());
+    };
+    same("L1659", parrot.created_at, saved.created_at);
+    same("L1660", parrot.updated_at, saved.updated_at);
 }
 
 // ---- timestamps given on create -------------------------------------------------------------
+
+/// `LiveParrot` with its four stamps managed, as Rails manages them.
+#[model(table_name = "parrots")]
+struct ManagedParrot {
+    id: Id<ManagedParrot>,
+    name: Option<String>,
+    #[timestamp(created)]
+    created_at: Option<NaiveDateTime>,
+    #[timestamp(created)]
+    created_on: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    updated_at: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    updated_on: Option<NaiveDateTime>,
+}
 
 #[tokio::test]
 async fn persistence__test_create_with_custom_timestamps() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `1.hour.ago.beginning_of_day`, from a pinned clock.
-    let clock = FixedClock("2026-12-02T17:04:12Z".parse().unwrap());
-    let at = (clock.now() - chrono::Duration::hours(1))
-        .naive_utc()
-        .date()
+    // `1.hour.ago.beginning_of_day`
+    let at = (tx.now() - chrono::Duration::hours(1))
+        .date_naive()
         .and_hms_opt(0, 0, 0)
         .unwrap();
     // `LiveParrot.create(name: "colombian", attribute => custom)` for each timestamp column.
-    let made = Parrot::new()
-        .set(Parrot::name, "colombian")
-        .set(Parrot::created_at, at)
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let made = Parrot::find(made.id).on(&tx).await.unwrap();
-    check_instants("L1573#0", Instants::Equal, at, made.created_at.unwrap());
-    let made = Parrot::new()
-        .set(Parrot::name, "colombian")
-        .set(Parrot::created_on, at)
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let made = Parrot::find(made.id).on(&tx).await.unwrap();
-    check_instants("L1573#1", Instants::Equal, at, made.created_on.unwrap());
-    let made = Parrot::new()
-        .set(Parrot::name, "colombian")
-        .set(Parrot::updated_at, at)
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let made = Parrot::find(made.id).on(&tx).await.unwrap();
-    check_instants("L1573#2", Instants::Equal, at, made.updated_at.unwrap());
-    let made = Parrot::new()
-        .set(Parrot::name, "colombian")
-        .set(Parrot::updated_on, at)
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let made = Parrot::find(made.id).on(&tx).await.unwrap();
-    check_instants("L1573#3", Instants::Equal, at, made.updated_on.unwrap());
+    macro_rules! given {
+        ($key:literal, $column:ident) => {
+            let made = ManagedParrot::new()
+                .set(ManagedParrot::name, "colombian")
+                .set(ManagedParrot::$column, at)
+                .create()
+                .on(&tx)
+                .await
+                .unwrap();
+            check_instants($key, Instants::Equal, at, made.$column.unwrap());
+        };
+    }
+    given!("L1573#0", created_at);
+    given!("L1573#1", created_on);
+    given!("L1573#2", updated_at);
+    given!("L1573#3", updated_on);
 }
 
 #[tokio::test]

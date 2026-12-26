@@ -127,15 +127,14 @@ async fn reflection__test_scope_chain_does_not_interfere_with_hmt_with_polymorph
             .await
             .unwrap();
     }
-    // `size` reads the records, `count` counts them in the database.
     let cakes = || hotel.related(Hotel::cake_designers);
-    check("L379", &cakes().all().on(&tx).await.unwrap().len());
+    check("L379", &cakes().size().on(&tx).await);
     check("L380", &cakes().count().on(&tx).await);
     let drinks = || hotel.related(Hotel::drink_designers);
-    check("L381", &drinks().all().on(&tx).await.unwrap().len());
+    check("L381", &drinks().size().on(&tx).await);
     check("L382", &drinks().count().on(&tx).await);
     let chefs = || hotel.related(Hotel::chefs);
-    check("L383", &chefs().all().on(&tx).await.unwrap().len());
+    check("L383", &chefs().size().on(&tx).await);
     check("L384", &chefs().count().on(&tx).await);
 }
 
@@ -202,30 +201,27 @@ async fn reflection__test_includes_accepts_symbols() {
         .on(&tx)
         .await
         .unwrap();
-    // `Hotel.includes([departments: :chefs]).first.chefs` against `department.chefs`.
-    let included = Hotel::query()
-        .includes(Hotel::departments.includes(Department::chefs))
-        .order(Hotel::id)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    let preloaded: Vec<i64> = included
-        .departments()
-        .iter()
-        .flat_map(|d| d.chefs().iter().map(|c| *c.id.get()))
-        .collect();
-    let direct: Vec<i64> = department
+    // `assert_equal department.chefs, Hotel.includes([departments: :chefs]).first.chefs`
+    let (first, sql) = capture(
+        Hotel::query()
+            .includes(Hotel::departments.includes(Department::chefs))
+            .first()
+            .on(&tx),
+    )
+    .await;
+    let included = first.unwrap().unwrap();
+    let direct = department
         .related(Department::chefs)
         .all()
         .on(&tx)
         .await
-        .unwrap()
-        .iter()
-        .map(|c| *c.id.get())
-        .collect();
-    check("L613", &(preloaded == direct));
+        .unwrap();
+    let through = included.related(Hotel::chefs).all().on(&tx).await.unwrap();
+    // The include reads the departments and their chefs, one statement each.
+    check(
+        "L613",
+        &(sql.statements.len() == 3 && !direct.is_empty() && direct.ser() == through.ser()),
+    );
 }
 
 // ---- unit DT (D235): query constraints ------------------------------------------------------------

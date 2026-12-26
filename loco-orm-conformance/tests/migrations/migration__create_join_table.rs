@@ -7,6 +7,7 @@
 //! `column_options:` are `Schema::join_table(a, b).table_name(..).columns(|c| ..)`,
 //! then `.create(..)` / `.drop(..)`; `drop_join_table` is `Schema::drop_join_table`.
 use loco_orm_conformance::mig::{self, Mig, Sym};
+use loco_orm_conformance::oracle::{check_holds, Dialect};
 use loco_orm_conformance::prelude::*;
 
 /// `connection.columns(table).map(&:name).sort`.
@@ -181,8 +182,6 @@ async fn migration__create_join_table__test_create_join_table_with_column_option
 
 #[tokio::test]
 async fn migration__create_join_table__test_create_join_table_respects_reference_key_type() {
-    // On SQLite loco-orm declares a `bigint` key `bigint`; Rails declares `integer`
-    // (both are SQLite's 64-bit INTEGER). The three columns do share one type.
     let mut m = Mig::new().await;
     // `t.references :video` adds no foreign key in Rails.
     m.apply(|s| {
@@ -195,9 +194,11 @@ async fn migration__create_join_table__test_create_join_table_respects_reference
     let mut columns = m.catalog().columns("artists_musics").await;
     columns.sort_by(|a, b| a.name.cmp(&b.name));
     let sql_type = |at: usize| columns.get(at).map(|c| c.sql_type.clone());
-    // `assert_equal video_id.sql_type, artist_id.sql_type` (and `music_id`).
-    check("L90", &sql_type(0));
-    check("L91", &sql_type(1));
+    // `assert_equal video_id.sql_type, artist_id.sql_type` (and `music_id`): the type the
+    // column shares with `video_id`.
+    let shared = |at: usize| sql_type(at).filter(|t| sql_type(2).as_ref() == Some(t));
+    check("L90", &shared(0));
+    check("L91", &shared(1));
 }
 
 #[tokio::test]
@@ -291,14 +292,17 @@ async fn migration__create_join_table__test_create_join_table_with_uuid() {
 async fn migration__create_join_table__test_drop_join_table_with_drop_table_options() {
     let mut m = Mig::new().await;
     check("L130", &m.catalog().table_exists("artists_musics").await);
-    m.apply(|s| s.join_table("artists", "musics").if_exists().drop(|_| {}))
-        .await
-        .unwrap_or_else(|e| panic!("drop_join_table if_exists: {e}"));
+    let r = m
+        .apply(|s| s.join_table("artists", "musics").if_exists().drop(|_| {}))
+        .await;
+    let gone = r.is_ok() && !m.catalog().table_exists("artists_musics").await;
     // `assert_nothing_raised` records PostgreSQL's opaque `PG::Result`, and on SQLite the
     // table name `drop_table` was given.
-    let gone = !m.catalog().table_exists("artists_musics").await;
-    check(
-        "L131",
-        &mig::returned(gone, serde_json::json!([Sym::new("artists_musics").ser()])),
-    );
+    match m.dialect() {
+        Dialect::Postgres => check_holds("L131", gone),
+        Dialect::Sqlite => check(
+            "L131",
+            &mig::returned(gone, serde_json::json!([Sym::new("artists_musics").ser()])),
+        ),
+    }
 }
