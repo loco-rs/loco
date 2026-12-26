@@ -594,12 +594,9 @@ let views: Vec<(Id<User>, Option<i64>)> = Post::query()
     .await?;
 ```
 
-**Raw SQL read into a model must name its columns, in the order of the struct.** 1.x matched
-them by name; `raw::query::<Post>(..)` reads them by position. `SELECT *` gives them in the order
-of the table, where 1.x put `created_at` and `updated_at` first. It then fails, or
-swaps two columns of the same type without an error, and tests don't show it: their
-tables come from the new migrations. A struct with `#[derive(Row)]` reads by name
-and may use `SELECT *`.
+Raw SQL read into a model matches the columns by name, as in 1.x, so `SELECT *` works whatever the
+order of the table. A column of the struct that the statement leaves out is an error. A tuple reads
+the columns in the order of the statement.
 
 If the model signs users in, `Authenticable` becomes `SessionUser`, which names
 no database:
@@ -816,6 +813,9 @@ impl From<Post> for PostDto {
 `Timestamp` is in UTC and its JSON is the same as before,
 `2024-03-05T06:07:08Z`. Only a value that 1.x stored on SQLite with another
 offset (`+03:00`) is now written in UTC. Tera templates need no change.
+
+Keep the `#[ts(..)]` attributes of a DTO: `cargo test` writes the same types to
+`frontend/src/bindings/` as before.
 
 ### Step 9: mailers
 
@@ -1160,7 +1160,7 @@ whose meaning or default changed:
 | Key | What to do |
 |---|---|
 | `server.hosts` | list every public host name: production answers `403` to others. An empty list no longer starts there; write `["*"]` to accept any host ([details](#hosts-log-filtering-and-the-starters-sign-in)) |
-| `auth.session.secret`, `auth.jwt.secret` | production needs random ones of at least 32 characters. The session secret is required, also in an app that only uses JWT |
+| `auth.session.secret`, `auth.jwt.secret` | production needs random ones of at least 32 characters. The session secret is required, also in an app that only uses JWT, and it turns on `forgery_protection`: posts from a front end on another origin, also those with a JWT, then get a `403` until that origin is in `server.middlewares.forgery_protection.trusted_origins` |
 | `server.middlewares.cors.allow_origins` | required when `cors` is enabled; write `["*"]` to allow any site |
 | `server.middlewares.limit_payload.enable` | delete it: nothing read it. `body_limit: disable` turns the limit off |
 | `server.host` | set the public address: links in mails, OAuth callbacks and `url_for` use it |
@@ -1172,7 +1172,12 @@ whose meaning or default changed:
 Commands that write in production need `--write`, in deploy scripts, cron and
 CI too ([details](#production-writes-need---write)). `cargo loco app update
 --pretend` shows the optional differences with a new app's files; the list is
-long.
+long. Its `src/bin/main.rs` calls a `main` function in `src/app.rs`
+([the code](#migrations-move-to-srcmigrations-and-use-the-schema-dsl)); write that first.
+
+The `frontend/` of a clientside app stays as it is, and `app update` doesn't look
+at it: the `spa` middleware still serves `frontend/dist`, and the pages keep calling
+`/api/auth/*` with the token in `localStorage`.
 
 Outside `config/`:
 
@@ -1193,7 +1198,8 @@ Outside `config/`:
    one SQLite file at the same time. On PostgreSQL and Redis a 1.x worker left
    over by mistake does no harm to the queue: it does not see the jobs of 2.0,
    and 2.0 runs the jobs of both.
-3. Back up the database.
+3. Back up the database. On SQLite, copy the file and its `-wal` file, if there is
+   one.
 4. `cargo loco db migrations import --write`, check `cargo loco db status`, then
    `cargo loco db migrate --write`. Both need `LOCO_ACTOR` and a `log/` they can write to
    ([details](#production-writes-need---write)).
@@ -1220,9 +1226,31 @@ To go back to 1.x:
    Also deal with `--status failed`: `jobs retry` of 1.x would run a job of 2.0
    without its arguments.
 3. Stop the 2.0 workers.
-4. Restore the backup, which drops what was written since, or, on PostgreSQL
-   and as long as no new migration has run, start 1.x on the upgraded database.
-   On SQLite 1.x needs the backup after step 3 of this guide.
+4. **PostgreSQL**: start 1.x on the upgraded database. It reads what 2.0 wrote, and
+   everyone can sign in. This works until a new migration drops or renames something
+   that 1.x uses, or adds a `NOT NULL` column without a default. Then restore the
+   backup, or undo an added column with `cargo loco db rollback --write`.
+
+   **SQLite**: once the migration of step 3 has run, 1.x starts but cannot read the
+   UUIDs, so nobody can sign in. Restore the backup, and delete the database's
+   `-wal` and `-shm` files before you do: SQLite would mix them into the restored
+   file. To keep what 2.0 wrote, convert each UUID and time column back instead:
+
+   ```sql
+   UPDATE users SET pid = unhex(replace(pid, '-', '')) WHERE typeof(pid) = 'text'; -- SQLite 3.41 or newer
+   UPDATE shops SET opens_at = substr(opens_at, 12) WHERE opens_at LIKE '2000-01-01 %';
+   ```
+
+   1.x reads the converted timestamps as they are, but compares and sorts them
+   wrongly beside its own.
+
+A restored backup lacks everything written since, and a job that was waiting in it runs
+again.
+
+To upgrade again, repeat the deployment. Each version leaves the other's migration
+records alone. On an SQLite file that you converted back, first delete the record of the
+migration of step 3, or it does not run again:
+`DELETE FROM schema_migrations WHERE version = 20261223000001;`.
 
 Tokens, session cookies and cache entries of one version are read by the other,
 as long as the secrets stay the same, so nobody has to sign in again.
@@ -1248,6 +1276,10 @@ routes.scope("/api", |api| {
     api.resources(resources!(controllers::posts, except: [new, edit]));
 });
 ```
+
+In a clientside app the pages it writes need the new `frontend/src/pager.ts` and
+`frontend/src/api/client.ts`: copy both from an app that 2.0's `loco new --assets clientside`
+wrote, and in `client.ts` change `/api/session` to `/api/auth/login`.
 
 ### Extensions that do not work with 2.0
 
@@ -1298,7 +1330,7 @@ The starters are part of `loco new`, which writes 2.0 apps.
 | `Orm(UnimportedMigrations { .. })` in a test | 12: delete the old test database |
 | the same at boot or from a `db` command | 13 |
 | `cannot decode User.pid: invalid utf-8 sequence` | 3 |
-| `Decode { .. }` from `raw::query::<Post>("SELECT * ..")` | 5: name the columns |
+| `the statement returned no column of that name` from `raw::query::<Post>(..)` | 5: select every column of the struct |
 
 `skills/loco/errors.md` has the fix for each one.
 
@@ -1657,7 +1689,7 @@ where `ok_or(ModelError::EntityNotFound)` stood.
 | `db.transaction(\|txn\| Box::pin(async move { .. }))` | `transaction(async \|_tx\| { .. })`, or `db.transaction(..)` for another database |
 | `db.begin_with_config(..)` | `transaction_with(TxOptions::new().isolation(..), async \|_tx\| { .. })` |
 | `DatabaseConnection`, `DatabaseTransaction`, `C: ConnectionTrait` in a signature | drop it; a function for another database takes `db: &Db` |
-| `db.query_all(Statement::from_sql_and_values(..))`, `find_by_statement`, `from_raw_sql` | `raw::query::<T>("SELECT ..").portable().bind(v).all()`; `T` is a tuple, a model ([by position](#step-5-queries)) or a `Row` |
+| `db.query_all(Statement::from_sql_and_values(..))`, `find_by_statement`, `from_raw_sql` | `raw::query::<T>("SELECT ..").portable().bind(v).all()`; `T` is a tuple, a model or a `Row` |
 | `db.execute(..)`, `execute_unprepared(..)` | `raw::execute("UPDATE ..").portable().bind(v).run()` |
 | `FromQueryResult` | `#[derive(Row)]` with `#[row(crate = loco_rs::orm)]` |
 | `db.get_database_backend()` | `db.dialect()`, an `orm::Dialect` |
