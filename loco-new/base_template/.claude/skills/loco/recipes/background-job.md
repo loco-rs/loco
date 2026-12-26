@@ -91,8 +91,8 @@ fn jobs(jobs: &mut Jobs) {
 }
 ```
 
-An unregistered job is queued but never run. `cargo loco doctor --wiring`
-lists any `impl Job` missing from `Hooks::jobs`.
+`perform_later` of an unregistered job is an error that names the line to
+add. `cargo loco doctor --wiring` lists any `impl Job` missing from `Hooks::jobs`.
 
 ## Enqueue it
 
@@ -114,7 +114,8 @@ fn max_retries() -> u32 { 5 }                         // see Retries below
 
 Declare tags to choose which worker processes run a job:
 `fn tags() -> &'static [&'static str] { &["images"] }` and
-`cargo loco start --worker images`.
+`cargo loco start --worker images`. A worker started without tags runs only
+jobs that have none.
 
 ## Options for one enqueue: `set()`
 
@@ -150,14 +151,17 @@ or task that runs it:
 
 ```rust
 #[model(crate = loco_rs::orm, callbacks)]
-pub struct Comment { /* .. */ }
+pub struct Comment {
+    pub id: Id<Comment>,
+    pub body: String,
+}
 
 impl Callbacks for Comment {
     // after the commit, so a rolled-back comment tells nobody
     async fn after_commit_in(&self, op: Op, _db: &Db) -> orm::Result<()> {
         if matches!(op, Op::Create) {
             let ctx = AppContext::current().map_err(orm::Error::other)?;
-            NotifyCommentersJob::perform_later(&ctx, self)
+            NewCommentJob::perform_later(&ctx, self)
                 .await
                 .map_err(orm::Error::other)?;
         }
@@ -226,8 +230,8 @@ time in the past means "now". Do not model this with a scheduler entry plus a
 A job never starts before its time on any backend; it starts at the first poll
 after it.
 
-`run_at` comes from the wall clock, not `ctx.clock`: the DB or a separate worker
-process decides when it is due. A custom `QueueProvider` that does not override
+`wait` counts from `ctx.clock`, but the database or a separate worker process
+decides by its own clock when the job is due. A custom `QueueProvider` that does not override
 `enqueue_at` rejects future jobs rather than running them early.
 
 Redis limit: workers scan at most 1000 entries per queue by priority, so more
@@ -255,9 +259,9 @@ in the job's `attempts`, next to its `last_error`.
 
 ## Finished jobs pile up
 
-Postgres and SQLite queues keep finished jobs forever. Set `retention` to
-delete them; each status is optional and `queued`/`processing` are never
-touched:
+Every queue keeps finished jobs forever. On Postgres and SQLite set `retention`
+to delete them; each status is optional and `queued`/`processing` are never
+touched. On Redis run `cargo loco jobs tidy` or `jobs purge`:
 
 ```yaml
 queue:
@@ -299,12 +303,13 @@ queue:
 ```yaml
 workers:
   mode: BackgroundQueue     # BackgroundAsync | ForegroundBlocking
+  # max_concurrent_jobs: 20 # BackgroundAsync only; default 5 per processor
 ```
 
 | Mode | Behaviour | Use for |
 |---|---|---|
 | `BackgroundQueue` | persisted to Redis/Postgres/SQLite, processed by a worker process | production |
-| `BackgroundAsync` | in-process async, not durable; a process that ends waits up to `shutdown_timeout` for running jobs, then logs `job lost` for each unfinished one | simple dev |
+| `BackgroundAsync` | in-process async, not durable; at most `max_concurrent_jobs` at once, the others wait; a process that ends waits up to `shutdown_timeout` for the jobs that are due, then logs `job lost` for each unfinished one | simple dev |
 | `ForegroundBlocking` | runs inline, synchronously | tests — makes assertions deterministic |
 
 Run the worker process:

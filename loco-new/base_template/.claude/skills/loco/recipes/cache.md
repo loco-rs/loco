@@ -12,8 +12,8 @@ Loco already wraps them.
 (`insert`, `insert_with_expiry`, `remove`, `clear`, `contains_key`, `ping`)
 **returns an error** saying `cache.kind is Null`. So read-through helpers such as
 `get_or_insert_with_expiry` fail on every miss, and code that discards the
-write (`let _ = ctx.cache.insert(..)`) silently caches nothing. The first failing
-write (`insert`, `insert_with_expiry`, `remove`, `clear`) per process also logs a `warn`.
+write (`let _ = ctx.cache.insert(..)`) silently caches nothing. The first read or
+write (`get`, `insert`, `insert_with_expiry`, `remove`, `clear`) per process also logs a `warn`.
 
 **`loco new` writes the block for you**: `kind: InMem` in
 `config/development.yaml` and `config/test.yaml`, and in `config/production.yaml`
@@ -56,7 +56,7 @@ cache:
   sweep_batch: 1000       # optional: at most N rows per sweep
 ```
 
-Entries live in a `loco_cache` table that Loco creates itself on first use — do
+Entries live in a `loco_cache` table that Loco creates itself at boot — do
 not write a migration for it. An expired entry reads as missing at once; the
 rows are deleted later, in batches. A read is a query, so keep `InMem` for
 values read on every request.
