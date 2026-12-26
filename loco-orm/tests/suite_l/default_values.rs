@@ -391,3 +391,53 @@ async fn a_new_record_holds_the_default_of_a_postgresql_type() {
     let changed: Vec<&str> = given.changed().iter().map(|c| c.name()).collect();
     assert_eq!(changed, ["tree"]);
 }
+
+fn poor(query: Query<Worker>) -> Query<Worker> {
+    query.filter(Worker::name.eq("Jamis") & Worker::salary.eq(50_000))
+}
+
+#[model(table_name = "dv_workers", default_scope = poor)]
+pub struct Worker {
+    pub id: Id<Worker>,
+    pub name: Option<String>,
+    pub salary: Option<i32>,
+    pub grade: Option<i32>,
+}
+
+/// `PoorDeveloperCalledJamis.new(name: "David")`: the default scope is laid over the column defaults,
+/// and what is given over the scope.
+#[tokio::test]
+async fn a_new_record_starts_from_the_default_scope() {
+    let mut dbs = vec![Db::connect("sqlite::memory:").await.unwrap()];
+    dbs.extend(common::pg("dv_workers").await);
+    for db in &dbs {
+        let id = match db.dialect() {
+            Dialect::Postgres => "bigserial PRIMARY KEY",
+            _ => "INTEGER PRIMARY KEY AUTOINCREMENT",
+        };
+        run(
+            db,
+            &[&format!(
+                "CREATE TABLE dv_workers (id {id}, name varchar(100), salary integer DEFAULT 70000, grade integer DEFAULT 3)"
+            )],
+        )
+        .await;
+        let shape = || Worker::new().set(Worker::name, "David");
+        let draft = shape().unsaved(db).await.unwrap();
+        assert_eq!(draft.get(Worker::name).as_deref(), Some("David"));
+        assert_eq!(draft.get(Worker::salary), Some(50_000));
+        assert_eq!(draft.get(Worker::grade), Some(3));
+        let changed: Vec<&str> = draft.changed().iter().map(|c| c.name()).collect();
+        assert_eq!(changed, ["name", "salary"]);
+        // as the row it is stored as
+        let row = shape().create().on(db).await.unwrap();
+        assert_eq!((row.salary, row.grade), (Some(50_000), Some(3)));
+        // NULL is a value that is given
+        let none = Worker::new()
+            .set(Worker::salary, None)
+            .unsaved(db)
+            .await
+            .unwrap();
+        assert_eq!(none.get(Worker::salary), None);
+    }
+}

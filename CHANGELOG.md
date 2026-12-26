@@ -275,6 +275,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `replace` and `push` on a `has_many` that alone names its `counter_cache` move it.
 - `reload` of a record, a collection or an association empties the query cache before it reads. A write through a cached handle also empties the caches of the enclosing blocks over other pools.
 - `Query::update_ids` finds every row before it writes one, so a missing key changes nothing.
+- `Post::new().unsaved(&db)` starts from the model's default scope, as `create()` and Rails' `Post.new` do. It held the column's default instead.
 - `Post::new().unsaved(&db)` holds the literal default of a column of any type: dates, times, timestamps (read in the pool's `default_timezone`), UUIDs, JSON, bytes, enums, arrays and the PostgreSQL types. Only booleans, numbers and text were read; the others were NULL.
 - Generators find the places they add code to by parsing the file. A `draw(` or `jobs(` signature over several lines, a body on one line, a missing marker comment, or a missing `Hooks` method no longer breaks the app or stops the generator. A generator that fails writes nothing.
 - Generators refuse a name that would not compile or migrate, and say which would: Rust keywords, a leading digit, a field given twice, a type the generated code already uses, an array column on SQLite, a reference to a table the app does not have. `generate model user` in an app that has a `User` is refused too; it wrote a second `create_users` migration.

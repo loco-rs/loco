@@ -15,7 +15,7 @@ use crate::types::{cast, Bind, Element, LogicalType};
 static NEXT: AtomicU64 = AtomicU64::new(1);
 
 /// An unsaved record: one value per column of `M`, in column order. A column the create
-/// shape did not set holds the table's literal default (read once per pool through schema
+/// shape did not set holds what the model's default scope pins it to (`where(name: "x")`), else the table's literal default (read once per pool through schema
 /// reflection, left out of the statement hooks, and forgotten by
 /// [`Db::clear_schema_cache`](crate::exec::Db::clear_schema_cache) and after a migration
 /// run), else NULL. A default the database computes (`now()`, `ARRAY[1, 2]`) is not known before the insert: NULL. A time
@@ -45,7 +45,8 @@ impl<M: Model> Unsaved<M> {
         values: Vec<(&'static str, Bind)>,
         db: &E,
     ) -> Result<Self> {
-        let values = crate::password::settled::<M, _>(values).await?;
+        let mut values = crate::password::settled::<M, _>(values).await?;
+        super::scope_defaults::<M>(&mut values);
         let defaults = defaults::<M, E>(db).await?;
         let zone = if db.__hooks().is_some_and(|h| h.local()) {
             DefaultTimezone::Local
