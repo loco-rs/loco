@@ -170,6 +170,20 @@ fn bind_masked(filters: &[AttrFilter], name: &str) -> bool {
     })
 }
 
+/// The value of the attribute or column named by the first, `[FILTERED]` when the process-wide default
+/// filters hide that name: for a type that knows no model.
+pub(crate) struct Named<'a, T>(pub &'a str, pub &'a T);
+
+impl<T: Debug> Debug for Named<'_, T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if crate::error::hides_values_of(self.0) {
+            f.write_str(MASK)
+        } else {
+            self.1.fmt(f)
+        }
+    }
+}
+
 /// The filters in force for one model, as its generated `Debug` asks them.
 #[doc(hidden)]
 pub struct Active<M> {
@@ -205,17 +219,15 @@ impl<M: Model> Active<M> {
     /// The text a non-NULL value of the struct field shows as, or `None` when it is shown as is.
     #[doc(hidden)]
     pub fn shown<T: Debug>(&self, field: &str, value: &T) -> Option<String> {
-        let filters = self.list();
-        if filters.is_empty() {
-            return None;
-        }
-        shown_of(TypeId::of::<M>(), M::COLUMNS, filters, field, value)
-    }
-
-    /// [`shown`](Self::shown) of a nullable field: NULL is never filtered.
-    #[doc(hidden)]
-    pub fn shown_opt<T: Debug>(&self, field: &str, value: &Option<T>) -> Option<String> {
-        value.as_ref().and_then(|v| self.shown(field, v))
+        let by_mask = self.own.is_none();
+        shown_of(
+            TypeId::of::<M>(),
+            M::COLUMNS,
+            self.list(),
+            by_mask,
+            field,
+            value,
+        )
     }
 }
 
@@ -227,26 +239,48 @@ pub(crate) fn hides(
 ) -> bool {
     let default = own.map_or_else(default_filters, |_| None);
     let filters = own.unwrap_or_else(|| default.as_ref().map_or(&[], |list| list.as_slice()));
-    !filters.is_empty() && shown_of(facts.type_id, facts.columns, filters, field, &()).is_some()
+    shown_of(
+        facts.type_id,
+        facts.columns,
+        filters,
+        own.is_none(),
+        field,
+        &(),
+    )
+    .is_some()
 }
 
-/// [`Active::shown`] once some filter is set.
+/// [`Active::shown`]. `by_mask`: the names whose values the SQL log hides (`set_bind_mask`, which holds the
+/// name patterns of the default filters and Loco's `logger.filter_parameters`) are hidden too, as they are for
+/// a model without filters of its own.
 fn shown_of(
     model: TypeId,
     all: &'static [ColumnInfo],
     filters: &[AttrFilter],
+    by_mask: bool,
     field: &str,
     value: &dyn Debug,
 ) -> Option<String> {
+    let by_mask = by_mask && crate::error::hiding_is_on();
+    if filters.is_empty() && !by_mask {
+        return None;
+    }
+    let hidden = |name: &str| {
+        filters.iter().any(|f| f.masks(model, name))
+            || (by_mask && crate::error::hides_values_of(name))
+    };
     let columns: Vec<&'static str> = all
         .iter()
         .filter(|c| c.field == field)
         .map(|c| c.name)
         .collect();
-    if filters
-        .iter()
-        .any(|f| columns.iter().any(|c| f.masks(model, c)))
-    {
+    // A `#[transient]` field has no column: its own name is what a name pattern is asked about.
+    let named = if columns.is_empty() {
+        hidden(field)
+    } else {
+        columns.iter().any(|column| hidden(column))
+    };
+    if named {
         return Some(MASK.to_owned());
     }
     let mut text: Option<String> = None;
@@ -262,64 +296,71 @@ fn shown_of(
     text
 }
 
-/// A struct field as the generated `Debug` shows it: filtered text when a filter applies, else the value.
+/// The `Debug` of a record, or of what a request gives for one: the derived output, with the fields that the
+/// filters in force hide as `[FILTERED]`. A NULL is never filtered.
 #[doc(hidden)]
-pub struct Show<'a, M, T> {
-    active: &'a Active<M>,
-    field: &'a str,
-    value: &'a T,
+pub fn debug_record<M: Model>(
+    f: &mut fmt::Formatter<'_>,
+    name: &str,
+    fields: &[(&str, &dyn Debug)],
+) -> fmt::Result {
+    debug_fields(crate::facts::facts::<M>(), M::__filters(), f, name, fields)
 }
 
-impl<M: Model, T: Debug> Debug for Show<'_, M, T> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.active.shown(self.field, self.value) {
-            Some(text) => f.write_str(&text),
-            None => self.value.fmt(f),
-        }
+fn debug_fields(
+    facts: &crate::facts::Facts,
+    own: Option<&'static [AttrFilter]>,
+    f: &mut fmt::Formatter<'_>,
+    name: &str,
+    fields: &[(&str, &dyn Debug)],
+) -> fmt::Result {
+    let default = own.map_or_else(default_filters, |_| None);
+    let filters = own.unwrap_or_else(|| default.as_ref().map_or(&[], |list| list.as_slice()));
+    let asked = !filters.is_empty() || (own.is_none() && crate::error::hiding_is_on());
+    let mut out = f.debug_struct(name);
+    for (field, value) in fields {
+        let shown = asked
+            .then(|| shown_field(facts, filters, own.is_none(), field, *value))
+            .flatten();
+        match shown {
+            Some(text) => out.field(field, &format_args!("{text}")),
+            None => out.field(field, value),
+        };
     }
+    out.finish()
 }
 
-/// [`Show`] of a nullable field: NULL is never filtered.
-#[doc(hidden)]
-pub struct ShowOpt<'a, M, T> {
-    active: &'a Active<M>,
-    field: &'a str,
-    value: &'a Option<T>,
-}
-
-impl<M: Model, T: Debug> Debug for ShowOpt<'_, M, T> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.active.shown_opt(self.field, self.value) {
-            Some(text) => f.write_str(&text),
-            None => self.value.fmt(f),
+/// [`shown_of`] a field that may hold an `Option`.
+fn shown_field(
+    facts: &crate::facts::Facts,
+    filters: &[AttrFilter],
+    by_mask: bool,
+    field: &str,
+    value: &dyn Debug,
+) -> Option<String> {
+    /// The value as text when a rewrite asks for it: without its `Some(..)`.
+    struct Inner<'a>(&'a dyn Debug);
+    impl Debug for Inner<'_> {
+        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+            let text = format!("{:?}", self.0);
+            let inner = text.strip_prefix("Some(").and_then(|t| t.strip_suffix(')'));
+            f.write_str(inner.unwrap_or(&text))
         }
     }
-}
-
-impl<M: Model> Active<M> {
-    #[doc(hidden)]
-    #[must_use]
-    pub const fn show<'a, T: Debug>(&'a self, field: &'a str, value: &'a T) -> Show<'a, M, T> {
-        Show {
-            active: self,
-            field,
-            value,
-        }
-    }
-
-    #[doc(hidden)]
-    #[must_use]
-    pub const fn show_opt<'a, T: Debug>(
-        &'a self,
-        field: &'a str,
-        value: &'a Option<T>,
-    ) -> ShowOpt<'a, M, T> {
-        ShowOpt {
-            active: self,
-            field,
-            value,
-        }
-    }
+    let shown = shown_of(
+        facts.type_id,
+        facts.columns,
+        filters,
+        by_mask,
+        field,
+        &Inner(value),
+    )?;
+    let nullable = facts
+        .columns
+        .iter()
+        .find(|c| c.field == field)
+        .is_none_or(|c| c.nullable);
+    (!nullable || format!("{value:?}") != "None").then_some(shown)
 }
 
 /// The text of a column's value as `Debug` shows it (Rails `attribute_for_inspect`): `[FILTERED]` when a filter

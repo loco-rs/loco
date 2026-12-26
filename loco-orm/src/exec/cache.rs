@@ -65,11 +65,19 @@ struct Entries {
 }
 
 /// A read answered from the cache, as [`Cached::on_hit`] reports it.
-#[derive(Debug)]
 pub struct CacheHit<'a> {
     sql: &'a str,
     binds: &'a [Bind],
     in_transaction: bool,
+}
+
+impl std::fmt::Debug for CacheHit<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CacheHit")
+            .field("statement", &super::log::Unsent(self.sql, self.binds))
+            .field("in_transaction", &self.in_transaction)
+            .finish()
+    }
 }
 
 impl CacheHit<'_> {

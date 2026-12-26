@@ -27,6 +27,7 @@ mod removed;
 mod retry;
 mod scoped;
 mod select;
+mod shown;
 mod text;
 
 use loco_orm::prelude::*;

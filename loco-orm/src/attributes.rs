@@ -306,7 +306,10 @@ impl fmt::Debug for Attribute {
         f.debug_struct("Attribute")
             .field("kind", &self.kind)
             .field("name", &self.name)
-            .field("value_before_type_cast", self.value_before_type_cast())
+            .field(
+                "value_before_type_cast",
+                &crate::filter::Named(&self.name, self.value_before_type_cast()),
+            )
             .field("type", &self.ty)
             .finish_non_exhaustive()
     }

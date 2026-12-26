@@ -361,12 +361,20 @@ impl JsonSerializer {
 // ---- Keys -------------------------------------------------------------------------------------
 
 /// A secret and the public tags stored with the data it encrypts (Rails `Key`).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct Key {
     /// The secret bytes (`Cipher::KEY_LEN` for AES-256).
     pub secret: Vec<u8>,
     /// Headers written into every message this key encrypts.
     pub public_tags: Properties,
+}
+
+impl std::fmt::Debug for Key {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Key")
+            .field("public_tags", &self.public_tags)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Key {

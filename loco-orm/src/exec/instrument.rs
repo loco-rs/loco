@@ -1330,7 +1330,6 @@ enum Outcome<'a> {
 /// after it finished.
 ///
 /// [`Db::on_statement`]: crate::exec::Db::on_statement
-#[derive(Debug)]
 pub struct StatementEvent<'a> {
     sql: &'a str,
     binds: &'a [Value],

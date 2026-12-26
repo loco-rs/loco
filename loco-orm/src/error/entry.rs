@@ -80,7 +80,7 @@ fn count_value(text: String) -> Value {
 /// );
 /// assert_eq!(errors.full_messages(), ["Mineral needs 2 more"]);
 /// ```
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct ValidationError {
     pub(super) attribute: String,
     pub(super) kind: ErrorKind,
@@ -100,6 +100,24 @@ pub struct ValidationError {
     pub(super) key: Option<&'static str>,
     /// The message is the one of the kind it had before [`of_kind`](Self::of_kind), not the caller's.
     pub(super) renamed: bool,
+}
+
+/// The refused value is not shown: nothing here says whether its model filters the attribute.
+impl fmt::Debug for ValidationError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let options: Vec<(&String, &Value)> = self
+            .options
+            .iter()
+            .filter(|(name, _)| *name != "value")
+            .collect();
+        f.debug_struct("ValidationError")
+            .field("attribute", &self.attribute)
+            .field("kind", &self.kind)
+            .field("template", &self.template)
+            .field("options", &options)
+            .field("strict", &self.strict)
+            .finish_non_exhaustive()
+    }
 }
 
 impl ValidationError {

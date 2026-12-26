@@ -34,7 +34,7 @@ type Entry = (Cow<'static, str>, ErrorKind, Cow<'static, str>);
 
 /// Validation failures, one entry per column or, for a rule that is not about one
 /// column, per name given to `add_base`.
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, PartialEq, Eq, Default)]
 pub struct ValidationErrors {
     pub(super) errors: Vec<Entry>,
     /// Indices of the entries whose message the rule or caller wrote (`message = ".."`, `add`):
@@ -49,6 +49,16 @@ pub struct ValidationErrors {
     /// `strict` marks, options and message templates. Rails raises `StrictValidationFailed` on the
     /// first strict entry.
     pub(super) extras: Option<Box<Extras>>,
+}
+
+/// The attributes with their failures. The refused values are not shown: nothing here says whether
+/// their model filters them.
+impl fmt::Debug for ValidationErrors {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ValidationErrors")
+            .field("errors", &self.errors)
+            .finish_non_exhaustive()
+    }
 }
 
 impl ValidationErrors {

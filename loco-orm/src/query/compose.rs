@@ -647,12 +647,23 @@ impl TableName {
 
 /// A common table expression as a value (Arel's `Nodes::Cte`): `"name" AS [MATERIALIZED ](<body>)`,
 /// compared by what it renders.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct Cte {
     name: &'static str,
     body: String,
     binds: Vec<Value>,
     materialized: Option<bool>,
+}
+
+impl std::fmt::Debug for Cte {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let body = crate::exec::Sent(&self.body, &self.binds, crate::error::Dialect::Postgres);
+        f.debug_struct("Cte")
+            .field("name", &self.name)
+            .field("body", &body)
+            .field("materialized", &self.materialized)
+            .finish()
+    }
 }
 
 impl Cte {

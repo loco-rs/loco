@@ -50,7 +50,7 @@ use crate::types::{Bind, LogicalType, NotNull, SqlType};
 
 /// One key or several, oldest first (the last encrypts, every one decrypts), as Rails'
 /// `primary_key`.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Clone, Deserialize)]
 #[serde(untagged)]
 pub enum OneOrMany {
     /// A single key.
@@ -58,6 +58,12 @@ pub enum OneOrMany {
     /// A list in the order the keys were added: the last is the current key, which encrypts;
     /// the ones before it are retired and only decrypt.
     Many(Vec<String>),
+}
+
+impl std::fmt::Debug for OneOrMany {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{} key(s)", self.list().len())
+    }
 }
 
 impl OneOrMany {
@@ -74,7 +80,7 @@ const fn default_true() -> bool {
 }
 
 /// The `active_record_encryption` settings (Rails `config.active_record.encryption`).
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Clone, Deserialize)]
 pub struct EncryptionConfig {
     /// Key material for non-deterministic attributes. To rotate, append the new key: the last
     /// one encrypts.
@@ -94,6 +100,18 @@ pub struct EncryptionConfig {
     /// Rails' bare default.
     #[serde(default = "default_digest")]
     pub hash_digest_class: crate::crypto::Digest,
+}
+
+impl std::fmt::Debug for EncryptionConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("EncryptionConfig")
+            .field("primary_key", &self.primary_key)
+            .field("deterministic_key", &self.deterministic_key)
+            .field("support_unencrypted_data", &self.support_unencrypted_data)
+            .field("compress", &self.compress)
+            .field("hash_digest_class", &self.hash_digest_class)
+            .finish_non_exhaustive()
+    }
 }
 
 const fn default_digest() -> crate::crypto::Digest {

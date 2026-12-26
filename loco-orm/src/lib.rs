@@ -403,7 +403,7 @@ pub mod __private {
         split_key_owned, Arith, ArithRhs, Assign, AssignExpr, Cmp, Comparand, Compare, Cond, Expr,
         Fragment, IntoExpr, MorphAssign, Operand, Present, Text, Value,
     };
-    pub use crate::filter::{Active as ActiveFilters, AttrFilter};
+    pub use crate::filter::{debug_record, AttrFilter};
     pub use crate::inspect::Inspect;
     pub use crate::inspect::{own_debug, relation_pretty, relation_text, Entry as InspectEntry};
     pub use crate::integration::{CacheFormat, CacheStamp, ParamText};

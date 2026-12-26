@@ -44,6 +44,7 @@ pub use log::{
     benchmark, format_sql_log, set_verbose_query_logs, sql_log_lines, sql_log_lines_here,
     verbose_query_logs, SqlLogEntry,
 };
+pub(crate) use log::{Sent, Unsent};
 mod signing;
 pub use signing::{Expiry, MessageVerifier, MessageVerifiers, Purpose, SignedFamily, Signing};
 mod tx_options;
@@ -233,6 +234,42 @@ pub struct ConnectOptions {
 /// show secrets).
 #[must_use]
 pub(crate) fn redact_url(url: &str) -> String {
+    let (main, query) = url
+        .split_once('?')
+        .map_or((url, None), |(main, query)| (main, Some(query)));
+    let mut shown = redact_authority(main);
+    // `?password=..`, `sslpassword=..`.
+    for (at, pair) in query.iter().flat_map(|query| query.split('&')).enumerate() {
+        shown.push(if at == 0 { '?' } else { '&' });
+        match pair.split_once('=') {
+            Some((name, _)) if is_password(name) => {
+                shown.push_str(name);
+                shown.push_str("=***");
+            }
+            _ => shown.push_str(pair),
+        }
+    }
+    shown
+}
+
+/// Whether a setting of this name (`password`, `sslpassword`, `PGPASSWORD`) holds a password.
+pub(crate) fn is_password(name: &str) -> bool {
+    name.to_ascii_lowercase().contains("password")
+}
+
+/// Settings by name for a `Debug`, without passwords.
+pub(crate) fn without_passwords(settings: &[(String, String)]) -> Vec<(&str, &str)> {
+    settings
+        .iter()
+        .map(|(name, value)| {
+            let value = if is_password(name) { "***" } else { value };
+            (name.as_str(), value)
+        })
+        .collect()
+}
+
+/// The part of a URL before its query, without its password.
+fn redact_authority(url: &str) -> String {
     let Some((scheme, rest)) = url.split_once("://") else {
         return url.to_owned();
     };

@@ -120,8 +120,9 @@ impl<T: Model> std::fmt::Debug for Attached<'_, T> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Attached")
             .field("shape", &self.shape.map(NewValues::<T>::of))
-            .field("key", &self.key)
-            .field("stored", &self.stored)
+            // Whether they are there: a filter may hide the columns they are of.
+            .field("key", &self.key.is_some())
+            .field("stored", &self.stored.is_some())
             .field("marked", &self.marked)
             .finish()
     }

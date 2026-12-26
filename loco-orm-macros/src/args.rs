@@ -82,9 +82,6 @@ pub struct ModelArgs {
     pub(crate) sti: Option<StiArgs>,
     /// `#[model(filter_attributes = [..])]`: the model's own `filter_attributes`.
     pub(crate) filter: Option<Vec<Expr>>,
-    /// `#[model(filter_attributes)]` or `filter_attributes = [..]`: `Debug` is generated to redact
-    /// (opt-in: any other model keeps the derived `Debug`).
-    pub(crate) filter_debug: bool,
     /// Cache keys, `to_param` and the param delimiter.
     pub(crate) extras: Extras,
 }
@@ -486,10 +483,9 @@ pub fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                     ))
                 }
             },
-            // Bare: redact with the process-wide default (`loco_orm::filter::set_default`).
-            ("filter_attributes", Meta::Path(_)) => out.filter_debug = true,
+            // Bare: the process-wide default (`loco_orm::filter::set_default`), as without it.
+            ("filter_attributes", Meta::Path(_)) => {}
             ("filter_attributes", Meta::NameValue(pair)) => {
-                out.filter_debug = true;
                 let Expr::Array(list) = &pair.value else {
                     return Err(Error::new(
                         pair.value.span(),

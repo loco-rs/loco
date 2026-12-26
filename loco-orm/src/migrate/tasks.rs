@@ -46,7 +46,7 @@ pub enum SchemaFormat {
 }
 
 /// One configured database.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct DbConfig {
     /// `primary`, or the name of another database.
     pub name: String,
@@ -69,6 +69,24 @@ pub struct DbConfig {
     /// The directory a relative SQLite file is under (Rails' `root` argument to
     /// `create` / `drop`); `None` leaves the path as written.
     pub root: Option<PathBuf>,
+}
+
+impl std::fmt::Debug for DbConfig {
+    /// Without the password of the URL.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DbConfig")
+            .field("name", &self.name)
+            .field("url", &crate::exec::redact_url(&self.url))
+            .field("schema_dump", &self.schema_dump)
+            .field("schema_cache_path", &self.schema_cache_path)
+            .field("database_tasks", &self.database_tasks)
+            .field("seeds", &self.seeds)
+            .field("replica", &self.replica)
+            .field("query_cache", &self.query_cache)
+            .field("use_metadata_table", &self.use_metadata_table)
+            .field("root", &self.root)
+            .finish()
+    }
 }
 
 /// What a create or drop task reports (the text Rails prints).

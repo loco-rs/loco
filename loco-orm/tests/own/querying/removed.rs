@@ -311,12 +311,17 @@ async fn clear_removes_the_join_rows_of_a_through_s_members_only() {
         .on(&db)
         .await
         .unwrap());
-    check!("tc7", "own_rm_jobs", ALL, 2, [2, 3, 99], |p, db| p
-        .assoc(Project::david_workers)
-        .delete_all(Dependent::Delete)
-        .on(&db)
-        .await
-        .unwrap());
+    check!("tc7", "own_rm_jobs", ALL, 2, [2, 3, 99], |p, db| {
+        let workers = p.assoc(Project::david_workers);
+        // Rails: "Valid values are :nullify or :delete_all".
+        let refused = workers.delete_all(Dependent::Delete).on(&db).await;
+        assert!(matches!(refused, Err(loco_orm::Error::Configuration(_))));
+        workers
+            .delete_all(Dependent::DeleteAll)
+            .on(&db)
+            .await
+            .unwrap()
+    });
     // Through a link that takes the owner or a limit, only that link's rows are written.
     check!("tc8", "own_rm_jobs", [1, 1, 2], 1, [1, 2], |p, db| p
         .assoc(Project::own_workers)

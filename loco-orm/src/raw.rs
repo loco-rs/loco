@@ -9,13 +9,13 @@
 
 pub mod quoting;
 
-use std::fmt::Write as _;
+use std::fmt::{self, Write as _};
 use std::marker::PhantomData;
 
 use crate::ast::Statement;
 use crate::driver::Row;
 use crate::error::{Error, Result};
-use crate::exec::{Executor, Primary};
+use crate::exec::{Executor, Primary, Unsent};
 use crate::model::Model;
 use crate::types::{decode_nullable, decode_required, Bind, SqlType};
 
@@ -67,12 +67,20 @@ macro_rules! binders {
 }
 
 /// A raw statement that returns no rows; built by [`execute`].
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct RawExecute {
     sql: String,
     binds: Vec<Bind>,
     portable: bool,
     name: Option<&'static str>,
+}
+
+impl fmt::Debug for RawExecute {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("RawExecute")
+            .field(&Unsent(&self.sql, &self.binds))
+            .finish()
+    }
 }
 
 /// Start a raw statement that returns no rows: `raw::execute(text).bind(v).run().on(&db)`.
@@ -429,7 +437,7 @@ impl CastType {
 /// (`ActiveRecord::Result`): built by [`select_all`] or by hand with [`ResultSet::new`].
 ///
 /// A statement that returns no row has no columns here (the driver reads the names off a row).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct ResultSet {
     columns: Vec<String>,
     rows: Vec<Vec<Cast>>,
@@ -439,11 +447,37 @@ pub struct ResultSet {
     affected_rows: Option<usize>,
 }
 
+impl fmt::Debug for ResultSet {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let row = |row: &Vec<Cast>| -> Vec<String> {
+            (self.columns.iter().zip(row))
+                .map(|(name, value)| format!("{:?}", crate::filter::Named(name, value)))
+                .collect()
+        };
+        f.debug_struct("ResultSet")
+            .field("columns", &self.columns)
+            .field("rows", &self.rows.iter().map(row).collect::<Vec<_>>())
+            .finish_non_exhaustive()
+    }
+}
+
 /// One row of a [`ResultSet`] as Rails' row hash: column name to value, in column order.
 /// When two columns share a name the later value wins and the key keeps its first place.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct ResultRow {
     cells: Vec<(String, Cast)>,
+}
+
+impl fmt::Debug for ResultRow {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let shown = |(name, value): &(String, Cast)| {
+            (
+                name.clone(),
+                format!("{:?}", crate::filter::Named(name, value)),
+            )
+        };
+        f.debug_map().entries(self.cells.iter().map(shown)).finish()
+    }
 }
 
 impl ResultRow {
@@ -892,10 +926,18 @@ async fn probe_columns<E: Executor>(db: &E, text: &str, binds: &[Bind]) -> Resul
 /// keeps its columns even when it returns no row; a write has no columns and carries
 /// [`ResultSet::affected_rows`]; a write with `RETURNING` carries the returned rows too.
 /// Built by [`exec_query`].
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct ExecQuery {
     sql: String,
     binds: Vec<Bind>,
+}
+
+impl fmt::Debug for ExecQuery {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("ExecQuery")
+            .field(&Unsent(&self.sql, &self.binds))
+            .finish()
+    }
 }
 
 /// Start `exec_query`: `raw::exec_query("UPDATE t SET a = ?").bind(1_i64).run().on(&db)`.
@@ -947,7 +989,7 @@ impl ExecQuery {
 
 /// An `INSERT` that answers with the new row's id (`exec_insert` / `insert` / `create`);
 /// built by [`insert`].
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct RawInsert {
     sql: String,
     binds: Vec<Bind>,
@@ -958,6 +1000,14 @@ pub struct RawInsert {
     id_bind: Option<Bind>,
     name: Option<&'static str>,
     discover_key: bool,
+}
+
+impl fmt::Debug for RawInsert {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("RawInsert")
+            .field(&Unsent(&self.sql, &self.binds))
+            .finish()
+    }
 }
 
 /// Start a raw `INSERT`:
@@ -1199,12 +1249,28 @@ impl InsertValue {
 /// `INSERT INTO t (cols) VALUES (..), (..)` where a value may be SQL text written unescaped
 /// (Rails `create_values_list([[1, Arel.sql("DEFAULT")]])`); built by [`insert_values`].
 /// The typed `insert_all` binds every value of its column type; this is the escape hatch.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct RawInsertValues {
     table: String,
     columns: Vec<String>,
     rows: Vec<Vec<InsertValue>>,
     select: Option<String>,
+}
+
+impl fmt::Debug for RawInsertValues {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let row = |row: &Vec<InsertValue>| -> Vec<String> {
+            (self.columns.iter().zip(row))
+                .map(|(name, value)| format!("{:?}", crate::filter::Named(name, value)))
+                .collect()
+        };
+        f.debug_struct("RawInsertValues")
+            .field("table", &self.table)
+            .field("columns", &self.columns)
+            .field("rows", &self.rows.iter().map(row).collect::<Vec<_>>())
+            .field("select", &self.select)
+            .finish()
+    }
 }
 
 /// Start a raw `INSERT .. VALUES` into `table`:
@@ -1735,7 +1801,7 @@ impl RawCond {
 
 /// A raw SQL fragment usable as a condition (Rails `where("a = ?", v)`); built by [`condition`].
 /// Each `?` outside a quoted string takes the next bound value.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct RawCond {
     text: String,
     /// What each positional `?` takes, in order: one value, or a list (`IN (?)`).
@@ -1746,7 +1812,16 @@ pub struct RawCond {
     named: Vec<(String, Piece)>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+impl fmt::Debug for RawCond {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let (text, binds) = self.clone().expand(", ");
+        f.debug_tuple("RawCond")
+            .field(&Unsent(&text, &binds))
+            .finish()
+    }
+}
+
+#[derive(Clone, PartialEq)]
 enum Piece {
     One(Bind),
     List(Vec<Bind>),
@@ -1912,8 +1987,16 @@ fn bound_named(
 }
 
 /// One item of [`RawCond::bind_items`]: a value, or a raw condition with its own binds.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct ListItem(String, Vec<Bind>);
+
+impl fmt::Debug for ListItem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("ListItem")
+            .field(&Unsent(&self.0, &self.1))
+            .finish()
+    }
+}
 
 impl<T: SqlType> From<T> for ListItem {
     fn from(value: T) -> Self {

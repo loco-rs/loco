@@ -348,11 +348,19 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
 
     let plain = Struct::new(&item.ident, &item.fields);
     let (clone, partial_eq) = (plain.clone(), plain.partial_eq());
-    let debug = if args.filter_debug || args.inspect {
-        debug_impl(&item, &fields, &args)
-    } else {
-        plain.debug()
+    // The `Debug` of a `#[model(inspect)]` one is its own `inspect` text.
+    let private = {
+        let krate = crate_tokens(args.krate.as_ref());
+        quote!(#krate::__private)
     };
+    let own = args.inspect.then(|| {
+        quote! {
+            if let ::core::option::Option::Some(__done) = #private::own_debug(self, __f) {
+                return __done;
+            }
+        }
+    });
+    let debug = plain.debug(&private, &item.ident, &quote!(#own));
     let generator = Generator::new(
         &item,
         &args,
@@ -441,49 +449,6 @@ fn alias_relative_targets(model: &syn::Ident, relations: &mut [RelationDecl]) ->
             #(#items)*
         }
     })
-}
-
-/// The `Debug` of a model: the derived output, one `Show` hook per column for `filter_attributes`. A
-/// `#[model(inspect)]` one writes its own `inspect` text.
-fn debug_impl(item: &ItemStruct, fields: &[FieldInfo], args: &ModelArgs) -> Tokens {
-    let krate = crate_tokens(args.krate.as_ref());
-    let p = quote!(#krate::__private);
-    let model = &item.ident;
-    let name = model.to_string();
-    let Fields::Named(named) = &item.fields else {
-        return quote!();
-    };
-    let steps = named.named.iter().filter_map(|field| {
-        let ident = field.ident.as_ref()?;
-        let label = ident.to_string();
-        let label = label.strip_prefix("r#").unwrap_or(&label).to_owned();
-        Some(match fields.iter().find(|f| f.ident == *ident) {
-            Some(f) if f.nullable => {
-                quote! { __d.field(#label, &__active.show_opt(#label, &self.#ident)); }
-            }
-            Some(_) => quote! { __d.field(#label, &__active.show(#label, &self.#ident)); },
-            None => quote! { __d.field(#label, &self.#ident); },
-        })
-    });
-    let own = args.inspect.then(|| {
-        quote! {
-            if let ::core::option::Option::Some(__done) = #p::own_debug(self, __f) {
-                return __done;
-            }
-        }
-    });
-    quote! {
-        impl ::core::fmt::Debug for #model {
-            #[inline]
-            fn fmt(&self, __f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
-                #own
-                let __active = #p::ActiveFilters::<#model>::of();
-                let mut __d = __f.debug_struct(#name);
-                #(#steps)*
-                __d.finish()
-            }
-        }
-    }
 }
 
 pub struct Generator<'a> {
