@@ -52,6 +52,11 @@ async fn base__test_when_reload_called_ignored_columns_attribute_methods_are_not
 async fn base__test_all() {
     let cx = Cx::new(&["developers"]).await;
     let tx = cx.tx().await;
+    loco_orm_conformance::oracle::unchecked(
+        "L1405",
+        &["assert_kind_of"],
+        "`query()` is a `Query` by its type",
+    );
     let (rows, sql) = capture(XqAllDeveloper::query().all().on(&tx)).await;
     rows.unwrap();
     loco_orm_conformance::oracle::check_relation_sql("L1406", &sql);

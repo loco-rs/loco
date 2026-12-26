@@ -9,7 +9,8 @@ impl loco_orm::model::AbstractModel for AbstractCompany {
     const NAME: &'static str = "AbstractCompany";
 }
 
-/// An abstract model has no struct fields to list, so its names are asked of the base it is.
+/// An abstract model has no fields to list, so its names are asked of its base. A base has no table, so the answer
+/// is always the empty list.
 #[tokio::test]
 async fn base__test_attribute_names_on_abstract_class() {
     if rails_skipped() {

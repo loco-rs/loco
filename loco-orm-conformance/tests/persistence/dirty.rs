@@ -954,20 +954,24 @@ async fn dirty__test_partial_update_with_optimistic_locking() {
     }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let person = CountedPerson::new()
-        .set(CountedPerson::first_name, "foo")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    // The second `person.save!` with partial writes off writes the row again.
-    let person = person
-        .change()
-        .will_change(CountedPerson::first_name)
-        .update()
-        .on(&tx)
-        .await
-        .unwrap();
+    // Two `person.save!` with partial writes off: the second writes the row again.
+    let (person, sql, control) = Box::pin(capture_counted(async {
+        let person = CountedPerson::new()
+            .set(CountedPerson::first_name, "foo")
+            .create()
+            .on(&tx)
+            .await?;
+        person
+            .change()
+            .will_change(CountedPerson::first_name)
+            .update()
+            .on(&tx)
+            .await
+    }))
+    .await;
+    let person = person.unwrap();
+    // The insert is one statement here, in no savepoint (`WRAP`); the update is in one.
+    check("L382", &(sql.statements.len() + control + WRAP));
     // `Person.where(id: person.id).update_all(first_name: "baz")`
     CountedPerson::filter(CountedPerson::id.eq(person.id))
         .change()

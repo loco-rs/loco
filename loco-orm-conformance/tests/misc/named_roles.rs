@@ -109,7 +109,7 @@ async fn connection_adapters__connection_handlers_multi_db__test_establish_conne
         format!("sqlite://{}?mode=rwc", path.display())
     };
     let both = loco_orm::Db::connect_with(
-        loco_orm::ConnectOptions::new(&url("primary")).replica_url(&url("readonly")),
+        loco_orm::ConnectOptions::new(url("primary")).replica_url(url("readonly")),
     )
     .await
     .unwrap();

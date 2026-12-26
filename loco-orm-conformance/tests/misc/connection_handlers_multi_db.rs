@@ -64,7 +64,7 @@ async fn two_databases(tag: &str, writing: &EnvConfig, reading: &EnvConfig) -> l
         format!("sqlite://{}?mode=rwc", path.display())
     };
     loco_orm::Db::connect_with(
-        loco_orm::ConnectOptions::new(&url(writing)).replica_url(&url(reading)),
+        loco_orm::ConnectOptions::new(url(writing)).replica_url(url(reading)),
     )
     .await
     .unwrap()

@@ -17,7 +17,7 @@ use loco_orm_conformance::ar::rr::RrTopic;
 use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::models::Topic;
-use loco_orm_conformance::oracle::Dialect;
+use loco_orm_conformance::oracle::{check_held, Dialect};
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
@@ -543,10 +543,7 @@ async fn transaction_instrumentation__test_transaction_instrumentation_on_failed
             Ok(())
         })
         .await;
-    committed
-        .is_err()
-        .then_some(())
-        .expect("the COMMIT must fail");
+    check_held("L378", &["assert_raises"], committed.is_err());
     let notified = events(&log).iter().any(|e| {
         matches!(
             e,
