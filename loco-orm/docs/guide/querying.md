@@ -2071,6 +2071,8 @@ let (rows, count) = tokio::join!(posts.get(), count.get());
 # Ok(()) }
 ```
 
+A raw statement has it too: `raw::query::<Post>(sql).load_async()` is Rails' `async_find_by_sql`.
+
 On a pool that can run statements concurrently `load_async` spawns the query at once. A
 transaction holds its one connection, so there the query runs when the handle is first read;
 `load_now().on(db)` loads at the call, which is Rails' null executor. Strict loading needs no

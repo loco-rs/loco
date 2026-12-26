@@ -368,6 +368,12 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - Encryption: a scheme names the database's default of its column in `COLUMN_DEFAULT`, and a row that holds it is read instead of failing. `EncryptedBytes` columns take `#[column(normalize = ..)]` and conditions.
 - Fixtures: `Fixtures::names` and `name` name the sets by their files, and `FixtureCache` no longer forgets a set when another one of other tables is loaded.
 - A database URL with an unknown scheme fails with an error that names the adapter and lists the ones there are.
+- A `LenientJson` document that does not decode is no longer dropped in silence: it is a warning in the log and goes to `error_reporter::subscribe`.
+- A child record refused while a graph is being saved (`uniqueness`) is filed as one refused before the save: `is invalid` on a relation without `autosave`, and under its index with `index_errors`. `errors.of_child(relation, i)` has the child's own failures.
+- `raw::query(..).load_async()`, `Model::content_columns()` and `raw::CastType::Enum`.
+- `#[model(model_name = "..")]` names the foreign key that `has_many`, `has_one` and a join table derive, as in Rails. A model that relied on the struct's name needs `foreign_key`.
+- PostgreSQL: an index condition that is only a column's name is quoted, an index comment works on a table of another schema, and a missing database called `postgres` is `ConnectionNotEstablished`.
+- The error of a refused destroy names a composite key as Rails does, `["shop_id", "id"]=[1, 5]`.
 - `touch` on an association leaves a row alone that the association does not read (its default scope or the association's own scope hides it), as in Rails.
 - `owner.assoc(Owner::badge).build_replacing(..)` is Rails' `build_badge` on a stored owner: it takes the stored record out first. `build` still writes nothing.
 - SQLite: the writers of a process take turns in the order they came. Under concurrent writes a single insert could wait for seconds while later ones passed it.

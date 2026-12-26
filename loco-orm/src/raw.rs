@@ -391,6 +391,8 @@ pub enum CastType {
     DateTime,
     /// Read as a float (Rails `Type::Float`); `0.0` when it does not parse.
     Float,
+    /// A PostgreSQL enum type (Rails `OID::Enum`): the label, unchanged.
+    Enum,
     /// The value, unchanged.
     Identity,
 }
@@ -406,7 +408,7 @@ impl CastType {
             Cast::Text(t) => t.clone(),
         };
         match self {
-            Self::Identity | Self::Date | Self::DateTime => value.clone(),
+            Self::Identity | Self::Date | Self::DateTime | Self::Enum => value.clone(),
             // Ruby's `to_i`: an optional sign and the leading digits (`"1.1"` is 1, `"1-2"` is 1,
             // `"abc"` is 0).
             Self::Integer | Self::Sqlite3Integer => {
@@ -436,6 +438,8 @@ pub struct ResultSet {
     types: Vec<Option<CastType>>,
     /// The driver's declared type of each column (`INTEGER`, `DATE`, ..), empty when the result was built by hand.
     declared: Vec<String>,
+    /// Whether the driver says each column is of an enum type; empty as `declared` is.
+    enums: Vec<bool>,
     affected_rows: Option<usize>,
 }
 
@@ -492,6 +496,7 @@ impl ResultSet {
             rows,
             types,
             declared: Vec::new(),
+            enums: Vec::new(),
             affected_rows: None,
         }
     }
@@ -562,6 +567,9 @@ impl ResultSet {
     /// [`declared_type`](Self::declared_type) by position (Rails `result.column_types[0]`).
     #[must_use]
     pub fn declared_type_at(&self, at: usize) -> Option<CastType> {
+        if self.enums.get(at) == Some(&true) {
+            return Some(CastType::Enum);
+        }
         let declared = self.declared.get(at)?.to_ascii_uppercase();
         // `datetime(6)` is a `DATETIME` with a precision.
         match declared.split('(').next().unwrap_or_default().trim() {
@@ -775,6 +783,10 @@ impl SelectAll {
             .first()
             .map(super::driver::Row::column_type_names)
             .unwrap_or_default();
+        let enums = rows
+            .first()
+            .map(super::driver::Row::enum_columns)
+            .unwrap_or_default();
         if db.dialect() == crate::error::Dialect::Postgres {
             reload_unrecognized_types(db, &declared).await?;
         }
@@ -792,6 +804,7 @@ impl SelectAll {
             rows,
             types: Vec::new(),
             declared,
+            enums,
             affected_rows: None,
         })
     }

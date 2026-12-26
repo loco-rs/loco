@@ -611,6 +611,10 @@ item.change()
 # Ok(()) }
 ```
 
+Each document that does not decode is reported, as Rails does with `ActiveSupport.error_reporter`: a warning in the log
+on target `loco_orm::error`, and a call of each subscriber, `error_reporter::subscribe(|error, source| ..)`. Dropping what
+`subscribe` answers ends the subscription.
+
 ## 224. `ltree` columns and collation in the schema dump
 
 PostgreSQL's `ltree` label path is a typed value, `Ltree`, with a migration column `t.ltree("path")` and two operators on `LtreeOps`:

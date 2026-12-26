@@ -1326,8 +1326,10 @@ Order::query().build(Order::new().set(Order::shop_id, 1).set(Order::id, 123)).to
 ```
 
 `Model::model_name()` is Rails' `model_name`, with the names routes and forms use; `to_key`, `to_partial_path`, `slice` and
-`values_at` are those of `ActiveModel::Conversion` and `Access`. `#[model(model_name = "Blog::Post")]` gives the Ruby-style
-name, or a function that returns a `ModelName`:
+`values_at` are those of `ActiveModel::Conversion` and `Access`. `Model::content_columns()` is Rails' too: the columns without the
+key, the subtype column and those named `.._id` or `.._count`. `#[model(model_name = "Blog::Post")]` gives the Ruby-style
+name, from which a `has_many` or `has_one` without `foreign_key` derives its key (`post_id`), or a function that returns a
+`ModelName` (the derived key is then the struct's):
 
 ```rust
 # use loco_orm::{naming::ModelName, prelude::*};

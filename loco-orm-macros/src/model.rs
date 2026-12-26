@@ -611,7 +611,7 @@ impl<'a> Generator<'a> {
             model_name: model_name.clone(),
             table,
             module: Ident::new(&snake, model.span()),
-            key_stem: format_ident!("{}", key_stem(args, &model_name)),
+            key_stem: Ident::new(&key_stem(args, &model_name), model.span()),
             changes_trait: format_ident!("{}Changeset", model_name),
             loaded: format_ident!("Loaded{}", model_name),
             fields,

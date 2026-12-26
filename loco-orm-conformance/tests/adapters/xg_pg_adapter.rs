@@ -1,18 +1,12 @@
 //! `adapters/postgresql/postgresql_adapter_test.rb`, the type map rows (D2631): a type defined after the connection was
 //! made, and an unrecognized type seen twice.
 use loco_orm::raw;
-use loco_orm_conformance::oracle::{
-    check_held, known_gap, rails_skipped, Dialect as OracleDialect,
-};
+use loco_orm_conformance::oracle::{check_held, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
 async fn adapters__postgresql__postgresql_adapter__test_reload_type_map_for_newly_defined_types() {
     if rails_skipped() {
-        return;
-    }
-    // L610: `result.column_types["feeling"]` is the enum's type, and `ResultSet` has no type for an enum column.
-    if known_gap(OracleDialect::Postgres, "result-enum-column-type") {
         return;
     }
     let cx = Cx::isolated(&[]).await;
@@ -23,15 +17,20 @@ async fn adapters__postgresql__postgresql_adapter__test_reload_type_map_for_newl
         .await
         .unwrap();
     // A select of the new type runs only the select: no type map reloading.
-    let ((), sql) = loco_orm_conformance::sql::capture(async {
+    let (result, sql) = loco_orm_conformance::sql::capture(async {
         raw::select_all("SELECT 'good'::feeling")
             .run()
             .on(db)
             .await
-            .unwrap();
+            .unwrap()
     })
     .await;
     check("L608", &sql.statements.len());
+    check_held(
+        "L610",
+        &["assert_instance_of"],
+        result.declared_type("feeling") == Some(raw::CastType::Enum),
+    );
     // Dropping the type reloads the type map.
     let ((), sql) = loco_orm_conformance::sql::capture(async {
         raw::execute("DROP TYPE IF EXISTS feeling")

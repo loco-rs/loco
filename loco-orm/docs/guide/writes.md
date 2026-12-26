@@ -175,7 +175,7 @@ any relation with `autosave`).
 
 `graph.validate()` (and the start of `save`) checks the rules before any statement. A failure
 is filed on the record: `errors.on_assoc(Captain::ship, Ship::name)` with `autosave`
-(`on_assoc_at(rel, i, col)` after `.index_errors()`), `errors.on_relation(rel)` (`is invalid`)
+(`on_assoc_at(rel, i, col)` after `.index_errors()`), `errors.on_relation(rel)` (`is invalid`), `errors.of_child(rel, i)` (what the record at place `i` itself failed on)
 without it. A record queued with `Destroy` is not validated. `.skip_validation()` is
 `save(validate: false)`.
 

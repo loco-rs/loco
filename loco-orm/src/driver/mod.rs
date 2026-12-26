@@ -2059,6 +2059,23 @@ impl Row {
         }
     }
 
+    /// Whether each column is of a PostgreSQL enum type.
+    #[doc(hidden)]
+    pub fn enum_columns(&self) -> Vec<bool> {
+        #[cfg(feature = "postgres")]
+        use sqlx::{postgres::PgTypeKind, Column as _, Row as _};
+        match self.inner() {
+            #[cfg(feature = "sqlite")]
+            RowInner::Sqlite(_) => Vec::new(),
+            #[cfg(feature = "postgres")]
+            RowInner::Postgres(row) => row
+                .columns()
+                .iter()
+                .map(|c| matches!(c.type_info().kind(), PgTypeKind::Enum(_)))
+                .collect(),
+        }
+    }
+
     /// The column names, in order.
     #[doc(hidden)]
     pub fn column_names(&self) -> Vec<String> {
