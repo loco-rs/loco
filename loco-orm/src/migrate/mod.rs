@@ -26,6 +26,7 @@ pub use dump::range_schema_literal;
 mod copy;
 mod files;
 mod internal_metadata;
+mod ledger;
 mod live;
 mod names;
 mod probe;
@@ -57,6 +58,7 @@ pub use files::{
     class_name, copy_migrations, scan as scan_migration_files, CopyOptions, MigrationFile,
 };
 pub use internal_metadata::InternalMetadata;
+pub(crate) use ledger::OwnTables;
 pub use names::TableNames;
 pub use recorded::{
     CheckSpec, ColumnSpec, ColumnType, Deferral, ExclusionSpec, ForeignKeySpec, IndexSpec,

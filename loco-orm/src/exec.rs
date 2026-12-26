@@ -195,6 +195,8 @@ pub struct ConnectOptions {
     keepalive_interval: Option<Duration>,
     preconnect: bool,
     advisory_locks: bool,
+    ledger_table: Option<String>,
+    internal_metadata: Option<crate::migrate::InternalMetadata>,
     foreign_keys: bool,
     schema_cache_path: Option<std::path::PathBuf>,
     check_schema_cache_dump_version: bool,
@@ -281,6 +283,8 @@ impl ConnectOptions {
             keepalive_interval: None,
             preconnect: false,
             advisory_locks: true,
+            ledger_table: None,
+            internal_metadata: None,
             foreign_keys: true,
             schema_cache_path: None,
             check_schema_cache_dump_version: true,
@@ -454,6 +458,24 @@ impl ConnectOptions {
     #[must_use]
     pub const fn advisory_locks(mut self, on: bool) -> Self {
         self.advisory_locks = on;
+        self
+    }
+
+    /// The table that records the migrations, with its prefix and suffix, when it is not
+    /// `schema_migrations` (Rails `schema_migrations_table_name`). Every
+    /// [`Migrator`](crate::migrate::Migrator) on the database starts from it, and
+    /// [`DatabaseTasks`](crate::migrate::DatabaseTasks) and the schema dump leave it alone.
+    #[must_use]
+    pub fn ledger_table(mut self, name: impl Into<String>) -> Self {
+        self.ledger_table = Some(name.into());
+        self
+    }
+
+    /// Where the internal metadata is kept, when that is not `ar_internal_metadata` (Rails
+    /// `internal_metadata_table_name`), or that it is not kept.
+    #[must_use]
+    pub fn internal_metadata(mut self, metadata: crate::migrate::InternalMetadata) -> Self {
+        self.internal_metadata = Some(metadata);
         self
     }
 
@@ -2238,6 +2260,10 @@ impl Db {
         self.inner.advisory_locks && self.inner.dialect == Dialect::Postgres
     }
 
+    pub(crate) fn own_tables(&self) -> &crate::migrate::OwnTables {
+        &self.inner.hooks.own_tables
+    }
+
     /// Rails `supports_extensions?`: `enable_extension` has an effect (PostgreSQL only).
     #[must_use]
     pub fn supports_extensions(&self) -> bool {
@@ -2529,7 +2555,10 @@ impl Db {
             ),
             None => None,
         };
-        let hooks = Arc::new(Hooks::default());
+        let hooks = Arc::new(Hooks::new(crate::migrate::OwnTables::new(
+            options.ledger_table,
+            options.internal_metadata,
+        )));
         hooks.set_prepared_capacity(config.statement_cache_capacity);
         hooks.set_dialect(dialect);
         hooks.set_local(options.default_timezone == DefaultTimezone::Local);

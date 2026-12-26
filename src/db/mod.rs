@@ -41,13 +41,11 @@ use crate::{
     Result,
 };
 
-/// Tables Loco itself owns (cache, queue, session store, migration bookkeeping): left
-/// out of `cargo loco db schema` and never truncated as app data.
+/// Tables Loco itself owns (cache, queue, session store): left out of `cargo loco db schema`.
+/// The migrator's own two are known to the `Db`, under the names it was given.
 pub(crate) const IGNORED_TABLES: &[&str] = &[
-    "schema_migrations",
     // Where Loco 1.x recorded migrations.
     "seaql_migrations",
-    "ar_internal_metadata",
     "loco_cache",
     "loco_sessions",
     "pg_loco_queue",

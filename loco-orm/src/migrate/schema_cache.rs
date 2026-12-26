@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use loco_orm_macros::boxed;
 
+use super::ledger::LEDGER;
 use crate::ast::Statement;
 use crate::error::Result;
 use crate::exec::{CachedColumn, Db, Erased, Executor, SchemaCacheDump};
@@ -23,21 +24,30 @@ async fn schema_version(db: &Erased<'_>) -> Result<i64> {
         let first = rows.first().map(|row| row.get_i64(0)).transpose()?;
         Ok(first.flatten().unwrap_or(0))
     }
-    let (exists, newest) = if db.dialect() == crate::error::Dialect::Postgres {
-        (
-            "SELECT count(*)::int8 FROM information_schema.tables WHERE table_name = 'schema_migrations' AND table_schema = ANY (current_schemas(false))",
-            "SELECT MAX(version::int8) FROM schema_migrations",
-        )
-    } else {
-        (
-            "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'",
-            "SELECT MAX(CAST(version AS INTEGER)) FROM schema_migrations",
-        )
-    };
-    if number(db, exists).await? == 0 {
-        return Ok(0);
+    let ledgers = db
+        .__hooks()
+        .map_or_else(|| vec![LEDGER.to_owned()], |hooks| hooks.own_tables.ledgers());
+    let postgres = db.dialect() == crate::error::Dialect::Postgres;
+    for ledger in ledgers {
+        let (name, table) = (
+            crate::render::quote::text(&ledger),
+            crate::render::ddl::quote(&ledger),
+        );
+        let exists = if postgres {
+            format!("SELECT count(*)::int8 FROM information_schema.tables WHERE table_name = {name} AND table_schema = ANY (current_schemas(false))")
+        } else {
+            format!("SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = {name}")
+        };
+        if number(db, &exists).await? > 0 {
+            let version = if postgres {
+                "version::int8"
+            } else {
+                "CAST(version AS INTEGER)"
+            };
+            return number(db, &format!("SELECT MAX({version}) FROM {table}")).await;
+        }
     }
-    number(db, newest).await
+    Ok(0)
 }
 
 /// Whether a dump made at `version` is of the schema the database has now. A warning says why not. A dump

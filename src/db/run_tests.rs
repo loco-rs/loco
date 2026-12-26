@@ -465,6 +465,50 @@ async fn the_note_of_a_failure_is_not_in_the_schema_dump() {
     .await;
 }
 
+/// Rails keeps `schema_migrations` and `ar_internal_metadata` under whatever name they have.
+#[tokio::test]
+async fn the_default_truncate_keeps_a_renamed_ledger() {
+    struct Plain;
+    impl Hooks for Plain {
+        fn app_name() -> &'static str {
+            "PLAIN"
+        }
+        fn routes(_routes: &mut RouteSet) {}
+        async fn boot(
+            mode: StartMode,
+            environment: &Environment,
+            config: Config,
+        ) -> Result<BootResult> {
+            Box::pin(create_app::<Self>(mode, environment, config)).await
+        }
+        fn tasks(_tasks: &mut Tasks) {}
+    }
+    let (url, _postgres) = setup_postgres_database().await;
+    for url in ["sqlite::memory:", &url] {
+        let metadata = loco_orm::migrate::InternalMetadata::new().table("facts");
+        let options = loco_orm::ConnectOptions::new(url)
+            .ledger_table("ledger")
+            .internal_metadata(metadata);
+        let db = Db::connect_with(options).await.unwrap();
+        up(&db, two()).await.unwrap();
+        sql(&db, "INSERT INTO posts (title) VALUES ('a')").await;
+        let mut ctx = crate::tests_cfg::app::get_app_context().await;
+        ctx.db = db.clone();
+        Plain::truncate(&ctx).await.unwrap();
+        let left: Vec<(i64,)> = raw::query("SELECT id FROM posts")
+            .all()
+            .on(&db)
+            .await
+            .unwrap();
+        assert!(left.is_empty());
+        assert_eq!(applied(&db, two()).await, [1, 2]);
+        let schema = dump_schema(&db).await.unwrap().render();
+        assert!(!schema.contains("\"ledger\""), "{schema}");
+        assert!(!schema.contains("\"facts\""), "{schema}");
+        db.close().await;
+    }
+}
+
 #[tokio::test]
 async fn status_reads_the_recorded_migrations_once() {
     on_both(async |db| {

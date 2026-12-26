@@ -1000,8 +1000,8 @@ pub trait Hooks: Send + 'static {
     /// sets it, and the test helpers boot once per test binary, so it runs once
     /// before the fixtures load; each test then rolls its own changes back.
     ///
-    /// The default empties every table except `schema_migrations` (Rails'
-    /// `truncate_all`). Override it to keep some tables, or to empty them in a
+    /// The default empties every table except `schema_migrations` and
+    /// `ar_internal_metadata` (Rails' `truncate_all`). Override it to keep some tables, or to empty them in a
     /// particular way.
     #[cfg(loco_db)]
     fn truncate(ctx: &AppContext) -> impl Future<Output = Result<()>> + Send {

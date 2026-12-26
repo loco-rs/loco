@@ -267,6 +267,8 @@ pub struct Hooks {
     column_cache: std::sync::Mutex<std::collections::HashMap<String, Arc<Vec<CachedColumn>>>>,
     /// The file the schema cache starts from.
     pub schema_file: SchemaFile,
+    /// The names of the migrator's tables.
+    pub(crate) own_tables: crate::migrate::OwnTables,
     /// Where each column of a model stands in its table (`query/listed.rs`).
     column_positions: std::sync::RwLock<std::collections::HashMap<ListKey, Positions>>,
     /// The pool's signing verifiers.
@@ -363,6 +365,13 @@ impl Default for Capacity {
 }
 
 impl Hooks {
+    pub(crate) fn new(own_tables: crate::migrate::OwnTables) -> Self {
+        Self {
+            own_tables,
+            ..Self::default()
+        }
+    }
+
     fn task() -> u64 {
         tokio::task::try_id().map_or(0, |id| id.to_string().parse().unwrap_or(0))
     }
