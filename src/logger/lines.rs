@@ -6,13 +6,14 @@
 //! in one call.
 //!
 //! While a server runs ([`Lines::batch`]) that is a thread of its own. It
-//! writes a line at once when it has written nothing in the last millisecond,
-//! and what came in that time together. Before and after, the thread that logs
+//! writes a line at once when it has written nothing in the last ten
+//! milliseconds, and what came in that time together, or 64 KiB as soon as they
+//! are there. Before and after, the thread that logs
 //! writes, with the lines others add meanwhile.
 //!
 //! A warning or an error is written before the event that logged it returns.
 //! The other lines are lost only when the process is killed, aborts or calls
-//! `std::process::exit` in the millisecond before their turn; a panic, a signal
+//! `std::process::exit` in the ten milliseconds before their turn; a panic, a signal
 //! the server stops at and a program that returns write them first.
 
 use std::{
@@ -28,19 +29,26 @@ use tracing_subscriber::fmt::MakeWriter;
 
 /// Bytes that may wait: with more, a thread writes them itself, or waits for
 /// room, as it would have for the lock. No line is dropped.
-const MOST: usize = 64 * 1024;
+const MOST: usize = 256 * 1024;
 
-/// How long the thread of a [`Batch`] rests after a write: the lines of a busy
-/// server are then written a thousand times a second, not once each.
-const PAUSE: Duration = Duration::from_millis(1);
+/// Bytes for which the thread of a [`Batch`] does not rest any longer: more in
+/// one write would hold up a request on the same core.
+const ENOUGH: usize = 64 * 1024;
+
+/// How long the thread of a [`Batch`] rests after a write. Each time it wakes it
+/// interrupts requests, which costs them more than the write: a busy server is
+/// interrupted a hundred times a second, not once for each line.
+const PAUSE: Duration = Duration::from_millis(10);
 
 /// The lines for `W`. An event is added in one call, so lines are never mixed.
 pub struct Lines<W> {
     state: Mutex<State>,
     /// Lines were written.
     written: Condvar,
-    /// There is a line for the thread of a [`Batch`], or it has to end.
+    /// There is a line for the thread of a [`Batch`], or [`ENOUGH`] of them, or
+    /// it has to end.
     wake: Condvar,
+    pause: Duration,
     out: Mutex<W>,
 }
 
@@ -74,24 +82,27 @@ impl<W: Write> Lines<W> {
             state: Mutex::default(),
             written: Condvar::new(),
             wake: Condvar::new(),
+            pause: PAUSE,
             out: Mutex::new(out),
         }
     }
 
     /// Writes `line`, or leaves it to the thread that writes. `wait` returns
     /// only when it is written.
-    fn add(&self, line: &[u8], wait: bool) -> io::Result<()> {
+    pub fn add(&self, line: &[u8], wait: bool) -> io::Result<()> {
         let mut state = lock(&self.state);
         while state.writing && state.pending.len() >= MOST {
             state = self.wait(state);
         }
+        let before = state.pending.len();
         state.pending.extend_from_slice(line);
         state.added += 1;
         if !wait && (state.writing || (state.batching && state.pending.len() < MOST)) {
-            let idle = mem::take(&mut state.idle);
+            let enough = before < ENOUGH && state.pending.len() >= ENOUGH;
+            let wake = mem::take(&mut state.idle) || enough;
             let failed = state.failed.take();
             drop(state);
-            if idle {
+            if wake {
                 self.wake.notify_one();
             }
             return failed.map_or(Ok(()), Err);
@@ -184,7 +195,9 @@ impl<W: Write> Lines<W> {
                 }
                 (state, _) = self
                     .wake
-                    .wait_timeout_while(state, PAUSE, |state| state.batching)
+                    .wait_timeout_while(state, self.pause, |state| {
+                        state.batching && state.pending.len() < ENOUGH
+                    })
                     .unwrap_or_else(PoisonError::into_inner);
             }
         }
@@ -412,6 +425,28 @@ mod tests {
         }
         drop(batch);
         assert!(lines.batch().is_some());
+    }
+
+    #[test]
+    fn a_batch_rests_until_enough_lines_wait() {
+        let (mut lines, seen, go) = slow();
+        Arc::get_mut(&mut lines).unwrap().pause = Duration::from_secs(3600);
+        let batch = lines.batch().unwrap();
+        lines.add(b"a\n", false).unwrap();
+        assert_eq!(seen.recv().unwrap(), "a\n");
+        go.send(()).unwrap();
+        lines.add(b"b\n", false).unwrap();
+        assert!(seen.recv_timeout(Duration::from_millis(50)).is_err());
+        let many = "x".repeat(ENOUGH);
+        lines.add(many.as_bytes(), false).unwrap();
+        let told = seen.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert_eq!(told, format!("b\n{many}"));
+        go.send(()).unwrap();
+        // The end does not wait for the pause either.
+        lines.add(b"c\n", false).unwrap();
+        go.send(()).unwrap();
+        drop(batch);
+        assert_eq!(seen.recv().unwrap(), "c\n");
     }
 
     #[test]
