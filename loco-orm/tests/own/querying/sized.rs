@@ -172,8 +172,8 @@ async fn setting_ids_names_the_ones_that_are_missing() {
         );
         assert_eq!(
             set(&[1, 90, 2, 80, 90]).await,
-            "Couldn't find all Players with 'id': (1, 90, 2, 80) (found 2 results, but was looking for 4). \
-             Couldn't find Players with ids 90, 80."
+            "Couldn't find all Players with 'id': (1, 90, 2, 80, 90) (found 2 results, but was looking for 5). \
+             Couldn't find Players with ids 90, 80, 90."
         );
         assert_eq!(set(&[90]).await, "Couldn't find Player with 'id'=90");
         assert_eq!(

@@ -23,3 +23,4 @@
 | D4878 | orm-c | A validation error holds no record | decisions/D4878.md |
 | D4879 | orm-c | Fixtures of a composite key | decisions/D4879.md |
 | D4880 | orm-c | The PostgreSQL template of the conformance tests is built before the lock | decisions/D4880.md |
+| D4881 | orm-c | A target twice in a collection | decisions/D4881.md |

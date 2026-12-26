@@ -404,7 +404,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - loco-orm: a row read through an association holds its own owner as the inverse. When the query was widened (`unscope`, `or`) it held the record it was read through.
 - loco-orm: `touch` of a record whose `belongs_to` is about to change touches the new parent too.
 - loco-orm: `Connection::disconnect` closes a SQLite connection. It kept the old one, and a statement after a failed reconnect panicked.
-- loco-orm: `set_ids` with an id that has no row names the missing ids.
+- loco-orm: `set_ids` with an id that has no row names the missing ids. A repeated id is a second link in a `through` too, as in Rails.
+- loco-orm: replacing a many-to-many or `through` collection that holds a target twice with one that holds it once leaves one link. It left them all, and `replace_over` none.
 - loco-orm: on PostgreSQL, `select(expr).distinct().order(expr)` and an expression repeated in `group`, `having` or `order` no longer fail when the expression holds a value (`42P10`, `42803`).
 - loco-orm: `from_alias` with the table's own name is no alias, as in Rails.
 - loco-orm: the schema dump names the release it was written for (`s.compat(Compat::V8_1)`), so a later release builds the same schema from it. Dump the schema again to add the line.

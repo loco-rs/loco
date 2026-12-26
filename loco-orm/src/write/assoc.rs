@@ -732,20 +732,15 @@ async fn rows_for_ids<M: Keyed, E: Executor>(ids: Vec<M::Key>, db: &E) -> Result
     let found = M::__in_find_present(ids.clone(), db).await?;
     let by_key: std::collections::HashMap<M::Key, M> =
         found.into_iter().map(|r| (r.key(), r)).collect();
-    let missing: Vec<Bind> = absent(&ids, |id| by_key.contains_key(id));
+    let absent = ids.iter().filter(|id| !by_key.contains_key(id));
+    let missing: Vec<Bind> = absent.map(SqlType::to_bind).collect();
     if !missing.is_empty() {
-        let mut asked: Vec<Bind> = Vec::new();
-        for id in &ids {
-            let id = id.to_bind();
-            if !asked.contains(&id) {
-                asked.push(id);
-            }
-        }
+        let asked: Vec<Bind> = ids.iter().map(SqlType::to_bind).collect();
         return Err(crate::model::values_missing(
             M::NAME,
             M::KEY_COLUMNS.to_vec(),
             &asked,
-            by_key.len(),
+            asked.len() - missing.len(),
             &missing,
             None,
         ));
@@ -753,16 +748,11 @@ async fn rows_for_ids<M: Keyed, E: Executor>(ids: Vec<M::Key>, db: &E) -> Result
     Ok(ids.iter().filter_map(|k| by_key.get(k).cloned()).collect())
 }
 
-/// The values of `ids` that are not `there`, each once.
-fn absent<K: SqlType>(ids: &[K], there: impl Fn(&K) -> bool) -> Vec<Bind> {
-    let mut missing: Vec<Bind> = Vec::new();
-    for id in ids.iter().filter(|id| !there(id)) {
-        let id = id.to_bind();
-        if !missing.contains(&id) {
-            missing.push(id);
-        }
-    }
-    missing
+/// `rows` with each one once: a child has one owner, so a `has_many` holds it once.
+fn each_once<M: Keyed>(mut rows: Vec<M>) -> Vec<M> {
+    let mut seen = std::collections::HashSet::with_capacity(rows.len());
+    rows.retain(|row| seen.insert(row.key()));
+    rows
 }
 
 async fn delete_row<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<u64> {
@@ -1449,12 +1439,9 @@ where
         K: Into<<R::Target as Keyed>::Key>,
     {
         report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
-        let rows = rows_for_ids::<R::Target, E>(
-            crate::model::without_repeats(ids.into_iter().map(Into::into).collect()),
-            db,
-        )
-        .await?;
-        Ok(self.replace_counting(&rows, false, db).await?.0)
+        let rows =
+            rows_for_ids::<R::Target, E>(ids.into_iter().map(Into::into).collect(), db).await?;
+        Ok(self.replace_counting(&each_once(rows), false, db).await?.0)
     }
 
     /// [`set_ids`](Self::set_ids) on the executor a graph already holds (its transaction).
@@ -1464,8 +1451,8 @@ where
         db: &E,
     ) -> Result<u64> {
         report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
-        let rows = rows_for_ids::<R::Target, E>(crate::model::without_repeats(ids), db).await?;
-        Ok(self.replace_counting(&rows, false, db).await?.0)
+        let rows = rows_for_ids::<R::Target, E>(ids, db).await?;
+        Ok(self.replace_counting(&each_once(rows), false, db).await?.0)
     }
 }
 
@@ -2899,7 +2886,7 @@ where
         db: &E,
     ) -> Result<u64> {
         report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
-        let rows = rows_for_ids::<R::Target, E>(crate::model::without_repeats(ids), db).await?;
+        let rows = rows_for_ids::<R::Target, E>(ids, db).await?;
         self.replace_in(None, &rows, db).await
     }
 
@@ -2926,18 +2913,30 @@ where
             R::Target: Keyed + Writable,
         {
             let mut have: Vec<(Bind, usize)> = Vec::new();
+            let mut staying = Vec::new();
             let mut leaving = Vec::new();
             for row in current {
                 match join_row_target::<R::Join>(&row, target_hop) {
                     Some(bind) if wanted.contains(&bind) => {
                         match have.iter_mut().find(|(b, _)| *b == bind) {
                             Some((_, n)) => *n += 1,
-                            None => have.push((bind, 1)),
+                            None => have.push((bind.clone(), 1)),
                         }
+                        staying.push((bind, row));
                     }
                     _ => leaving.push(row),
                 }
             }
+            // One link too many: Rails deletes by target, so all of them go, and the wanted ones are added again.
+            let times = |bind: &Bind| wanted.iter().filter(|b| *b == bind).count();
+            have.retain(|(bind, n)| *n <= times(bind));
+            let surplus = |bind: &Bind| !have.iter().any(|(b, _)| b == bind);
+            leaving.extend(
+                staying
+                    .into_iter()
+                    .filter(|(bind, _)| surplus(bind))
+                    .map(|(_, row)| row),
+            );
             (have, leaving)
         }
         /// Add the links `have` does not cover, one join row each. How many were added.
@@ -3048,9 +3047,9 @@ where
                     Some(join_rows::<R, E>(&hops.0, &hops.1, owner, &keys, db).await?)
                 };
                 let gone = leaving.iter().map(|&i| held[i].clone()).collect();
-                // The links that stay: the held occurrences that do not leave.
+                // The links that stay: those of a target none of whose links leaves, as they leave by target.
                 let mut have: Vec<(Bind, usize)> = Vec::new();
-                for (_, b) in had.iter().enumerate().filter(|(i, _)| !leaving.contains(i)) {
+                for b in had.iter().filter(|b| !keys.contains(b)) {
                     match have.iter_mut().find(|(x, _)| x == b) {
                         Some((_, n)) => *n += 1,
                         None => have.push((b.clone(), 1)),
@@ -3177,11 +3176,8 @@ where
         K: Into<<R::Target as Keyed>::Key>,
     {
         report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
-        let rows = rows_for_ids::<R::Target, E>(
-            crate::model::without_repeats(ids.into_iter().map(Into::into).collect()),
-            db,
-        )
-        .await?;
+        let rows =
+            rows_for_ids::<R::Target, E>(ids.into_iter().map(Into::into).collect(), db).await?;
         self.__in_replace(&rows, db).await
     }
 }
@@ -4320,7 +4316,7 @@ where
         db: &E,
     ) -> Result<u64> {
         report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
-        let rows = rows_for_ids::<R::Target, E>(crate::model::without_repeats(ids), db).await?;
+        let rows = rows_for_ids::<R::Target, E>(ids, db).await?;
         self.replace_in(&rows, db).await
     }
 
@@ -4328,7 +4324,8 @@ where
     async fn replace_in<E: Executor>(&self, targets: &[R::Target], db: &E) -> Result<u64> {
         report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
         let hops = through_hops::<R>(db.dialect())?;
-        /// The keys wanted, and how many links each linked key already has.
+        /// The keys that stay, and how many links each has. A key with a link too many leaves with all of them, and
+        /// the wanted ones are added again.
         #[allow(clippy::items_after_statements, reason = "helper by its single use")]
         fn tally_links<T: Keyed>(
             linked: &[T::Key],
@@ -4339,7 +4336,13 @@ where
             for k in linked {
                 *have.entry(k.clone()).or_default() += 1;
             }
-            (targets.iter().map(Keyed::key).collect(), have)
+            let mut wanted: std::collections::HashMap<T::Key, usize> =
+                std::collections::HashMap::new();
+            for target in targets {
+                *wanted.entry(target.key()).or_default() += 1;
+            }
+            have.retain(|key, n| wanted.get(key).is_some_and(|times| *n <= *times));
+            (have.keys().cloned().collect(), have)
         }
         /// The targets that leave, read only when something watches their removal.
         #[allow(clippy::items_after_statements, reason = "helper by its single use")]
@@ -4447,11 +4450,8 @@ where
         K: Into<<R::Target as Keyed>::Key>,
     {
         report_method::<R, E>(db, crate::ast::MethodKind::SetIds)?;
-        let rows = rows_for_ids::<R::Target, E>(
-            crate::model::without_repeats(ids.into_iter().map(Into::into).collect()),
-            db,
-        )
-        .await?;
+        let rows =
+            rows_for_ids::<R::Target, E>(ids.into_iter().map(Into::into).collect(), db).await?;
         self.__in_replace(&rows, db).await
     }
 }

@@ -26,6 +26,7 @@ mod inverse;
 mod keyed;
 mod listed;
 mod moved;
+mod repeated;
 mod retry;
 mod scoped;
 mod select;
