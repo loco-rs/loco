@@ -61,7 +61,7 @@ pub async fn list(Query(params): Query<ListQueryParams>) -> Result<Response> {
 }
 ```
 
-`filter` takes an `Option<Cond<_>>`, so an absent `?title=` adds no condition. Always give the query an `order` — without one, the database is free to return rows in a different order on each page.
+`filter` takes an `Option<Cond<_>>`, so an absent `?title=` adds no condition. Without an `order` the pages follow the primary key. When you order by a column that is not unique, add the key as a second order, so that no row moves between pages.
 
 ## 3. Paginate a pre-built query
 

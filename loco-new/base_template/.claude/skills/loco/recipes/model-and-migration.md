@@ -37,6 +37,7 @@ Foreign keys use `references`, and **invert the convention on purpose**:
 | `user:references` | FK to `users`, `NOT NULL` |
 | `user:references?` | FK to `users`, nullable |
 | `author:references{to_table=users}` | FK to `users`, column `author_id` |
+| `attachable:morph{Post,Comment}` | polymorphic, `NOT NULL` (`attachable_type`, `attachable_id`) |
 
 ```sh
 cargo loco generate model comment content:text! post:references user:references?
@@ -273,8 +274,9 @@ boots, and reading or writing such a column is an error. Passwords are not encry
 
 ## Relations, enums and locks
 
-Declare both sides by hand (import the other model so the attribute can name
-it) and read through `related` / `includes` / `joins`; nothing loads lazily:
+`post:references` writes both sides, `#[belongs_to(..)]` and `#[has_many(..)]`; add the
+options and the other kinds by hand. Read through `related` / `includes` / `joins`;
+nothing loads lazily:
 
 ```rust
 #[model(crate = loco_rs::orm)]
@@ -300,22 +302,23 @@ loaded `post`: read the rows with `includes`, or from `Comment::query()`.
 `count`, `sum`, `exists` and `find` through `related` still run.
 
 - A polymorphic column (`#[polymorphic(Post, Comment)] attachable: Attachable`)
-  is `t.morph("attachable")` in the migration, written by hand: the generator
-  has no field type for it. The generated `Attachable` enum is not
-  `Deserialize`, so remove `#[derive(serde::Deserialize)]` from that model.
-- A `lock_version` or enum column needs `.default(..)` in its
-  migration. `generate migration ... status:string!` and `lock_version:int!`
-  write `NOT NULL` with no default; edit the migration before it first runs
-  (`c.string().default("draft")`, `c.bigint().default(0)`).
+  is `t.morph("attachable")` in the migration; `attachable:morph{Post,Comment}`
+  writes both. The `Attachable` enum is not `Deserialize`, so a model with one
+  cannot derive it. In `has_many(.., as = attachable)` name the model by its
+  full path, `crate::models::attachment::Attachment`.
+- An enum column needs `.default(..)` in its migration: `status:string!` writes
+  `NOT NULL` with no default. Edit it before it first runs
+  (`c.string().default("draft")`). An integer `lock_version` or `*_count`
+  column gets `.default(0)` by itself.
 - An enum is `#[db_enum(crate = loco_rs::orm)] enum PostStatus { Draft, .. }`
   stored as text; the field is `#[column(default)] pub status: PostStatus`, and
   queries are typed: `Post::status.eq(PostStatus::Published)`.
 - `#[lock_version] pub lock_version: i64` makes a stale update fail with
   `orm::Error::Stale` (a 409). `Post::filter(..).lock().one()` inside
-  `transaction(..)` is `FOR UPDATE` (no-op on SQLite; use
-  `transaction_with(TxOptions::new().immediate(), ..)` there). A
-  transaction block returning `loco_rs::Result` infers its error type;
-  `transaction_with` needs `orm::Result`. A `transaction(..)` inside a
+  `transaction(..)` is `FOR UPDATE`. SQLite has no row locks: a transaction
+  there holds the database's write lock from its start. A
+  transaction block returning `loco_rs::Result` infers its error type. A
+  `transaction(..)` inside a
   transaction joins it (no savepoint); `tx.transaction(..)` on the
   `transaction(async |tx| ..)` handle, or `tx.savepoint("name")`, opens
   one, as in Rails (`requires_new: true`).
@@ -336,6 +339,7 @@ Never edit a migration that has already run. Generate a new one:
 
 ```sh
 cargo loco generate migration AddViewsToPosts views:int!
+# give the new column a default when the table has rows: c.bigint().default(0)
 cargo loco db migrate
 ```
 
@@ -352,7 +356,7 @@ with `s.add_enum_value_with("status", "review", |v| { v.before("published"); })`
 cargo loco db migrate      # apply pending migrations
 cargo loco db rollback     # roll back the last migration (`rollback 3` for three)
 cargo loco db migrate --to 20240101000001   # up or down to a version; --up/--down run one
-cargo loco db reset        # drop, recreate, migrate (destructive)
+cargo loco db reset        # drop, recreate, migrate, seed (destructive)
 cargo loco db seed         # load seeds
 cargo loco db status
 cargo loco db prepare      # first set-up or deploy: create, load the schema or migrate, seed

@@ -37,7 +37,7 @@ If the comment fails a validation, the `?` returns early and the post is rolled 
 `after_rollback` callbacks run in every one of these cases, also when the client disconnected or the timeout middleware cut the request off. Once the `COMMIT` has been sent, a client that disconnects no longer matters: the `after_commit` callbacks run to their end. A callback that fails when the request is already gone is reported to `ctx.errors`, and a server that shuts down waits for callbacks in progress. If the connection to the database is lost while it answers the `COMMIT`, nobody knows whether the transaction was applied, and neither callback runs, as in Rails.
 
 <div class="infobox">
-The closure's error type must be convertible from <code>orm::Error</code>. Inside a function that returns <code>loco_rs::Result</code> it is inferred; elsewhere say it with a typed binding or <code>Ok::&lt;_, orm::Error&gt;(..)</code>. <code>transaction_with</code> (section 3) needs <code>orm::Result</code> because the error must also be able to report a database failure; a handler converts it back with <code>?</code>.
+The closure's error type must be convertible from <code>orm::Error</code>. Inside a function that returns <code>loco_rs::Result</code> it is inferred; elsewhere say it with a typed binding or <code>Ok::&lt;_, orm::Error&gt;(..)</code>. The error of a <code>transaction_with</code> block (section 3) must also implement <code>orm::AsDbError</code>, as <code>orm::Error</code>, <code>ModelError</code> and <code>loco_rs::Error</code> do.
 </div>
 
 Callbacks and counter caches run inside the transaction, and `after_commit` hooks fire only when the outermost transaction commits. A helper that is handed a database (`db: &Db`) runs its statements with `.on(db)`; if `db` is the one the transaction is open on, the statement joins the transaction instead of taking a second connection.
@@ -142,17 +142,14 @@ async fn claim_next_draft() -> Result<Option<Post>> {
 
 `nowait()`, `for_share()` and `for_key_share()` are the other variants. A lock only works on the primary connection: it will not compile against a read replica.
 
-**SQLite has no row locks.** The clause is left out of the SQL there, so the same code runs on SQLite and PostgreSQL, but SQLite serialises writers by locking the whole database. Start the transaction with `TxOptions::new().immediate()` to take that write lock up front instead of failing halfway through a read-then-write:
+**SQLite has no row locks.** The clause is left out of the SQL there, so the same code runs on SQLite and PostgreSQL, but SQLite serialises writers by locking the whole database. A transaction takes that write lock when it begins (`BEGIN IMMEDIATE`), so a read-then-write does not fail halfway. For a transaction that only reads, `TxOptions::new().deferred()` begins without the lock:
 
 ```rust
-async fn touch_up(id: Id<Post>) -> orm::Result<()> {
-    transaction_with(TxOptions::new().immediate(), async |_tx| {
-        let post = Post::find(id).await?;
-        post.change()
-            .set(Post::content, Some("Edited".to_string()))
-            .update()
-            .await?;
-        Ok(())
+async fn totals() -> Result<(i64, i64)> {
+    transaction_with(TxOptions::new().deferred(), async |_tx| {
+        let posts = Post::count().await?;
+        let comments = Comment::count().await?;
+        Ok((posts, comments))
     })
     .await
 }
@@ -189,7 +186,11 @@ Locks block; optimistic locking instead notices a lost update. Add a counter col
 pub lock_version: i64,
 ```
 
-The migration must give the column a default, because the generator writes `lock_version:int!` as `NOT NULL` with none: add `.default(0)` by hand.
+The column needs a default, which the generator writes for `lock_version:int!`:
+
+```sh
+$ cargo loco generate migration AddLockVersionToPosts lock_version:int!
+```
 
 ```rust
 s.add_column("posts", "lock_version", |c| {
