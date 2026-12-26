@@ -6,7 +6,7 @@
 use loco_orm::raw;
 use loco_orm_conformance::ar::tx::{arm, Plan, TxTopic};
 use loco_orm_conformance::models::Topic;
-use loco_orm_conformance::oracle::{check_passes, known_gap, Dialect as OracleDialect};
+use loco_orm_conformance::oracle::check_passes;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::c::CpkBook;
 
@@ -240,20 +240,13 @@ async fn transactions__test_restore_composite_id_after_rollback() {
 
 #[tokio::test]
 async fn transactions__test_checking_in_connection_reenables_lazy_transactions() {
-    // `Db::raw_connection` switches lazy transactions off for the whole pool, and giving the
-    // connection back does not switch them on again.
-    if known_gap(OracleDialect::Sqlite, "raw-connection-lazy-again")
-        || known_gap(OracleDialect::Postgres, "raw-connection-lazy-again")
-    {
-        return;
-    }
     let cx = Cx::isolated_file(FIXTURES).await;
-    drop(cx.db().raw_connection());
+    let conn = cx.db().acquire().await.unwrap();
+    conn.raw_connection().await.unwrap();
+    drop(conn);
+    let conn = cx.db().acquire().await.unwrap();
     let ((), sql, control) = loco_orm_conformance::sql::capture_counted(async {
-        cx.db()
-            .transaction(async |_| Ok::<_, Error>(()))
-            .await
-            .unwrap();
+        conn.transaction(async |_| Ok(())).await.unwrap();
     })
     .await;
     // Rails counts `BEGIN` and `COMMIT` too.
