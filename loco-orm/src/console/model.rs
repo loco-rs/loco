@@ -482,7 +482,7 @@ impl Kind {
     fn count(&'static self, ast: SelectAst) -> ScriptResult<Dynamic> {
         let counted = wait(async move {
             let db = Current::get()?;
-            crate::query::count_records(ast, false, (self.table, self.columns), &db).await
+            crate::query::count_records(ast, (self.table, self.columns), &db).await
         })?;
         Ok(counted.into())
     }

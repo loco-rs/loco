@@ -5,6 +5,7 @@
 use loco_orm::migrate::prelude::*;
 
 pub fn schema(s: &mut Schema) {
+    s.compat(Compat::V8_1);
     s.create_table("accounts", |t| {
         t.id();
         t.string("name").limit(40).null();

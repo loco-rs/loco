@@ -26,6 +26,7 @@ pub use dump::range_schema_literal;
 mod copy;
 mod files;
 mod internal_metadata;
+mod ledger;
 mod live;
 mod names;
 mod probe;
@@ -35,6 +36,7 @@ pub mod reflect;
 mod runner;
 mod schema;
 mod schema_cache;
+pub(crate) use schema_cache::{load_schema_file, schema_file_read};
 pub use schema_cache::{CachedIndex, SchemaCache};
 mod schema_migration;
 mod tasks;
@@ -56,6 +58,7 @@ pub use files::{
     class_name, copy_migrations, scan as scan_migration_files, CopyOptions, MigrationFile,
 };
 pub use internal_metadata::InternalMetadata;
+pub(crate) use ledger::OwnTables;
 pub use names::TableNames;
 pub use recorded::{
     CheckSpec, ColumnSpec, ColumnType, Deferral, ExclusionSpec, ForeignKeySpec, IndexSpec,
@@ -85,8 +88,8 @@ use schema::Op;
 /// What a migration file imports.
 pub mod prelude {
     pub use super::{
-        Change, Collation, Columns, DefaultValue, Direction, MigrationState, Migrations, Migrator,
-        OnDelete, Schema,
+        Change, Collation, Columns, Compat, DefaultValue, Direction, MigrationState, Migrations,
+        Migrator, OnDelete, Schema,
     };
     pub use crate::error::Dialect;
 }

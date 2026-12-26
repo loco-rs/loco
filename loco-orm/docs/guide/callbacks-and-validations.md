@@ -25,7 +25,9 @@ on the write's own executor, so inside its transaction, and an update leaves the
 out. `uniqueness(scope = org)` or `uniqueness(scope = (org, kind))` narrows it to rows that agree on
 the scope columns, `uniqueness(case_insensitive)` compares `LOWER(..)` on both sides, and
 `uniqueness(allow_null)` skips a `None`. A taken value is `ErrorKind::Taken`
-("has already been taken"). `validate()` stays synchronous and skips `uniqueness`;
+("has already been taken"). On a type of a shared table (`sti(..)`) the rule looks at the rows of that type and
+the types under it, as Rails looks from the class that declares it; `uniqueness(within = Base)` looks at the rows of
+the model `Base` instead. `validate()` stays synchronous and skips `uniqueness`;
 `validate_with(&db)` is the same check with the queries.
 
 The rule alone does not keep a value unique. Two writes at once can both look, both find nothing and
@@ -540,8 +542,13 @@ shape.validate_children(Owner::pets.holding(&pets))?;           // a new one
 # Ok(()) }
 ```
 
-A failure is filed under the relation: `is invalid`, `too_short`, `too_long`. A `Graph` checks `size(..)`
-over what is attached when it validates. `declarative_children` in `tests/suite_d/grp_st_w4/va_features.rs` runs it.
+A failure is filed under the relation: `is invalid`, `too_short`, `too_long`.
+
+Every save checks `size(..)` and the `presence` of a `has_many`, as Rails does. `create` counts what is attached, so
+`Owner::new().create()` is refused when `size(min = 1)` holds: create the owner with its children, in a `Graph`.
+`update` counts the stored rows with one `SELECT COUNT(*)`, and a `Graph` the stored rows with what it adds and
+removes. `skip_validation()` skips the rule with the others. `validate_children(..)` checks the children in the
+create context and `valid_with(..)` in the update context, so rules with `on = create` or `on = update` count there too. `declarative_children` in `tests/suite_d/grp_st_w4/va_features.rs` runs it.
 
 ## 121. Model-level validation, `valid()` and `validates_associated`
 

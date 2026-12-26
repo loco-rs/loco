@@ -79,7 +79,7 @@ async fn contents(db: &Db) -> Contents {
 fn assert_refused<T: std::fmt::Debug>(what: &str, result: Result<T, Error>) {
     let err = result.expect_err(what);
     assert!(
-        matches!(err, Error::UnimportedMigrations { count: 2 }),
+        matches!(err, Error::UnimportedMigrations { count: 2, .. }),
         "{what}: {err:?}"
     );
     assert!(

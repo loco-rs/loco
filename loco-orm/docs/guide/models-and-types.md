@@ -530,7 +530,7 @@ every statement is listed. `tests/suite_c/grp_m2_q5/mi_features.rs` runs it (`st
 ### Schema cache files and the result object
 
 `DatabaseTasks::dump_schema_cache(&db, path)` writes the tables, columns and indexes the database reports as YAML
-(`version: 1`, names quoted); `DatabaseTasks::cache_dump_filename(&config, None)` gives the default path and
+(`version:` is the schema version the database is at, names quoted); `DatabaseTasks::cache_dump_filename(&config, None)` gives the default path and
 `clear_schema_cache(path)` removes the file. `raw::select_all(sql).run().on(&db)` returns a `ResultSet`; build one with
 `ResultSet::new(columns, rows, types)` and call `cast_values()`. `CopyOptions::default().on(&db)` numbers copied
 migrations from the pool's clock. Errors reading or writing files are `Error::Io { path, kind, message }`.
@@ -1280,9 +1280,10 @@ versioned.cache_key_with_version(); // "bm/notes/1-20260108123456"
 ```
 
 A query has the same three, reading the database once (`SELECT COUNT(*), MAX(updated_at) FROM ..`, over a derived
-table when the query has a limit, an offset or `DISTINCT`). `collection_cache_versioning` makes the key stable and
-sends nothing; the version carries the size and the time. `load_keyed` keeps the rows, and then the key is read
-from them:
+table when the query has a limit, an offset or `DISTINCT`; a select list of its own stays in it, so the order may use its names). `collection_cache_versioning` makes the key stable and
+sends nothing; the version carries the size and the time. `load_keyed` keeps the rows, with what the query loads,
+and then the key is read from them. `query.keyed(rows, dialect)` does the same for rows you hold, such as a preloaded
+association: `post.related(Post::comments).keyed(post.comments(), db.dialect())`:
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -2195,6 +2196,7 @@ Public names the topics of this page use that no earlier section names. Each is 
 | Name | What it is |
 |---|---|
 | `Zoned` | A zone-aware `datetime` field. |
+| `InfinitableZoned` | A zone-aware `datetime` field that may be PostgreSQL's `infinity` or `-infinity`. |
 | `ZonedRange` | A range of zone-aware times (`self.time_zone_aware_types += :tsrange, :tstzrange`): each bound is a TimeWithZone in current, and an open end stays open. |
 | `ZonedTimeOfDayAttr` | A time-zone-aware attribute over a database `time` column (no date): the column holds the UTC time of day, read as that time on `2000-01-01` in the current zone |
 | `ZonedTsRangeAttr` | A zone-aware `tsrange` column: the column holds UTC wall times. |

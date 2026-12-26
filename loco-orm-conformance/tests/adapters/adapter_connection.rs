@@ -290,7 +290,8 @@ async fn disconnected__test_reconnects_to_execute_statements_when_disconnected()
     if rails_skipped() || known_gap(OracleDialect::Sqlite, "sqlite-disconnect-keeps-connection") {
         return;
     }
-    let cx = Cx::isolated(&["products"]).await;
+    // A file: an in-memory SQLite database goes with its connection.
+    let cx = Cx::isolated_file(&["products"]).await;
     let conn = cx.db().acquire().await.unwrap();
     raw::query::<(i64,)>("SELECT count(*) FROM products")
         .one()

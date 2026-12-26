@@ -22,7 +22,8 @@ pub(crate) use assoc::create_via;
 pub use assoc::{
     Assoc, BelongsToOf, Built, Collection, CollectionIds, Entry, HabtmOf, HasManyOf, HasOneOf,
     HookedRows, JoinHooks, JoinRows, Joined, KeyedRows, MorphVia, Owns, PartialRow, RelOf,
-    ScopedMany, TargetMember, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource, UnkeyedRows,
+    ScopedMany, Strictly, TargetMember, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource,
+    UnkeyedRows,
 };
 pub use assoc::{CreateVia, LinkFn, LinkHabtm, LinkOf, NoLink};
 pub(crate) use graph::validates as validates_children;
@@ -1174,6 +1175,77 @@ fn plain_validation(draft: &crate::model::DraftCore<'_>) -> Result<()> {
     validation_result(errors)
 }
 
+/// The `size(..)` or `presence` of a `has_many`.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug)]
+pub struct Size {
+    pub(crate) name: &'static str,
+    pub(crate) min: Option<usize>,
+    pub(crate) max: Option<usize>,
+    pub(crate) presence: bool,
+}
+
+impl Size {
+    /// The rule of `R`.
+    #[must_use]
+    pub const fn of<R: crate::load::Relation>() -> Self {
+        Self {
+            name: R::NAME,
+            min: R::SIZE_MIN,
+            max: R::SIZE_MAX,
+            presence: R::PRESENCE,
+        }
+    }
+
+    /// File what is wrong with `len` children.
+    pub(crate) fn check(&self, len: usize, errors: &mut crate::error::ValidationErrors) {
+        use crate::error::ErrorKind;
+        if let Some(count) = self.min.filter(|count| len < *count) {
+            // `presence`: an empty association is `blank` (Rails validates_presence_of), not `too_short`.
+            errors.push_named(
+                self.name,
+                if self.presence && len == 0 {
+                    ErrorKind::Blank
+                } else {
+                    ErrorKind::TooShort { count }
+                },
+            );
+        } else if let Some(count) = self.max.filter(|count| len > *count) {
+            errors.push_named(self.name, ErrorKind::TooLong { count });
+        }
+    }
+}
+
+/// How many rows of `R` the table holds for `owner`; `None` for an owner without the key.
+pub(crate) async fn stored_children<R: crate::load::Relation, E: Executor>(
+    owner: &R::Source,
+    db: &E,
+) -> Result<Option<usize>> {
+    let Some(key) = R::source_key(owner) else {
+        return Ok(None);
+    };
+    let total = crate::query::related_query::<R>(&key)
+        .__in_count(db)
+        .await?;
+    Ok(Some(usize::try_from(total).unwrap_or(0)))
+}
+
+/// One relation of `Model::__stored_sizes`.
+#[doc(hidden)]
+pub async fn stored_size<R: crate::load::Relation, E: Executor>(
+    owner: &R::Source,
+    db: &E,
+    but: &[&'static str],
+    errors: &mut crate::error::ValidationErrors,
+) -> Result<()> {
+    if !but.contains(&R::NAME)
+        && let Some(len) = stored_children::<R, E>(owner, db).await?
+    {
+        Size::of::<R>().check(len, errors);
+    }
+    Ok(())
+}
+
 /// The relations a new record must have.
 fn missing_relations(
     draft: &crate::model::DraftCore<'_>,
@@ -1187,6 +1259,9 @@ fn missing_relations(
         }
         for name in draft.facts.required_relations {
             errors.push_named(name, crate::error::ErrorKind::Required);
+        }
+        for size in draft.facts.sized_relations.iter().filter(|s| !s.presence) {
+            size.check(0, errors);
         }
     }
 }
@@ -1236,13 +1311,20 @@ pub fn unique_value(
     })
 }
 
-/// [`unique_taken`], the failing check of `#[validate(uniqueness)]`.
+/// The check of `#[validate(uniqueness)]`: how many of its queries find a row. They look among the rows of
+/// `B`, the model the rule belongs to: a subtype's own rule sees that subtype's rows (Rails
+/// `find_finder_class_for`).
 #[doc(hidden)]
-pub async fn unique_taken<M: Model, E: Executor>(
+pub async fn unique_taken<M, B, E>(
     draft: &Draft<'_, M>,
     db: &E,
     spec: &crate::validate::UniqueSpec<'_>,
-) -> Result<usize> {
+) -> Result<usize>
+where
+    M: crate::model::StiWithin<B> + Model,
+    B: Model,
+    E: Executor,
+{
     let Some(value) = draft.__core.effective(spec.column) else {
         return Ok(0);
     };
@@ -1295,17 +1377,24 @@ pub async fn unique_taken<M: Model, E: Executor>(
             .and_then(|e| (e.open)(stored).map(|plain| (e.unique_forms)(&plain))),
         _ => None,
     };
+    let rows = || {
+        if B::STI {
+            B::__sti_scope(crate::query::Query::<B>::raw()).into_ast()
+        } else {
+            SelectAst::new(M::TABLE, Vec::new())
+        }
+    };
     let mut asts: Vec<SelectAst> = match forms {
         Some(forms) if forms.len() > 1 => forms
             .into_iter()
             .map(|t| {
-                let mut ast = SelectAst::new(M::TABLE, Vec::new());
+                let mut ast = rows();
                 ast.and_filter(same(spec.column, Bind::Text(t), false));
                 ast
             })
             .collect(),
         _ => {
-            let mut ast = SelectAst::new(M::TABLE, Vec::new());
+            let mut ast = rows();
             ast.and_filter(same(spec.column, value, spec.case_insensitive));
             vec![ast]
         }
@@ -1358,6 +1447,12 @@ pub(crate) async fn unique_index_columns<M: Model, E: Executor>(
         if let Some(indexes) = db
             .__hooks()
             .and_then(|hooks| hooks.cached_indexes(M::TABLE))
+        {
+            indexes
+        } else if crate::migrate::schema_file_read(db).await
+            && let Some(indexes) = db
+                .__hooks()
+                .and_then(|hooks| hooks.cached_indexes(M::TABLE))
         {
             indexes
         } else {
@@ -3822,7 +3917,8 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     }
 
     /// `touch` of the record this changeset is for (Rails `record.touch` while `record.changed?`): the
-    /// stamps are written, the pending changes are not, and the changeset still holds them.
+    /// stamps are written, the pending changes are not, and the changeset still holds them. A `belongs_to(.., touch)`
+    /// whose key is among them touches the parent the record has and the one it is to have.
     pub async fn touch_saved<E>(&self, db: &E) -> Result<Saved<M>>
     where
         E: Executor + Suits<M::Write>,
@@ -3831,7 +3927,8 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             feature: "touch of a changeset over many rows",
             dialect: db.dialect(),
         })?;
-        crate::model::Record::__in_touch_saved(record, db).await
+        let stored = touch_record_moving(record, Vec::new(), None, self.unsaved(), db).await?;
+        Ok(touched(record, stored))
     }
 
     /// A changeset over `record` holding what a rolled-back write changed (`Saved::rolled_back`).
@@ -3845,6 +3942,12 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             }
         }
         pending
+    }
+
+    /// The write of a graph: it checked the children it attached with those that are stored.
+    pub(crate) const fn attached(mut self) -> Self {
+        self.contexts |= crate::model::ATTACHED_BIT;
+        self
     }
 
     pub(crate) fn for_record(record: M) -> Self {
@@ -5637,22 +5740,51 @@ where
     M: Keyed + Writable,
     E: Executor + Suits<M::Write>,
 {
+    touch_record_moving(record, named, time, None, db).await
+}
+
+/// What a touch of `record` wrote.
+pub(crate) fn touched<M: Keyed + Writable>(record: &M, stored: M) -> Saved<M> {
+    let changes = dirty::diff::<M>(
+        &record.__binds(),
+        M::COLUMNS
+            .iter()
+            .map(|c| c.name)
+            .zip(stored.__binds().into_iter().map(Some)),
+    );
+    Saved::new(stored, changes)
+}
+
+/// [`touch_record_at`] of a record that a pending change makes `pending`.
+async fn touch_record_moving<M, E>(
+    record: &M,
+    named: Vec<&'static str>,
+    time: Option<Timestamp>,
+    pending: Option<M>,
+    db: &E,
+) -> Result<M>
+where
+    M: Keyed + Writable,
+    E: Executor + Suits<M::Write>,
+{
+    let pending = pending.as_ref();
     // Rails wraps `touch` in a transaction, so a hooked model's `before_commit` and
     // `after_commit` run at its commit, after `after_touch` (`transactions.rb` `touch`).
     if M::HOOKED
         && let Some(pool) = db.__pool()
     {
         return pool
-            .transaction(async |tx| touch_inner::<M, _>(record, named, time, tx).await)
+            .transaction(async |tx| touch_inner::<M, _>(record, named, time, pending, tx).await)
             .await;
     }
-    touch_inner::<M, E>(record, named, time, db).await
+    touch_inner::<M, E>(record, named, time, pending, db).await
 }
 
 pub(crate) async fn touch_inner<M, E>(
     record: &M,
     named: Vec<&'static str>,
     time: Option<Timestamp>,
+    pending: Option<&M>,
     db: &E,
 ) -> Result<M>
 where
@@ -5668,7 +5800,10 @@ where
     if sets.is_empty() {
         // Nothing of its own to stamp: the touched record still touches what it points at.
         if M::TOUCHES {
-            steps::touch_on(record, db).await?;
+            match pending {
+                Some(pending) => steps::touch_moving(pending, record, db).await?,
+                None => steps::touch_on(record, db).await?,
+            }
         }
         return Ok(record.clone());
     }
@@ -5701,7 +5836,10 @@ where
     if M::TOUCHES {
         // A touched record touches the parents (and owned rows) of its `touch` relations, after its own
         // `after_touch` (the `belongs_to` callback is declared before the model's).
-        steps::touch_on(&stored, db).await?;
+        match pending {
+            Some(pending) => steps::touch_moving(pending, &stored, db).await?,
+            None => steps::touch_on(&stored, db).await?,
+        }
     }
     Ok(stored)
 }

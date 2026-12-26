@@ -278,6 +278,9 @@ pub struct Migrator<'a> {
     metadata: super::InternalMetadata,
     /// The ledger table (`schema_migrations`), with the table-name affixes around it.
     ledger: String,
+    /// The two names came with the `Db`, affixes included.
+    ledger_given: bool,
+    metadata_given: bool,
 }
 
 impl std::fmt::Debug for Migrator<'_> {
@@ -754,9 +757,11 @@ fn dirty_error(rows: &BTreeMap<i64, Recorded>) -> Result<()> {
 }
 
 impl<'a> Migrator<'a> {
-    /// A runner for `migrations` on `db`.
+    /// A runner for `migrations` on `db`, with the tables `ConnectOptions::ledger_table` and
+    /// `ConnectOptions::internal_metadata` name.
     #[must_use]
     pub fn new(db: &'a Db, migrations: Migrations) -> Self {
+        let own = db.own_tables();
         Self {
             db,
             migrations,
@@ -766,9 +771,11 @@ impl<'a> Migrator<'a> {
             messages: Arc::new(std::sync::Mutex::new(Vec::new())),
             timestamped: true,
             validate_timestamps: true,
-            environment: None,
-            metadata: super::InternalMetadata::new(),
-            ledger: "schema_migrations".to_owned(),
+            environment: own.environment().cloned(),
+            metadata: db.internal_metadata(),
+            ledger: db.ledger_table_name().to_owned(),
+            ledger_given: own.configured_ledger().is_some(),
+            metadata_given: own.configured_metadata().is_some(),
         }
     }
 
@@ -814,15 +821,21 @@ impl<'a> Migrator<'a> {
     #[must_use]
     pub fn ledger_table(mut self, name: &str) -> Self {
         name.clone_into(&mut self.ledger);
+        self.ledger_given = false;
         self
     }
 
     /// Put `names`' prefix and suffix around the ledger table, the internal metadata table
-    /// and every table the migrations name (Rails `table_name_prefix` / `table_name_suffix`).
+    /// and every table the migrations name (Rails `table_name_prefix` / `table_name_suffix`). A name
+    /// from the `ConnectOptions` has them already and stays.
     #[must_use]
     pub fn table_names(mut self, names: &super::TableNames) -> Self {
-        self.ledger = names.table(&self.ledger);
-        self.metadata = self.metadata.named_with_names(names);
+        if !self.ledger_given {
+            self.ledger = names.table(&self.ledger);
+        }
+        if !self.metadata_given {
+            self.metadata = self.metadata.named_with_names(names);
+        }
         self.migrations = self.migrations.table_names(names);
         self
     }
@@ -833,7 +846,8 @@ impl<'a> Migrator<'a> {
         &self.ledger
     }
 
-    /// The environment this database is for (Rails `env_name`): each run stores it in
+    /// The environment this database is for (Rails `env_name`), when it is not the one
+    /// `ConnectOptions::environment` gave: each run stores it in
     /// `ar_internal_metadata` (key `environment`) before any migration runs, so it is there
     /// even when a migration fails. Without it nothing is stored.
     #[must_use]
@@ -846,6 +860,7 @@ impl<'a> Migrator<'a> {
     #[must_use]
     pub fn internal_metadata(mut self, metadata: super::InternalMetadata) -> Self {
         self.metadata = metadata;
+        self.metadata_given = false;
         self
     }
 
@@ -982,6 +997,7 @@ impl<'a> Migrator<'a> {
 
     /// A connection of its own, without the lock.
     async fn reader(&self) -> Result<Session> {
+        self.db.own_tables().record(&self.ledger, &self.metadata);
         let conn = self.db.acquire().await?;
         let dialect = conn.dialect();
         let cancel = conn.cancel_key().await;
@@ -1297,7 +1313,7 @@ impl<'a> Migrator<'a> {
     ///
     /// # Errors
     ///
-    /// [`Error::UnrecordedDatabase`] when the database has tables but `schema_migrations` is
+    /// [`Error::UnrecordedDatabase`] when the database has tables but the ledger is
     /// missing or empty: nothing tells what ran on it. `own_tables` are tables that do not
     /// count (a queue that keeps its table in the same database). Nothing is changed then,
     /// nor when `schema` does not say which migrations it holds ([`Schema::versions`]).
@@ -1321,7 +1337,10 @@ impl<'a> Migrator<'a> {
             let mut from_schema = false;
             if first {
                 if !tables.is_empty() {
-                    return Err(Error::UnrecordedDatabase { tables });
+                    return Err(Error::UnrecordedDatabase {
+                        ledger: self.ledger.clone(),
+                        tables,
+                    });
                 }
                 if let Some((loader, named)) = &loader {
                     if !named {
@@ -1418,6 +1437,8 @@ impl<'a> Migrator<'a> {
             environment: self.environment.clone(),
             metadata: self.metadata.clone(),
             ledger: self.ledger.clone(),
+            ledger_given: self.ledger_given,
+            metadata_given: self.metadata_given,
         })
     }
 
@@ -1427,12 +1448,13 @@ impl<'a> Migrator<'a> {
             Dialect::Postgres => POSTGRES_TABLES,
             Dialect::Sqlite => SQLITE_TABLES,
         };
+        let keeps = self.db.own_tables().names();
         let mut tables = Vec::new();
         for row in s.fetch(sql, Vec::new()).await? {
             let Some(name) = row.get_string(0)? else {
                 continue;
             };
-            if name != self.ledger && name != self.metadata.table && !own.contains(&name.as_str()) {
+            if !keeps.contains(&name) && !own.contains(&name.as_str()) {
                 tables.push(name);
             }
         }

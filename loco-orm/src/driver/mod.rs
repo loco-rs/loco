@@ -1086,6 +1086,17 @@ impl Conn {
         }
     }
 
+    /// [`discard`](Self::discard), with a SQLite connection closed by the time this returns.
+    pub(crate) async fn close_now(&mut self) {
+        self.discard();
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(conn, _) => conn.close_now().await,
+            #[cfg(feature = "postgres")]
+            Self::Postgres(..) => {}
+        }
+    }
+
     /// A SQLite connection opened again in its own slot (the pool may hold only this one).
     #[cfg(feature = "sqlite")]
     pub(crate) async fn reopen_sqlite(&mut self) -> Option<Result<()>> {
@@ -1127,6 +1138,9 @@ impl Conn {
         match self {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(conn, _) => {
+                if !conn.connected() {
+                    return None;
+                }
                 let key = sqlx::query_scalar("SELECT loco_orm_interrupt_token()");
                 key.fetch_one(&mut ***conn).await.ok()
             }
@@ -1536,20 +1550,23 @@ pub fn attach(
     sql: &std::sync::Arc<str>,
     binds: Option<&[crate::types::Bind]>,
 ) -> Error {
-    let error = match binds {
+    let mut error = match binds {
         Some(binds) => bind_names::hide_values(error, sql, binds),
         None => bind_names::hide_quoted(error, sql),
     };
-    match error {
-        Error::Database(mut e) => {
+    match &mut error {
+        Error::Database(e) | Error::PreparedStatementCacheExpired(e) => {
             e.statement = Some(match literals::loggable(sql, Some(e.dialect)) {
                 std::borrow::Cow::Borrowed(_) => std::sync::Arc::clone(sql),
                 std::borrow::Cow::Owned(hidden) => hidden.into(),
             });
-            Error::Database(e)
+            if let Some(binds) = binds {
+                e.sent_with(binds.iter().filter_map(crate::types::Bind::to_value));
+            }
         }
-        other => other,
+        _ => {}
     }
+    error
 }
 
 fn commit_error(error: sqlx::Error, dialect: Dialect) -> Error {
@@ -1614,6 +1631,11 @@ pub fn translate_for(error: sqlx::Error, dialect: Dialect, read: bool) -> Error 
                 }
                 sqlx::error::ErrorKind::CheckViolation => Error::CheckViolation(violation),
                 sqlx::error::ErrorKind::ExclusionViolation => Error::ExclusionViolation(violation),
+                #[cfg(feature = "postgres")]
+                _ if is_stale_plan(&*db) => Error::PreparedStatementCacheExpired(DatabaseError {
+                    code,
+                    ..DatabaseError::new(dialect, violation.message)
+                }),
                 _ => by_code(code, violation.message, dialect),
             }
         }
@@ -1638,8 +1660,17 @@ pub fn translate_for(error: sqlx::Error, dialect: Dialect, read: bool) -> Error 
             dialect,
             statement: None,
             connection_pool: None,
+            binds: None,
         }),
     }
+}
+
+/// Whether the plan of a prepared statement no longer fits its table (Rails `is_cached_plan_failure?`).
+#[cfg(feature = "postgres")]
+fn is_stale_plan(error: &dyn sqlx::error::DatabaseError) -> bool {
+    error
+        .try_downcast_ref::<sqlx::postgres::PgDatabaseError>()
+        .is_some_and(|e| e.code() == "0A000" && e.routine() == Some("RevalidateCachedQuery"))
 }
 
 // One arm per dialect and code, so the table reads like the SPEC's.
@@ -1710,6 +1741,7 @@ fn by_code(code: Option<String>, message: String, dialect: Dialect) -> Error {
         dialect,
         statement: None,
         connection_pool: None,
+        binds: None,
     }))
 }
 

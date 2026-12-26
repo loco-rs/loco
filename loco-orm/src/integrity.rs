@@ -181,6 +181,7 @@ pub async fn check_all_foreign_keys_valid<E: Primary>(db: &E) -> Result<()> {
                 dialect: Dialect::Sqlite,
                 statement: Some("PRAGMA foreign_key_check".into()),
                 connection_pool: None,
+                binds: None,
             }))
         }
     }

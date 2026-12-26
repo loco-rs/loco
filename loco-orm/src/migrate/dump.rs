@@ -22,7 +22,6 @@ use crate::ast::Statement;
 use crate::error::{Dialect, Result};
 use crate::exec::{Db, Erased, Executor};
 use crate::render::quote::{ident, table as quote_table};
-use crate::render::reflect::{statement, Reflect};
 
 /// Fractional digits of a dumped `datetime` / `timestamp`: the six every such
 /// column has by default (nothing written), none at all (Rails `precision: nil`,
@@ -278,9 +277,10 @@ impl DumpOptions {
             .unwrap_or(table)
     }
 
-    fn ignored(&self, table: &str) -> bool {
-        table == "schema_migrations"
-            || table == "ar_internal_metadata"
+    /// Whether `table` is left out: one of the migrator's (`own`), or one `ignore` matches.
+    pub(super) fn ignored(&self, own: &[String], table: &str) -> bool {
+        own.iter()
+            .any(|name| name == table || name == self.strip(table))
             || self.ignore.iter().any(|skip| skip(self.strip(table)))
     }
 }
@@ -346,7 +346,18 @@ impl Db {
         if !options.versions {
             return Ok(dump);
         }
-        let versions = self.recorded_versions().await?;
+        let versions = self.recorded_versions(options).await?;
+        if versions.is_empty()
+            && let Some(table) = dump
+                .tables
+                .iter()
+                .find(|t| super::ledger::is_ledger(t.columns.iter().map(|c| c.name.as_str())))
+        {
+            return Err(super::ledger::unknown(
+                &table.name,
+                "the dump would name no migration",
+            ));
+        }
         if !versions.is_empty() || dump.tables.is_empty() {
             dump.versions = Some(versions);
         }
@@ -354,14 +365,20 @@ impl Db {
     }
 
     /// The migrations recorded as finished, oldest first.
-    async fn recorded_versions(&self) -> Result<Vec<i64>> {
+    async fn recorded_versions(&self, options: &DumpOptions) -> Result<Vec<i64>> {
         let schema = self.schema();
-        if !schema.table_exists("schema_migrations").await? {
-            return Ok(Vec::new());
+        let mut ledger = self.ledger_in_use().await?;
+        if !schema.table_exists(&ledger).await? {
+            // The names of the dump are the names of the migrator (Rails `table_name_prefix`).
+            let affixed = format!("{}{ledger}{}", options.prefix, options.suffix);
+            if affixed == ledger || !schema.table_exists(&affixed).await? {
+                return Ok(Vec::new());
+            }
+            ledger = affixed;
         }
         // A table Rails made has no `dirty`.
         let finished = if schema
-            .columns("schema_migrations")
+            .columns(&ledger)
             .await?
             .iter()
             .any(|c| c.name == "dirty")
@@ -371,7 +388,8 @@ impl Db {
             ""
         };
         let rows: Vec<(String,)> = crate::raw::query(&format!(
-            "SELECT CAST(version AS text) FROM schema_migrations{finished}"
+            "SELECT CAST(version AS text) FROM {}{finished}",
+            crate::render::ddl::quote(&ledger)
         ))
         .__in_all(self)
         .await?;
@@ -385,12 +403,13 @@ impl Db {
     }
 
     async fn dump_schemas(&self, options: &DumpOptions) -> Result<SchemaDump> {
+        let own = self.own_tables().names();
         let Some(spec) = options
             .schemas
             .clone()
             .filter(|_| self.dialect() == Dialect::Postgres)
         else {
-            let mut dump = dump_on(Erased::new(self), options, None).await?;
+            let mut dump = dump_on(Erased::new(self), options, &own, None).await?;
             dump.settle_keys();
             dump.name_unlogged();
             return Ok(dump);
@@ -423,7 +442,13 @@ impl Db {
                     crate::raw::execute(&format!("SET LOCAL search_path TO {quoted}, pg_catalog"))
                         .__in_run(tx)
                         .await?;
-                    dump_on(Erased::new(tx), options, qualify.then_some(name.as_str())).await
+                    dump_on(
+                        Erased::new(tx),
+                        options,
+                        &own,
+                        qualify.then_some(name.as_str()),
+                    )
+                    .await
                 })
                 .await?;
             if name != "public" {
@@ -448,7 +473,7 @@ impl Db {
         }
         let mut dump = match merged {
             Some(dump) => dump,
-            None => dump_on(Erased::new(self), options, None).await?,
+            None => dump_on(Erased::new(self), options, &own, None).await?,
         };
         if qualify && !options.partial {
             dump.not_dumped = self.schema().not_dumped(&names, &[]).await?;
@@ -482,13 +507,12 @@ impl Db {
         Ok(())
     }
 
-    /// The `schema_migrations` versions as the statement that restores them, newest
+    /// The versions the ledger table holds as the statement that restores them, newest
     /// first; empty when nothing is applied (Rails `dump_schema_versions`).
     #[boxed]
     pub async fn dump_schema_versions(&self) -> Result<String> {
-        let Some(sql) = statement(self.dialect(), Reflect::Versions) else {
-            return Ok(String::new());
-        };
+        let ledger = crate::render::ddl::quote(&self.ledger_in_use().await?);
+        let sql = format!("SELECT CAST(version AS text) FROM {ledger} ORDER BY version DESC");
         let rows = self
             .__fetch(Statement {
                 skip_cache: true,
@@ -507,15 +531,9 @@ impl Db {
             .map(|v| format!("({})", crate::render::quote::text(v)))
             .collect();
         Ok(format!(
-            "INSERT INTO \"schema_migrations\" (version) VALUES\n{};",
+            "INSERT INTO {ledger} (version) VALUES\n{};",
             values.join(",\n")
         ))
-    }
-
-    /// Every table name, in order (what `Reflect::Tables` lists).
-    #[boxed]
-    pub(super) async fn table_names(&self) -> Result<Vec<String>> {
-        self.schema().tables().await
     }
 }
 
@@ -1543,6 +1561,7 @@ const fn deferral(deferrable: bool, initially_deferred: bool) -> &'static str {
 async fn dump_on(
     exec: Erased<'_>,
     options: &DumpOptions,
+    own: &[String],
     part: Option<&str>,
 ) -> Result<SchemaDump> {
     let schema = exec.schema();
@@ -1557,20 +1576,20 @@ async fn dump_on(
             .virtual_tables()
             .await?
             .into_iter()
-            .filter(|t| !options.ignored(&t.name))
+            .filter(|t| !options.ignored(own, &t.name))
             .collect(),
         tables: schema
             .all_tables()
             .await?
             .into_iter()
-            .filter(|t| !options.ignored(&t.name))
+            .filter(|t| !options.ignored(own, &t.name))
             .collect(),
         // Views are data sources too: `only` / `ignore` filter them like tables (Rails `ignore_tables`).
         views: schema
             .view_definitions()
             .await?
             .into_iter()
-            .filter(|v| !options.ignored(&v.name))
+            .filter(|v| !options.ignored(own, &v.name))
             .collect(),
         versions: None,
         objects: Vec::new(),
@@ -1586,7 +1605,7 @@ async fn dump_on(
     if dump.dialect == Dialect::Postgres {
         dump.read_postgres_objects(exec, options, part).await?;
     } else {
-        dump.read_sqlite_objects(exec, options).await?;
+        dump.read_sqlite_objects(exec, options, own).await?;
     }
     // Names are dumped without the prefix and suffix; tables sort by their dumped name.
     for table in &mut dump.tables {
@@ -1736,7 +1755,12 @@ impl SchemaDump {
         Ok(())
     }
 
-    async fn read_sqlite_objects(&mut self, exec: Erased<'_>, options: &DumpOptions) -> Result<()> {
+    async fn read_sqlite_objects(
+        &mut self,
+        exec: Erased<'_>,
+        options: &DumpOptions,
+        own: &[String],
+    ) -> Result<()> {
         let schema = exec.schema();
         let statements = schema.sqlite_statements().await?;
         // Triggers, each with the table or view it is on.
@@ -1758,7 +1782,7 @@ impl SchemaDump {
             let start = strip_comments(sql).to_uppercase();
             if kind == "table"
                 && start.split_whitespace().nth(1) == Some("VIRTUAL")
-                && !options.ignored(name)
+                && !options.ignored(own, name)
                 && !self.virtual_tables.iter().any(|v| v.name == *name)
             {
                 self.objects.push(DumpObject {
@@ -2090,6 +2114,8 @@ impl SchemaDump {
             "use {}::migrate::prelude::*;\n\npub fn schema(s: &mut Schema) {{\n",
             self.crate_path
         );
+        // Rails' `ActiveRecord::Schema[8.1]`: the release whose defaults the lines below leave out.
+        let _ = writeln!(out, "    s.compat(Compat::{:?});", super::Compat::Current);
         if let Some(versions) = &self.versions {
             self.render_versions(versions, &mut out);
         }

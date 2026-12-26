@@ -301,6 +301,13 @@ async fn defaults<M: Model, E: Executor>(db: &E) -> Result<Arc<Vec<(String, Stri
     {
         return Ok(cached);
     }
+    if crate::migrate::schema_file_read(db).await
+        && let Some(cached) = db
+            .__hooks()
+            .and_then(|hooks| hooks.cached_defaults(M::TABLE))
+    {
+        return Ok(cached);
+    }
     let read: Vec<(String, String)> =
         crate::migrate::reflect::SchemaReader::internal(crate::exec::Erased::new(db))
             .columns_if_exists(M::TABLE)

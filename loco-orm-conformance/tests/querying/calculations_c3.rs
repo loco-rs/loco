@@ -1030,8 +1030,7 @@ async fn calculations__test_pluck_type_cast_with_eager_load_without_table_name_q
         .eager_load(EnAuthor::books)
         .filter(EnBook::last_read.in_list(READ_STATES))
         .order(EnBook::last_read.asc())
-        .select((EnBook::format, EnBook::last_read))
-        .all()
+        .pluck((EnBook::format, EnBook::last_read))
         .on(&tx)
         .await;
     check("L980", &actual);

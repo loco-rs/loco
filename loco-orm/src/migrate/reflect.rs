@@ -1840,6 +1840,7 @@ impl SchemaReader<'_> {
                 },
                 statement: None,
                 connection_pool: None,
+                binds: None,
             }));
         }
         Ok(columns)

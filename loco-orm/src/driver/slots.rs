@@ -2643,6 +2643,17 @@ impl<C: SlotConn> Lease<C> {
         Ok(())
     }
 
+    /// Close the connection, and keep the slot without one until [`reopen`](Self::reopen).
+    #[cfg_attr(not(feature = "sqlite"), allow(dead_code))]
+    pub(crate) async fn close_now(&mut self) {
+        // A statement left running is stopped first, as in `reopen`.
+        self.recover().await;
+        self.adrift = None;
+        if let Some(old) = self.conn.take() {
+            old.close().await;
+        }
+    }
+
     /// Run one statement on the connection, connecting it first.
     pub(crate) async fn run(&mut self, sql: &str) -> Result<()> {
         self.connect().await?;

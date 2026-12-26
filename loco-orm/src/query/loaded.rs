@@ -9,39 +9,55 @@ use crate::error::Result;
 use crate::exec::Executor;
 use crate::load::LoadSet;
 use crate::model::{Column, Model};
-use crate::query::{count_rows, exists_rows, Query};
+use crate::query::{count_rows, count_to_two, Counting, Query};
 use crate::types::Nullability;
 
 #[loco_orm_macros::terminals]
 impl<M: Model, S, L> Query<M, S, L> {
-    /// How many rows the query returns (Rails `size` on an unloaded relation): `COUNT(*)`, a
-    /// limit and an offset respected.
-    pub async fn size<E: Executor>(self, db: &E) -> Result<usize> {
-        Ok(usize::try_from(count_rows::<E>(self.ast, db).await?).unwrap_or(0))
+    /// How many records the query returns (Rails `size` on an unloaded relation): `COUNT(*)`, a
+    /// limit and an offset respected. An `eager_load` of a `has_many`, whose join repeats each
+    /// record, counts distinct keys; a select list a scope narrowed is not read, where
+    /// [`count`](Self::count) counts its column.
+    pub async fn size<E: Executor>(self, db: &E) -> Result<usize>
+    where
+        L: LoadSet<M>,
+    {
+        let rows = count_rows::<E>(self.resolved().ast, db).await?;
+        Ok(usize::try_from(rows).unwrap_or(0))
     }
 
     /// Whether no row matches (Rails `empty?`): one `SELECT 1 .. LIMIT 1`; a `limit(0)` sends
     /// nothing.
-    pub async fn is_empty<E: Executor>(self, db: &E) -> Result<bool> {
-        Ok(!exists_rows::<E>(self.ast, false, db).await?)
+    pub async fn is_empty<E: Executor>(self, db: &E) -> Result<bool>
+    where
+        L: LoadSet<M>,
+    {
+        Ok(!self.__in_exists(db).await?)
     }
 
     /// Whether no row matches (Rails `none?`).
-    pub async fn has_none<E: Executor>(self, db: &E) -> Result<bool> {
+    pub async fn has_none<E: Executor>(self, db: &E) -> Result<bool>
+    where
+        L: LoadSet<M>,
+    {
         self.__in_is_empty(db).await
     }
 
-    /// Whether more than one row matches (Rails `many?`): counts at most two, and a `limit(1)`
-    /// is never many.
-    pub async fn many<E: Executor>(mut self, db: &E) -> Result<bool> {
-        self.ast.cap(2);
-        Ok(count_rows::<E>(self.ast, db).await? > 1)
+    /// Whether more than one record matches (Rails `many?`): counts at most two, as
+    /// [`count`](Self::count) does, and a `limit(1)` is never many.
+    pub async fn many<E: Executor>(self, db: &E) -> Result<bool>
+    where
+        L: LoadSet<M>,
+    {
+        Ok(count_to_two::<E>(self.resolved().ast, Counting::Values, db).await? > 1)
     }
 
-    /// Whether exactly one row matches (Rails `one?`).
-    pub async fn exactly_one<E: Executor>(mut self, db: &E) -> Result<bool> {
-        self.ast.cap(2);
-        Ok(count_rows::<E>(self.ast, db).await? == 1)
+    /// Whether exactly one record matches (Rails `one?`).
+    pub async fn exactly_one<E: Executor>(self, db: &E) -> Result<bool>
+    where
+        L: LoadSet<M>,
+    {
+        Ok(count_to_two::<E>(self.resolved().ast, Counting::Values, db).await? == 1)
     }
 
     /// Any one row, with no ordering added (Rails `take`): `LIMIT 1`, where `first` adds

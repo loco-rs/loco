@@ -155,7 +155,7 @@ async fn sx06(_db: &Db) -> Value {
         .count_values()
         .await
         .unwrap();
-    let rows = Book::query().select(Book::label).count().await.unwrap();
+    let rows = Book::query().select(Book::label).size().await.unwrap();
     let distinct = Book::query()
         .distinct()
         .select(Book::author_id)

@@ -42,9 +42,7 @@ async fn connection_adapters__connection_handlers_sharding_db__test_calling_conn
     }
     let cx = Cx::new(&["people"]).await;
     let reg = registry(&cx, &[ShardKey::DEFAULT]);
-    let scope = Scope::new()
-        .on(&[BASE])
-        .connected_to(Role::Reading, ShardKey("foo"));
+    let scope = Scope::new().connected_to(Role::Reading, ShardKey("foo"));
     check_err("L297", &reg.route(BASE, &scope).map(|_| ()));
     let (text, connection_name, shard, role) = refused(reg.route(BASE, &scope));
     check("L303", &text);
@@ -78,10 +76,8 @@ async fn connection_adapters__connection_handlers_sharding_db__test_cannot_swap_
     }
     let cx = Cx::new(&["people"]).await;
     let reg = registry(&cx, &[ShardKey::DEFAULT, ShardKey("shard_one")]);
-    let scope = Scope::new().on(&[BASE]).prohibit_shard_swapping();
-    let scope = scope
-        .on(&[BASE])
-        .connected_to(Role::Reading, ShardKey::DEFAULT);
+    let scope = Scope::new().prohibit_shard_swapping();
+    let scope = scope.connected_to(Role::Reading, ShardKey::DEFAULT);
     check_err("L361", &reg.route(BASE, &scope).map(|_| ()));
 }
 
@@ -93,10 +89,7 @@ async fn connection_adapters__connection_handlers_sharding_db__test_can_swap_rol
     }
     let cx = Cx::new(&["people"]).await;
     let reg = registry(&cx, &[ShardKey::DEFAULT]);
-    let scope = Scope::new()
-        .on(&[BASE])
-        .prohibit_shard_swapping()
-        .role(Role::Reading);
+    let scope = Scope::new().prohibit_shard_swapping().role(Role::Reading);
     // `assert_nothing_raised`: the block returns nil.
     let returned: Option<bool> = reg
         .route(BASE, &scope)

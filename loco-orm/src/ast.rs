@@ -387,6 +387,11 @@ pub enum Node {
 }
 
 impl Node {
+    /// A text with nothing in it (`raw_expr("")`), which Rails' `compact_blank` drops from a list.
+    pub fn is_blank(&self) -> bool {
+        matches!(self, Self::Fragment { text, .. } if text.trim().is_empty())
+    }
+
     /// `expr IN (list)`, or `NOT IN` when `negated`.
     pub(crate) fn within(expr: Self, list: Vec<Self>, negated: bool) -> Self {
         Self::In {
@@ -909,6 +914,40 @@ pub struct CteAst {
     pub raw_body: Option<String>,
 }
 
+/// The model an `eager_load` reads, and how many of the statement's joins cannot repeat its rows.
+#[derive(Clone, Copy)]
+pub struct EagerParent {
+    pub(crate) model: &'static crate::facts::Facts,
+    single: usize,
+}
+
+impl EagerParent {
+    /// The nodes of the model's primary key; none for a model without one.
+    pub(crate) fn key(self) -> Vec<Node> {
+        self.model
+            .columns
+            .iter()
+            .filter(|c| c.primary_key)
+            .map(|c| Node::column(self.model.table, c.name))
+            .collect()
+    }
+}
+
+impl std::fmt::Debug for EagerParent {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("EagerParent")
+            .field(&self.model.name)
+            .field(&self.single)
+            .finish()
+    }
+}
+
+impl PartialEq for EagerParent {
+    fn eq(&self, other: &Self) -> bool {
+        self.model.type_id == other.model.type_id && self.single == other.single
+    }
+}
+
 /// A `SELECT`.
 #[derive(SharedClone, Debug, PartialEq)]
 #[allow(clippy::struct_excessive_bools, reason = "independent on/off switches")]
@@ -968,9 +1007,9 @@ pub struct SelectAst {
     pub irreversible: Option<&'static str>,
     /// A raw order text `reverse_order` could not reverse (`Error::IrreversibleOrderText`).
     pub irreversible_text: Option<String>,
-    /// The key column of a query that eager-loads a `has_many` (its join repeats each parent): a counted select reads
-    /// distinct keys (Rails counts `DISTINCT` primary keys of an eager-loading relation).
-    pub eager_key: Option<&'static str>,
+    /// The model of a query that eager-loads a relation: a record its joins repeat is counted and read once
+    /// (Rails counts `DISTINCT` primary keys of an eager-loading relation). See [`SelectAst::repeated`].
+    pub eager_parent: Option<EagerParent>,
     /// Tables named with `references` (Rails `references_values`); the others are read from the conditions and order.
     pub references: Vec<String>,
     /// The model's implicit order (what `reverse_order` reverses when the query has none), kept when the
@@ -1089,9 +1128,10 @@ pub enum Clause {
     From,
 }
 
-/// Add an `annotate` note to `notes` unless it is there already.
+/// Add an `annotate` note or an optimizer hint to `notes` unless it is there already. A blank one is
+/// dropped (Rails `compact_blank!`), so it never writes an empty comment.
 pub fn add_note(notes: &mut Vec<&'static str>, note: &'static str) {
-    if !notes.contains(&note) {
+    if !note.trim().is_empty() && !notes.contains(&note) {
         notes.push(note);
     }
 }
@@ -1166,7 +1206,7 @@ impl SelectAst {
             pending: None,
             irreversible: None,
             irreversible_text: None,
-            eager_key: None,
+            eager_parent: None,
             references: Vec::new(),
             reverse_fallback: None,
             eager_lead: 0,
@@ -1217,6 +1257,10 @@ impl SelectAst {
     /// True when the filter is the constant false: the statement can return nothing,
     /// so it is not sent.
     pub fn is_empty_set(&self) -> bool {
+        // A read that strict loading refuses is refused, though it would find nothing.
+        if self.none && self.strict_violation.is_some() {
+            return false;
+        }
         self.none
             || self.limit == Some(0)
             || (self.set_ops.is_empty() && self.filter.as_ref().is_some_and(Node::matches_nothing))
@@ -1262,6 +1306,77 @@ impl SelectAst {
         if !one_group {
             self.cap(n);
         }
+    }
+
+    /// The joins of an `eager_load` of `model` were added after the first `before`; `many` when
+    /// one of them can match several rows.
+    pub(crate) fn eager_joined(
+        &mut self,
+        model: &'static crate::facts::Facts,
+        before: usize,
+        many: bool,
+    ) {
+        let added = self.join_count() - before;
+        if added == 0 {
+            return;
+        }
+        let single = self.eager_parent.map_or(0, |parent| parent.single);
+        self.eager_parent = Some(EagerParent {
+            model,
+            single: single + if many { 0 } else { added },
+        });
+    }
+
+    /// A query that eager-loads for `parent` is merged in, `added` joins of it; `repeats` when they
+    /// can match several rows. Another model's eager load is only joins here.
+    pub(crate) fn eager_merged(&mut self, parent: EagerParent, added: usize, repeats: bool) {
+        if parent.model.table == self.table {
+            let own = self.eager_parent.map_or(0, |own| own.single);
+            self.eager_parent = Some(EagerParent {
+                model: parent.model,
+                single: own + if repeats { 0 } else { added },
+            });
+        }
+    }
+
+    pub(crate) fn join_count(&self) -> usize {
+        self.joins.len() + self.raw_joins.len()
+    }
+
+    /// The model whose rows an eager-loading select repeats: one of its joins can match several
+    /// rows of another table. `None` when each row is a record of its own.
+    pub(crate) fn repeated(&self) -> Option<EagerParent> {
+        self.eager_parent
+            .filter(|parent| self.join_count() > parent.single)
+    }
+
+    /// Put `COUNT(<last column>)` of this select's rows in place of the select (Rails
+    /// `build_count_subquery`, which names the last selected value).
+    pub(crate) fn counted_last(mut self, distinct: bool) -> Self {
+        let counted = match self.columns.last_mut() {
+            Some(Node::Aliased(_, name)) => Node::AliasRef(name),
+            Some(last) => {
+                let inner = std::mem::replace(last, Node::Star);
+                *last = Node::Keyed(Box::new(inner), 0);
+                Node::Key(0)
+            }
+            None => Node::Star,
+        };
+        let func = if distinct {
+            Func::CountDistinct
+        } else {
+            Func::Count
+        };
+        self.counted_as(Node::Func(func, vec![counted]))
+    }
+
+    /// `SELECT <count> FROM (self) AS "__counted"`, the optimizer hints on the outer select (Rails
+    /// `build_subquery`: `except(:optimizer_hints)` inside, the hints on the counting statement).
+    pub(crate) fn counted_as(mut self, count: Node) -> Self {
+        let hints = std::mem::take(&mut self.optimizer_hints);
+        let mut outer = self.wrapped("__counted", vec![count]);
+        outer.optimizer_hints = hints;
+        outer
     }
 
     /// `SELECT COUNT(<first column>) FROM …` for a select without a window, else

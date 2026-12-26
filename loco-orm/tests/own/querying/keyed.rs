@@ -154,3 +154,48 @@ fn a_quoted_part_of_a_table_name_stays_whole() {
     let sql = Dotted::query().to_sql(Dialect::Sqlite).unwrap();
     assert!(sql.contains(r#"FROM "main"."a.b""#), "{sql}");
 }
+
+#[model(
+    table_name = "berths",
+    primary_key = (dock, slot),
+    default_scope = open_berths
+)]
+pub struct Berth {
+    pub dock: String,
+    pub slot: i32,
+    pub closed: bool,
+}
+
+fn open_berths(q: Query<Berth>) -> Query<Berth> {
+    q.filter(Berth::closed.eq(false))
+}
+
+/// Rails `berths(:label)`: found by its key whatever the types of the key's columns, and past a default scope.
+#[tokio::test]
+async fn a_fixture_of_a_composite_key_is_found() {
+    use loco_orm::fixtures::Fixtures;
+    let text = "
+open:
+  dock: north
+  slot: 1
+  closed: false
+shut:
+  dock: south
+  slot: 2
+  closed: true
+";
+    let fixtures = Fixtures::new().table::<Berth>(text).unwrap();
+    for options in targets("own_qk_berths").await {
+        let db = Db::connect_with(options).await.unwrap();
+        run(&db, "CREATE TABLE berths (dock text, slot integer, closed boolean NOT NULL, PRIMARY KEY (dock, slot))").await;
+        fixtures.load().on(&db).await.unwrap();
+        for (label, dock) in [("open", "north"), ("shut", "south")] {
+            let found = fixtures.get_composite::<Berth>(label).on(&db).await;
+            assert_eq!(found.unwrap().dock, dock);
+        }
+    }
+    let wrong = "one:\n  dock: north\n  slot: first\n";
+    let wrong = Fixtures::new().table::<Berth>(wrong).unwrap();
+    let refused = wrong.composite_key::<Berth>("one").unwrap_err();
+    assert!(refused.to_string().contains("`first`"), "{refused}");
+}

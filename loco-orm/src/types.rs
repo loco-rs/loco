@@ -1635,7 +1635,7 @@ pub fn decode_nullable_lenient<T: SqlType>(
 }
 
 /// [`decode_nullable`] without the enum leniency: an STI discriminator that names no variant is an
-/// error (Rails `SubclassNotFound`), not NULL.
+/// error (Rails `SubclassNotFound`), not NULL. A blank one names no class: the row is the base's, as with NULL.
 #[doc(hidden)]
 pub fn decode_nullable_strict<T: SqlType>(
     row: &Row,
@@ -1643,7 +1643,10 @@ pub fn decode_nullable_strict<T: SqlType>(
     model: &'static str,
     column: &'static str,
 ) -> Result<Option<T>> {
-    T::decode(row, index).map_err(|e| e.in_column(model, column))
+    T::decode(row, index).or_else(|e| match String::decode(row, index) {
+        Ok(Some(text)) if text.trim().is_empty() => Ok(None),
+        _ => Err(e.in_column(model, column)),
+    })
 }
 
 /// An unknown stored value of a `#[db_enum]` is NULL for an `Option` field, as Rails reads it as
@@ -2489,6 +2492,7 @@ impl<const P: u32, const L: usize, const S: u32> AttributeType for DateTimeAttr<
     const PRECISION: Option<u32> = Some(P);
     const SCALE: Option<u32> = if S == 0 { None } else { Some(S) };
     fn cast(input: AttributeInput) -> Result<Option<NaiveDateTime>> {
+        cast::refuse_infinity(&input, "pg::Infinitable<NaiveDateTime>")?;
         Ok(match input {
             AttributeInput::Time(t) => Some(t.truncated(P)),
             AttributeInput::Date(d) => d.and_hms_opt(0, 0, 0),

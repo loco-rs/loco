@@ -14,12 +14,14 @@
 mod support;
 
 mod builders;
+mod cached;
 mod calls;
 mod compat;
 mod conditional;
 mod data;
 mod imported;
 mod keys;
+mod ledger;
 mod names;
 mod order;
 mod postgres;
@@ -28,6 +30,7 @@ mod rebuilt;
 mod runs;
 mod spelling;
 mod stopped;
+mod tasks;
 
 use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::Applied;

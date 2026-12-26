@@ -129,7 +129,11 @@ as Rails' bulk insert does, and returns how many rows it wrote (join rows includ
 that names no row fails the load with Rails' message, `Error::Configuration` ("Foreign key
 violations found in your fixture data. ..."), naming the table. `Model::fixture(&fx, label)` (Rails' `authors(:david)`)
 reads a row back by label (`Model::find(identify(label))`); `fx.get::<Model>(label)` is the same read with the model
-named on the call. `labels::<Model>()` lists a table's labels.
+named on the call. `labels::<Model>()` lists a table's labels. Strict loading is off for the record, as in Rails: a
+model declared `strict_loading_by_default` comes back in its loaded form, the type `strict_loading_off()` answers, and
+its associations can be read lazily. `Model::fixture` gives that form by itself; `get`, `get_all`, `get_composite` and
+`all` take its type, `<Model as loco_orm::Model>::OfFixture`. A model that is strict only through `load::set_strict_loading_by_default(true)`
+comes back as the plain, strict record: call `strict_loading_off()` on it.
 
 ```rust
 # use loco_orm::prelude::*;
@@ -282,7 +286,6 @@ Public names the topics of this page use that no earlier section names. Each is 
 
 | Name | What it is |
 |---|---|
-| `CompositeFixtureKey` | A composite key of integer columns, built from the per-column values of a fixture row. |
 | `FixtureRow` | One row of Fixtures::table_rows: `(column, value)` in Rails' key order. |
 | `all_table_names` | The fixture set names `fixtures :all` loads (Rails `test_fixtures.rb`): every `*.yml` under each of `paths`, at any depth, named by its path below that director |
 | `composite_key` | The key tuple of the composite-key row labelled `label`: each key column's value as the row gives it, else Rails' `composite_identify` for that column (a partia |
@@ -290,6 +293,5 @@ Public names the topics of this page use that no earlier section names. Each is 
 | `encrypted_document` | encrypted for a `json` column: the YAML mapping is encrypted as a JSON document and stored as the column's JSON value (`EncryptedDocument`). |
 | `enum_names_bool` | enum_names for a boolean enum (Rails' `enum :boolean_status, &#123; enabled: true, disabled: false }`). |
 | `enum_names_nullable` | enum_names for an enum with a name for NULL (Rails' `enum :last_read, &#123; unread: 0, forgotten: nil }`): `None` stands for NULL. |
-| `from_parts` | The key from one value per key column, `None` when the width differs. |
 | `get_composite` | The row of a composite-key model labelled `label` (Rails `cpk_orders(:label)`). |
 | `raw_value` | The raw value of `column` in the row labelled `label` of `M`'s table, as read from the file (Rails `FixtureSet::File#each` yields each row's hash): `None` when  |

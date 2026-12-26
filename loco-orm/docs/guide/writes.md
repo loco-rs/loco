@@ -508,7 +508,7 @@ are `add(col, n)` with the sign of `n`. Counter caches over a composite-key rela
 
 **`annotate` writes a SQL comment.** `Query::annotate("note")` (and the same on a projected
 `Select`) adds `/* note */` after the select's own clauses and before `ORDER BY`, `LIMIT` and a lock,
-as Rails does. Repeats are dropped, `merge` appends the other query's notes, and `/*` or `*/`
+as Rails does. Repeats and blank notes are dropped, `merge` appends the other query's notes, and `/*` or `*/`
 inside a note are spaced apart (`/ *`, `* /`); a note that is already a comment loses its own
 delimiters. Only selects carry the comment.
 

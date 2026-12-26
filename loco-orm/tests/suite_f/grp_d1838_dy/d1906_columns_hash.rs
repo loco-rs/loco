@@ -36,14 +36,14 @@ async fn columns_stay_until_reset_and_a_dump_carries_them() {
     );
 
     db.add_all_to_schema_cache().await.unwrap();
-    let dump = db.dump_schema_cache();
+    let dump = db.dump_schema_cache().await.unwrap();
     db.clear_schema_cache();
     raw::execute("ALTER TABLE d1906 ADD COLUMN extra integer")
         .run()
         .on(&db)
         .await
         .unwrap();
-    db.load_schema_cache(&dump).unwrap();
+    assert!(db.load_schema_cache(&dump).await.unwrap());
     assert_eq!(
         db.column_names("d1906").await.unwrap(),
         ["id", "name", "qty", "rating"]

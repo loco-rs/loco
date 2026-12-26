@@ -192,6 +192,7 @@ possible and Loco took another one.
 | `where(age: 18..)`, `in: [..]` | `User::filter(User::age.ge(18))`, `.in_list(..)`; in a rule, `in_range` and `when` for `in:` and `if:` | Rust: `where`, `in` and `if` are keywords |
 | `validates :password, confirmation: true` | `#[validate(confirmation)]` on the field and a `#[transient]` field `<name>_confirmation` | The same |
 | `after_create_commit` | `after_commit_on` | Choice |
+| `eager_load(:items).order("items.id").many?` looks at the first two joined rows, and may say `false` when `count` is 4 | `many` and `exactly_one` always agree with `count` | Choice |
 | `transaction { }` inside a transaction joins it; `requires_new: true` | the same for `transaction(..)`; the savepoint is `tx.transaction(..)` | The nesting is Rails'; the spelling is a choice |
 | **Controllers and views** | | |
 | `ApplicationController`, `before_action` | layers on routes and extractors in the handler's arguments | Rust: no inheritance |
