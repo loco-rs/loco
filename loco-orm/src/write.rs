@@ -3996,7 +3996,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         watch::note(
             &stored,
             was.as_ref(),
-            ast.sets.iter().map(|(name, _)| *name),
+            &ast.sets.iter().map(|(name, _)| *name),
         );
         Ok(stored)
     }
@@ -4663,7 +4663,7 @@ async fn update_steps(row: &mut dyn Update, plan: Plan, db: Erased<'_>) -> Resul
         row.put_back(&held);
     }
     if let Some((was, columns)) = noted {
-        watch::note(row.stored(), was.as_ref(), columns.into_iter());
+        watch::note(row.stored(), was.as_ref(), &columns.into_iter());
     }
     if let Some(count) = kind.count_parents {
         count(row.stored(), Some(row.record()), 0, !no_touch, db).await?;
@@ -5566,7 +5566,7 @@ where
     statement.single = true;
     let rows = db.__fetch(statement).await?;
     let stored = decode_returned::<M>(&rows)?;
-    watch::note(&stored, None, ast.sets.iter().map(|(name, _)| *name));
+    watch::note(&stored, None, &ast.sets.iter().map(|(name, _)| *name));
     Ok(stored)
 }
 
@@ -5656,7 +5656,7 @@ where
         None if M::LOCK_VERSION.is_some() => return Err(stale(record, "touch")),
         _ => decode_returned::<M>(&rows)?,
     };
-    watch::note(&stored, None, ast.sets.iter().map(|(name, _)| *name));
+    watch::note(&stored, None, &ast.sets.iter().map(|(name, _)| *name));
     if M::HOOKED {
         // `touch` runs no save callbacks, but the commit ones (as an update) and `after_touch`.
         if M::HOOKED
@@ -5724,7 +5724,7 @@ where
         steps::touch_on(record, db).await?;
     }
     let stored = record.__with_binds(&stamped);
-    watch::note(&stored, None, stamped.iter().map(|(name, _)| *name));
+    watch::note(&stored, None, &stamped.iter().map(|(name, _)| *name));
     Ok(stored)
 }
 

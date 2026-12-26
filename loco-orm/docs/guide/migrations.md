@@ -122,7 +122,7 @@ are not checked on SQLite: raw SQL, and an `i32` counter (`counters`, `increment
 less than 65536, which keeps Rails' SQL: it would have to be that close to two billion already.
 
 Shorthands: `t.id()` (a `bigint` identity primary key), `t.uuid_id()` (a `uuid`
-primary key), `t.timestamps()` (`created_at` and `updated_at`; `.null()` and
+primary key), `t.timestamps()` (`created_at` and `updated_at`; `.null()`, `.default(..)` and
 `.precision(n)` change both), `t.soft_delete()` (a nullable `deleted_at`) and
 `t.lock_version()` (an `integer` defaulting to 0).
 

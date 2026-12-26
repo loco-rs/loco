@@ -73,7 +73,7 @@ async fn message_pack_keeps_the_loaded_relations() {
         assert_eq!(rows[0].books().len(), 20);
         for row in &rows {
             let bytes = MessagePackRecord::dump(row).unwrap();
-            let mut read = vec![row.clone()];
+            let mut read = [row.clone()];
             read[0] = MessagePackRecord::load(&bytes).unwrap();
             assert_eq!(format!("{:?}", read[0]), format!("{row:?}"));
             assert_eq!(*read[0], **row);
@@ -91,7 +91,7 @@ async fn message_pack_keeps_the_loaded_relations() {
             .await
             .unwrap()
             .unwrap();
-        let mut read = vec![book.clone()];
+        let mut read = [book.clone()];
         read[0] = MessagePackRecord::load(&MessagePackRecord::dump(&book).unwrap()).unwrap();
         assert_eq!(read[0].author(), book.author());
         let joined = Author::query()

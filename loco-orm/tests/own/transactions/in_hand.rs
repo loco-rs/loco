@@ -37,7 +37,7 @@ impl Note {
     fn due(&self, at: &str) -> bool {
         self.at == at && self.title.is_none()
     }
-    async fn write(&self, at: &str, db: &(impl Executor + Sync)) -> Result<()> {
+    async fn write(&self, at: &str, db: &impl Executor) -> Result<()> {
         if self.due(at) {
             let title = Some(format!("set in {at}"));
             let change = self.clone().change().set(Self::title, title);

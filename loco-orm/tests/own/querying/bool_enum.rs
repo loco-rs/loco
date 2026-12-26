@@ -53,14 +53,17 @@ async fn an_enum_over_a_boolean_column() {
         assert_eq!(stored, (false, true));
 
         assert_eq!(Lamp::find(off.id).on(&db).await.unwrap(), off);
-        assert_eq!(Lamp::disabled().all().on(&db).await.unwrap(), [off.clone()]);
+        assert_eq!(
+            Lamp::disabled().all().on(&db).await.unwrap(),
+            std::slice::from_ref(&off)
+        );
         assert_eq!(Lamp::not_disabled().all().on(&db).await.unwrap(), [on]);
         let spare = Lamp::filter(Lamp::spare.eq(Power::Enabled))
             .all()
             .on(&db)
             .await
             .unwrap();
-        assert_eq!(spare, [off.clone()]);
+        assert_eq!(spare, std::slice::from_ref(&off));
         assert!(off.set_enabled().on(&db).await.unwrap().is_enabled());
 
         let names = [("enabled", Power::Enabled), ("disabled", Power::Disabled)];

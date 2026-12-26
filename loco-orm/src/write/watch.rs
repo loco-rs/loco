@@ -64,7 +64,7 @@ impl Watch {
 pub(super) fn note(
     stored: &dyn Row,
     was: Option<&Bind>,
-    columns: impl Iterator<Item = &'static str> + Clone,
+    columns: &(impl Iterator<Item = &'static str> + Clone),
 ) {
     let kind = stored.kind();
     WATCH

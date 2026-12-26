@@ -3536,7 +3536,7 @@ pub(crate) fn where_attribute<M: Model>(
 fn infinity_sign(bind: &crate::types::Bind) -> Option<i8> {
     use crate::pg_value::PgKind;
     use crate::types::Bind;
-    let of = |v: f64| v.is_infinite().then(|| if v > 0.0 { 1 } else { -1 });
+    let of = |v: f64| v.is_infinite().then_some(if v > 0.0 { 1 } else { -1 });
     match bind {
         Bind::F64(v) => of(*v),
         Bind::F32(v) => of(f64::from(*v)),
