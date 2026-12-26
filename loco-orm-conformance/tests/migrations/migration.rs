@@ -13,7 +13,7 @@ use loco_orm::migrate::{Change, MigrationState, Migrations, Migrator, Schema};
 use loco_orm::raw;
 use loco_orm_conformance::ar::Person;
 use loco_orm_conformance::mig::{self, FixtureTree, Mig, Step};
-use loco_orm_conformance::oracle::Dialect;
+use loco_orm_conformance::oracle::{unchecked, Dialect};
 use loco_orm_conformance::prelude::*;
 
 /// The `people` fixture table.
@@ -452,15 +452,22 @@ async fn migration__test_create_table_with_binary_column() {
     check("L921", &data.and_then(|c| c.default));
 }
 
+/// The refusal's own words, where Rails' differ and the oracle has none to compare.
+#[track_caller]
+fn own_message<T: std::fmt::Debug>(result: &loco_orm::Result<T>, words: &str) {
+    let message = result.as_ref().unwrap_err().to_string();
+    if !message.contains(words) {
+        panic!("`{message}` does not say `{words}`");
+    }
+}
+
 #[tokio::test]
 async fn migration__test_out_of_range_integer_limit_should_raise() {
-    // PostgreSQL only (Rails records no SQLite run); loco-orm rejects `limit` on
-    // non-string columns on every dialect.
+    // PostgreSQL only: Rails records no SQLite run.
     if rails_skipped() {
         return;
     }
     let mut m = Mig::new().await;
-    // `limit:` applies to string and char columns only.
     let r = m
         .apply(|s| {
             s.create_table("test_integer_limits", |t| {
@@ -469,12 +476,21 @@ async fn migration__test_out_of_range_integer_limit_should_raise() {
         })
         .await;
     check_err("L981", &r);
+    // Rails: "No integer type has byte size 10".
+    unchecked(
+        "L987",
+        &["assert_includes"],
+        "an integer's size is its method (`small_integer`, `big_integer`): `limit` is refused as such",
+    );
+    own_message(
+        &r,
+        "column bigone: limit() applies to string, char, text and binary columns",
+    );
 }
 
 #[tokio::test]
 async fn migration__test_out_of_range_text_limit_should_raise() {
-    // PostgreSQL only (Rails records no SQLite run); loco-orm rejects `limit` on
-    // non-string columns on every dialect.
+    // PostgreSQL only: Rails records no SQLite run.
     if rails_skipped() {
         return;
     }
@@ -487,12 +503,17 @@ async fn migration__test_out_of_range_text_limit_should_raise() {
         })
         .await;
     check_err("L993", &r);
+    unchecked(
+        "L999",
+        &["assert_includes"],
+        "a limit is a `u32`: Rails' 0xfffffffff does not fit, so the number in the message is another",
+    );
+    own_message(&r, "No text type has byte size 4294967295");
 }
 
 #[tokio::test]
 async fn migration__test_out_of_range_binary_limit_should_raise() {
-    // PostgreSQL only (Rails records no SQLite run); loco-orm rejects `limit` on
-    // non-string columns on every dialect.
+    // PostgreSQL only: Rails records no SQLite run.
     if rails_skipped() {
         return;
     }
@@ -505,6 +526,12 @@ async fn migration__test_out_of_range_binary_limit_should_raise() {
         })
         .await;
     check_err("L1005", &r);
+    unchecked(
+        "L1011",
+        &["assert_includes"],
+        "a limit is a `u32`: Rails' 0xfffffffff does not fit, so the number in the message is another",
+    );
+    own_message(&r, "No binary type has byte size 4294967295");
 }
 
 /// `assert_nothing_raised { remove_index .. }` records the (empty) result of the
@@ -1085,18 +1112,19 @@ async fn migration__test_updating_an_existing_entry_into_internal_metadata() {
         }
     };
     set("foo").await;
-    let (value, _updated_at) = read().await;
+    let (value, updated_at) = read().await;
     check("L776", &value);
     // The same value does not touch the timestamp.
     set("foo").await;
     let (value, again) = read().await;
     check("L780", &value);
-    check("L781", &again.map(|t| t.and_utc()));
+    let kept = updated_at.is_some() && again == updated_at;
+    check_held("L781", &["assert_equal"], kept);
     // A new value does.
     set("not_foo").await;
     let (value, changed) = read().await;
     check("L785", &value);
-    check("L786", &changed.map(|t| t.and_utc()));
+    check_held("L786", &["refute_equal"], changed > updated_at);
 }
 
 #[tokio::test]
@@ -1771,9 +1799,9 @@ async fn migration__test_copying_migrations_without_timestamps() {
         "L1662",
         &head_lines(&dest.join("4_people_have_hobbies.bukkits.rb"), 2, 2),
     );
-    check("L1666", &rb_count(&dest));
     let again = copy_migrations(&dest, &sources, CopyOptions::default().sequential())
         .unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1666", &rb_count(&dest));
     check("L1667", &file_names(&again));
 }
 
@@ -1829,8 +1857,8 @@ async fn migration__test_copying_migrations_with_timestamps() {
     );
     let made: Vec<std::path::PathBuf> = copied.iter().map(|f| f.path.clone()).collect();
     loco_orm_conformance::oracle::check_files_below("L1703", &made, &dest);
-    check("L1707", &rb_count(&dest));
     let again = copy_migrations(&dest, &sources, at()).unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1707", &rb_count(&dest));
     check("L1708", &file_names(&again));
 }
 
@@ -1908,8 +1936,8 @@ async fn migration__test_copying_migrations_with_timestamps_to_destination_with_
             .join("20100301010103_people_have_descriptions.bukkits.rb")
             .exists(),
     );
-    check("L1749", &rb_count(&dest));
     let again = copy_migrations(&dest, &sources, now()).unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1749", &rb_count(&dest));
     check("L1750", &file_names(&again));
 }
 
@@ -1932,9 +1960,9 @@ async fn migration__test_copying_migrations_preserving_magic_comments() {
         "L1766",
         &head_lines(&dest.join("4_currencies_have_symbols.bukkits.rb"), 0, 3),
     );
-    check("L1770", &rb_count(&dest));
     let again = copy_migrations(&dest, &sources, CopyOptions::default().sequential())
         .unwrap_or_else(|e| panic!("copy: {e}"));
+    check("L1770", &rb_count(&dest));
     check("L1771", &file_names(&again));
 }
 
@@ -2305,8 +2333,8 @@ async fn migration__test_filtering_migrations() {
     check_err("L557", &first);
 }
 
-/// Rails writes `schema_migrations` rows with string versions (`create_version("foo")`); the
-/// ledger here keys on the migration's number, which is a `bigint` (`ledger-text-versions`).
+/// Rails writes `schema_migrations` rows with string versions (`create_version("foo")`):
+/// [`SchemaMigration`](loco_orm::migrate::SchemaMigration) keeps versions as text too (D1832).
 #[tokio::test]
 async fn migration__test_schema_migration_create_table_wont_be_affected_by_schema_cache() {
     use loco_orm::migrate::SchemaMigration;

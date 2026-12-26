@@ -28,6 +28,7 @@ async fn lazy(db: &Db) -> Result<()> {
     db.set_action_on_strict_loading_violation(loco_orm::StrictLoadingAction::Log);
     let treasure = Treasure::query().includes(Treasure::chest).first().on(db).await?.unwrap();
     let _ = treasure.looter();
+    let _ = treasure.related(Treasure::looter).first().on(db).await?;
     Ok(())
 }
 

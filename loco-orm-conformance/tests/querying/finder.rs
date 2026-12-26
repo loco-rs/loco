@@ -1,8 +1,11 @@
 //! `finder_test.rb`.
 
+use loco_orm::raw::condition;
 use loco_orm_conformance::ar::assoc;
+use loco_orm_conformance::ar::assoc::q3::AliasedTopic;
 use loco_orm_conformance::ar::assoc::t3::Topic as ST;
 use loco_orm_conformance::models::Topic;
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :topics, ...` (`finder_test.rb:34`); the tests ported here read topics only.
@@ -247,9 +250,8 @@ async fn finder__test_last_with_integer_and_order_should_keep_the_order() {
     check("L1081", &last_two);
 }
 
-/// `Topic.exists?(...)` with typed conditions (D1961). Not ported: L197 (`exists?(["parent_id = ?", 1])`
-/// is a string-array subject), L201 (an id outside bigint, no typed form), L202 and L204 (nil
-/// and array argument shapes).
+/// `Topic.exists?(...)` with typed conditions (D1961). L201, L202 and L204 pass an argument no
+/// typed key can hold: an integer outside `bigint`, `nil`, an array of numbers.
 #[tokio::test]
 async fn finder__test_exists() {
     let cx = Cx::new(FIXTURES).await;
@@ -260,10 +262,19 @@ async fn finder__test_exists() {
     );
     check(
         "L193",
-        &ST::filter(ST::id.eq(Id::new(1))).exists().on(&tx).await,
+        &ST::filter(ST::id.eq(Id::new("1".parse().unwrap())))
+            .exists()
+            .on(&tx)
+            .await,
     );
     check("L194", &titled("The First Topic").exists().on(&tx).await);
-    check("L195", &titled("The First Topic").exists().on(&tx).await);
+    check(
+        "L195",
+        &AliasedTopic::filter(AliasedTopic::heading.eq("The First Topic"))
+            .exists()
+            .on(&tx)
+            .await,
+    );
     check(
         "L196",
         &ST::filter(ST::author_name.eq("Mary"))
@@ -283,14 +294,17 @@ async fn finder__test_exists() {
         "L200",
         &ST::filter(ST::id.eq(Id::new(45))).exists().on(&tx).await,
     );
-    // `exists?(["parent_id = ?", 1])`: the SQL fragment is the typed condition.
     check(
         "L197",
-        &ST::filter(ST::parent_id.eq(Id::new(1)))
+        &ST::filter(condition("parent_id = ?").bind(1_i64))
             .exists()
             .on(&tx)
             .await,
     );
+    let typed_key = "a key is an `Id<Topic>`: there is no value of the type to ask with";
+    unchecked("L201", &["assert_equal"], typed_key);
+    unchecked("L202", &["assert_equal"], typed_key);
+    unchecked("L204", &["assert_raises"], typed_key);
 }
 
 // ---- Q5: `exists?` over a joined, distinct, offset relation ---------------------------
@@ -367,11 +381,11 @@ async fn finder__test_skip_query_cache_for_exists_with_a_limited_eager_load() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
-    // `eager_load(:replies).limit(1)` joins the children and limits the parents. `replies` is
+    // `eager_load(:replies).limit(1)` joins the children and limits the parents: an outer join. `replies` is
     // a join of the table with itself, which needs an alias; `posts` / `comments` is the same shape.
     let eager = || {
         assoc::q2::Post::query()
-            .left_joins(assoc::q2::Post::comments)
+            .eager_load(assoc::q2::Post::comments)
             .limit(1)
     };
     let (_, sql) = Box::pin(capture(async {
@@ -390,7 +404,7 @@ async fn finder__test_skip_query_cache_for_exists_with_a_limited_eager_load() {
 
 // ---- STI row (unit T3, D126) -------------------------------------------------------------------
 mod sti {
-    use loco_orm::raw;
+    use loco_orm::raw::{self, condition};
     use loco_orm_conformance::ar::Account;
     use loco_orm_conformance::prelude::*;
     use serde_json::{json, Value};
@@ -402,9 +416,10 @@ mod sti {
         let cx = Cx::new(&["accounts", "companies"]).await;
         let tx = cx.tx().await;
         let accounts = raw::query::<Account>(
-            "SELECT accounts.* FROM accounts INNER JOIN companies ON companies.id = accounts.firm_id",
+            "SELECT * FROM accounts INNER JOIN companies ON companies.id = accounts.firm_id",
         )
-        .all().on(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
         let mut classes: Vec<Value> = accounts
@@ -416,18 +431,19 @@ mod sti {
     }
 
     /// `Topic.find(1).parent` raises on a nil key, and `Topic.find(2).topic` reads the parent.
-    /// A typed key is an `Option<Id>` that never reaches `find` as nil, so the first half is
-    /// the `NotFound` a nil key stands for; the second half is the `Reply#topic` read (D126).
+    /// A nil key matches no row here, so the read that must find one is `NotFound`; the second half
+    /// is the `Reply#topic` read (D126).
     #[tokio::test]
     async fn finder__test_unexisting_record_exception_handling() {
         use loco_orm_conformance::ar::assoc::t3::{Reply, Topic};
         let cx = Cx::new(&["topics"]).await;
         let tx = cx.tx().await;
         let first = Topic::find(Id::new(1)).on(&tx).await.unwrap();
-        let parent: Result<Topic> = match first.parent_id {
-            Some(id) => Topic::find(id).on(&tx).await,
-            None => Err(Error::not_found(Topic::NAME)),
+        let with_id = match first.parent_id {
+            Some(id) => condition("id = ?").bind(id.into_inner()),
+            None => condition("id = CAST(? AS bigint)").bind_null(),
         };
+        let parent = Topic::filter(with_id).first().on(&tx).await.required();
         check_err("L1355", &parent);
         let second = Reply::find(Id::new(2)).on(&tx).await.unwrap();
         let topic = second.related(Reply::topic).first().on(&tx).await;

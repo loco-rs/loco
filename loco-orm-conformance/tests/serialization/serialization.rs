@@ -9,7 +9,7 @@ use loco_orm_conformance::ar::assoc::bm_c::*;
 use loco_orm_conformance::ar::assoc::sr::*;
 use loco_orm_conformance::models::{AdminUser, Book};
 use loco_orm_conformance::oracle::Dialect;
-use loco_orm_conformance::oracle::{check_held, check_match};
+use loco_orm_conformance::oracle::{check_held, check_match, unchecked};
 use loco_orm_conformance::prelude::*;
 
 const SER_FIXTURES: &[&str] = &["books"];
@@ -1622,8 +1622,29 @@ async fn coders__yaml_column__test_type_mismatch_on_different_classes() {
         .on(&tx)
         .await
         .unwrap();
-    // L35 is the message, which names Ruby classes ("was supposed to be a Array, but was a String").
-    check("L32", &TagsTopic::find(1).on(&tx).await.map(|_| true));
+    let read = TagsTopic::find(1).on(&tx).await.map(|_| true);
+    check("L32", &read);
+    unchecked(
+        "L35",
+        &["assert_equal"],
+        "Rails' message names Ruby classes (\"supposed to be a Array, but was a String\")",
+    );
+    let message = read.unwrap_err().to_string();
+    let names_both = message.starts_with("cannot decode TagsTopic.content: ")
+        && message.contains("expected a sequence");
+    if !names_both {
+        panic!("the error names neither the column nor the shape: {message}");
+    }
+}
+
+/// `YAMLColumn.new("attr_name", SerializationTypeMismatch).load("--- ").class`: an empty document is
+/// a new value of the coder's class, whatever that class is. The class is the type parameter here.
+#[tokio::test]
+async fn coders__yaml_column__test_returns_new_with_different_class() {
+    use loco_orm::Codec;
+    let _cx = Cx::new(&[]).await;
+    let loaded: Result<Vec<String>, String> = loco_orm::Yaml::<Vec<String>>::load(Some("--- "));
+    check_held("L45", &["assert_equal"], loaded == Ok(Vec::new()));
 }
 
 /// `serialize :payload, coder: JSON` over a `json` column: refused (`ColumnNotSerializableError`).

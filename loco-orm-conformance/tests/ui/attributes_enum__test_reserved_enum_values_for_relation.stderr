@@ -1,5 +1,17 @@
-error: You tried to define an enum named "category" on the model "Book", but this will generate a class method "records", which is already defined by Query.
+error: You tried to define an enum named "category_0" on the model "Book", but this will generate a class method "records", which is already defined by Query.
   --> tests/ui/attributes_enum__test_reserved_enum_values_for_relation.rs:10:5
    |
 10 |     Records = 1,
    |     ^^^^^^^
+
+error: You tried to define an enum named "category_1" on the model "Book", but this will generate a class method "to_ary", which is already defined by Query.
+  --> tests/ui/attributes_enum__test_reserved_enum_values_for_relation.rs:16:5
+   |
+16 |     ToAry = 1,
+   |     ^^^^^
+
+error: You tried to define an enum named "category_2" on the model "Book", but this will generate a class method "scope_for_create", which is already defined by Query.
+  --> tests/ui/attributes_enum__test_reserved_enum_values_for_relation.rs:22:5
+   |
+22 |     ScopeForCreate = 1,
+   |     ^^^^^^^^^^^^^^

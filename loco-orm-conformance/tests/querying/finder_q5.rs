@@ -89,8 +89,9 @@ async fn finder__test_exists_with_loaded_relation() {
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
     drop(Topic::query().all().on(&tx).await.unwrap());
-    let (_, sql) = capture(Topic::query().exists().on(&tx)).await;
+    let (exists, sql) = capture(Topic::query().exists().on(&tx)).await;
     check("L294", &probe_once(&sql));
+    check("L294/1:assert", &exists.unwrap());
 }
 
 #[tokio::test]
@@ -104,8 +105,9 @@ async fn finder__test_exists_with_empty_loaded_relation() {
         .await
         .unwrap();
     drop(Topic::query().all().on(&tx).await.unwrap());
-    let (_, sql) = capture(Topic::query().exists().on(&tx)).await;
+    let (exists, sql) = capture(Topic::query().exists().on(&tx)).await;
     check("L302", &probe_once(&sql));
+    check("L302/1:refute", &exists.unwrap());
 }
 
 #[tokio::test]

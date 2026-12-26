@@ -465,6 +465,12 @@ async fn relation__update_all__test_touch_all_cares_about_optimistic_locking() {
     let cx = Cx::at(&["people"], now).await;
     let tx = cx.tx().await;
     let david = Person::find(Id::new(people::DAVID)).on(&tx).await.unwrap();
+    check_instants(
+        "L428",
+        Instants::NotEqual,
+        now.naive_utc(),
+        david.updated_at,
+    );
     Person::filter(Person::id.in_list(ids()))
         .change()
         .touch_all(Some(now))

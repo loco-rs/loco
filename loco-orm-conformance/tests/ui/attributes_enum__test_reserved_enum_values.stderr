@@ -1,5 +1,108 @@
-error: You tried to define an enum named "status" on the model "Book", but this will generate a class method "new", which is already defined by Loco.
- --> tests/ui/attributes_enum__test_reserved_enum_values.rs:9:5
-  |
-9 |     New = 0,
-  |     ^^^
+error: You tried to define an enum named "status_0" on the model "Book", but this will generate a class method "new", which is already defined by Loco.
+  --> tests/ui/attributes_enum__test_reserved_enum_values.rs:17:5
+   |
+17 |     New = 0,
+   |     ^^^
+
+error: You tried to define an enum named "status_1" on the model "Book", but this will generate an instance method "valid", which is already defined by Loco.
+  --> tests/ui/attributes_enum__test_reserved_enum_values.rs:22:5
+   |
+22 |     Valid = 0,
+   |     ^^^^^
+
+error: You tried to define an enum named "status_2" on the model "Book", but this will generate an instance method "save", which is already defined by Loco.
+  --> tests/ui/attributes_enum__test_reserved_enum_values.rs:27:5
+   |
+27 |     Save = 0,
+   |     ^^^^
+
+error: You tried to define an enum named "status_4" on the model "Book", but this will generate a class method "public", which is already defined by Loco.
+  --> tests/ui/attributes_enum__test_reserved_enum_values.rs:37:5
+   |
+37 |     Public = 0,
+   |     ^^^^^^
+
+error: You tried to define an enum named "status_5" on the model "Book", but this will generate a class method "private", which is already defined by Loco.
+  --> tests/ui/attributes_enum__test_reserved_enum_values.rs:42:5
+   |
+42 |     Private = 0,
+   |     ^^^^^^^
+
+error: You tried to define an enum named "status_6" on the model "Book", but this will generate a class method "protected", which is already defined by Loco.
+  --> tests/ui/attributes_enum__test_reserved_enum_values.rs:47:5
+   |
+47 |     Protected = 0,
+   |     ^^^^^^^^^
+
+error: You tried to define an enum named "status_7" on the model "Book", but this will generate a class method "name", which is already defined by Loco.
+  --> tests/ui/attributes_enum__test_reserved_enum_values.rs:52:5
+   |
+52 |     Name = 0,
+   |     ^^^^
+
+error: You tried to define an enum named "status_8" on the model "Book", but this will generate a class method "superclass", which is already defined by Loco.
+  --> tests/ui/attributes_enum__test_reserved_enum_values.rs:57:5
+   |
+57 |     Superclass = 0,
+   |     ^^^^^^^^^^
+
+error: You tried to define an enum named "status_9" on the model "Book", but this will generate an instance method "id", which is already defined by Loco.
+  --> tests/ui/attributes_enum__test_reserved_enum_values.rs:62:5
+   |
+62 |     Id = 0,
+   |     ^^
+
+error[E0592]: duplicate definitions with name `proposed`
+  --> tests/ui/attributes_enum__test_reserved_enum_values.rs:8:1
+   |
+ 8 | #[db_enum(int, on(Book::status))]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ duplicate definitions for `proposed`
+...
+30 | #[db_enum(int, on(Book::status_3))]
+   | ----------------------------------- other definition for `proposed`
+   |
+   = note: this error originates in the attribute macro `db_enum` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0592]: duplicate definitions with name `not_proposed`
+  --> tests/ui/attributes_enum__test_reserved_enum_values.rs:8:1
+   |
+ 8 | #[db_enum(int, on(Book::status))]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ duplicate definitions for `not_proposed`
+...
+30 | #[db_enum(int, on(Book::status_3))]
+   | ----------------------------------- other definition for `not_proposed`
+   |
+   = note: this error originates in the attribute macro `db_enum` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0592]: duplicate definitions with name `is_proposed`
+  --> tests/ui/attributes_enum__test_reserved_enum_values.rs:8:1
+   |
+ 8 | #[db_enum(int, on(Book::status))]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ duplicate definitions for `is_proposed`
+...
+30 | #[db_enum(int, on(Book::status_3))]
+   | ----------------------------------- other definition for `is_proposed`
+   |
+   = note: this error originates in the attribute macro `db_enum` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0592]: duplicate definitions with name `set_proposed`
+  --> tests/ui/attributes_enum__test_reserved_enum_values.rs:8:1
+   |
+ 8 | #[db_enum(int, on(Book::status))]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ duplicate definitions for `set_proposed`
+...
+30 | #[db_enum(int, on(Book::status_3))]
+   | ----------------------------------- other definition for `set_proposed`
+   |
+   = note: this error originates in the attribute macro `db_enum` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0592]: duplicate definitions with name `__in_set_proposed`
+  --> tests/ui/attributes_enum__test_reserved_enum_values.rs:8:1
+   |
+ 8 | #[db_enum(int, on(Book::status))]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ duplicate definitions for `__in_set_proposed`
+...
+30 | #[db_enum(int, on(Book::status_3))]
+   | ----------------------------------- other definition for `__in_set_proposed`
+   |
+   = note: this error originates in the attribute macro `db_enum` (in Nightly builds, run with -Z macro-backtrace for more info)

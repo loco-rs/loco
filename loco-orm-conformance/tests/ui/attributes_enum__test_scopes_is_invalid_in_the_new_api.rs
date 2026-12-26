@@ -1,9 +1,9 @@
-// enum_test.rb:884 `enum :status, [..], _scopes = false` raises `ArgumentError` ("invalid option(s):
-// :_scopes"). `#[db_enum]` has no such option, so no scope is generated on the model: `Book::proposed` is the missing item (a scope is a typed filter, `Book::filter(Book::status.eq(..))`).
+// enum_test.rb:884 `enum :status, [:proposed, :written, :published], _scopes: ..` raises `ArgumentError` ("invalid option(s):
+// :_scopes"). `on(..)` names the options it takes and refuses `_scopes`.
 
 use loco_orm::prelude::*;
 
-#[db_enum(int)]
+#[db_enum(int, on(Book::status, _scopes = false))]
 pub enum BStatus {
     Proposed = 0,
     Written = 1,
@@ -13,11 +13,8 @@ pub enum BStatus {
 #[model(table_name = "books")]
 pub struct Book {
     pub id: Id<Book, i32>,
+    #[column(default)]
     pub status: Option<BStatus>,
 }
 
-fn main() {
-    let _ = Book::proposed();
-}
-
-// probe-expects: E0599
+fn main() {}
