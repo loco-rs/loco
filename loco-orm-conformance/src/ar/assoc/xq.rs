@@ -50,8 +50,8 @@ pub struct TitlePrimaryKeyTopic {
 }
 
 macro_rules! topic {
-    ($($opt:tt)*) => {
-        #[model(table_name = "topics", $($opt)*)]
+    (content: [$($content:tt)*] $(, $($opt:tt)*)?) => {
+        #[model(table_name = "topics" $(, $($opt)*)?)]
         pub struct Topic {
             pub id: Id<Topic>,
             #[column(max_len = 250)]
@@ -61,7 +61,7 @@ macro_rules! topic {
             pub written_on: Option<NaiveDateTime>,
             pub bonus_time: Option<Time>,
             pub last_read: Option<Date>,
-            pub content: Option<String>,
+            pub content: $($content)*,
             pub important: Option<String>,
             pub binary_content: Option<Vec<u8>>,
             #[column(default)]
@@ -88,7 +88,7 @@ macro_rules! topic {
 pub mod shouting {
     use super::*;
 
-    topic!(inspect);
+    topic!(content: [Option<String>], inspect);
 
     impl Inspect for Topic {
         fn inspect_attribute(&self, column: ColumnRef<Self>, shown: String) -> String {
@@ -105,13 +105,20 @@ pub mod shouting {
 pub mod inspecting {
     use super::*;
 
-    topic!(inspect);
+    topic!(content: [Option<String>], inspect);
 
     impl Inspect for Topic {
         fn inspect_override(&self) -> Option<String> {
             Some("inspecting topic".to_owned())
         }
     }
+}
+
+/// `Topic` with its `serialize :content`: the inspected `content` is the decoded value.
+pub mod decoded {
+    use super::*;
+
+    topic!(content: [Coded<Yaml<serde_json::Value>>]);
 }
 
 /// `class NonExistentTable < ActiveRecord::Base; end`: no such table.

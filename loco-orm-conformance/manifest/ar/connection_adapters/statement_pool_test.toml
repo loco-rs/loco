@@ -11,4 +11,6 @@ area = "adapters"
 ruby = "test_#delete_doesn't_call_dealloc_if_the_statement_didn't_exist"
 class = "ActiveRecord::ConnectionAdapters::StatementPoolTest"
 kind = "test"
-status = "na(R15)"
+status = "na(R14)"
+decision = "D4403"
+tags = ["d4403:was:na(R15)"]

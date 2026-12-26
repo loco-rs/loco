@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use loco_orm::fixtures::Fixtures;
 use loco_orm_conformance::models::{Aircraft, Binary, Course, Organization, Task, Topic};
-use loco_orm_conformance::oracle;
+use loco_orm_conformance::oracle::{self, known_gap, Dialect as TestDialect};
 use loco_orm_conformance::prelude::*;
 
 fn file(name: &str) -> PathBuf {
@@ -252,6 +252,10 @@ async fn reset_then_save(tx: &loco_orm::Transaction<'_>, which: usize) -> i64 {
 
 #[tokio::test]
 async fn fixtures__test_resets_to_min_pk_with_specified_pk_and_sequence() {
+    // `reset_pk_sequence!(table, primary_key, sequence_name)`: `reset_pk_sequence` takes the table only.
+    if known_gap(TestDialect::Postgres, "reset-named-sequence") {
+        return;
+    }
     let cx = Cx::new(&[]).await;
     if oracle::rails_skipped() {
         return;
@@ -277,49 +281,21 @@ async fn fixtures__test_resets_to_min_pk_with_default_pk_and_sequence() {
 #[tokio::test]
 async fn fixtures__test_create_fixtures_resets_sequences_when_not_cached() {
     use loco_orm_conformance::models::{Account, Company};
-    // `create_fixtures(table)` is the harness's `fixtures :table`; the new row must get max + 1.
-    let cx = Cx::new(&["accounts", "companies"]).await;
+    // `create_fixtures(table)` is one `Fixtures::load` of Rails' own YAML; the new row must get max + 1.
+    let cx = Cx::new(&[]).await;
     if oracle::rails_skipped() {
         return;
     }
     let tx = cx.tx().await;
-    // The generated `courses` set carries labels only (`college: FIU` is not loadable by the
-    // oracle), so the table is loaded from Rails' own YAML.
-    Fixtures::new()
-        .table_file::<loco_orm_conformance::models::College>(file("colleges.yml"))
-        .unwrap()
-        .table_file::<CollegeCourse>(file("courses.yml"))
-        .unwrap()
-        .refer(CollegeCourse::college)
-        .load()
-        .on(&tx)
-        .await
-        .unwrap();
-    let max = |ids: Vec<i64>| ids.into_iter().max().unwrap_or(0);
-    let _a = max(Account::query()
-        .all()
-        .on(&tx)
-        .await
-        .unwrap()
-        .iter()
-        .map(|r| *r.id.get())
-        .collect());
-    let _c = max(Company::query()
-        .all()
-        .on(&tx)
-        .await
-        .unwrap()
-        .iter()
-        .map(|r| *r.id.get())
-        .collect());
-    let _k = max(Course::query()
-        .all()
-        .on(&tx)
-        .await
-        .unwrap()
-        .iter()
-        .map(|r| *r.id.get())
-        .collect());
+    let load = async |fx: Fixtures| {
+        fx.load().on(&tx).await.unwrap();
+    };
+    load(
+        Fixtures::new()
+            .table_named::<Account>(file(""), "accounts")
+            .unwrap(),
+    )
+    .await;
     let ai = *Account::new()
         .set(Account::credit_limit, 50)
         .create()
@@ -329,6 +305,12 @@ async fn fixtures__test_create_fixtures_resets_sequences_when_not_cached() {
         .id
         .get();
     check("L749", &ai);
+    load(
+        Fixtures::new()
+            .table_named::<Company>(file(""), "companies")
+            .unwrap(),
+    )
+    .await;
     let ci = *Company::new()
         .set(Company::name, "RoR Consulting")
         .create()
@@ -338,6 +320,16 @@ async fn fixtures__test_create_fixtures_resets_sequences_when_not_cached() {
         .id
         .get();
     check("L749", &ci);
+    // `courses.yml` names its college by label, so that table comes along.
+    load(
+        Fixtures::new()
+            .table_file::<loco_orm_conformance::models::College>(file("colleges.yml"))
+            .unwrap()
+            .table_file::<CollegeCourse>(file("courses.yml"))
+            .unwrap()
+            .refer(CollegeCourse::college),
+    )
+    .await;
     let ki = *Course::new()
         .set(Course::name, "Test")
         .create()

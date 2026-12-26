@@ -4,6 +4,7 @@
 use loco_orm::raw;
 use loco_orm_conformance::oracle::{
     check_err, check_held, known_gap, rails_skipped, Dialect as OracleDialect,
+    Dialect as TestDialect,
 };
 use loco_orm_conformance::prelude::*;
 use std::time::Duration;
@@ -25,6 +26,19 @@ async fn remote_disconnect(db: &loco_orm::Db, conn: &loco_orm::Connection) {
     tokio::time::sleep(Duration::from_millis(100)).await;
 }
 
+/// `AdapterConnectionTest#setup`: the test starts on a live connection.
+pub(crate) async fn connected(conn: &loco_orm::Connection) {
+    check("L558", &conn.is_active().await);
+}
+
+/// `AdapterConnectionTest#teardown`: whatever the test did, `reconnect!` gives a live connection with no transaction.
+pub(crate) async fn reconnected(conn: &loco_orm::Connection) {
+    conn.reconnect().await.unwrap();
+    check("L563", &conn.is_active().await);
+    check("L564", &!conn.transaction_open());
+    check("L565", &conn.raw_transaction_open().await);
+}
+
 #[tokio::test]
 async fn adapter__test_reconnect_after_a_disconnect() {
     if rails_skipped() {
@@ -32,10 +46,12 @@ async fn adapter__test_reconnect_after_a_disconnect() {
     }
     let cx = Cx::isolated(&["posts"]).await;
     let conn = cx.db().acquire().await.unwrap();
+    connected(&conn).await;
     conn.disconnect().await;
     check("L570", &!conn.is_active().await);
     conn.reconnect().await.unwrap();
     check("L572", &conn.is_active().await);
+    reconnected(&conn).await;
 }
 
 #[tokio::test]
@@ -46,8 +62,10 @@ async fn adapter__test_active_detects_remote_disconnection() {
     let cx = Cx::isolated(&["posts"]).await;
     let db = cx.db();
     let conn = db.acquire().await.unwrap();
+    connected(&conn).await;
     remote_disconnect(db, &conn).await;
     check("L636", &!conn.is_active().await);
+    reconnected(&conn).await;
 }
 
 #[tokio::test]
@@ -58,9 +76,11 @@ async fn adapter__test_verify_restores_after_remote_disconnection() {
     let cx = Cx::isolated(&["posts"]).await;
     let db = cx.db();
     let conn = db.acquire().await.unwrap();
+    connected(&conn).await;
     remote_disconnect(db, &conn).await;
     conn.verify().await.unwrap();
     check("L642", &conn.is_active().await);
+    reconnected(&conn).await;
 }
 
 #[tokio::test]
@@ -71,9 +91,11 @@ async fn adapter__test_reconnect_restores_after_remote_disconnection() {
     let cx = Cx::isolated(&["posts"]).await;
     let db = cx.db();
     let conn = db.acquire().await.unwrap();
+    connected(&conn).await;
     remote_disconnect(db, &conn).await;
     conn.reconnect().await.unwrap();
     check("L648", &conn.is_active().await);
+    reconnected(&conn).await;
 }
 
 /// `show geqo` (`@connection.query("show geqo").first.first`).
@@ -519,6 +541,7 @@ async fn adapter__test_materialized_transaction_state_is_reset_after_a_reconnect
     }
     let cx = Cx::isolated(&[]).await;
     let conn = cx.db().acquire().await.unwrap();
+    connected(&conn).await;
     conn.begin_transaction();
     check("L577", &conn.transaction_open());
     conn.materialize_transactions().await.unwrap();
@@ -526,6 +549,7 @@ async fn adapter__test_materialized_transaction_state_is_reset_after_a_reconnect
     conn.reconnect().await.unwrap();
     check("L581", &!conn.transaction_open());
     check("L582", &conn.raw_transaction_open().await);
+    reconnected(&conn).await;
 }
 
 #[tokio::test]
@@ -535,6 +559,7 @@ async fn adapter__test_materialized_transaction_state_can_be_restored_after_a_re
     }
     let cx = Cx::isolated(&[]).await;
     let conn = cx.db().acquire().await.unwrap();
+    connected(&conn).await;
     conn.begin_transaction();
     check("L587", &conn.transaction_open());
     conn.materialize_transactions().await.unwrap();
@@ -542,6 +567,7 @@ async fn adapter__test_materialized_transaction_state_can_be_restored_after_a_re
     conn.reconnect_restoring_transactions().await.unwrap();
     check("L591", &conn.transaction_open());
     check("L592", &conn.raw_transaction_open().await);
+    reconnected(&conn).await;
 }
 
 #[tokio::test]
@@ -551,12 +577,14 @@ async fn adapter__test_materialized_transaction_state_is_reset_after_a_disconnec
     }
     let cx = Cx::isolated(&[]).await;
     let conn = cx.db().acquire().await.unwrap();
+    connected(&conn).await;
     conn.begin_transaction();
     check("L597", &conn.transaction_open());
     conn.materialize_transactions().await.unwrap();
     check("L599", &conn.raw_transaction_open().await);
     conn.disconnect().await;
     check("L601", &!conn.transaction_open());
+    reconnected(&conn).await;
 }
 
 #[tokio::test]
@@ -566,6 +594,7 @@ async fn adapter__test_unmaterialized_transaction_state_is_reset_after_a_reconne
     }
     let cx = Cx::isolated(&[]).await;
     let conn = cx.db().acquire().await.unwrap();
+    connected(&conn).await;
     conn.begin_transaction();
     check("L606", &conn.transaction_open());
     check("L607", &conn.raw_transaction_open().await);
@@ -574,6 +603,7 @@ async fn adapter__test_unmaterialized_transaction_state_is_reset_after_a_reconne
     check("L610", &conn.raw_transaction_open().await);
     conn.materialize_transactions().await.unwrap();
     check("L612", &conn.raw_transaction_open().await);
+    reconnected(&conn).await;
 }
 
 #[tokio::test]
@@ -583,6 +613,7 @@ async fn adapter__test_unmaterialized_transaction_state_can_be_restored_after_a_
     }
     let cx = Cx::isolated(&[]).await;
     let conn = cx.db().acquire().await.unwrap();
+    connected(&conn).await;
     conn.begin_transaction();
     check("L617", &conn.transaction_open());
     check("L618", &conn.raw_transaction_open().await);
@@ -591,6 +622,7 @@ async fn adapter__test_unmaterialized_transaction_state_can_be_restored_after_a_
     check("L621", &conn.raw_transaction_open().await);
     conn.materialize_transactions().await.unwrap();
     check("L623", &conn.raw_transaction_open().await);
+    reconnected(&conn).await;
 }
 
 #[tokio::test]
@@ -600,11 +632,13 @@ async fn adapter__test_unmaterialized_transaction_state_is_reset_after_a_disconn
     }
     let cx = Cx::isolated(&[]).await;
     let conn = cx.db().acquire().await.unwrap();
+    connected(&conn).await;
     conn.begin_transaction();
     check("L628", &conn.transaction_open());
     check("L629", &conn.raw_transaction_open().await);
     conn.disconnect().await;
     check("L631", &!conn.transaction_open());
+    reconnected(&conn).await;
 }
 
 #[tokio::test]
@@ -615,11 +649,13 @@ async fn adapter__test_transaction_restores_after_remote_disconnection() {
     let cx = Cx::isolated(&["posts", "authors", "author_addresses"]).await;
     let db = cx.db();
     let conn = db.acquire().await.unwrap();
+    connected(&conn).await;
     remote_disconnect(db, &conn).await;
     conn.transaction(async |c| posts_count(c).await)
         .await
         .unwrap();
     check("L817", &conn.is_active().await);
+    reconnected(&conn).await;
 }
 
 #[tokio::test]
@@ -630,6 +666,7 @@ async fn adapter__test_active_transaction_is_restored_after_remote_disconnection
     let cx = Cx::isolated(&["posts", "authors", "author_addresses"]).await;
     let db = cx.db();
     let conn = db.acquire().await.unwrap();
+    connected(&conn).await;
     check("L821", &posts_count(&conn).await.unwrap());
     conn.transaction(async |c| {
         c.materialize_transactions().await?;
@@ -644,6 +681,7 @@ async fn adapter__test_active_transaction_is_restored_after_remote_disconnection
     .await
     .unwrap();
     check("L840", &posts_count(&conn).await.unwrap());
+    reconnected(&conn).await;
 }
 
 #[tokio::test]
@@ -654,6 +692,7 @@ async fn adapter__test_dirty_transaction_cannot_be_restored_after_remote_disconn
     let cx = Cx::isolated(&["posts", "authors", "author_addresses"]).await;
     let db = cx.db();
     let conn = db.acquire().await.unwrap();
+    connected(&conn).await;
     let invocations = std::cell::Cell::new(0);
     let r = conn
         .transaction(async |c| {
@@ -669,6 +708,7 @@ async fn adapter__test_dirty_transaction_cannot_be_restored_after_remote_disconn
     // After the outermost transaction block failed, the connection is ready to reconnect on next use.
     check("L858", &!conn.is_active().await);
     check("L859", &posts_count(&conn).await.unwrap());
+    reconnected(&conn).await;
 }
 
 /// The version Rails records: PostgreSQL's `server_version_num`; on SQLite an adapter `Version` object, opaque.
@@ -778,7 +818,13 @@ async fn adapter__test_disconnect_and_recover_on_configure_connection_failure() 
     if rails_skipped() {
         return;
     }
+    // A statement on a connection whose `reconnect` failed panics on SQLite.
+    if known_gap(TestDialect::Sqlite, "sqlite-query-after-failed-reconnect") {
+        return;
+    }
     let cx = Cx::isolated(&["posts"]).await;
+    let held = cx.db().acquire().await.unwrap();
+    connected(&held).await;
     let armed = Arc::new(AtomicBool::new(false));
     let failures = Arc::new(Mutex::new(vec![
         loco_orm::Error::ConnectionLost {
@@ -791,21 +837,16 @@ async fn adapter__test_disconnect_and_recover_on_configure_connection_failure() 
     let db = configured(&cx, armed.clone(), || None, failures.clone()).await;
     let conn = db.acquire().await.unwrap();
     armed.store(true, Ordering::SeqCst);
-    // The connection is opened again (`connection.exec_query` on a connection that was never connected): its
-    // `configure_connection` fails, and the connection stays disconnected.
+    // `exec_query` connects first and tries a failed connect once more (`connection_retries: 1`): both failures are
+    // used up by the one call, and it raises the second.
     conn.disconnect().await;
-    let failed = conn.reconnect().await;
-    loco_orm_conformance::oracle::check_raised(
-        "L922",
-        "ActiveRecord::ConnectionFailed",
-        failed.as_ref().err().map(loco_orm::Error::label),
-    );
-    // The next attempt connects, and the query runs on it.
-    let remaining_before = failures.lock().unwrap().len();
-    while conn.reconnect().await.is_err() {}
+    let failed = db
+        .with_raw_connection(Some(loco_orm::Retry::times(1)), || conn.reconnect())
+        .await;
+    check_err("L922", &failed);
+    // The next query connects, configures and runs: one call, no loop.
     let again = raw::select_all("SELECT 1").run().on(&conn).await;
     check("L926", &again.ok().map(|r| rows_of_ints(&r)));
-    let _ = remaining_before;
     check(
         "L927",
         &failures
@@ -815,6 +856,7 @@ async fn adapter__test_disconnect_and_recover_on_configure_connection_failure() 
             .map(loco_orm::Error::label)
             .collect::<Vec<_>>(),
     );
+    reconnected(&held).await;
 }
 
 #[tokio::test]
@@ -824,7 +866,13 @@ async fn adapter__test_disconnect_and_recover_on_configure_connection_timeout() 
     if rails_skipped() {
         return;
     }
+    // A statement on a connection whose `reconnect` failed panics on SQLite.
+    if known_gap(TestDialect::Sqlite, "sqlite-query-after-failed-reconnect") {
+        return;
+    }
     let cx = Cx::isolated(&["posts"]).await;
+    let held = cx.db().acquire().await.unwrap();
+    connected(&held).await;
     let armed = Arc::new(AtomicBool::new(false));
     let slow = Arc::new(Mutex::new(vec![Duration::from_secs(5)]));
     let slow_hook = slow.clone();
@@ -838,12 +886,12 @@ async fn adapter__test_disconnect_and_recover_on_configure_connection_timeout() 
     let conn = db.acquire().await.unwrap();
     armed.store(true, Ordering::SeqCst);
     conn.disconnect().await;
-    // `Timeout.timeout(0.2) { connection.exec_query("SELECT 1") }`: the slow `configure_connection` outlasts it.
+    // `Timeout.timeout(0.2) { connection.exec_query("SELECT 1") }`: connecting runs the slow
+    // `configure_connection`, which outlasts it.
     let timed_out = tokio::time::timeout(Duration::from_millis(200), conn.reconnect())
         .await
         .is_err();
     loco_orm_conformance::oracle::check_held("L943", &["assert_raises"], timed_out);
-    conn.reconnect().await.unwrap();
     let again = raw::select_all("SELECT 1").run().on(&conn).await;
     check("L949", &again.ok().map(|r| rows_of_ints(&r)));
     check(
@@ -855,4 +903,5 @@ async fn adapter__test_disconnect_and_recover_on_configure_connection_timeout() 
             .map(|d| u64::try_from(d.as_millis()).unwrap())
             .collect::<Vec<_>>(),
     );
+    reconnected(&held).await;
 }

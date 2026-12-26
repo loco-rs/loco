@@ -364,7 +364,7 @@ ruby = "test_Nodes::InfixOperation should handle Contains"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
 status = "port"
-decision = "D66/D75: a jsonb `products.metadata @>` operand; the schema has no jsonb column, and an array bind is not a bind-vs-literal (GAPS-PP)"
+decision = "D4402"
 dialects = ["postgres"]
 tags = ["t1e:was:port", "pp:was:na(R12)"]
 
@@ -376,6 +376,6 @@ ruby = "test_Nodes::InfixOperation should handle Overlaps"
 class = "Arel::Visitors::PostgresTest"
 kind = "it"
 status = "port"
-decision = "D75: `Vec<T>` columns have `overlaps`, so the row is expressible; the array bind is not a bind-vs-literal (GAPS-PP)"
+decision = "D4402"
 dialects = ["postgres"]
 tags = ["t1e:was:port", "g2:was:na(R12)", "pp:was:port", "pp:was:na(R12)"]

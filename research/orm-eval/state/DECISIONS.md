@@ -2389,7 +2389,7 @@ Attempted a typed `PgMultirange<T>` (PgKind, binary decoder, migration DSL, ops)
 | D699 | EA | clean-tree failures fixed at root: rebuild quotes schema-qualified tables, stale cte delete_all test, rr_features big stack, schema dump writes .collation(..) | decisions/D699.md |
 | D704 | EA | Clause::Group + Grouped::unscope; relation scope that groups (group_by/having via records()) read by related/preload, refused by join/with | decisions/D704.md |
 | D705 | EA | through-alias with a scoped link in related: already worked since D214; test + guide §421 | decisions/D705.md |
-| D706 | EA | pg-hstore: 40 hstore_test rows ported (ea_pg_hstore, native); Key::hstore = store_accessor over an hstore column; 5 rows stay deferred(pg-hstore) | decisions/D706.md |
+| D706 | EA | pg-hstore: 45 hstore_test rows ported against the recorded run; Key::hstore = store_accessor over an hstore column | decisions/D706.md |
 | D707 | EA | pg-geometric: 28 of 29 geometric_test rows ported (ea_pg_geometric, native); test_hash_assignment stays deferred | decisions/D707.md |
 | D774 | IN | json[]/jsonb[] array columns as Vec<Json<T>> (Element::Json); port postgresql json test_deserialize_with_array | decisions/D774.md |
 | D775 | IN | KPI15 faults on SQLite (held write lock, mid-tx failure, cancelled future, 16 writers, closed pool) and the sixteen-task exhausted pool on both dialects | decisions/D775.md |

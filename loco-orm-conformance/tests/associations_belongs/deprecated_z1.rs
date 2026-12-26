@@ -991,14 +991,15 @@ async fn associations__has_and_belongs_to_many_associations__test_association_2(
             method("deprecated_posts="),
         ),
     );
-    // `assert_equal [post], @category.deprecated_posts` (L1031): a record value, which carries
-    // the sequence-assigned id; the report above is what the row checks.
-    category
+    // `assert_equal [post], @category.deprecated_posts`: the id is the sequence's, so the rows are compared here.
+    let posts = category
         .related(Category::deprecated_posts)
         .all()
         .on(&tx)
         .await
         .unwrap();
+    let ids: Vec<_> = posts.iter().map(|post| post.id).collect();
+    check_held("L1031", &["assert_equal"], ids == [post.id]);
 }
 
 #[tokio::test]
@@ -1042,13 +1043,14 @@ async fn associations__has_and_belongs_to_many_associations__test_singular_assoc
             method("deprecated_post_ids="),
         ),
     );
-    // `assert_equal [post.id], @category.deprecated_post_ids` (L1054): a sequence value.
-    category
+    // `assert_equal [post.id], @category.deprecated_post_ids`: the id is the sequence's.
+    let ids = category
         .assoc(Category::deprecated_posts)
         .ids()
         .on(&tx)
         .await
         .unwrap();
+    check_held("L1054", &["assert_equal"], ids == [post.id]);
 }
 
 // ---- nested attributes (`nested_attributes_test.rb`, unit XI, D2807) -----------------------------------------
@@ -1412,7 +1414,16 @@ async fn associations__has_and_belongs_to_many_associations__test_association() 
             method("deprecated_posts"),
         ),
     );
-    loco_orm_conformance::oracle::check_passes("L1017", posts.len() == deprecated_posts.len());
+    let ids = |posts: &[Post]| {
+        let mut ids: Vec<_> = posts.iter().map(|post| post.id).collect();
+        ids.sort_unstable();
+        ids
+    };
+    check_held(
+        "L1017",
+        &["assert_equal"],
+        ids(&posts) == ids(&deprecated_posts),
+    );
 }
 
 /// `@category.post_ids` reports nothing; `deprecated_post_ids` reports its method (D3614).
@@ -1445,5 +1456,6 @@ async fn associations__has_and_belongs_to_many_associations__test_singular_assoc
             method("deprecated_post_ids"),
         ),
     );
-    loco_orm_conformance::oracle::check_passes("L1040", ids == deprecated_ids);
+    loco_orm_conformance::oracle::check_passes("L1040#0", ids == deprecated_ids);
+    check("L1040#0", &deprecated_ids);
 }

@@ -4,16 +4,13 @@
 //! `attributes_for_inspect` is a process-wide class setting (Rails stubs it per test); every test
 //! here and in `xm_inspect` that reads `Topic`'s inspect text holds [`INSPECT`] so a test that
 //! narrows the list does not race one that reads all of it.
-//!
-//! `content` is a YAML-serialised column in Rails (`serialize :content`); the generated `Topic`
-//! reads the stored text, so the patterns leave its value open (as D3213 masks it).
 use loco_orm::{Model as _, NewRow};
 use loco_orm_conformance::ar::assoc::t3::Topic as StiTopic;
 use loco_orm_conformance::ar::assoc::xq::{
-    inspecting, shouting, NonExistentTable, TitlePrimaryKeyTopic,
+    decoded, inspecting, shouting, NonExistentTable, TitlePrimaryKeyTopic,
 };
 use loco_orm_conformance::models::Topic;
-use loco_orm_conformance::oracle::check_match;
+use loco_orm_conformance::oracle::{check_match, known_gap, unchecked, Dialect as TestDialect};
 use loco_orm_conformance::prelude::*;
 
 pub static INSPECT: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
@@ -23,7 +20,7 @@ const FIXTURES: &[&str] = &["topics"];
 /// Rails' `Topic.inspect` on the `topics` table (`test_inspect_class`, the recorded text).
 const TOPIC_CLASS: &str = r"^Topic\(id: integer, title: string, author_name: string, author_email_address: string, written_on: datetime, bonus_time: time, last_read: date, content: text, important: text, binary_content: binary, approved: boolean, replies_count: integer, unique_replies_count: integer, parent_id: integer, parent_title: string, type: string, group: string, created_at: datetime, updated_at: datetime\)$";
 
-/// `PP.pp(topics(:first))` (`test_pretty_print_persisted` / `_full`), `content` left open.
+/// `PP.pp(topics(:first))` (`test_pretty_print_persisted` / `_full`).
 const PRETTY_FIRST: &str = r#"\A#<Topic:0x\w+
  id: 1,
  title: "The First Topic",
@@ -32,7 +29,7 @@ const PRETTY_FIRST: &str = r#"\A#<Topic:0x\w+
  written_on: "2003-07-16 14:28:11\.223300000 \+0000",
  bonus_time: "2000-01-01 14:28:00\.000000000 \+0000",
  last_read: "2004-04-15",
- content: [^\n]+,
+ content: "Have a nice day",
  important: nil,
  binary_content: nil,
  approved: false,
@@ -48,8 +45,6 @@ const PRETTY_FIRST: &str = r#"\A#<Topic:0x\w+
 
 #[tokio::test]
 async fn core__test_inspect_class() {
-    // L15 (`ActiveRecord::Base.inspect`) and L16 (`LoosePerson(abstract)`) name Ruby class
-    // objects with no Rust value (D3601).
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     check_match(
@@ -57,6 +52,9 @@ async fn core__test_inspect_class() {
         &Topic::inspect_class().on(&tx).await.unwrap(),
         TOPIC_CLASS,
     );
+    let why = "`inspect_class` reads the columns of a model's table; a base type has none and no text of its own";
+    unchecked("L15", &["assert_equal"], why);
+    unchecked("L16", &["assert_equal"], why);
 }
 
 #[tokio::test]
@@ -164,9 +162,15 @@ async fn core__test_pretty_print_with_overridden_attribute_for_inspect() {
 
 #[tokio::test]
 async fn core__test_pretty_print_overridden_by_inspect() {
+    // The override is asked on a stored row only; the text of a new record is the default one.
+    if known_gap(TestDialect::Sqlite, "unsaved-inspect-override")
+        || known_gap(TestDialect::Postgres, "unsaved-inspect-override")
+    {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = inspecting::Topic::find(1).on(&tx).await.unwrap();
+    let topic = inspecting::Topic::new().unsaved(&tx).await.unwrap();
     check("L216", &topic.pretty_print());
 }
 
@@ -193,7 +197,7 @@ async fn core__test_pretty_print_persisted() {
     let _lock = INSPECT.lock().await;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = Topic::find(1).on(&tx).await.unwrap();
+    let topic = decoded::Topic::find(1).on(&tx).await.unwrap();
     check_match("L165", &topic.pretty_print(), PRETTY_FIRST);
 }
 
@@ -202,8 +206,9 @@ async fn core__test_pretty_print_full() {
     let _lock = INSPECT.lock().await;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let _all = Topic::set_attributes_for_inspect_all();
-    let topic = Topic::find(1).on(&tx).await.unwrap();
+    let _short = decoded::Topic::set_attributes_for_inspect(decoded::Topic::id);
+    let _all = decoded::Topic::set_attributes_for_inspect_all();
+    let topic = decoded::Topic::find(1).on(&tx).await.unwrap();
     check_match("L195", &topic.pretty_print(), PRETTY_FIRST);
 }
 

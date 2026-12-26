@@ -45,56 +45,85 @@ async fn validations__i18n_validation__test_validates_associated_finds_global_de
     );
 }
 
-/// `Topic.validates_uniqueness_of :title, message: "custom"` over a taken title: the rule hands the message
-/// generator the attribute, the `:taken` kind, the message the rule was given and the refused value
-/// (`generate_message(:title, :taken, topic, message: "custom", value: "unique!")`). The first expansion of
-/// the `COMMON_CASES` template (`given custom message`) serves the row.
+/// Rails' `COMMON_CASES`, one `Topic` per case: the rule with that case's options.
+macro_rules! unique_topic {
+    ($name:ident, $(#[$rule:meta])+) => {
+        #[loco_orm::model(table_name = "topics")]
+        pub struct $name {
+            pub id: loco_orm::Id<$name>,
+            $(#[$rule])+
+            pub title: Option<String>,
+        }
+        impl $name {
+            /// What the rule hands the message generator for the taken title: the `:taken` kind, the refused
+            /// value, and the message (`custom`, or the catalog's when the rule gives none).
+            async fn generates(tx: &loco_orm::Transaction<'_>, custom: Option<&str>) -> bool {
+                let r = $name::new()
+                    .set($name::title, "unique!")
+                    .create()
+                    .on(tx)
+                    .await;
+                let Err(loco_orm::Error::Validation(errors)) = r else {
+                    return false;
+                };
+                let valued: Vec<_> = errors.details_valued().collect();
+                let flagged: Vec<_> = errors.details_flagged().collect();
+                matches!(valued[..], [(name, kind, message, value)]
+                    if name == "title"
+                        && *kind == ErrorKind::Taken
+                        && message == custom.unwrap_or("has already been taken")
+                        && value == Some(&serde_json::json!("unique!")))
+                    && matches!(flagged[..], [(_, _, _, explicit)] if explicit == custom.is_some())
+            }
+        }
+    };
+}
+unique_topic!(NoOptions, #[validate(uniqueness)]);
+unique_topic!(CustomMessage, #[validate(uniqueness(message = "custom"))]);
+unique_topic!(IfCondition, #[validate(uniqueness, when = |_| true)]);
+unique_topic!(UnlessCondition, #[validate(uniqueness, unless = |_| false)]);
+unique_topic!(OnCondition, #[validate(uniqueness, on = [create, update])]);
+
+/// Five of the six `COMMON_CASES`. The sixth gives the rule `format: "jpg"`, an option it does not know, to be
+/// handed on to the translation: `#[validate(..)]` refuses an unknown option when it compiles (D4404).
 #[tokio::test]
 async fn validations__i18n_validation__test_validates_uniqueness_of_on_generated_message_name() {
-    use loco_orm_conformance::ar::va::VaMsgTopic;
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    VaMsgTopic::new()
-        .set(VaMsgTopic::title, "unique!")
+    NoOptions::new()
+        .set(NoOptions::title, "unique!")
         .create()
         .on(&tx)
         .await
         .unwrap();
-    let errors = match VaMsgTopic::new()
-        .set(VaMsgTopic::title, "unique!")
-        .create()
-        .on(&tx)
-        .await
-    {
-        Err(loco_orm::Error::Validation(errors)) => errors,
-        _ => ValidationErrors::new(),
-    };
-    let generated = errors.details_valued().any(|(name, kind, message, value)| {
-        name == "title"
-            && *kind == ErrorKind::Taken
-            && message == "custom"
-            && value == Some(&serde_json::json!("unique!"))
-    }) && errors
-        .details_flagged()
-        .any(|(name, kind, _, explicit)| name == "title" && *kind == ErrorKind::Taken && explicit);
-    loco_orm_conformance::oracle::check_held("L54", &["assert"], generated);
+    let generated = [
+        NoOptions::generates(&tx, None).await,
+        CustomMessage::generates(&tx, Some("custom")).await,
+        IfCondition::generates(&tx, None).await,
+        UnlessCondition::generates(&tx, None).await,
+        OnCondition::generates(&tx, None).await,
+    ];
+    loco_orm_conformance::oracle::check_held("L54", &["assert"], generated.into_iter().all(|g| g));
 }
 
-/// `Topic.validates_associated :replies, message: "custom"` over an invalid reply: the error is filed under
-/// `replies` with `:invalid` and the message the rule was given.
+/// `Topic.validates_associated :replies` over an invalid reply, without options and with `message: "custom"`:
+/// one error under `replies` with `:invalid` and the message of the rule or of the catalog. The rule is a call,
+/// so `if:`, `unless:` and `on:` are the Rust around it and no case of their own (D4404).
 #[tokio::test]
 async fn validations__i18n_validation__test_validates_associated_on_generated_message_name() {
     let _cx = Cx::new(&[]).await;
-    let mut errors = ValidationErrors::new();
-    errors.associated_with(
-        VaTopic::replies,
-        [VaReply::new().set(VaReply::title, "reply").validate()],
-        "custom",
+    let reply = || [VaReply::new().set(VaReply::title, "reply").validate()];
+    let plain = replied_topic_errors();
+    let mut custom = ValidationErrors::new();
+    custom.associated_with(VaTopic::replies, reply(), "custom");
+    let one = |errors: &ValidationErrors, text: &str, given: bool| {
+        let all: Vec<_> = errors.details_flagged().collect();
+        matches!(all[..], [(name, kind, message, explicit)]
+            if name == "replies" && *kind == ErrorKind::Invalid && message == text && explicit == given)
+    };
+    loco_orm_conformance::oracle::check_held(
+        "L64",
+        &["assert"],
+        one(&plain, "is invalid", false) && one(&custom, "custom", true),
     );
-    let generated = errors
-        .details_flagged()
-        .any(|(name, kind, message, explicit)| {
-            name == "replies" && *kind == ErrorKind::Invalid && message == "custom" && explicit
-        });
-    loco_orm_conformance::oracle::check_held("L64", &["assert"], generated);
 }
