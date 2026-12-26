@@ -131,7 +131,7 @@ Source: `src/cli.rs:64-171` (`enum Commands`).
 | `logs` | — | — | `--since <AGE>`, `--level <LEVEL>` | Show the development log |
 | `config show` | — | — | none | Print the merged configuration. Secrets, and values under `settings` that came from an environment variable or a credential, print as `[secret]` |
 | `credentials edit`, `credentials show`, `credentials fetch <NAME>` | — | — | see `--help` | Encrypted credentials |
-| `console` (`c`), `eval`, `runner` | — | `console` and a database feature | see `--help` | A prompt over the models, one expression, or a Rust script |
+| `console` (`c`), `eval`, `runner` | — | a database feature. In a development build without `console`, they [build the app with it](/docs/how-to/use-the-console#1-turn-it-on) | see `--help` | A prompt over the models, one expression, or a Rust script |
 | `describe` | — | — | none | Print the app's models, routes, jobs and tasks |
 | `skills` | — | — | `--check` | Write the generated files of the agent skill |
 | `version` | — | — | none | Print the app version (`cli.rs:155-156`) |
@@ -227,7 +227,7 @@ when it moves anything.
 
 ## 3. `cargo loco --help` (verified output)
 
-The top-level help, of an app built without the `console` feature. The binary is named `<module_name>-cli` (`examples/demo` builds `demo-cli`), and clap takes that name from `argv[0]`; the summary line above the usage is `loco-rs`'s own package description, baked in where `#[command(about)]` is derived (`src/cli.rs:44`), not your app's:
+The top-level help, of an app without a database. With one it also lists `console`, `eval` and `runner`, whether or not the `console` feature is on. The binary is named `<module_name>-cli` (`examples/demo` builds `demo-cli`), and clap takes that name from `argv[0]`; the summary line above the usage is `loco-rs`'s own package description, baked in where `#[command(about)]` is derived (`src/cli.rs:44`), not your app's:
 
 ```sh
 The one-person framework for Rust

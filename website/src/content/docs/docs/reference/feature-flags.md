@@ -35,7 +35,7 @@ Some things need no feature at all: the in-memory cache, background workers (the
 | `notifications` | off | `dep:reqwest` (rustls), `dep:hmac`, `dep:sha2` | The `Notifier` trait (in the prelude), Slack, signed-webhook and email channels, the `notifications` queue worker, and `cargo loco generate notifier <name>`. The email channel also needs `mailer`. See [Send notifications](/docs/how-to/send-notifications). |
 | `embedded-assets` | off | (empty — build-time flag) | Embeds the app's `assets/` directory into the compiled binary and swaps the view engine's asset loading accordingly, instead of reading assets from disk at runtime. |
 | `compression-full` | off | `tower-http/compression-full` | brotli, deflate and zstd for the `compression` middleware, on top of the always-built gzip. zstd is a C build of libzstd. |
-| `console` | off | `cli`, `loco-orm/console`, `dep:rustyline` | `cargo loco console`, `eval` and `runner`. Apps from `loco new` with a database turn it on through their own `console` feature. |
+| `console` | off | `cli`, `loco-orm/console`, `dep:rustyline` | `cargo loco console`, `eval` and `runner`. An app from `loco new` with a database has a `console` feature of its own for it: a development build turns it on when one of the three commands is first used, a release with `--features console`. |
 
 Two more flags are for a `[dev-dependencies]` entry, not for the app itself:
 

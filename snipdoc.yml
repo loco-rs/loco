@@ -9,7 +9,7 @@ snippets:
     content: cd ./examples/demo && cargo loco --help
     path: ./snipdoc.yml
   build-command:
-    content: cargo build --release
+    content: cargo build --release --features console
     path: ./snipdoc.yml
   quick-installation-command:
     content: |-

@@ -10,8 +10,10 @@ Goal: get a Loco app running on a production host. Loco compiles to a single sel
 ## 1. Build the release binary
 
 ```sh
-cargo build --release
+cargo build --release --features console
 ```
+
+`--features console` puts `console`, `eval` and `runner` in the binary. Leave it out if you will not use them on the server, or if the app has no such feature (one without a database).
 
 Your binary name matches the `[package] name` in `Cargo.toml` (with a `-cli` suffix, e.g. `myapp-cli`), and lands in `./target/release/`.
 
@@ -102,6 +104,8 @@ cargo install cargo-lambda
 cargo lambda build --release --arm64 --output-format zip
 cargo lambda deploy --enable-function-url
 ```
+
+The Lambda binary has no command line, so it needs no `console` feature.
 
 `deploy` creates the function, an execution role, and a public **Function URL**, then prints the HTTPS endpoint. Set secrets with `cargo lambda deploy --enable-function-url --env-var DATABASE_URL=... --env-var JWT_SECRET=...` (or wire Secrets Manager).
 

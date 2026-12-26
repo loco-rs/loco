@@ -404,7 +404,8 @@ client or driver, hashing, image work, a long loop.
 | `cache.kind is Null, which stores nothing`, or `ctx.cache.get(..)` that never finds anything | Add `cache: {kind: InMem}` to `config/<env>.yaml`: `recipes/cache.md`. |
 | `attempting to send email but no email sender configured` | Set `mailer.smtp` with `enable: true` in `config/<env>.yaml`, or `mailer.stub: true` in a test. |
 | ``the name `posts` is taken twice`` | Name one of the two routes something else with `.name("..")`. `cargo loco routes` fails with the same text. |
-| `` `console` needs the `console` cargo feature `` | Put `console` in `default` under `[features]`, or build with that feature on. |
+| `` `console` needs a `console` feature, which this app does not have `` | Add `console = ["loco-rs/console"]` under `[features]` in `Cargo.toml`. |
+| `` `console` is not built into this program `` | A release, or a program away from its sources: build it with `cargo build --release --features console`. |
 | `could not decrypt the production credentials` | `LOCO_MASTER_KEY` or `config/credentials/<env>.key` is not the key the file was written with. The variable wins over the file. |
 | `` `Post` is marked for strict_loading `` | The code reads an association that was not loaded. Add `.preload(Post::comments)` to the query. |
 | `400`, `415` or `422` with `{"error":"Bad Request"}` | The body could not be parsed. In development `debug.exception` in the answer says why (``missing field `title` ``); in production `error` in the request's log line does. |

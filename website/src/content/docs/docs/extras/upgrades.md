@@ -1208,6 +1208,17 @@ Mount a volume on `log/` if the file is to outlive the container. See [Run a wri
 
 `cargo loco app update` compares your app's config, `bin/`, CI and tooling files with what `loco new` writes now, and asks about each difference, which it shows first. `--pretend` only reports.
 
+## The console is built on first use
+
+An app from 1.x that wants [the console](/docs/how-to/use-the-console) adds this feature to its `Cargo.toml`:
+
+```toml
+[features]
+console = ["loco-rs/console"]
+```
+
+An app made with a development version of 2.0 may also have `default = ["console"]`. It works as before, but new apps no longer have that line: development builds are faster without the console, and `cargo loco console`, `eval` and `runner` build the app with it on first use. To change yours, remove `console` from `default`, and add `--features console` to the release build in your `Dockerfile` or deploy script. Otherwise the release does not have the three commands.
+
 ## Jobs of dead workers come back, and jobs follow transactions
 
 **Jobs of a killed worker are run again.** Nothing has to be configured any more. A job may therefore run twice, so check that a second run does no harm. See [when a worker dies](/docs/how-to/choose-queue-backend#when-a-worker-dies). Jobs that were already stuck in `processing` when you upgraded do not say which process had them, and are left alone: once every old worker has stopped, run `cargo loco jobs requeue` (with `--write` in production). If you had set `queue.reaper` for this alone, you can remove it.

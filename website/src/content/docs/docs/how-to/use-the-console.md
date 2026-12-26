@@ -9,15 +9,24 @@ Goal: look at data, try a query or run a one-off script against your app, withou
 
 ## 1. Turn it on
 
-A new app with a database has this already. The commands are behind the `console` cargo feature, so a release build can leave them out. In your app's `Cargo.toml`:
+A new app with a database has this already: a `console` cargo feature in its `Cargo.toml`.
 
 ```toml
 [features]
-default = ["console"]
 console = ["loco-rs/console"]
 ```
 
-`cargo build --release --no-default-features` builds without it. It needs a database driver (`sqlite` or `postgres`).
+`cargo loco start`, `cargo build` and `cargo test` compile without it, which is faster. The first `console`, `eval` or `runner` builds the app with it, says so on stderr, and carries on. Cargo keeps both programs, so later uses build only what you changed, and switching between `start` and `console` builds nothing. After an edit, each of the two programs is compiled when it is next used.
+
+The second build has the features of the program you ran. A feature of another crate that you turned on on the command line (`--features tokio/full`) is not repeated.
+
+A release never builds itself. The `Dockerfile` of a new app and the one from `cargo loco generate deployment docker` build the console in; elsewhere, ask for it:
+
+```sh
+cargo build --release --features console
+```
+
+Without it the three commands end with status 2 and the error `feature_off`. The feature needs a database driver (`sqlite` or `postgres`). To have the console in every build, add `default = ["console"]`.
 
 List the models the console can name in `src/app.rs`. `cargo loco generate model` adds a line at the marker:
 
