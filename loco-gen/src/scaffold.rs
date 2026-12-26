@@ -83,6 +83,11 @@ pub fn generate(
                 .to_string(),
         ));
     }
+    let missing = if exports {
+        crate::frontend::missing(&appinfo.working_dir, flavor != Flavor::Inertia)?
+    } else {
+        Vec::new()
+    };
     let mut gen_result = model::generate(rrgen, name, with_tz, fields, appinfo)?;
 
     let api_columns = column::columns_from_fields(fields)?;
@@ -113,6 +118,12 @@ pub fn generate(
         let res = render_template(rrgen, Path::new(template), &api_vars)?;
         gen_result.rrgen.extend(res.rrgen);
         gen_result.local_templates.extend(res.local_templates);
+    }
+    for file in missing {
+        files::write(&file.path, file.content)?;
+        gen_result.rrgen.push(crate::GenResult::Generated {
+            message: Some(file.message),
+        });
     }
     Ok(gen_result)
 }

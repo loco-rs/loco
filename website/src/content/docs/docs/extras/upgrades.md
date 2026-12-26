@@ -1173,8 +1173,10 @@ whose meaning or default changed:
 Commands that write in production need `--write`, in deploy scripts, cron and
 CI too ([details](#production-writes-need---write)). `cargo loco app update
 --pretend` shows the optional differences with a new app's files; the list is
-long. Its `src/bin/main.rs` calls a `main` function in `src/app.rs`
-([the code](#migrations-move-to-srcmigrations-and-use-the-schema-dsl)); write that first.
+long. It leaves `src/bin/main.rs` out until `src/app.rs` has the `main` function
+the new one calls, and prints that function. `--yes` replaces your `config/` with
+that of a new app, without your own settings, queue and `api_key` strategy: commit
+first, and go through `git diff config/` after it.
 
 The `frontend/` of a clientside app stays as it is, and `app update` doesn't look
 at it: the `spa` middleware still serves `frontend/dist`, and the pages keep calling
@@ -1278,9 +1280,9 @@ routes.scope("/api", |api| {
 });
 ```
 
-In a clientside app the pages it writes need the new `frontend/src/pager.ts` and
-`frontend/src/api/client.ts`: copy both from an app that 2.0's `loco new --assets clientside`
-wrote, and in `client.ts` change `/api/session` to `/api/auth/login`.
+In a clientside app the first scaffold also adds what its pages use: `frontend/src/pager.ts`, and
+`errors` on `ApiClientError` in `frontend/src/api/client.ts`. If you changed that part of the
+client, it writes nothing and says what to add.
 
 ### Extensions that do not work with 2.0
 
