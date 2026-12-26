@@ -63,7 +63,10 @@ pub struct UniqReply {
 
 /// `Reply.validates_uniqueness_of(:new_content, scope: :new_parent_id)`: the rule is on the columns
 /// the aliases name.
-#[model(table_name = "topics", alias_attribute(new_content = "content", new_parent_id = "parent_id"))]
+#[model(
+    table_name = "topics",
+    alias_attribute(new_content = "content", new_parent_id = "parent_id")
+)]
 #[belongs_to(topic: RepliedTopic, foreign_key = parent_id)]
 pub struct UniqReplyAliased {
     pub id: Id<UniqReplyAliased>,
