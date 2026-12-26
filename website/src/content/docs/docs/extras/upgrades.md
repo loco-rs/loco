@@ -37,7 +37,7 @@ look it up in [Errors you meet on the way](#errors-you-meet-on-the-way).
 
 Before you start:
 
-- Use Rust 1.95 or newer (`rustup update`), also in your Dockerfile and CI.
+- Use Rust 1.95 or newer (`rustup update`), also in your Dockerfile and CI. Both stages of the Dockerfile need the same Debian: `rust:1.95.0-slim` is Debian 13 now, and what it builds doesn't start on `debian:bookworm-slim`. Write `FROM rust:1.95.0-slim-trixie AS builder` and `FROM debian:trixie-slim`.
 - Be on 1.4 with its tests passing, and with every migration applied in every
   environment (`cargo loco db status`).
 - Check the crates you use against

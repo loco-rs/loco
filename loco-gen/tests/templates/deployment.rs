@@ -32,6 +32,19 @@ fn assert_dockerfile_rust_meets_msrv(dockerfile: &str) {
     );
 }
 
+/// A binary needs the glibc it was linked with, or a later one: both stages name the same Debian.
+fn assert_dockerfile_stages_share_a_debian(dockerfile: &str) {
+    let images: Vec<&str> = dockerfile
+        .lines()
+        .filter_map(|line| line.strip_prefix("FROM "))
+        .filter_map(|image| image.split(' ').next())
+        .collect();
+    let built_on = images[0].rsplit('-').next().unwrap();
+    assert_eq!(images[1], format!("debian:{built_on}-slim"));
+    // That Debian has a glibc that reads packed relocations.
+    assert!(dockerfile.contains("-- -C link-arg=-Wl,-z,pack-relative-relocs\n"));
+}
+
 #[rstest::rstest]
 fn can_generate_docker(
     #[values(vec![], vec![std::path::PathBuf::from("404.html"), PathBuf::from("asset")])]
@@ -84,9 +97,10 @@ fn can_generate_docker(
         );
     });
 
-    assert_dockerfile_rust_meets_msrv(
-        &fs::read_to_string(tree_fs.root.join("Dockerfile")).expect("Dockerfile missing"),
-    );
+    let dockerfile =
+        fs::read_to_string(tree_fs.root.join("Dockerfile")).expect("Dockerfile missing");
+    assert_dockerfile_rust_meets_msrv(&dockerfile);
+    assert_dockerfile_stages_share_a_debian(&dockerfile);
 
     assert_eq!(
         fs::read_to_string(tree_fs.root.join(".dockerignore")).expect(".dockerignore missing"),
