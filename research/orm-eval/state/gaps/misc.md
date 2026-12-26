@@ -2,9 +2,6 @@
 
 | area | row id | missing capability | suggested API | SPEC |
 |---|---|---|---|---|
-| base | `readonly-foreign-key`: base__test_readonly_attributes_on_belongs_to_association | `readonly` on the foreign key of a `belongs_to`, set through the association, is not refused | the changeset checks the key column as it does the others | n/a |
-| base | `unsaved-instant-default`: base__test_default_in_local_time, base__test_default_in_utc, base__test_default_in_utc_with_time_zone, base__test_switching_default_time_zone, base__test_mutating_time_objects, base__test_connection_in_local_time, base__test_connection_in_utc_time | a new record shows NULL for a date or time column that has a default in the table | `unsaved` reads date and time defaults | n/a |
-| persistence | `unsaved-binary-default` (SQLite): defaults__test_default_varbinary_string, defaults__test_default_varbinary_string_that_looks_like_hex | a new record shows NULL for a binary column that has a default in the table | `unsaved` reads binary defaults | n/a |
 | base | `scope-on-root`: base__test_connected_to_many_cannot_be_called_with_classes_that_include_activerecord_base | `Scope::on` takes a root base in its list; Rails raises `NotImplementedError` | refuse the root in the list | n/a |
 | adapters | `sqlite-disconnect-keeps-connection` (SQLite): disconnected__test_reconnects_to_execute_statements_when_disconnected | a statement after `Connection::disconnect()` runs on the old connection | open a new connection, as on PostgreSQL | n/a |
 | encryption | `header-float-null`: encryption__properties__test_validate_allowed_types_on_creation, encryption__properties__test_validate_allowed_types_setting_headers | a header value cannot be a float or nil | `Header::Float`, `Header::Null` | n/a |
