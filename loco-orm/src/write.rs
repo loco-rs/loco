@@ -2439,21 +2439,21 @@ where
                     dialect: db.dialect(),
                 });
             };
-            // Rails nullifies the row of a `has_one` with `update_columns`, which refuses a readonly
-            // column, and those of a `has_many` with `update_all`, which does not.
-            if R::KIND == "has_one" && matches!(how, Dependent::Nullify) {
-                let link = hop
-                    .to_cols()
-                    .into_iter()
-                    .chain(hop.extra.map(|(_, c, _)| c));
-                crate::facts::facts::<R::Target>().writable(link)?;
-            }
             let filter = if R::KIND == "has_one" {
                 // It loads its row and acts on it only when there is one (Rails
                 // `HasOneAssociation#delete`); a `has_many` sends its one statement whatever is there.
                 let held = query.__in_all(db).await?;
                 if held.is_empty() {
                     return Ok(0);
+                }
+                // Rails nullifies it with `update_columns`, which refuses a readonly column; the `update_all` of a
+                // `has_many` does not.
+                if matches!(how, Dependent::Nullify) {
+                    let link = hop
+                        .to_cols()
+                        .into_iter()
+                        .chain(hop.extra.map(|(_, c, _)| c));
+                    model.writable(link)?;
                 }
                 let keys: Vec<_> = held.iter().map(Keyed::key).collect();
                 Some(crate::model::keys_filter::<R::Target>(keys.iter()))

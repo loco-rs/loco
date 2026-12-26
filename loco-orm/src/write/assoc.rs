@@ -1577,6 +1577,7 @@ where
             Ok(found.len() as u64)
         }
         let key = self.key();
+        self.moves.note(children.len());
         in_tx!(db, run::<R, _>; self.owner, &key, children)
     }
 
