@@ -81,22 +81,38 @@ impl<M: crate::model::Keyed> LazyReads for M {
 /// queries are the row's own, a strict row refuses as it does unwrapped.
 impl<T: LazyReads> Readonly<T> {
     /// A query over the rows a relation reaches from this record (`Record::related`).
-    pub fn related<R>(&self, relation: R) -> <T::Mode as crate::load::StrictMode>::Rows<R>
+    pub fn related<R>(
+        &self,
+        relation: R,
+    ) -> <R::Card as crate::load::Cardinality>::RowsOf<R, T::Mode>
     where
         R: crate::load::Relation<Source = T::Model>,
     {
-        crate::model::related_of::<T::Mode, _, _>(self.0.__model(), relation, self.0.__strict())
-    }
-
-    /// [`Self::related`] without the target's default scope.
-    pub fn related_unscoped<R>(&self, relation: R) -> <T::Mode as crate::load::StrictMode>::Rows<R>
-    where
-        R: crate::load::Relation<Source = T::Model>,
-    {
-        crate::model::related_unscoped_of::<T::Mode, _, _>(
+        <R::Card as crate::load::Cardinality>::rows_of::<R, T::Mode>(crate::model::related_of::<
+            T::Mode,
+            _,
+            _,
+        >(
             self.0.__model(),
             relation,
             self.0.__strict(),
+        ))
+    }
+
+    /// [`Self::related`] without the target's default scope.
+    pub fn related_unscoped<R>(
+        &self,
+        relation: R,
+    ) -> <R::Card as crate::load::Cardinality>::RowsOf<R, T::Mode>
+    where
+        R: crate::load::Relation<Source = T::Model>,
+    {
+        <R::Card as crate::load::Cardinality>::rows_of::<R, T::Mode>(
+            crate::model::related_unscoped_of::<T::Mode, _, _>(
+                self.0.__model(),
+                relation,
+                self.0.__strict(),
+            ),
         )
     }
 }

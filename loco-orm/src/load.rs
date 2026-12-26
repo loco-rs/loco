@@ -406,6 +406,14 @@ pub trait Cardinality: Send + Sync + 'static {
     ) -> Self::RowsInN<R>
     where
         Self: Sized;
+    /// What `record.related(rel)` answers for a record in the strict-loading mode `X`. It is looked up
+    /// on the cardinality, so that the compiler points at the argument when that is no relation.
+    #[doc(hidden)]
+    type RowsOf<R: Relation<Card = Self>, X: StrictMode>;
+    #[doc(hidden)]
+    fn rows_of<R: Relation<Card = Self>, X: StrictMode>(rows: X::Rows<R>) -> Self::RowsOf<R, X>
+    where
+        Self: Sized;
     /// The wrapped form of exactly one item.
     #[doc(hidden)]
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Self::Wrap<T>;
@@ -480,6 +488,11 @@ macro_rules! single_rows {
 }
 
 impl Cardinality for One {
+    type RowsOf<R: Relation<Card = Self>, X: StrictMode> = X::Rows<R>;
+    fn rows_of<R: Relation<Card = Self>, X: StrictMode>(rows: X::Rows<R>) -> X::Rows<R> {
+        rows
+    }
+
     single_rows!();
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = T;
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> T {
@@ -508,6 +521,11 @@ impl Cardinality for One {
 }
 
 impl Cardinality for OptionalOne {
+    type RowsOf<R: Relation<Card = Self>, X: StrictMode> = X::Rows<R>;
+    fn rows_of<R: Relation<Card = Self>, X: StrictMode>(rows: X::Rows<R>) -> X::Rows<R> {
+        rows
+    }
+
     single_rows!();
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = Option<T>;
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Option<T> {
@@ -542,6 +560,11 @@ impl Cardinality for OptionalOne {
 pub struct Frozen<C>(std::marker::PhantomData<fn() -> C>);
 
 impl<C: Cardinality> Cardinality for Frozen<C> {
+    type RowsOf<R: Relation<Card = Self>, X: StrictMode> = X::Rows<R>;
+    fn rows_of<R: Relation<Card = Self>, X: StrictMode>(rows: X::Rows<R>) -> X::Rows<R> {
+        rows
+    }
+
     const SINGLE: bool = C::SINGLE;
     type Rows<M: Model> = crate::query::ReadonlyQuery<M>;
     fn rows<M: Model>(query: Query<M>) -> Self::Rows<M> {
@@ -604,6 +627,11 @@ impl<C: Cardinality> Cardinality for Frozen<C> {
 impl<C: SingleCard> SingleCard for Frozen<C> {}
 
 impl Cardinality for Many {
+    type RowsOf<R: Relation<Card = Self>, X: StrictMode> = X::Rows<R>;
+    fn rows_of<R: Relation<Card = Self>, X: StrictMode>(rows: X::Rows<R>) -> X::Rows<R> {
+        rows
+    }
+
     const SINGLE: bool = false;
     type Rows<M: Model> = Query<M, M, M::DefaultLoads>;
     fn rows<M: Model>(query: Query<M>) -> Self::Rows<M> {

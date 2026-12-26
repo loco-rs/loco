@@ -539,11 +539,11 @@ impl Generator<'_> {
                 /// a strict-loading record's query fails with `Error::StrictLoading` and sends
                 /// nothing.
                 #[inline]
-                pub fn related<R>(&self, relation: R) -> <<L as #p::LoadSet<#model>>::Mode as #p::StrictMode>::Rows<R>
+                pub fn related<R>(&self, relation: R) -> <R::Card as #p::Cardinality>::RowsOf<R, <L as #p::LoadSet<#model>>::Mode>
                 where
                     R: #p::Relation<Source = #model>,
                 {
-                    #p::related_of::<<L as #p::LoadSet<#model>>::Mode, _, _>(&self.model, relation, <L as #p::LoadSet<#model>>::strict_in(&self.values))
+                    <R::Card as #p::Cardinality>::rows_of::<R, <L as #p::LoadSet<#model>>::Mode>(#p::related_of::<<L as #p::LoadSet<#model>>::Mode, _, _>(&self.model, relation, <L as #p::LoadSet<#model>>::strict_in(&self.values)))
                 }
 
                 /// The writer proxy of an association (`Record::assoc`). On a strict-loading record
@@ -561,11 +561,11 @@ impl Generator<'_> {
 
                 /// [`Self::related`] without the target's default scope.
                 #[inline]
-                pub fn related_unscoped<R>(&self, relation: R) -> <<L as #p::LoadSet<#model>>::Mode as #p::StrictMode>::Rows<R>
+                pub fn related_unscoped<R>(&self, relation: R) -> <R::Card as #p::Cardinality>::RowsOf<R, <L as #p::LoadSet<#model>>::Mode>
                 where
                     R: #p::Relation<Source = #model>,
                 {
-                    #p::related_unscoped_of::<<L as #p::LoadSet<#model>>::Mode, _, _>(&self.model, relation, <L as #p::LoadSet<#model>>::strict_in(&self.values))
+                    <R::Card as #p::Cardinality>::rows_of::<R, <L as #p::LoadSet<#model>>::Mode>(#p::related_unscoped_of::<<L as #p::LoadSet<#model>>::Mode, _, _>(&self.model, relation, <L as #p::LoadSet<#model>>::strict_in(&self.values)))
                 }
 
                 #related_through
