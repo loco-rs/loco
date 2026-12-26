@@ -26,7 +26,7 @@ use tower::ServiceExt;
 use crate::{
     app::AppContext,
     controller::middleware::{
-        steps::{Next, Step},
+        steps::{Enter, Next, Step},
         MiddlewareLayer,
     },
     Result,
@@ -118,10 +118,15 @@ struct ByForm;
 pub struct Overridden;
 
 impl Step for ByForm {
-    fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
-        if !may_override(&req) {
-            return next.run(req);
+    fn enter(&self, req: &mut Request) -> Enter {
+        if may_override(req) {
+            Enter::Around
+        } else {
+            Enter::Pass
         }
+    }
+
+    fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
         Box::pin(async move {
             match overridden(req).await {
                 Ok(mut req) => {

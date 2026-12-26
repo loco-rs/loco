@@ -8,12 +8,11 @@ use futures_util::future::BoxFuture;
 
 use super::{
     middleware::steps::{Next, Step, Steps},
-    scope,
+    scope::{self, Scope},
     scoped_body::{self, BodyScope},
 };
 use crate::{
     app::AppContext,
-    config::Errors,
     instrumentation::{self, Observe},
 };
 
@@ -39,50 +38,46 @@ where
 /// scope for it.
 pub struct RequestScope {
     observe: Observe,
-    errors: Arc<Errors>,
-    #[cfg(loco_db)]
-    attachments: Arc<crate::attachments::Service>,
+    scope: Arc<Scope>,
     ctx: Arc<AppContext>,
 }
 
 impl RequestScope {
     pub fn of(ctx: &AppContext) -> Self {
-        Self {
-            observe: Observe::new(&ctx.config, &ctx.environment, ctx.errors.clone()),
-            errors: Arc::new(ctx.config.errors.clone()),
+        let observe = Observe::new(&ctx.config, &ctx.environment, ctx.errors.clone());
+        let ctx = Arc::new(ctx.clone());
+        let scope = Scope {
+            errors: Some(Arc::new(ctx.config.errors.clone())),
+            routes: Some(ctx.routes.clone()),
+            context: Some(ctx.clone()),
             #[cfg(loco_db)]
-            attachments: Arc::new(crate::attachments::Service::of(ctx)),
-            ctx: Arc::new(ctx.clone()),
+            attachments: Some(Arc::new(crate::attachments::Service::of(&ctx))),
+        };
+        Self {
+            observe,
+            scope: Arc::new(scope),
+            ctx,
         }
     }
 
     async fn serve(&self, req: Request, next: Next<'_>) -> Response {
-        let run = || {
-            let run = scope::with_errors(self.errors.clone(), next.run(req));
-            scope::with_context(
-                self.ctx.clone(),
-                scope::with_routes(self.ctx.routes.clone(), run),
-            )
-        };
+        let run = || next.run(req);
         // The handler's future is built inside the database scope, not moved into it.
         #[cfg(loco_db)]
-        let run = self.attachments.clone().scope(self.ctx.db.scope_with(run));
+        let run = self.ctx.db.scope_with(run);
         #[cfg(not(loco_db))]
         let run = run();
-        let response = self.ctx.clock.scope(run).await;
+        let response = self.ctx.clock.scope(self.scope.clone().run(run)).await;
         scoped_body::scope_body(response, || BodyScope {
             ctx: self.ctx.clone(),
-            #[cfg(loco_db)]
-            attachments: self.attachments.clone(),
+            scope: self.scope.clone(),
         })
     }
 }
 
 impl Step for RequestScope {
     fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
-        let in_scope = instrumentation::is_serving()
-            && scope::context().is_some_and(|ctx| ctx.is_same(&self.ctx));
-        if in_scope {
+        if instrumentation::is_serving() && scope::is_in(&self.ctx) {
             return next.run(req);
         }
         Box::pin(instrumentation::observe(&self.observe, req, move |req| {

@@ -718,7 +718,8 @@ impl<W: Write> Write for FilteredWriter<W> {
         let line =
             std::str::from_utf8(data).map_or_else(|_| String::from_utf8_lossy(data), Cow::Borrowed);
         let filter = current();
-        let clean = crate::instrumentation::scrub::line(filter.scan(&line, self.listed));
+        let clean =
+            crate::instrumentation::scrub::line(filter.scan(&line, self.listed), self.record);
         self.writer.write_all(clean.as_bytes())
     }
 

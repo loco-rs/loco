@@ -9,6 +9,7 @@
 
 use std::{
     pin::Pin,
+    sync::Arc,
     task::{Context, Poll},
 };
 
@@ -18,6 +19,8 @@ use axum::{
 };
 use http_body::{Frame, SizeHint};
 
+use super::scope::Scope;
+
 /// Set on a response whose body is already scoped, so a nested request scope
 /// does not wrap it a second time.
 #[derive(Clone, Copy)]
@@ -25,9 +28,14 @@ struct Scoped;
 
 /// What a streaming body runs inside of: the request's scope.
 pub struct BodyScope {
-    pub ctx: std::sync::Arc<crate::app::AppContext>,
-    #[cfg(loco_db)]
-    pub(crate) attachments: std::sync::Arc<crate::attachments::Service>,
+    pub ctx: Arc<crate::app::AppContext>,
+    pub scope: Arc<Scope>,
+}
+
+/// Whether polling `body` runs no app code: it is empty, or knows its exact
+/// length.
+pub fn is_complete(body: &Body) -> bool {
+    body.is_end_stream() || body.size_hint().exact().is_some()
 }
 
 /// Wraps `response`'s body so every poll runs inside `scope`.
@@ -38,11 +46,7 @@ pub struct BodyScope {
 /// SSE bodies do not know their length and are wrapped. A hand-written lazy
 /// body that reports an exact length is not wrapped either.
 pub fn scope_body(response: Response, scope: impl FnOnce() -> BodyScope) -> Response {
-    let body = response.body();
-    if body.is_end_stream()
-        || body.size_hint().exact().is_some()
-        || response.extensions().get::<Scoped>().is_some()
-    {
+    if is_complete(response.body()) || response.extensions().get::<Scoped>().is_some() {
         return response;
     }
     let (mut parts, inner) = response.into_parts();
@@ -94,23 +98,18 @@ impl HttpBody for ScopedBody {
         let (inner, scope) = (&mut this.inner, &this.scope);
         let mut poll = |cx: &mut Context<'_>| {
             scope.ctx.clock.sync_scope(|| {
-                crate::controller::scope::sync_with_routes(scope.ctx.routes.clone(), || {
-                    crate::controller::scope::sync_with_context(scope.ctx.clone(), || {
-                        Pin::new(&mut *inner).poll_frame(cx)
-                    })
-                })
+                let poll = || Pin::new(&mut *inner).poll_frame(cx);
+                scope.scope.clone().sync_run(poll)
             })
         };
         #[cfg(loco_db)]
         {
             // loco-orm enters its scope only around a future: a future that
             // polls the body once and is always ready is a synchronous entry.
-            let scoped = scope.attachments.clone().scope(
-                scope
-                    .ctx
-                    .db
-                    .scope(std::future::poll_fn(|cx| Poll::Ready(poll(cx)))),
-            );
+            let scoped = scope
+                .ctx
+                .db
+                .scope(std::future::poll_fn(|cx| Poll::Ready(poll(cx))));
             match std::future::Future::poll(std::pin::pin!(scoped), cx) {
                 Poll::Ready(frame) => frame,
                 Poll::Pending => Poll::Pending,

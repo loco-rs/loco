@@ -14,12 +14,11 @@ use axum::{
     response::Response,
     Router as AXRouter,
 };
-use futures_util::future::BoxFuture;
 
 use crate::{
     app::AppContext,
     controller::middleware::{
-        steps::{self, Next, Step},
+        steps::{self, Enter, Step},
         MiddlewareLayer,
     },
     Result,
@@ -105,11 +104,11 @@ impl MiddlewareLayer for Middleware {
 struct SendIdent(HeaderValue);
 
 impl Step for SendIdent {
-    fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
-        Box::pin(async move {
-            let mut response = next.run(req).await;
-            response.headers_mut().insert(X_POWERED_BY, self.0.clone());
-            response
-        })
+    fn enter(&self, _: &mut Request) -> Enter {
+        Enter::Leave(None)
+    }
+
+    fn leave(&self, _: Option<HeaderValue>, response: &mut Response) {
+        response.headers_mut().insert(X_POWERED_BY, self.0.clone());
     }
 }

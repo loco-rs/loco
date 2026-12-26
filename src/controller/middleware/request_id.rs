@@ -15,14 +15,13 @@ use axum::{
     response::Response,
     Router as AXRouter,
 };
-use futures_util::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::{
     app::AppContext,
     controller::middleware::{
-        steps::{self, Step},
+        steps::{self, Enter, Step},
         MiddlewareLayer,
     },
     Result,
@@ -97,13 +96,12 @@ pub async fn request_id_middleware(mut request: Request, next: Next) -> Response
 struct IdentifyRequest;
 
 impl Step for IdentifyRequest {
-    fn call<'a>(&'a self, mut req: Request, next: steps::Next<'a>) -> BoxFuture<'a, Response> {
-        Box::pin(async move {
-            let id = identify(&mut req);
-            let mut res = next.run(req).await;
-            send_id(id, &mut res);
-            res
-        })
+    fn enter(&self, req: &mut Request) -> Enter {
+        Enter::Leave(identify(req))
+    }
+
+    fn leave(&self, id: Option<HeaderValue>, res: &mut Response) {
+        send_id(id, res);
     }
 }
 

@@ -17,13 +17,12 @@ use super::{checksum, path_of, Blob};
 use crate::{
     app::AppContext,
     config::Config,
+    controller::scope::{self, Scope},
     environment::Environment,
     orm::{Current, Db, MessageVerifier, Role, Timestamp},
     storage::Storage,
     Error, Result,
 };
-
-tokio::task_local! { static SCOPED: Arc<Service>; }
 
 /// Each booted app's, by the pool of its database.
 static APPS: RwLock<BTreeMap<u64, Arc<Service>>> = RwLock::new(BTreeMap::new());
@@ -76,7 +75,11 @@ impl Service {
     }
 
     pub(crate) fn scope<F: Future>(self: Arc<Self>, future: F) -> impl Future<Output = F::Output> {
-        SCOPED.scope(self, future)
+        let scope = Scope {
+            attachments: Some(self),
+            ..Scope::here()
+        };
+        Arc::new(scope).run(future)
     }
 
     fn verifier(&self) -> Result<&MessageVerifier> {
@@ -215,11 +218,11 @@ pub fn register(db: &Db, service: Arc<Service>) {
 /// The service in scope only, without the process default: what a spawned task
 /// inherits.
 pub fn scoped() -> Option<Arc<Service>> {
-    SCOPED.try_with(Clone::clone).ok()
+    scope::attachments()
 }
 
 pub fn current() -> Result<Arc<Service>> {
-    if let Ok(service) = SCOPED.try_with(Clone::clone) {
+    if let Some(service) = scoped() {
         return Ok(service);
     }
     Current::db()

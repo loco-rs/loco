@@ -130,6 +130,7 @@ pub struct SignInParams {
 - What your code prints itself with `println!` or `dbg!`.
 - The message of a panic hook you install after the app has booted: it gets the text as it was.
 - A value written into the SQL text, by `raw` with `format!` or with prepared statements off. Bind it instead.
+- An unquoted value in a line your code writes, when the filtered value of the request is too long to look for (more than 2 MB of them in one body, 64 KB in one multipart field) or its body is too broken to read. The text of an error is then left out altogether, and your own line is cut at its first quote.
 - A path no route takes. `/passwords/<token>` is logged with the token filtered, because the route names that part; `/passwords/<token>/nope` is logged as it came, because nothing names it. Rails logs the path in clear in both cases, and filters only the query string.
 
 ## 6. Verify
