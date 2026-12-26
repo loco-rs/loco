@@ -1151,6 +1151,8 @@ async fn before_save_in<E: loco_orm::Primary>(_d: &mut Draft<'_, Self>, op: Op, 
 
 A commit callback that saves is `before_commit_in(&self, op, tx)` (inside the committing transaction, so its write commits or rolls back with it) or `after_commit_in(&self, op, db)` (on the pool, after the COMMIT). The write an `after_commit_in` makes runs its own `after_commit_in`: guard on `op`, as Rails guards with `on:`.
 
+A hook gets `&self`, so what it writes to its own row goes to the database, not into `self`. The write that called it returns the record with those columns (`update`, `update_columns` and `touch` of the row in `after_write`, `after_write_in`, and, when the write opened its own transaction, `before_commit_in` and `after_commit_in`), as Rails' callbacks change the record in hand. In a transaction of your own the commit comes after the call returned: `reload` the record there.
+
 `chain.before_destroy_by(|row, by_association| ..)` registers a `before_destroy` hook that is told whether the row is being destroyed by its owner's `dependent: :destroy` (a cascade, or a has_one/has_many replace or clear) rather than directly. The hook is a plain `fn` without a record, so the answer is an argument, not ambient state.
 
 A `has_one` with `touch` stamps the owned row at the end of the save, so a child the same graph save inserts is touched too: the owner is inserted, then the child, then the child's `updated_at` is written.

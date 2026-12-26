@@ -1666,7 +1666,7 @@ pub struct Pin {
 Pin::new().set(Pin::note, "loose").create().on(db).await?;                   // both columns NULL: `target` is None
 Pin::new().set(Pin::note, "on a post").set(Pin::target, post.id).create().on(db).await?;
 pin.change().set(Pin::target, None).update().on(db).await?;                  // clears kind and key together
-Pin::filter(Pin::target.none()).all().on(db).await?;               // WHERE target_id IS NULL
+Pin::filter(Pin::target.none()).all().on(db).await?;               // WHERE target_id IS NULL, also `is_null()`
 Pin::query().includes(Pin::target).all().on(db).await?;                // pin.target(): Option<&SubjectRecord>; a gone target is None too
 # Ok(()) }
 ```

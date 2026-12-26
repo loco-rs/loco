@@ -552,6 +552,9 @@ and `base`. It runs wherever the field rules run (create, update, `insert_all`, 
 `upsert_all`, `validate()`), after them, and on every update. `validate(with = f, on = create)` limits
 it to a context.
 
+While an association makes the record (`car.assoc(Car::bulbs).create(..)`, or `build(..)` and then `create()`), `bulb.owner::<Car>()` in
+the validator is the car it is made for, Rails' `inverse_of`. It is `None` for a record made in another way.
+
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
 # use loco_orm::{prelude::*, guide::bookstore::*};

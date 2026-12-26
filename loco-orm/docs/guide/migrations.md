@@ -299,6 +299,7 @@ database error.
 `t.check_constraint(name, sql)` and `s.add_check_constraint(table, name, sql)` add a named `CHECK`;
 `s.remove_check_constraint(table, name, sql)` takes the expression so it can be put back.
 `s.remove_check_constraint_if_exists(..)` skips a check that is not there.
+`s.remove_constraint(table, name)` drops a constraint of any kind on PostgreSQL and is irreversible.
 `t.foreign_key(ref_table).column(columns).primary_key(ref_columns)` and `s.add_foreign_key(..)` return a
 `ForeignKeyBuilder` with `on_delete`, `on_update`, `name`, `deferrable()`
 (`DEFERRABLE INITIALLY DEFERRED`: checked at commit), `deferrable_immediate()`
@@ -325,7 +326,7 @@ s.create_table("events", |t| {
     t.morph("subject").null().default("Book").key(|c| {
         c.string();
     });
-    t.timestamps().null().precision(3);
+    t.timestamps().null().precision(3).default_sql("CURRENT_TIMESTAMP");
 });
 s.add_foreign_key("books", "authors")
     .deferrable_immediate()

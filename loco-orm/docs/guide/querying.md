@@ -3764,7 +3764,7 @@ Public names the topics of this page use that no earlier section names. Each is 
 | `cardinality` | `cardinality(self)`: the number of elements (0 for an empty array). |
 | `in_list_nullable` | Rails `where(col: 1, nil)` (`ArrayHandler`): the values that are there go in `IN (..)`, and a `None` among them adds `OR self IS NULL`. |
 | `in_values` | Arel's `attribute.in(..)`: always `self IN (..)`, even for one value (`in_list` writes `= v` for one, as Rails' `ArrayHandler` does). |
-| `not_in_range` | Arel's `not_between`: the rows outside a Rust range. |
+| `not_in_range` | Arel's `not_between`: the rows outside a Rust range. An infinite end is no bound, here and in `in_range`: `0.0..f64::INFINITY` is `>= 0.0`. |
 | `not_in_values` | Arel's `attribute.not_in(..)`: always `self NOT IN (..)`, even for one value. |
 | `to_dot` | The Graphviz text of this expression's node tree (Rails `Arel::Visitors::Dot`). |
 | `typed_as` | Read an expression through an attribute type, with no change to the SQL: Rails types a plucked column or a select alias by the attribute of the same name (`pluc |

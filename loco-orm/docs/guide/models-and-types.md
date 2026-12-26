@@ -257,7 +257,7 @@ renamed.destroy().on(db).await?;
 
 `first`, `last` and `find_each` order by every key column. Relations over a composite key
 (`has_many`, `has_one`, `belongs_to`, `through`) are built ([section 108](#108-relations-over-a-composite-key)) and so is `query_constraints`;
-`reset_pk_sequence` as a call is not (fixtures reset a sequence after loading).
+`db.schema().reset_pk_sequence(table)` resets a key's sequence (`reset_pk_sequence_named` one the key does not own).
 `tests/suite_f/grp_d1838_dy/d187_features.rs` runs this page on SQLite and Postgres (`guide_composite_keys`).
 
 ## 93. Integer-backed enums
@@ -1135,10 +1135,10 @@ assert_eq!(saved.key_before_last_save(Member::COLOR), Some(Some("black".to_owned
 ```
 
 **`filter_attributes`.** A model's `Debug` is `inspect`, and `{:#?}` is `pretty_print`. A filtered, non-NULL
-value shows as `[FILTERED]`; NULL is never filtered. The redacting `Debug` is opt-in: a model without
-`filter_attributes` keeps the derived `Debug` and prints every value. `#[model(filter_attributes)]` (bare) redacts
-with the process-wide default (below); `filter_attributes = [..]` lists the model's own filters, which replace the
-default; `filter_attributes = []` filters nothing.
+value shows as `[FILTERED]`; NULL is never filtered. Every model follows the process-wide default (below), and the
+names whose values the SQL log hides, which are `logger.filter_parameters` in a Loco application.
+`filter_attributes = [..]` lists the model's own filters, which replace the default; `filter_attributes = []`
+filters nothing. A `#[transient]` field is filtered by its name.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -1196,6 +1196,25 @@ must take turns. A real value that spells `"[FILTERED]"` prints quoted, so it is
 `tests/suite_l/at_features_b.rs` runs this page on SQLite and Postgres (`guide_store_key_changes`,
 `guide_store_saved_key_changes`, `guide_model_filter_attributes`, `guide_default_filter_attributes`,
 `guide_name_patterns_and_rewrites`).
+
+### Boolean enums
+
+Rails' `enum :status, { enabled: true, disabled: false }` over a boolean column is `#[db_enum(bool)]`: every variant
+names its stored value with `#[stored(true)]` or `#[stored(false)]`. `DbBoolEnum` has `as_bool` and `from_bool`, and
+`Fixtures::enum_names_bool` lets a fixture name the variants.
+
+```rust
+# use loco_orm::prelude::*;
+#[db_enum(bool)]
+pub enum Power {
+    #[stored(true)]
+    Enabled,
+    #[stored(false)]
+    Disabled,
+}
+assert_eq!(Power::Disabled.as_bool(), false);
+assert_eq!(Power::from_label("enabled"), Some(Power::Enabled));
+```
 
 ### Float-backed enums and attribute defaults
 
@@ -2147,9 +2166,11 @@ Public names the topics of this page use that no earlier section names. Each is 
 
 | Name | What it is |
 |---|---|
-| `MessagePackRecord` | `ActiveRecord::MessagePack`: a record as MessagePack. |
+| `MessagePackRecord` | `ActiveRecord::MessagePack`: a record as MessagePack, with the relations a query loaded: `load::<post::With<(post::author,)>>(&dump(&row)?)`. A `#[polymorphic]` reference cannot be written. |
 | `RailsYaml` | Rails' YAML text of a record (`active_record_yaml_version: 2`). |
 | `dump_as` | dump under another class name (a record whose class has since been removed). |
+| `dump_tracked`, `load_tracked` | The YAML of a `Tracked` record: its values and the ones it was loaded with, so `changes` survives. |
+| `dump_unsaved`, `load_unsaved` | The YAML of a record that is not saved, which is still new when it is read. |
 | `dump_binds` | The YAML of column values in column order (`new_record` is true for a record not yet saved). |
 | `extension_types` | The extension types dump uses for `record`, sorted: Rails' `registered_types`. |
 | `load_binds` | The column values (in column order) a document holds, for a record that is not saved and so is not a model value. |

@@ -3117,3 +3117,13 @@ Findings and fixes are in `decisions/D1841.md`.
 | D4551 | inspect (26 Dec) | a model's own `Inspect` also writes its `Debug` and the texts of new, changed and partly read records | [D4551](decisions/D4551.md) |
 | D4552 | array columns (26 Dec) | an array column keeps its element's length and precision, in migrations and in the dump | [D4552](decisions/D4552.md) |
 | D4553 | fixtures (26 Dec) | every fixture load and clear is one transaction, or a savepoint of the open one | [D4553](decisions/D4553.md) |
+| D4830 | ranges (26 Dec) | an infinite end is no bound, with Rails' SQL; a range that can hold nothing stays `1=0` | [D4830](decisions/D4830.md) |
+| D4831 | PostgreSQL ranges (26 Dec) | a blank string is an error to parse, and `None` for a nullable column | [D4831](decisions/D4831.md) |
+| D4832 | callbacks (26 Dec) | a write returns what its callbacks wrote to the row; association creates of a model with callbacks are one transaction | [D4832](decisions/D4832.md) |
+| D4833 | filters (26 Dec) | every model's `Debug` follows the filters; errors, events and keys show no secret; amends D254 | [D4833](decisions/D4833.md) |
+| D4834 | delete of a through (26 Dec) | `delete` runs the remove callbacks for the record given; `delete_all` differs from Rails in nothing | [D4834](decisions/D4834.md) |
+| D4835 | partial inserts (26 Dec) | not built: the stored row would be the same | [D4835](decisions/D4835.md) |
+| D4836 | wire formats (26 Dec) | MessagePack keeps loaded relations, YAML keeps changes and new records | [D4836](decisions/D4836.md) |
+| D4837 | built records (26 Dec) | `owner` of a built row and in its validations | [D4837](decisions/D4837.md) |
+| D4838 | migrations (26 Dec) | equal names are refused; `remove_constraint`; a sequence by name | [D4838](decisions/D4838.md) |
+| D4839 | untyped NULL (26 Dec) | written as text in raw conditions and fixture sets | [D4839](decisions/D4839.md) |

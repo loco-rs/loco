@@ -260,6 +260,11 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `cargo loco logs --file <PATH>` filters any log of JSON lines, and `--file -` standard input: `docker logs app 2>&1 | cargo loco logs --file -`. Without a log to read in production, the error says so.
 - New Inertia apps with a database have `AppInertia` in `src/inertia.rs`, one place for the props of every page that depend on the request, such as the signed-in user (Rails' `inertia_share`).
 - New apps have a `clippy.toml` and deny `unused_must_use` and `clippy::let_underscore_must_use`.
+- `#[db_enum(bool)]` stores an enum in a boolean column: Rails' `enum :status, { enabled: true, disabled: false }`.
+- `MessagePackRecord::dump` and `load` keep the relations a query loaded, and `RailsYaml` writes and reads a `Tracked` record with its changes (`dump_tracked`) and a record that is not saved (`dump_unsaved`).
+- `Built::owner` and `Validator::owner` give the record an association builds or creates a row for, as Rails' `inverse_of` does.
+- Migrations: `t.timestamps().default(..)` and `default_sql(..)`, and `s.remove_constraint(table, name)` on PostgreSQL. `db.schema().reset_pk_sequence_named(table, key, sequence)` resets a sequence the key does not own.
+- `is_null()` and `is_not_null()` on a polymorphic field, `raw::quoting::quoted_time` for an instant, and `Header::Float` and `Header::Null` for an encrypted message.
 
 ### Fixed
 
@@ -382,7 +387,18 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - A model's `inspect_override` and `inspect_attribute` also hold for a new, a changed and a partly read record, and for `{:?}`. A value the model hides was shown in clear there. `filter_attributes` now also covers the `{:?}` of new records and of changes.
 - PostgreSQL: a migration and the schema dump keep the length and the precision of an array's elements: `varchar(10)[]`, `char(3)[]`, `timestamp(3)[]`, `time(2)[]`. They were dropped, so a database loaded from `schema.rs` had other types. Dump the schema again. Another option on the element (`null`, `default`, `index`), which was ignored, is refused: write it after `array(..)`.
 - PostgreSQL: `change_column` follows the migration's `datetime_type`, and a dump keeps a `time` column without a precision, and one with a time zone, as they are.
-- Loading fixtures is one transaction, or a savepoint of the open one, as in Rails: `insert_fixtures_set`, `Fixtures::load` and `clear`, `FixtureFolder::load` and `FixtureCache::load`. A failed insert left the tables emptied and half written. On a PostgreSQL superuser connection triggers and foreign keys are now off during a load through the pool too, as they were in a transaction.
+- Loading fixtures is one transaction, or a savepoint of the open one, as in Rails: `insert_fixtures_set`, `Fixtures::load` and `clear`, `FixtureFolder::load` and `FixtureCache::load`. A failed insert left the tables emptied and half written. On a PostgreSQL superuser connection triggers and foreign keys are now off during a load through the pool too, as they were in a transaction. A load on a held connection (`Conn`) without an open transaction is refused: call `begin_transaction` first.
+- `create`, `update`, `touch` and the writers of an association return what `after_write`, `after_write_in`, `before_commit_in` and `after_commit_in` wrote to the row, as in Rails. The record in hand was stale, its lock version too, so the next update failed with `Error::Stale`.
+- `owner.assoc(..).create(..)` of a `has_many`, and `push` of a `has_many through`, run in one transaction with the callbacks of the row they make. Outside a transaction a failing `after_write` left the row in the database, and `before_commit_in` did not run.
+- `0.0..f64::INFINITY` in `in_range` is `>= 0.0`, and every other infinite end is no bound, also `infinity` of a PostgreSQL date, time or numeric, with the SQL Rails sends. The exclusive form left out the rows that hold infinity.
+- An empty string is no PostgreSQL range: `"".parse::<PgRange<_>>()` is an error, and `parse_blank_as_none` gives `None`, as Rails' cast does. It was read as the empty range.
+- `Debug` shows no value that `filter_attributes`, or `logger.filter_parameters` in a Loco app, hides. The process-wide filters now hold for every model, not only for one with `#[model(filter_attributes)]`, and for transient fields, nested params, statement and cache events, raw statements and their results. The `Debug` of a validation error leaves out the refused value, and that of encryption keys and settings, database configurations and console commands the secret.
+- The SQL log knows the columns of a raw `INSERT INTO users (token) VALUES (?)`, so it hides a filtered value there too.
+- `bind_null` of `raw::condition`, and a `null` in `insert_fixtures_set`, fit a column of any type on PostgreSQL. They were sent as text.
+- PostgreSQL: a `CHECK` constraint is read and dumped as Rails does: with its casts, and without the parentheses the database adds. `price > 5::numeric / 2` was dumped as an integer division, and a check that holds the text ` NOT VALID` was cut there. Dump the schema again.
+- `nth`, `last_entry` and `take` of a collection that is not loaded read what they are asked for with a `LIMIT`, in the order of the primary key. They read every row.
+- `after_find` and `after_initialize` run once for a record that `eager_load` joins several times.
+- `delete(record)` of an association runs `before_remove` and `after_remove` for the record it is given, a member or not, as in Rails. A record without a join row was skipped.
 
 ### Changed
 
@@ -401,6 +417,10 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `RunDbCommand::Down` holds an `Option<u32>`: `None` is `db rollback` without a number.
 - PostgreSQL type names are quoted in migrations and queries, so an enum, composite, domain or range type may be called `order`, `MyType` or `my type`. A name in `t.composite(..)`, `CompositeType::NAME`, `CustomRangeType::NAME` or `#[db_enum(native = "..")]` is therefore case-sensitive: write it as the database holds it (`citext`, not `CITEXT`). Names in migrations may contain a `"`, as names in models could.
 - `clear`, `replace`, `delete_all` and `set_ids` on an association with a scope, and `dependent` when its owner is destroyed, take out only the rows the association reads, as in Rails. A 2.0 development version also removed the join rows of targets outside the scope, and a `has_one` let go of every row with the owner's key, not only of the record it holds.
+- `delete_all(how)` of an association takes `Dependent::DeleteAll` or `Dependent::Nullify`, as in Rails, and refuses every other strategy before it sends anything. `Dependent::Delete` destroyed each record with its callbacks: call `destroy_all`.
+- An association, an attachment or a polymorphic reference named like a method of the record (`destroy`, `valid`) is a compile error, as it is an `ArgumentError` in Rails. The message of an unknown association option lists the valid ones.
+- `migrations![..]` refuses two migrations of one name, as Rails does. Rename one: the version in its name keeps it applied.
+- `MessagePackRecord::dump` needs `#[model(wire)]`, as `load` did.
 - An array of `e.float()` is `real[]` on PostgreSQL, so a `Vec<f32>` field works. A 2.0 development version made `double precision[]`: write `e.double()` for a `Vec<f64>` field, and change the type of an existing column that a `Vec<f32>` field reads.
 - `loco-rs` is two crates: the framework is `loco-core`, which `loco-rs` re-exports whole, and `loco-rs` adds `loco_rs::testing`. `cargo test` after `cargo build` no longer compiles the framework a second time. Depend on `loco-rs` as before; every path, feature and log target keeps its name. An app that sets `[profile.dev.package.loco-rs]` needs the same lines for `loco-core`, as `loco new` writes them.
 - `loco new` sets `lto = "off"` in `[profile.dev]`: Cargo ran ThinLTO inside every dependency that profile optimises. The first build is shorter and the optimisation levels stay. Add the line to an existing app that optimises dependencies in development.

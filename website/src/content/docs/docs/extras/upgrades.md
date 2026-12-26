@@ -1224,6 +1224,14 @@ Mount a volume on `log/` if the file is to outlive the container. See [Run a wri
 
 A write whose value would come back changed now fails with `Error::UnstorableValue`, before anything is sent. On SQLite that includes decimals with more digits than it holds exactly: keep those as text, or as an integer number of cents. A `decimal(p, s)` field is rounded to its scale on assignment, as in Rails.
 
+## Associations with a scope keep the rows outside it
+
+`clear`, `replace`, `set_ids` and `delete_all` on an association with a scope take out only the rows the association reads, and so does `dependent` when the owner is destroyed. Rows outside the scope stay, with their join rows and foreign keys. If destroying an owner has to remove all of its rows, put `dependent` on an association without a scope, or an `ON DELETE CASCADE` on the foreign key.
+
+## Filtered values are hidden in `{:?}` too
+
+The `Debug` output of a model shows `[FILTERED]` for the columns that `logger.filter_parameters` names, `email`, `token` and `passw` among them by default, as `inspect` does in Rails. A snapshot test that prints a whole record changes: compare the fields it is about, or give the model `#[model(filter_attributes = [])]`.
+
 ## Hosts, log filtering and the starter's sign-in
 
 **Production refuses unknown hosts.** Without `server.hosts`, an app in production now answers only for the host in `server.host`; any other `Host` gets `403` (the health checks excepted). If the app is reached by more than one name, list them:
