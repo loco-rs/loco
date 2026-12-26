@@ -23,7 +23,7 @@ use tower::{Layer, Service};
 use crate::{
     app::AppContext,
     controller::middleware::{
-        steps::{self, Next, Step},
+        steps::{self, Enter, Step},
         MiddlewareLayer,
     },
     Error, Result,
@@ -244,12 +244,12 @@ impl SecureHeaders {
 }
 
 impl Step for SecureHeaders {
-    fn call<'a>(&'a self, req: Request<Body>, next: Next<'a>) -> BoxFuture<'a, Response> {
-        Box::pin(async move {
-            let mut response = next.run(req).await;
-            self.add_to(&mut response);
-            response
-        })
+    fn enter(&self, _: &mut Request<Body>) -> Enter {
+        Enter::Leave(None)
+    }
+
+    fn leave(&self, _: Option<HeaderValue>, response: &mut Response) {
+        self.add_to(response);
     }
 }
 

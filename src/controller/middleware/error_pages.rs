@@ -67,7 +67,7 @@ use crate::{
     controller::{
         middleware::{
             format::RespondTo,
-            steps::{self, Step},
+            steps::{self, Enter, Step},
             MiddlewareLayer,
         },
         views::{engines::TeraView, ViewEngine, ViewRenderer},
@@ -125,10 +125,15 @@ impl MiddlewareLayer for ErrorPages {
 struct ViewCache(OnceLock<TeraView>);
 
 impl Step for ViewCache {
-    fn call<'a>(&'a self, req: Request, next: steps::Next<'a>) -> BoxFuture<'a, Response> {
-        if !wants_html(&req) {
-            return next.run(req);
+    fn enter(&self, req: &mut Request) -> Enter {
+        if wants_html(req) {
+            Enter::Around
+        } else {
+            Enter::Pass
         }
+    }
+
+    fn call<'a>(&'a self, req: Request, next: steps::Next<'a>) -> BoxFuture<'a, Response> {
         Box::pin(cached_error_pages(&self.0, req, next))
     }
 }

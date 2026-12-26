@@ -47,7 +47,7 @@ use crate::{
     controller::{
         inertia::X_INERTIA,
         middleware::{
-            steps::{self, Next, Step},
+            steps::{self, Enter, Next, Step},
             MiddlewareLayer,
         },
     },
@@ -138,6 +138,14 @@ struct HandFlash {
 }
 
 impl Step for HandFlash {
+    fn enter(&self, req: &mut Request) -> Enter {
+        if cookies::may_hold(req.headers(), &self.cookie) {
+            Enter::Around
+        } else {
+            Enter::Pass
+        }
+    }
+
     fn call<'a>(&'a self, req: Request, next: Next<'a>) -> BoxFuture<'a, Response> {
         Box::pin(run(&self.cookie, &self.key, &self.options, req, next))
     }
@@ -542,6 +550,27 @@ mod tests {
             .next_back()
             .unwrap();
         assert!(last.to_str().unwrap().starts_with("s_flash=;"), "{last:?}");
+    }
+
+    #[test]
+    fn only_a_request_with_a_flash_cookie_goes_through_a_future() {
+        let step = HandFlash {
+            cookie: "s_flash".to_string(),
+            key: cookies::derive_key("flash-test-secret"),
+            options: CookieOptions {
+                secure: false,
+                max_age: None,
+            },
+        };
+        let around = |cookie: &str| {
+            let req = Request::builder().header(header::COOKIE, cookie);
+            matches!(
+                step.enter(&mut req.body(Body::empty()).unwrap()),
+                Enter::Around
+            )
+        };
+        assert!(around("a=1; s_flash=x"));
+        assert!(!around("a=1; s=x"));
     }
 
     #[test]
