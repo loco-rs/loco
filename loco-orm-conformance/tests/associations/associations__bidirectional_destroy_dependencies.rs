@@ -3,7 +3,8 @@
 //! `belongs_to .. dependent: :destroy`) and each destroys itself once.
 
 use loco_orm_conformance::ar::assoc::hy::{
-    HyContent, HyContentPosition, CONTENT_DESTROYED, POSITION_DESTROYED,
+    HyContent, HyContentPosition, HyContentTwice, CONTENT_DESTROYED, DESTROY_COUNT,
+    POSITION_DESTROYED,
 };
 use loco_orm_conformance::prelude::*;
 
@@ -65,4 +66,37 @@ async fn associations__bidirectional_destroy_dependencies__test_bidirectional_de
     content.destroy().on(&tx).await.unwrap();
     check("L32", &read(&CONTENT_DESTROYED));
     check("L33", &read(&POSITION_DESTROYED));
+}
+
+#[tokio::test]
+async fn associations__bidirectional_destroy_dependencies__test_bidirectional_dependence_when_destroying_item_with_has_one_association_fails_first_time(
+) {
+    let _serial = SERIAL.lock().await;
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    clear();
+    DESTROY_COUNT.store(0, std::sync::atomic::Ordering::SeqCst);
+    let content = HyContentTwice::find(1).on(&tx).await.unwrap();
+    // `2.times { content.destroy }`: the callback stops the first one, and what it had deleted is back.
+    let first = content.clone().destroy().on(&tx).await;
+    let kept = first.is_err()
+        && HyContentTwice::filter(HyContentTwice::id.eq(content.id))
+            .exists()
+            .on(&tx)
+            .await
+            .unwrap()
+        && HyContentPosition::filter(HyContentPosition::content_id.eq(Id::new(1)))
+            .exists()
+            .on(&tx)
+            .await
+            .unwrap();
+    let id = content.id;
+    let second = content.destroy().on(&tx).await;
+    second.unwrap();
+    let gone = !HyContentTwice::filter(HyContentTwice::id.eq(id))
+        .exists()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L41", &(kept && gone));
 }

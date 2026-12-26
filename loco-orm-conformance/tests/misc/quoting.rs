@@ -18,6 +18,7 @@ use loco_orm_conformance::oracle::{
 };
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
+use loco_orm_conformance::sql::capture;
 
 // ---- quoting_test.rb ----------------------------------------------------------------------
 //
@@ -726,6 +727,91 @@ async fn modules__test_module_spanning_has_and_belongs_to_many_associations() {
     check("L42", &last.and_then(|d| d.name));
 }
 
+/// The modules of `company_in_module.rb`: three classes named `Firm`, each found by its own path.
+mod my_application {
+    pub mod business {
+        use loco_orm::prelude::*;
+
+        #[model(table_name = "companies")]
+        pub struct Firm {
+            #[primary_key]
+            pub id: i64,
+            pub name: Option<String>,
+        }
+    }
+
+    pub mod billing {
+        use loco_orm::prelude::*;
+
+        #[model(table_name = "companies")]
+        pub struct Firm {
+            #[primary_key]
+            pub id: i64,
+            pub name: Option<String>,
+        }
+
+        pub mod nested {
+            use loco_orm::prelude::*;
+
+            #[model(table_name = "companies")]
+            pub struct Firm {
+                #[primary_key]
+                pub id: i64,
+                pub name: Option<String>,
+            }
+        }
+
+        #[model(table_name = "accounts")]
+        #[belongs_to(firm: super::business::Firm, foreign_key = firm_id)]
+        #[belongs_to(qualified_billing_firm: crate::quoting::my_application::billing::Firm, foreign_key = firm_id)]
+        #[belongs_to(unqualified_billing_firm: Firm, foreign_key = firm_id)]
+        #[belongs_to(nested_qualified_billing_firm: crate::quoting::my_application::billing::nested::Firm, foreign_key = firm_id)]
+        #[belongs_to(nested_unqualified_billing_firm: nested::Firm, foreign_key = firm_id)]
+        pub struct Account {
+            pub id: Id<Account>,
+            pub firm_id: Option<i64>,
+        }
+    }
+}
+
+/// The class of a loaded record, as its Rust path names it (`billing::nested::Firm`).
+fn class_of<M>(record: Option<&M>) -> Option<InModule> {
+    record?;
+    let path = std::any::type_name::<M>();
+    let (module, name) = path.split_once("my_application::")?.1.rsplit_once("::")?;
+    let module = match module {
+        "business" => "MyApplication::Business",
+        "billing" => "MyApplication::Billing",
+        "billing::nested" => "MyApplication::Billing::Nested",
+        _ => return None,
+    };
+    Some(InModule(module, name.to_owned()))
+}
+
+#[tokio::test]
+async fn modules__test_associations_spanning_cross_modules() {
+    use my_application::billing::Account;
+    let cx = Cx::new(MODULES_FIXTURES).await;
+    let tx = cx.tx().await;
+    let account = Account::query()
+        .includes(Account::firm)
+        .includes(Account::qualified_billing_firm)
+        .includes(Account::unqualified_billing_firm)
+        .includes(Account::nested_qualified_billing_firm)
+        .includes(Account::nested_unqualified_billing_firm)
+        .order(Account::id)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L47", &class_of(account.firm()));
+    check("L48", &class_of(account.qualified_billing_firm()));
+    check("L49", &class_of(account.unqualified_billing_firm()));
+    check("L50", &class_of(account.nested_qualified_billing_firm()));
+    check("L51", &class_of(account.nested_unqualified_billing_firm()));
+}
+
 #[tokio::test]
 async fn modules__test_find_account_and_include_company() {
     let cx = Cx::new(MODULES_FIXTURES).await;
@@ -789,15 +875,17 @@ async fn modules__test_eager_loading_in_modules() {
     let cx = Cx::new(MODULES_FIXTURES).await;
     let tx = cx.tx().await;
     // Rails' first read is `references(:accounts).merge!(includes: { firm: :account },
-    // where: "accounts.id IS NOT NULL")`, a join forced by a raw condition on the nested table;
-    // loco-orm has no nested `eager_load` and no raw condition, so both reads are preloads.
-    let joined = ModClient::query()
-        .includes(ModClient::firm.includes(ModFirm::account))
-        .filter(ModClient::id.eq(Id::new(3)))
-        .first()
-        .on(&tx)
-        .await
-        .unwrap();
+    // where: "accounts.id IS NOT NULL")`: the condition on the nested table makes it one joined statement.
+    let (joined, sql) = capture(
+        ModClient::query()
+            .eager_load(ModClient::firm.eager_load(ModFirm::account))
+            .filter(raw::condition("accounts.id IS NOT NULL"))
+            .filter(ModClient::id.eq(Id::new(3)))
+            .first()
+            .on(&tx),
+    )
+    .await;
+    let joined = joined.unwrap().filter(|_| sql.statements.len() == 1);
     let preloaded = ModClient::query()
         .includes(ModClient::firm.includes(ModFirm::account))
         .filter(ModClient::id.eq(Id::new(3)))

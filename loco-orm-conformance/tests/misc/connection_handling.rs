@@ -397,17 +397,34 @@ async fn connection_adapters__adapter_leasing__test_close() {
 
 // ---- unconnected_test.rb (D2943): a base with no connection, and a connection that was removed ----
 
+/// `class TestRecord < ActiveRecord::Base`.
+#[model(table_name = "test_records")]
+struct TestRecord {
+    id: Id<TestRecord>,
+}
+
+/// `TestRecord.find(1)` on the database the model is routed to.
+async fn find_test_record(reg: &loco_orm::Registry) -> loco_orm::Result<()> {
+    let db = TestRecord::routed(reg, &loco_orm::Scope::new())?;
+    TestRecord::find(1).on(&db).await.map(|_| ())
+}
+
+/// `TestRecord.new.save`.
+async fn save_test_record(reg: &loco_orm::Registry) -> loco_orm::Result<()> {
+    let db = TestRecord::routed(reg, &loco_orm::Scope::new())?;
+    TestRecord::new().create().on(&db).await.map(|_| ())
+}
+
 #[tokio::test]
 async fn unconnected__test_connection_no_longer_established() {
     if rails_skipped() {
         return;
     }
     let _cx = Cx::new(&[]).await;
-    // `ActiveRecord::Base.remove_connection`: the registry has no pool for the base; `TestRecord.find(1)` and `.new.save` ask for it.
+    // `ActiveRecord::Base.remove_connection`: the registry has no pool for the model's base.
     let reg = loco_orm::Registry::new();
-    let base = loco_orm::Base("ActiveRecord::Base");
-    check_err("L26", &reg.route(base, &loco_orm::Scope::new()).map(|_| ()));
-    check_err("L30", &reg.route(base, &loco_orm::Scope::new()).map(|_| ()));
+    check_err("L26", &find_test_record(&reg).await);
+    check_err("L30", &save_test_record(&reg).await);
 }
 
 #[tokio::test]
@@ -416,18 +433,9 @@ async fn unconnected__test_error_message_when_connection_not_established() {
         return;
     }
     let _cx = Cx::new(&[]).await;
-    let reg = loco_orm::Registry::new();
-    let base = loco_orm::Base("ActiveRecord::Base");
-    check_err("L36", &reg.route(base, &loco_orm::Scope::new()).map(|_| ()));
-    let text = match reg.route(base, &loco_orm::Scope::new()) {
-        Err(loco_orm::Error::ConnectionNotDefined {
-            connection_name,
-            shard,
-            role,
-        }) => loco_orm::Error::connection_not_defined_text(&connection_name, &shard, &role),
-        other => panic!("not refused as ConnectionNotDefined: {:?}", other.err()),
-    };
-    check("L40", &text);
+    let error = find_test_record(&loco_orm::Registry::new()).await;
+    check_err("L36", &error);
+    check("L40", &error.unwrap_err().to_string());
 }
 
 #[tokio::test]
