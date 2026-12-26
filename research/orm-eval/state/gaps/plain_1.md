@@ -1,6 +1,6 @@
 # Ports without a decision, `am/access_test` to `postgresql/enum_test`
 
-1,002 rows; rows 1 to 200 are read, and all of them were searched for values the oracle skips (one, row 1001). A `weaker` row is mended.
+1,002 rows; rows 1 to 300 are read, and all of them were searched for values the oracle skips (one, row 1001). A `weaker` row is mended.
 
 | # | row id | verdict | note |
 |---|---|---|---|
@@ -204,4 +204,104 @@
 | 198 | am__dirty__test_changing_the_same_attribute_multiple_times_retains_the_correct_original_value | ok |  |
 | 199 | am__dirty__test_using_attribute_will_change_with_a_symbol | weaker | the mark `attribute_will_change!` was never made; now `will_change` |
 | 200 | am__dirty__test_clear_changes_information_should_reset_all_changes | ok |  |
+| 201 | am__dirty__test_restore_attributes_should_restore_all_previous_data | ok |  |
+| 202 | am__dirty__test_restore_attributes_can_restore_only_some_attributes | ok |  |
+| 203 | am__dirty__test_to_json_should_work_on_model | ok |  |
+| 204 | am__dirty__test_to_json_should_work_on_model_with_except_string_option | ok |  |
+| 205 | am__dirty__test_to_json_should_work_on_model_with_except_array_option | ok |  |
+| 206 | am__dirty__test_to_json_should_work_on_model_after_save | ok |  |
+| 207 | am__error__test_initialize | weaker | the record of the error (L42) was left out without a word; now `unchecked` |
+| 208 | am__error__test_initialize_without_type | ok |  |
+| 209 | am__error__test_initialize_without_type_but_with_options | ok |  |
+| 210 | am__error__test_match_handles_mixed_condition | ok |  |
+| 211 | am__error__test_match_handles_attribute_match | ok |  |
+| 212 | am__error__test_match_handles_error_type_match | ok |  |
+| 213 | am__error__test_match_handles_extra_options_match | ok |  |
+| 214 | am__error__test_message_with_type_as_a_symbol | ok |  |
+| 215 | am__error__test_message_with_custom_interpolation | ok |  |
+| 216 | am__error__test_message_returns_plural_interpolation | ok |  |
+| 217 | am__error__test_message_returns_singular_interpolation | ok |  |
+| 218 | am__error__test_message_returns_count_interpolation | ok |  |
+| 219 | am__error__test_message_handles_lambda_in_messages_and_option_values_and_i18n_interpolation | ok |  |
+| 220 | am__error__test_generate_message_works_without_i18n_scope | weaker | an assertion was left out with no more than a comment; now `unchecked` |
+| 221 | am__error__test_message_with_type_as_custom_message | ok |  |
+| 222 | am__error__test_message_with_options_message_as_custom_message | ok |  |
+| 223 | am__error__test_message_renders_lazily_using_current_locale | ok |  |
+| 224 | am__error__test_message_with_type_as_a_symbol_and_indexed_attribute_can_lookup_without_index_in_attribute_key | ok |  |
+| 225 | am__error__test_message_uses_current_locale | ok |  |
+| 226 | am__error__test_full_message_returns_the_given_message_when_attribute_is_base | ok |  |
+| 227 | am__error__test_full_message_returns_the_given_message_with_the_attribute_name_included | ok |  |
+| 228 | am__error__test_full_message_uses_default_format | ok |  |
+| 229 | am__error__test_equality_by_base_attribute_type_and_options | ok |  |
+| 230 | am__error__test_inequality | weaker | an assertion was left out with no more than a comment; now `unchecked` |
+| 231 | am__error__test_full_message_returns_the_given_message_when_the_attribute_contains_base | ok |  |
+| 232 | am__error__test_details_which_ignores_callback_and_message_options | ok |  |
+| 233 | am__error__test_details_which_has_no_raw_type | ok |  |
+| 234 | am__errors__test_delete | ok |  |
+| 235 | am__errors__test_include | ok |  |
+| 236 | am__errors__test_each_when_arity_is_negative | ok |  |
+| 237 | am__errors__test_any | ok |  |
+| 238 | am__errors__test_first | ok |  |
+| 239 | am__errors__test_dup | ok |  |
+| 240 | am__errors__test_has_key | ok |  |
+| 241 | am__errors__test_has_no_key | ok |  |
+| 242 | am__errors__test_key | ok |  |
+| 243 | am__errors__test_no_key | ok |  |
+| 244 | am__errors__test_clear_errors | ok |  |
+| 245 | am__errors__test_error_access_is_indifferent | ok |  |
+| 246 | am__errors__test_attribute_names_returns_the_error_attributes | ok |  |
+| 247 | am__errors__test_attribute_names_only_returns_unique_attribute_names | ok |  |
+| 248 | am__errors__test_attribute_names_returns_an_empty_array_after_try_to_get_a_message_only | ok |  |
+| 249 | am__errors__test_detecting_whether_there_are_errors_with_empty_blank_include | ok |  |
+| 250 | am__errors__test_include_does_not_add_a_key_to_messages_hash | ok |  |
+| 251 | am__errors__test_adding_errors_using_conditionals_with_person_validate | ok |  |
+| 252 | am__errors__test_add_creates_an_error_object_and_returns_it | ok |  |
+| 253 | am__errors__test_add_with_type_as_symbol | ok |  |
+| 254 | am__errors__test_add_with_type_as_string | ok |  |
+| 255 | am__errors__test_add_with_type_as_nil | ok |  |
+| 256 | am__errors__test_add_with_type_as_proc_which_evaluates_to_string | ok |  |
+| 257 | am__errors__test_add_type_being_proc_which_evaluates_to_symbol | ok |  |
+| 258 | am__errors__test_add_an_error_message_on_a_specific_attribute_with_a_defined_type | ok |  |
+| 259 | am__errors__test_initialize_options_message_as_proc_which_evaluates_to_string | ok |  |
+| 260 | am__errors__test_add_with_options_message_as_proc_which_evaluates_to_string_where_type_is_nil | ok |  |
+| 261 | am__errors__test_added_when_attribute_was_added_through_a_collection | ok |  |
+| 262 | am__errors__test_added_ignores_callback_option | ok |  |
+| 263 | am__errors__test_added_ignores_message_option | ok |  |
+| 264 | am__errors__test_added_detects_indifferent_if_a_specific_error_was_added_to_the_object | ok |  |
+| 265 | am__errors__test_added_handles_symbol_message | ok |  |
+| 266 | am__errors__test_added_returns_true_when_string_attribute_is_used_with_a_symbol_message | ok |  |
+| 267 | am__errors__test_added_handles_proc_messages | ok |  |
+| 268 | am__errors__test_added_defaults_message_to_invalid | ok |  |
+| 269 | am__errors__test_added_matches_the_given_message_when_several_errors_are_present_for_the_same_attribute | ok |  |
+| 270 | am__errors__test_added_returns_false_when_no_errors_are_present | ok |  |
+| 271 | am__errors__test_added_returns_false_when_checking_a_nonexisting_error_and_other_errors_are_present_for_the_given_attribute | ok |  |
+| 272 | am__errors__test_added_returns_false_when_checking_for_an_error_but_not_providing_message_argument | ok |  |
+| 273 | am__errors__test_added_returns_false_when_checking_for_an_error_with_an_incorrect_or_missing_option | ok |  |
+| 274 | am__errors__test_added_returns_false_when_checking_for_an_error_by_symbol_and_a_different_error_with_same_message_is_present | ok |  |
+| 275 | am__errors__test_of_kind_returns_false_when_checking_for_an_error_but_not_providing_message_argument | ok |  |
+| 276 | am__errors__test_of_kind_returns_false_when_checking_a_nonexisting_error_and_other_errors_are_present_for_the_given_attribute | ok |  |
+| 277 | am__errors__test_of_kind_returns_false_when_no_errors_are_present | ok |  |
+| 278 | am__errors__test_of_kind_matches_the_given_message_when_several_errors_are_present_for_the_same_attribute | ok |  |
+| 279 | am__errors__test_of_kind_defaults_message_to_invalid | ok |  |
+| 280 | am__errors__test_of_kind_handles_proc_messages | ok |  |
+| 281 | am__errors__test_of_kind_returns_true_when_string_attribute_is_used_with_a_symbol_message | ok |  |
+| 282 | am__errors__test_of_kind_handles_symbol_message | ok |  |
+| 283 | am__errors__test_of_kind_detects_indifferent_if_a_specific_error_was_added_to_the_object | ok |  |
+| 284 | am__errors__test_of_kind_ignores_options | ok |  |
+| 285 | am__errors__test_of_kind_returns_false_when_checking_for_an_error_by_symbol_and_a_different_error_with_same_message_is_present | ok |  |
+| 286 | am__errors__test_size_calculates_the_number_of_error_messages | ok |  |
+| 287 | am__errors__test_count_calculates_the_number_of_error_messages | ok |  |
+| 288 | am__errors__test_to_a_returns_the_list_of_errors_with_complete_messages_containing_the_attribute_names | ok |  |
+| 289 | am__errors__test_to_hash_returns_the_error_messages_hash | ok |  |
+| 290 | am__errors__test_messages_returns_empty_frozen_array_when_accessed_with_non_existent_attribute | weaker | an assertion was left out with no more than a comment; now `unchecked` |
+| 291 | am__errors__test_full_messages_doesn_t_require_the_base_object_to_respond_to_errors | ok |  |
+| 292 | am__errors__test_full_messages_creates_a_list_of_error_messages_with_the_attribute_name_included | ok |  |
+| 293 | am__errors__test_full_messages_for_contains_all_the_error_messages_for_the_given_attribute_indifferent | ok |  |
+| 294 | am__errors__test_full_messages_for_does_not_contain_error_messages_from_other_attributes | ok |  |
+| 295 | am__errors__test_full_messages_for_returns_an_empty_list_in_case_there_are_no_errors_for_the_given_attribute | ok |  |
+| 296 | am__errors__test_full_message_returns_the_given_message_when_attribute_is_base | ok |  |
+| 297 | am__errors__test_full_message_returns_the_given_message_with_the_attribute_name_included | ok |  |
+| 298 | am__errors__test_as_json_creates_a_json_formatted_representation_of_the_errors_hash | ok |  |
+| 299 | am__errors__test_as_json_with_full_messages_option_creates_a_json_formatted_representation_of_the_errors_containing_complete_messages | ok |  |
+| 300 | am__errors__test_generate_message_works_without_i18n_scope | weaker | an assertion was left out with no more than a comment; now `unchecked` |
 | 1001 | adapters__postgresql__enum__test_enum_type_scoped_to_schemas | weaker | L211 was skipped in silence (an opaque value); now `check_held` |

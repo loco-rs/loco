@@ -6,7 +6,7 @@
 use crate::support::{all_details, error, hash, or_nil, set, sym};
 use loco_orm::error::{ErrorFilter, ErrorKind, ValidationError, ValidationErrors};
 use loco_orm::messages::Messages;
-use loco_orm_conformance::oracle::{check_pair_equal, check_passes};
+use loco_orm_conformance::oracle::{check_pair_equal, check_passes, unchecked};
 use loco_orm_conformance::prelude::*;
 use serde_json::json;
 
@@ -660,7 +660,16 @@ async fn am__errors__test_to_hash_returns_the_error_messages_hash() {
 async fn am__errors__test_messages_returns_empty_frozen_array_when_accessed_with_non_existent_attribute(
 ) {
     let _cx = Cx::active_model().await;
-    // The empty list is a borrowed view: there is no `<<` or `clear` to refuse (L462, L463).
+    unchecked(
+        "L462",
+        &["assert_raises"],
+        "the empty list is a borrowed view with no `<<` or `clear` to refuse",
+    );
+    unchecked(
+        "L463",
+        &["assert_raises"],
+        "the empty list is a borrowed view with no `<<` or `clear` to refuse",
+    );
     let errors = ValidationErrors::new();
     check(
         "L461",
@@ -774,7 +783,11 @@ async fn am__errors__test_as_json_with_full_messages_option_creates_a_json_forma
 #[tokio::test]
 async fn am__errors__test_generate_message_works_without_i18n_scope() {
     let _cx = Cx::active_model().await;
-    // L542: a Rust type has no `respond_to?`; `Person` declares no scope of its own.
+    unchecked(
+        "L542",
+        &["refute_respond_to"],
+        "a Rust type has no `respond_to?`; `Person` declares no scope of its own",
+    );
     let message = names().generate_message(Person::name, &ErrorKind::Blank, None, None);
     check("L543", &message);
 }
