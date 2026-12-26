@@ -289,6 +289,10 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - Creating through a many-to-many query (`post.related(Post::tags).create(..)`, `first_or_create`, ..) writes the join row, as `post.tags.create` does in Rails. It inserted a tag linked to nothing. A nested `through` and a bulk write there are refused.
 - Creating through a relation of an unsaved owner returns `orm::Error::OwnerNotSaved`, as Rails refuses it. It stored a child without an owner.
 - `Graph`, as Rails saves a record: a new `has_one` takes the old one out; a stored child joins a stored owner without `autosave`; a nested entry assigns to the record that was built; a `Sibling` under a `has_many` is linked; `belongs_to_morph` follows `primary_key`; `through` runs the add callbacks of its join; two `set_ids` over one table both stay on a new owner; `load_target` sees nested entries and assigned keys; the nested entries inside a `belongs_to` entry are saved; the saved owner has its new `counter_cache` values.
+- `Graph`, when a method is called twice: a second `belongs_to`, `belongs_to_morph`, `belongs_to_both` or `through_one` takes the place of the first, as an assignment does in Rails. Both records were saved and one was left linked to nothing.
+- `Graph::through_parent` and `through_one` write one join record per owner, however many relations go through it, and update the one the owner has. Each call inserted its own.
+- `Graph::belongs_to_both` with a stored record links it. It wrote neither key.
+- `Graph::has_many` with the same stored record twice counts it once in a `counter_cache`.
 - `mark_for_destruction` on an attached record without `autosave` says nothing, as in Rails: the record is validated and saved.
 - `replace` and `push` on a `has_many` that alone names its `counter_cache` move it.
 - `reload` of a record, a collection or an association empties the query cache before it reads. A write through a cached handle also empties the caches of the enclosing blocks over other pools.

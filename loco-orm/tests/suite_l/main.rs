@@ -41,6 +41,7 @@ mod default_values;
 mod features_pool_config;
 mod gone_record;
 mod graph_assignment;
+mod graph_order;
 mod grp_misc_11;
 mod grp_misc_6;
 mod grp_misc_7;

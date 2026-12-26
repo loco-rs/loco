@@ -3895,15 +3895,7 @@ where
         {
             let rows = join_rows::<R, E>(&hops.0, &hops.1, owner, &[], db).await?;
             if let Some(row) = rows.first() {
-                // A column both links name (`blog_id`) keeps the owner's value.
-                let owner_side = hops.0.to_cols();
-                let sets = hops
-                    .1
-                    .source_sets(target)
-                    .into_iter()
-                    .filter(|(column, _)| !hops.1.is_composite() || !owner_side.contains(column))
-                    .collect();
-                <R::Join as Joined>::Rows::retarget(row, sets, db).await
+                <R::Join as Joined>::Rows::retarget(row, retarget_sets(hops, target), db).await
             } else {
                 let join = join_values::<R>(&hops.0, &hops.1, owner, target);
                 insert_in::<R::Join, E>(join, db).await
@@ -5384,6 +5376,49 @@ where
         join_values::<R>(&to_join, &to_target, key, bind),
     );
     insert_join::<R, E>(owner, extra, db).await.map(|_| ())
+}
+
+/// Point the join row of a `has_one .. through` at `target`: the one the owner has, when `looks` says
+/// it may have one, else a new one. Whether a row was inserted.
+pub(super) async fn join_one<R, E>(
+    owner: &R::Source,
+    key: &R::Key,
+    target: &R::Target,
+    extra: Vec<(&'static str, Bind)>,
+    looks: bool,
+    db: &E,
+) -> Result<bool>
+where
+    R: ThroughJoin,
+    R::Target: Keyed,
+    E: Executor,
+{
+    if looks {
+        let hops = through_hops::<R>(db.dialect())?;
+        let bind = join_target_bind::<R>(&hops.1, target)?;
+        if let Some(row) = join_rows::<R, E>(&hops.0, &hops.1, key, &[], db)
+            .await?
+            .first()
+        {
+            let mut sets = retarget_sets(&hops, bind);
+            extend_missing(&mut sets, extra);
+            <R::Join as Joined>::Rows::retarget(row, sets, db).await?;
+            return Ok(false);
+        }
+    }
+    join_insert::<R, E>(owner, key, target, extra, db).await?;
+    Ok(true)
+}
+
+/// The columns that point a join row at another target. A column both links name (`blog_id`) keeps
+/// the owner's value.
+fn retarget_sets(hops: &(Hop, Hop), target: Bind) -> Vec<(&'static str, Bind)> {
+    let owner_side = hops.0.to_cols();
+    hops.1
+        .source_sets(target)
+        .into_iter()
+        .filter(|(column, _)| !hops.1.is_composite() || !owner_side.contains(column))
+        .collect()
 }
 
 /// Take the join rows of `owner` and `target` out as the relation's `dependent` says.

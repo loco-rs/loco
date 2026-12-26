@@ -3813,6 +3813,19 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         }
     }
 
+    /// The same changes over the row as it is stored now.
+    pub(crate) fn __rebase(&mut self, now: M) {
+        self.target = Target::Record(now);
+    }
+
+    /// The columns this changeset gives a value, not an expression.
+    pub(crate) fn __set_binds(&self) -> impl Iterator<Item = (&'static str, Bind)> + '_ {
+        self.sets.iter().filter_map(|(name, node)| match node {
+            Node::Bind(bind) => Some((*name, bind.clone())),
+            _ => None,
+        })
+    }
+
     /// `touch` of the record this changeset is for (Rails `record.touch` while `record.changed?`): the
     /// stamps are written, the pending changes are not, and the changeset still holds them. A `belongs_to(.., touch)`
     /// whose key is among them touches the parent the record has and the one it is to have.

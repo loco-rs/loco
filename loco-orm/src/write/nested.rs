@@ -28,8 +28,8 @@ use super::assoc::{
     with_scope_defaults, write_columns,
 };
 use super::graph::{
-    after_add, before_add, moved_by, Assignment, Kid, Kids, Member, Moved, NewValues, RawTarget,
-    Sibling, Sized,
+    after_add, before_add, moved_by, Assignment, Kid, Kids, Lent, Member, Moved, NewValues,
+    RawTarget, Sibling, Sized,
 };
 use super::{delete_record, insert_in, validate_new, Dependent, Graph};
 use crate::ast::Node;
@@ -374,6 +374,10 @@ where
     adopted: Vec<Option<Sibling<R::Target>>>,
     /// How many children joined the owner here, less those that left.
     joined: i64,
+    /// What [`Graph::through_parent`] gives a `belongs_to` record: the names of its sources, then
+    /// the columns.
+    expects: Vec<&'static str>,
+    given: Vec<(&'static str, Bind)>,
     _relation: PhantomData<fn() -> R>,
 }
 
@@ -390,6 +394,7 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
     where
         F: crate::model::Morph<Model = M> + crate::model::MorphTo<T>,
         T: NestedModel,
+        K: Kids<M>,
     {
         self.belongs_to_morph(field, Graph::<T, ()>::__from_values(params.__values()))
     }
@@ -417,6 +422,8 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
             target: Vec::new(),
             adopted: Vec::new(),
             joined: 0,
+            expects: Vec::new(),
+            given: Vec::new(),
             _relation: PhantomData,
         };
         let mut graph = self;
@@ -483,6 +490,14 @@ where
         }
         self.adopted = adopted;
         graph
+    }
+
+    /// A source that another attachment gives the record is not missing.
+    fn forgive_expected(&self, errors: &mut ValidationErrors) {
+        for name in &self.expects {
+            errors.forgive(name, &crate::error::ErrorKind::Blank);
+            errors.forgive(name, &crate::error::ErrorKind::Required);
+        }
     }
 
     fn is_adopted(&self, index: usize) -> bool {
@@ -756,7 +771,8 @@ where
                     changes.validate()
                 }
             };
-            if let Err(own) = own {
+            if let Err(mut own) = own {
+                self.forgive_expected(&mut own);
                 let at = (R::INDEX_ERRORS && R::KIND == "has_many").then_some(*index);
                 errors.nest(R::NAME, at, &own);
             }
@@ -1028,6 +1044,33 @@ where
         }
     }
 
+    /// The attributes the entry gives the source itself give way.
+    fn __expect(&mut self, name: &str, source: &[&'static str]) {
+        if name == R::NAME && R::KIND == "belongs_to" {
+            self.expects.extend(source);
+        }
+    }
+
+    fn __borrow(&mut self, lent: &mut Vec<Lent>) {
+        if R::KIND == "belongs_to" && !self.drafts.is_empty() {
+            lent.retain_mut(|(name, sets)| {
+                let mine = *name == R::NAME;
+                if mine {
+                    self.given.append(sets);
+                }
+                !mine
+            });
+        }
+    }
+
+    fn __count(&self, name: &str) -> usize {
+        if name == R::NAME {
+            self.drafts.len()
+        } else {
+            0
+        }
+    }
+
     fn __holds(&self, name: &str, key: &Bind) -> bool {
         name == R::NAME
             && self
@@ -1077,6 +1120,7 @@ where
                     .err()
                     .unwrap_or_default()
             };
+            self.forgive_expected(&mut own);
             <R::Target as NestedModel>::__validate_children(params, &mut own);
             if !own.is_empty() {
                 let at = (R::INDEX_ERRORS && R::KIND == "has_many").then_some(index);
@@ -1158,9 +1202,15 @@ where
             prepared
         };
         self.adopted_children(db).await?;
+        let given = std::mem::take(&mut self.given);
+        let give = |vals: &mut Vec<(&'static str, Bind)>| {
+            vals.retain(|(name, _)| !given.iter().any(|(column, _)| column == name));
+            vals.extend(given.iter().cloned());
+        };
         for (index, op) in ops {
             match op {
                 Op::Create(mut vals) => {
+                    give(&mut vals);
                     if skip {
                         vals.push((super::SKIP_VALIDATION, Bind::Bool(true)));
                     }
@@ -1168,7 +1218,8 @@ where
                     self.children(index, &saved, db).await?;
                     values.extend(super::assoc::linked_sets::<R>(&hop, &saved));
                 }
-                Op::Update(record, vals) => {
+                Op::Update(record, mut vals) => {
+                    give(&mut vals);
                     let saved =
                         write_columns::<R::Target, E>(&record, vals, skip, false, db).await?;
                     self.children(index, &saved, db).await?;
