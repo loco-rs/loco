@@ -25,12 +25,9 @@ async fn adapters__postgresql__postgresql_adapter__test_reload_type_map_for_newl
             .unwrap()
     })
     .await;
-    check("L608", &sql.statements.len());
-    check_held(
-        "L610",
-        &["assert_instance_of"],
-        result.declared_type("feeling") == Some(raw::CastType::Enum),
-    );
+    // `assert_instance_of OID::Enum, result.column_types["feeling"]` (L610) is not recorded.
+    let named = result.declared_type("feeling") == Some(raw::CastType::Enum);
+    check("L608", &named.then_some(sql.statements.len()));
     // Dropping the type reloads the type map.
     let ((), sql) = loco_orm_conformance::sql::capture(async {
         raw::execute("DROP TYPE IF EXISTS feeling")

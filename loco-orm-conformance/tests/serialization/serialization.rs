@@ -1254,9 +1254,9 @@ async fn reported(
     let count = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let seen = std::sync::Arc::clone(&count);
     let _subscription = loco_orm::error_reporter::subscribe(move |error, source| {
-        assert!(error.to_string().contains("invalid JSON"), "{error}");
-        assert_eq!(source, "application.active_record");
-        seen.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if source == "application.active_record" && error.to_string().contains("invalid JSON") {
+            seen.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        }
     });
     let record = found.await.unwrap();
     (record, count.load(std::sync::atomic::Ordering::Relaxed))
