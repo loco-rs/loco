@@ -26,16 +26,10 @@ async fn validations__presence_validation__test_validates_presence_with_on_conte
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Interest.validates_presence_of(:topic, on: :required_name)`: `save!` passes, and
-    // `valid?(:required_name)` does not.
-    let (valid, _sql) = Box::pin(capture(async {
-        ContextInterest::new().insert().on(&tx).await.unwrap();
-        ContextInterest::new()
-            .context(ContextInterestContext::RequiredName)
-            .validate()
-            .is_ok()
-    }))
-    .await;
-    check("L102", &valid);
+    // `valid?(:required_name)` of the stored record does not.
+    let interest = ContextInterest::new().create().on(&tx).await.unwrap();
+    let valid = interest.valid_in(ContextInterestContext::RequiredName);
+    check("L102", &valid.is_ok());
 }
 
 #[tokio::test]
