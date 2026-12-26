@@ -13,7 +13,7 @@ use loco_orm::{Db, Model, Operation};
 use loco_orm_conformance::ar::as_::Author as AsAuthor;
 use loco_orm_conformance::ar::assoc::h1::Developer as DevH1;
 use loco_orm_conformance::ar::assoc::hb::{HbLesson, HbStudent};
-use loco_orm_conformance::models::Book;
+use loco_orm_conformance::models::{Book, Topic};
 use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
@@ -35,6 +35,8 @@ struct Seen {
     pool: u64,
     /// The line the log subscriber writes for this statement; `None` when it ignores it.
     logged: Option<String>,
+    /// `payload[:lock_wait]`: how long a deferred statement waited for a worker; `None` for another statement.
+    lock_wait: Option<Duration>,
 }
 
 type Log = Arc<Mutex<Vec<Seen>>>;
@@ -58,6 +60,7 @@ fn subscribe(db: &Db) -> Log {
                 cached: event.cached(),
                 pool: event.connection_pool(),
                 logged: event.log_line(),
+                lock_wait: event.lock_wait(),
             });
     });
     seen
@@ -521,9 +524,13 @@ async fn instrumentation__test_payload_affected_rows() {
         .collect();
     let affected: Vec<Option<u64>> = seen.iter().map(|s| s.affected).collect();
     check("L179", &affected.first().copied().flatten());
-    // L180 `refute_equal first, second` is not checked: the read's `affected_rows` is 0 on
-    // SQLite and its row count on PostgreSQL in Rails; a loco-orm read reports `rows_returned`,
-    // and `rows_affected` is `None`.
+    // `assert_not_equal first, second`: Rails' value for the read is 0 on SQLite and its row
+    // count on PostgreSQL; a loco-orm read reports `rows_returned`, and `rows_affected` is `None`.
+    check_held(
+        "L180",
+        &["refute_equal"],
+        affected.len() == 5 && affected[0] != affected[1],
+    );
     check("L181", &affected.get(2).copied().flatten());
     check("L182", &affected.get(3).copied().flatten());
     check("L183", &affected.get(4).copied().flatten());
@@ -724,18 +731,23 @@ async fn structured_event_subscriber__test_basic_query_logging() {
     let seen = drain(&log);
     check("L56", &reported(&seen, Operation::Select, DevH1::TABLE));
     check_sql("L56", &sql);
-    // `assert(event[:payload][:duration_ms] > 0)`.
     let select = first_of(&seen, Operation::Select);
+    // `name: "Developer Load"`.
+    loco_orm_conformance::oracle::check_passes(
+        "L56#0",
+        select.and_then(|s| s.name.as_deref()) == Some("Developer Load"),
+    );
+    // `assert(event[:payload][:duration_ms] > 0)`.
     check("L63", &select.is_some_and(|s| s.elapsed > Duration::ZERO));
 }
 
 #[tokio::test]
 async fn structured_event_subscriber__test_async_query() {
     let cx = Cx::new(&["developers"]).await;
-    let tx = cx.tx().await;
     let log = subscribe(cx.db());
-    // `subscriber.sql(Event.new(.., async: true))`: a statement a `load_async` handle ran.
-    let mut loading = DevH1::query().load_async().on(&tx).await.unwrap();
+    // `subscriber.sql(Event.new(.., async: true))`: a statement a `load_async` handle ran, on a
+    // connection it waited for.
+    let mut loading = DevH1::query().load_async().on(cx.db()).await.unwrap();
     loading
         .get()
         .await
@@ -746,6 +758,12 @@ async fn structured_event_subscriber__test_async_query() {
         &seen
             .iter()
             .any(|s| s.operation == Operation::Select && s.asynchronous),
+    );
+    // `name: "Model Load"`, `lock_wait: 0.01`.
+    let select = first_of(&seen, Operation::Select).unwrap();
+    loco_orm_conformance::oracle::check_passes(
+        "L69#0",
+        select.name.as_deref() == Some("Developer Load") && select.lock_wait.is_some(),
     );
 }
 
@@ -815,6 +833,14 @@ async fn structured_event_subscriber__test_where_in_binds_logging_include_attrib
         .map(|i| loco_orm::types::Value::I64(*i))
         .collect();
     check("L102", &(binds == want));
+    // The pairs `["id", 1]`: each value beside its column's name, as the log line writes them.
+    let line = first_of(&seen, Operation::Select)
+        .and_then(|s| s.logged.clone())
+        .unwrap_or_default();
+    loco_orm_conformance::oracle::check_passes(
+        "L102#0",
+        line.contains(r#"[["id", 1], ["id", 2], ["id", 3], ["id", 4], ["id", 5]]"#),
+    );
     check_sql("L102", &sql);
 }
 
@@ -1085,12 +1111,19 @@ fn log_text(lines: &Lines) -> String {
 #[tokio::test]
 async fn base__test_benchmark_with_log_level() {
     use loco_orm::exec::benchmark;
-    let cx = Cx::new(&[]).await;
+    let cx = Cx::new(&["topics"]).await;
     let (_guard, lines) = install_logger(cx.db(), tracing::Level::WARN);
-    benchmark("Debug Topic Count", tracing::Level::DEBUG, async {}).await;
-    benchmark("Warn Topic Count", tracing::Level::WARN, async {}).await;
-    benchmark("Error Topic Count", tracing::Level::ERROR, async {}).await;
-    let text = log_text(&lines);
+    let topic_count = || async { Topic::count().on(cx.db()).await.unwrap() };
+    // `benchmark` hands back the value of its block.
+    let expected = topic_count().await;
+    let debug = benchmark("Debug Topic Count", tracing::Level::DEBUG, topic_count()).await;
+    let warn = benchmark("Warn Topic Count", tracing::Level::WARN, topic_count()).await;
+    let error = benchmark("Error Topic Count", tracing::Level::ERROR, topic_count()).await;
+    let text = if [debug, warn, error] == [expected; 3] {
+        log_text(&lines)
+    } else {
+        String::new()
+    };
     check_match("L1474", &text, "Debug Topic Count");
     check_match("L1475", &text, "Warn Topic Count");
     check_match("L1476", &text, "Error Topic Count");

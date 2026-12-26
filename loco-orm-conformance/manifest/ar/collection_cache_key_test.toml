@@ -82,7 +82,7 @@ ruby = "test_cache_key_for_relation_with_includes"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
 status = "port"
-decision = "D255"
+decision = "D4203"
 
 [[test]]
 id = "collection_cache_key__test_cache_key_for_loaded_relation_with_includes"
@@ -92,7 +92,7 @@ ruby = "test_cache_key_for_loaded_relation_with_includes"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
 status = "port"
-decision = "D255"
+decision = "D4203"
 
 [[test]]
 id = "collection_cache_key__test_insert_all_will_update_cache_key"
@@ -132,7 +132,7 @@ ruby = "test_update_all_with_includes_will_update_cache_key"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
 status = "port"
-decision = "D255"
+decision = "D4203"
 
 [[test]]
 id = "collection_cache_key__test_delete_all_will_update_cache_key"
@@ -152,7 +152,7 @@ ruby = "test_delete_all_with_includes_will_update_cache_key"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
 status = "port"
-decision = "D255"
+decision = "D4203"
 
 [[test]]
 id = "collection_cache_key__test_destroy_all_will_update_cache_key"
@@ -171,8 +171,8 @@ area = "misc"
 ruby = "test_it_triggers_at_most_one_query"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "port"
-decision = "D255"
+status = "na(R17)"
+decision = "D4203"
 
 [[test]]
 id = "collection_cache_key__test_it_doesn_t_trigger_any_query_if_the_relation_is_already_loaded"
@@ -252,7 +252,7 @@ ruby = "test_cache_key_for_loaded_collection_with_zero_size"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
 status = "port"
-decision = "D255"
+decision = "D4203"
 
 [[test]]
 id = "collection_cache_key__test_cache_key_for_queries_with_offset_which_return_0_rows"
@@ -282,7 +282,7 @@ ruby = "test_cache_key_with_a_relation_having_distinct_and_order"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
 status = "port"
-decision = "D255"
+decision = "D4203"
 
 [[test]]
 id = "collection_cache_key__test_cache_key_with_a_relation_having_custom_select_and_order"
@@ -292,7 +292,7 @@ ruby = "test_cache_key_with_a_relation_having_custom_select_and_order"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
 status = "port"
-decision = "D255"
+decision = "D4203"
 
 [[test]]
 id = "collection_cache_key__test_cache_key_should_be_stable_when_using_collection_cache_versioning"
@@ -322,7 +322,7 @@ ruby = "test_reset_will_reset_cache_version"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
 status = "port"
-decision = "D255"
+decision = "D4203"
 
 [[test]]
 id = "collection_cache_key__test_cache_key_with_version_contains_key_and_version_regardless_of_collection_cache_versioning_setting"

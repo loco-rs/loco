@@ -232,13 +232,19 @@ async fn autosave_association__test_should_not_has_one_through_model() {
         .first()
         .on(&tx)
         .await
+        .unwrap()
         .unwrap();
-    let outcome = Graph::of(&member).save().on(&tx).await;
-    check_held(
-        "L1889",
-        &["assert_nothing_raised"],
-        loaded.is_some() && outcome.is_ok(),
-    );
+    // Changed as well, so a save of the organization would write it and raise.
+    let outcome = Graph::of(&member)
+        .through_one(
+            Xf3Member::organization,
+            Graph::update(loaded.change().set(Xf3Organization::name, "Pirates")),
+            Xf3MemberDetail::new(),
+        )
+        .save()
+        .on(&tx)
+        .await;
+    check_held("L1889", &["assert_nothing_raised"], outcome.is_ok());
 }
 
 // ---- the rows that needed a library change or a model of their own (D2536) ----------------------------
@@ -425,24 +431,99 @@ async fn autosave_association__test_should_not_saved_for_unchanged_sti_type_on_p
     );
 }
 
-/// `class << author.comment_on_first_post; def save(**) super; raise; end; end; author.save`:
-/// the through target is nil (the `FirstPost` scope matches no comment of this author), so there is
-/// nothing to save and the owner's save is the whole of it.
+/// `Author`: `has_one :first_post` and `has_one :comment_on_first_post, through: :first_post`.
+#[model(table_name = "authors")]
+#[has_one(first_post: FirstPost, foreign_key = author_id)]
+#[has_one(comment_on_first_post: LoudComment, through = first_post, source = comments)]
+pub struct FirstPostAuthor {
+    pub id: Id<FirstPostAuthor>,
+    pub name: String,
+}
+
+/// `FirstPost`: `default_scope { where(id: 1) }`.
+#[model(table_name = "posts", default_scope = only_the_first)]
+#[has_many(comments: LoudComment, foreign_key = post_id)]
+pub struct FirstPost {
+    pub id: Id<FirstPost>,
+    pub author_id: Option<Id<FirstPostAuthor>>,
+    pub title: String,
+    pub body: String,
+}
+
+fn only_the_first(q: Query<FirstPost>) -> Query<FirstPost> {
+    q.filter(FirstPost::id.eq(Id::new(1)))
+}
+
+/// The comment whose `save` raises after `super`.
+#[model(table_name = "comments", callbacks)]
+pub struct LoudComment {
+    pub id: Id<LoudComment>,
+    pub post_id: Id<FirstPost>,
+    pub body: String,
+}
+
+impl Callbacks for LoudComment {
+    #[allow(
+        clippy::unused_async_trait_impl,
+        reason = "the trait method is async; the impl must keep the signature"
+    )]
+    async fn after_write<E: Executor>(&self, op: Op, _db: &E) -> Result<()> {
+        if op == Op::Update {
+            return Err(Error::Configuration("Oh noes!".to_owned()));
+        }
+        Ok(())
+    }
+}
+
+/// `class << author.comment_on_first_post; def save(**) super; raise; end; end; author.save`: the
+/// loaded comment of the first post is not saved with the author.
 #[tokio::test]
 async fn autosave_association__test_should_not_reversed_has_one_through_model() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    loco_orm::raw::execute("INSERT INTO authors (name) VALUES ('David')")
-        .run()
-        .on(&tx)
-        .await
-        .unwrap();
-    let author = Xf3Author::new()
-        .set(Xf3Author::name, "Sergiy")
+    // `Author.create! name: "David"` first, so that no author has the comment's id.
+    let mut author = None;
+    for name in ["David", "Sergiy"] {
+        let new = FirstPostAuthor::new().set(FirstPostAuthor::name, name);
+        author = Some(new.create().on(&tx).await.unwrap());
+    }
+    let author = author.unwrap();
+    let post = FirstPost::new()
+        .set(FirstPost::id, Id::new(1))
+        .set(FirstPost::author_id, author.id)
+        .set(FirstPost::title, "foo")
+        .set(FirstPost::body, "bar")
         .create()
         .on(&tx)
         .await
         .unwrap();
-    let outcome = Graph::of(&author).save().on(&tx).await;
+    LoudComment::new()
+        .set(LoudComment::post_id, post.id)
+        .set(LoudComment::body, "cool comment")
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
+    let author = FirstPostAuthor::query()
+        .filter(FirstPostAuthor::id.eq(author.id))
+        .includes(FirstPostAuthor::comment_on_first_post)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    author
+        .comment_on_first_post()
+        .as_ref()
+        .expect("the comment on the first post");
+    let outcome = Graph::update(
+        (*author)
+            .clone()
+            .change()
+            .set(FirstPostAuthor::name, "Sergey"),
+    )
+    .save()
+    .on(&tx)
+    .await;
     check_held("L1910", &["assert_nothing_raised"], outcome.is_ok());
 }

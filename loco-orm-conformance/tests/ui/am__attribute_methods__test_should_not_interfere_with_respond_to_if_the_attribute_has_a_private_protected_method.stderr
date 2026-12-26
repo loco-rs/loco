@@ -1,5 +1,0 @@
-error[E0616]: field `private_method` of struct `models::Model` is private
-  --> tests/ui/am__attribute_methods__test_should_not_interfere_with_respond_to_if_the_attribute_has_a_private_protected_method.rs:15:20
-   |
-15 |     |model| &model.private_method
-   |                    ^^^^^^^^^^^^^^ private field

@@ -191,3 +191,39 @@ async fn an_absent_condition_elsewhere_is_no_condition() {
         assert_eq!(Person::query().count().on(&db).await.unwrap(), 0);
     }
 }
+
+/// A refusal must not tell whether the user exists: a known user with a wrong password takes as long as an
+/// unknown one.
+#[tokio::test]
+async fn a_wrong_password_takes_as_long_as_an_unknown_user() {
+    for db in databases("xb_nobody_time", true).await {
+        let time = async |token: &str| {
+            let started = std::time::Instant::now();
+            let found = Person::query()
+                .authenticate_by(
+                    Person::token.eq(token),
+                    password(Person::password_digest, "not it"),
+                )
+                .on(&db)
+                .await
+                .unwrap();
+            assert!(found.is_none());
+            started.elapsed().as_secs_f64()
+        };
+        time("second").await;
+        let mut close = false;
+        for _ in 0..4 {
+            let (mut known, mut unknown) = (0.0, 0.0);
+            // One of each in turn, so a change in machine speed reaches both sums.
+            for _ in 0..100 {
+                known += time("second").await;
+                unknown += time("nobody").await;
+            }
+            close = (known - unknown).abs() < 0.2 * known.max(unknown);
+            if close {
+                break;
+            }
+        }
+        assert!(close);
+    }
+}

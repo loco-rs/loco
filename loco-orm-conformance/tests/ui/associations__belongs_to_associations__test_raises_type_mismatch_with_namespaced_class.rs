@@ -1,4 +1,5 @@
-// belongs_to_associations_test.rb:274 `Admin::RegionalUser belongs_to(:region)` takes an `Admin::Region`; assigning the top-level `Region` raises `AssociationTypeMismatch`. The two
+// belongs_to_associations_test.rb:274 `Admin::RegionalUser belongs_to(:region)` takes an `Admin::Region`; `region: "wrong value"` raises `AssociationTypeMismatch` and names
+// `Admin::Region`. Here a value of another type, even another model called `Region`, does not compile: the two
 // models are two types with two `Id`s, so the foreign key of one does not take the id of the other.
 
 use loco_orm::prelude::*;

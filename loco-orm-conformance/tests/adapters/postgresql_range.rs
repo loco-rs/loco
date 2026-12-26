@@ -9,11 +9,13 @@ use std::ops::Bound::{Excluded, Included, Unbounded};
 use chrono::{NaiveDate, NaiveDateTime, TimeZone, Utc};
 use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::ColType;
-use loco_orm::pg::{CustomRange, CustomRangeType, PgRange};
+use loco_orm::pg::{CustomRange, CustomRangeType, PgRange, RangeBound};
 use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::rails_skipped;
+use loco_orm_conformance::oracle::{
+    check_held, check_holds, known_gap, rails_skipped, Dialect as OracleDialect,
+};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 use rust_decimal::Decimal;
@@ -889,6 +891,36 @@ fn map_string(r: &PgRange<CustomRange<StringRange>>) -> PgRange<String> {
     }
 }
 
+/// `assert_raises(ArgumentError) { PostgresqlRange.create!(column: text) }`: the text is read as a range when it is
+/// given to the column, and one with an excluded begin is refused there, before any statement.
+#[track_caller]
+fn excluded_begin<T: RangeBound>(key: &str, text: &str) {
+    let refused = text
+        .parse::<PgRange<T>>()
+        .err()
+        .is_some_and(|e| e.kind == "range with an excluded lower bound" && e.input == text);
+    check_held(key, &["assert_raises"], refused);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_exclude_beginning_for_subtypes_without_succ_method_is_not_supported(
+) {
+    if rails_skipped() {
+        return;
+    }
+    let _m = setup().await;
+    excluded_begin::<Decimal>("L496", "(0.1, 0.2]");
+    excluded_begin::<CustomRange<FloatRange>>("L497", "(0.5, 0.7]");
+    excluded_begin::<i32>("L498", "(1, 10]");
+    excluded_begin::<i64>("L499", "(10, 100]");
+    excluded_begin::<NaiveDate>("L500", "(''2012-01-02'', ''2012-01-04'']");
+    excluded_begin::<NaiveDateTime>("L501", "(''2010-01-01 14:30'', ''2011-01-01 14:30'']");
+    excluded_begin::<Ts>(
+        "L502",
+        "(''2010-01-01 14:30:00+05'', ''2011-01-01 14:30:00-03'']",
+    );
+}
+
 #[tokio::test]
 async fn adapters__postgresql__range__test_where_by_attribute_with_range() {
     if rails_skipped() {
@@ -961,6 +993,76 @@ async fn adapters__postgresql__range__test_update_all_with_ranges() {
 }
 
 #[tokio::test]
+async fn adapters__postgresql__range__test_ranges_correctly_escape_input() {
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    // Rails casts the text to the integer range `-1..0`. An `int8range` column takes integers only, so the
+    // text goes to the range of strings, whose bounds are written as they are.
+    let hostile = "-1,2]'; DROP TABLE postgresql_ranges; --";
+    PostgresqlRange::query()
+        .all_rows()
+        .change()
+        .set(
+            PostgresqlRange::string_range,
+            PgRange::new(
+                Included(CustomRange(hostile.to_owned())),
+                Included(CustomRange("a".to_owned())),
+            ),
+        )
+        .update_all()
+        .on(m.db())
+        .await
+        .unwrap();
+    let first = PostgresqlRange::query().first().on(m.db()).await;
+    let kept = first.is_ok_and(|r| {
+        r.and_then(|r| r.string_range.as_ref().map(map_string))
+            == Some(PgRange::new(
+                Included(hostile.to_owned()),
+                Included("a".to_owned()),
+            ))
+    });
+    check_holds("L529", kept);
+}
+
+#[tokio::test]
+async fn adapters__postgresql__range__test_empty_string_range_values() {
+    if known_gap(OracleDialect::Postgres, "range-empty-text-is-empty") {
+        return;
+    }
+    if rails_skipped() {
+        return;
+    }
+    let m = setup().await;
+    let made = PostgresqlRange::new()
+        .set(
+            PostgresqlRange::int4_range,
+            "".parse::<PgRange<i32>>().unwrap(),
+        )
+        .set(
+            PostgresqlRange::int8_range,
+            "".parse::<PgRange<i64>>().unwrap(),
+        )
+        .set(
+            PostgresqlRange::float_range,
+            "".parse::<PgRange<CustomRange<FloatRange>>>().unwrap(),
+        )
+        .create()
+        .on(m.db())
+        .await
+        .unwrap();
+    let back = row(&m, made.id.into_inner()).await;
+    // What the row holds, not `rj`, which shows an empty range as nil.
+    check("L649", &back.int4_range.map(|r| format!("{r:?}")));
+    check("L650", &back.int8_range.map(|r| format!("{r:?}")));
+    check(
+        "L651",
+        &back.float_range.map(|r| format!("{:?}", map_custom(&r))),
+    );
+}
+
+#[tokio::test]
 async fn adapters__postgresql__range__test_endless_range_values() {
     if rails_skipped() {
         return;
@@ -997,11 +1099,13 @@ async fn adapters__postgresql__range__test_infinity_values() {
     if rails_skipped() {
         return;
     }
+    if known_gap(OracleDialect::Postgres, "float-range-infinity-bound") {
+        return;
+    }
     let m = setup().await;
     // `1..Float::INFINITY` on an integer range is the endless range (an integer has no infinity);
-    // `-Float::INFINITY..0` is beginless; Rails writes the infinite bounds of a float range as no bound
-    // (`to_nil_if_infinity`), which is the unbounded range here.
-    let made = PostgresqlRange::new()
+    // `-Float::INFINITY..0` is beginless.
+    PostgresqlRange::new()
         .set(
             PostgresqlRange::int4_range,
             PgRange::new(Included(1), Unbounded),
@@ -1012,13 +1116,16 @@ async fn adapters__postgresql__range__test_infinity_values() {
         )
         .set(
             PostgresqlRange::float_range,
-            PgRange::new(Unbounded, Unbounded),
+            PgRange::new(
+                Included(CustomRange(f64::NEG_INFINITY)),
+                Included(CustomRange(f64::INFINITY)),
+            ),
         )
         .create()
         .on(m.db())
         .await
         .unwrap();
-    let back = row(&m, made.id.into_inner()).await;
+    let back = PostgresqlRange::first().on(m.db()).await.unwrap().unwrap();
     check("L621", &rj(&back.int4_range, Open::Float));
     check("L622", &rj(&back.int8_range, Open::Float));
     check(

@@ -1,28 +1,26 @@
 //! `attribute_assignment_test.rb`: attributes are assigned column by column through the builder.
 use loco_orm::attributes::{AttributeRegistration, Typed, ValueType};
 use loco_orm::types::{AttributeInput, StringAttr};
+use loco_orm_conformance::oracle::{known_gap, unchecked, Dialect};
 use loco_orm_conformance::prelude::*;
+use serde_json::Value;
 
 use super::am__attribute::json_of;
 
 type Text = Typed<StringAttr<{ usize::MAX }>>;
 
-/// `class Model`.
-#[model(primary_key = none)]
-struct Model {
-    name: Option<String>,
-    description: Option<String>,
-}
-
-/// `Model.new(name: .., description: ..)`, then `model.name` and `model.description`.
-fn assigned(name: &str, description: &str) -> (Option<String>, Option<String>) {
-    let model = Model::new()
-        .set(Model::name, name)
-        .set(Model::description, description);
-    (
-        model.attribute(Model::name),
-        model.attribute(Model::description),
-    )
+/// `Model.new(name: .., description: ..)`, then `model.name` and `model.description`: the names are given at run time.
+fn assigned(name: &str, description: &str) -> (Value, Value) {
+    let class = AttributeRegistration::new();
+    class
+        .attribute("name", Text::new())
+        .attribute("description", Text::new());
+    let mut model = class.default_attributes();
+    model
+        .assign([("name", name), ("description", description)])
+        .unwrap();
+    let read = |name| json_of(model.fetch_value(name).unwrap());
+    (read("name"), read("description"))
 }
 
 #[tokio::test]
@@ -36,7 +34,7 @@ async fn am__attribute_assignment__test_simple_assignment() {
 #[tokio::test]
 async fn am__attribute_assignment__test_simple_assignment_alias() {
     let _cx = Cx::active_model().await;
-    // `attributes=` is `assign_attributes`; the builder has the one form.
+    // `attributes=` is `assign_attributes`: one form here.
     let (name, description) = assigned("hello", "world");
     check("L75", &name);
     check("L76", &description);
@@ -45,7 +43,7 @@ async fn am__attribute_assignment__test_simple_assignment_alias() {
 #[tokio::test]
 async fn am__attribute_assignment__test_permitted_attributes_can_be_used_for_mass_assignment() {
     let _cx = Cx::active_model().await;
-    // What is named in code is permitted.
+    // The set takes any names: what a request may assign is the caller's choice, so there is no `permit!`.
     let (name, description) = assigned("Guille", "desc");
     check("L136", &name);
     check("L137", &description);
@@ -92,4 +90,43 @@ async fn am__attribute_assignment__test_does_not_swallow_errors_raised_in_an_att
     class.attribute("broken_attribute", Broken);
     let assigned = class.default_attributes().assign([("broken_attribute", 1)]);
     check_err("L110", &assigned);
+}
+
+/// `model.assign_attributes(hz: 1)` names an attribute the class does not have.
+#[tokio::test]
+async fn am__attribute_assignment__test_assign_non_existing_attribute() {
+    let _cx = Cx::active_model().await;
+    let class = AttributeRegistration::new();
+    class
+        .attribute("name", Text::new())
+        .attribute("description", Text::new());
+    let assigned = class.default_attributes().assign([("hz", 1)]);
+    check_err("L81", &assigned);
+    unchecked(
+        "L85",
+        &["assert_equal"],
+        "an error does not hold the record: the caller still has the set it assigned to",
+    );
+    let Err(Error::UnknownAttribute { name, .. }) = assigned else {
+        panic!("not an unknown attribute: {assigned:?}");
+    };
+    check("L86", &name);
+}
+
+// `test_assign_private_attribute` is the compile-fail row
+// `tests/ui/am__attribute_assignment__test_assign_private_attribute.rs`.
+
+/// `model.assign_attributes(ProtectedParams.new({}))`: nothing to assign is not an error, whatever
+/// holds the nothing.
+#[tokio::test]
+async fn am__attribute_assignment__test_assigning_no_attributes_should_not_raise_even_if_the_hash_is_un_permitted(
+) {
+    let _cx = Cx::active_model().await;
+    let class = AttributeRegistration::new();
+    class.attribute("name", Text::new());
+    let mut model = class.default_attributes();
+    let none: [(&str, &str); 0] = [];
+    let assigned = model.assign(none);
+    let changed = !matches!(model.fetch_value("name"), Ok(AttributeInput::Nil));
+    check("L149", &assigned.map(|()| changed.then_some(true)));
 }

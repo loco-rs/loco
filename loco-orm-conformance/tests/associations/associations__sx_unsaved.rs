@@ -237,8 +237,11 @@ async fn associations__inverse_associations__test_find_on_child_instance_with_id
         .on(&tx)
         .await
         .unwrap();
-    let (_, sql) = capture(async { child.human().map(|h| h.id) }).await;
-    check("L616", &sql.statements.is_empty());
+    let (held, sql) = capture(async { child.human().map(|h| h.id) }).await;
+    check(
+        "L616",
+        &(held == Some(human.id) && sql.statements.is_empty()),
+    );
 }
 
 #[tokio::test]
@@ -265,9 +268,15 @@ async fn associations__inverse_associations__test_find_on_child_instances_with_i
         .on(&tx)
         .await
         .unwrap();
+    if children.len() != 2 {
+        panic!("the human holds two children");
+    }
     for child in &children {
-        let (_, sql) = capture(async { child.human().map(|h| h.id) }).await;
-        check("L625", &sql.statements.is_empty());
+        let (held, sql) = capture(async { child.human().map(|h| h.id) }).await;
+        check(
+            "L625",
+            &(held == Some(human.id) && sql.statements.is_empty()),
+        );
     }
 }
 

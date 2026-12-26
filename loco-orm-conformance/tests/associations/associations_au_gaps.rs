@@ -62,10 +62,15 @@ async fn associations__callbacks__test_dont_add_if_before_callback_raises_except
     check("L18", &take_cb_log());
     let david = CbAuthor::find(1).on(&tx).await.expect("david");
     let authorless = CbPost::find(3).on(&tx).await.expect("authorless");
+    let held = |rows: &[CbPost]| rows.iter().any(|p| p.id == authorless.id);
     let members = || david.related(CbAuthor::unchangeable_posts);
     let (rows, sql) = capture(members().all().on(&tx)).await;
     check_relation_sql("L198", &sql);
-    rows.expect("posts");
+    loco_orm_conformance::oracle::check_held(
+        "L198#0",
+        &["refute_includes"],
+        !held(&rows.expect("posts")),
+    );
     // `before_add` raises: the add is refused and nothing is logged or written.
     let refused = david
         .assoc(CbAuthor::unchangeable_posts)
@@ -79,11 +84,19 @@ async fn associations__callbacks__test_dont_add_if_before_callback_raises_except
     check("L203", &take_cb_log());
     let (rows, sql) = capture(members().all().on(&tx)).await;
     check_relation_sql("L204", &sql);
-    rows.expect("posts");
+    loco_orm_conformance::oracle::check_held(
+        "L204#0",
+        &["refute_includes"],
+        !held(&rows.expect("posts")),
+    );
     let david = CbAuthor::find(1).on(&tx).await.expect("david reloaded");
     let (rows, sql) = capture(david.related(CbAuthor::unchangeable_posts).all().on(&tx)).await;
     check_relation_sql("L206", &sql);
-    rows.expect("posts");
+    loco_orm_conformance::oracle::check_held(
+        "L206#0",
+        &["refute_includes"],
+        !held(&rows.expect("posts")),
+    );
 }
 
 #[tokio::test]
@@ -94,12 +107,32 @@ async fn associations__has_and_belongs_to_many_associations__test_destroy_associ
     let cx = Cx::new(&["parrots", "pirates", "parrots_pirates", "treasures"]).await;
     let tx = cx.tx().await;
     let george = CbParrot::find(380_982_691).on(&tx).await.expect("george");
+    // `parrots.yml` gives george `treasures: diamond, sapphire`; the recorded fixture sets leave those join rows out.
+    for name in ["diamond", "sapphire"] {
+        let treasure = CbTreasure::query()
+            .filter(CbTreasure::name.eq(name))
+            .first()
+            .on(&tx)
+            .await
+            .expect("treasure")
+            .expect("a treasure of the fixtures");
+        george
+            .assoc(CbParrot::treasures)
+            .push(&treasure)
+            .on(&tx)
+            .await
+            .expect("join row");
+    }
     let (pirates, sql) = capture(george.related(CbParrot::pirates).all().on(&tx)).await;
     check_relation_sql("L495", &sql);
-    pirates.expect("pirates");
+    if pirates.expect("pirates").is_empty() {
+        panic!("L495: george has no pirates before the clear");
+    }
     let (treasures, sql) = capture(george.related(CbParrot::treasures).all().on(&tx)).await;
     check_relation_sql("L496", &sql);
-    treasures.expect("treasures");
+    if treasures.expect("treasures").is_empty() {
+        panic!("L496: george has no treasures before the clear");
+    }
     let before = (
         CbPirate::query().count().on(&tx).await.expect("count"),
         CbTreasure::query().count().on(&tx).await.expect("count"),
@@ -120,10 +153,10 @@ async fn associations__has_and_belongs_to_many_associations__test_destroy_associ
         CbPirate::query().count().on(&tx).await.expect("count"),
         CbTreasure::query().count().on(&tx).await.expect("count"),
     );
-    // `assert_no_difference` of both counts, asserted without an oracle key (D180).
-    if before != after {
-        panic!("clear deleted rows: {before:?} -> {after:?}");
-    }
+    // `assert_no_difference` of `Pirate.count` around the one of `Treasure.count`.
+    check("L498", &(after.0 - before.0));
+    check("L498/1:assert_equal", &after.1);
+    check("L498/4:assert_equal", &after.0);
     let id = george.id.into_inner();
     async fn join(tx: &Transaction<'_>, id: i64, table: &str, other: &str) -> Vec<(i64, i64)> {
         raw::query::<(i64, i64)>(&format!(
@@ -197,6 +230,10 @@ async fn associations__has_and_belongs_to_many_associations__test_association_wi
     let graph = Graph::create(AuTreasure::new()).habtm(AuTreasure::rich_people, Graph::of(&person));
     graph.validate().expect("valid");
     check("L885", &graph.targets(AuTreasure::rich_people).len());
+    let person = AuRichPerson::find(person.id)
+        .on(&tx)
+        .await
+        .expect("read again");
     check("L886", &person.first_name);
 }
 
@@ -350,7 +387,7 @@ async fn associations__join_model__test_set_polymorphic_has_one_on_new_record() 
     // associations/join_model_test.rb:145: a stored tagging is assigned to a new post
     // (`post.tagging = tagging; post.save!`); the post save writes the pair, and `taggable` reads
     // the post back. Every value Rails asserts is the stored row after the save.
-    use loco_orm_conformance::ar::assoc::ah::{AhOnePost, AhOneTagging};
+    use loco_orm_conformance::ar::assoc::ah::{AhOnePost, AhOneTaggableRecord, AhOneTagging};
     use loco_orm_conformance::ar::assoc::j1::{Post, Tagging};
     let cx = Cx::new(&["tags", "taggings", "posts"]).await;
     let tx = cx.tx().await;
@@ -376,11 +413,16 @@ async fn associations__join_model__test_set_polymorphic_has_one_on_new_record() 
         .unwrap();
     check("L151", &stored.taggable_type);
     check("L152", &stored.taggable_id);
-    let owner = Post::find(i64::from(stored.taggable_id.unwrap()))
+    let stored = AhOneTagging::query()
+        .includes(AhOneTagging::taggable)
+        .find(tagging.id)
         .on(&tx)
         .await
         .unwrap();
-    check("L153", &owner);
+    // The loaded target, read again through the model that has every column.
+    let AhOneTaggableRecord::AhOnePost(target) = stored.taggable().unwrap();
+    let post = Post::find(target.id.into_inner()).on(&tx).await.unwrap();
+    check("L153", &post);
 }
 
 #[tokio::test]

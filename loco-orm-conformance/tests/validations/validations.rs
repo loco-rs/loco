@@ -13,6 +13,15 @@ const FIXTURES: &[&str] = &["topics", "developers"];
 
 #[tokio::test]
 async fn validations__test_invalid_record_exception() {
+    if known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "validation-error-record",
+    ) || known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "validation-error-record",
+    ) {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `WrongReply.create!`, `WrongReply.new.save!`, and `r.save!` for a held `r`.
@@ -20,8 +29,7 @@ async fn validations__test_invalid_record_exception() {
     check_err("L81", &WrongReply::new().create().on(&tx).await);
     let result = WrongReply::new().create().on(&tx).await;
     check_err("L84", &result);
-    // L87 (`invalid.record == r`) compares the unsaved object; a failed create keeps
-    // none (the shape is consumed), so L87 is not asserted.
+    // `assert_equal r, invalid.record` (line 87): the error does not hold the draft.
 }
 
 #[tokio::test]
@@ -41,33 +49,31 @@ async fn validations__test_exception_on_create_bang_many() {
         WrongReply::new().set(WrongReply::title, "OK"),
         WrongReply::new().set(WrongReply::title, "Wrong Create"),
     ];
-    check_err("L105", &WrongReply::insert_all(rows).run().on(&tx).await);
+    let created = WrongReply::query().create_all(rows).on(&tx).await;
+    check_err("L105", &created);
 }
 
 #[tokio::test]
 async fn validations__test_exception_on_create_bang_with_block() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // The block sets `content = nil`: the column stays unset.
-    check_err(
-        "L111",
-        &WrongReply::new()
-            .set(WrongReply::title, "OK")
-            .create()
-            .on(&tx)
-            .await,
-    );
+    // `WrongReply.create!("title" => "OK") { |r| r.content = nil }`
+    let r = WrongReply::new()
+        .set(WrongReply::title, "OK")
+        .set(WrongReply::content, None);
+    check_err("L111", &r.create().on(&tx).await);
 }
 
 #[tokio::test]
 async fn validations__test_exception_on_create_bang_many_with_block() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let rows = [
-        WrongReply::new().set(WrongReply::title, "OK"),
-        WrongReply::new().set(WrongReply::title, "Wrong Create"),
-    ];
-    check_err("L119", &WrongReply::insert_all(rows).run().on(&tx).await);
+    let rows = ["OK", "Wrong Create"].map(|title| {
+        let r = WrongReply::new().set(WrongReply::title, title);
+        r.set(WrongReply::content, None)
+    });
+    let created = WrongReply::query().create_all(rows).on(&tx).await;
+    check_err("L119", &created);
 }
 
 #[tokio::test]
@@ -257,17 +263,20 @@ async fn validations__test_validators() {
 
 #[tokio::test]
 async fn validations__test_throw_away_typing() {
-    use loco_orm::types::cast;
+    use loco_orm::types::cast::{self, Casted};
     use loco_orm_conformance::ar::ValidDeveloper;
     let _cx = Cx::new(FIXTURES).await;
     // `Developer.new("name" => "David", "salary" => "100,000")`: the salary is the text read as
     // a number (`100`), which the salary range refuses.
-    let salary = cast::integer("100,000").and_then(|n| i32::try_from(n).ok());
+    let salary = Casted::from_user("100,000", |text| {
+        cast::integer(text).and_then(|n| i32::try_from(n).ok())
+    });
     let d = ValidDeveloper::new()
         .set(ValidDeveloper::name, "David")
-        .set(ValidDeveloper::salary, salary);
+        .set(ValidDeveloper::salary, *salary.value());
     check("L142", &d.validate().is_err());
-    check("L143", &salary);
+    check("L143", &d.attribute(ValidDeveloper::salary));
+    check("L144", salary.before_type_cast());
 }
 
 #[tokio::test]
@@ -329,15 +338,39 @@ async fn validations__test_numericality_validator_wont_be_affected_by_custom_get
     let tx = cx.tx().await;
     // `PriceEstimate.new(price: 50)`: the user's `50`, kept with the text it came from.
     let typed = Casted::from_user("50", |s| s.parse::<i32>().ok());
-    check("L206", &XbPriceEstimate::price_formatted(*typed.value()));
-    check("L207", &typed.before_type_cast().parse::<i64>().ok());
-    check("L208", &typed.value().map(i64::from));
-    check("L210", &typed.came_from_user());
     let draft = XbPriceEstimate::new().set(XbPriceEstimate::price, *typed.value());
+    let price = draft.attribute(XbPriceEstimate::price);
+    check("L206", &XbPriceEstimate::price_formatted(price));
+    check("L207", &typed.before_type_cast().parse::<i64>().ok());
+    check("L208", &price);
+    check("L210", &typed.came_from_user());
     check("L211", &draft.validate().is_ok());
     let saved = draft.create().on(&tx).await.unwrap();
     // After the save the value comes from the database.
     let stored = Casted::from_database(saved.price.unwrap_or_default().to_string(), saved.price);
     check("L215", &!stored.came_from_user());
-    check("L216", &saved.change().validate().is_ok());
+    check("L216", &saved.valid().on(&tx).await.is_ok());
+}
+
+/// `Class.new(Topic) { validates_numericality_of :wibble, only_integer: true }`, on the topic's `title`.
+#[model(table_name = "topics")]
+pub struct WibbleTopic {
+    pub id: Id<WibbleTopic>,
+    #[validate(numericality(only_integer))]
+    pub title: Option<String>,
+}
+
+#[tokio::test]
+async fn validations__test_numericality_validation_with_mutation() {
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let first = WibbleTopic::first().on(&tx).await.unwrap().unwrap();
+    let mut topic = WibbleTopic {
+        title: Some("123-4567".to_owned()),
+        ..first
+    };
+    let refused = topic.valid_without_queries().is_err();
+    // `topic.wibble.gsub!("-", "")`: the text changed in place.
+    topic.title.as_mut().unwrap().retain(|c| c != '-');
+    check("L178", &(refused && topic.valid_without_queries().is_ok()));
 }

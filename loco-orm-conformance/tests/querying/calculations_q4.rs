@@ -9,20 +9,22 @@ mod grouped_windows {
     const FIXTURES: &[&str] = &["posts", "comments", "authors", "author_addresses"];
 
     /// `Post.includes(:comments).group(:type).order(type: :desc)<window>.count("comments.id")`:
-    /// a distinct count over the left-joined comments, per type.
-    fn per_type() -> Query<Comment, (Comment, Post)> {
-        Comment::query()
-            .joins(Comment::post)
-            .order(Post::type_.desc())
+    /// a distinct count of the comments the eager load joins, per type.
+    macro_rules! per_type {
+        () => {
+            Post::query()
+                .eager_load(Post::comments)
+                .order(Post::type_.desc())
+                .group(Post::type_)
+        };
     }
 
     #[tokio::test]
     async fn calculations__test_group_by_with_limit() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let rows = per_type()
+        let rows = per_type!()
             .limit(2)
-            .group(Post::type_)
             .select((Post::type_, count_distinct(Comment::id)))
             .all()
             .on(&tx)
@@ -34,9 +36,8 @@ mod grouped_windows {
     async fn calculations__test_group_by_with_offset() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let rows = per_type()
+        let rows = per_type!()
             .offset(1)
-            .group(Post::type_)
             .select((Post::type_, count_distinct(Comment::id)))
             .all()
             .on(&tx)
@@ -48,10 +49,9 @@ mod grouped_windows {
     async fn calculations__test_group_by_with_limit_and_offset() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let rows = per_type()
+        let rows = per_type!()
             .offset(1)
             .limit(1)
-            .group(Post::type_)
             .select((Post::type_, count_distinct(Comment::id)))
             .all()
             .on(&tx)
@@ -103,17 +103,17 @@ mod contracts {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let c = company_with_contract(&tx, Some(7)).await;
-        let contract_id = Contract::query()
-            .filter(Contract::company_id.eq(c.id))
-            .ids()
+        let contract = c
+            .related(Company::contracts)
+            .first()
             .on(&tx)
             .await
+            .required()
             .unwrap();
         let plucked = Company::query()
-            .left_joins(Company::contracts)
-            .filter(Contract::id.in_list(contract_id))
-            .select(Company::id)
-            .all()
+            .eager_load(Company::contracts)
+            .filter(Contract::id.eq(contract.id))
+            .pluck(Company::id)
             .on(&tx)
             .await;
         check("L1026", &plucked);
@@ -150,17 +150,15 @@ mod contracts {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         company_with_contract(&tx, Some(7)).await;
-        let developer_ids = Company::query()
-            .left_joins(Company::contracts)
-            .select(Contract::developer_id)
-            .all()
+        // `includes(:contracts)` with a pluck of a column of its table is an eager load.
+        let ids = Company::query()
+            .eager_load(Company::contracts)
+            .pluck(Contract::developer_id)
             .on(&tx)
             .await
             .unwrap();
-        check("L1266", &developer_ids.len());
-        check(
-            "L1267",
-            &developer_ids.into_iter().flatten().collect::<Vec<_>>(),
-        );
+        check("L1266#0", &Company::query().count().on(&tx).await);
+        check("L1266#0", &ids.len());
+        check("L1267", &ids.into_iter().flatten().collect::<Vec<_>>());
     }
 }

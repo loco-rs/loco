@@ -183,7 +183,7 @@ impl Generator<'_> {
                                     nullable: #nullable,
                                     has_default: false,
                                     primary_key: false,
-                                    readonly: false,
+                                    readonly: #readonly_col,
                                     generated: false,
                                     encryption: ::core::option::Option::None,
                                     changed: ::core::option::Option::None,
@@ -598,6 +598,7 @@ impl Generator<'_> {
                 }
             }
         });
+        let module = &self.module;
         let counted_parents: Vec<Tokens> = self
             .relations
             .iter()
@@ -605,11 +606,20 @@ impl Generator<'_> {
             .filter_map(|relation| {
                 let column = relation.counter_cache.as_ref()?;
                 let target = &relation.target;
+                let first = relation
+                    .foreign_key
+                    .clone()
+                    .unwrap_or_else(|| format_ident!("{}_id", relation.name));
+                let links = std::iter::once(&first)
+                    .chain(&relation.foreign_key_rest)
+                    .filter_map(|key| self.fields.iter().find(|f| f.ident == *key))
+                    .map(|f| &f.column);
                 Some(vec![quote! {
-                    (
-                        <#target as #p::Model>::TABLE,
-                        #p::counter_column::<#target, _>(<#target>::#column),
-                    )
+                    #p::CountedParent {
+                        table: <#target as #p::Model>::TABLE,
+                        column: #p::counter_column::<#target, _>(<#target>::#column),
+                        link: &[#(#links),*],
+                    }
                 }])
             })
             .chain(self.fields.iter().filter_map(|field| {
@@ -618,6 +628,7 @@ impl Generator<'_> {
                     return None;
                 };
                 let column = morph.counter_cache.as_ref()?;
+                let ident = &field.ident;
                 Some(
                     morph
                         .targets
@@ -625,10 +636,11 @@ impl Generator<'_> {
                         .map(|target| {
                             let ty = &target.ty;
                             quote! {
-                                (
-                                    <#ty as #p::Model>::TABLE,
-                                    #p::counter_column::<#ty, _>(<#ty>::#column),
-                                )
+                                #p::CountedParent {
+                                    table: <#ty as #p::Model>::TABLE,
+                                    column: #p::counter_column::<#ty, _>(<#ty>::#column),
+                                    link: <#module::#ident as #p::Morph>::ID_COLUMNS,
+                                }
                             }
                         })
                         .collect::<Vec<_>>(),
@@ -656,7 +668,7 @@ impl Generator<'_> {
         let counted_fn = (!counted_parents.is_empty()).then(|| {
             quote! {
                 #[inline]
-                fn __counted_parents() -> ::std::vec::Vec<(&'static str, &'static str)> {
+                fn __counted_parents() -> ::std::vec::Vec<#p::CountedParent> {
                     ::std::vec![#(#counted_parents),*]
                 }
             }

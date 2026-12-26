@@ -1,5 +1,5 @@
-// base_test.rb:1735: `klass.default_connection_handler` and a per-thread `connection_handler`. The handler is the `Registry` a program builds and passes by value; there is no
-// ambient, per-thread handler to assign, so a runtime setter does not exist.
+// base_test.rb:1735: `klass.default_connection_handler` in a new thread. loco-orm has no process-wide handler to fall back to: a
+// spawned task has no scope until it is given a `Db` or `Registry`, and a `Registry` holds no other as its default.
 
 use loco_orm::Registry;
 

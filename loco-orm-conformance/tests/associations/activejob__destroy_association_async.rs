@@ -559,10 +559,17 @@ async fn activejob__destroy_association_async__test_has_one_ensures_function_for
 async fn activejob__destroy_association_async__test_enqueues_belongs_to_to_be_deleted_with_ensuring_function(
 ) {
     let (_cx, db, queue) = open().await;
-    let parent = AjSoftParent::new().create().on(&db).await.unwrap();
-    let belongs = AjSoftBelongsTo::new()
+    // `DestroyAsyncParentSoftDelete#destroy` is replaced by an update of `deleted`. The column that a
+    // `destroy` writes instead of deleting the row is a time in loco-orm (`#[soft_delete]`).
+    raw::execute("ALTER TABLE destroy_async_parent_soft_deletes ADD COLUMN deleted_at timestamp")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
+    let parent = AjMarkedParent::new().create().on(&db).await.unwrap();
+    let belongs = AjMarkedBelongsTo::new()
         .set(
-            AjSoftBelongsTo::destroy_async_parent_soft_delete_id,
+            AjMarkedBelongsTo::destroy_async_parent_soft_delete_id,
             parent.id,
         )
         .create()
@@ -572,21 +579,27 @@ async fn activejob__destroy_association_async__test_enqueues_belongs_to_to_be_de
     destroy_callbacks(&belongs, &db).await;
     check_held("L403", &["assert_raises"], queue.refused(&db).await);
     let parent = parent.reload().on(&db).await.unwrap();
-    check("L407", &parent.deleted);
+    check("L407", &parent.deleted_at);
 
     let belongs = belongs
         .change()
-        .set(AjSoftBelongsTo::deleted, true)
+        .set(AjMarkedBelongsTo::deleted, true)
         .update()
         .on(&db)
         .await
         .unwrap();
     destroy_callbacks(&belongs, &db).await;
     queue.perform(&db).await;
-    // The Rails model replaces `destroy` with an update of `deleted`. A `destroy` cannot be replaced
-    // here: the job deletes the parent's row.
-    let deleted = !AjSoftParent::query().exists().on(&db).await.unwrap();
-    check("L411", &deleted);
+    // The row is still there, marked.
+    let parent = AjMarkedParent::query()
+        .with_deleted()
+        .filter(AjMarkedParent::id.eq(parent.id))
+        .first()
+        .on(&db)
+        .await
+        .unwrap()
+        .expect("the marked row");
+    check("L411", &parent.deleted_at.is_some());
 }
 
 #[tokio::test]

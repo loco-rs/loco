@@ -12,7 +12,7 @@ use loco_orm::prelude::*;
 /// `Author` (`author.rb`): the two preconfigured-includes associations.
 #[model(table_name = "authors")]
 #[has_many(posts_with_categories: InPostWithCategories, foreign_key = author_id)]
-#[has_many(posts_with_comments_and_categories: InPostWithCommentsAndCategories, foreign_key = author_id)]
+#[has_many(posts_with_comments_and_categories: InPostWithCommentsAndCategories, foreign_key = author_id, scope = |q| q.order(InPostWithCommentsAndCategories::id))]
 #[has_many(posts_with_extension_and_instance: InPostByTitle, foreign_key = author_id, scope_with = |q, _author| q.order(InPostByTitle::title))]
 pub struct InAuthor {
     pub id: Id<InAuthor>,
@@ -57,6 +57,7 @@ pub struct InPostWithCommentsAndCategories {
     pub id: Id<InPostWithCommentsAndCategories>,
     pub author_id: Option<Id<InAuthor>>,
     pub title: String,
+    pub body: String,
 }
 crate::ser_model!(InPostWithCommentsAndCategories);
 
@@ -94,3 +95,9 @@ pub struct PostWithIncludesDefaultScope {
     pub body: String,
 }
 crate::ser_model!(PostWithIncludesDefaultScope);
+
+/// `def extension_method; end`, the block of `has_many :posts_with_extension_and_instance` (`author.rb`).
+pub trait PostsExtension {
+    fn extension_method(&self) {}
+}
+impl PostsExtension for loco_orm::Query<InPostByTitle, InPostByTitle, ()> {}

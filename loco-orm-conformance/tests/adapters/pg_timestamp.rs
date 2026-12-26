@@ -1,5 +1,5 @@
 //! `adapters/postgresql/timestamp_test.rb`: infinite and BC timestamps (D3014). The time-zone
-//! rows are `na(R07)` and `test_group_by_date` is ported elsewhere.
+//! rows are in `postgresql_timestamp_zone.rs`; `test_group_by_date` is ported elsewhere.
 use loco_orm::pg::Infinitable;
 use loco_orm::prelude::*;
 use loco_orm::raw;

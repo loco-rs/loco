@@ -38,11 +38,10 @@ async fn associations__join_model__test_calculations_on_has_many_through_should_
     // `authors(:david).categories.maximum("categories.id")`
     let most = david
         .related(TAuthor::categories)
-        .select(max(TCategory::id))
-        .first()
+        .maximum(TCategory::id)
         .on(&tx)
         .await;
-    check_holds("L638", most.is_ok());
+    check("L638", &most.unwrap());
 }
 
 #[tokio::test]

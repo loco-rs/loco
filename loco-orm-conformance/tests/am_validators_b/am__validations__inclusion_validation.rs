@@ -4,7 +4,7 @@ use std::sync::LazyLock;
 
 use chrono::{DateTime, Days, Months, NaiveDate, SubsecRound, Utc};
 use loco_orm::error::ValidationErrors;
-use loco_orm_conformance::oracle::check_holds;
+use loco_orm_conformance::oracle::{check_holds, unchecked};
 use loco_orm_conformance::prelude::*;
 
 /// `assert_predicate record, :valid?`: the record has no errors.
@@ -188,7 +188,6 @@ struct TopicOddLists {
     in_nothing: Option<String>,
 }
 
-/// `in: nil` and `in: 0` (lines 92 and 93) do not compile: `tests/ui/vb_inclusion_without_a_list.rs` of loco-orm.
 #[tokio::test]
 async fn am__validations__inclusion_validation__test_validates_inclusion_of() {
     let _cx = Cx::active_model().await;
@@ -210,6 +209,9 @@ async fn am__validations__inclusion_validation__test_validates_inclusion_of() {
     check("L89", &!errors.on(TopicWithin::title).is_empty());
     check("L90", &errors.on(TopicWithin::title).to_vec());
 
+    let ui = "does not compile: `tests/ui/vb_inclusion_without_a_list.rs` of loco-orm";
+    unchecked("L92", &["assert_raises"], ui);
+    unchecked("L93", &["assert_raises"], ui);
     let odd = TopicOddLists::new()
         .set(TopicOddLists::in_text, "hi")
         .set(TopicOddLists::in_nothing, "hi")

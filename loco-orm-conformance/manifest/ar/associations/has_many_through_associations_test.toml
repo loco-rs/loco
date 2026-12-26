@@ -1462,8 +1462,7 @@ area = "associations"
 ruby = "test_has_many_through_associations_on_new_records_use_null_relations"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "compile-fail"
-decision = "D205"
+status = "port"
 tags = ["was:na(R01)", "t1e:was:port"]
 
 [[test]]
@@ -1722,8 +1721,7 @@ area = "associations"
 ruby = "test_circular_autosave_association_correctly_saves_multiple_records"
 class = "HasManyThroughAssociationsTest"
 kind = "def"
-status = "compile-fail"
-decision = "D453"
+status = "port"
 tags = ["was:na(R18)", "was:port", "xi:was:na(R17)"]
 
 [[test]]

@@ -4,7 +4,10 @@
 use loco_orm_conformance::ar::assoc::r1::Author;
 use loco_orm_conformance::ar::assoc::r4::*;
 use loco_orm_conformance::ar::assoc::t1::hmt::{Owner, Pet, Toy};
+use loco_orm_conformance::ar::assoc::t3;
 use loco_orm_conformance::ar::cr::{CrOrder, CrOrderAgreement};
+use loco_orm_conformance::ar::ht::HtAuthor;
+use loco_orm_conformance::ar::inc::{InAuthor, InPostWithCommentsAndCategories};
 use loco_orm_conformance::ar::{UpdateCallbackTopic, UPDATE_CALLBACK_TOPIC_COUNT};
 use loco_orm_conformance::fixtures;
 use loco_orm_conformance::oracle::{
@@ -147,7 +150,7 @@ async fn relation__update_all__test_update_all_with_group_by_and_having_without_
         .await;
     check("L79", &updated.map(n));
     for (line, post) in [("L81", &posts[0]), ("L82", &posts[1]), ("L83", &posts[2])] {
-        let reloaded = R4Post::find(post.id).on(&tx).await;
+        let reloaded = post.reload().on(&tx).await;
         check(line, &reloaded.map(|p| p.title));
     }
 }
@@ -167,17 +170,20 @@ async fn relation__update_all__test_update_all_with_order_and_limit_and_offset_u
     .await;
     let tx = cx.tx().await;
     // `author.posts_sorted_by_id_limited.offset(1)`: `has_many :posts, -> { order("posts.id").limit(1) }`.
+    let author = HtAuthor::find(Id::new(fixtures::authors::DAVID))
+        .on(&tx)
+        .await
+        .unwrap();
     let limited = || {
-        R4Post::filter(R4Post::author_id.eq(Id::new(1)))
-            .order(R4Post::id.asc())
-            .limit(1)
+        author
+            .related(HtAuthor::posts_sorted_by_id_limited)
             .offset(1)
     };
     check("L521", &limited().size().on(&tx).await.map(n));
     check("L522", &limited().limit(2).size().on(&tx).await.map(n));
     let updated = limited()
         .change()
-        .set(R4Post::body, "bulk update!")
+        .set(t3::Post::body, "bulk update!")
         .update_all()
         .on(&tx)
         .await;
@@ -192,25 +198,22 @@ async fn relation__update_all__test_update_all_with_order_and_limit_and_offset_u
 async fn relation__update_all__test_update_all_ignores_order_without_limit_from_association() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `author.posts_with_comments_and_categories`: the author's posts, ordered (the `includes` adds no join).
-    let posts = || R4Post::filter(R4Post::author_id.eq(Id::new(1))).order(R4Post::id.asc());
-    let length = R4Post::filter(R4Post::author_id.eq(Id::new(1)))
-        .count()
+    // `-> { includes(:comments, :categories).order("posts.id") }`: the order has no limit beside it.
+    let author = InAuthor::find(Id::new(fixtures::authors::DAVID))
         .on(&tx)
-        .await;
+        .await
+        .unwrap();
+    let posts = || author.related(InAuthor::posts_with_comments_and_categories);
+    let length = posts().all().on(&tx).await.map(|rows| rows.len());
     let updated = posts()
         .change()
-        .set(R4Post::body, "bulk update!")
+        .set(InPostWithCommentsAndCategories::body, "bulk update!")
         .update_all()
         .on(&tx)
         .await;
-    // `assert_equal author.posts_with_comments_and_categories.length, update_all(..)` inside the
-    // `assert_nothing_raised` block: the write succeeded and counted each post once.
-    check(
-        "L484",
-        &(updated.as_ref().ok().map(|n| i64::try_from(*n).unwrap())
-            == length.as_ref().ok().copied()),
-    );
+    check("L484", &(length.is_ok() && updated.is_ok()));
+    check("L484/0:assert_equal", &length);
+    check("L484/0:assert_equal", &updated.map(n));
 }
 
 // ---- SET values that read a joined table ---------------------------------------------------
@@ -416,10 +419,13 @@ fn ids() -> [Id<Person>; 3] {
 }
 
 /// What the three locking rows read after the write: `[now] * 3` and `expected` versions.
-async fn locked_people(line: [&str; 2], tx: &loco_orm::Transaction<'_>) {
+async fn locked_people(line: [&str; 2], now: loco_orm::Timestamp, tx: &loco_orm::Transaction<'_>) {
     let people = || Person::filter(Person::id.in_list(ids())).order(Person::id.asc());
     let stamps = people().select(Person::updated_at).all().on(tx).await;
-    check(line[0], &stamps);
+    for stamp in stamps.unwrap() {
+        let key = format!("{}#0", line[0]);
+        check_instants(&key, Instants::Equal, now.naive_utc(), stamp);
+    }
     let versions = people().select(Person::lock_version).all().on(tx).await;
     check(line[1], &versions);
 }
@@ -430,6 +436,12 @@ async fn relation__update_all__test_update_all_cares_about_optimistic_locking() 
     let cx = Cx::at(&["people"], now).await;
     let tx = cx.tx().await;
     let david = Person::find(Id::new(people::DAVID)).on(&tx).await.unwrap();
+    check_instants(
+        "L386",
+        Instants::NotEqual,
+        now.naive_utc(),
+        david.updated_at,
+    );
     Person::filter(Person::id.in_list(ids()))
         .change()
         .set(Person::updated_at, now.naive_utc())
@@ -437,9 +449,9 @@ async fn relation__update_all__test_update_all_cares_about_optimistic_locking() 
         .on(&tx)
         .await
         .unwrap();
-    locked_people(["L393", "L394"], &tx).await;
+    locked_people(["L393", "L394"], now, &tx).await;
     // `david.touch(time: now)` on a record loaded before the bulk write.
-    check_err("L396", &david.touch().on(&tx).await);
+    check_err("L396", &david.touch_at(now).on(&tx).await);
 }
 
 #[tokio::test]
@@ -448,6 +460,12 @@ async fn relation__update_all__test_update_counters_cares_about_optimistic_locki
     let cx = Cx::at(&["people"], now).await;
     let tx = cx.tx().await;
     let david = Person::find(Id::new(people::DAVID)).on(&tx).await.unwrap();
+    check_instants(
+        "L407",
+        Instants::NotEqual,
+        now.naive_utc(),
+        david.updated_at,
+    );
     // `people.update_counters(touch: { time: now })`.
     Person::counters(ids())
         .touch_at(now)
@@ -455,8 +473,8 @@ async fn relation__update_all__test_update_counters_cares_about_optimistic_locki
         .on(&tx)
         .await
         .unwrap();
-    locked_people(["L414", "L415"], &tx).await;
-    check_err("L417", &david.touch().on(&tx).await);
+    locked_people(["L414", "L415"], now, &tx).await;
+    check_err("L417", &david.touch_at(now).on(&tx).await);
 }
 
 #[tokio::test]
@@ -465,14 +483,20 @@ async fn relation__update_all__test_touch_all_cares_about_optimistic_locking() {
     let cx = Cx::at(&["people"], now).await;
     let tx = cx.tx().await;
     let david = Person::find(Id::new(people::DAVID)).on(&tx).await.unwrap();
+    check_instants(
+        "L428",
+        Instants::NotEqual,
+        now.naive_utc(),
+        david.updated_at,
+    );
     Person::filter(Person::id.in_list(ids()))
         .change()
         .touch_all(Some(now))
         .on(&tx)
         .await
         .unwrap();
-    locked_people(["L435", "L436"], &tx).await;
-    check_err("L438", &david.touch().on(&tx).await);
+    locked_people(["L435", "L436"], now, &tx).await;
+    check_err("L438", &david.touch_at(now).on(&tx).await);
 }
 
 #[tokio::test]

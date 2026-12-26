@@ -25,8 +25,9 @@ use std::future::{Future, IntoFuture};
 use std::marker::PhantomData;
 
 use super::assoc::{
-    habtm_ensure, habtm_remove, join_exists, join_insert, join_remove, link_values, null_bind,
-    one_hop, Assoc, CollectionIds, Owns, PartialRow, ThroughJoin,
+    habtm_ensure, habtm_remove, is_linked, join_exists, join_insert, join_remove, link_values,
+    move_owner_counter, moved_counters, null_bind, one_hop, release_old_targets, write_columns,
+    Assoc, CollectionIds, Owns, PartialRow, ThroughJoin,
 };
 use super::{
     callbacks::Interleaved, delete_record, insert_in_with, saved_of_insert, validate_new_rules,
@@ -36,7 +37,7 @@ use crate::ast::Node;
 use crate::error::{Error, ErrorKey, ErrorKind, Result, ValidationErrors};
 use crate::exec::{Executor, MultiStatement, PrimaryOnly, Run, Suits};
 use crate::load::{Many, OptionalOne, Relation};
-use crate::model::{Column, Keyed};
+use crate::model::{Column, Keyed, Model};
 use crate::types::{Bind, SqlType};
 
 /// How a relation saves what is attached to it.
@@ -61,6 +62,29 @@ const fn mode<R: Relation>() -> Mode {
 /// Rails' `reflection.collection?`: `has_many` and `has_and_belongs_to_many`.
 const fn is_collection<R: Relation>() -> bool {
     !<R::Card as crate::load::Cardinality>::SINGLE
+}
+
+/// A record marked for destruction leaves only under `autosave`: without it Rails ignores the mark
+/// (`autosave && record.marked_for_destruction?`), and the record is validated and saved.
+fn doomed<R: Relation, T: Keyed + Writable>(child: &impl Pending<T>) -> bool {
+    child.__marked() && (mode::<R>() == Mode::On || child.__only_destroys())
+}
+
+/// How a count column of the owner moved with the records attached to it.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Moved {
+    /// By a known number of rows.
+    By(&'static str, i64),
+    /// By a number only the table knows.
+    Read(&'static str),
+}
+
+/// `by` children of `R` joined (or left) the owner.
+pub(super) fn moved_by<R: Relation>(by: i64, out: &mut Vec<Moved>) {
+    if by != 0 {
+        out.extend(moved_counters::<R>().into_iter().map(|c| Moved::By(c, by)));
+    }
 }
 
 /// Rails' `reflection.validate?`.
@@ -139,6 +163,7 @@ pub struct Attached<'a, T> {
     key: Option<&'a Bind>,
     stored: Option<Bind>,
     marked: bool,
+    updates: bool,
     _row: PhantomData<fn() -> T>,
 }
 
@@ -149,6 +174,7 @@ impl<'a, T> Attached<'a, T> {
             key: t.key,
             stored: t.stored,
             marked: t.marked,
+            updates: t.updates,
             _row: PhantomData,
         }
     }
@@ -219,6 +245,8 @@ pub struct RawTarget<'a> {
     /// The key of a stored record the graph holds (a `Destroy`, a graph over a stored record).
     pub(super) stored: Option<Bind>,
     pub(super) marked: bool,
+    /// A nested entry of an `update_only` relation: it assigns to the stored record, if there is one.
+    pub(super) updates: bool,
 }
 
 impl<'a> RawTarget<'a> {
@@ -228,6 +256,7 @@ impl<'a> RawTarget<'a> {
             key: None,
             stored: pending.__stored().map(|row| row.key().to_bind()),
             marked: pending.__marked(),
+            updates: false,
         }
     }
 }
@@ -368,6 +397,17 @@ pub trait Pending<T: Keyed + Writable>: Send {
     fn __marked(&self) -> bool {
         false
     }
+    /// Whether it is nothing but a destroy ([`Destroy`]): never saved in any other way.
+    #[doc(hidden)]
+    fn __only_destroys(&self) -> bool {
+        false
+    }
+    /// Assign the attributes of a nested entry to this record when it is the one the entry means.
+    /// Where the saved row will be read from, when it did.
+    #[doc(hidden)]
+    fn __assign(&mut self, _entry: &Assignment<'_>) -> Option<Sibling<T>> {
+        None
+    }
     /// The key of the stored record this is (a destroy, or a graph over a stored record).
     #[doc(hidden)]
     fn __key(&self) -> Option<Bind> {
@@ -416,6 +456,16 @@ pub trait Pending<T: Keyed + Writable>: Send {
         skip: bool,
         db: &E,
     ) -> impl Future<Output = Result<Option<T>>> + Send;
+}
+
+/// The attributes of one nested entry of a relation that reaches one record.
+#[doc(hidden)]
+#[derive(Debug)]
+pub struct Assignment<'a> {
+    pub(super) key: Option<&'a Bind>,
+    pub(super) values: &'a [(&'static str, Bind)],
+    pub(super) marked: bool,
+    pub(super) update_only: bool,
 }
 
 const MODE_OFF: u8 = 0;
@@ -494,17 +544,25 @@ impl<T: Keyed + Writable + Sync> Pending<T> for Sibling<T> {
     fn __stored(&self) -> Option<&T> {
         self.0.get()
     }
-    #[allow(clippy::unused_async_trait_impl, reason = "trait method is async")]
     async fn __persist<E: Executor>(
         self,
-        _inject: Vec<(&'static str, Bind)>,
-        _mode: u8,
-        _skip: bool,
-        _db: &E,
+        inject: Vec<(&'static str, Bind)>,
+        mode_: u8,
+        skip: bool,
+        db: &E,
     ) -> Result<Option<T>> {
-        self.0.get().cloned().map(Some).ok_or_else(|| {
-            Error::Configuration("a Sibling was read before the attachment that saves it".into())
-        })
+        let Some(record) = self.0.get() else {
+            return Err(Error::Configuration(
+                "a Sibling was read before the attachment that saves it".into(),
+            ));
+        };
+        // Under a `has_many` / `has_one` the saved record takes the owner's key.
+        if mode_ == MODE_OFF || is_linked::<T>(record, &inject) {
+            return Ok(Some(record.clone()));
+        }
+        write_columns::<T, E>(record, inject, skip, false, db)
+            .await
+            .map(Some)
     }
 }
 
@@ -662,6 +720,10 @@ pub struct Destroy<T>(pub T);
 impl<T: Keyed + Writable> Pending<T> for Destroy<T> {
     fn __validate(&self, _errors: &mut ValidationErrors) {}
 
+    fn __only_destroys(&self) -> bool {
+        true
+    }
+
     fn __marked(&self) -> bool {
         true
     }
@@ -755,8 +817,9 @@ impl<M: Keyed + Writable> Graph<M, ()> {
 
 impl<M: Keyed + Writable, K> Graph<M, K> {
     /// Queue this record for destruction when it is attached to another graph (Rails
-    /// `record.mark_for_destruction` on a record that was never saved): it is not
-    /// validated, does not count for a presence / size rule, and is never written.
+    /// `record.mark_for_destruction` on a record that was never saved): under a relation with
+    /// `autosave` it is not validated and never written. Without `autosave` it is validated and saved
+    /// like any other, as in Rails. It counts for no presence / size rule either way.
     /// `Destroy(record)` is the same for a stored record.
     pub const fn mark_for_destruction(mut self) -> Self {
         self.marked = true;
@@ -859,7 +922,9 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
         self.__push(Through::new(child.__into_child(), join.__partial()))
     }
 
-    /// Attach a record to a `has_many`.
+    /// Attach a record to a `has_many`. A stored record that is not the owner's yet joins it, its
+    /// changes included (Rails `owner.children << child`); of one that is, only `autosave` saves the
+    /// changes.
     pub fn has_many<R, G, I>(self, _relation: R, child: G) -> Graph<M, (Has<R, G::Child>, K)>
     where
         R: Owns<Source = M, Card = Many>,
@@ -869,14 +934,18 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
         self.__push(Has::new(child.__into_child()))
     }
 
-    /// Attach a record to a `has_one`.
+    /// Attach a record to a `has_one`: it takes the place of the one the owner has, which leaves as
+    /// `dependent` says when the graph is saved (Rails `firm.build_account`, `firm.account = account`),
+    /// and of one attached before.
     pub fn has_one<R, G, I>(self, _relation: R, child: G) -> Graph<M, (Has<R, G::Child>, K)>
     where
         R: Owns<Source = M, Card = OptionalOne>,
         R::Target: Keyed + Writable,
         G: IntoChild<R::Target, I>,
+        K: Kids<M>,
     {
-        self.__push(Has::new(child.__into_child()))
+        self.__forgetting(R::NAME)
+            .__push(Has::new(child.__into_child()))
     }
 
     /// Attach a record to a `has_and_belongs_to_many`: it is saved as the relation's `autosave`
@@ -917,8 +986,9 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
         for<'a> R::Proxy<'a>: CollectionIds<R>,
         I: IntoIterator,
         I::Item: Into<<R::Target as Keyed>::Key>,
+        K: Kids<M>,
     {
-        self.__push(SetIds {
+        self.__forgetting(R::NAME).__push(SetIds {
             ids: Some(ids.into_iter().map(Into::into).collect()),
             _relation: PhantomData,
         })
@@ -981,6 +1051,27 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
     pub fn saved_into(mut self, sibling: &Sibling<M>) -> Self {
         self.sibling = Some(sibling.clone());
         self
+    }
+
+    /// The graph without what was attached under the relation called `name`: an assignment replaces it.
+    pub(super) fn __forgetting(mut self, name: &str) -> Self
+    where
+        K: Kids<M>,
+    {
+        self.kids.__forget(name);
+        self
+    }
+
+    /// Hand a nested entry to the record attached under `name`, if it is the one the entry means.
+    pub(super) fn __assign(
+        &mut self,
+        name: &str,
+        entry: &Assignment<'_>,
+    ) -> Option<Box<dyn std::any::Any>>
+    where
+        K: Kids<M>,
+    {
+        self.kids.__assign(name, entry)
     }
 
     #[doc(hidden)]
@@ -1280,22 +1371,42 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         K: Sync,
     {
         let attached = self.targets(relation);
-        // A single-record relation with a record attached is loaded as it stands.
-        let already =
-            !crate::load::RelationInfo::describe(relation).collection && !attached.is_empty();
+        let single = !crate::load::RelationInfo::describe(relation).collection;
+        // A nested entry that names a stored record assigns to it, so the record is read; with any
+        // other record attached a single-record relation is loaded as it stands.
+        let already = single
+            && !attached.is_empty()
+            && !attached.iter().any(|a| a.key.is_some() || a.updates);
         let owner_key = match &self.root {
             Root::Existing(changes) => changes.__record().and_then(R::source_key),
             Root::New(_) => None,
         };
-        let stored = match (&owner_key, already) {
-            (Some(key), false) => crate::query::related_query::<R>(key).__in_all(db).await?,
-            _ => Vec::new(),
+        let mut binds = Vec::new();
+        let stored = if self.kids.__ids(R::NAME, &mut binds) {
+            // The collection was set from keys: they are its stored rows, whatever the table links.
+            let keys = binds
+                .iter()
+                .filter_map(<<R::Target as Keyed>::Key as SqlType>::from_bind)
+                .collect();
+            super::assoc::rows_for_ids::<R::Target, E>(keys, db).await?
+        } else {
+            match (&owner_key, already) {
+                (Some(key), false) => crate::query::related_query::<R>(key).__in_all(db).await?,
+                _ => Vec::new(),
+            }
         };
         let mut rows = Vec::with_capacity(stored.len());
         for row in stored {
-            let marked = attached
-                .iter()
-                .any(|a| a.marked && a.stored.as_ref().is_some_and(|k| *k == row.key().to_bind()));
+            let key = row.key().to_bind();
+            let mut marked = false;
+            let mut row = row;
+            for a in &attached {
+                let named = a.key.is_some_and(|k| *k == key) || (single && a.updates);
+                if named {
+                    row = row.__with_binds(a.shape.unwrap_or_default());
+                }
+                marked |= a.marked && (named || a.stored.as_ref() == Some(&key));
+            }
             rows.push((row, marked));
         }
         // Stored records the graph holds that the read did not return (a loaded `belongs_to`, a parent
@@ -1308,7 +1419,11 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
                     .is_some_and(|k| !rows.iter().any(|(row, _)| row.key().to_bind() == *k))
             })
             .count();
-        let built = attached.into_iter().filter(Attached::new_record).collect();
+        let updated = single && !rows.is_empty();
+        let built = attached
+            .into_iter()
+            .filter(|a| a.new_record() && !(a.updates && updated))
+            .collect();
         Ok(LoadedTarget {
             stored: rows,
             built,
@@ -1593,7 +1708,20 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
                 saved_of_insert::<M>(&names, stored)
             }
             Root::Existing(mut changes) => {
+                let model = crate::facts::facts::<M>();
                 for (column, bind) in extra {
+                    // A link that stands is not written again; another one is, and is refused.
+                    if model.is_readonly(column)
+                        && changes.__record().is_some_and(|record| {
+                            crate::model::column_index(M::COLUMNS, column)
+                                .and_then(|at| record.__binds().into_iter().nth(at))
+                                .is_some_and(|was| {
+                                    crate::write::same_value(model, column, &was, &bind)
+                                })
+                        })
+                    {
+                        continue;
+                    }
                     changes = changes.put_node(column, Node::Bind(bind));
                 }
                 if skip {
@@ -1612,7 +1740,10 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         kids.__after(&saved, fresh, skip, db).await?;
         let mut kept = Vec::new();
         kids.__kept(&mut kept);
-        Ok(saved.__with_kept(kept))
+        let mut moved = Vec::new();
+        kids.__moved(&mut moved);
+        let sets = super::counters::moved::<M, E>(&saved, &moved, db).await?;
+        Ok(saved.__with_kept(kept).__with_counters(&sets))
     }
 }
 
@@ -1631,9 +1762,6 @@ where
     }
 
     async fn __settle(&mut self) -> Result<()> {
-        if self.marked {
-            return Ok(());
-        }
         if !M::PASSWORDS.is_empty() {
             match &mut self.root {
                 Root::New(values) => {
@@ -1675,6 +1803,32 @@ where
         self.marked
     }
 
+    fn __assign(&mut self, entry: &Assignment<'_>) -> Option<Sibling<M>> {
+        match &mut self.root {
+            Root::New(values) if entry.key.is_none() => {
+                for (column, bind) in entry.values {
+                    values.retain(|(name, _)| name != column);
+                    values.push((column, bind.clone()));
+                }
+            }
+            Root::Existing(changes)
+                if entry.update_only
+                    || entry.key.is_some_and(|key| {
+                        changes
+                            .__record()
+                            .is_some_and(|r| r.key().to_bind() == *key)
+                    }) =>
+            {
+                for (column, bind) in entry.values {
+                    *changes = changes.clone().put_node(column, Node::Bind(bind.clone()));
+                }
+            }
+            _ => return None,
+        }
+        self.marked |= entry.marked;
+        Some(self.sibling.get_or_insert_with(Sibling::new).clone())
+    }
+
     fn __key(&self) -> Option<Bind> {
         match &self.root {
             Root::Existing(changes) => changes.__record().map(|r| r.key().to_bind()),
@@ -1703,12 +1857,10 @@ where
         skip: bool,
         db: &E,
     ) -> Result<Option<M>> {
-        if self.marked {
-            // A draft marked for destruction is never written; a stored one is deleted
-            // where the relation destroys (`autosave`).
-            if let (Root::Existing(changes), MODE_ON) = (&self.root, mode_)
-                && let Some(record) = changes.__record()
-            {
+        if self.marked && mode_ == MODE_ON {
+            // A draft marked for destruction is never written, a stored record is deleted. Without
+            // `autosave` the mark says nothing.
+            if let Some(record) = self.__owner() {
                 delete_record::<M, E>(record, db).await?;
             }
             return Ok(None);
@@ -1903,11 +2055,6 @@ macro_rules! attachment_defaults {
         fn __count(&self, _name: &str) -> usize {
             0
         }
-        /// Whether a stored record with this key is attached under the relation called `name`.
-        #[doc(hidden)]
-        fn __holds(&self, _name: &str, _key: &Bind) -> bool {
-            false
-        }
         /// Whether a `belongs_to` called `name` holds a new parent that is not saved yet.
         #[doc(hidden)]
         fn __link_pending(&self, _name: &str) -> bool {
@@ -1935,9 +2082,27 @@ macro_rules! attachment_defaults {
             _out: &mut Vec<RawTarget<'a>>,
         ) {
         }
-        /// The keys a [`Graph::set_ids`] names for the relation called `name`.
+        /// The keys a [`Graph::set_ids`] names for the relation called `name`; whether one does.
         #[doc(hidden)]
-        fn __ids(&self, _name: &str, _out: &mut Vec<Bind>) {}
+        fn __ids(&self, _name: &str, _out: &mut Vec<Bind>) -> bool {
+            false
+        }
+        /// Drop what is attached under the relation called `name`.
+        #[doc(hidden)]
+        fn __forget(&mut self, _name: &str) {}
+        /// Hand a nested entry to the record attached under the relation called `name`: where the
+        /// saved row will be read from ([`Sibling`]), when the record took it.
+        #[doc(hidden)]
+        fn __assign(
+            &mut self,
+            _name: &str,
+            _entry: &Assignment<'_>,
+        ) -> Option<Box<dyn std::any::Any>> {
+            None
+        }
+        /// How the owner's count columns moved with what was saved here.
+        #[doc(hidden)]
+        fn __moved(&self, _out: &mut Vec<Moved>) {}
         /// The parents saved by `belongs_to` attachments.
         #[doc(hidden)]
         fn __kept(&self, _out: &mut Vec<super::dirty::Kept>) {}
@@ -2020,6 +2185,10 @@ macro_rules! attachment_defaults {
 #[doc(hidden)]
 pub trait Kids<M: Keyed + Writable>: Send {
     attachment_defaults!();
+    /// Whether a stored record with this key is attached under the relation called `name`. No
+    /// default: an attachment that holds records and forgot to say so would answer `false`.
+    #[doc(hidden)]
+    fn __holds(&self, name: &str, key: &Bind) -> bool;
     #[doc(hidden)]
     fn __validate(
         &self,
@@ -2031,6 +2200,9 @@ pub trait Kids<M: Keyed + Writable>: Send {
 
 impl<M: Keyed + Writable> Kids<M> for () {
     fn __validate(&self, _: &mut ValidationErrors, _: bool, _: &mut Vec<(&'static str, usize)>) {}
+    fn __holds(&self, _: &str, _: &Bind) -> bool {
+        false
+    }
 }
 
 impl<M, H, T> Kids<M> for (H, T)
@@ -2145,9 +2317,25 @@ where
         self.0.__morph_targets(type_column, stored, out);
     }
 
-    fn __ids(&self, name: &str, out: &mut Vec<Bind>) {
-        self.1.__ids(name, out);
-        self.0.__ids(name, out);
+    fn __ids(&self, name: &str, out: &mut Vec<Bind>) -> bool {
+        let older = self.1.__ids(name, out);
+        self.0.__ids(name, out) || older
+    }
+
+    fn __forget(&mut self, name: &str) {
+        self.1.__forget(name);
+        self.0.__forget(name);
+    }
+
+    fn __assign(&mut self, name: &str, entry: &Assignment<'_>) -> Option<Box<dyn std::any::Any>> {
+        self.0
+            .__assign(name, entry)
+            .or_else(|| self.1.__assign(name, entry))
+    }
+
+    fn __moved(&self, out: &mut Vec<Moved>) {
+        self.1.__moved(out);
+        self.0.__moved(out);
     }
 
     fn __detach(&mut self, name: &str, shape: &[(&'static str, Bind)]) -> bool {
@@ -2190,6 +2378,10 @@ impl<M: Keyed + Writable, K: Kids<M>> Interleaved<M> for Hook<'_, K> {
 #[doc(hidden)]
 pub trait Kid<M: Keyed + Writable>: Send {
     attachment_defaults!();
+    /// Whether a stored record with this key is attached under the relation called `name`. No
+    /// default: an attachment that holds records and forgot to say so would answer `false`.
+    #[doc(hidden)]
+    fn __holds(&self, name: &str, key: &Bind) -> bool;
     #[doc(hidden)]
     fn __validate(
         &self,
@@ -2210,6 +2402,15 @@ where
     fire::<R>(R::BEFORE_ADD, Owner::New, member)?;
     fire::<R>(R::AFTER_ADD, Owner::New, member)?;
     Ok(!R::BEFORE_ADD.is_empty() || !R::AFTER_ADD.is_empty())
+}
+
+/// Whether the attached record is the stored one with this `key`, and stays.
+fn holds<T, G>(child: Option<&G>, key: &Bind) -> bool
+where
+    T: Keyed + Writable,
+    G: Pending<T>,
+{
+    child.is_some_and(|c| !c.__marked() && c.__key().as_ref() == Some(key))
 }
 
 /// Drop the attached child when it is the new record of this `shape` and `named` says the relation fits.
@@ -2250,7 +2451,7 @@ where
     T: Keyed + Writable,
     G: Pending<T>,
 {
-    if !validates::<R>() || child.__marked() {
+    if !validates::<R>() || doomed::<R, T>(child) {
         return;
     }
     let mut own = ValidationErrors::new();
@@ -2322,6 +2523,8 @@ fn leaves_invalid_unsaved<R: Relation>(error: &Error) -> bool {
 pub struct Has<R, G> {
     child: Option<G>,
     attached: bool,
+    /// How many children joined the owner here, less those that left.
+    joined: i64,
     _relation: PhantomData<fn() -> R>,
 }
 
@@ -2330,6 +2533,7 @@ impl<R, G> Has<R, G> {
         Self {
             child: Some(child),
             attached: false,
+            joined: 0,
             _relation: PhantomData,
         }
     }
@@ -2385,7 +2589,7 @@ where
         let Some(child) = self.child.as_mut() else {
             return Ok(());
         };
-        if !child.__deferred() || child.__marked() || !validates::<R>() {
+        if !child.__deferred() || doomed::<R, R::Target>(child) || !validates::<R>() {
             return Ok(());
         }
         let mut own = ValidationErrors::new();
@@ -2397,16 +2601,27 @@ where
         take_matching::<R::Target, G>(&mut self.child, shape, name == R::NAME)
     }
 
+    fn __forget(&mut self, name: &str) {
+        if name == R::NAME {
+            self.child = None;
+        }
+    }
+
+    fn __assign(&mut self, name: &str, entry: &Assignment<'_>) -> Option<Box<dyn std::any::Any>> {
+        let child = self.child.as_mut().filter(|_| name == R::NAME)?;
+        child.__assign(entry).map(|row| Box::new(row) as _)
+    }
+
+    fn __moved(&self, out: &mut Vec<Moved>) {
+        moved_by::<R>(self.joined, out);
+    }
+
     fn __count(&self, name: &str) -> usize {
         usize::from(self.child.is_some() && name == R::NAME)
     }
 
     fn __holds(&self, name: &str, key: &Bind) -> bool {
-        name == R::NAME
-            && self
-                .child
-                .as_ref()
-                .is_some_and(|c| !c.__marked() && c.__key().as_ref() == Some(key))
+        name == R::NAME && holds::<R::Target, G>(self.child.as_ref(), key)
     }
 
     fn __targets<'a>(&'a self, name: &str, out: &mut Vec<RawTarget<'a>>) {
@@ -2425,7 +2640,7 @@ where
         let Some(child) = &self.child else {
             return Ok(());
         };
-        if child.__marked() {
+        if doomed::<R, R::Target>(child) {
             return Ok(());
         }
         self.attached = fire_adds::<R, G>(child)?;
@@ -2466,25 +2681,53 @@ where
         let before = child.__stored().cloned();
         let shape: Vec<(&'static str, Bind)> =
             child.__shape().map(<[_]>::to_vec).unwrap_or_default();
-        let mode_ = owned_mode::<R>(fresh);
+        let linked = before
+            .as_ref()
+            .is_some_and(|row| is_linked::<R::Target>(row, &inject));
+        let mode_ = match owned_mode::<R>(fresh) {
+            // A stored record that is not the owner's joins it: Rails saves it with the assignment.
+            MODE_NEW if before.is_some() && !linked => MODE_FRESH,
+            mode_ => mode_,
+        };
         // `autosave` with `validate: false` inserts the child without its rules (`association.insert_record(record,
         // false)`); without `autosave` a new invalid child is left unsaved instead.
         let skip = skip || (mode::<R>() == Mode::On && !validates::<R>());
-        if child.__marked() {
+        if doomed::<R, R::Target>(&child) {
+            self.joined = -i64::from(linked && mode_ == MODE_ON);
+            move_owner_counter::<R, E>(record, self.joined, db).await?;
             return persist_marked::<M, R, G, E>(record, child, before, inject, mode_, skip, db)
                 .await;
         }
-        let adds = writes(before.is_some(), mode_) && !self.attached;
+        let written = writes(before.is_some(), mode_);
+        if written && !fresh && !linked && !is_collection::<R>() {
+            let keep = before.as_ref().map(Keyed::key);
+            let left = release_old_targets::<R, E>(&key, keep.as_ref(), db).await?;
+            self.joined -= i64::try_from(left).unwrap_or(0);
+        }
+        let adds = written && !self.attached;
         if adds {
             before_add::<R>(record, member(before.as_ref(), &shape))?;
         }
         match child.__persist(inject, mode_, skip, db).await {
+            // A stored record that cannot join stops the save; a new one is left unsaved.
+            Err(Error::Validation(_)) if before.is_some() && !linked && !validates::<R>() => {
+                Err(Error::HasOneNotSaved {
+                    association: R::NAME,
+                    existing: false,
+                })
+            }
             Err(error) if leaves_invalid_unsaved::<R>(&error) => Ok(()),
             Err(error) => Err(nested_failure::<R>(error)),
-            Ok(saved) => match (adds, saved) {
-                (true, Some(row)) => after_add::<R>(record, Member::Stored(&row)),
-                _ => Ok(()),
-            },
+            Ok(None) => Ok(()),
+            Ok(Some(row)) => {
+                let joins = i64::from(!linked);
+                self.joined += joins;
+                move_owner_counter::<R, E>(record, joins, db).await?;
+                if adds {
+                    after_add::<R>(record, Member::Stored(&row))?;
+                }
+                Ok(())
+            }
         }
     }
 }
@@ -2574,6 +2817,8 @@ pub struct Belongs<R, G> {
     parent: Option<G>,
     destroy_after: Option<G>,
     kept: Option<std::sync::Arc<dyn std::any::Any + Send + Sync>>,
+    /// Whether the owner points at the parent since this save.
+    joined: bool,
     _relation: PhantomData<fn() -> R>,
 }
 
@@ -2583,6 +2828,7 @@ impl<R, G> Belongs<R, G> {
             parent: Some(parent),
             destroy_after: None,
             kept: None,
+            joined: false,
             _relation: PhantomData,
         }
     }
@@ -2606,10 +2852,25 @@ where
         usize::from(self.parent.is_some() && name == R::NAME)
     }
 
+    fn __forget(&mut self, name: &str) {
+        if name == R::NAME {
+            self.parent = None;
+        }
+    }
+
+    fn __assign(&mut self, name: &str, entry: &Assignment<'_>) -> Option<Box<dyn std::any::Any>> {
+        let parent = self.parent.as_mut().filter(|_| name == R::NAME)?;
+        parent.__assign(entry).map(|row| Box::new(row) as _)
+    }
+
     fn __kept(&self, out: &mut Vec<super::dirty::Kept>) {
         if let Some(kept) = &self.kept {
             out.push((R::NAME, kept.clone()));
         }
+    }
+
+    fn __holds(&self, name: &str, key: &Bind) -> bool {
+        name == R::NAME && holds::<R::Target, G>(self.parent.as_ref(), key)
     }
 
     fn __link_pending(&self, name: &str) -> bool {
@@ -2639,7 +2900,7 @@ where
 
     async fn __before<E: Executor>(
         &mut self,
-        _: Option<&M>,
+        current: Option<&M>,
         values: &mut Vec<(&'static str, Bind)>,
         skip: bool,
         db: &E,
@@ -2648,7 +2909,7 @@ where
             return Ok(());
         };
         let hop = one_hop::<R>();
-        if parent.__marked() {
+        if doomed::<R, R::Target>(&parent) {
             // Rails nulls the key and destroys the parent in the same save.
             if mode::<R>() == Mode::On {
                 values.extend(
@@ -2668,7 +2929,9 @@ where
             Ok(Some(saved)) => {
                 // The owner takes the target column the link names (`primary_key = col`), else
                 // the target's key, component by component for a composite link.
-                values.extend(super::assoc::linked_sets::<R>(&hop, &saved));
+                let sets = super::assoc::linked_sets::<R>(&hop, &saved);
+                self.joined = !current.is_some_and(|row| is_linked::<M>(row, &sets));
+                values.extend(sets);
                 self.kept = Some(std::sync::Arc::new(saved));
                 Ok(())
             }
@@ -2676,7 +2939,9 @@ where
             // links to (Rails `Reply.create!(topic: topic)` sets the key, saves nothing).
             Ok(None) => {
                 if let Some(stored) = stored {
-                    values.extend(super::assoc::linked_sets::<R>(&hop, &stored));
+                    let sets = super::assoc::linked_sets::<R>(&hop, &stored);
+                    self.joined = !current.is_some_and(|row| is_linked::<M>(row, &sets));
+                    values.extend(sets);
                     self.kept = Some(std::sync::Arc::new(stored));
                 }
                 Ok(())
@@ -2696,6 +2961,23 @@ where
             && let Some(parent) = kept.downcast_ref::<R::Target>()
         {
             super::touch_inner::<R::Target, E>(parent, Vec::new(), None, None, db).await?;
+        }
+        // The write of the owner counted it on the parent: the record in hand follows
+        // (Rails `target.increment!`).
+        if self.joined
+            && <M as Model>::COUNTS
+            && let Some(kept) = &self.kept
+            && let Some(parent) = kept.downcast_ref::<R::Target>()
+        {
+            let hop = one_hop::<R>();
+            let link = hop.source_cols();
+            let moved: Vec<Moved> = <M as Model>::__counted_parents()
+                .into_iter()
+                .filter(|c| c.table == hop.to_table && c.link == link)
+                .map(|c| Moved::By(c.column, 1))
+                .collect();
+            let sets = super::counters::moved::<R::Target, E>(parent, &moved, db).await?;
+            self.kept = Some(std::sync::Arc::new(parent.__with_binds(&sets)));
         }
         match self.destroy_after.take() {
             Some(parent) => parent
@@ -2733,6 +3015,10 @@ where
 
     fn __count(&self, name: &str) -> usize {
         usize::from(self.parent.is_some() && (name == R1::NAME || name == R2::NAME))
+    }
+
+    fn __holds(&self, name: &str, key: &Bind) -> bool {
+        (name == R1::NAME || name == R2::NAME) && holds::<R1::Target, G>(self.parent.as_ref(), key)
     }
 
     fn __targets<'a>(&'a self, name: &str, out: &mut Vec<RawTarget<'a>>) {
@@ -2800,6 +3086,11 @@ where
         Ok(())
     }
 
+    /// A polymorphic field is no relation with a name: `morph_target` reads what it holds.
+    fn __holds(&self, _: &str, _: &Bind) -> bool {
+        false
+    }
+
     fn __morph_targets<'a>(
         &'a self,
         type_column: &str,
@@ -2837,9 +3128,10 @@ where
         };
         // A stored parent is only linked: its key is read before `__persist` (which leaves a
         // stored record's changes to `autosave`).
-        let stored = parent.__stored().map(|record| record.key().to_bind());
+        let link = <F as crate::model::MorphTo<T>>::__link;
+        let stored = parent.__stored().map(link);
         let key = match parent.__persist(Vec::new(), MODE_NEW, skip, db).await? {
-            Some(saved) => Some(saved.key().to_bind()),
+            Some(saved) => Some(link(&saved)),
             None => stored,
         };
         if let Some(key) = key {
@@ -2903,6 +3195,16 @@ where
         take_matching::<R::Target, G>(&mut self.child, shape, name == R::NAME)
     }
 
+    fn __forget(&mut self, name: &str) {
+        if name == R::NAME {
+            self.child = None;
+        }
+    }
+
+    fn __holds(&self, name: &str, key: &Bind) -> bool {
+        name == R::NAME && holds::<R::Target, G>(self.child.as_ref(), key)
+    }
+
     fn __count(&self, name: &str) -> usize {
         usize::from(self.child.is_some() && name == R::NAME)
     }
@@ -2917,7 +3219,7 @@ where
         let Some(child) = &self.child else {
             return Ok(());
         };
-        if child.__marked() || self.linked {
+        if doomed::<R, R::Target>(child) || self.linked {
             return Ok(());
         }
         self.attached = fire_adds::<R, G>(child)?;
@@ -2954,7 +3256,7 @@ where
         let before = child.__stored().cloned();
         let shape: Vec<(&'static str, Bind)> =
             child.__shape().map(<[_]>::to_vec).unwrap_or_default();
-        if child.__marked() {
+        if doomed::<R, R::Target>(&child) {
             return habtm_destroy_marked::<M, R, E>(record, &owner, stored, before, db).await;
         }
         let mode_ = owned_mode::<R>(fresh);
@@ -2987,6 +3289,9 @@ where
 pub struct Through<R, G> {
     child: Option<G>,
     attached: bool,
+    /// Whether a join row was written here, and whether one may have gone.
+    joined: bool,
+    unlinked: bool,
     join: Vec<(&'static str, Bind)>,
     _relation: PhantomData<fn() -> R>,
 }
@@ -2996,6 +3301,8 @@ impl<R, G> Through<R, G> {
         Self {
             child: Some(child),
             attached: false,
+            joined: false,
+            unlinked: false,
             join,
             _relation: PhantomData,
         }
@@ -3026,6 +3333,24 @@ where
         )
     }
 
+    fn __forget(&mut self, name: &str) {
+        if name == R::NAME {
+            self.child = None;
+        }
+    }
+
+    fn __holds(&self, name: &str, key: &Bind) -> bool {
+        name == R::NAME && holds::<R::Target, G>(self.child.as_ref(), key)
+    }
+
+    fn __moved(&self, out: &mut Vec<Moved>) {
+        moved_by::<R::JoinRel>(i64::from(self.joined), out);
+        if self.unlinked {
+            let columns = moved_counters::<R::JoinRel>();
+            out.extend(columns.into_iter().chain(R::counter()).map(Moved::Read));
+        }
+    }
+
     fn __count(&self, name: &str) -> usize {
         usize::from(
             self.child.is_some() && (name == R::NAME || name == <R as ThroughJoin>::JOIN_NAME),
@@ -3042,6 +3367,7 @@ where
                 shape: Some(&self.join),
                 key: None,
                 marked: false,
+                updates: false,
             });
         }
     }
@@ -3050,10 +3376,12 @@ where
         let Some(child) = &self.child else {
             return Ok(());
         };
-        if child.__marked() {
+        if doomed::<R, R::Target>(child) {
             return Ok(());
         }
         self.attached = fire_adds::<R, G>(child)?;
+        // The add callbacks of the join association run at the write: a join row names its target
+        // by key, and a new target has none before.
         Ok(())
     }
 
@@ -3069,7 +3397,7 @@ where
         let index = next_index::<R>(seen);
         check_validity::<R, R::Target, G>(child, errors, indexed.then_some(index));
         if validates::<R>()
-            && !child.__marked()
+            && !doomed::<R, R::Target>(child)
             && validate_new_rules::<R::Join>(&self.join).is_err()
         {
             // The join record is invalid: Rails files `is invalid` under the join association.
@@ -3093,7 +3421,8 @@ where
         let before = child.__stored().cloned();
         let shape: Vec<(&'static str, Bind)> =
             child.__shape().map(<[_]>::to_vec).unwrap_or_default();
-        if child.__marked() {
+        if doomed::<R, R::Target>(&child) {
+            self.unlinked = true;
             return through_destroy_marked::<M, R, E>(record, &owner, before, db).await;
         }
         if !self.attached {
@@ -3115,7 +3444,8 @@ where
         if !fresh && join_exists::<R, E>(&owner, &target, db).await? {
             return Ok(());
         }
-        join_insert::<R, E>(&owner, &target, join, db).await?;
+        join_insert::<R, E>(record, &owner, &target, join, db).await?;
+        self.joined = true;
         if self.attached {
             return Ok(());
         }
@@ -3158,24 +3488,54 @@ where
                     shape: None,
                     key: None,
                     marked: false,
+                    updates: false,
                 });
             }
         }
     }
 
-    fn __ids(&self, name: &str, out: &mut Vec<Bind>) {
-        if name == R::NAME {
+    fn __ids(&self, name: &str, out: &mut Vec<Bind>) -> bool {
+        let named = name == R::NAME && self.ids.is_some();
+        if named {
             out.extend(self.ids.iter().flatten().map(SqlType::to_bind));
         }
+        named
+    }
+
+    fn __forget(&mut self, name: &str) {
+        if name == R::NAME {
+            self.ids = None;
+        }
+    }
+
+    fn __holds(&self, name: &str, key: &Bind) -> bool {
+        name == R::NAME && self.ids.iter().flatten().any(|id| id.to_bind() == *key)
+    }
+
+    fn __moved(&self, out: &mut Vec<Moved>) {
+        out.extend(
+            <R::Source as Model>::counter_cache_columns()
+                .into_iter()
+                .map(Moved::Read),
+        );
     }
 
     fn __validate(&self, _: &mut ValidationErrors, _: bool, _: &mut Vec<(&'static str, usize)>) {}
 
-    async fn __after<E: Executor>(&mut self, record: &M, _: bool, _: bool, db: &E) -> Result<()> {
+    async fn __after<E: Executor>(
+        &mut self,
+        record: &M,
+        fresh: bool,
+        _: bool,
+        db: &E,
+    ) -> Result<()> {
         let Some(ids) = self.ids.take() else {
             return Ok(());
         };
-        R::__proxy(record).__set_ids(ids, db).await.map(|_| ())
+        R::__proxy(record)
+            .__set_ids(ids, fresh, db)
+            .await
+            .map(|_| ())
     }
 }
 

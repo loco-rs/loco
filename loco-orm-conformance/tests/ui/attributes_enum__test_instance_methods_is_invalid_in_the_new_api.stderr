@@ -1,14 +1,5 @@
-error[E0599]: no method named `proposed` found for enum `BStatus` in the current scope
-  --> tests/ui/attributes_enum__test_instance_methods_is_invalid_in_the_new_api.rs:14:31
-   |
- 7 | pub enum BStatus {
-   | ---------------- method `proposed` not found for this enum
-...
-14 |     let _ = BStatus::Proposed.proposed();
-   |                               ^^^^^^^^ method not found in `BStatus`
-   |
-help: there is a variant with a similar name
-   |
-14 -     let _ = BStatus::Proposed.proposed();
-14 +     let _ = BStatus::Proposed.Proposed();
-   |
+error: `on(..)` takes `prefix = true | "text"`, `suffix = true | "text"`, `scopes = false` and `instance_methods = false`
+ --> tests/ui/attributes_enum__test_instance_methods_is_invalid_in_the_new_api.rs:6:33
+  |
+6 | #[db_enum(int, on(Book::status, _instance_methods = false))]
+  |                                 ^^^^^^^^^^^^^^^^^

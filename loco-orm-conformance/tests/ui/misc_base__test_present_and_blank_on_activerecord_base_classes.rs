@@ -1,5 +1,5 @@
-// base_test.rb:1933 `Topic.present?` and `Topic.blank?` on the class.
-// A model type is not a collection: emptiness is asked of a query (`Topic::query().exists(..)`).
+// base_test.rb:1933 `Topic.present?` and `Topic.blank?` on the class run no query and are always true and false.
+// A model type is not a value, so it is never blank and there is nothing to ask; rows are asked for with `exists()`.
 
 use loco_orm::prelude::*;
 
@@ -10,7 +10,7 @@ pub struct Topic {
 }
 
 fn probe() {
-    Topic::is_present_class();
+    Topic::is_present();
 }
 
 fn main() {}

@@ -57,6 +57,13 @@ impl std::fmt::Debug for DatabaseUrl {
     }
 }
 
+/// Rails' `AdapterNotFound` message for a scheme no adapter of this crate reads.
+pub(crate) fn adapter_not_found(name: &str) -> Error {
+    Error::Configuration(format!(
+        "Database configuration specifies nonexistent '{name}' adapter. Available adapters are: postgresql, sqlite3. Ensure that the adapter is spelled correctly in config/database.yml and that you've added the necessary adapter gem to your Gemfile if it's not in the list of available adapters."
+    ))
+}
+
 fn decode(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
@@ -118,9 +125,7 @@ impl DatabaseUrl {
                 } else {
                     // Rails maps a hyphenated scheme to its underscored adapter (`ibm-db` -> `ibm_db`).
                     let other = other.replace('-', "_");
-                    return Err(bad(format!(
-                        "Database configuration specifies nonexistent '{other}' adapter. Available adapters are: postgresql, sqlite3. Ensure that the adapter is spelled correctly in config/database.yml and that you've added the necessary adapter gem to your Gemfile if it's not in the list of available adapters."
-                    )));
+                    return Err(adapter_not_found(&other));
                 }
             }
         };

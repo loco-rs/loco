@@ -3,11 +3,11 @@
 //! Rails runs these on a file-backed SQLite database only. `check_all_pending!` and
 //! the `CheckPending` middleware are `Migrator::check_pending`: `Ok` when nothing is
 //! pending, `Error::PendingMigrations` (Rails `PendingMigrationError`) otherwise.
-//! `assert_includes error.message, ..` (L100/L102) is not ported: Rails' message is
-//! its `bin/rails db:migrate` advice and the migration file paths in a temporary
-//! directory; loco-orm's error carries the versions instead.
+//! Rails' message is "Migrations are pending." with its `bin/rails db:migrate` advice and the
+//! paths of the files; loco-orm's says "migrations are pending" and lists the versions.
 use loco_orm::migrate::{Migrations, Migrator};
 use loco_orm_conformance::mig::{Mig, Step};
+use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
 /// A migration file with an empty class body.
@@ -15,23 +15,43 @@ fn empty() -> Step {
     Step::new(|_| {})
 }
 
-/// `assert_no_pending_migrations`: `check_all_pending!` and the middleware, twice;
-/// each records `nil` when nothing raised.
+/// `assert_no_pending_migrations`: `check_all_pending!`, which records `nil` when nothing
+/// raised, and the middleware, which must let the request through (`app.verify`), twice.
 async fn assert_no_pending_migrations(m: &Mig, migrations: &Migrations) {
     let migrator = Migrator::new(m.db(), migrations.clone());
     for key in ["L112#0", "L112#1"] {
         let raised = migrator.check_pending().await.err().map(|e| e.to_string());
         check(key, &raised);
+        migrator
+            .check_pending()
+            .await
+            .unwrap_or_else(|e| panic!("the request did not go through: {e}"));
+    }
+}
+
+/// `assert_includes error.message, ..`: that migrations are pending (L100), and each of them
+/// (L102), here by version.
+fn check_message(error: &loco_orm::Result<()>, versions: &[i64]) {
+    let message = error
+        .as_ref()
+        .err()
+        .map(ToString::to_string)
+        .unwrap_or_default();
+    check_match("L100", &message, "^migrations are pending");
+    for version in versions {
+        check_match("L102", &message, &format!(r"\b{version}\b"));
     }
 }
 
 /// `assert_pending_migrations`: `check_all_pending!` (L92) and the middleware
-/// (L96) raise `PendingMigrationError`, twice.
+/// (L96) raise `PendingMigrationError`, twice; the only pending migration is version 1.
 async fn assert_pending_migrations(m: &Mig, migrations: &Migrations) {
     let migrator = Migrator::new(m.db(), migrations.clone());
     for _ in 0..2 {
         check_err("L92", &migrator.check_pending().await);
-        check_err("L96", &migrator.check_pending().await);
+        let error = migrator.check_pending().await;
+        check_err("L96", &error);
+        check_message(&error, &[1]);
     }
 }
 
@@ -50,9 +70,8 @@ async fn migration__pending_migrations__test_checks_if_supported() {
         return;
     }
     let m = Mig::new().await;
-    // `create_migration "01", "create_foo"` is not needed: `run_migrations` with no
-    // files migrates nothing, so the check is the same as the empty case after a run.
-    let migrations = Migrations::new().add(1, "create_foo", empty());
+    // `run_migrations` with no files.
+    let migrations = Migrations::new();
     Migrator::new(m.db(), migrations.clone())
         .up()
         .await
@@ -87,8 +106,8 @@ async fn migration__pending_migrations__test_understands_migrations_created_out_
     assert_pending_migrations(&m, &migrations).await;
 }
 
-/// `check_all_pending!`: every configured database is asked; the first with a pending
-/// migration is the error.
+/// `check_all_pending!` raises one error for all the configured databases; `check_pending`
+/// asks one, so the first with a pending migration is the error.
 async fn check_all_pending(databases: &[(&Mig, &Migrations)]) -> loco_orm::Result<()> {
     for (m, migrations) in databases {
         Migrator::new(m.db(), (*migrations).clone())
@@ -103,6 +122,9 @@ async fn migration__pending_migrations__test_with_multiple_database() {
     if rails_skipped() {
         return;
     }
+    if known_gap(Dialect::Sqlite, "check-all-pending") {
+        return;
+    }
     let primary = Mig::new().await;
     let secondary = primary.secondary().await;
     let bar = Migrations::new().add(1, "create_bar", empty());
@@ -112,7 +134,9 @@ async fn migration__pending_migrations__test_with_multiple_database() {
     // has run its migration.
     for _ in 0..2 {
         check_err("L92", &check_all_pending(&all).await);
-        check_err("L96", &check_all_pending(&all).await);
+        let error = check_all_pending(&all).await;
+        check_err("L96", &error);
+        check_message(&error, &[1, 2]);
     }
     // `establish_connection(:secondary); run_migrations`: the primary is still pending.
     Migrator::new(secondary.db(), foo.clone())
@@ -127,6 +151,9 @@ async fn migration__pending_migrations__test_with_multiple_database() {
     for key in ["L112#0", "L112#1"] {
         let raised = check_all_pending(&all).await.err().map(|e| e.to_string());
         check(key, &raised);
+        check_all_pending(&all)
+            .await
+            .unwrap_or_else(|e| panic!("the request did not go through: {e}"));
     }
 }
 

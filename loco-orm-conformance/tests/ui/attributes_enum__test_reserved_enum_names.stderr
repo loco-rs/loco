@@ -3,3 +3,15 @@ error: You tried to define an enum named "column" on the model "Book", but this 
   |
 7 | #[db_enum(int, on(Book::column))]
   |                         ^^^^^^
+
+error: You tried to define an enum named "logger" on the model "Book", but this will generate an instance method "logger", which is already defined by Loco.
+  --> tests/ui/attributes_enum__test_reserved_enum_names.rs:12:25
+   |
+12 | #[db_enum(int, on(Book::logger))]
+   |                         ^^^^^^
+
+error: You tried to define an enum named "attributes" on the model "Book", but this will generate an instance method "attributes", which is already defined by Loco.
+  --> tests/ui/attributes_enum__test_reserved_enum_names.rs:17:25
+   |
+17 | #[db_enum(int, on(Book::attributes))]
+   |                         ^^^^^^^^^^

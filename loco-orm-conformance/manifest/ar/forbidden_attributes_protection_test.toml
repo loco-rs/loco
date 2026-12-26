@@ -60,7 +60,8 @@ area = "attributes"
 ruby = "test_blank_attributes_should_not_raise"
 class = "ForbiddenAttributesProtectionTest"
 kind = "def"
-status = "compile-fail"
+status = "na(R17)"
+decision = "D4205"
 tags = ["spec:12.7"]
 
 [[test]]

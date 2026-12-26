@@ -186,6 +186,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - **`forgery_protection` is on when `auth.session` is configured**, and whenever its block is written without `enable: false`.
 - The `static` middleware answers `404` for a missing file, with the `fallback` page. An `index.html` fallback still gives `200` for paths without a file extension.
 - A misspelled security header in `secure_headers.overrides`, a misspelled OAuth parameter in `authorize_params`, and an OAuth provider that is not `github` or `google` and has no `strategy` stop the start.
+- A write that would change a `#[column(readonly)]` column of a stored record without naming it returns `orm::Error::ReadonlyAttribute`, as in Rails: an association writer, nested attributes, a `Graph`, a touch, `increment`, or `dependent = nullify` on a `has_one`. Before, the column was changed.
+- The column constant of a model field (`Post::title`) has the field's visibility. It was always `pub`. Another module that names the column of a private field, also as the foreign key or counter of an association, gets `E0624`: make the field `pub(crate)` or `pub`.
 
 ### Added
 
@@ -193,6 +195,9 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - loco-orm: `Error::binds()` answers the values sent with a statement that failed. `Display`, `Debug` and the log do not show them.
 - loco-orm: `load_keyed` works on a query that loads associations, and `Query::keyed` gives rows in memory their cache key.
 - loco-orm: `DatabaseTasks::drop_current_checked` and its siblings check the environment of every database before they change one; `ConnectOptions::environment` names it.
+- `post.assoc(Post::comments).size()`, `is_empty()`, `any()` and `has_none()` read an active `counter_cache` without a statement, as in Rails, and count the rows once something was written through that proxy.
+- `delete_ids` on a collection proxy (Rails `post.tags.delete(1, 2)`): on a many-to-many the join rows go without the targets being read.
+- `update_columns_touching(Stamps::now())`, for Rails' `update_columns(.., touch: true)`; `Stamps::at(time)` and `.and(column)` for its other forms.
 - `dependent = destroy_async` on a `has_many` with `through`, on `belongs_to` and on a polymorphic `belongs_to`; `#[model(destroy_async_batch_size = n)]`; `ensuring_owner_was` on all of them. A job whose owner still exists fails with `orm::Error::OwnerNotDestroyed`, as in Rails. Before, it destroyed nothing and succeeded.
 - `Query::merge` takes a `readonly()` query and gives a readonly one, as in Rails; `ReadonlyQuery::merge`.
 - `AppContext::current()`: the app of the running request, job, task or test scope, for a model callback that queues a job or sends mail. `orm::Error::other(err)` returns that call's error from the callback.
@@ -277,6 +282,15 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 ### Fixed
 
 - loco-orm: `DatabaseTasks::truncate_all`, the schema dump and the protected-environment check know the migration ledger and `ar_internal_metadata` under another name, prefix or suffix. `truncate_all` emptied them, so the next run applied every migration again. `ConnectOptions::ledger_table` and `internal_metadata` (or the same on `DbConfig`) give the names to a process that runs no migrator; without them `truncate_all` empties nothing and says which table it does not know.
+- Creating through a many-to-many query (`post.related(Post::tags).create(..)`, `first_or_create`, ..) writes the join row, as `post.tags.create` does in Rails. It inserted a tag linked to nothing. A nested `through` and a bulk write there are refused.
+- Creating through a relation of an unsaved owner returns `orm::Error::OwnerNotSaved`, as Rails refuses it. It stored a child without an owner.
+- `Graph`, as Rails saves a record: a new `has_one` takes the old one out; a stored child joins a stored owner without `autosave`; a nested entry assigns to the record that was built; a `Sibling` under a `has_many` is linked; `belongs_to_morph` follows `primary_key`; `through` runs the add callbacks of its join; two `set_ids` over one table both stay on a new owner; `load_target` sees nested entries and assigned keys; the nested entries inside a `belongs_to` entry are saved; the saved owner has its new `counter_cache` values.
+- `mark_for_destruction` on an attached record without `autosave` says nothing, as in Rails: the record is validated and saved.
+- `replace` and `push` on a `has_many` that alone names its `counter_cache` move it.
+- `reload` of a record, a collection or an association empties the query cache before it reads. A write through a cached handle also empties the caches of the enclosing blocks over other pools.
+- `Query::update_ids` finds every row before it writes one, so a missing key changes nothing.
+- `Post::new().unsaved(&db)` starts from the model's default scope, as `create()` and Rails' `Post.new` do. It held the column's default instead.
+- `Post::new().unsaved(&db)` holds the literal default of a column of any type: dates, times, timestamps (read in the pool's `default_timezone`), UUIDs, JSON, bytes, enums, arrays and the PostgreSQL types. Only booleans, numbers and text were read; the others were NULL.
 - Generators find the places they add code to by parsing the file. A `draw(` or `jobs(` signature over several lines, a body on one line, a missing marker comment, or a missing `Hooks` method no longer breaks the app or stops the generator. A generator that fails writes nothing.
 - Generators refuse a name that would not compile or migrate, and say which would: Rust keywords, a leading digit, a field given twice, a type the generated code already uses, an array column on SQLite, a reference to a table the app does not have. `generate model user` in an app that has a `User` is refused too; it wrote a second `create_users` migration.
 - A migration whose name says nothing about its change is written empty, as in Rails. It panicked in `db migrate` until it was edited.
@@ -349,6 +363,11 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - A destroy that did not delete its row (a child stopped it, or the `DELETE` failed) runs no `after_commit` or `after_rollback` for that row, as in Rails.
 - `money`, `decimal_len` and `decimal{p,s}` fields compile in an app that depends on `loco-rs` alone. `#[derive(Row)]` works there with `#[row(crate = loco_rs::orm)]`.
 - `loco-orm` builds without its `encryption` feature.
+- `group_by_relation` answers the group whose key is NULL or names no record, under `None`, as Rails does under `nil`. It was left out, so the counts did not add up.
+- Queries: `Composed::matches_any(&values)` writes one `IN` list for a value held in one column, a grouped query has `merge`, and `select_partial(..).find_many(keys)` reads partial records by key.
+- Encryption: a scheme names the database's default of its column in `COLUMN_DEFAULT`, and a row that holds it is read instead of failing. `EncryptedBytes` columns take `#[column(normalize = ..)]` and conditions.
+- Fixtures: `Fixtures::names` and `name` name the sets by their files, and `FixtureCache` no longer forgets a set when another one of other tables is loaded.
+- A database URL with an unknown scheme fails with an error that names the adapter and lists the ones there are.
 - `touch` on an association leaves a row alone that the association does not read (its default scope or the association's own scope hides it), as in Rails.
 - `owner.assoc(Owner::badge).build_replacing(..)` is Rails' `build_badge` on a stored owner: it takes the stored record out first. `build` still writes nothing.
 - SQLite: the writers of a process take turns in the order they came. Under concurrent writes a single insert could wait for seconds while later ones passed it.

@@ -311,12 +311,14 @@ impl Generator<'_> {
         let module = &self.module;
         let krate = &self.krate;
         let p = &self.private;
+        // A column is as visible as its field.
+        let public: syn::Visibility = syn::parse_quote!(pub);
         let names = self
             .fields
             .iter()
-            .map(|f| &f.ident)
-            .chain(self.transients.iter().map(|f| &f.ident))
-            .chain(self.relations.iter().map(|r| &r.name));
+            .chain(self.transients)
+            .map(|f| (&f.vis, &f.ident))
+            .chain(self.relations.iter().map(|r| (&public, &r.name)));
         let transient_names: Vec<String> = self
             .transients
             .iter()
@@ -375,7 +377,9 @@ impl Generator<'_> {
             .map(|i| i.unraw().to_string())
             .collect();
         let mut consts: Vec<Tokens> = names
-            .map(|name| quote! { pub const #name: #module::#name = #module::#name; })
+            .map(|(vis, name)| {
+                quote! { #vis const #name: #module::#name = #module::#name; }
+            })
             .collect();
         // `alias_attribute :heading, :title`: a second const of the same column, so a
         // condition, an order, a select or a group by the alias is the column.
@@ -387,9 +391,9 @@ impl Generator<'_> {
                 continue;
             }
             taken.insert(alias.clone());
-            let own = &field.ident;
+            let (vis, own) = (&field.vis, &field.ident);
             let alias = format_ident!("{}", alias);
-            consts.push(quote! { pub const #alias: #module::#own = #module::#own; });
+            consts.push(quote! { #vis const #alias: #module::#own = #module::#own; });
         }
         // A `has_many` on the parent that names no `foreign_key` looks for `<parent>_id` on this
         // model (Rails' `User.has_many :documents` reads `documents.user_id`). When this model's
@@ -421,15 +425,16 @@ impl Generator<'_> {
                 .foreign_key
                 .clone()
                 .unwrap_or_else(|| format_ident!("{}_id", relation.name));
-            if own.unraw() == alias
-                || taken.contains(&alias)
-                || !self.fields.iter().any(|f| f.ident == own)
-            {
+            let Some(field) = self.fields.iter().find(|f| f.ident == own) else {
+                continue;
+            };
+            if own.unraw() == alias || taken.contains(&alias) {
                 continue;
             }
+            let vis = &field.vis;
             taken.insert(alias.clone());
             let alias = format_ident!("{}", alias);
-            consts.push(quote! { pub const #alias: #module::#own = #module::#own; });
+            consts.push(quote! { #vis const #alias: #module::#own = #module::#own; });
         }
         let stored_attrs = self
             .fields
@@ -943,7 +948,7 @@ impl Generator<'_> {
             #n_plus_one_impl
             #(#tokens)*
 
-            #[allow(non_upper_case_globals, clippy::new_ret_no_self)]
+            #[allow(non_upper_case_globals, dead_code, clippy::new_ret_no_self)]
             impl #model {
                 #(#consts)*
 

@@ -2,7 +2,7 @@
 //! `pk_and_sequence_for`, `serial_sequence`, `default_sequence_name` over Rails' `with_example_table`.
 use loco_orm::raw;
 use loco_orm::reflect::PkSequence;
-use loco_orm_conformance::oracle::{check_err, rails_skipped};
+use loco_orm_conformance::oracle::{check_err, check_held, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
 /// `with_example_table(definition) { .. }`: `ex(definition)`, dropped after.
@@ -224,8 +224,18 @@ async fn adapters__postgresql__postgresql_adapter__test_serial_sequence() {
         "L244",
         &db.schema().serial_sequence("accounts", "id").await.unwrap(),
     );
-    // `assert_raises(StatementInvalid) { serial_sequence("zomg", "id") }`; the error's pool is a Rails object (opaque).
-    check_err("L247", &db.schema().serial_sequence("zomg", "id").await);
+    let error = db.schema().serial_sequence("zomg", "id").await;
+    check_err("L247", &error);
+    // `assert_equal @connection.pool, error.connection_pool`
+    check_held(
+        "L251",
+        &["assert_equal"],
+        error
+            .as_ref()
+            .err()
+            .and_then(loco_orm::Error::connection_pool)
+            == Some(db.pool_id(loco_orm::Role::Writing)),
+    );
 }
 
 /// `pk_and_sequence_for` must pick the sequence the key owns even when `pg_depend` holds a row for another table's
@@ -272,6 +282,14 @@ async fn adapters__postgresql__postgresql_adapter__test_pk_and_sequence_for_with
     }
 }
 
+/// `ex` with a column the database fills.
+#[model(table_name = "ex")]
+pub struct ExNumber {
+    pub id: Id<ExNumber>,
+    #[column(default)]
+    pub number: i32,
+}
+
 /// A default Rails cannot parse (`(4 + 4) * 2 / 4`) is neither `default` nor `default_function`, yet the database still
 /// fills it on insert.
 #[tokio::test]
@@ -291,12 +309,11 @@ async fn adapters__postgresql__postgresql_adapter__test_unparsed_defaults_are_at
     let number = columns.iter().find(|c| c.name == "number").unwrap();
     check("L661", &number.default_text().map(str::to_owned));
     check("L662", &number.default_function().map(str::to_owned));
-    let (saved,) = raw::query::<(i32,)>("INSERT INTO ex DEFAULT VALUES RETURNING number")
-        .first()
-        .on(db)
+    let first = loco_orm::write::NewRow::unsaved(ExNumber::new(), db)
         .await
-        .unwrap()
         .unwrap();
-    check("L668", &saved);
+    check("L665", &first.get(ExNumber::number));
+    let saved = ExNumber::new().create().on(db).await.unwrap();
+    check("L668", &saved.reload().on(db).await.unwrap().number);
     drop_example(db).await;
 }

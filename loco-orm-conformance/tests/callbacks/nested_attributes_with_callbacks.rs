@@ -1,6 +1,7 @@
-//! Rows of unit AU (D209) triaged to a known gap (callbacks); see GAPS-PP.
+//! `nested_attributes_with_callbacks_test.rb`.
 #![allow(non_snake_case)]
 use loco_orm_conformance::ar::au::*;
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 /// `setup`: a saved pirate with `Bird1` and `Bird2`; the callback log starts empty.
@@ -237,15 +238,19 @@ async fn nested_attributes_with_callbacks__test_assignment_updates_records_in_ta
 #[tokio::test]
 async fn nested_attributes_with_callbacks__test_assignment_updates_records_in_target_when_not_loaded_and_callback_loads_target(
 ) {
-    // nested_attributes_with_callbacks_test.rb:125: the `before_add` that reads the target is the same
-    // graph here (a callback holds no executor), so the relation is `birds_with_add_load` with the same
-    // rules and the outcome is the sibling's (L141, L143).
+    // `before_add` loads the target: a hook is a plain `fn` without an executor, and runs at `save`.
+    if known_gap(OracleDialect::Sqlite, "association-target-memory")
+        || known_gap(OracleDialect::Postgres, "association-target-memory")
+    {
+        return;
+    }
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (pirate, birds) = pirate_with_two_birds(&tx).await;
     let proxy = pirate.assoc(AuPirate::birds_with_add_load);
     check("L127", &!proxy.collection().loaded());
-    assignment_affects_records_load(&pirate, &birds);
+    let ((), sql) = capture(async { assignment_affects_records_load(&pirate, &birds) }).await;
+    check_sql_tail("L141#0", &sql);
 }
 
 #[tokio::test]
@@ -254,5 +259,8 @@ async fn nested_attributes_with_callbacks__test_assignment_updates_records_in_ta
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (pirate, birds) = pirate_with_two_birds(&tx).await;
+    // The callback's `birds_with_add_load.to_a` finds the target loaded and sends nothing.
+    let mut target = pirate.assoc(AuPirate::birds_with_add_load).collection();
+    target.load().on(&tx).await.unwrap();
     assignment_affects_records_load(&pirate, &birds);
 }

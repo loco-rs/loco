@@ -3,6 +3,7 @@
 //! that was just normalized, do not normalize it again.
 #![allow(non_snake_case)]
 
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 /// `name.succ` for the digit strings the test uses.
@@ -26,6 +27,11 @@ pub struct CountApplied {
 
 #[tokio::test]
 async fn normalized_attribute__test_minimizes_number_of_times_normalization_is_applied() {
+    if known_gap(OracleDialect::Sqlite, "changeset-reads-unnormalized")
+        || known_gap(OracleDialect::Postgres, "changeset-reads-unnormalized")
+    {
+        return;
+    }
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let aircraft = CountApplied::new()
@@ -35,15 +41,11 @@ async fn normalized_attribute__test_minimizes_number_of_times_normalization_is_a
         .await
         .unwrap();
     check("L69", &aircraft.name);
-    // `aircraft.name = "0"`, then `save`: the written value is normalized once.
-    let aircraft = aircraft
-        .change()
-        .set(CountApplied::name, "0")
-        .update()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L72", &aircraft.name);
+    // `aircraft.name = "0"`: the assigned value reads back normalized, before any save.
+    let assigned = aircraft.change().set(CountApplied::name, "0");
+    check("L72", &assigned.attribute(CountApplied::name));
+    // `aircraft.save`
+    let aircraft = assigned.update().on(&tx).await.unwrap();
     // The recorder reads `aircraft.name` after the later `replace("0")` mutated that very string, so
     // the recorded value is "0"; the assertion itself (expected "1") held.
     loco_orm_conformance::oracle::check_held(
@@ -118,6 +120,6 @@ async fn normalized_attribute__test_normalizes_json_attribute_changed_in_place_a
         map.insert("BAZ".to_owned(), serde_json::json!("qux"));
     }
     // `admin_user.validate` normalizes what changed.
-    tracked.normalize_changed_in_place();
+    tracked.validate().unwrap();
     check("L60", &tracked.json_options.as_ref().map(|j| &j.0));
 }

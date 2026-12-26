@@ -89,7 +89,7 @@ ruby = "test_default_varbinary_string"
 class = "DefaultBinaryTest"
 kind = "def"
 status = "port"
-decision = "D61"
+decision = "D4052"
 tags = ["was:na(R10)", "t1f:was:deferred(schema-reflection)"]
 
 [[test]]
@@ -111,7 +111,7 @@ ruby = "test_default_varbinary_string_that_looks_like_hex"
 class = "DefaultBinaryTest"
 kind = "def"
 status = "port"
-decision = "D61"
+decision = "D4052"
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)"]
 
 [[test]]

@@ -432,6 +432,11 @@ pub struct Pirate {
 }
 ```
 
+A readonly foreign key is kept by the association writers too. `post.assoc(Post::author).set(&other)`,
+`author.assoc(Author::posts).push(&post)` with a stored `post`, nested attributes and a `Graph` that would
+move a stored record return `Error::ReadonlyAttribute` and write nothing. As in Rails, letting children of
+a `has_many` go (`remove`, `clear`, `dependent = nullify`) still sets the key to NULL.
+
 `Pirate::query_constraints_list()` is `None` (a model has one
 key column; `query_constraints` is a gap). A class-level verb inside `scoping { }` is an
 explicit query: `Topic::filter(scope).filter(Topic::id.eq(id)).first().on(db).await.required()`.

@@ -133,6 +133,6 @@ async fn adapters__postgresql__uuid__test_add_column_with_default_array() {
     check_match(
         "L90",
         &dump,
-        r#"t\.array\("thingy", \|e\| \{ e\.uuid\(\); \}\)\.default_sql\("'\{\}'"\)"#,
+        r#"t\.array\("thingy", \|e\| \{ e\.uuid\(\); \}\)\.default_sql\("'\{\}'"\);$"#,
     );
 }

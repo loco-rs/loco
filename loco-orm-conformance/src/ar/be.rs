@@ -196,3 +196,51 @@ impl Callbacks for BeFrog {
 pub struct BeKeyless {
     pub thing_id: Option<i32>,
 }
+
+thread_local! {
+    static ORDER: std::cell::RefCell<Vec<&'static str>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Notes that `what` ran.
+pub fn note_order(what: &'static str) {
+    ORDER.with(|c| c.borrow_mut().push(what));
+}
+
+/// What [`note_order`] noted, in order, taken.
+#[must_use]
+pub fn take_order() -> Vec<&'static str> {
+    ORDER.with(|c| std::mem::take(&mut *c.borrow_mut()))
+}
+
+/// `topic_model.after_commit { .. }` and `topic_model.after_rollback { .. }`
+/// (`transaction_instrumentation_test.rb`).
+#[model(table_name = "topics", callbacks)]
+pub struct BeOrderTopic {
+    pub id: Id<BeOrderTopic>,
+    pub title: Option<String>,
+}
+
+impl Callbacks for BeOrderTopic {
+    fn after_commit(&self, _op: Op) {
+        note_order("after_commit");
+    }
+
+    fn after_rollback(&self, _op: Op) {
+        note_order("after_rollback");
+    }
+}
+
+/// `Topic` with `before_validation { throw :abort }`. The hook of this stage gets the draft and no
+/// executor, so the `Book.create` of the Rails helper is not part of it.
+#[model(table_name = "topics", callbacks)]
+pub struct BeValidationTopic {
+    pub id: Id<BeValidationTopic>,
+    pub title: Option<String>,
+    pub author_name: Option<String>,
+}
+
+impl Callbacks for BeValidationTopic {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.before_validation(|_| Err(Error::aborted::<Self>(Op::Update)));
+    }
+}

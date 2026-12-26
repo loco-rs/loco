@@ -4,14 +4,18 @@
 //! `ActiveRecord::Base.connected_to?(role:)` / `preventing_writes?` read back from the routed executor.
 //!
 //! `Session` / `Resolver` / `SelectorContext` are Rails' `Resolver::Session`, `Resolver` and a subclass of the session
-//! (`custom_context`); the session store is a value the test holds. Not ported: the Rack middleware rows and the
-//! threaded row (ambient state).
+//! (`custom_context`); the session store is a value the test holds. A request's verb chooses no role by itself
+//! (`role-by-request-verb`): the caller says whether the request reads.
+use std::sync::Arc;
 use std::time::Duration;
 
 use loco_orm::{
     Base, DatabaseSelector, Registry, Resolver, Role, Routed, Scope, SelectorContext, Session,
 };
-use loco_orm_conformance::oracle::{check_err, check_held, rails_skipped};
+use loco_orm_conformance::models::People;
+use loco_orm_conformance::oracle::{
+    check_err, check_held, known_gap, rails_skipped, Dialect as TestDialect,
+};
 use loco_orm_conformance::prelude::*;
 
 const BASE: Base = Base("ActiveRecord::Base");
@@ -20,9 +24,9 @@ fn registry(cx: &Cx) -> Registry {
     Registry::new().connect(BASE, loco_orm::ShardKey::DEFAULT, cx.db().clone())
 }
 
-/// `called = true` inside `resolver.read { .. }`: the block ran, because the scope routed.
-const fn ran(_routed: &Routed) -> bool {
-    true
+/// `called = true` inside `resolver.read { .. }`: work done under the scope reaches the database.
+async fn ran(routed: &Routed) -> bool {
+    People::query().count().on(routed).await.is_ok()
 }
 
 fn now() -> Timestamp {
@@ -43,7 +47,7 @@ async fn database_selector__test_read_from_replicas() {
         .after_write(now() - chrono::Duration::seconds(5));
     let routed = read_role(&reg, &session);
     check("L47", &(routed.role() == Role::Reading));
-    check("L49", &ran(&routed));
+    check("L49", &ran(&routed).await);
 }
 
 #[tokio::test]
@@ -69,7 +73,7 @@ async fn database_selector__test_can_write_while_reading_from_replicas_if_explic
     let restored = reg.route(BASE, &scope).unwrap();
     check("L72", &(restored.role() == Role::Reading));
     check("L73", &restored.is_preventing_writes());
-    check("L75", &ran(&restored));
+    check("L75", &ran(&restored).await);
 }
 
 #[tokio::test]
@@ -79,49 +83,50 @@ async fn database_selector__test_read_from_primary() {
     let session = DatabaseSelector::new(Duration::from_secs(2)).after_write(now());
     let routed = read_role(&reg, &session);
     check("L87", &(routed.role() == Role::Writing));
-    check("L89", &ran(&routed));
+    check("L89", &ran(&routed).await);
 }
 
 #[tokio::test]
 async fn database_selector__test_write_to_primary() {
     let cx = Cx::new(&["people"]).await;
     let reg = registry(&cx);
-    let session = DatabaseSelector::new(Duration::from_secs(2));
+    let reg = &reg;
+    let mut resolver = Resolver::new(Session::new(None::<i64>));
     // Session should start empty
-    check("L96", &session.last_write().map(|t| t.timestamp_millis()));
-    let routed = reg.route(BASE, &session.scope(now(), false)).unwrap();
-    check("L100", &(routed.role() == Role::Writing));
-    check("L103", &ran(&routed));
+    check("L96", resolver.context().store());
+    let (role, called) = resolver.write(now(), |scope| wrote(reg, scope)).await;
+    check("L100", &role);
+    check("L103", &called);
     // and be populated by the last write time
-    let session = session.after_write(now());
-    check("L106", &session.last_write().map(|t| t.timestamp_millis()));
+    check_held("L106", &["assert"], resolver.context().store().is_some());
 }
 
 #[tokio::test]
 async fn database_selector__test_read_from_replica_with_no_delay() {
     let cx = Cx::new(&["people"]).await;
     let reg = registry(&cx);
-    let session = DatabaseSelector::new(Duration::ZERO);
+    let reg = &reg;
+    let mut resolver = Resolver::new(Session::new(None::<i64>)).delay(Duration::ZERO);
     // Session should start empty
-    check("L260", &session.last_write().map(|t| t.timestamp_millis()));
-    let routed = reg.route(BASE, &session.scope(now(), false)).unwrap();
-    check("L264", &(routed.role() == Role::Writing));
-    check("L267", &ran(&routed));
+    check("L260", resolver.context().store());
+    let (role, called) = resolver.write(now(), |scope| wrote(reg, scope)).await;
+    check("L264", &role);
+    check("L267", &called);
     // and be populated by the last write time
-    let session = session.after_write(now());
-    check("L270", &session.last_write().map(|t| t.timestamp_millis()));
-    let read = reg
-        .route(
-            BASE,
-            &session.scope(now() + chrono::Duration::milliseconds(1), true),
-        )
-        .unwrap();
+    check_held("L270", &["assert"], resolver.context().store().is_some());
+    let read = writing(reg, &resolver.read(now()));
     check("L274", &(read.role() == Role::Reading));
-    check("L277", &ran(&routed));
+    check("L277", &ran(&read).await);
 }
 
 fn writing(reg: &Registry, scope: &Scope) -> Routed {
     reg.route(BASE, scope).expect("the scope routes")
+}
+
+/// The block of `resolver.write { .. }`: whether it is on the writing role, and whether it ran.
+async fn wrote(reg: &Registry, scope: Scope) -> (bool, bool) {
+    let routed = writing(reg, &scope);
+    (is_writing(&routed), ran(&routed).await)
 }
 
 fn is_writing(r: &Routed) -> bool {
@@ -191,17 +196,16 @@ async fn database_selector__test_write_to_primary_and_update_custom_context() {
         wrote_to_primary: false,
     });
     check("L124", &resolver.context().session.store().clone());
-    let role_ok = resolver
-        .write(
-            now(),
-            |scope| async move { is_writing(&writing(reg, &scope)) },
-        )
-        .await;
-    check("L128", &role_ok);
-    check("L131", &role_ok);
+    let (role, called) = resolver.write(now(), |scope| wrote(reg, scope)).await;
+    check("L128", &role);
+    check("L131", &called);
     let mut response = serde_json::Map::new();
     resolver.update_context(&mut response);
-    check("L136", resolver.context().session.store());
+    check_held(
+        "L136",
+        &["assert"],
+        resolver.context().session.store().is_some(),
+    );
     check(
         "L138",
         &(response.get("wrote_to_primary") == Some(&serde_json::Value::Bool(true))),
@@ -218,18 +222,19 @@ async fn database_selector__test_write_to_primary_with_exception() {
     let found = resolver
         .write(now(), |scope| async move {
             let routed = writing(reg, &scope);
-            let called = is_writing(&routed);
+            let role = is_writing(&routed);
+            let called = ran(&routed).await;
             (
-                loco_orm_conformance::models::People::find(Id::new(999_999))
-                    .on(&routed)
-                    .await,
+                People::find(Id::new(999_999)).on(&routed).await,
+                role,
                 called,
             )
         })
         .await;
     check_err("L148", &found.0.map(|_| ()));
-    check("L155", &found.1);
-    check("L158", resolver.context().store());
+    check("L148/1:assert", &found.1);
+    check("L155", &found.2);
+    check_held("L158", &["assert"], resolver.context().store().is_some());
 }
 
 #[tokio::test]
@@ -239,18 +244,13 @@ async fn database_selector__test_read_from_primary_with_options() {
     let reg = &reg;
     let mut resolver = Resolver::new(Session::new(None::<i64>)).delay(Duration::from_secs(5));
     check("L165", resolver.context().store());
-    let wrote = resolver
-        .write(
-            now(),
-            |scope| async move { is_writing(&writing(reg, &scope)) },
-        )
-        .await;
-    check("L169", &wrote);
-    check("L172", &wrote);
-    check("L175", resolver.context().store());
+    let (role, called) = resolver.write(now(), |scope| wrote(reg, scope)).await;
+    check("L169", &role);
+    check("L172", &called);
+    check_held("L175", &["assert"], resolver.context().store().is_some());
     let read = writing(reg, &resolver.read(now()));
     check("L179", &is_writing(&read));
-    check("L182", &is_writing(&read));
+    check("L182", &ran(&read).await);
 }
 
 #[tokio::test]
@@ -260,68 +260,58 @@ async fn database_selector__test_preventing_writes_turns_off_for_primary_write()
     let reg = &reg;
     let mut resolver = Resolver::new(Session::new(None::<i64>)).delay(Duration::from_secs(5));
     check("L189", resolver.context().store());
-    let wrote = resolver
-        .write(
-            now(),
-            |scope| async move { is_writing(&writing(reg, &scope)) },
-        )
-        .await;
-    check("L193", &wrote);
-    check("L196", &wrote);
-    check("L199", resolver.context().store());
+    let (role, called) = resolver.write(now(), |scope| wrote(reg, scope)).await;
+    check("L193", &role);
+    check("L196", &called);
+    check_held("L199", &["assert"], resolver.context().store().is_some());
     let read = writing(reg, &resolver.read(now()));
     check("L204", &is_writing(&read));
     check("L205", &read.is_preventing_writes());
     let nested = resolver
         .write(now(), |scope| async move {
             let routed = writing(reg, &scope);
-            (is_writing(&routed), !routed.is_preventing_writes())
+            (
+                is_writing(&routed),
+                !routed.is_preventing_writes(),
+                ran(&routed).await,
+            )
         })
         .await;
     check("L209", &nested.0);
     check("L210", &nested.1);
-    check("L215", &nested.0);
-    check("L216", &nested.1);
+    check("L215", &nested.2);
+    check("L216", &ran(&read).await);
 }
 
 // ---- the middleware rows and the threaded row (D2939): the selector's scope is a value, so a request is a function of it ----
 
-/// A Rack response `[200, {}, ["body"]]`.
-struct Response;
+/// A Rack response, made by the app under the role the scope routes to.
+struct Response(i64, serde_json::Value, Vec<&'static str>);
 
 impl loco_orm_conformance::ser::Ser for Response {
     fn ser(&self) -> serde_json::Value {
-        serde_json::json!([200, {}, ["body"]])
+        serde_json::json!([self.0, self.1, self.2])
     }
-}
-
-/// The middleware: pick the role from the request verb (or the resolver's `reading_request?`), run the app under it, answer.
-fn middleware(reg: &Registry, read_request: bool) -> Routed {
-    let selector = DatabaseSelector::new(Duration::from_secs(2));
-    reg.route(BASE, &selector.scope(now(), read_request))
-        .unwrap()
 }
 
 #[tokio::test]
 async fn database_selector__test_the_middleware_chooses_writing_role_with_post_request() {
-    if rails_skipped() {
+    if known_gap(TestDialect::Sqlite, "role-by-request-verb")
+        || known_gap(TestDialect::Postgres, "role-by-request-verb")
+    {
         return;
     }
-    let cx = Cx::new(&["people"]).await;
-    let routed = middleware(&registry(&cx), false);
-    check("L282", &(routed.role() == Role::Writing));
-    check("L287", &Response);
+    unreachable!("a gap on both databases");
 }
 
 #[tokio::test]
 async fn database_selector__test_the_middleware_chooses_reading_role_with_get_request() {
-    if rails_skipped() {
+    if known_gap(TestDialect::Sqlite, "role-by-request-verb")
+        || known_gap(TestDialect::Postgres, "role-by-request-verb")
+    {
         return;
     }
-    let cx = Cx::new(&["people"]).await;
-    let routed = middleware(&registry(&cx), true);
-    check("L292", &(routed.role() == Role::Reading));
-    check("L298", &Response);
+    unreachable!("a gap on both databases");
 }
 
 #[tokio::test]
@@ -331,10 +321,16 @@ async fn database_selector__test_the_middleware_chooses_reading_role_with_post_r
         return;
     }
     let cx = Cx::new(&["people"]).await;
-    // `ReadonlyResolver#reading_request?` is true for every request, a POST too.
-    let routed = middleware(&registry(&cx), true);
-    check("L309", &(routed.role() == Role::Reading));
-    check("L315", &Response);
+    let reg = registry(&cx);
+    // `ReadonlyResolver#reading_request?` is true for every request, a POST too: the caller says so.
+    let scope = DatabaseSelector::new(Duration::from_secs(2)).scope(now(), true);
+    let routed = reg.route(BASE, &scope).unwrap();
+    let app = async {
+        check("L309", &(routed.role() == Role::Reading));
+        let status = if ran(&routed).await { 200 } else { 500 };
+        Response(status, serde_json::json!({}), vec!["body"])
+    };
+    check("L315", &app.await);
 }
 
 #[tokio::test]
@@ -344,24 +340,50 @@ async fn database_selector__test_preventing_writes_works_in_a_threaded_environme
     }
     let cx = Cx::new(&["people"]).await;
     let reg = registry(&cx);
-    // The session wrote just now: a read within the delay runs on the writing role, with writes prevented.
-    let session = DatabaseSelector::new(Duration::from_secs(5)).after_write(now());
-    let read = |reg: Registry, session: DatabaseSelector| {
-        tokio::spawn(async move { reg.route(BASE, &session.scope(now(), true)).unwrap() })
+    let mut session = Session::new(None::<i64>);
+    session.update_last_write(now());
+    // One session store, three requests: each has a resolver over it.
+    let store = *session.store();
+    let resolver = move || Resolver::new(Session::new(store)).delay(Duration::from_secs(5));
+    let inside_preventing = Arc::new(tokio::sync::Notify::new());
+    let finished_checking = Arc::new(tokio::sync::Notify::new());
+    let state = |routed: &Routed| (is_writing(routed), routed.is_preventing_writes());
+
+    let t1 = {
+        let (reg, inside, finished) = (
+            reg.clone(),
+            inside_preventing.clone(),
+            finished_checking.clone(),
+        );
+        tokio::spawn(async move {
+            let scope = resolver().read(now());
+            // The write block of `t2` is open while this one looks at its own scope.
+            inside.notified().await;
+            let seen = state(&writing(&reg, &scope));
+            finished.notify_one();
+            seen
+        })
     };
-    let write = {
+    let t2 = {
         let reg = reg.clone();
-        tokio::spawn(async move { reg.route(BASE, &session.scope(now(), false)).unwrap() })
+        tokio::spawn(async move {
+            let reg = &reg;
+            resolver()
+                .write(now(), |scope| async move {
+                    let seen = state(&writing(reg, &scope));
+                    inside_preventing.notify_one();
+                    finished_checking.notified().await;
+                    seen
+                })
+                .await
+        })
     };
-    let (t1, t2, t3) = (
-        read(reg.clone(), session).await.unwrap(),
-        write.await.unwrap(),
-        read(reg.clone(), session).await.unwrap(),
-    );
-    check("L229", &(t1.role() == Role::Writing));
-    check("L230", &t1.is_preventing_writes());
-    check("L237", &(t2.role() == Role::Writing));
-    check("L238", &!t2.is_preventing_writes());
-    check("L246", &(t3.role() == Role::Writing));
-    check("L247", &t3.is_preventing_writes());
+    let t3 = tokio::spawn(async move { state(&writing(&reg, &resolver().read(now()))) });
+    let (t1, t2, t3) = (t1.await.unwrap(), t2.await.unwrap(), t3.await.unwrap());
+    check("L229", &t1.0);
+    check("L230", &t1.1);
+    check("L237", &t2.0);
+    check("L238", &!t2.1);
+    check("L246", &t3.0);
+    check("L247", &t3.1);
 }

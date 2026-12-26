@@ -77,12 +77,11 @@ mod named {
         let tx = cx.tx().await;
         let all = base().all().on(&tx).await.unwrap();
         check_held("L16", &["refute_empty"], !all.is_empty());
-        let scoped = base().all().on(&tx).await.unwrap();
-        check("L18", &Rel("Topic", &scoped));
-        check("L19", &scoped);
+        check("L18", &Rel("Topic", &base().all().on(&tx).await.unwrap()));
+        check("L19", &base().all().on(&tx).await.unwrap());
         check("L20", &base().first().on(&tx).await.unwrap());
-        let mapped: Vec<_> = scoped.into_iter().collect();
-        check("L21", &mapped);
+        let mapped = base().all().on(&tx).await.unwrap();
+        check("L21", &mapped.into_iter().collect::<Vec<_>>());
     }
 
     /// `topics.any? { true }` loads the relation once and asks the block of each row: one statement.

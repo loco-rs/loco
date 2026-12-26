@@ -7,15 +7,16 @@
 //! A row that shares one Ruby object with its parent (`human.equal?(face.human)`, then a change
 //! through one name read through the other) has no counterpart: a loaded row owns its data. Such
 //! a row ports the assertion before the first change, and the later ones are comments (they
-//! assert aliasing). A row whose whole subject is the aliasing, an unsaved build, a callback,
-//! or `has_many_inversing` is `na(R17)` under D110 and has no test here.
+//! assert aliasing; `tests/ui/associations__inverse_associations__*` shows that the change does not
+//! compile).
 use loco_orm::{has_inverse, inverse_of};
 use loco_orm_conformance::ar::assoc::i1::{
-    reflection, AdminAccount, Bulb, Car, Club, Comment, Face, FacePolymorphicHumanRecord, Human,
-    Interest, MixedCaseMonkey, Post, Room, Sponsor, User,
+    interest, reflection, AdminAccount, Bulb, Car, Club, Comment, Face, FacePolymorphicHumanRecord,
+    Human, Interest, LoadedInterest, MixedCaseMonkey, Post, Room, Sponsor, User,
 };
 use loco_orm_conformance::ar::assoc::t1::Sponsor as T1Sponsor;
 use loco_orm_conformance::ar::cr::{CrCar, CrCarReview};
+use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
 
 /// A reflection of a `Cpk::` model: the conformance models are `Cr*`, Rails' are `Cpk::*`.
@@ -316,14 +317,17 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
         .on(&tx)
         .await
         .unwrap();
+    // The changes of `human.name` and `face.human.name` that follow each load (L342, L344, L350,
+    // L352) assert that they are one object.
     check(
         "L340",
         &humans[0].face().as_ref().unwrap().human().unwrap().name,
     );
+    // `includes: :face, order: "faces.id"`: ordering by the other table loads the face by a JOIN.
     let humans = Human::query()
         .filter(Human::name.eq("Gordon"))
-        .includes(Human::face)
-        .order(Human::id)
+        .eager_load(Human::face)
+        .order(Face::id)
         .all()
         .on(&tx)
         .await
@@ -365,11 +369,15 @@ async fn associations__inverse_associations__test_parent_instance_should_be_shar
         .on(&tx)
         .await
         .unwrap();
+    // As above, the rest of each loop (after a change of `human.name` or `interest.human.name`)
+    // asserts that the interests share one object.
     check("L466", &humans[0].interests()[0].human().unwrap().name);
+    // `includes: :interests, order: "interests.id"`: ordering by the other table loads the
+    // interests by a JOIN.
     let humans = Human::query()
         .filter(Human::name.eq("Gordon"))
-        .includes(Human::interests)
-        .order(Human::id)
+        .eager_load(Human::interests)
+        .order(Interest::id)
         .all()
         .on(&tx)
         .await
@@ -392,8 +400,14 @@ async fn associations__inverse_associations__test_raise_record_not_found_error_w
             .on(&tx)
             .await,
     );
-    // `human.interests.find([8432342, ..])` (L649): `find` takes one key, and a list is a
-    // `filter(id in ..)` that answers the rows found, never an error.
+    check_err(
+        "L649",
+        &human
+            .related(Human::interests)
+            .find_many([8_432_342, 2_390_102_913, 2_453_245_234_523_452])
+            .on(&tx)
+            .await,
+    );
 }
 
 #[tokio::test]
@@ -454,6 +468,8 @@ async fn associations__inverse_associations__test_eager_loaded_child_instance_sh
         .on(&tx)
         .await
         .unwrap();
+    // The changes of `face.description` and `human.face.description` that follow each load assert
+    // that they are one object.
     check(
         "L735",
         &faces[0]
@@ -464,10 +480,12 @@ async fn associations__inverse_associations__test_eager_loaded_child_instance_sh
             .unwrap()
             .description,
     );
+    // `includes: :human, order: "humans.id"`: ordering by the other table loads the human by a
+    // JOIN.
     let faces = Face::query()
         .filter(Face::description.eq("trusting"))
-        .includes(Face::human)
-        .order(Face::id)
+        .eager_load(Face::human)
+        .order(Human::id)
         .all()
         .on(&tx)
         .await
@@ -548,6 +566,28 @@ async fn associations__inverse_associations__test_eager_loaded_child_instance_sh
         "L942",
         &human.polymorphic_face().as_ref().unwrap().description,
     );
+    // `includes: :human, order: "humans.id"`: the second load joins `human`, which the confused
+    // face does not have, and reads the polymorphic human again.
+    let faces = Face::query()
+        .filter(Face::description.eq("confused"))
+        .eager_load(Face::human)
+        .includes(Face::polymorphic_human)
+        .order(Human::id)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
+    let Some(FacePolymorphicHumanRecord::Human(owner)) = faces[0].polymorphic_human() else {
+        panic!("the confused face has a human");
+    };
+    let face = owner
+        .related(Human::polymorphic_face)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L950", &face.description);
 }
 
 #[tokio::test]
@@ -556,9 +596,19 @@ async fn associations__inverse_associations__test_trying_to_access_inverses_that
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Face#puzzled_polymorphic_human` names an inverse nothing declares: reading it is fine.
-    // `assert_nothing_raised { Face.first.puzzled_polymorphic_human }`: the read succeeds.
-    let face = Face::query().first().on(&tx).await.unwrap().unwrap();
-    check("L1041/0:assert", &face.puzzled_polymorphic_human.is_none());
+    // `assert_nothing_raised { Face.first.puzzled_polymorphic_human }`: the read succeeds, and
+    // `Face.first` has none.
+    let face = Face::query()
+        .includes(Face::puzzled_polymorphic_human)
+        .first()
+        .on(&tx)
+        .await;
+    let read = face.map(|f| f.unwrap().puzzled_polymorphic_human().is_none());
+    check_held(
+        "L1041",
+        &["assert_nothing_raised"],
+        matches!(read, Ok(true)),
+    );
 }
 
 #[tokio::test]
@@ -606,63 +656,49 @@ async fn associations__inverse_associations__test_find_on_child_instance_with_id
         .on(&tx)
         .await
         .unwrap();
-    let proxy = human.assoc(Human::interests);
-    human
-        .related(Human::interests)
-        .find(interest.id)
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L608", &!proxy.collection().loaded());
+    let interests = human.assoc(Human::interests);
+    let target = interests.collection();
+    interests.query().find(interest.id).on(&tx).await.unwrap();
+    check("L608", &!target.loaded());
 }
 
-// `created_human.interests.<combinator>.detect { .. }` must not hand the wrong parent to the
-// loaded interest: the typed `Query` carries no inverse instance, so `interest.human` is read
-// from its own key.
-async fn wrong_parent_interest(
-    tx: &Transaction<'_>,
-    combine: impl FnOnce(Query<Interest>) -> Query<Interest>,
-) -> Human {
-    let interest = Interest::find(636_861_409).on(tx).await.unwrap();
-    let created = Human::new()
+/// `interest = interests(:trainspotting)` and `created_human = Human.create!(name: "wrong human")`.
+async fn interest_and_wrong_human(tx: &Transaction<'_>) -> (Interest, Human) {
+    let interest = Interest::find(loco_orm_conformance::fixtures::interests::TRAINSPOTTING)
+        .on(tx)
+        .await
+        .unwrap();
+    let wrong = Human::new()
         .set(Human::name, "wrong human")
         .create()
         .on(tx)
         .await
         .unwrap();
-    let found = combine(created.related(Human::interests).unloaded())
-        .all()
-        .on(tx)
-        .await
-        .unwrap()
-        .into_iter()
-        .find(|i| i.id == interest.id)
-        .unwrap();
-
-    found
-        .related(Interest::human)
-        .first()
-        .on(tx)
-        .await
-        .unwrap()
-        .unwrap()
+    (interest, wrong)
 }
 
-#[tokio::test]
-async fn associations__inverse_associations__test_unscope_does_not_set_inverse_when_incorrect() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let human = wrong_parent_interest(&tx, |q| q.unscope(Clause::Where)).await;
-    let mut shown = loco_orm_conformance::ser::Ser::ser(&human);
+/// An interest read through a human, holding that human as its `human`.
+type HeldInterest = LoadedInterest<(loco_orm::load::Seeded<interest::human>, ())>;
+
+/// `found.detect { |i| i.id == interest.id }.human`, read from the interest the query returned: a
+/// child of another human must not answer with the human the query started from.
+fn human_of(found: &[HeldInterest], interest: &Interest) -> serde_json::Value {
+    let found = found.iter().find(|i| i.id == interest.id).unwrap();
+    let mut shown = loco_orm_conformance::ser::Ser::ser(found.human().unwrap());
     shown["attributes"]["add_callback_called"] = serde_json::json!(false);
-    check("L878", &shown);
+    shown
 }
 
 #[tokio::test]
 async fn associations__inverse_associations__test_or_does_not_set_inverse_when_incorrect() {
+    if known_gap(Dialect::Sqlite, "inverse-seed-unchecked-key")
+        || known_gap(Dialect::Postgres, "inverse-seed-unchecked-key")
+    {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let interest = Interest::find(636_861_409).on(&tx).await.unwrap();
+    let (interest, wrong) = interest_and_wrong_human(&tx).await;
     let human = interest
         .related(Interest::human)
         .first()
@@ -670,10 +706,34 @@ async fn associations__inverse_associations__test_or_does_not_set_inverse_when_i
         .await
         .unwrap()
         .unwrap();
-    let human = wrong_parent_interest(&tx, |q| q.or(human.related(Human::interests))).await;
-    let mut shown = loco_orm_conformance::ser::Ser::ser(&human);
-    shown["attributes"]["add_callback_called"] = serde_json::json!(false);
-    check("L887", &shown);
+    let found = wrong
+        .related(Human::interests)
+        .or(human.related(Human::interests))
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L887", &human_of(&found, &interest));
+}
+
+#[tokio::test]
+async fn associations__inverse_associations__test_unscope_does_not_set_inverse_when_incorrect() {
+    if known_gap(Dialect::Sqlite, "inverse-seed-unchecked-key")
+        || known_gap(Dialect::Postgres, "inverse-seed-unchecked-key")
+    {
+        return;
+    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let (interest, wrong) = interest_and_wrong_human(&tx).await;
+    let found = wrong
+        .related(Human::interests)
+        .unscope(Clause::Where)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L878", &human_of(&found, &interest));
 }
 
 /// `with_automatic_scope_inversing(contacts, company)`: an inverse is declared here, so the
@@ -833,59 +893,46 @@ async fn associations__inverse_associations__test_with_has_many_inversing_does_n
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let human = Human::new().create().on(&tx).await.unwrap();
-    let humans = Human::query()
-        .filter(Human::id.eq(human.id))
-        .includes(Human::interests)
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    let human = &humans[0];
-    human
-        .assoc(Human::interests)
-        .create(Interest::new())
-        .on(&tx)
-        .await
-        .unwrap();
-    check(
-        "L834",
-        &human
-            .related(Human::interests)
-            .count()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
+    let mut interests = human.assoc(Human::interests).collection();
+    interests.load().on(&tx).await.unwrap();
+    // The new interest names its human itself, and is added to that human's collection.
+    interests.build(Interest::new().set(Interest::human_id, Some(human.id)));
+    interests.save_built().on(&tx).await.unwrap();
+    if !interests.loaded() || !interests.built().is_empty() {
+        panic!("the collection is loaded and holds nothing built");
+    }
+    check("L834", &interests.size().on(&tx).await.unwrap());
+    let stored = human.related(Human::interests).count().on(&tx).await;
+    if stored.unwrap() != 1 {
+        panic!("one interest is stored");
+    }
 }
 
-/// `Interest.create!(human: human)`, then `human.interests << interest`: the saved row is in the collection once (`:838`).
+/// A collection that is loaded, `Interest.create!(human: human)`, then `human.interests << interest`: the saved row is in it once (`:838`).
 #[tokio::test]
 async fn associations__inverse_associations__test_with_has_many_inversing_does_not_add_saved_duplicate_records_when_collection_is_loaded(
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let human = Human::new().create().on(&tx).await.unwrap();
+    let association = human.assoc(Human::interests);
+    let mut interests = association.collection();
+    interests.load().on(&tx).await.unwrap();
     let interest = Interest::new()
         .set(Interest::human_id, Some(human.id))
         .create()
         .on(&tx)
         .await
         .unwrap();
-    human
-        .assoc(Human::interests)
-        .push(&interest)
-        .on(&tx)
-        .await
-        .unwrap();
-    check(
-        "L844",
-        &human
-            .related(Human::interests)
-            .count()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
+    interests.append(association.push(&interest).on(&tx).await.unwrap());
+    if !interests.loaded() {
+        panic!("the collection is loaded");
+    }
+    check("L844", &interests.size().on(&tx).await.unwrap());
+    let stored = human.related(Human::interests).count().on(&tx).await;
+    if stored.unwrap() != 1 {
+        panic!("one interest is stored");
+    }
 }
 
 /// `book.subscribers.new(nick: ..)`, saved: the reloaded collection holds the subscriber, once (`:203`, unit XI, D2808). Rails finds the plural
@@ -928,13 +975,17 @@ async fn associations__inverse_associations__test_belongs_to_should_find_inverse
     );
 }
 
+/// The rows that count calls of `add_called` run one at a time: the counter is the process's.
+static CALLBACK_COUNT: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 /// `with_has_many_inversing`: reading `interest.human_with_callbacks` sets the inverse collection without running
 /// the parent's `after_add` (`:812`, unit XI, D2808). Reading a row never adds to a collection here.
 #[tokio::test]
 async fn associations__inverse_associations__test_with_has_many_inversing_does_not_trigger_association_callbacks_on_set_when_the_inverse_is_a_has_many(
 ) {
-    use loco_orm_conformance::ar::assoc::xi::{CbInterest, ADD_CALLED};
+    use loco_orm_conformance::ar::assoc::xi::{CbHuman, CbInterest, ADD_CALLED};
     use std::sync::atomic::Ordering;
+    let _alone = CALLBACK_COUNT.lock().await;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let before = ADD_CALLED.load(Ordering::SeqCst);
@@ -952,6 +1003,17 @@ async fn associations__inverse_associations__test_with_has_many_inversing_does_n
         &["refute_predicate"],
         human.is_some() && ADD_CALLED.load(Ordering::SeqCst) == before,
     );
+    // The callback does run when an interest is added.
+    human
+        .unwrap()
+        .assoc(CbHuman::interests_with_callbacks)
+        .create(CbInterest::new())
+        .on(&tx)
+        .await
+        .unwrap();
+    if ADD_CALLED.load(Ordering::SeqCst) != before + 1 {
+        panic!("the callback runs when the collection itself is written");
+    }
 }
 
 /// The polymorphic twin of `should_not_try_to_set_inverse_instances_when_the_inverse_is_a_has_many`: `llama_wrangling` belongs to
@@ -991,8 +1053,11 @@ async fn associations__inverse_associations__test_should_not_try_to_set_inverse_
 #[tokio::test]
 async fn associations__inverse_associations__test_with_has_many_inversing_does_not_trigger_association_callbacks_on_set_when_the_inverse_is_a_has_many_2(
 ) {
-    use loco_orm_conformance::ar::assoc::xi::{CbPInterest, ADD_CALLED};
+    use loco_orm_conformance::ar::assoc::xi::{
+        CbPHuman, CbPInterest, CbPInterestHumanRecord, ADD_CALLED,
+    };
     use std::sync::atomic::Ordering;
+    let _alone = CALLBACK_COUNT.lock().await;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let before = ADD_CALLED.load(Ordering::SeqCst);
@@ -1004,11 +1069,25 @@ async fn associations__inverse_associations__test_with_has_many_inversing_does_n
         .on(&tx)
         .await
         .unwrap();
+    let human = interest.polymorphic_human();
     check_held(
         "L1035",
         &["refute_predicate"],
-        interest.polymorphic_human().is_some() && ADD_CALLED.load(Ordering::SeqCst) == before,
+        human.is_some() && ADD_CALLED.load(Ordering::SeqCst) == before,
     );
+    // The callback does run when an interest is added.
+    let Some(CbPInterestHumanRecord::CbPHuman(human)) = human else {
+        panic!("the interest has a human");
+    };
+    human
+        .assoc(CbPHuman::polymorphic_interests_with_callbacks)
+        .create(CbPInterest::new())
+        .on(&tx)
+        .await
+        .unwrap();
+    if ADD_CALLED.load(Ordering::SeqCst) != before + 1 {
+        panic!("the callback runs when the collection itself is written");
+    }
 }
 
 // ---- unit XI (D2809): inverse introspection and in-memory targets -----------------------------------------

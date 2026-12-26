@@ -141,3 +141,7 @@ pub mod xf2;
 )]
 #[path = "../../../src/ar/assoc/xc_reflection.rs"]
 pub mod xc_reflection;
+
+/// Models of the strict-loading rows that read lazily (`src/ar/assoc/sl.rs`).
+#[path = "../../../src/ar/assoc/sl.rs"]
+pub mod sl;

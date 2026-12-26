@@ -1,7 +1,8 @@
 //! `inheritance_test.rb`, rows that were `na` (SPRINT, XD): a discriminator column with a custom
 //! type (`omg_<path>`) is the stored name of each kind.
 use loco_orm_conformance::ar::assoc::xd::{
-    XdEmpire, XdOmgCompany, XdOmgKind, XdOmgSponsor, XdOmgSponsorable, XdStartup,
+    XdEmpire, XdOmgCompany, XdOmgKind, XdOmgSponsor, XdOmgSponsorable, XdOmgSponsorableRecord,
+    XdStartup,
 };
 use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
@@ -113,6 +114,12 @@ async fn inheritance__test_polymorphic_associations_custom_type() {
         .await
         .unwrap()
         .unwrap();
-    let found = loaded.sponsorable().is_some();
-    check_held("L671", &["assert_equal"], found);
+    // The record is the startup itself: its class, id and attributes.
+    let same = match loaded.sponsorable() {
+        Some(XdOmgSponsorableRecord::XdStartup(found)) => {
+            found.id == startup.id && found.type_ == startup.type_ && found.name == startup.name
+        }
+        None => false,
+    };
+    check_held("L671", &["assert_equal"], same);
 }

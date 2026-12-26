@@ -4,6 +4,7 @@ use loco_orm::encryption_context::{
     with_encryption_context, with_encryption_context_sync, EncryptionContext,
 };
 use loco_orm::Encrypted;
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
 use super::models::*;
@@ -12,21 +13,48 @@ fn frozen() -> EncryptionContext {
     EncryptionContext::new().frozen_encryption(true)
 }
 
+#[db_enum]
+pub enum WelcomeKind {
+    #[stored("Post")]
+    Post,
+    #[stored("EncryptedPost")]
+    EncryptedPost,
+}
+
+/// `Post`, a single-table family.
+#[model(table_name = "posts", sti(column = type_))]
+pub struct WelcomePost {
+    pub id: Id<WelcomePost>,
+    #[column(name = "type")]
+    pub type_: Option<WelcomeKind>,
+    pub title: String,
+    pub body: String,
+}
+
+/// `EncryptedPost < Post`.
+#[model(
+    table_name = "posts",
+    sti(column = type_, kinds = [WelcomeKind::EncryptedPost], within = [WelcomePost])
+)]
+pub struct EncryptedWelcome {
+    pub id: Id<EncryptedWelcome>,
+    #[column(name = "type")]
+    pub type_: Option<WelcomeKind>,
+    pub title: Encrypted<Plain>,
+    pub body: Encrypted<BodyOwn>,
+}
+
 #[tokio::test]
 async fn encryption__encryptable_record__test_can_t_modify_encrypted_attributes_when_frozen_encryption_is_true(
 ) {
-    let cx = Cx::new(&[]).await;
+    let cx = Cx::new(&["posts"]).await;
     let tx = cx.tx().await;
-    let post = EncPost::new()
-        .set(EncPost::title, Encrypted::new("Welcome"))
-        .set(EncPost::body, Encrypted::new("Such a lovely day"))
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
+    // `posts(:welcome).becomes(EncryptedPost)`: the clear texts are read by a scheme that supports them.
+    let welcome = WelcomePost::find(1).on(&tx).await.unwrap();
+    let post: EncryptedWelcome = welcome.becomes().unwrap();
     let change = post
         .change()
-        .set(EncPost::title, Encrypted::new("Some new title"));
+        .set(EncryptedWelcome::title, Encrypted::new("Some new title"));
     check("L191", &change.validate().is_ok());
     let valid = with_encryption_context_sync(frozen(), || change.validate().is_ok());
     check("L194", &valid);
@@ -44,17 +72,11 @@ pub struct FrozenBook {
 #[tokio::test]
 async fn encryption__encryptable_record__test_can_only_save_unencrypted_attributes_when_frozen_encryption_is_true(
 ) {
-    let cx = Cx::new(&[]).await;
+    let cx = Cx::new(&["encrypted_books"]).await;
     let tx = cx.tx().await;
-    let book = FrozenBook::new()
-        .set(
-            FrozenBook::name,
-            Some(Encrypted::new("Agile Web Development with Rails")),
-        )
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
+    // `encrypted_books(:awdr)`.
+    let awdr = i32::try_from(loco_orm_conformance::fixtures::encrypted_books::AWDR).unwrap();
+    let book = FrozenBook::find(awdr).on(&tx).await.unwrap();
     // `book.update! updated_at: Time.now` in a frozen context: not an encrypted attribute.
     let touched = with_encryption_context(
         frozen(),
@@ -119,4 +141,21 @@ async fn encryption__encryptable_record__test_type_method_returns_cast_type() {
         .unwrap()
         .unwrap();
     check("L430", &Sym::new(rails_type(body.ty)));
+}
+
+/// `Marshal.load(Marshal.dump(book))`: a record whose model derives serde's traits goes out and comes back equal. The
+/// encrypted attribute is ciphertext in the dump.
+#[tokio::test]
+async fn encryption__encryptable_record__test_can_dump_and_load_records_that_use_encryption() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let book = DumpedBook::new().create().on(&tx).await.unwrap();
+    let dump = serde_json::to_string(&book).unwrap();
+    let loaded: DumpedBook = serde_json::from_str(&dump).unwrap();
+    let name = loaded.name.as_ref().map(|n| n.0.clone());
+    check_held(
+        "L361",
+        &["assert_equal"],
+        loaded == book && name.as_deref() == Some("<untitled>") && !dump.contains("untitled"),
+    );
 }

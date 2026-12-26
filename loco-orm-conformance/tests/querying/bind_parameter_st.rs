@@ -47,7 +47,7 @@ async fn bind_parameter__test_logs_binds_after_type_cast() {
     let seen = log_of(&cx);
     let sql = format!("select id from topics where \"id\" = {}", marker(&cx));
     loco_orm::raw::query::<(i64,)>(&sql)
-        .bind(10_i64)
+        .bind(loco_orm::types::cast::integer("10").unwrap())
         .all()
         .on(&tx)
         .await

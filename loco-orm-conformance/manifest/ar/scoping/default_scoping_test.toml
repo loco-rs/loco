@@ -706,7 +706,7 @@ ruby = "test_default_scope_attribute"
 class = "DefaultScopingTest"
 kind = "def"
 status = "port"
-decision = "D61"
+decision = "D4904"
 tags = ["was:na(R06)"]
 
 [[test]]

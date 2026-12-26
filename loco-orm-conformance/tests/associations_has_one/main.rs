@@ -30,7 +30,7 @@ mod associations__has_one_associations;
 mod associations__has_one_through_associations;
 /// `associations/has_one_through_disable_joins_associations_test.rb`: 5 manifest rows, 0 `port`.
 mod associations__has_one_through_disable_joins_associations;
-/// `associations/inverse_associations_test.rb`: 93 manifest rows, 35 `port`.
+/// `associations/inverse_associations_test.rb`; the rows about one shared object are in `inverse_values`.
 mod associations__inverse_associations;
 mod associations_dt;
 #[path = "../associations/common.rs"]
@@ -39,6 +39,7 @@ mod common;
 mod delegated_type;
 mod has_one_g2;
 mod has_one_xn;
+mod inverse_values;
 mod inverse_xi;
 mod inverse_xl;
 mod xq_inverse_load;

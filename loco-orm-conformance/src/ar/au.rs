@@ -1147,8 +1147,9 @@ crate::ser_model!(AuRaiseClient);
 impl Callbacks for AuRaiseClient {
     fn callbacks(chain: &mut Chain<Self>) {
         chain.before_save(|draft| {
+            // An error of the hook's own, not `throw :abort`.
             if draft.get(Self::name).as_deref() == Some("Bad") {
-                Err(Error::aborted::<Self>(Op::Create))
+                Err(Error::Configuration("raised on save".to_owned()))
             } else {
                 Ok(())
             }

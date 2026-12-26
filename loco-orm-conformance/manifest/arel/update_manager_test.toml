@@ -32,8 +32,8 @@ area = "arel"
 ruby = "test_having sets having"
 class = "Arel::UpdateManagerTest"
 kind = "it"
-status = "compile-fail"
-decision = "D3056"
+status = "port"
+decision = "D4351"
 tags = ["was:na(R12)"]
 
 [[test]]
@@ -43,8 +43,8 @@ area = "arel"
 ruby = "test_group adds columns to the AST when group value is a String"
 class = "Arel::UpdateManagerTest"
 kind = "it"
-status = "compile-fail"
-decision = "D3056"
+status = "port"
+decision = "D4351"
 tags = ["was:na(R12)"]
 
 [[test]]
@@ -54,8 +54,8 @@ area = "arel"
 ruby = "test_group adds columns to the AST when group value is a Symbol"
 class = "Arel::UpdateManagerTest"
 kind = "it"
-status = "compile-fail"
-decision = "D3056"
+status = "port"
+decision = "D4351"
 tags = ["was:na(R12)"]
 
 [[test]]
@@ -130,7 +130,7 @@ ruby = "test_table generates an update statement with joins"
 class = "Arel::UpdateManagerTest"
 kind = "it"
 status = "compile-fail"
-decision = "D3537"
+decision = "D4356"
 tags = ["t1e:was:port", "d3537:was:na(R12)"]
 
 [[test]]

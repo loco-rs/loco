@@ -11,8 +11,73 @@ async fn adapter__test_valid_column() {
     }
     let cx = Cx::new(&[]).await;
     let dialect = cx.db().dialect();
-    for name in native_database_types(dialect) {
-        check("L50", &valid_type(dialect, name));
+    // The keys of Rails' `native_database_types`, written out: the adapter's own list would vouch for itself.
+    let rails: &[&str] = match dialect {
+        loco_orm::Dialect::Postgres => &[
+            "primary_key",
+            "string",
+            "text",
+            "integer",
+            "bigint",
+            "float",
+            "decimal",
+            "datetime",
+            "timestamp",
+            "timestamptz",
+            "time",
+            "date",
+            "daterange",
+            "numrange",
+            "tsrange",
+            "tstzrange",
+            "int4range",
+            "int8range",
+            "binary",
+            "boolean",
+            "xml",
+            "tsvector",
+            "hstore",
+            "inet",
+            "cidr",
+            "macaddr",
+            "uuid",
+            "json",
+            "jsonb",
+            "ltree",
+            "citext",
+            "point",
+            "line",
+            "lseg",
+            "box",
+            "path",
+            "polygon",
+            "circle",
+            "bit",
+            "bit_varying",
+            "money",
+            "interval",
+            "oid",
+            "enum",
+        ],
+        _ => &[
+            "primary_key",
+            "string",
+            "text",
+            "integer",
+            "float",
+            "decimal",
+            "datetime",
+            "time",
+            "date",
+            "binary",
+            "boolean",
+            "json",
+        ],
+    };
+    // The table holds these names and no other.
+    let same_table = native_database_types(dialect) == rails;
+    for name in rails {
+        check("L50", &(same_table && valid_type(dialect, name)));
         // `@connection.class.valid_type?`: the same table, read on the adapter's class.
         check("L51", &valid_type(dialect, name));
     }

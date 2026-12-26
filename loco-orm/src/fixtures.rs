@@ -286,6 +286,8 @@ impl CustomKey {
 
 #[derive(Clone, Debug)]
 struct TableSet {
+    /// The set's name: its file's, or the table's for YAML given as text.
+    name: String,
     table: &'static str,
     model: &'static str,
     columns: &'static [ColumnInfo],
@@ -460,7 +462,7 @@ impl Fixtures {
         let expanded = self.expand(M::TABLE, yaml)?;
         let yaml = expanded.as_str();
         let (rows, model_class) = parse(M::TABLE, yaml, None)?;
-        self.push_table::<M>(rows, model_class, true)
+        self.push_table::<M>(M::TABLE, rows, model_class, true)
     }
 
     /// [`table`](Self::table) with the model the caller names winning over the file's
@@ -469,11 +471,12 @@ impl Fixtures {
     pub fn table_as<M: Model>(self, yaml: &str) -> Result<Self> {
         let expanded = self.expand(M::TABLE, yaml)?;
         let (rows, model_class) = parse(M::TABLE, expanded.as_str(), None)?;
-        self.push_table::<M>(rows, model_class, false)
+        self.push_table::<M>(M::TABLE, rows, model_class, false)
     }
 
     fn push_table<M: Model>(
         mut self,
+        name: &str,
         rows: Vec<Row>,
         model_class: Option<String>,
         strict: bool,
@@ -491,6 +494,7 @@ impl Fixtures {
             }
         }
         self.tables.push(TableSet {
+            name: name.to_owned(),
             table: M::TABLE,
             model: M::NAME,
             columns: M::COLUMNS,
@@ -599,7 +603,7 @@ impl Fixtures {
         })?;
         let text = self.expand(M::TABLE, &text)?;
         let (rows, model_class) = parse(M::TABLE, &text, Some(path))?;
-        self.push_table::<M>(rows, model_class, true)
+        self.push_table::<M>(&file_name(path.file_stem()), rows, model_class, true)
     }
 
     /// One table from every `*.yml` file under `dir`, at any depth (Rails reads
@@ -621,7 +625,7 @@ impl Fixtures {
             )));
         }
         files.sort();
-        self.table_files::<M>(files)
+        self.table_files::<M>(&file_name(dir.as_ref().file_name()), files)
     }
 
     /// The fixture set `name` under `root`, as Rails' `fixtures :name` reads it
@@ -651,12 +655,12 @@ impl Fixtures {
                 "No fixture files found for {name}"
             )));
         }
-        self.table_files::<M>(files)
+        self.table_files::<M>(name, files)
     }
 
     /// One table for `M` from `files`, read in order; a label given twice keeps its first
     /// position and its last row.
-    fn table_files<M: Model>(self, files: Vec<std::path::PathBuf>) -> Result<Self> {
+    fn table_files<M: Model>(self, name: &str, files: Vec<std::path::PathBuf>) -> Result<Self> {
         let mut rows: Vec<Row> = Vec::new();
         let mut model_class = None;
         for file in files {
@@ -673,7 +677,7 @@ impl Fixtures {
                 }
             }
         }
-        self.push_table::<M>(rows, model_class, true)
+        self.push_table::<M>(name, rows, model_class, true)
     }
 
     fn expand(&self, table: &str, text: &str) -> Result<String> {
@@ -942,6 +946,38 @@ impl Fixtures {
             .iter()
             .filter(|t| t.table == M::TABLE)
             .flat_map(|t| t.rows.iter().map(|r| r.label.as_str()))
+            .collect()
+    }
+
+    /// The names of the fixture sets, sorted, each once (Rails `fixture_table_names`). A set read
+    /// from a file has the file's name without `.yml` and its folder, `table_named` the name it was
+    /// given, `table_dir` the folder's; a set given as YAML text and a join table have the table's.
+    #[must_use]
+    pub fn names(&self) -> Vec<&str> {
+        let sets = self.tables.iter().map(|t| t.name.as_str());
+        let mut names: Vec<&str> = sets.chain(self.joins.iter().map(|j| j.table)).collect();
+        names.sort_unstable();
+        names.dedup();
+        names
+    }
+
+    /// The name of `M`'s fixture set (Rails `FixtureSet#name`): `collections` for a `Course` read
+    /// from `collections.yml`, whatever its table; see [`names`](Self::names). `None` when `M` has no
+    /// set.
+    #[must_use]
+    pub fn name<M: Model>(&self) -> Option<&str> {
+        self.tables
+            .iter()
+            .find(|t| t.table == M::TABLE)
+            .map(|t| t.name.as_str())
+    }
+
+    /// Every table [`clear`](Self::clear) empties.
+    fn cleared_tables(&self) -> Vec<&'static str> {
+        let joins = self.tables.iter().flat_map(|t| t.habtm.iter().map(|h| h.1));
+        joins
+            .chain(self.joins.iter().map(|j| j.table))
+            .chain(self.tables.iter().map(|t| t.table))
             .collect()
     }
 
@@ -1384,8 +1420,12 @@ impl FixtureSets {
     }
 }
 
+/// The fingerprint of each loaded set, with the tables it wrote.
+type LoadedSets = std::collections::HashMap<u64, Vec<&'static str>>;
+
 /// Rails' `create_fixtures` cache: a fixture set already loaded into this database, and
-/// unchanged since, is not loaded again.
+/// unchanged since, is not loaded again. Loading a set forgets the earlier ones that share a
+/// table with it, whose rows it replaces; the others stay.
 ///
 /// One cache belongs to one database (as Rails' cache belongs to one connection). A changed
 /// fixture set has a different [`fingerprint`](Fixtures::fingerprint), so it reloads;
@@ -1393,7 +1433,7 @@ impl FixtureSets {
 /// behind the loader's back, or the database was swapped).
 #[derive(Clone, Debug, Default)]
 pub struct FixtureCache {
-    loaded: std::sync::Arc<std::sync::Mutex<std::collections::HashSet<u64>>>,
+    loaded: std::sync::Arc<std::sync::Mutex<LoadedSets>>,
 }
 
 #[loco_orm_macros::terminals]
@@ -1408,24 +1448,23 @@ impl FixtureCache {
     /// statement count, or `None` when the load was skipped.
     pub async fn load<E: Primary>(&self, fixtures: &Fixtures, db: &E) -> Result<Option<usize>> {
         let key = fixtures.fingerprint();
-        if self.lock().contains(&key) {
+        if self.lock().contains_key(&key) {
             return Ok(None);
         }
+        let tables = fixtures.cleared_tables();
+        // Before the write: a load that fails half way has emptied the tables all the same.
+        self.lock()
+            .retain(|_, theirs| !theirs.iter().any(|table| tables.contains(table)));
         fixtures.__in_clear(db).await?;
         let count = fixtures.__in_load(db).await?;
-        // A reload of any set replaces the data the earlier sets wrote, so only this one is current.
-        {
-            let mut loaded = self.lock();
-            loaded.clear();
-            loaded.insert(key);
-        }
+        self.lock().insert(key, tables);
         Ok(Some(count))
     }
 
     /// Whether `fixtures` would be skipped.
     #[must_use]
     pub fn loaded(&self, fixtures: &Fixtures) -> bool {
-        self.lock().contains(&fixtures.fingerprint())
+        self.lock().contains_key(&fixtures.fingerprint())
     }
 
     /// Forget every loaded set; the next [`load`](Self::load) writes again.
@@ -1433,7 +1472,7 @@ impl FixtureCache {
         self.lock().clear();
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, std::collections::HashSet<u64>> {
+    fn lock(&self) -> std::sync::MutexGuard<'_, LoadedSets> {
         self.loaded
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -1548,6 +1587,11 @@ static BATCH_LABEL: crate::ast::Label = crate::ast::Label {
 
 fn plain(sql: &str) -> Statement {
     Statement::new(sql.to_string(), Vec::new())
+}
+
+/// The part of a path that names a fixture set.
+fn file_name(part: Option<&std::ffi::OsStr>) -> String {
+    part.unwrap_or_default().to_string_lossy().into_owned()
 }
 
 fn collect_yml(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) -> std::io::Result<()> {

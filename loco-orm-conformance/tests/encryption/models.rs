@@ -78,6 +78,14 @@ pub struct EncBook {
     pub name: Option<Encrypted<Det>>,
 }
 
+/// `EncryptedBook` with the derives that dump and load a record.
+#[model(table_name = "encrypted_books")]
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct DumpedBook {
+    pub id: Id<DumpedBook, i32>,
+    pub name: Option<Encrypted<Det>>,
+}
+
 /// `UnencryptedBook`.
 #[model(table_name = "encrypted_books")]
 pub struct BookDisk {
@@ -232,4 +240,29 @@ pub struct LogoBook {
 pub struct LogoDisk {
     pub id: Id<LogoDisk, i32>,
     pub logo: Option<Vec<u8>>,
+}
+
+/// `EncryptedBook` with its `created_at`.
+#[model(table_name = "encrypted_books")]
+pub struct TimedBook {
+    pub id: Id<TimedBook, i32>,
+    pub name: Option<Encrypted<Det>>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+}
+
+/// `encrypts :name, deterministic: true, support_unencrypted_data: true` while the configuration allows it too.
+pub struct OptInLenient;
+impl Scheme for OptInLenient {
+    const DETERMINISTIC: bool = true;
+    const SUPPORT_UNENCRYPTED: Option<bool> = Some(true);
+    fn encryptor() -> &'static Encryptor {
+        lenient()
+    }
+}
+
+#[model(table_name = "encrypted_books")]
+pub struct OptInLenientBook {
+    pub id: Id<OptInLenientBook, i32>,
+    pub name: Option<Encrypted<OptInLenient>>,
 }

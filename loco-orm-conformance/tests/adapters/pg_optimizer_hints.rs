@@ -11,7 +11,8 @@
 //! itself on the pinned minitest 6: `assert_includes posts.explain, ..` asks the
 //! `ExplainProxy` to `respond_to?(:include?)`, which it does not (the plan it prints does say
 //! `Seq Scan on posts`). The SQL the block sent is still recorded and is what these rows compare;
-//! the sanitizer's second block never ran in Rails, so there is nothing recorded to compare it with.
+//! the sanitizer's second block never ran in Rails, so it is compared with Rails' own
+//! `sanitize_as_sql_comment` instead.
 use loco_orm::{raw, Clause};
 use loco_orm_conformance::models::Post;
 use loco_orm_conformance::oracle::{check_match, pg18_missing, rails_skipped};
@@ -29,7 +30,8 @@ async fn setup() -> Cx {
 }
 
 /// `Post.optimizer_hints(hint).select(:id).where(author_id: [0, 1]).explain`: the statement
-/// goes out, then its `EXPLAIN`.
+/// goes out, then its `EXPLAIN`, whose plan follows the hint: `assert_includes posts.explain,
+/// "Seq Scan on posts"`.
 async fn hinted_explain(cx: &Cx, hint: &'static str) -> Sql {
     let (plan, sql) = capture(
         Post::query()
@@ -40,7 +42,10 @@ async fn hinted_explain(cx: &Cx, hint: &'static str) -> Sql {
             .on(cx.db()),
     )
     .await;
-    plan.unwrap_or_else(|e| panic!("explain: {e}"));
+    let plan = plan.unwrap_or_else(|e| panic!("explain: {e}")).to_string();
+    if !plan.contains("Seq Scan on posts") {
+        panic!("the hint did not reach the planner: {plan}");
+    }
     sql
 }
 
@@ -72,13 +77,11 @@ async fn adapters__postgresql__optimizer_hints__test_optimizer_hints_with_count_
     .await;
     // `posts.select(:id)...count` counts the selected column (`COUNT(count_column)`).
     let count = count.unwrap_or_else(|e| panic!("count: {e}"));
-    // The window also holds `CREATE EXTENSION` when Rails ran this test first: the count is last.
-    check_sql_tail("L23", &sql);
-    check_match(
-        "L23",
-        &sql.statements.join("\n"),
-        r"\ASELECT /\*\+ SeqScan\(posts\) \*/",
-    );
+    // Rails asserts the pattern; its derived table and column have other alias names than ours.
+    let [statement] = &sql.statements[..] else {
+        panic!("one count, one statement: {:?}", sql.statements);
+    };
+    check_match("L23", statement, r"\ASELECT /\*\+ SeqScan\(posts\) \*/");
     check("L23/0:assert_equal", &count);
 }
 
@@ -91,6 +94,24 @@ async fn adapters__postgresql__optimizer_hints__test_optimizer_hints_is_sanitize
     // `optimizer_hints("/*+ SeqScan(posts) */")`: the comment's own delimiters are stripped.
     let sql = hinted_explain(&cx, "/*+ SeqScan(posts) */").await;
     check_sql("L31", &sql);
+    // The second block, which Rails did not reach. Its pattern (`/*+  "posts".*,  */`) is older than
+    // the pinned `sanitize_as_sql_comment`, which strips the surrounding delimiters once and splits
+    // each inner one with a space: the text below is what that method returns for this hint.
+    let (first, sql) = capture(
+        Post::query()
+            .optimizer_hints("**// \"posts\".*, //**")
+            .filter(Post::author_id.in_list([0_i64, 1]))
+            .select(Post::id)
+            .first()
+            .on(cx.db()),
+    )
+    .await;
+    assert_eq!(first.unwrap(), Some(Id::new(1)));
+    let sent = sql.statements.join("\n");
+    assert!(
+        sent.starts_with(r#"SELECT /*+ ** // "posts".*, // ** */ "posts"."id""#),
+        "{sent}"
+    );
 }
 
 #[tokio::test]

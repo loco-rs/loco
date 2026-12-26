@@ -9,9 +9,10 @@ use loco_orm::prelude::*;
 /// `Author` (`authors`) with its two owner-dependent relations.
 #[model(table_name = "authors")]
 #[has_many(posts_with_signature: EpPost, foreign_key = author_id,
-    scope_with = |q, author| q.filter(EpPost::title.like(format!("%by {}%", author.name.to_lowercase()))))]
+    scope_with = |q, author| q.filter(EpPost::title.ilike(format!("%by {}%", author.name.to_lowercase()))))]
 #[has_many(posts_mentioning_author: EpPost, foreign_key = author_id,
-    scope_with = |q, author| q.filter(EpPost::body.like(format!("%{}%", author.name.to_lowercase()))))]
+    scope_with = |q, author| q.filter(EpPost::body.ilike(format!("%{}%", author.name.to_lowercase()))))]
+#[has_many(posts_with_extension: EpPost, foreign_key = author_id, scope = |q| q.order(EpPost::title))]
 pub struct EpAuthor {
     pub id: Id<EpAuthor>,
     pub name: String,
@@ -248,4 +249,54 @@ impl Callbacks for EpContract {
             Ok(())
         });
     }
+}
+
+/// `def extension_method; end`, the block of `has_many :posts_with_extension` (`author.rb` L225-227): an
+/// extension is a trait on the association's query.
+pub trait PostsExtension {
+    fn extension_method(&self) {}
+}
+impl PostsExtension for loco_orm::Query<EpPost, EpPost, ()> {}
+
+/// `Developer` (`developer.rb`): `has_and_belongs_to_many :projects`, as a join model that a
+/// condition can name, and `after_find :track_instance_count`.
+#[model(table_name = "developers", callbacks)]
+#[has_many(developers_projects: EpCountedJoin, foreign_key = developer_id)]
+pub struct EpCountedDeveloper {
+    pub id: Id<EpCountedDeveloper>,
+    pub name: Option<String>,
+}
+crate::ser_model!(EpCountedDeveloper);
+
+/// `Project` (`project.rb`).
+#[model(table_name = "projects")]
+pub struct EpCountedProject {
+    pub id: Id<EpCountedProject>,
+    pub name: Option<String>,
+}
+crate::ser_model!(EpCountedProject);
+
+/// The `developers_projects` join table.
+#[model(table_name = "developers_projects", primary_key = none)]
+#[belongs_to(project: EpCountedProject)]
+pub struct EpCountedJoin {
+    pub developer_id: Id<EpCountedDeveloper>,
+    pub project_id: Id<EpCountedProject>,
+    pub access_level: Option<i32>,
+}
+
+thread_local! {
+    static INSTANCES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+impl Callbacks for EpCountedDeveloper {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.after_find(|_| INSTANCES.with(|n| n.set(n.get() + 1)));
+    }
+}
+
+/// `Developer.instance_count`, set to 0 by the read.
+#[must_use]
+pub fn take_instance_count() -> usize {
+    INSTANCES.with(|n| n.replace(0))
 }

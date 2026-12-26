@@ -1,12 +1,9 @@
 //! `migration/references_statements_test.rb`.
 //!
 //! Setup (`references_statements_test.rb:10`): `test_models` plus an integer
-//! `supplier_id` with an index. Rails' `add_reference` adds no foreign key by
-//! default, so every port here says `foreign_key(false)` (D76.3).
-//!
-//! Not ported (GAPS-PP): the `polymorphic: { default: .. }` and
-//! `polymorphic: true, null: false` rows, because `TableBuilder::morph` has no
-//! options for the type column.
+//! `supplier_id` with an index. Neither side's `add_reference` adds a foreign key by
+//! default; `foreign_key(false)` says so. `polymorphic: true` is `add_morph` /
+//! `remove_morph`.
 use loco_orm_conformance::mig::{self, Mig};
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
@@ -64,15 +61,15 @@ async fn add_reference(m: &mut Mig, name: &'static str, index: bool) {
 }
 
 /// `add_reference table_name, name, polymorphic: true`: the type column, the id
-/// column and an index on both (`morph`).
+/// column and an index on both.
 async fn add_polymorphic(m: &mut Mig, name: &'static str) {
     m.apply(move |s| {
-        s.change_table(TABLE, |t| {
-            t.morph(name);
+        s.add_morph(TABLE, name, |r| {
+            r.null();
         });
     })
     .await
-    .unwrap_or_else(|e| panic!("morph: {e}"));
+    .unwrap_or_else(|e| panic!("add_morph: {e}"));
 }
 
 /// `with_polymorphic_column`.
@@ -98,6 +95,18 @@ async fn remove_supplier(m: &mut Mig) {
     .unwrap_or_else(|e| panic!("remove_reference: {e}"));
 }
 
+/// `remove_reference table_name, :supplier, polymorphic: true`. The setup's index on the pair is
+/// not the one a polymorphic reference has, so there is none of that name to remove first.
+async fn remove_polymorphic_supplier(m: &mut Mig) {
+    m.apply(|s| {
+        s.remove_morph(TABLE, "supplier", |r| {
+            r.null().index(false);
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("remove_morph: {e}"));
+}
+
 #[tokio::test]
 async fn migration__references_statements__test_creates_reference_id_column() {
     let mut m = setup().await;
@@ -118,19 +127,7 @@ async fn migration__references_statements__test_primary_key_and_references_colum
         .await
         .map(|c| c.sql_type);
     // `assert_equal pk.sql_type, ref.sql_type`: the value is the reference's type
-    // when it matches the key's, so a mismatch fails the comparison. SQLite spells
-    // the key `integer` and the reference `bigint` (one 64-bit INTEGER affinity),
-    // so the types are compared by affinity there.
-    let affinity = |t: Option<String>| {
-        t.map(|t| {
-            if Dialect::current() == Dialect::Sqlite && t.to_lowercase().contains("int") {
-                "INTEGER".to_owned()
-            } else {
-                t
-            }
-        })
-    };
-    let (pk, reference) = (affinity(pk), affinity(reference));
+    // when it is the key's, so a mismatch fails the comparison.
     let same = if pk == reference {
         reference
     } else {
@@ -168,7 +165,11 @@ async fn migration__references_statements__test_does_not_create_reference_id_ind
 async fn migration__references_statements__test_create_reference_id_index_even_if_index_option_is_not_passed(
 ) {
     let mut m = setup().await;
-    add_reference(&mut m, "user", true).await;
+    m.apply(|s| {
+        s.add_reference(TABLE, "user_id", "users").null();
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_reference: {e}"));
     let exists = index_exists(&mut m, &["user_id"]).await;
     check("L47", &exists);
 }
@@ -176,16 +177,20 @@ async fn migration__references_statements__test_create_reference_id_index_even_i
 #[tokio::test]
 async fn migration__references_statements__test_does_not_share_options_with_reference_type_column()
 {
+    if known_gap(Dialect::Sqlite, "add-morph-key-type")
+        || known_gap(Dialect::Postgres, "add-morph-key-type")
+    {
+        return;
+    }
     let mut m = setup().await;
     m.apply(|s| {
-        s.change_table(TABLE, |t| {
-            t.morph("taggable").null().key(|c| {
-                c.small_integer();
-            });
+        // `type: :integer, limit: 2`: the key of `add_morph` is a bigint, uuid or string.
+        s.add_morph(TABLE, "taggable", |r| {
+            r.null();
         });
     })
     .await
-    .unwrap_or_else(|e| panic!("morph: {e}"));
+    .unwrap_or_else(|e| panic!("add_morph: {e}"));
     // `column_exists?(table, :taggable_id, :integer, limit: 2)`: a two-byte integer.
     let id = m.catalog().column(TABLE, "taggable_id").await;
     let two_bytes = id.is_some_and(|c| c.sql_type.to_lowercase().contains("smallint"));
@@ -228,14 +233,15 @@ async fn migration__references_statements__test_creates_polymorphic_index() {
 
 #[tokio::test]
 async fn migration__references_statements__test_creates_named_index() {
+    if known_gap(Dialect::Sqlite, "references-index-options")
+        || known_gap(Dialect::Postgres, "references-index-options")
+    {
+        return;
+    }
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_reference(TABLE, "tag_id", "tags")
-            .null()
-            .index(false)
-            .foreign_key(false);
-        s.add_index(TABLE, "tag_id")
-            .name("index_taggings_on_tag_id");
+        // `index: { .. }`: the index can only be asked for.
+        s.add_reference(TABLE, "tag_id", "tags").null().index(true);
     })
     .await
     .unwrap_or_else(|e| panic!("add_reference: {e}"));
@@ -250,15 +256,15 @@ async fn migration__references_statements__test_creates_named_index() {
 
 #[tokio::test]
 async fn migration__references_statements__test_creates_named_unique_index() {
+    if known_gap(Dialect::Sqlite, "references-index-options")
+        || known_gap(Dialect::Postgres, "references-index-options")
+    {
+        return;
+    }
     let mut m = setup().await;
     m.apply(|s| {
-        s.add_reference(TABLE, "tag_id", "tags")
-            .null()
-            .index(false)
-            .foreign_key(false);
-        s.add_index(TABLE, "tag_id")
-            .name("index_taggings_on_tag_id")
-            .unique();
+        // `index: { .. }`: the index can only be asked for.
+        s.add_reference(TABLE, "tag_id", "tags").null().index(true);
     })
     .await
     .unwrap_or_else(|e| panic!("add_reference: {e}"));
@@ -302,12 +308,7 @@ async fn migration__references_statements__test_does_not_delete_reference_type_c
 async fn migration__references_statements__test_deletes_reference_type_column() {
     let mut m = setup().await;
     with_polymorphic_column(&mut m).await;
-    remove_supplier(&mut m).await;
-    m.apply(|s| {
-        s.change_table(TABLE, |t| t.remove("supplier_type"));
-    })
-    .await
-    .unwrap_or_else(|e| panic!("remove supplier_type: {e}"));
+    remove_polymorphic_supplier(&mut m).await;
     let exists = string_column(&mut m, "supplier_type").await;
     check("L112", &exists);
 }
@@ -316,12 +317,7 @@ async fn migration__references_statements__test_deletes_reference_type_column() 
 async fn migration__references_statements__test_deletes_polymorphic_index() {
     let mut m = setup().await;
     with_polymorphic_column(&mut m).await;
-    remove_supplier(&mut m).await;
-    m.apply(|s| {
-        s.change_table(TABLE, |t| t.remove("supplier_type"));
-    })
-    .await
-    .unwrap_or_else(|e| panic!("remove supplier_type: {e}"));
+    remove_polymorphic_supplier(&mut m).await;
     let exists = index_exists(&mut m, &["supplier_id", "supplier_type"]).await;
     check("L119", &exists);
 }
@@ -349,12 +345,12 @@ async fn migration__references_statements__test_creates_reference_type_column_wi
     let mut m = setup().await;
     // `add_reference table_name, :taggable, polymorphic: { default: "Photo" }`.
     m.apply(|s| {
-        s.change_table(TABLE, |t| {
-            t.morph("taggable").null().default("Photo");
+        s.add_morph(TABLE, "taggable", |r| {
+            r.null().index(true).type_default("Photo");
         });
     })
     .await
-    .unwrap_or_else(|e| panic!("morph: {e}"));
+    .unwrap_or_else(|e| panic!("add_morph: {e}"));
     let column = m.catalog().column(TABLE, "taggable_type").await;
     let exists = string_column(&mut m, "taggable_type").await
         && column.and_then(|c| c.default).as_deref() == Some("Photo");
@@ -363,11 +359,10 @@ async fn migration__references_statements__test_creates_reference_type_column_wi
 
 #[tokio::test]
 async fn migration__references_statements__test_creates_reference_type_column_with_not_null() {
-    // `create_table table_name, force: true`: the table replaces the setup's, so
-    // the port starts without it.
-    let mut m = Mig::new().await;
+    // `create_table table_name, force: true` replaces the setup's table.
+    let mut m = setup().await;
     m.apply(|s| {
-        s.create_table(TABLE, |t| {
+        s.create_table_force(TABLE, |t| {
             t.id();
             t.morph("taggable");
         });

@@ -1,6 +1,7 @@
 //! `date_time_precision_test.rb`.
 use crate::common::{column, dump_foos};
 use chrono::{NaiveDate, NaiveDateTime, Timelike};
+use loco_orm::migrate::{set_datetime_type, DatetimeType};
 use loco_orm_conformance::ar::vi::{ViFooNoPrecision, ViFooP0P4, ViFooP0P6, ViFooTz};
 use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::oracle::check_passes;
@@ -55,7 +56,20 @@ async fn date_time_precision__test_datetime_precision_is_truncated_on_assignment
 
 #[tokio::test]
 async fn date_time_precision__test_no_datetime_precision_isnt_truncated_on_assignment() {
-    let m = foos(None, Some(6)).await;
+    let mut m = Mig::new().await;
+    m.apply(|s| {
+        s.create_table("foos", |t| {
+            t.id();
+        });
+        s.add_column("foos", "created_at", |c| {
+            c.datetime().null().precision(None);
+        });
+        s.add_column("foos", "updated_at", |c| {
+            c.datetime().null();
+        });
+    })
+    .await
+    .unwrap_or_else(|e| panic!("create foos: {e}"));
     let time = with_nanos(123);
     let foo = ViFooNoPrecision::new()
         .set(ViFooNoPrecision::created_at, time)
@@ -97,8 +111,7 @@ async fn date_time_precision__test_formatting_datetime_according_to_precision() 
         .on(m.db())
         .await
         .expect("ok");
-    let found = ViFooP0P4::filter(ViFooP0P4::created_at.eq(date))
-        .first()
+    let found = ViFooP0P4::find_by(ViFooP0P4::created_at.eq(date))
         .on(m.db())
         .await
         .expect("ok");
@@ -142,6 +155,22 @@ async fn date_time_precision__test_invalid_datetime_precision_raises_error() {
     check_err("L86", &created);
 }
 
+/// `with_postgresql_datetime_type(:timestamptz) { .. }`: put back when dropped.
+struct DatetimeAs;
+
+impl DatetimeAs {
+    fn timestamptz() -> Self {
+        set_datetime_type(DatetimeType::Timestamptz);
+        Self
+    }
+}
+
+impl Drop for DatetimeAs {
+    fn drop(&mut self) {
+        set_datetime_type(DatetimeType::Timestamp);
+    }
+}
+
 #[tokio::test]
 async fn date_time_precision__test_formatting_datetime_according_to_precision_using_timestamptz() {
     // `if current_adapter?(:PostgreSQLAdapter)`: no other dialect has a `timestamptz`
@@ -149,11 +178,12 @@ async fn date_time_precision__test_formatting_datetime_according_to_precision_us
         return;
     }
     let mut m = Mig::new().await;
+    let _type = DatetimeAs::timestamptz();
     m.apply(|s| {
         s.create_table("foos", |t| {
             t.id();
-            t.timestamp("created_at").precision(0);
-            t.timestamp("updated_at").precision(4);
+            t.datetime("created_at").null().precision(0);
+            t.datetime("updated_at").null().precision(4);
         });
     })
     .await
@@ -169,8 +199,7 @@ async fn date_time_precision__test_formatting_datetime_according_to_precision_us
         .on(m.db())
         .await
         .expect("ok");
-    let found = ViFooTz::filter(ViFooTz::created_at.eq(date))
-        .first()
+    let found = ViFooTz::find_by(ViFooTz::created_at.eq(date))
         .on(m.db())
         .await
         .expect("ok");
@@ -348,6 +377,10 @@ async fn date_time_precision__test_writing_a_date_attribute() {
         .await
         .unwrap();
     check("L190", &made.happened_at.map(|t| t.date().to_string()));
+    loco_orm_conformance::oracle::check_passes(
+        "L190#0",
+        made.happened_at == date.and_hms_opt(0, 0, 0),
+    );
 }
 
 async fn foos_happened_at_tz() -> Option<Mig> {
@@ -409,6 +442,10 @@ async fn date_time_precision__test_writing_a_date_attribute_timestamptz() {
     check(
         "L212",
         &made.happened_at.map(|t| t.date_naive().to_string()),
+    );
+    loco_orm_conformance::oracle::check_passes(
+        "L212#0",
+        made.happened_at.map(|t| t.naive_utc()) == date.and_hms_opt(0, 0, 0),
     );
 }
 
@@ -526,11 +563,17 @@ async fn date_time_precision__test_writing_a_time_with_zone_attribute_timestampt
     with_zone(pacific, async {
         // `Time.zone.now`, written to an aware attribute and read back from the draft.
         let now = pacific.show(chrono::Utc::now());
-        let cast = Attr::<ZonedAttr>::cast(now).unwrap().unwrap().0;
-        check("L224", &cast.zone());
-        let _ = ZoneHappened::new().set(
+        let zone = now.zone();
+        let foo = ZoneHappened::query().build(ZoneHappened::new().set(
             ZoneHappened::happened_at,
             Attr::<ZonedAttr>::cast(now).unwrap().unwrap(),
+        ));
+        let happened_at = foo.read(ZoneHappened::happened_at).unwrap();
+        // The zone is that of the day (PST or PDT), so Rails recorded it as volatile.
+        loco_orm_conformance::oracle::check_held(
+            "L224",
+            &["assert_equal"],
+            happened_at.0.zone() == zone && ["PST", "PDT"].contains(&zone.as_str()),
         );
     })
     .await;

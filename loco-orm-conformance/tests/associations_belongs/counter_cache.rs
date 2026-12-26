@@ -2,7 +2,7 @@
 //! `reset_counters` are `Model::counters(keys)`, one builder (`add`, `reset`, `touch`,
 //! `touch_columns`). `Topic.reset_counters(id, :replies)` is `.reset(Topic::replies)`; a has_many
 //! names its count column with `counter_cache = col`, as Rails reads it from the child.
-//! An unsaved `Car.new` with built engines is two typed creates: the car, then each engine.
+//! An unsaved `Car.new` with built engines is one `Graph`: the car, then each engine.
 
 use loco_orm_conformance::ar::assoc::ck::CkOrder;
 use loco_orm_conformance::ar::assoc::i2::*;
@@ -10,6 +10,7 @@ use loco_orm_conformance::ar::cd::{
     CdAircraft, CdBulb, CdCar, CdEngine, CdWheel, CdWheelWheelable,
 };
 use loco_orm_conformance::ar::cr::CrOrder;
+use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :topics, :categories, :categorizations, :cars, :dogs, :dog_lovers, :people,
@@ -119,7 +120,7 @@ async fn touched(before: (NaiveDateTime, NaiveDateTime), written_on: bool, tx: &
     );
     if written_on {
         check_instants(
-            "L522",
+            "L522#1",
             Instants::Before,
             before.1,
             topic.written_on.unwrap(),
@@ -718,57 +719,36 @@ async fn counter_cache__test_reset_counter_of_has_many_through_association() {
 // `test_the_passed_symbol_needs_to_be_an_association_name_or_counter_name` is the compile-fail row
 // `tests/ui/associations__counter_cache__test_the_passed_symbol_needs_to_be_an_association_name_or_counter_name.rs`.
 
-/// `Car.new(engines_count: 0)`, two built engines, `save!`. A row is a value, so the in-memory
-/// `car.engines_count` Rails reads is the stored counter here: read once after the engines are
-/// created (L299) and once after a reload (L300).
+/// `Car.new(engines_count: 0)`, two built engines, `save!`: the saved car's own `engines_count`
+/// (L299), then the stored one after a reload (L300).
 #[tokio::test]
 async fn counter_cache__test_counters_are_updated_both_in_memory_and_in_the_database_on_create() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let car = CdCar::new()
-        .set(CdCar::engines_count, Some(0))
-        .create()
+    let car = Graph::create(CdCar::new().set(CdCar::engines_count, Some(0)))
+        .has_many(CdCar::engines, CdEngine::new())
+        .has_many(CdCar::engines, CdEngine::new())
+        .save()
         .on(&tx)
         .await
         .unwrap();
-    for _ in 0..2 {
-        CdEngine::new()
-            .set(CdEngine::car_id, Some(car.id))
-            .create()
-            .on(&tx)
-            .await
-            .unwrap();
-    }
-    check(
-        "L299",
-        &CdCar::find(car.id).on(&tx).await.unwrap().engines_count,
-    );
+    check("L299", &car.engines_count);
     check("L300", &car.reload().on(&tx).await.unwrap().engines_count);
 }
 
-/// `Car.new(engines_count: nil)`: the count column starts NULL and the first engine makes it 1.
+/// `Car.new(engines_count: nil)`: the count column starts NULL and the two engines make it 2.
 #[tokio::test]
 async fn counter_cache__test_counter_caches_are_updated_in_memory_when_the_default_value_is_nil() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let car = CdCar::new()
-        .set(CdCar::engines_count, None)
-        .create()
+    let car = Graph::create(CdCar::new().set(CdCar::engines_count, None))
+        .has_many(CdCar::engines, CdEngine::new())
+        .has_many(CdCar::engines, CdEngine::new())
+        .save()
         .on(&tx)
         .await
         .unwrap();
-    for _ in 0..2 {
-        CdEngine::new()
-            .set(CdEngine::car_id, Some(car.id))
-            .create()
-            .on(&tx)
-            .await
-            .unwrap();
-    }
-    check(
-        "L308",
-        &CdCar::find(car.id).on(&tx).await.unwrap().engines_count,
-    );
+    check("L308", &car.engines_count);
     check("L309", &car.reload().on(&tx).await.unwrap().engines_count);
 }
 
@@ -927,7 +907,7 @@ async fn counter_cache__test_update_counters_with_touch_i_updated_at_written_on(
     let before = backdate(&tx).await;
     Topic::counters([topic_id(1)])
         .add(Topic::replies_count, -1)
-        .touch_columns(Topic::written_on)
+        .touch_columns((Topic::updated_at, Topic::written_on))
         .update()
         .on(&tx)
         .await
@@ -975,7 +955,7 @@ async fn counter_cache__test_update_multiple_counters_with_touch_i_updated_at_wr
     Topic::counters([topic_id(1)])
         .add(Topic::replies_count, 2)
         .add(Topic::unique_replies_count, 2)
-        .touch_columns(Topic::written_on)
+        .touch_columns((Topic::updated_at, Topic::written_on))
         .update()
         .on(&tx)
         .await
@@ -1020,7 +1000,7 @@ async fn counter_cache__test_reset_counters_with_touch_i_updated_at_written_on()
     let before = backdate(&tx).await;
     Topic::counters([topic_id(1)])
         .reset(Topic::replies)
-        .touch_columns(Topic::written_on)
+        .touch_columns((Topic::updated_at, Topic::written_on))
         .update()
         .on(&tx)
         .await
@@ -1042,7 +1022,7 @@ async fn counter_cache__test_reset_multiple_counters_with_touch_true() {
         .unwrap();
     Topic::counters([topic_id(1)])
         .reset((Topic::replies, Topic::unique_replies))
-        .touch()
+        .touch_at(tx.now())
         .update()
         .on(&tx)
         .await
@@ -1086,7 +1066,7 @@ async fn counter_cache__test_reset_multiple_counters_with_touch_i_updated_at_wri
         .unwrap();
     Topic::counters([topic_id(1)])
         .reset((Topic::replies, Topic::unique_replies))
-        .touch_columns(Topic::written_on)
+        .touch_columns((Topic::updated_at, Topic::written_on))
         .update()
         .on(&tx)
         .await
@@ -1131,7 +1111,7 @@ async fn counter_cache__test_increment_counters_with_touch_i_updated_at_written_
     let before = backdate(&tx).await;
     Topic::counters([topic_id(1)])
         .add(Topic::replies_count, 1)
-        .touch_columns(Topic::written_on)
+        .touch_columns((Topic::updated_at, Topic::written_on))
         .update()
         .on(&tx)
         .await
@@ -1176,7 +1156,7 @@ async fn counter_cache__test_decrement_counters_with_touch_i_updated_at_written_
     let before = backdate(&tx).await;
     Topic::counters([topic_id(1)])
         .add(Topic::replies_count, -1)
-        .touch_columns(Topic::written_on)
+        .touch_columns((Topic::updated_at, Topic::written_on))
         .update()
         .on(&tx)
         .await
@@ -1228,20 +1208,14 @@ async fn counter_cache__test_counter_cache_column() {
 async fn counter_cache__test_inactive_counter_cache() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let car = CdCar::new().create().on(&tx).await.unwrap();
-    for _ in 0..2 {
-        CdBulb::new()
-            .set(CdBulb::car_id, Some(car.id))
-            .set(CdBulb::name, "defaulty")
-            .create()
-            .on(&tx)
-            .await
-            .unwrap();
-    }
-    check(
-        "L482",
-        &CdCar::find(car.id).on(&tx).await.unwrap().bulbs_count,
-    );
+    let car = Graph::create(CdCar::new())
+        .has_many(CdCar::bulbs, CdBulb::new().set(CdBulb::name, "defaulty"))
+        .has_many(CdCar::bulbs, CdBulb::new().set(CdBulb::name, "defaulty"))
+        .save()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L482", &car.bulbs_count);
     let car = car.reload().on(&tx).await.unwrap();
     let bulbs = || car.related(CdCar::bulbs);
     let (out, sql) = Box::pin(capture(async {
@@ -1263,9 +1237,8 @@ async fn counter_cache__test_inactive_counter_cache() {
     check("L485/10:refute", &none.unwrap());
 }
 
-/// `counter_cache: { active: true }`: `car.tires.size` is answered from the column with no
-/// statement (L502). `empty?`, `any?` and `none?` do not read the counter here: each still asks the
-/// database, so only `size` is compared inside the no-queries block (`counter-cache-predicates`).
+/// `counter_cache: { active: true }`: `size`, `empty?`, `any?` and `none?` are answered from the
+/// column with no statement (L502); `count` asks the database (L509).
 #[tokio::test]
 async fn counter_cache__test_active_counter_cache() {
     let cx = Cx::new(FIXTURES).await;
@@ -1277,14 +1250,23 @@ async fn counter_cache__test_active_counter_cache() {
         .on(&tx)
         .await
         .unwrap();
-    let car = Car::find(saved.id).on(&tx).await.unwrap();
-    check("L499", &car.custom_tires_count);
-    let (size, sql) = Box::pin(capture(async {
-        car.assoc(Car::tires).size().on(&tx).await
+    check("L499", &saved.custom_tires_count);
+    let car = saved.reload().on(&tx).await.unwrap();
+    let tires = car.assoc(Car::tires);
+    let ((size, empty, any, none), sql) = Box::pin(capture(async {
+        (
+            tires.size().on(&tx).await,
+            tires.is_empty().on(&tx).await,
+            tires.any().on(&tx).await,
+            tires.has_none().on(&tx).await,
+        )
     }))
     .await;
     check("L502", &sql.statements.len());
     check("L502/0:assert_equal", &size.unwrap());
+    check("L502/3:refute", &empty.unwrap());
+    check("L502/5:assert", &any.unwrap());
+    check("L502/8:refute", &none.unwrap());
     let (count, sql) = Box::pin(capture(async {
         car.related(Car::tires).count().on(&tx).await
     }))

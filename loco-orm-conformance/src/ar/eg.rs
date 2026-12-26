@@ -162,6 +162,7 @@ use crate::ar::assoc::t2::WhichCompany;
 /// `Firm < Company` (`has_one :account`), with the `metadata` attribute the model declares.
 #[model(table_name = "companies", sti(column = type_, kinds = [WhichCompany::Firm]))]
 #[has_one(account: crate::ar::assoc::Account, foreign_key = firm_id)]
+#[has_many(clients: EgClient, foreign_key = firm_id, scope = |q| q.order(EgClient::id))]
 pub struct EgFirm {
     pub id: Id<EgFirm>,
     #[column(name = "type")]

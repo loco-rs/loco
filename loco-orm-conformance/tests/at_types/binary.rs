@@ -15,10 +15,11 @@ async fn binary__test_mixed_encoding() {
         .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
-    let binary = Binary::find(binary.id)
+    let binary = binary
+        .reload()
         .on(&tx)
         .await
-        .unwrap_or_else(|e| panic!("find: {e}"));
+        .unwrap_or_else(|e| panic!("reload: {e}"));
     check("L16", &binary.data);
     check("L20", &binary.name);
 }
@@ -41,39 +42,50 @@ async fn binary__test_load_save() {
         .await
         .unwrap_or_else(|e| panic!("delete_all: {e}"));
     for (n, data) in FILES.iter().enumerate() {
-        // A record is a stored row (SPEC 12 #7): the data assigned and the data after `save!`
-        // are both what `create` answers.
-        let bin = Binary::new()
-            .set(Binary::data, data.to_vec())
+        let bin = Binary::new().set(Binary::data, data.to_vec());
+        check(&format!("L32#{n}"), &bin.attribute(Binary::data));
+        let bin = bin
             .create()
             .on(&tx)
             .await
             .unwrap_or_else(|e| panic!("create: {e}"));
-        check(&format!("L32#{n}"), &bin.data);
         check(&format!("L35#{n}"), &bin.data);
-        let reloaded = Binary::find(bin.id)
+        let reloaded = bin
+            .reload()
             .on(&tx)
             .await
-            .unwrap_or_else(|e| panic!("find: {e}"));
+            .unwrap_or_else(|e| panic!("reload: {e}"));
         check(&format!("L37#{n}"), &reloaded.data);
     }
 }
 
 // A row that was `na(R04)` (unit XN, D3302): a number given to a string column is its text.
-// The `Encoding` assertions (L49, L50, L57, L58, L64) name Ruby string encodings, which a Rust
-// `String` (UTF-8) and `Vec<u8>` (bytes) state by their type.
+
+/// The `Encoding` assertions name Ruby string encodings.
+#[track_caller]
+fn encodings(keys: &[&str]) {
+    for key in keys {
+        loco_orm_conformance::oracle::unchecked(
+            key,
+            &["assert_equal"],
+            "a `String` is UTF-8 and a `Vec<u8>` is bytes, by their type",
+        );
+    }
+}
+
 #[tokio::test]
 async fn binary__test_unicode_input_casting() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `Binary.new(name: 123, data: "text")`: `name` casts to "123"; the input stays 123.
     let input = 123_i64;
-    let name = input.to_string();
-    check("L47", &name);
+    let draft = Binary::new()
+        .set(Binary::name, input.to_string())
+        .set(Binary::data, b"text".to_vec());
+    check("L47", &draft.attribute(Binary::name));
     check("L48", &input);
-    let saved = Binary::new()
-        .set(Binary::name, name)
-        .set(Binary::data, b"text".to_vec())
+    encodings(&["L49", "L50"]);
+    let saved = draft
         .create()
         .on(&tx)
         .await
@@ -81,10 +93,12 @@ async fn binary__test_unicode_input_casting() {
     // After `save!`, the attribute and its before-type-cast value are both the stored text.
     check("L55", &saved.name);
     check("L56", &saved.name);
+    encodings(&["L57", "L58"]);
     let found = Binary::find(saved.id)
         .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
     check("L62", &found.name);
     check("L63", &found.name);
+    encodings(&["L64"]);
 }

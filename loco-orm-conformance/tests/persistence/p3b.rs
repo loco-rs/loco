@@ -1,12 +1,11 @@
 //! `persistence_test.rb`, unit P3 (D177).
 use chrono::Timelike;
-use loco_orm::{Clock, FixedClock};
 use loco_orm_conformance::ar::assoc::p3b::{
     Reply, StampedDeveloper, StampedParrot, StampedTopic, Topic,
 };
 use loco_orm_conformance::fixtures::topics;
-use loco_orm_conformance::models::Parrot;
 use loco_orm_conformance::oracle::{check_instants, Instants};
+use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["topics", "developers"];
@@ -49,7 +48,8 @@ async fn persistence__test_class_level_destroy() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let reply = reply_of_first(&tx).await;
-    // `Topic.destroy(1)`: find, then destroy; the replies go with it (`dependent: :destroy`).
+    // `Topic.destroy(1)`: there is no class-level destroy by key, so find, then destroy; the replies go
+    // with it (`dependent: :destroy`).
     let topic = Topic::find(Id::new(topics::FIRST)).on(&tx).await.unwrap();
     topic.destroy().on(&tx).await.unwrap();
     // `assert_predicate topic, :destroyed?`: the row is gone from the table.
@@ -90,7 +90,12 @@ async fn persistence__test_class_level_destroy_is_affected_by_scoping() {
         .on(&tx)
         .await
         .required();
-    check_err("L1531", &scoped);
+    // `Topic.destroy(1)`: a find in the scope, then the destroy.
+    let destroyed = match scoped {
+        Ok(topic) => topic.destroy().on(&tx).await,
+        Err(error) => Err(error),
+    };
+    check_err("L1531", &destroyed);
     check(
         "L1535",
         &decoded(&Topic::find(Id::new(topics::FIRST)).on(&tx).await),
@@ -137,7 +142,7 @@ async fn persistence__test_update_column_with_one_changed_and_one_updated() {
         .clone()
         .change()
         .set(Topic::title, "super_title")
-        .update()
+        .update_columns()
         .on(&tx)
         .await
         .unwrap();
@@ -195,17 +200,16 @@ async fn persistence__test_update_column_touch_option() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let then = backdate(&tx).await;
-    // `topic.update_column(:title, "super_title", touch: true)`: a managed write stamps.
-    stamped_topic(&tx)
+    // `topic.update_column(:title, "super_title", touch: true)`
+    let topic = stamped_topic(&tx)
         .await
         .change()
         .set(StampedTopic::title, "super_title")
-        .update()
+        .update_columns_touching(loco_orm::Stamps::now())
         .on(&tx)
         .await
         .unwrap();
-    let after = stamped_topic(&tx).await;
-    check_instants("L1173", Instants::Changed, then, after.updated_at.unwrap());
+    check_instants("L1173", Instants::Changed, then, topic.updated_at.unwrap());
 }
 
 #[tokio::test]
@@ -213,17 +217,16 @@ async fn persistence__test_update_columns_touch_option_updates_timestamps() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let then = backdate(&tx).await;
-    // `topic.update_columns(title:, touch: true)`: one `UPDATE .. WHERE` on the key.
-    let written = StampedTopic::filter(StampedTopic::id.eq(Id::new(topics::FIRST)))
+    // `topic.update_columns(title: "super_title", touch: true)`
+    let topic = stamped_topic(&tx)
+        .await
         .change()
         .set(StampedTopic::title, "super_title")
-        .touch()
-        .update_all()
+        .update_columns_touching(loco_orm::Stamps::now())
         .on(&tx)
-        .await;
-    written.unwrap();
-    let after = stamped_topic(&tx).await;
-    check_instants("L1283", Instants::Changed, then, after.updated_at.unwrap());
+        .await
+        .unwrap();
+    check_instants("L1283", Instants::Changed, then, topic.updated_at.unwrap());
 }
 
 #[tokio::test]
@@ -231,32 +234,26 @@ async fn persistence__test_update_columns_touch_option_explicit_column_names() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let then = backdate(&tx).await;
-    // `update_columns(title:, touch: :written_on)`: `updated_at` and `written_on` both move.
-    let topic = stamped_topic(&tx).await;
-    let topic = topic
+    // `topic.update_columns(title: "super_title", touch: :written_on)`: `updated_at` and `written_on` both move.
+    let topic = stamped_topic(&tx)
+        .await
         .change()
         .set(StampedTopic::title, "super_title")
-        .update()
+        .update_columns_touching(loco_orm::Stamps::now().and(StampedTopic::written_on))
         .on(&tx)
         .await
         .unwrap();
-    topic
-        .touch_columns(StampedTopic::written_on)
-        .on(&tx)
-        .await
-        .unwrap();
-    let after = stamped_topic(&tx).await;
     check_instants(
         "L1293#0",
         Instants::Changed,
         then,
-        after.updated_at.unwrap(),
+        topic.updated_at.unwrap(),
     );
     check_instants(
         "L1293#0",
         Instants::Changed,
         then,
-        after.written_on.unwrap(),
+        topic.written_on.unwrap(),
     );
 }
 
@@ -281,61 +278,53 @@ fn changed_to(key: &str, before: Option<NaiveDateTime>, stored: Option<NaiveDate
 async fn persistence__test_update_column_touch_option_with_specific_time() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `update_column(:title, "super_title", touch: { time: t })`: an unmanaged `updated_at`
-    // takes the instant given.
-    let topic = Topic::find(Id::new(topics::FIRST)).on(&tx).await.unwrap();
+    // `update_column(:title, "super_title", touch: { time: t })`
+    let topic = stamped_topic(&tx).await;
     let before = topic.updated_at;
-    topic
+    let topic = topic
         .change()
-        .set(Topic::title, "super_title")
-        .set(Topic::updated_at, march_31())
-        .update()
+        .set(StampedTopic::title, "super_title")
+        .update_columns_touching(loco_orm::Stamps::at(march_31().and_utc()))
         .on(&tx)
         .await
         .unwrap();
-    let stored = Topic::find(Id::new(topics::FIRST)).on(&tx).await.unwrap();
-    changed_to("L1184#0", before, stored.updated_at);
+    changed_to("L1184#0", before, topic.updated_at);
 }
 
 #[tokio::test]
 async fn persistence__test_update_columns_touch_option_with_specific_time() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let before = Topic::find(Id::new(topics::FIRST))
+    // `update_columns(title:, touch: { time: t })`
+    let topic = stamped_topic(&tx).await;
+    let before = topic.updated_at;
+    let topic = topic
+        .change()
+        .set(StampedTopic::title, "super_title")
+        .update_columns_touching(loco_orm::Stamps::at(march_31().and_utc()))
         .on(&tx)
         .await
-        .unwrap()
-        .updated_at;
-    // `update_columns(title:, touch: { time: t })`: one `UPDATE .. WHERE` on the key.
-    let written = Topic::filter(Topic::id.eq(Id::new(topics::FIRST)))
-        .change()
-        .set(Topic::title, "super_title")
-        .set(Topic::updated_at, march_31())
-        .update_all()
-        .on(&tx)
-        .await;
-    written.unwrap();
-    let stored = Topic::find(Id::new(topics::FIRST)).on(&tx).await.unwrap();
-    changed_to("L1322#0", before, stored.updated_at);
+        .unwrap();
+    changed_to("L1322#0", before, topic.updated_at);
 }
 
 #[tokio::test]
 async fn persistence__test_update_columns_touch_option_not_overwrite_explicit_attribute() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `update_columns(title:, updated_at: t, touch: true)`: the managed stamp does not
-    // overwrite the instant the changeset names.
+    // `update_columns(title:, updated_at: t, touch: true)`: the stamp does not
+    // overwrite the time given.
     let topic = stamped_topic(&tx).await;
     let before = topic.updated_at;
-    topic
+    let topic = topic
         .change()
         .set(StampedTopic::title, "super_title")
         .set(StampedTopic::updated_at, march_31())
-        .update()
+        .update_columns_touching(loco_orm::Stamps::now())
         .on(&tx)
         .await
         .unwrap();
-    changed_to("L1304#0", before, stamped_topic(&tx).await.updated_at);
+    changed_to("L1304#0", before, topic.updated_at);
 }
 
 /// `developer.update_attribute(:updated_at, prev_month)`, then `(:salary, 80001)`.
@@ -345,6 +334,7 @@ async fn updated_at_on(keys: [&str; 3], tx: &Transaction<'_>) {
     let dev = dev
         .change()
         .set(StampedDeveloper::legacy_updated_at, prev)
+        .skip_validation()
         .update()
         .on(tx)
         .await
@@ -358,6 +348,7 @@ async fn updated_at_on(keys: [&str; 3], tx: &Transaction<'_>) {
     let dev = dev
         .change()
         .set(StampedDeveloper::salary, 80001)
+        .skip_validation()
         .update()
         .on(tx)
         .await
@@ -392,15 +383,20 @@ async fn persistence__test_update_attribute_for_updated_at_on_2() {
     updated_at_on(["L1128", "L1131", "L1134"], &tx).await;
 }
 
-/// `update_column(s)(:updated_at, prev_month)` then `(:salary, ..)`: neither write restamps.
-async fn no_restamp(keys: [&str; 3], salary_keys: Option<&str>, tx: &Transaction<'_>) {
+/// `update_column(s)(:updated_at, prev_month)` then `(:salary, salary)`: neither write restamps.
+/// `salary_keys` are the checks of the salary, in hand and after the reload.
+async fn no_restamp(
+    keys: [&str; 3],
+    salary: i32,
+    salary_keys: Option<[&str; 2]>,
+    tx: &Transaction<'_>,
+) {
     let prev = prev_month(tx);
     let dev = StampedDeveloper::find(Id::new(1)).on(tx).await.unwrap();
     let dev = dev
         .change()
         .set(StampedDeveloper::legacy_updated_at, prev)
-        .no_touch()
-        .update()
+        .update_columns()
         .on(tx)
         .await
         .unwrap();
@@ -412,9 +408,8 @@ async fn no_restamp(keys: [&str; 3], salary_keys: Option<&str>, tx: &Transaction
     );
     let dev = dev
         .change()
-        .set(StampedDeveloper::salary, 80000)
-        .no_touch()
-        .update()
+        .set(StampedDeveloper::salary, salary)
+        .update_columns()
         .on(tx)
         .await
         .unwrap();
@@ -424,15 +419,16 @@ async fn no_restamp(keys: [&str; 3], salary_keys: Option<&str>, tx: &Transaction
         prev,
         dev.legacy_updated_at.unwrap(),
     );
-    if let Some(key) = salary_keys {
-        check(key, &dev.salary);
+    let reloaded = dev.reload().on(tx).await.unwrap();
+    if let Some([in_hand, stored]) = salary_keys {
+        check(in_hand, &dev.salary);
+        check(stored, &reloaded.salary);
     }
-    let dev = dev.reload().on(tx).await.unwrap();
     check_instants(
         keys[2],
         Instants::Equal,
         prev,
-        dev.legacy_updated_at.unwrap(),
+        reloaded.legacy_updated_at.unwrap(),
     );
 }
 
@@ -440,14 +436,20 @@ async fn no_restamp(keys: [&str; 3], salary_keys: Option<&str>, tx: &Transaction
 async fn persistence__test_update_column_should_not_modify_updated_at() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    no_restamp(["L1238", "L1241", "L1244"], None, &tx).await;
+    no_restamp(["L1238", "L1241", "L1244"], 80001, None, &tx).await;
 }
 
 #[tokio::test]
 async fn persistence__test_update_columns_should_not_modify_updated_at() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    no_restamp(["L1382", "L1385", "L1389"], Some("L1386"), &tx).await;
+    no_restamp(
+        ["L1382", "L1385", "L1389"],
+        80000,
+        Some(["L1386", "L1390"]),
+        &tx,
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -459,20 +461,16 @@ async fn persistence__test_save_touch_false() {
         .with_nanosecond(0)
         .unwrap();
     // `Parrot.create!(name: "Bob", created_at: 1.day.ago, updated_at: 1.day.ago)`.
-    let bob = Parrot::new()
-        .set(Parrot::name, "Bob")
-        .set(Parrot::created_at, day_ago)
-        .set(Parrot::updated_at, day_ago)
+    let parrot = StampedParrot::new()
+        .set(StampedParrot::name, "Bob")
+        .set(StampedParrot::created_at, day_ago)
+        .set(StampedParrot::updated_at, day_ago)
         .create()
-        .on(&tx)
-        .await;
-    let bob = bob.unwrap();
-    // `parrot.name = "Barb"; parrot.save!(touch: false)`.
-    let parrot = StampedParrot::find(Id::new(*bob.id.get()))
         .on(&tx)
         .await
         .unwrap();
-    parrot
+    // `parrot.name = "Barb"; parrot.save!(touch: false)`.
+    let saved = parrot
         .change()
         .set(StampedParrot::name, "Barb")
         .no_touch()
@@ -480,64 +478,56 @@ async fn persistence__test_save_touch_false() {
         .on(&tx)
         .await
         .unwrap();
-    let after = StampedParrot::find(Id::new(*bob.id.get()))
-        .on(&tx)
-        .await
-        .unwrap();
-    check_instants("L1659", Instants::Equal, day_ago, after.created_at.unwrap());
-    check_instants("L1660", Instants::Equal, day_ago, after.updated_at.unwrap());
+    let same = |key: &str, was: Option<NaiveDateTime>, now: Option<NaiveDateTime>| {
+        check_instants(key, Instants::Equal, was.unwrap(), now.unwrap());
+    };
+    same("L1659", parrot.created_at, saved.created_at);
+    same("L1660", parrot.updated_at, saved.updated_at);
 }
 
 // ---- timestamps given on create -------------------------------------------------------------
+
+/// `LiveParrot` with its four stamps managed, as Rails manages them.
+#[model(table_name = "parrots")]
+struct ManagedParrot {
+    id: Id<ManagedParrot>,
+    name: Option<String>,
+    #[timestamp(created)]
+    created_at: Option<NaiveDateTime>,
+    #[timestamp(created)]
+    created_on: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    updated_at: Option<NaiveDateTime>,
+    #[timestamp(updated)]
+    updated_on: Option<NaiveDateTime>,
+}
 
 #[tokio::test]
 async fn persistence__test_create_with_custom_timestamps() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `1.hour.ago.beginning_of_day`, from a pinned clock.
-    let clock = FixedClock("2026-12-02T17:04:12Z".parse().unwrap());
-    let at = (clock.now() - chrono::Duration::hours(1))
-        .naive_utc()
-        .date()
+    // `1.hour.ago.beginning_of_day`
+    let at = (tx.now() - chrono::Duration::hours(1))
+        .date_naive()
         .and_hms_opt(0, 0, 0)
         .unwrap();
     // `LiveParrot.create(name: "colombian", attribute => custom)` for each timestamp column.
-    let made = Parrot::new()
-        .set(Parrot::name, "colombian")
-        .set(Parrot::created_at, at)
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let made = Parrot::find(made.id).on(&tx).await.unwrap();
-    check_instants("L1573#0", Instants::Equal, at, made.created_at.unwrap());
-    let made = Parrot::new()
-        .set(Parrot::name, "colombian")
-        .set(Parrot::created_on, at)
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let made = Parrot::find(made.id).on(&tx).await.unwrap();
-    check_instants("L1573#1", Instants::Equal, at, made.created_on.unwrap());
-    let made = Parrot::new()
-        .set(Parrot::name, "colombian")
-        .set(Parrot::updated_at, at)
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let made = Parrot::find(made.id).on(&tx).await.unwrap();
-    check_instants("L1573#2", Instants::Equal, at, made.updated_at.unwrap());
-    let made = Parrot::new()
-        .set(Parrot::name, "colombian")
-        .set(Parrot::updated_on, at)
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let made = Parrot::find(made.id).on(&tx).await.unwrap();
-    check_instants("L1573#3", Instants::Equal, at, made.updated_on.unwrap());
+    macro_rules! given {
+        ($key:literal, $column:ident) => {
+            let made = ManagedParrot::new()
+                .set(ManagedParrot::name, "colombian")
+                .set(ManagedParrot::$column, at)
+                .create()
+                .on(&tx)
+                .await
+                .unwrap();
+            check_instants($key, Instants::Equal, at, made.$column.unwrap());
+        };
+    }
+    given!("L1573#0", created_at);
+    given!("L1573#1", created_on);
+    given!("L1573#2", updated_at);
+    given!("L1573#3", updated_on);
 }
 
 #[tokio::test]
@@ -545,17 +535,17 @@ async fn persistence__test_update_columns_touch_option_not_overwrite_explicit_at
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `update_columns(title:, "updated_at" => t, touch: true)` (unit XP, D3506): a String key is
-    // the same typed setter as the Symbol key above; the changeset's instant stays.
+    // `update_columns(title:, "updated_at" => t, touch: true)`: the stamp does not
+    // overwrite the time given.
     let topic = stamped_topic(&tx).await;
     let before = topic.updated_at;
-    topic
+    let topic = topic
         .change()
         .set(StampedTopic::title, "super_title")
         .set(StampedTopic::updated_at, march_31())
-        .update()
+        .update_columns_touching(loco_orm::Stamps::now())
         .on(&tx)
         .await
         .unwrap();
-    changed_to("L1313#0", before, stamped_topic(&tx).await.updated_at);
+    changed_to("L1313#0", before, topic.updated_at);
 }

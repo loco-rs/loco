@@ -5,6 +5,7 @@
 
 use crate::support::options;
 use loco_orm::error::{ErrorKind, ValidationError, ValidationErrors};
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 
 #[model(primary_key = none)]
@@ -39,6 +40,7 @@ fn nested(inner: ValidationError) -> ValidationError {
 async fn am__nested_error__test_initialize() {
     let _cx = Cx::active_model().await;
     let error = nested(inner().with_option("count", 2));
+    unchecked("L15", &["assert_equal"], "an error holds no record");
     check("L16", &Sym::new(error.attribute()));
     check("L17", &Sym::new(error.kind().code()));
     check("L18", &options(error.options(), &[]));
@@ -54,6 +56,7 @@ async fn am__nested_error__test_initialize_with_overriding_attribute_and_type() 
             .on(Reply::parent)
             .of_kind(ErrorKind::Named("foo")),
     );
+    unchecked("L27", &["assert_equal"], "an error holds no record");
     check("L28", &Sym::new(error.attribute()));
     check("L29", &Sym::new(error.kind().code()));
     check("L30", &options(error.options(), &[]));

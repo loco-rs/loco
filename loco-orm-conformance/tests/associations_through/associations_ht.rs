@@ -2,6 +2,7 @@
 use crate::common::relation;
 use loco_orm_conformance::ar::assoc::k1 as k;
 use loco_orm_conformance::ar::assoc::nq::{NqClub, NqMember, NqMembership};
+use loco_orm_conformance::ar::assoc::sx::SxSpecialDeveloper;
 use loco_orm_conformance::ar::assoc::t1::hmt::{
     Person as HmtPerson, Post as HmtPost, Reader as HmtReader,
 };
@@ -9,6 +10,7 @@ use loco_orm_conformance::ar::assoc::{t3, t4};
 use loco_orm_conformance::ar::cr::{CrCpkTag, CrOrder, CrOrderTag, ShBlogPost, ShTag};
 use loco_orm_conformance::ar::ht::*;
 use loco_orm_conformance::ar::js::{JsAuthor, JsFamily, JsFamilyTree, JsUser};
+use loco_orm_conformance::oracle::check_pair_equal;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts, :readers, :people, :comments, :authors, :categories, :taggings, :tags,
@@ -186,16 +188,15 @@ async fn associations__has_many_through_associations__test_update_counter_caches
         .await
         .unwrap();
     must("the join rows are gone", taggings_of(&tag, &tx).await == 0);
-    // `assert_equal(post.taggings.count, post.tags_count)`
-    check(
-        "L647",
-        &post
-            .related(HtPost::taggings)
-            .count()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
+    let taggings = post
+        .related(HtPost::taggings)
+        .count()
+        .on(&tx)
+        .await
+        .unwrap();
+    let tags_count = counter(&post, "tags_count", &tx).await;
+    check("L647#0", &tags_count);
+    check_pair_equal("L647#0", &Some(taggings), &tags_count);
 }
 
 #[tokio::test]
@@ -310,34 +311,30 @@ async fn associations__has_many_through_associations__test_has_many_through_with
 async fn associations__has_many_through_associations__test_primary_key_option_on_source() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+
     let post = HtPost::find(1).on(&tx).await.unwrap();
+    // `categories(:general)`
+    let category = HtCategory::find(1).on(&tx).await.unwrap();
     HtCategorization::new()
         .set(HtCategorization::post_id, 1)
-        .set(HtCategorization::named_category_name, "General")
+        .set(HtCategorization::named_category_name, category.name.clone())
         .create()
         .on(&tx)
         .await
         .unwrap();
     let categories = post
-        .related(HtPost::named_categories)
-        .order(HtCategory::id)
-        .all()
-        .on(&tx)
-        .await;
-    check("L1256", &relation("Category", &categories));
-    let names = post
-        .related(HtPost::named_categories)
-        .order(HtCategory::id)
-        .select(HtCategory::name)
-        .all()
+        .assoc(HtPost::named_categories)
+        .load()
         .on(&tx)
         .await
         .unwrap();
+    // The keys of the loaded target are read from memory.
+    let names: Vec<_> = categories.iter().map(|row| row.name.clone()).collect();
+    check("L1256", &relation("Category", &Ok(categories.into_vec())));
     check("L1257", &names);
-    let reloaded = HtPost::find(1).on(&tx).await.unwrap();
-    let names = reloaded
+    let post = post.reload().on(&tx).await.unwrap();
+    let names = post
         .related(HtPost::named_categories)
-        .order(HtCategory::id)
         .select(HtCategory::name)
         .all()
         .on(&tx)
@@ -825,17 +822,23 @@ async fn associations__has_many_through_associations__test_deleting_from_has_man
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+
     let post = HtPost::find(1).on(&tx).await.unwrap();
     let address = HtAuthorAddress::find(1).on(&tx).await.unwrap();
-    let (_, sql) = capture(post.related(HtPost::author_addresses).all().on(&tx)).await;
+    let (addresses, sql) = capture(post.related(HtPost::author_addresses).all().on(&tx)).await;
     check_relation_sql("L1246", &sql);
-    // The delete goes through the `belongs_to` and moves no counter. `post[:author_count]` (L1248,
-    // nil) is an attribute the typed post does not have, and the lint refuses a literal `None`.
-    post.assoc(HtPost::author_addresses)
-        .delete(&address)
-        .on(&tx)
-        .await
-        .unwrap();
+    let ids: Vec<_> = addresses.unwrap().iter().map(|row| row.id).collect();
+    check("L1246/2:assert", &ids.contains(&address.id));
+    let (deleted, sql) = capture(
+        post.assoc(HtPost::author_addresses)
+            .delete(&address)
+            .on(&tx),
+    )
+    .await;
+    must("the join row is deleted", deleted.unwrap() == 1);
+    // A counter would be moved by an `UPDATE`: there is none, as the post has no `author_count`.
+    let update = sql.statements.iter().find(|s| s.starts_with("UPDATE"));
+    check("L1248", &update);
 }
 
 /// `Person.create! first_name: "Sarah", primary_contact_id: susan.id, ..`: `agents_of_agents` is
@@ -970,30 +973,65 @@ async fn associations__has_many_through_associations__test_through_association_w
     check("L78", &relation("Comment", &comments));
 }
 
-/// `company.special_developers.where.not("contracts.id": nil)` and the `where.not("developers.id": nil)` scope of `special_contracts`: a relation scope and a `related` query hold the target's columns only, so a condition on the through table (or on the target from the join model's scope) has no typed spelling.
+/// `SpecialContract`: `belongs_to :special_developer, foreign_key: "developer_id"`.
+#[model(table_name = "contracts")]
+#[belongs_to(special_developer: SxSpecialDeveloper, foreign_key = developer_id)]
+pub struct HtSpecialContract {
+    pub id: Id<HtSpecialContract>,
+    pub developer_id: Option<Id<SxSpecialDeveloper>>,
+    pub company_id: Option<Id<HtSpecialCompany>>,
+}
+
+/// `Company`: `has_many :special_contracts, -> { includes(:special_developer).where.not("developers.id": nil) }` and
+/// `has_many :special_developers, through: :special_contracts`.
+#[model(table_name = "companies")]
+#[has_many(special_contracts: HtSpecialContract, foreign_key = company_id,
+    scope = |q| q.joins(HtSpecialContract::special_developer).filter(SxSpecialDeveloper::id.is_not_null()))]
+#[has_many(special_developers: SxSpecialDeveloper, through = special_contracts, source = special_developer)]
+pub struct HtSpecialCompany {
+    pub id: Id<HtSpecialCompany>,
+    pub name: Option<String>,
+}
+
+/// `company.special_developers.where.not("contracts.id": nil)`: the condition on the join table is `filter_link`.
 #[tokio::test]
 async fn associations__has_many_through_associations__test_through_association_with_through_scope_and_nested_where(
 ) {
-    use loco_orm_conformance::ar::assoc::sx::{SxCompany, SxSpecialContract, SxSpecialDeveloper};
-    let cx = Cx::new(&["companies", "developers"]).await;
+    let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let company = SxCompany::new()
-        .set(SxCompany::name, "special")
+
+    let company = HtSpecialCompany::new()
+        .set(HtSpecialCompany::name, "special")
         .create()
         .on(&tx)
         .await
         .unwrap();
     let developer = SxSpecialDeveloper::new().create().on(&tx).await.unwrap();
-    SxSpecialContract::new()
-        .set(SxSpecialContract::company_id, company.id)
-        .set(SxSpecialContract::developer_id, developer.id)
+    HtSpecialContract::new()
+        .set(HtSpecialContract::company_id, company.id)
+        .set(HtSpecialContract::developer_id, developer.id)
         .create()
         .on(&tx)
         .await
         .unwrap();
+    // Contracts without a developer are not the company's special contracts: the scope of the
+    // through association keeps this one out.
+    HtSpecialContract::new()
+        .set(HtSpecialContract::company_id, company.id)
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
+    let contracts = company
+        .related(HtSpecialCompany::special_contracts)
+        .count()
+        .on(&tx)
+        .await
+        .unwrap();
+    must("the scope of special_contracts applies", contracts == 1);
     let rows = company
-        .related(SxCompany::special_developers)
-        .filter_link(SxSpecialContract::id.is_not_null())
+        .related(HtSpecialCompany::special_developers)
+        .filter_link(HtSpecialContract::id.is_not_null())
         .all()
         .on(&tx)
         .await;
@@ -1018,8 +1056,20 @@ async fn associations__has_many_through_associations__test_destroy_all_on_compos
         .unwrap();
     check_unordered("L456", &before);
     check("L456/1:refute", &before.is_empty());
-    // `tag.orders.destroy_all`: the join rows of the tag go.
-    tag.assoc(CkCpkTag::orders).clear().on(&tx).await.unwrap();
+    // `tag.orders.destroy_all`: the join rows of the tag are read and destroyed one by one.
+    let (removed, sql) = capture(
+        tag.assoc(CkCpkTag::orders)
+            .delete_all(loco_orm::write::Dependent::Delete)
+            .on(&tx),
+    )
+    .await;
+    removed.unwrap();
+    let deletes = sql
+        .statements
+        .iter()
+        .filter(|s| s.starts_with("DELETE"))
+        .count();
+    must("one DELETE for each join row", deletes == before.len());
     let after = tag.related(CkCpkTag::orders).all().on(&tx).await;
     check("L459", &relation("Cpk::Order", &after));
     let again = tag.related(CkCpkTag::orders).all().on(&tx).await;

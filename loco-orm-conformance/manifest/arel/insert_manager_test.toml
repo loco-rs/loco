@@ -75,7 +75,8 @@ area = "arel"
 ruby = "test_insert inserts null"
 class = "Arel::InsertManagerTest"
 kind = "it"
-status = "compile-fail"
+status = "port"
+decision = "D4102"
 tags = ["t1e:was:port", "g2:was:na(R12)"]
 
 [[test]]

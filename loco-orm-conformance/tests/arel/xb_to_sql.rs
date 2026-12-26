@@ -6,6 +6,7 @@
 use loco_orm::expr::Alias;
 use loco_orm::sql::{function, raw_expr, select, val};
 use loco_orm_conformance::arel::{Product, User};
+use loco_orm_conformance::oracle::check_match;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -65,6 +66,8 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_contain_a_single
     let q = User::query().order(User::name).bare_select();
     let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L18", &sql);
+    // `check_sql` reads any run of spaces as one; the test is about that one space.
+    check_match("L296", sql.only(), "\"users\" ORDER BY");
 }
 
 #[tokio::test]
@@ -75,7 +78,10 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_arel_selec
     let sub = User::query()
         .from_raw("\"foo\"")
         .select(raw_expr::<Id<User>>("bar"));
-    check_sql("L18", &Sql::of(&sub, cx.db().dialect()));
+    let outer = User::filter(User::id.in_query(sub)).select(User::id);
+    let sql = Sql::of(&outer, cx.db().dialect());
+    let (_, subquery) = sql.only().split_once(" IN ").expect("a subquery");
+    check("L373", &subquery);
 }
 
 #[tokio::test]
@@ -237,4 +243,42 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_a
     let (n, _sql) = capture(update.update_all().on(cx.db())).await;
     n.expect("update");
     check("L136", &retryable_once());
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_as_non_retryable_when_visiting_sql_literal(
+) {
+    let cx = Cx::arel().await;
+    // `Arel.sql("COUNT(*)")`
+    let q = User::query().select(raw_expr::<i64>("COUNT(*)"));
+    let (rows, sql) = capture(q.all().on(cx.db())).await;
+    rows.expect("query");
+    check_sql("L86", &sql);
+    check("L88", &retryable_once());
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_not_change_retryable_if_sql_literal_is_marked_as_retryable(
+) {
+    let cx = Cx::arel().await;
+    // `Arel.sql("COUNT(*)", retryable: true)`
+    let count = loco_orm::raw::condition("COUNT(*)")
+        .retryable()
+        .expr::<i64>();
+    let (rows, sql) = capture(User::query().select(count).all().on(cx.db())).await;
+    rows.expect("query");
+    check_sql("L95", &sql);
+    let retryable = loco_orm_conformance::sql::captured_allow_retry() == [true];
+    check_held("L97", &["assert"], retryable);
+    check_held("L97", &["assert"], retryable);
+}
+
+#[tokio::test]
+async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_mark_collector_as_non_retryable_when_visiting_delete_statement_node(
+) {
+    let cx = Cx::arel().await;
+    let (n, sql) = capture(User::query().all_rows().delete_all().on(cx.db())).await;
+    n.expect("delete");
+    check_sql("L143", &sql);
+    check("L145", &retryable_once());
 }

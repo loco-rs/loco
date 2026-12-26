@@ -1056,6 +1056,11 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     /// executor has anything to forget.
     #[doc(hidden)]
     fn __dirty_cache(&self) {}
+    /// The query cache of a `Cached` executor.
+    #[doc(hidden)]
+    fn __cache(&self) -> Option<cache::CacheHandle> {
+        None
+    }
     /// The hooks shared by every executor of this pool: the schema cache lives there.
     #[doc(hidden)]
     fn __hooks(&self) -> Option<&Arc<Hooks>> {
@@ -1558,6 +1563,8 @@ pub struct TaskScope {
     /// The `begin()` guards opened in this scope.
     begun: begun::Begun,
     caller: Option<Caller>,
+    /// The query caches of the enclosing blocks.
+    caches: cache::ScopeCaches,
     /// In a callback, the executor of the statement that runs it: what a pinned `Db` tells its
     /// own transaction from another task's by.
     over: Option<Arc<dyn DynExec>>,
@@ -1589,13 +1596,20 @@ pub(crate) fn enter_scope<F: Future>(
     exec: Option<Arc<dyn DynExec>>,
     fut: F,
 ) -> tokio::task::futures::TaskLocalFuture<TaskScope, F> {
-    let TaskScope { caller, over, .. } = scope_now();
+    let TaskScope {
+        caller,
+        over,
+        caches,
+        ..
+    } = scope_now();
     let begun = begun::Begun::default();
+    let caches = caches.with(exec.as_ref().and_then(|exec| exec.dyn_cache()));
     SCOPED.scope(
         TaskScope {
             exec,
             begun,
             caller,
+            caches,
             over,
         },
         fut,
@@ -1604,12 +1618,19 @@ pub(crate) fn enter_scope<F: Future>(
 
 /// `f` run synchronously with `exec` as the executor in scope, the caller kept.
 fn enter_scope_sync<R>(exec: Arc<dyn DynExec>, f: impl FnOnce() -> R) -> R {
-    let TaskScope { caller, over, .. } = scope_now();
+    let TaskScope {
+        caller,
+        over,
+        caches,
+        ..
+    } = scope_now();
+    let caches = caches.with(exec.dyn_cache());
     SCOPED.sync_scope(
         TaskScope {
             exec: Some(exec),
             begun: begun::Begun::default(),
             caller,
+            caches,
             over,
         },
         f,
@@ -1640,6 +1661,7 @@ pub(crate) fn on_scope<F: Future>(
         exec: from,
         begun,
         over,
+        caches,
         ..
     } = scope_now();
     SCOPED.scope(
@@ -1647,6 +1669,7 @@ pub(crate) fn on_scope<F: Future>(
             exec: Some(exec),
             begun: begun::Begun::default(),
             caller: Some(Caller { exec: from, begun }),
+            caches,
             over,
         },
         fut,
@@ -1663,6 +1686,7 @@ pub(crate) async fn in_caller<F: Future>(fut: F) -> F::Output {
                 exec,
                 begun,
                 caller: None,
+                caches: now.caches,
                 over: now.exec,
             };
             SCOPED.scope(scope, fut).await

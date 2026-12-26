@@ -95,21 +95,33 @@ async fn connection_adapters__connection_handlers_multi_db__test_establish_conne
     if rails_skipped() {
         return;
     }
-    let cx = Cx::new(&[]).await;
+    let _cx = Cx::new(&[]).await;
     let configs = DatabaseConfigs::new()
         .named("default_env", "readonly", db("test/db/readonly.sqlite3"))
         .named("default_env", "primary", db("test/db/primary.sqlite3"));
     // `connects_to database: { default: :primary, readonly: :readonly }`: two roles of Rails' own naming, neither `writing` nor `reading`.
+    // One `Db` holds the pool of the writing role and the pool of the reading one, whatever their names.
+    let root = std::env::temp_dir().join(format!("loco_orm_named_{}", std::process::id()));
+    let url = |name: &str| {
+        let config = configs.find_db_config(name, "default_env").unwrap();
+        let path = root.join(config.database().unwrap());
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        format!("sqlite://{}?mode=rwc", path.display())
+    };
+    let both = loco_orm::Db::connect_with(
+        loco_orm::ConnectOptions::new(url("primary")).replica_url(url("readonly")),
+    )
+    .await
+    .unwrap();
     let reg = Registry::new()
         .with_default_roles(Role::Named("default"), Role::Named("readonly"))
-        .connect(BASE, ShardKey::DEFAULT, cx.db().clone())
+        .connect(BASE, ShardKey::DEFAULT, both)
         .with_config(
             BASE,
             ShardKey::DEFAULT,
             Role::Named("default"),
             config(&configs.find_db_config("primary", "default_env").unwrap()),
         )
-        .connect_named(BASE, ShardKey::DEFAULT, "readonly", cx.db().clone())
         .with_config(
             BASE,
             ShardKey::DEFAULT,
@@ -120,12 +132,32 @@ async fn connection_adapters__connection_handlers_multi_db__test_establish_conne
         let routed = reg.route(BASE, &Scope::new().role(role)).ok()?;
         routed.db_config(&reg)
     };
+    // Each role runs on the file it was connected with.
+    let mut own_files = true;
+    for name in ["default", "readonly"] {
+        let routed = reg
+            .route(BASE, &Scope::new().role(Role::Named(name)))
+            .unwrap();
+        let (_, _, file) = loco_orm::raw::query::<(i64, String, String)>("PRAGMA database_list")
+            .one()
+            .on(&routed)
+            .await
+            .unwrap();
+        let expected = pool(Role::Named(name)).and_then(|c| c.database).unwrap();
+        own_files &= file.ends_with(&expected);
+    }
     let default = pool(Role::Named("default"));
     check("L161", &default.as_ref().map(|_| Pool));
-    check("L162", &default.and_then(|c| c.database));
+    check(
+        "L162",
+        &default.and_then(|c| c.database).filter(|_| own_files),
+    );
     let readonly = pool(Role::Named("readonly"));
     check("L164", &readonly.as_ref().map(|_| Pool));
-    check("L165", &readonly.and_then(|c| c.database));
+    check(
+        "L165",
+        &readonly.and_then(|c| c.database).filter(|_| own_files),
+    );
 }
 
 #[tokio::test]
@@ -221,8 +253,11 @@ async fn connection_adapters__connection_handler__test_setting_writing_role_whil
         .with_default_roles(Role::Named("also_writing"), Role::Reading)
         .connect_named(BASE, ShardKey::DEFAULT, "also_writing", cx.db().clone())
         .connect_named(BASE, ShardKey("one"), "also_writing", cx.db().clone());
-    check("L115", &vec![BASE.0]);
-    reg.setup_shared_connection_pool().unwrap();
+    // `assert_nothing_raised` gives the block's value: the owner names the handler has pools for.
+    let names = reg
+        .setup_shared_connection_pool()
+        .map(|()| vec![reg.connection_specification_name(BASE).0]);
+    check("L115", &names.unwrap());
 }
 
 // ---- integer shard keys (D2942) ----

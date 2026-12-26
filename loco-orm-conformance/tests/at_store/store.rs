@@ -663,7 +663,7 @@ async fn store__test_serialize_stored_nested_attributes() {
         .set(
             NestedStoreUser::settings,
             Json(NestedSettings {
-                color: Some(color),
+                color: Some(color.clone()),
                 homepage: Some("rails".to_owned()),
             }),
         )
@@ -675,9 +675,14 @@ async fn store__test_serialize_stored_nested_attributes() {
     let jenny = |d: &NestedSettings| d.color.as_ref().and_then(|c| c.get("jenny").cloned());
     // L240: the document is a typed value, so the "indifferent hash" class check is that it
     // reads back as the document that was written.
-    check("L240", &doc.color.is_some());
+    let row = NestedStoreUser::find(jamis.id).on(&tx).await.unwrap();
+    let stored = row.settings.map(|j| j.0).unwrap_or_default();
+    let written = |d: &NestedSettings| {
+        d.color.as_ref() == Some(&color) && d.homepage.as_deref() == Some("rails")
+    };
+    check("L240", &(written(&doc) && written(&stored)));
     check("L241", &jenny(&doc));
-    check("L242", &jenny(&doc));
+    check("L242", &jenny(&stored));
 }
 
 #[tokio::test]

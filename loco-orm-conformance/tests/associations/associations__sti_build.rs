@@ -2,10 +2,13 @@
 //! `firm.build_account` and `client.build_firm` answer the class the `type` column names. A kind
 //! that is not in the hierarchy does not compile (see `tests/ui/associations__*__test_building_*`).
 #![allow(non_snake_case)]
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
 #[db_enum]
 pub enum SbKind {
+    #[stored("Company")]
+    Company,
     #[stored("Client")]
     Client,
     #[stored("Firm")]
@@ -45,10 +48,10 @@ async fn associations__has_many_associations__test_building_the_associated_objec
 #[tokio::test]
 async fn associations__has_many_associations__test_building_the_associated_object_with_explicit_sti_base_class(
 ) {
-    let cx = Cx::new(&["companies"]).await;
-    let tx = cx.tx().await;
-    let owner = SbCompany::find(Id::new(1)).on(&tx).await.unwrap();
-    let built = owner.assoc(SbCompany::companies).build(SbCompany::new());
+    let _cx = Cx::new(&["companies"]).await;
+    let built = SbCompany::new()
+        .related(SbCompany::companies)
+        .build(SbCompany::new().set(SbCompany::type_, SbKind::Company));
     check("L365", &class(built.get(SbCompany::type_)));
 }
 
@@ -80,7 +83,9 @@ async fn associations__has_one_associations__test_building_the_associated_object
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
     let owner = SbCompany::find(Id::new(1)).on(&tx).await.unwrap();
-    let built = owner.assoc(SbCompany::account).build(SbCompany::new());
+    let built = owner
+        .assoc(SbCompany::account)
+        .build(SbCompany::new().set(SbCompany::type_, SbKind::Company));
     check("L335", &class(built.get(SbCompany::type_)));
 }
 
@@ -112,8 +117,15 @@ async fn associations__belongs_to_associations__test_building_the_belonging_obje
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
     let owner = SbCompany::find(Id::new(1)).on(&tx).await.unwrap();
-    let built = owner.assoc(SbCompany::firm).build(SbCompany::new());
-    check("L446", &class(built.get(SbCompany::type_)));
+    let built = owner
+        .assoc(SbCompany::firm)
+        .build(SbCompany::new().set(SbCompany::type_, SbKind::Company));
+    check_held(
+        "L446#0",
+        &["assert_kind_of"],
+        built.get(SbCompany::type_) == Some(SbKind::Company),
+    );
+    check("L446#0", &class(built.get(SbCompany::type_)));
 }
 
 #[tokio::test]

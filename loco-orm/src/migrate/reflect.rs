@@ -287,6 +287,16 @@ impl DbColumn {
         }
     }
 
+    /// [`default_text`](Self::default_text) for a new record: bytes, which text cannot hold, are a NUL and their hex.
+    pub(crate) fn default_value(&self) -> Option<String> {
+        let raw = peel_casts(self.default_sql.as_deref()?.trim());
+        let hex = hex_literal(raw, matches!(self.ty, DbColumnType::Blob));
+        match hex {
+            Some(hex) => Some(format!("\0{hex}")),
+            None => self.default_text().map(str::to_owned),
+        }
+    }
+
     /// Rails' `column.default_function` (PostgreSQL): the catalog's default text when the column has no literal default
     /// and the text looks like a function call, a `(..)::type` cast, `CURRENT_DATE` or `CURRENT_TIMESTAMP`
     /// (`%r{\w+\(.*\)|\(.*\)::\w+|CURRENT_DATE|CURRENT_TIMESTAMP}`). Any other expression
@@ -2964,6 +2974,15 @@ fn peel_casts(mut s: &str) -> &str {
     s
 }
 
+/// The hex digits of a binary literal: SQLite's `x'..'`, and PostgreSQL's `'\x..'` in a `bytea` column.
+fn hex_literal(s: &str, bytea: bool) -> Option<&str> {
+    s.strip_prefix("x'")
+        .or_else(|| s.strip_prefix("X'"))
+        .or_else(|| s.strip_prefix("'\\x").filter(|_| bytea))
+        .and_then(|x| x.strip_suffix('\''))
+        .filter(|h| h.len().is_multiple_of(2) && h.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
 /// Rails' `column.default`: the literal without quotes or a cast. A `binary` column's
 /// default is printed as hex (`x'..'` on SQLite, `'\x..'::bytea` on PostgreSQL); it reads
 /// back as the bytes' text.
@@ -2973,18 +2992,20 @@ fn parse_default(raw: &str, binary: bool) -> Option<DbDefault> {
     if s.eq_ignore_ascii_case("null") {
         return None;
     }
-    if binary {
-        let hex = s
-            .strip_prefix("x'")
-            .or_else(|| s.strip_prefix("X'"))
-            .or_else(|| s.strip_prefix("'\\x"))
-            .and_then(|x| x.strip_suffix('\''));
-        if let Some(text) = hex.and_then(hex_text) {
-            return Some(DbDefault::Literal(text));
-        }
+    if let Some(text) = hex_literal(s, true).filter(|_| binary).and_then(hex_text) {
+        return Some(DbDefault::Literal(text));
     }
     if let Some(q) = s.strip_prefix('\'').and_then(|x| x.strip_suffix('\'')) {
         return Some(DbDefault::Literal(q.replace("''", "'")));
+    }
+    // SQLite reads a double-quoted default as a string.
+    if let Some(q) = s
+        .strip_prefix('"')
+        .and_then(|x| x.strip_suffix('"'))
+        .map(|q| q.replace("\"\"", "\0"))
+        .filter(|q| !q.contains('"'))
+    {
+        return Some(DbDefault::Literal(q.replace('\0', "\"")));
     }
     let literal = s.parse::<f64>().is_ok()
         || s.eq_ignore_ascii_case("true")

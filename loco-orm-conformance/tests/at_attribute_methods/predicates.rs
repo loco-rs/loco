@@ -1,20 +1,21 @@
 //! Attribute predicates of `attribute_methods_test.rb` (D254): `attribute_present?(:x)` is
 //! `shape.present(col)` and `x?` is `row.predicate(col)` or, for a value read from anywhere,
 //! `value.predicate()`. The attribute's own type decides, never a column name.
+use loco_orm::raw::{self, WithValues};
+use loco_orm::types::{cast, Attr, AttributeInput};
 use loco_orm::{sql, Attribute};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::b::Boolean;
 use loco_orm_conformance::schema::c::Company;
 use loco_orm_conformance::schema::d::Developer;
 
-use crate::models::AtTopic;
+use crate::models::{AtTopic, AtUserDefined};
 
 const FIXTURES: &[&str] = &["topics", "developers", "companies"];
 
-/// `ActiveModel::Type::Boolean::FALSE_VALUES`.
-const FALSE_VALUES: [&str; 12] = [
-    "0", "f", "F", "false", "FALSE", "off", "OFF", "t0", "n", "N", "no", "NO",
-];
+/// The texts of `ActiveModel::Type::Boolean::FALSE_VALUES`; Rails lists each as a string and as a
+/// symbol, after `false` and `0`.
+const FALSE_VALUES: [&str; 7] = ["0", "f", "F", "false", "FALSE", "off", "OFF"];
 
 #[tokio::test]
 async fn attribute_methods__test_attribute_present() {
@@ -129,55 +130,85 @@ async fn attribute_methods__test_number_attribute_predicate() {
 #[tokio::test]
 async fn attribute_methods__test_user_defined_text_attribute_predicate() {
     let _cx = Cx::new(&[]).await;
-    check("L600", &"text".to_owned().predicate());
+    let topic = |value: AttributeInput| {
+        AtUserDefined::new().set(AtUserDefined::user_defined_text, Attr::cast(value).unwrap())
+    };
+    let predicate =
+        |value: AttributeInput| topic(value).predicate(AtUserDefined::user_defined_text);
+    check("L600", &predicate("text".into()));
+    check("L604", &predicate(false.into()));
+    check("L604", &predicate(0_i64.into()));
     for value in FALSE_VALUES {
-        check("L604", &value.to_owned().predicate());
+        // The string, then the symbol.
+        check("L604", &predicate(value.into()));
+        check("L604", &predicate(value.into()));
     }
 }
 
 #[tokio::test]
 async fn attribute_methods__test_user_defined_date_attribute_predicate() {
     let _cx = Cx::new(&[]).await;
-    check("L616", &chrono::Utc::now().date_naive().predicate());
+    let topic = AtUserDefined::new().set(
+        AtUserDefined::user_defined_date,
+        chrono::Utc::now().date_naive(),
+    );
+    check("L616", &topic.predicate(AtUserDefined::user_defined_date));
 }
 
 #[tokio::test]
 async fn attribute_methods__test_user_defined_datetime_attribute_predicate() {
     let _cx = Cx::new(&[]).await;
-    check("L627", &chrono::Utc::now().naive_utc().predicate());
+    let topic = AtUserDefined::new().set(
+        AtUserDefined::user_defined_datetime,
+        chrono::Utc::now().naive_utc(),
+    );
+    check(
+        "L627",
+        &topic.predicate(AtUserDefined::user_defined_datetime),
+    );
 }
 
 #[tokio::test]
 async fn attribute_methods__test_user_defined_time_attribute_predicate() {
     let _cx = Cx::new(&[]).await;
-    check("L638", &chrono::Utc::now().time().predicate());
+    let topic =
+        AtUserDefined::new().set(AtUserDefined::user_defined_time, chrono::Utc::now().time());
+    check("L638", &topic.predicate(AtUserDefined::user_defined_time));
 }
 
 #[tokio::test]
 async fn attribute_methods__test_user_defined_json_attribute_predicate() {
     let _cx = Cx::new(&[]).await;
-    check("L649", &serde_json::json!({"key": "value"}).predicate());
+    let topic = |value| AtUserDefined::new().set(AtUserDefined::user_defined_json, value);
+    let predicate = |value| topic(value).predicate(AtUserDefined::user_defined_json);
+    check("L649", &predicate(serde_json::json!({"key": "value"})));
     // `assert_not_predicate` records the assertion outcome: the refuted predicate held false.
-    check("L652", &!serde_json::json!({}).predicate());
+    check("L652", &!predicate(serde_json::json!({})));
 }
 
 #[tokio::test]
 async fn attribute_methods__test_custom_field_attribute_predicate() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `SELECT c1.*, c2.type AS string_value, c2.rating AS int_value FROM companies c1, companies
-    // c2 WHERE c1.firm_id = c2.id AND c1.id = 2`: the two columns of company 2's firm.
-    let client = Company::find(Id::new(2)).on(&tx).await.expect("client");
-    let firm = Company::find(Id::new(client.firm_id.expect("firm")))
-        .on(&tx)
-        .await
-        .expect("firm");
-    check("L663", &firm.type_);
-    check("L664", &firm.type_.predicate());
-    check("L667", &!Some("  ".to_owned()).predicate());
-    check("L669", &firm.rating);
-    check("L670", &firm.rating.predicate());
-    check("L673", &!Some(0_i64).predicate());
+    let mut object = raw::query::<WithValues<Company, (Option<String>, Option<i64>)>>(
+        "SELECT c1.*, c2.type as string_value, c2.rating as int_value \
+         FROM companies c1, companies c2 WHERE c1.firm_id = c2.id AND c1.id = 2",
+    )
+    .first()
+    .on(&tx)
+    .await
+    .unwrap()
+    .unwrap()
+    .values;
+    check("L663", &object.0);
+    check("L664", &object.0.predicate());
+    object.0 = Some("  ".to_owned());
+    check("L667", &!object.0.predicate());
+    check("L669", &object.1);
+    check("L670", &object.1.predicate());
+    // `object.int_value = "0"`, cast by the column's type.
+    object.1 = cast::integer("0");
+    check("L673", &!object.1.predicate());
 }
 
 #[tokio::test]

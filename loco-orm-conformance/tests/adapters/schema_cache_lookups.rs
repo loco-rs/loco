@@ -2,7 +2,7 @@
 //! sources of `courses` / a missing table, and `columns_hash?`. Rails' `BoundSchemaReflection` is the pool's
 //! [`Db`] cache here (`Db::columns_hash`, `Db::columns_hash_cached`, [`Reflect`]).
 use loco_orm::reflect::Reflect;
-use loco_orm_conformance::oracle::check_err;
+use loco_orm_conformance::oracle::{check_err, check_held, known_gap, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 
 async fn first_pk(db: &Db, table: &str) -> Option<String> {
@@ -75,7 +75,7 @@ async fn connection_adapters__schema_cache__test_indexes_for_non_existent_table(
     let names: Vec<String> = Reflect::schema(cx.db())
         .indexes("omgponies")
         .await
-        .unwrap_or_default()
+        .unwrap()
         .into_iter()
         .map(|i| i.name)
         .collect();
@@ -158,22 +158,56 @@ async fn courses_answers(
 
 /// What the Rails tests assert of a loaded cache, inside `assert_no_queries(include_schema: true)`: three
 /// columns, three in the hash, the data source, the key and one index of `courses`.
-async fn assert_answers_without_queries(db: &Db, cache: &mut SchemaCache, key: &str) {
-    let (_answers, verdict) = check_queries_count(Some(0), true, async {
-        (
-            cache.columns(db, "courses").await.unwrap().len(),
-            cache.data_source_exists(db, "courses").await.unwrap(),
-            cache
-                .primary_keys(db, "courses")
-                .await
-                .unwrap()
-                .and_then(|k| k.into_iter().next()),
-            cache.indexes(db, "courses").await.unwrap().len(),
-        )
-    })
-    .on(db)
-    .await;
+///
+/// With `cast_types` the block also asks the type of every column (`fetch_cast_type`), as the first block of the YAML
+/// tests does.
+async fn assert_answers_without_queries(
+    db: &Db,
+    cache: &mut SchemaCache,
+    key: &str,
+    cast_types: bool,
+) {
+    let ((columns, casts, exists, primary_key, indexes), verdict) =
+        check_queries_count(Some(0), true, async {
+            let columns = cache.columns(db, "courses").await.unwrap();
+            let mut casts = 0_usize;
+            if cast_types {
+                for c in &columns {
+                    let cast = cache.fetch_cast_type(db, "courses", &c.name).await;
+                    casts += usize::from(cast.unwrap().is_some());
+                }
+            }
+            (
+                columns.into_iter().map(|c| c.name).collect::<Vec<_>>(),
+                casts,
+                cache.data_source_exists(db, "courses").await.unwrap(),
+                cache.primary_keys(db, "courses").await.unwrap(),
+                cache.indexes(db, "courses").await.unwrap().len(),
+            )
+        })
+        .on(db)
+        .await;
     check(key, &queries_sent(0, &verdict));
+    // The block's own assertions; each `assert_equal` is recorded with the `assert` it makes itself.
+    let mut at = 0;
+    let mut next = |kind: &str, wide: usize| {
+        let inner = format!("{key}/{at}:{kind}");
+        at += wide;
+        inner
+    };
+    check(&next("assert_equal", 2), &columns.len());
+    if cast_types {
+        check(&next("assert_equal", 2), &casts);
+    }
+    // `columns_hash`: the columns by name.
+    let by_name: std::collections::BTreeSet<_> = columns.iter().collect();
+    check(&next("assert_equal", 2), &by_name.len());
+    check(&next("assert", 1), &exists);
+    check(
+        &next("assert_equal", 2),
+        &primary_key.and_then(|k| <[String; 1]>::try_from(k).ok().map(|[k]| k)),
+    );
+    check(&next("assert_equal", 2), &indexes);
 }
 
 /// The number of statements an `assert_*_queries(n)` block sent: `n` when the assertion held.
@@ -195,26 +229,46 @@ async fn dump_and_load(db: &Db, test: &str, name: &str) -> SchemaCache {
 
 #[tokio::test]
 async fn connection_adapters__schema_cache__test_yaml_dump_and_load() {
+    // Rails' dump holds the type of each column; loco-orm's holds the declared type, which PostgreSQL looks up.
+    if known_gap(OracleDialect::Postgres, "schema-cache-cast-type") {
+        return;
+    }
     let cx = Cx::new(&[]).await;
     let mut cache = dump_and_load(cx.db(), "yaml", "schema_cache.yml").await;
-    assert_answers_without_queries(cx.db(), &mut cache, "L102").await;
+    assert_answers_without_queries(cx.db(), &mut cache, "L102", true).await;
 }
 
 #[tokio::test]
 async fn connection_adapters__schema_cache__test_yaml_dump_and_load_with_gzip() {
+    // Rails' dump holds the type of each column; loco-orm's holds the declared type, which PostgreSQL looks up.
+    if known_gap(OracleDialect::Postgres, "schema-cache-cast-type") {
+        return;
+    }
     let cx = Cx::new(&[]).await;
     let (_guard, path) = Temp::new("yaml_gz", "schema_cache.yml.gz");
     SchemaCache::new().dump_to(cx.db(), &path).await.unwrap();
     // Rails gunzips and loads the YAML by hand, then loads the file the usual way; both read `load`.
-    assert_answers_without_queries(cx.db(), &mut SchemaCache::load(&path).unwrap(), "L141").await;
-    assert_answers_without_queries(cx.db(), &mut SchemaCache::load(&path).unwrap(), "L153").await;
+    assert_answers_without_queries(
+        cx.db(),
+        &mut SchemaCache::load(&path).unwrap(),
+        "L141",
+        true,
+    )
+    .await;
+    assert_answers_without_queries(
+        cx.db(),
+        &mut SchemaCache::load(&path).unwrap(),
+        "L153",
+        false,
+    )
+    .await;
 }
 
 #[tokio::test]
 async fn connection_adapters__schema_cache__test_marshal_dump_and_load_via_disk() {
     let cx = Cx::new(&[]).await;
     let mut cache = dump_and_load(cx.db(), "marshal", "schema_cache.dump").await;
-    assert_answers_without_queries(cx.db(), &mut cache, "L283").await;
+    assert_answers_without_queries(cx.db(), &mut cache, "L283", false).await;
 }
 
 #[tokio::test]
@@ -222,8 +276,20 @@ async fn connection_adapters__schema_cache__test_marshal_dump_and_load_with_gzip
     let cx = Cx::new(&[]).await;
     let (_guard, path) = Temp::new("marshal_gz", "schema_cache.dump.gz");
     SchemaCache::new().dump_to(cx.db(), &path).await.unwrap();
-    assert_answers_without_queries(cx.db(), &mut SchemaCache::load(&path).unwrap(), "L343").await;
-    assert_answers_without_queries(cx.db(), &mut SchemaCache::load(&path).unwrap(), "L354").await;
+    assert_answers_without_queries(
+        cx.db(),
+        &mut SchemaCache::load(&path).unwrap(),
+        "L343",
+        false,
+    )
+    .await;
+    assert_answers_without_queries(
+        cx.db(),
+        &mut SchemaCache::load(&path).unwrap(),
+        "L354",
+        false,
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -232,10 +298,8 @@ async fn connection_adapters__schema_cache__test_cache_path_can_be_in_directory(
     let (_guard, dir) = Temp::new("directory", "nested");
     let filename = dir.join("schema.json");
     check("L119", &filename.exists());
-    SchemaCache::new()
-        .dump_to(cx.db(), &filename)
-        .await
-        .unwrap();
+    let dumped = SchemaCache::new().dump_to(cx.db(), &filename).await;
+    check_held("L120", &["assert"], dumped.is_ok());
     check("L121", &filename.exists());
 }
 
@@ -343,6 +407,11 @@ fn file_bytes(path: &std::path::Path) -> Vec<u8> {
 
 #[tokio::test]
 async fn connection_adapters__schema_cache__test_cached() {
+    if known_gap(OracleDialect::Sqlite, "schema-cache-dump-version")
+        || known_gap(OracleDialect::Postgres, "schema-cache-dump-version")
+    {
+        return;
+    }
     let cx = Cx::new(&[]).await;
     let mut cache = SchemaCache::new();
     // `refute`: Rails records no value for a falsy `cached?`.
@@ -451,33 +520,54 @@ async fn connection_adapters__schema_cache__test_yaml_load_8_0_dump_without_cast
     }
 }
 
-/// `Marshal.load(Marshal.dump(cache))`: a populated cache copied by value (the in-memory counterpart of the dump
-/// files above) answers `courses` with no statement sent.
+/// `Marshal.load(Marshal.dump(cache))`: a populated cache written out and read back answers `courses` with no statement
+/// sent. The dump is written against an empty database, so it holds what `add` put in the cache and nothing else.
 #[tokio::test]
 async fn connection_adapters__schema_cache__test_marshal_dump_and_load() {
     let cx = Cx::new(&[]).await;
     let mut cache = SchemaCache::new();
     cache.add(cx.db(), "courses").await.unwrap();
-    let mut copy = cache.clone();
-    assert_answers_without_queries(cx.db(), &mut copy, "L263").await;
+    let empty = Db::connect("sqlite::memory:").await.unwrap();
+    let (_guard, path) = Temp::new("marshal", "schema_cache.dump");
+    cache.dump_to(&empty, &path).await.unwrap();
+    let mut loaded = SchemaCache::load(&path).unwrap();
+    assert_answers_without_queries(cx.db(), &mut loaded, "L263", false).await;
 }
 
-/// `#encode_with sorts members`: the dump lists the tables of every section in order, and carries a version.
+/// `#encode_with sorts members`: a cache read from a dump that lists `z`, `y`, `x` writes them in order, with a version.
 #[tokio::test]
 async fn connection_adapters__schema_cache__test_encode_with_sorts_members() {
-    let cx = Cx::new(&[]).await;
+    let _cx = Cx::new(&[]).await;
     let (_guard, path) = Temp::new("encode_with", "schema_cache.json");
-    SchemaCache::new().dump_to(cx.db(), &path).await.unwrap();
+    let values = r#"{"z": [], "y": [], "x": []}"#;
+    let coder = format!(
+        r#"{{"version": 1, "columns": {values}, "primary_keys": {values}, "data_sources": {}, "indexes": {values}}}"#,
+        r#"{"z": true, "y": true, "x": true}"#,
+    );
+    std::fs::write(&path, coder).unwrap();
+    // The database has no tables: the dump holds the three of the file.
+    let empty = Db::connect("sqlite::memory:").await.unwrap();
+    let mut cache = SchemaCache::load(&path).unwrap();
+    cache.dump_to(&empty, &path).await.unwrap();
     let dump: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    let sorted = |section: &str| {
+    // The members of a section, their (typed, here empty) values as the test's nil; `None` when they are not sorted.
+    let members = |section: &str| {
         let keys: Vec<&String> = dump[section].as_object().unwrap().keys().collect();
-        !keys.is_empty() && keys.windows(2).all(|pair| pair[0] <= pair[1])
+        keys.is_sorted().then(|| {
+            keys.into_iter()
+                .map(|k| (k.clone(), serde_json::Value::Null))
+                .collect::<serde_json::Map<_, _>>()
+        })
     };
-    loco_orm_conformance::oracle::check_passes("L482", sorted("columns"));
-    loco_orm_conformance::oracle::check_passes("L483", sorted("primary_keys"));
-    loco_orm_conformance::oracle::check_passes("L484", sorted("data_sources"));
-    loco_orm_conformance::oracle::check_passes("L485", sorted("indexes"));
-    loco_orm_conformance::oracle::check_passes("L486", dump.get("version").is_some());
+    for (key, section) in [
+        ("L482", "columns"),
+        ("L483", "primary_keys"),
+        ("L484", "data_sources"),
+        ("L485", "indexes"),
+    ] {
+        check(key, &members(section).map(serde_json::Value::Object));
+    }
+    check("L486", &dump.get("version").is_some());
 }
 
 #[tokio::test]

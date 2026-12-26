@@ -4,6 +4,7 @@
 //! `preload` / `includes` are typed loads) reads as none / empty.
 use loco_orm::sql::raw_expr;
 use loco_orm_conformance::mig::Sym;
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::oracle::{check_held, unchecked};
 use loco_orm_conformance::prelude::*;
 
@@ -98,7 +99,13 @@ impl loco_orm::Extension for Mod1 {
 /// `references` and `includes`; `merge(self)` keeps each once.
 #[tokio::test]
 async fn relation__test_multi_values_deduplication_with_merge() {
-    let _cx = Cx::new(&[]).await;
+    if known_gap(OracleDialect::Sqlite, "merge-eager-load-twice")
+        || known_gap(OracleDialect::Postgres, "merge-eager-load-twice")
+    {
+        return;
+    }
+    let cx = Cx::new(&["posts", "authors"]).await;
+    let tx = cx.tx().await;
     let q = loco_orm_conformance::ar::rq::RqPost::query()
         .unscope(loco_orm::Clause::Where)
         .extending::<Mod1>()
@@ -107,8 +114,36 @@ async fn relation__test_multi_values_deduplication_with_merge() {
         .with_cte(&loco_orm_conformance::ar::rq::RqPost::with_tags_cte());
     let merged = q.clone().merge(q.clone());
     let (own, got) = (q.values(), merged.values());
-    for _ in ["includes", "eager_load", "preload", "select", "group"] {
-        unchecked("L59", &["assert_equal"], IN_THE_TYPE);
+    // `includes`, `eager_load` and `preload` hold their relation in the type: what they load shows in the
+    // statements, and a merge with itself sends the same ones.
+    let posts = loco_orm_conformance::ar::rq::RqPost::query;
+    let author = loco_orm_conformance::ar::rq::RqPost::author;
+    let (_, includes) = capture(posts().includes(author).all().on(&tx)).await;
+    let merged = posts().includes(author).merge(posts().includes(author));
+    let (_, includes_merged) = capture(merged.all().on(&tx)).await;
+    let (_, joined) = capture(posts().eager_load(author).all().on(&tx)).await;
+    let merged = posts().eager_load(author).merge(posts().eager_load(author));
+    let (_, joined_merged) = capture(merged.all().on(&tx)).await;
+    let (_, preload) = capture(posts().preload(author).all().on(&tx)).await;
+    let merged = posts().preload(author).merge(posts().preload(author));
+    let (_, preload_merged) = capture(merged.all().on(&tx)).await;
+    for (own, merged, sent) in [
+        (includes, includes_merged, 2),
+        (joined, joined_merged, 1),
+        (preload, preload_merged, 2),
+    ] {
+        check_held("L59", &["assert_equal"], own.statements.len() == sent);
+        check_held(
+            "L60",
+            &["assert_equal"],
+            merged.statements == own.statements,
+        );
+    }
+    // A selection and a grouping hold their columns; neither can be merged.
+    let selected = posts().select(loco_orm_conformance::ar::rq::RqPost::title);
+    let grouped = posts().group(loco_orm_conformance::ar::rq::RqPost::title);
+    for held in [selected.select_values(), grouped.group_values()] {
+        check_held("L59", &["assert_equal"], held == ["title"]);
         unchecked("L60", &["assert_equal"], IN_THE_TYPE);
     }
     // `order`, `joins`, `left_outer_joins`, `references`: each once in the query and in the merge.
@@ -152,7 +187,7 @@ async fn relation__test_multi_values_deduplication_with_merge() {
         "authors",
     );
     // `extending`: [Module], `unscope`: [:where], `optimizer_hints`, `annotate`, `includes`.
-    check_held("L59", &["assert_equal"], !own.extending.is_empty());
+    check_held("L59", &["assert_equal"], own.extending == ["Mod1"]);
     check_held("L60", &["assert_equal"], got.extending == own.extending);
     check(
         "L59",
@@ -168,13 +203,13 @@ async fn relation__test_multi_values_deduplication_with_merge() {
             .map(|_| Sym::new("where"))
             .collect::<Vec<_>>(),
     );
-    check_held("L59", &["assert_equal"], !own.optimizer_hints.is_empty());
+    check_held("L59", &["assert_equal"], own.optimizer_hints == ["bar"]);
     check_held(
         "L60",
         &["assert_equal"],
         got.optimizer_hints == own.optimizer_hints,
     );
-    check_held("L59", &["assert_equal"], !own.annotate.is_empty());
+    check_held("L59", &["assert_equal"], own.annotate == ["foo"]);
     check_held("L60", &["assert_equal"], got.annotate == own.annotate);
     check_held("L59", &["assert_equal"], own.with.len() == 1);
     check_held("L60", &["assert_equal"], got.with.len() == 1);
@@ -186,4 +221,46 @@ async fn relation__test_relations_can_be_created_with_a_values_hash() {
     // `Relation.new(FakeKlass, values: { select: [:foo] })`
     let q = XeKlass::query().select(XeKlass::foo);
     check("L213", &syms(q.select_values()));
+}
+
+/// `posts` with an attribute of its own for `select("'title' as post_title")`.
+#[model(table_name = "posts")]
+pub struct XePost {
+    pub id: Id<XePost>,
+    pub title: String,
+    #[transient]
+    pub post_title: Option<String>,
+}
+
+/// A record read with `select` knows which columns it has.
+#[tokio::test]
+async fn relation__test_respond_to_for_non_selected_element() {
+    let cx = Cx::new(&["posts"]).await;
+    let tx = cx.tx().await;
+    let post = loco_orm_conformance::models::Post::query()
+        .select_partial(loco_orm_conformance::models::Post::title)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check_held(
+        "L305",
+        &["refute_respond_to"],
+        !post.has(loco_orm_conformance::models::Post::body)
+            && post.has(loco_orm_conformance::models::Post::title),
+    );
+    // `select("'title' as post_title")`: the alias is not the column.
+    let aliased = XePost::query()
+        .select_partial(raw_expr::<String>("'title'").read_as(XePost::post_title))
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check_held(
+        "L308",
+        &["refute_respond_to"],
+        !aliased.has(XePost::title) && aliased.has(XePost::post_title),
+    );
 }

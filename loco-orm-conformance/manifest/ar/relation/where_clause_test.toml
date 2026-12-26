@@ -76,8 +76,8 @@ area = "querying"
 ruby = "test_merge_allows_for_columns_with_the_same_name_from_different_tables"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "compile-fail"
-decision = "D844"
+status = "port"
+decision = "D4100"
 
 [[test]]
 id = "relation__where_clause__test_merge_with_or_and_correctly_handles_sql_literals_and_attributes"
@@ -157,8 +157,8 @@ area = "querying"
 ruby = "test_ast_wraps_any_SQL_literals_in_parenthesis"
 class = "ActiveRecord::Relation::WhereClauseTest"
 kind = "test"
-status = "compile-fail"
-decision = "D844"
+status = "port"
+decision = "D4100"
 
 [[test]]
 id = "relation__where_clause__test_ast_removes_any_empty_strings"

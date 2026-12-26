@@ -1,11 +1,20 @@
 //! `tasks/database_tasks_test.rb`, the `create_current` / `drop_current` rows (unit XE, D2400). Rails stubs
 //! `DatabaseTasks.create` and asserts it was called with each configuration of the environments a task covers;
-//! here the databases are SQLite files in a scratch directory and the assertion is which files exist
-//! afterwards (Rails' `development` task covers `test` too, unless `SKIP_TEST_DATABASE`).
-use loco_orm::migrate::{DatabaseTasks, DbConfig, EnvConfigs};
+//! here the databases are SQLite files in a scratch directory, and the assertion is which configurations the task
+//! reports, in order, and which files exist afterwards (Rails' `development` task covers `test` too, unless
+//! `SKIP_TEST_DATABASE`).
+use loco_orm::migrate::{
+    AdapterTask, CreateReport, DatabaseTasks, DbConfig, EnvConfigs, TaskFuture,
+};
 use loco_orm::Db;
+use loco_orm_conformance::oracle::{known_gap, rails_skipped, unchecked, use_class, Dialect};
 use loco_orm_conformance::prelude::*;
 use std::path::PathBuf;
+
+/// Something Rails has here and loco-orm lacks: the port stops, and the report records the gap.
+fn gap(slug: &str) -> bool {
+    known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
+}
 
 const ENVS: [&str; 3] = ["development", "test", "production"];
 
@@ -30,8 +39,9 @@ fn world(tag: &str, three_tier: bool) -> World {
         let mut dbs = Vec::new();
         for name in names {
             let file = root.join(format!("{env}-{name}.sqlite3"));
+            // Rails' `config_for(env, name)`: the report names both.
             dbs.push(DbConfig::named(
-                name,
+                &format!("{env}/{name}"),
                 &format!("sqlite://{}", file.display()),
             ));
             files.push((env, file));
@@ -39,6 +49,37 @@ fn world(tag: &str, three_tier: bool) -> World {
         configs = configs.env(env, dbs);
     }
     World { configs, files }
+}
+
+/// The names of every configuration of `envs`, in Rails' order: by environment, then as configured.
+fn configs_of(w: &World, envs: &[&str]) -> Vec<String> {
+    envs.iter()
+        .flat_map(|env| w.configs.for_env(env, None))
+        .map(|c| c.name.clone())
+        .collect()
+}
+
+/// `assert_called_for_configs(:create | :drop, [..])`: the task ran for each configuration of `envs`, in order,
+/// and warned about none.
+fn ran_for(w: &World, report: &CreateReport, envs: &[&str]) -> bool {
+    report.done == configs_of(w, envs) && report.warnings.is_empty()
+}
+
+/// Rails' `production`: one or two databases on remote hosts. `.invalid` never resolves.
+fn remote(names: &[&str]) -> EnvConfigs {
+    let dbs = names
+        .iter()
+        .map(|n| DbConfig::named(n, &format!("postgres://{n}-db-host.invalid/{n}-db")))
+        .collect();
+    EnvConfigs::new().env("production", dbs)
+}
+
+/// Whether the task tried the remote databases: it asked the host, or ran for each of `names`.
+fn tried_remote(result: &loco_orm::Result<CreateReport>, names: &[&str]) -> bool {
+    result.as_ref().map_or_else(
+        |e| e.to_string().contains(names[0]),
+        |report| report.done == names,
+    )
 }
 
 fn existing(w: &World, envs: &[&str]) -> bool {
@@ -54,10 +95,14 @@ async fn tasks__database_tasks__test_creates_current_environment_database() {
     }
     let _cx = Cx::new(&[]).await;
     let w = world("est_creates_current_environment_database", false);
-    DatabaseTasks::create_current(&w.configs, "test", false)
+    let report = DatabaseTasks::create_current(&w.configs, "test", false)
         .await
         .unwrap();
-    check_held("L582", &["assert"], existing(&w, &["test"]));
+    check_held(
+        "L582",
+        &["assert"],
+        ran_for(&w, &report, &["test"]) && existing(&w, &["test"]),
+    );
 }
 
 #[tokio::test]
@@ -66,11 +111,13 @@ async fn tasks__database_tasks__test_creates_current_environment_database_with_u
         return;
     }
     let _cx = Cx::new(&[]).await;
-    let w = world("es_current_environment_database_with_url", false);
-    DatabaseTasks::create_current(&w.configs, "production", false)
-        .await
-        .unwrap();
-    check_held("L596", &["assert"], existing(&w, &["production"]));
+    // Rails looks at no host here: only `create_all` leaves a remote database alone.
+    if gap("current-tasks-remote-host") {
+        return;
+    }
+    let names = &["primary"];
+    let r = DatabaseTasks::create_current(&remote(names), "production", false).await;
+    check_held("L596", &["assert"], tried_remote(&r, names));
 }
 
 #[tokio::test]
@@ -81,10 +128,14 @@ async fn tasks__database_tasks__test_creates_test_and_development_databases_when
     }
     let _cx = Cx::new(&[]).await;
     let w = world("ent_databases_when_env_was_not_specified", false);
-    DatabaseTasks::create_current(&w.configs, "development", false)
+    let report = DatabaseTasks::create_current(&w.configs, "development", false)
         .await
         .unwrap();
-    check_held("L49", &["assert"], existing(&w, &["development", "test"]));
+    check_held(
+        "L49",
+        &["assert"],
+        ran_for(&w, &report, &["development", "test"]) && existing(&w, &["development", "test"]),
+    );
 }
 
 #[tokio::test]
@@ -95,10 +146,14 @@ async fn tasks__database_tasks__test_creates_test_and_development_databases_when
     }
     let _cx = Cx::new(&[]).await;
     let w = world("_databases_when_rails_env_is_development", false);
-    DatabaseTasks::create_current(&w.configs, "development", false)
+    let report = DatabaseTasks::create_current(&w.configs, "development", false)
         .await
         .unwrap();
-    check_held("L49", &["assert"], existing(&w, &["development", "test"]));
+    check_held(
+        "L49",
+        &["assert"],
+        ran_for(&w, &report, &["development", "test"]) && existing(&w, &["development", "test"]),
+    );
 }
 
 #[tokio::test]
@@ -109,10 +164,14 @@ async fn tasks__database_tasks__test_creates_development_database_without_test_d
     }
     let _cx = Cx::new(&[]).await;
     let w = world("ut_test_database_when_skip_test_database", false);
-    DatabaseTasks::create_current(&w.configs, "development", true)
+    let report = DatabaseTasks::create_current(&w.configs, "development", true)
         .await
         .unwrap();
-    check_held("L49", &["assert"], existing(&w, &["development"]));
+    check_held(
+        "L49",
+        &["assert"],
+        ran_for(&w, &report, &["development"]) && existing(&w, &["development"]),
+    );
 }
 
 #[tokio::test]
@@ -122,6 +181,9 @@ async fn tasks__database_tasks__test_establishes_connection_for_the_given_enviro
     }
     let _cx = Cx::new(&[]).await;
     let w = world("es_connection_for_the_given_environments", false);
+    if gap("create-current-connection") {
+        return;
+    }
     DatabaseTasks::create_current(&w.configs, "development", false)
         .await
         .unwrap();
@@ -144,10 +206,14 @@ async fn tasks__database_tasks__test_creates_current_environment_database_2() {
     }
     let _cx = Cx::new(&[]).await;
     let w = world("t_creates_current_environment_database_2", true);
-    DatabaseTasks::create_current(&w.configs, "test", false)
+    let report = DatabaseTasks::create_current(&w.configs, "test", false)
         .await
         .unwrap();
-    check_held("L49", &["assert"], existing(&w, &["test"]));
+    check_held(
+        "L49",
+        &["assert"],
+        ran_for(&w, &report, &["test"]) && existing(&w, &["test"]),
+    );
 }
 
 #[tokio::test]
@@ -156,11 +222,13 @@ async fn tasks__database_tasks__test_creates_current_environment_database_with_u
         return;
     }
     let _cx = Cx::new(&[]).await;
-    let w = world("_current_environment_database_with_url_2", true);
-    DatabaseTasks::create_current(&w.configs, "production", false)
-        .await
-        .unwrap();
-    check_held("L49", &["assert"], existing(&w, &["production"]));
+    // Rails looks at no host here: only `create_all` leaves a remote database alone.
+    if gap("current-tasks-remote-host") {
+        return;
+    }
+    let names = &["primary", "secondary"];
+    let r = DatabaseTasks::create_current(&remote(names), "production", false).await;
+    check_held("L49", &["assert"], tried_remote(&r, names));
 }
 
 #[tokio::test]
@@ -171,10 +239,14 @@ async fn tasks__database_tasks__test_creates_test_and_development_databases_when
     }
     let _cx = Cx::new(&[]).await;
     let w = world("t_databases_when_env_was_not_specified_2", true);
-    DatabaseTasks::create_current(&w.configs, "development", false)
+    let report = DatabaseTasks::create_current(&w.configs, "development", false)
         .await
         .unwrap();
-    check_held("L49", &["assert"], existing(&w, &["development", "test"]));
+    check_held(
+        "L49",
+        &["assert"],
+        ran_for(&w, &report, &["development", "test"]) && existing(&w, &["development", "test"]),
+    );
 }
 
 #[tokio::test]
@@ -185,10 +257,14 @@ async fn tasks__database_tasks__test_creates_test_and_development_databases_when
     }
     let _cx = Cx::new(&[]).await;
     let w = world("atabases_when_rails_env_is_development_2", true);
-    DatabaseTasks::create_current(&w.configs, "development", false)
+    let report = DatabaseTasks::create_current(&w.configs, "development", false)
         .await
         .unwrap();
-    check_held("L49", &["assert"], existing(&w, &["development", "test"]));
+    check_held(
+        "L49",
+        &["assert"],
+        ran_for(&w, &report, &["development", "test"]) && existing(&w, &["development", "test"]),
+    );
 }
 
 #[tokio::test]
@@ -198,6 +274,9 @@ async fn tasks__database_tasks__test_establishes_connection_for_the_given_enviro
     }
     let _cx = Cx::new(&[]).await;
     let w = world("ection_for_the_given_environments_config", true);
+    if gap("create-current-connection") {
+        return;
+    }
     DatabaseTasks::create_current(&w.configs, "development", false)
         .await
         .unwrap();
@@ -232,7 +311,7 @@ async fn tasks__database_tasks__test_drops_current_environment_database() {
     )
     .await
     .unwrap();
-    DatabaseTasks::drop_current(&w.configs, "test", false)
+    let report = DatabaseTasks::drop_current(&w.configs, "test", false)
         .await
         .unwrap();
     let remaining: Vec<&str> = ENVS
@@ -240,7 +319,11 @@ async fn tasks__database_tasks__test_drops_current_environment_database() {
         .copied()
         .filter(|e| !["test"].contains(e))
         .collect();
-    check_held("L888", &["assert"], existing(&w, &remaining));
+    check_held(
+        "L888",
+        &["assert"],
+        ran_for(&w, &report, &["test"]) && existing(&w, &remaining),
+    );
 }
 
 #[tokio::test]
@@ -249,28 +332,13 @@ async fn tasks__database_tasks__test_drops_current_environment_database_with_url
         return;
     }
     let _cx = Cx::new(&[]).await;
-    let w = world("ps_current_environment_database_with_url", false);
-    // Every database exists first; the task removes those of the current environments.
-    DatabaseTasks::create_all(
-        &w.configs
-            .for_env("development", None)
-            .into_iter()
-            .chain(w.configs.for_env("test", None))
-            .chain(w.configs.for_env("production", None))
-            .cloned()
-            .collect::<Vec<_>>(),
-    )
-    .await
-    .unwrap();
-    DatabaseTasks::drop_current(&w.configs, "production", false)
-        .await
-        .unwrap();
-    let remaining: Vec<&str> = ENVS
-        .iter()
-        .copied()
-        .filter(|e| !["production"].contains(e))
-        .collect();
-    check_held("L902", &["assert"], existing(&w, &remaining));
+    // Rails looks at no host here: only `drop_all` leaves a remote database alone.
+    if gap("current-tasks-remote-host") {
+        return;
+    }
+    let names = &["primary"];
+    let r = DatabaseTasks::drop_current(&remote(names), "production", false).await;
+    check_held("L902", &["assert"], tried_remote(&r, names));
 }
 
 #[tokio::test]
@@ -293,7 +361,7 @@ async fn tasks__database_tasks__test_drops_test_and_development_databases_when_e
     )
     .await
     .unwrap();
-    DatabaseTasks::drop_current(&w.configs, "development", false)
+    let report = DatabaseTasks::drop_current(&w.configs, "development", false)
         .await
         .unwrap();
     let remaining: Vec<&str> = ENVS
@@ -301,7 +369,11 @@ async fn tasks__database_tasks__test_drops_test_and_development_databases_when_e
         .copied()
         .filter(|e| !["development", "test"].contains(e))
         .collect();
-    check_held("L49", &["assert"], existing(&w, &remaining));
+    check_held(
+        "L49",
+        &["assert"],
+        ran_for(&w, &report, &["development", "test"]) && existing(&w, &remaining),
+    );
 }
 
 #[tokio::test]
@@ -324,7 +396,7 @@ async fn tasks__database_tasks__test_drops_testand_development_databases_when_ra
     )
     .await
     .unwrap();
-    DatabaseTasks::drop_current(&w.configs, "development", false)
+    let report = DatabaseTasks::drop_current(&w.configs, "development", false)
         .await
         .unwrap();
     let remaining: Vec<&str> = ENVS
@@ -332,7 +404,11 @@ async fn tasks__database_tasks__test_drops_testand_development_databases_when_ra
         .copied()
         .filter(|e| !["development", "test"].contains(e))
         .collect();
-    check_held("L49", &["assert"], existing(&w, &remaining));
+    check_held(
+        "L49",
+        &["assert"],
+        ran_for(&w, &report, &["development", "test"]) && existing(&w, &remaining),
+    );
 }
 
 #[tokio::test]
@@ -354,7 +430,7 @@ async fn tasks__database_tasks__test_drops_current_environment_database_2() {
     )
     .await
     .unwrap();
-    DatabaseTasks::drop_current(&w.configs, "test", false)
+    let report = DatabaseTasks::drop_current(&w.configs, "test", false)
         .await
         .unwrap();
     let remaining: Vec<&str> = ENVS
@@ -362,7 +438,11 @@ async fn tasks__database_tasks__test_drops_current_environment_database_2() {
         .copied()
         .filter(|e| !["test"].contains(e))
         .collect();
-    check_held("L49", &["assert"], existing(&w, &remaining));
+    check_held(
+        "L49",
+        &["assert"],
+        ran_for(&w, &report, &["test"]) && existing(&w, &remaining),
+    );
 }
 
 #[tokio::test]
@@ -371,28 +451,13 @@ async fn tasks__database_tasks__test_drops_current_environment_database_with_url
         return;
     }
     let _cx = Cx::new(&[]).await;
-    let w = world("_current_environment_database_with_url_2", true);
-    // Every database exists first; the task removes those of the current environments.
-    DatabaseTasks::create_all(
-        &w.configs
-            .for_env("development", None)
-            .into_iter()
-            .chain(w.configs.for_env("test", None))
-            .chain(w.configs.for_env("production", None))
-            .cloned()
-            .collect::<Vec<_>>(),
-    )
-    .await
-    .unwrap();
-    DatabaseTasks::drop_current(&w.configs, "production", false)
-        .await
-        .unwrap();
-    let remaining: Vec<&str> = ENVS
-        .iter()
-        .copied()
-        .filter(|e| !["production"].contains(e))
-        .collect();
-    check_held("L49", &["assert"], existing(&w, &remaining));
+    // Rails looks at no host here: only `drop_all` leaves a remote database alone.
+    if gap("current-tasks-remote-host") {
+        return;
+    }
+    let names = &["primary", "secondary"];
+    let r = DatabaseTasks::drop_current(&remote(names), "production", false).await;
+    check_held("L49", &["assert"], tried_remote(&r, names));
 }
 
 #[tokio::test]
@@ -415,7 +480,7 @@ async fn tasks__database_tasks__test_drops_test_and_development_databases_when_e
     )
     .await
     .unwrap();
-    DatabaseTasks::drop_current(&w.configs, "development", false)
+    let report = DatabaseTasks::drop_current(&w.configs, "development", false)
         .await
         .unwrap();
     let remaining: Vec<&str> = ENVS
@@ -423,7 +488,11 @@ async fn tasks__database_tasks__test_drops_test_and_development_databases_when_e
         .copied()
         .filter(|e| !["development", "test"].contains(e))
         .collect();
-    check_held("L49", &["assert"], existing(&w, &remaining));
+    check_held(
+        "L49",
+        &["assert"],
+        ran_for(&w, &report, &["development", "test"]) && existing(&w, &remaining),
+    );
 }
 
 #[tokio::test]
@@ -446,7 +515,7 @@ async fn tasks__database_tasks__test_drops_testand_development_databases_when_ra
     )
     .await
     .unwrap();
-    DatabaseTasks::drop_current(&w.configs, "development", false)
+    let report = DatabaseTasks::drop_current(&w.configs, "development", false)
         .await
         .unwrap();
     let remaining: Vec<&str> = ENVS
@@ -454,7 +523,11 @@ async fn tasks__database_tasks__test_drops_testand_development_databases_when_ra
         .copied()
         .filter(|e| !["development", "test"].contains(e))
         .collect();
-    check_held("L49", &["assert"], existing(&w, &remaining));
+    check_held(
+        "L49",
+        &["assert"],
+        ran_for(&w, &report, &["development", "test"]) && existing(&w, &remaining),
+    );
 }
 
 // ---- purge, truncate, charset, collation, schema file ------------------------------------------
@@ -545,10 +618,13 @@ async fn truncated(tag: &str, env: &str, expect: &[&str]) -> bool {
             .unwrap();
         db.close().await;
     }
-    DatabaseTasks::truncate_current(&w.configs, env)
+    let emptied = DatabaseTasks::truncate_current(&w.configs, env)
         .await
         .unwrap();
-    let mut ok = true;
+    // `truncate_tables` was called for each configuration of the environment, in order.
+    let each: Vec<String> = emptied.iter().map(|(name, _)| name.clone()).collect();
+    let mut ok =
+        each == configs_of(&w, expect) && emptied.iter().all(|(_, tables)| tables == &["t"]);
     for (e, file) in &w.files {
         let db = Db::connect(&format!("sqlite://{}", file.display()))
             .await
@@ -617,6 +693,33 @@ async fn tasks__database_tasks__test_truncate_all_development_databases_when_env
     );
 }
 
+/// The adapter's task: each question it gets, with the configuration it is about.
+#[derive(Clone, Debug, Default)]
+struct Asked(std::sync::Arc<std::sync::Mutex<Vec<String>>>);
+
+impl Asked {
+    fn calls(&self) -> Vec<String> {
+        self.0.lock().unwrap().clone()
+    }
+    fn note(&self, question: &str, config: &DbConfig) {
+        self.0
+            .lock()
+            .unwrap()
+            .push(format!("{question}({})", config.name));
+    }
+}
+
+impl AdapterTask for Asked {
+    fn charset<'a>(&'a self, config: &'a DbConfig) -> TaskFuture<'a, String> {
+        self.note("charset", config);
+        Box::pin(async { Ok("UTF-8".to_owned()) })
+    }
+    fn collation<'a>(&'a self, config: &'a DbConfig) -> TaskFuture<'a, Option<String>> {
+        self.note("collation", config);
+        Box::pin(async { Ok(None) })
+    }
+}
+
 #[tokio::test]
 async fn tasks__database_tasks__test_charset_current() {
     if rails_skipped() {
@@ -624,11 +727,17 @@ async fn tasks__database_tasks__test_charset_current() {
     }
     let _cx = Cx::new(&[]).await;
     let w = world("charset_current", false);
-    let config = w.configs.for_env("production", None)[0];
+    let config = w.configs.for_env("production", Some("production/primary"))[0];
+    let asked = Asked::default();
+    DatabaseTasks::new("db")
+        .register_task("sqlite", std::sync::Arc::new(asked.clone()))
+        .charset_with(config)
+        .await
+        .unwrap();
     check_held(
         "L1498",
         &["assert"],
-        DatabaseTasks::charset(config).await.is_ok(),
+        asked.calls() == ["charset(production/primary)"],
     );
 }
 
@@ -639,11 +748,17 @@ async fn tasks__database_tasks__test_collation_current() {
     }
     let _cx = Cx::new(&[]).await;
     let w = world("collation_current", false);
-    let config = w.configs.for_env("production", None)[0];
+    let config = w.configs.for_env("production", Some("production/primary"))[0];
+    let asked = Asked::default();
+    DatabaseTasks::new("db")
+        .register_task("sqlite", std::sync::Arc::new(asked.clone()))
+        .collation_with(config)
+        .await
+        .unwrap();
     check_held(
         "L1531",
         &["assert"],
-        DatabaseTasks::collation(config).await.is_ok(),
+        asked.calls() == ["collation(production/primary)"],
     );
 }
 

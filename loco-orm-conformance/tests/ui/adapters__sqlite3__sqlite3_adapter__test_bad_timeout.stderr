@@ -1,13 +1,17 @@
 error[E0308]: mismatched types
- --> tests/ui/adapters__sqlite3__sqlite3_adapter__test_bad_timeout.rs:7:68
+ --> tests/ui/adapters__sqlite3__sqlite3_adapter__test_bad_timeout.rs:8:70
   |
-7 |     let _ = ConnectOptions::new("sqlite::memory:").acquire_timeout("usa");
-  |                                                    --------------- ^^^^^ expected `Duration`, found `&str`
-  |                                                    |
-  |                                                    arguments to this method are incorrect
+8 |     let _ = ConnectOptions::new("sqlite::memory:").lock_timeout(Some("usa"));
+  |                                                                 ---- ^^^^^ expected `Duration`, found `&str`
+  |                                                                 |
+  |                                                                 arguments to this enum variant are incorrect
   |
-note: method defined here
- --> $WORKSPACE/loco-orm/src/exec.rs
+help: the type constructed contains `&'static str` due to the type of the argument passed
+ --> tests/ui/adapters__sqlite3__sqlite3_adapter__test_bad_timeout.rs:8:65
   |
-  |     pub const fn acquire_timeout(mut self, d: Duration) -> Self {
-  |                  ^^^^^^^^^^^^^^^
+8 |     let _ = ConnectOptions::new("sqlite::memory:").lock_timeout(Some("usa"));
+  |                                                                 ^^^^^-----^
+  |                                                                      |
+  |                                                                      this argument influences the type of `Some`
+note: tuple variant defined here
+ --> $RUST/core/src/option.rs

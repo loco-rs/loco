@@ -4,8 +4,11 @@
 //! trait wraps `new`.
 
 use crate::support::object;
+use loco_orm::attributes::{AttributeRegistration, Typed};
+use loco_orm::types::{AttributeInput, StringAttr};
 use loco_orm::write::Built;
 use loco_orm::{Build, OrNew};
+use loco_orm_conformance::oracle::check_raised;
 use loco_orm_conformance::prelude::*;
 
 #[model(primary_key = none)]
@@ -68,8 +71,14 @@ async fn am__model__test_persisted_is_always_false() {
 #[tokio::test]
 async fn am__model__test_mixin_inclusion_chain() {
     let _cx = Cx::active_model().await;
-    let object = BasicModel::with_default(BasicModel::new());
-    check("L66", &object.get(BasicModel::attr));
+    // `DefaultValue` is the class `BasicModel` takes its default from.
+    let default_value = AttributeRegistration::new();
+    default_value.default_value("attr", "default value");
+    let object = default_value.inherit().default_attributes();
+    let AttributeInput::Text(attr) = object.fetch_value("attr").unwrap() else {
+        panic!("a string");
+    };
+    check("L66", attr);
 }
 
 #[tokio::test]
@@ -77,4 +86,19 @@ async fn am__model__test_mixin_initializer_when_args_exist() {
     let _cx = Cx::active_model().await;
     let object = BasicModel::with_default(BasicModel::new().set(BasicModel::hello, "world"));
     check("L71", &object.get(BasicModel::hello));
+}
+
+/// `SimpleModel.new(hello: "world")`: a value given under a name the model does not declare. Rails
+/// asserts the class of the error only.
+#[tokio::test]
+async fn am__model__test_mixin_initializer_when_args_dont_exist() {
+    let _cx = Cx::active_model().await;
+    let class = AttributeRegistration::new();
+    class.attribute("attr", Typed::<StringAttr<250>>::new());
+    let assigned = class.default_attributes().assign([("hello", "world")]);
+    check_raised(
+        "L75",
+        "ActiveModel::UnknownAttributeError",
+        assigned.as_ref().err().map(|e| e.label()),
+    );
 }

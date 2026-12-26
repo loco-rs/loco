@@ -817,7 +817,7 @@ ruby = "test_deleting_by_integer_id_from_has_many_through"
 class = "AssociationsJoinModelTest"
 kind = "def"
 status = "port"
-decision = "D218"
+decision = "D4358"
 tags = ["t1e:was:port", "hb:was:deferred(association-collection-writes)"]
 
 [[test]]

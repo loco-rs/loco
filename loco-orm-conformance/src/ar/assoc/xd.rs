@@ -51,6 +51,7 @@ crate::ser_model!(XdAuthorFavorite);
 #[has_many(comments: Comment, foreign_key = post_id)]
 #[has_many(taggings: XdPostTagging, as = taggable)]
 #[has_many(tags: XdTag, through = taggings, source = tag)]
+#[has_many(funky_tags: XdTag, through = taggings, source = tag)]
 pub struct XdPost {
     pub id: Id<XdPost>,
     pub author_id: Option<Id<XdAuthor>>,
@@ -77,9 +78,11 @@ pub struct XdPost {
 crate::ser_model!(XdPost);
 
 /// `Tag`: `has_many :taggings`, `has_one :tagging`, `has_many :tagged_posts, through: :taggings`.
+/// `plain_tagging` is `tagging` over the open `taggable_type`: the fixtures hold types with no model.
 #[model(table_name = "tags")]
 #[has_many(taggings: XdPostTagging, foreign_key = tag_id)]
 #[has_one(tagging: XdPostTagging, foreign_key = tag_id)]
+#[has_one(plain_tagging: XdPlainTagging, foreign_key = tag_id)]
 #[has_many(tagged_posts: XdPost, through = taggings, source = taggable, source_type = XdPost)]
 pub struct XdTag {
     pub id: Id<XdTag>,
@@ -103,6 +106,15 @@ pub struct XdPostTagging {
     pub type_: Option<String>,
 }
 crate::ser_model!(XdPostTagging);
+
+/// `Tagging` with `taggable_type` as text: any type the fixtures hold.
+#[model(table_name = "taggings")]
+pub struct XdPlainTagging {
+    pub id: Id<XdPlainTagging>,
+    pub tag_id: Option<Id<XdTag>>,
+    pub taggable_type: Option<String>,
+}
+crate::ser_model!(XdPlainTagging);
 
 /// `AuthorAddress`.
 #[model(table_name = "author_addresses")]
@@ -377,6 +389,46 @@ pub struct XdBulb {
     pub color: Option<String>,
 }
 crate::ser_model!(XdBulb);
+
+/// `Car` with `has_many :bulbs, after_add: proc { raise if raise_after_add }`.
+#[model(table_name = "cars")]
+#[has_many(bulbs: XdAddedBulb, foreign_key = car_id, after_add = raise_after_add)]
+pub struct XdAddingCar {
+    pub id: Id<XdAddingCar>,
+    pub name: Option<String>,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+
+/// `Bulb`, under [`XdAddingCar`].
+#[model(table_name = "bulbs")]
+#[belongs_to(car: XdAddingCar)]
+pub struct XdAddedBulb {
+    #[column(name = "ID")]
+    pub id: Id<XdAddedBulb>,
+    pub car_id: Option<Id<XdAddingCar>>,
+    pub name: Option<String>,
+    #[column(default)]
+    pub frickinawesome: Option<bool>,
+    pub color: Option<String>,
+}
+crate::ser_model!(XdAddedBulb);
+
+/// `raise_after_add`: whether [`XdAddingCar`]'s `after_add` fails.
+pub static RAISE_AFTER_ADD: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+fn raise_after_add(
+    _: loco_orm::write::Owner<'_, XdAddingCar>,
+    _: loco_orm::write::Member<'_, XdAddedBulb>,
+) -> Result<()> {
+    if RAISE_AFTER_ADD.load(std::sync::atomic::Ordering::SeqCst) {
+        return Err(Error::Configuration("raise_after_add".into()));
+    }
+    Ok(())
+}
 
 // ---- `find_should_append_to_association_order` (has_many_associations_test.rb:673) -------------------
 

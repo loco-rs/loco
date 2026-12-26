@@ -73,7 +73,7 @@ async fn relation__where__test_type_cast_is_not_evaluated_at_relation_build_time
 }
 
 /// `Pet.joins("FULL OUTER JOIN toys ON toys.pet_id = pets.pet_id").where(toys: { name: ["Bone", nil] })`.
-/// loco-orm has no string join: the typed left join selects the same pets.
+/// The typed left join selects the same pets: every pet is on its side of the join.
 #[tokio::test]
 async fn relation__update_all__test_update_all_with_string_joins_can_reference_joined_table() {
     let cx = Cx::new(FIXTURES).await;

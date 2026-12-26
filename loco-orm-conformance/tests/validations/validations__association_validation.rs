@@ -2,29 +2,44 @@
 
 use loco_orm_conformance::ar::*;
 use loco_orm_conformance::models::Human;
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["humans", "interests"];
+
+/// `Human` with `has_many :interests`.
+#[model(table_name = "humans")]
+#[has_many(interests: PresentHumanInterest, foreign_key = human_id, inverse_of = human)]
+pub struct InterestedHuman {
+    pub id: Id<InterestedHuman>,
+    pub name: Option<String>,
+}
+
+/// `Interest` with `validates_presence_of(:human)`: the `belongs_to` is present when its key is.
+#[model(table_name = "interests")]
+#[belongs_to(human: InterestedHuman, foreign_key = human_id, inverse_of = interests)]
+pub struct PresentHumanInterest {
+    pub id: Id<PresentHumanInterest>,
+    pub topic: Option<String>,
+    #[validate(presence)]
+    pub human_id: Option<Id<InterestedHuman>>,
+}
 
 #[tokio::test]
 async fn validations__association_validation__test_validates_presence_of_belongs_to_association_existing_parent(
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `human.interests.build(topic: "Airplanes")` carries the parent's key; the belongs_to
-    // is present when its key is.
-    let human = Human::new()
-        .set(Human::name, "John")
+    let human = InterestedHuman::new()
+        .set(InterestedHuman::name, "John")
         .create()
         .on(&tx)
         .await
         .unwrap();
-    let interest = HumanInterest::new()
-        .set(HumanInterest::topic, "Airplanes")
-        .set(
-            HumanInterest::human_id,
-            i32::try_from(*human.id.get()).unwrap(),
-        );
+    // `human.interests.build(topic: "Airplanes")`
+    let interest = human
+        .assoc(InterestedHuman::interests)
+        .build(PresentHumanInterest::new().set(PresentHumanInterest::topic, "Airplanes"));
     check("L96", &interest.validate().is_ok());
 }
 
@@ -133,17 +148,27 @@ async fn validations__association_validation__test_validates_associated_one() {
 async fn validations__association_validation__test_validates_associated_with_custom_message_using_quotes(
 ) {
     let cx = Cx::new(TOPICS).await;
-    let _tx = cx.tx().await;
-    let topic = VaTopicContent::new().set(VaTopicContent::title, "uhohuhoh");
-    let mut reply = ValidationErrors::new();
-    reply.associated_with(
-        VaReplyOf::topic,
-        [topic.validate()],
-        "This string contains 'single' and \"double\" quotes",
+    let tx = cx.tx().await;
+    let reply = VaReplyOf::new()
+        .set(VaReplyOf::title, "A reply")
+        .set(VaReplyOf::content, "with content!")
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
+    let topic = [VaTopicContent::new().set(VaTopicContent::title, "uhohuhoh")];
+    let checked = reply.valid_with(
+        VaReplyOf::topic
+            .holding(&topic)
+            .message("This string contains 'single' and \"double\" quotes"),
     );
+    check_held("L67", &["refute_operator"], checked.is_err());
     check(
         "L68",
-        &reply.on_relation(VaReplyOf::topic).collect::<Vec<_>>(),
+        &checked
+            .unwrap_err()
+            .on_relation(VaReplyOf::topic)
+            .collect::<Vec<_>>(),
     );
 }
 
@@ -198,20 +223,22 @@ async fn validations__association_validation__test_validates_associated_with_cre
         .on(&tx)
         .await
         .unwrap();
-    // `t.replies.create(..)`: the stored reply is validated in the update context; the topic's
-    // `on: :create` rule does not run, and `:create` is not passed along to it.
-    let reply = ViCreateReply::new()
+    // `t.replies.create(..)` validates the reply in the create context, where its rule checks the topic; `:create`
+    // is not passed along to the topic, whose `on: :create` rule does not run.
+    let new_reply = ViCreateReply::new()
         .set(ViCreateReply::title, "A reply")
         .set(ViCreateReply::content, "with content!")
-        .set(ViCreateReply::parent_id, topic.id)
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L118", &topic.valid_without_queries().is_ok());
+        .set(ViCreateReply::parent_id, topic.id);
     let held = [topic];
+    let created = new_reply.validate_children_in(
+        Context::Create,
+        ViCreateReply::topic.holding(&held).on(Context::Create),
+    );
+    check_held("L119#0", &["assert_predicate"], created.is_ok());
+    let reply = new_reply.create().on(&tx).await.unwrap();
+    check("L118", &held[0].valid_without_queries().is_ok());
     check(
-        "L119",
+        "L119#0",
         &reply
             .valid_with(ViCreateReply::topic.holding(&held).on(Context::Create))
             .is_ok(),
@@ -252,4 +279,37 @@ async fn validations__association_validation__test_validates_presence_of_belongs
     );
     let valid = graph.validate().is_ok_and(|()| true);
     check("L87", &valid);
+}
+
+/// `Reply.validates_presence_of(:topic)` over `belongs_to :topic`.
+#[model(table_name = "topics")]
+#[belongs_to(topic: VaTopicContent, foreign_key = parent_id, required = always)]
+pub struct RequiredTopicReply {
+    pub id: Id<RequiredTopicReply>,
+    pub title: Option<String>,
+    pub content: Option<String>,
+    pub parent_id: Option<Id<VaTopicContent>>,
+}
+
+#[tokio::test]
+async fn validations__association_validation__test_validates_associated_missing() {
+    let cx = Cx::new(TOPICS).await;
+    let tx = cx.tx().await;
+    let reply = RequiredTopicReply::new()
+        .set(RequiredTopicReply::title, "A reply")
+        .set(RequiredTopicReply::content, "with content!");
+    let missing = reply.clone().create().on(&tx).await;
+    check_held("L74", &["refute_predicate"], missing.is_err());
+    let blamed = match &missing {
+        Err(Error::Validation(e)) => e.on_relation(RequiredTopicReply::topic).next().is_some(),
+        _ => false,
+    };
+    check_held("L75", &["assert_predicate"], blamed);
+    let topic = VaTopicContent::first().on(&tx).await.unwrap().unwrap();
+    let reply = reply.set(RequiredTopicReply::parent_id, topic.id);
+    check_held(
+        "L78",
+        &["assert_predicate"],
+        reply.create().on(&tx).await.is_ok(),
+    );
 }

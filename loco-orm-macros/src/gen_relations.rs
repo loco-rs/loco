@@ -863,11 +863,29 @@ impl Generator<'_> {
                     quote!(const #name: ::core::option::Option<#ty> = #value;)
                 })
             };
+            let links = if relation.kind == RelationKind::Habtm {
+                Some(quote!(#p::LinkHabtm::<#name>::LINK))
+            } else if through_flag {
+                // The inherent constant when the relation has writers, else the trait's `None`.
+                Some(quote!({
+                    #[allow(unused_imports)]
+                    use #p::NoLink as _;
+                    #p::LinkOf::<#name>::LINK
+                }))
+            } else {
+                None
+            };
             let relation_consts: Vec<Tokens> = [
                 flag(deprecated, "DEPRECATED"),
                 flag(strict_lazy, "STRICT_LAZY"),
                 flag(strict_lazy_off, "STRICT_LAZY_OFF"),
                 flag(through_flag, "THROUGH"),
+                option(
+                    links.is_some(),
+                    "LINKS",
+                    &links.clone().unwrap_or_default(),
+                    quote!(#p::LinkFn),
+                ),
                 flag(invertible, "INVERTIBLE"),
                 flag(disable_joins, "DISABLE_JOINS"),
                 option(

@@ -187,3 +187,25 @@ async fn base__test_hashing() {
         .collect();
     check("L660", &both);
 }
+
+/// `Topic.find(1)` puts one statement in the cache, and `Topic.find_by(id: 1)` finds it there: the prepared statements of
+/// the connection, counted before and after.
+#[tokio::test]
+async fn core__test_find_by_cache_does_not_duplicate_entries() {
+    use loco_orm_conformance::models::Topic;
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    // `Topic.initialize_find_by_cache`
+    cx.db().clear_statement_cache().await;
+    let size = || i64::try_from(cx.db().prepared_statements().len()).unwrap();
+    let before = size();
+    Topic::find(Id::new(1)).on(&tx).await.unwrap();
+    let after = size();
+    check("L251", &(after - before));
+    let found = Topic::find_by(Topic::id.eq(Id::new(1)))
+        .on(&tx)
+        .await
+        .unwrap();
+    // A lookup that found nothing would count as a difference.
+    check("L254", &if found.is_some() { size() - after } else { -1 });
+}

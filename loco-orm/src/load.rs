@@ -2148,6 +2148,10 @@ pub trait Relation: Copy + Send + Sync + 'static {
     /// Declared with `through = ..`.
     #[doc(hidden)]
     const THROUGH: bool = false;
+    /// Links a row created through `record.related(..)` by a join row: a many-to-many whose writers
+    /// exist.
+    #[doc(hidden)]
+    const LINKS: Option<crate::write::LinkFn> = None;
     /// Whether another relation may take this one as its inverse without naming it: no `through`,
     /// no `foreign_key` of one column, no scope and no `inverse_of = false` (Rails
     /// `can_find_inverse_of_automatically?(reflection, true)`).

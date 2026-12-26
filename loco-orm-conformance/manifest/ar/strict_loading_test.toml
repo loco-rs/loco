@@ -11,8 +11,8 @@ area = "associations"
 ruby = "test_strict_loading!"
 class = "StrictLoadingTest"
 kind = "def"
-status = "compile-fail"
-decision = "D3022"
+status = "port"
+decision = "D4451"
 tags = ["was:na(R01)", "spec:D724"]
 
 [[test]]
@@ -22,8 +22,8 @@ area = "associations"
 ruby = "test_strict_loading_n_plus_one_only_mode_with_has_many"
 class = "StrictLoadingTest"
 kind = "def"
-status = "compile-fail"
-decision = "D3022"
+status = "port"
+decision = "D4451"
 tags = ["was:na(R01)", "spec:D724"]
 
 [[test]]
@@ -33,8 +33,8 @@ area = "associations"
 ruby = "test_strict_loading_n_plus_one_only_mode_with_belongs_to"
 class = "StrictLoadingTest"
 kind = "def"
-status = "compile-fail"
-decision = "D3022"
+status = "port"
+decision = "D4451"
 tags = ["was:na(R01)", "spec:D724"]
 
 [[test]]
@@ -110,8 +110,8 @@ area = "associations"
 ruby = "test_strict_loading_by_default_is_inheritable"
 class = "StrictLoadingTest"
 kind = "def"
-status = "na(R01)"
-decision = "D3022"
+status = "port"
+decision = "D4451"
 tags = ["was:na(R01)", "spec:D724"]
 
 [[test]]
@@ -121,8 +121,8 @@ area = "associations"
 ruby = "test_raises_if_strict_loading_and_lazy_loading"
 class = "StrictLoadingTest"
 kind = "def"
-status = "compile-fail"
-decision = "D61"
+status = "port"
+decision = "D4451"
 tags = ["was:na(R01)", "t1e:was:deferred(strict-loading)"]
 
 [[test]]
@@ -132,8 +132,8 @@ area = "associations"
 ruby = "test_raises_if_strict_loading_by_default_and_lazy_loading"
 class = "StrictLoadingTest"
 kind = "def"
-status = "compile-fail"
-decision = "D61"
+status = "port"
+decision = "D4451"
 tags = ["was:na(R01)", "t1e:was:deferred(strict-loading)"]
 
 [[test]]
@@ -261,8 +261,8 @@ area = "associations"
 ruby = "test_strict_loading_with_has_many_through_cascade_down_to_middle_records"
 class = "StrictLoadingTest"
 kind = "def"
-status = "compile-fail"
-decision = "D130"
+status = "port"
+decision = "D4451"
 tags = ["was:na(R01)", "was:na(R01)", "spec:D575"]
 
 [[test]]
@@ -283,8 +283,8 @@ area = "associations"
 ruby = "test_on_lazy_loading_and_strict_loading_with_pluck"
 class = "StrictLoadingTest"
 kind = "def"
-status = "compile-fail"
-decision = "D61"
+status = "port"
+decision = "D4451"
 tags = ["was:na(R01)", "t1e:was:deferred(strict-loading)"]
 
 [[test]]
@@ -359,8 +359,8 @@ area = "associations"
 ruby = "test_raises_on_unloaded_relation_methods_if_strict_loading"
 class = "StrictLoadingTest"
 kind = "def"
-status = "compile-fail"
-decision = "D61"
+status = "port"
+decision = "D4451"
 tags = ["was:na(R01)", "t1e:was:deferred(strict-loading)"]
 
 [[test]]
@@ -370,8 +370,8 @@ area = "associations"
 ruby = "test_raises_on_unloaded_relation_methods_if_strict_loading_by_default"
 class = "StrictLoadingTest"
 kind = "def"
-status = "compile-fail"
-decision = "D61"
+status = "port"
+decision = "D4451"
 tags = ["was:na(R01)", "t1e:was:deferred(strict-loading)"]
 
 [[test]]
@@ -381,8 +381,8 @@ area = "associations"
 ruby = "test_raises_on_lazy_loading_a_strict_loading_belongs_to_relation"
 class = "StrictLoadingTest"
 kind = "def"
-status = "compile-fail"
-decision = "D61"
+status = "port"
+decision = "D4451"
 tags = ["was:na(R01)", "t1e:was:deferred(strict-loading)"]
 
 [[test]]
@@ -392,8 +392,8 @@ area = "associations"
 ruby = "test_raises_on_lazy_loading_a_belongs_to_relation_if_strict_loading_by_default"
 class = "StrictLoadingTest"
 kind = "def"
-status = "compile-fail"
-decision = "D61"
+status = "port"
+decision = "D4451"
 tags = ["was:na(R01)", "t1e:was:deferred(strict-loading)"]
 
 [[test]]
@@ -432,8 +432,8 @@ area = "associations"
 ruby = "test_raises_on_lazy_loading_a_strict_loading_has_one_relation"
 class = "StrictLoadingTest"
 kind = "def"
-status = "compile-fail"
-decision = "D61"
+status = "port"
+decision = "D4451"
 tags = ["was:na(R01)", "t1e:was:deferred(strict-loading)"]
 
 [[test]]
@@ -443,8 +443,8 @@ area = "associations"
 ruby = "test_raises_on_lazy_loading_a_has_one_relation_if_strict_loading_by_default"
 class = "StrictLoadingTest"
 kind = "def"
-status = "compile-fail"
-decision = "D61"
+status = "port"
+decision = "D4451"
 tags = ["was:na(R01)", "t1e:was:deferred(strict-loading)"]
 
 [[test]]
@@ -472,8 +472,8 @@ area = "associations"
 ruby = "test_raises_on_lazy_loading_a_strict_loading_has_many_relation"
 class = "StrictLoadingTest"
 kind = "def"
-status = "compile-fail"
-decision = "D61"
+status = "port"
+decision = "D4451"
 tags = ["was:na(R01)", "t1e:was:deferred(strict-loading)"]
 
 [[test]]
@@ -483,8 +483,8 @@ area = "associations"
 ruby = "test_raises_on_lazy_loading_a_has_many_relation_if_strict_loading_by_default"
 class = "StrictLoadingTest"
 kind = "def"
-status = "compile-fail"
-decision = "D61"
+status = "port"
+decision = "D4451"
 tags = ["was:na(R01)", "t1e:was:deferred(strict-loading)"]
 
 [[test]]
@@ -513,8 +513,8 @@ area = "associations"
 ruby = "test_raises_on_lazy_loading_a_strict_loading_habtm_relation"
 class = "StrictLoadingTest"
 kind = "def"
-status = "compile-fail"
-decision = "D130"
+status = "port"
+decision = "D4451"
 tags = ["needs:habtm", "was:na(R01)", "spec:D575"]
 
 [[test]]
@@ -524,8 +524,8 @@ area = "associations"
 ruby = "test_raises_on_lazy_loading_a_habtm_relation_if_strict_loading_by_default"
 class = "StrictLoadingTest"
 kind = "def"
-status = "compile-fail"
-decision = "D130"
+status = "port"
+decision = "D4451"
 tags = ["needs:habtm", "was:na(R01)", "spec:D575"]
 
 [[test]]
@@ -565,8 +565,8 @@ area = "associations"
 ruby = "test_strict_loading_violation_raises_by_default"
 class = "StrictLoadingTest"
 kind = "def"
-status = "compile-fail"
-decision = "D130"
+status = "port"
+decision = "D4451"
 tags = ["was:na(R01)", "was:na(R01)", "spec:D575"]
 
 [[test]]
@@ -609,6 +609,6 @@ area = "associations"
 ruby = "test_strict_loading_violations_are_ignored_on_fixtures"
 class = "StrictLoadingFixturesTest"
 kind = "test"
-status = "compile-fail"
-decision = "D3022"
+status = "port"
+decision = "D4451"
 tags = ["was:na(R14)", "was:na(R01)", "spec:D724"]

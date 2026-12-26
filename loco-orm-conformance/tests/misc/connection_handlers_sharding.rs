@@ -4,7 +4,7 @@
 //!
 use loco_orm::{Base, Registry, Role, Scope, ShardKey};
 use loco_orm_conformance::mig::Sym;
-use loco_orm_conformance::oracle::{check_err, rails_skipped};
+use loco_orm_conformance::oracle::{check_err, check_held, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
 const BASE: Base = Base("ActiveRecord::Base");
@@ -43,6 +43,7 @@ async fn connection_adapters__connection_handlers_sharding_db__test_calling_conn
     let cx = Cx::new(&["people"]).await;
     let reg = registry(&cx, &[ShardKey::DEFAULT]);
     let scope = Scope::new().connected_to(Role::Reading, ShardKey("foo"));
+    check_err("L297", &reg.route(BASE, &scope).map(|_| ()));
     let (text, connection_name, shard, role) = refused(reg.route(BASE, &scope));
     check("L303", &text);
     check("L304", &connection_name);
@@ -105,9 +106,7 @@ async fn connection_adapters__connection_handlers_sharding_db__test_retrieve_con
     }
     let cx = Cx::new(&["people"]).await;
     let reg = registry(&cx, &[ShardKey::DEFAULT]);
-    let unknown = reg
-        .route(BASE, &Scope::new().shard(ShardKey("foo")))
-        .ok()
-        .map(|_| true);
-    check("L289", &unknown);
+    let found = |shard| reg.retrieve_connection_pool(BASE, shard).is_some();
+    check_held("L288", &["refute_nil"], found(ShardKey::DEFAULT));
+    check("L289", &found(ShardKey("foo")).then_some(true));
 }

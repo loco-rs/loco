@@ -6,13 +6,14 @@
 
 use loco_orm::migrate::{Direction, Migrations, Migrator, Schema};
 use loco_orm::raw;
-use loco_orm::{Base, Registry, ShardKey};
+use loco_orm::{Base, Registry, Role, Scope, ShardKey};
 use loco_orm::{ConnectOptions, QueryCacheSetting};
 use loco_orm_conformance::ar::assoc::q2;
 use loco_orm_conformance::mig::Step;
-use loco_orm_conformance::models::{CategoriesPost, Post, Task, Topic};
+use loco_orm_conformance::models::{Post, Task, Topic};
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
+use std::sync::{Arc, Mutex};
 
 /// `fixtures :tasks, :topics, :categories, :posts, :categories_posts` (`query_cache_test.rb:10`).
 const FIXTURES: &[&str] = &["tasks", "topics", "categories", "posts", "categories_posts"];
@@ -39,18 +40,21 @@ const fn queries(sql: &Sql) -> usize {
 async fn query_cache__test_execute_clear_cache() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    assert_state(Box::pin(reads_cached(&tx)).await, 0, State::Off);
     let cache = Cached::new(&tx);
     // `Post.first`, then `execute("SELECT 1")` empties the cache.
     let _ = Post::query().first().on(&cache).await;
     check("L48", &size(&cache));
-    let _ = raw::execute("SELECT 1").run().on(&cache).await;
+    raw::execute("SELECT 1").run().on(&cache).await.unwrap();
     check("L51", &size(&cache));
+    assert_off_after(cache, &tx).await;
 }
 
 #[tokio::test]
 async fn query_cache__test_writes_should_always_clear_cache() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    assert_state(Box::pin(reads_cached(&tx)).await, 0, State::Off);
     let cache = Cached::new(&tx);
     let _ = Post::query().first().on(&cache).await;
     check("L80", &size(&cache));
@@ -68,19 +72,23 @@ async fn query_cache__test_writes_should_always_clear_cache() {
         .await;
     made.unwrap();
     check("L86", &size(&cache));
+    assert_off_after(cache, &tx).await;
 }
 
 #[tokio::test]
 async fn query_cache__test_reads_dont_clear_disabled_cache() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    assert_state(Box::pin(reads_cached(&tx)).await, 0, State::Off);
     let cache = Cached::new(&tx);
     let _ = Post::query().first().on(&cache).await;
     check("L99", &size(&cache));
-    let _ = cache
+    cache
         .uncached(async |c| Post::query().count().on(c).await)
-        .await;
+        .await
+        .unwrap();
     check("L104", &size(&cache));
+    assert_off_after(cache, &tx).await;
 }
 
 #[tokio::test]
@@ -261,18 +269,29 @@ async fn query_cache__test_query_cache_dups_results_correctly() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
-    // A row read from the cache is the caller's own: Rust has no shared mutable result, so
-    // the second read (`task.reload`) is the stored value again, not what was set locally.
-    let task = Task::query().find(1).on(&cache).await.unwrap();
+    // A row read from the cache is the caller's own: what is set on it does not reach the stored
+    // result, so `reload`, answered from the cache, gives the stored value again.
+    let mut task = Task::query().find(1).on(&cache).await.unwrap();
     check("L465", &task.starting);
-    let again = Task::query().find(1).on(&cache).await.map(|t| t.starting);
-    check("L468", &again);
+    task.starting = Some(cx.db().now().naive_utc());
+    let task = task.reload().on(&cache).await.unwrap();
+    check("L468", &task.starting);
 }
 
 #[tokio::test]
 async fn query_cache__test_cache_does_not_raise_exceptions() {
     let cx = Cx::new(FIXTURES).await;
+    // `ShouldNotHaveExceptionsLogger`: it sees every `sql.active_record` event, the cache's hit too.
+    let events = Arc::new(Mutex::new((0, 0, 0)));
+    let seen = Arc::clone(&events);
+    cx.db().on_statement_with_cached(move |event| {
+        let mut seen = seen.lock().unwrap();
+        seen.0 += 1;
+        seen.1 += i32::from(event.cached());
+        seen.2 += i32::from(event.error().is_some());
+    });
     let tx = cx.tx().await;
+    *events.lock().unwrap() = (0, 0, 0);
     let cache = Cached::new(&tx);
     let (found, sql) = Box::pin(capture(async {
         let first = Task::query().find(1).on(&cache).await;
@@ -281,8 +300,10 @@ async fn query_cache__test_cache_does_not_raise_exceptions() {
     }))
     .await;
     check("L497", &queries(&sql));
-    // `assert_not_predicate logger, :exception?`: no read raised.
-    check("L500", &found.is_ok());
+    found.unwrap();
+    // `assert_not_predicate logger, :exception?`: one read sent, one from the cache, none failed.
+    let events = *events.lock().unwrap();
+    check("L500", &(events == (2, 1, 0)));
 }
 
 #[tokio::test]
@@ -310,8 +331,11 @@ async fn query_cache__test_cache_does_not_wrap_results_in_arrays() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
-    // `select_value("SELECT count(*) AS count_all FROM tasks")`.
-    let n = Task::query().count().on(&cache).await;
+    let (n,) = raw::query::<(i64,)>("SELECT count(*) AS count_all FROM tasks")
+        .one()
+        .on(&cache)
+        .await
+        .unwrap();
     check("L533", &n);
 }
 
@@ -320,17 +344,12 @@ async fn query_cache__test_cache_is_ignored_for_locked_relations() {
     // SQLite has no row locks; the lock clause renders as nothing there, as in Rails (SPEC §4.9).
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    let task = Task::query().find(1).on(&tx).await.unwrap();
     let cache = Cached::new(&tx);
+    // `task.lock!; task.lock!`
     let (_, sql) = Box::pin(capture(async {
-        let lock = || {
-            Task::query()
-                .filter(Task::id.eq(Id::new(1)))
-                .lock()
-                .all()
-                .on(&cache)
-        };
-        let first = lock().await.map(|rows| rows.len());
-        first.and(lock().await.map(|rows| rows.len()))
+        task.lock().on(&cache).await.unwrap();
+        task.lock().on(&cache).await.unwrap();
     }))
     .await;
     check("L541", &queries(&sql));
@@ -355,16 +374,18 @@ async fn query_cache__test_query_cache_executes_new_queries_within_block() {
     let tx = cx.tx().await;
     let cache = Cached::new(&tx);
     let titled = || Post::query().filter(Post::title.eq("test"));
-    let (n, sql) = capture(titled().all().on(&cache)).await;
+    let (found, sql) = capture(titled().all().on(&cache)).await;
     check("L576", &queries(&sql));
-    let _ = n;
-    let (_, sql) = capture(titled().all().on(&cache)).await;
+    check("L576/0:assert_equal", &found.unwrap().len());
+    let (found, sql) = capture(titled().all().on(&cache)).await;
     check("L581", &queries(&sql));
-    let (_, sql) = Box::pin(capture(
+    check("L581/0:assert_equal", &found.unwrap().len());
+    let (found, sql) = Box::pin(capture(
         cache.uncached(async |c| titled().all().on(c).await),
     ))
     .await;
     check("L587", &queries(&sql));
+    check("L587/0:assert_equal", &found.unwrap().len());
 }
 
 #[tokio::test]
@@ -383,18 +404,19 @@ async fn query_cache__test_query_cache_doesnt_leak_cached_results_of_rolled_back
                     .update()
                     .on(sp)
                     .await?;
-                let n = rollback().count().on(sp).await?;
+                let n = rollback().all().on(sp).await?.len();
                 check(inside, &n);
                 // `raise ActiveRecord::Rollback` (first block) / `raise "broken"` (second).
                 Err::<(), _>(Error::Configuration("rollback".to_owned()))
             })
             .await;
         seen.unwrap_err();
-        check(outside, &rollback().count().on(&cache).await);
+        check(outside, &rollback().all().on(&cache).await.unwrap().len());
         let direct = cache
-            .uncached(async |c| rollback().count().on(c).await)
-            .await;
-        check(plain, &direct);
+            .uncached(async |c| rollback().all().on(c).await)
+            .await
+            .unwrap();
+        check(plain, &direct.len());
     }
 }
 
@@ -474,13 +496,22 @@ async fn query_cache__test_query_cache_uncached_dirties_disabled_with_nested_cac
 async fn query_cache__test_find() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let cache = Cached::new(&tx);
+    check("L992", &Box::pin(reads_cached(&tx)).await);
     // `Task.cache { find; Task.uncached { find } }` empties the cache once: when the block ends.
-    let _ = Task::query().find(1).on(&cache).await;
-    let _ = cache
-        .uncached(async |c| Task::query().find(1).on(c).await)
+    let cache = Cached::new(&tx);
+    check("L994", &cache.is_enabled());
+    Task::query().find(1).on(&cache).await.unwrap();
+    let inside = cache
+        .uncached(async |c| {
+            Task::query().find(1).on(c).await.unwrap();
+            c.is_enabled()
+        })
         .await;
-    check("L991", &i64::try_from(cache.finish().clears).unwrap_or(-1));
+    check("L998", &inside);
+    check("L1002", &cache.is_enabled());
+    let clears = cache.finish().clears;
+    check("L1004", &Box::pin(reads_cached(&tx)).await);
+    check("L991", &i64::try_from(clears).unwrap_or(-1));
 }
 
 #[tokio::test]
@@ -502,10 +533,10 @@ async fn query_cache__test_enable_disable() {
 /// How many times `cache` was emptied while `write` ran.
 async fn clears_during<E: Executor, T>(
     cache: &Cached<'_, E>,
-    write: impl std::future::IntoFuture<Output = T>,
+    write: impl std::future::IntoFuture<Output = loco_orm::Result<T>>,
 ) -> i64 {
     let before = cache.stats().clears;
-    let _ = write.await;
+    write.await.map(drop).expect("the write is sent");
     i64::try_from(cache.stats().clears - before).unwrap_or(-1)
 }
 
@@ -690,9 +721,9 @@ async fn query_cache__test_cache_is_expired_by_habtm_delete() {
         "L1098",
         &p.related(q2::Post::categories).exists().on(&cache).await,
     );
-    // `p.categories.delete_all` is one DELETE on the join table.
-    let join = CategoriesPost::query().filter(CategoriesPost::post_id.eq(1));
-    let n = clears_during(&cache, join.delete_all().on(&cache)).await;
+    // `p.categories.delete_all`: one DELETE on the join table.
+    let categories = p.assoc(q2::Post::categories);
+    let n = clears_during(&cache, categories.clear().on(&cache)).await;
     check("L1096", &n);
 }
 
@@ -808,17 +839,20 @@ async fn query_cache__test_payload_with_open_transaction() {
 async fn query_cache__test_exec_query_clear_cache() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    assert_state(Box::pin(reads_cached(&tx)).await, 0, State::Off);
     let cache = Cached::new(&tx);
     // `Post.first` fills the cache; `exec_query("SELECT 1")` reads, but is a write as far as
     // the cache goes.
     let _ = Post::query().first().on(&cache).await;
     check("L64", &size(&cache));
-    let _ = raw::select_all("SELECT 1")
+    raw::select_all("SELECT 1")
         .dirties_cache()
         .run()
         .on(&cache)
-        .await;
+        .await
+        .unwrap();
     check("L67", &size(&cache));
+    assert_off_after(cache, &tx).await;
 }
 
 /// `serialize :payload, coder: YAML`: `--- text\n` in the column.
@@ -948,6 +982,12 @@ fn assert_cache<E: Executor>(cache: &Cached<'_, E>, state: State) {
     assert_state(cache.is_enabled(), cache.len(), state);
 }
 
+/// `assert_cache :off` after the request: the cache ended empty, and reads are not cached.
+async fn assert_off_after<E: Executor>(cache: Cached<'_, E>, plain: &E) {
+    let left = cache.finish().size;
+    assert_state(Box::pin(reads_cached(plain)).await, left, State::Off);
+}
+
 /// Whether two identical reads through `e` sent one statement: `query_cache_enabled`, as the
 /// statements show it.
 async fn reads_cached<E: Executor>(e: &E) -> bool {
@@ -1075,14 +1115,24 @@ async fn query_cache__test_query_cache_is_enabled_on_connections_established_aft
 
 #[tokio::test]
 async fn query_cache__test_query_caching_is_local_to_the_current_thread() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let cache = Cached::new(&tx);
-    check("L669", &Box::pin(reads_cached(&cache)).await);
-    check("L670", &Box::pin(reads_cached(&cache)).await);
-    // The other thread reads through the plain connection: its cache is not on.
-    check("L673", &Box::pin(reads_cached(&tx)).await);
-    check("L674", &Box::pin(reads_cached(&tx)).await);
+    let cx = Cx::isolated_file(FIXTURES).await;
+    let db = cx.db();
+    let cached = db
+        .cached(async |c| {
+            check("L669", &c.is_enabled());
+            check("L670", &Box::pin(reads_cached(c)).await);
+            // Another task, while this one's cache is on, reads the pool with no cache.
+            let other = db.clone();
+            tokio::spawn(async move {
+                let first = Box::pin(reads_cached(&other)).await;
+                (first, Box::pin(reads_cached(&other)).await)
+            })
+            .await
+            .unwrap()
+        })
+        .await;
+    check("L673", &cached.0);
+    check("L674", &cached.1);
 }
 
 #[tokio::test]
@@ -1253,10 +1303,16 @@ fn rails_topic(topic: &Topic) -> serde_json::Value {
 /// A write through the writing pool empties the reading pool's cache, so the next read there sees it.
 #[tokio::test]
 async fn query_cache__test_clear_query_cache_is_called_on_all_connections() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let reading = Cached::new(&tx);
-    let writing = Cached::new(&tx);
+    let cx = Cx::isolated_file(FIXTURES).await;
+    // The reading role has a pool of its own, on the database the writing role writes.
+    let url = database_url(cx.db()).await;
+    let db = cx.pool_with(|options| options.replica_url(url)).await;
+    let base = Base("primary");
+    let registry = Registry::new().connect(base, ShardKey::DEFAULT, db);
+    let role = |role| registry.route(base, &Scope::new().role(role)).unwrap();
+    let (reading, writing) = (role(Role::Reading), role(Role::Writing));
+    let two_pools = reading.pool_id() != writing.pool_id();
+    let (reading, writing) = (Cached::new(&reading), Cached::new(&writing));
     let topic = Topic::query().first().on(&reading).await.unwrap();
     check("L703", &topic.as_ref().map(rails_topic));
     let topic = topic
@@ -1269,21 +1325,42 @@ async fn query_cache__test_clear_query_cache_is_called_on_all_connections() {
         .unwrap();
     check("L710", &topic.title);
     let again = Topic::query().first().on(&reading).await.unwrap();
-    check("L714", &again.map(|t| t.title));
+    check("L714", &again.filter(|_| two_pools).map(|t| t.title));
 }
 
-/// A cache over the pool handle itself (no transaction, no leased connection): the first read sends one
-/// statement, the second none.
+/// The URL of the database `db` is connected to, for a second pool on it.
+async fn database_url(db: &Db) -> String {
+    match OracleDialect::current() {
+        OracleDialect::Sqlite => {
+            let sql = "SELECT file FROM pragma_database_list WHERE name = 'main'";
+            let (file,) = raw::query::<(String,)>(sql).one().on(db).await.unwrap();
+            format!("sqlite://{file}?mode=rw")
+        }
+        OracleDialect::Postgres => {
+            let sql = "SELECT current_database()::text";
+            let (name,) = raw::query::<(String,)>(sql).one().on(db).await.unwrap();
+            let url = std::env::var("ORM_PG_URL").expect("ORM_PG_URL");
+            let (server, _) = url.rsplit_once('/').expect("a database in ORM_PG_URL");
+            format!("{server}/{name}")
+        }
+    }
+}
+
+/// A cache over a pool that has not opened a connection yet: the first read sends one statement, the second
+/// none.
 #[tokio::test]
 async fn query_cache__test_cache_is_available_when_using_a_not_connected_connection() {
-    let cx = Cx::new(FIXTURES).await;
-    let db = cx.db();
-    // `assert_not_predicate Task, :connected?`: no connection is leased.
-    check("L562", &(db.pool_status().busy() == 0));
-    let cache = Cached::new(db);
-    let (_, sql) = capture(Task::query().find(1).on(&cache)).await;
+    let cx = Cx::isolated_file(FIXTURES).await;
+    // `establish_connection(db_config)`: a new pool, which opens nothing until it is used.
+    let db = cx.pool_with(|options| options.lazy_pool(true)).await;
+    // `assert_not_predicate Task, :connected?`
+    check("L562", &(db.pool_status().size == 0));
+    let cache = Cached::new(&db);
+    let (found, sql) = capture(Task::query().find(1).on(&cache)).await;
+    found.unwrap();
     check("L565", &queries(&sql));
-    let (_, sql) = capture(Task::query().find(1).on(&cache)).await;
+    let (found, sql) = capture(Task::query().find(1).on(&cache)).await;
+    found.unwrap();
     check("L566", &queries(&sql));
 }
 
@@ -1314,27 +1391,54 @@ fn same_conn(key: &str, kind: &str, held: bool) {
 /// holds another lease, a second task's slot is a different one.
 #[tokio::test]
 async fn query_cache__test_query_cache_across_threads() {
-    let _cx = Cx::new(&[]).await;
-    let db = thread_pool("across").await;
+    let cx = Cx::isolated_file(FIXTURES).await;
+    let db = cx.pool_with(|options| options.lazy_pool(true)).await;
     let pool = db.connection_pool();
     let thread_1 = pool.lease_connection().await.unwrap().id();
+    same_conn("L292", "refute_predicate", thread_1 > 0);
     pool.release_connection();
+    // The plain pool is not cached; each request's cache is its own handle over it.
+    assert_state(Box::pin(reads_cached(&db)).await, 0, State::Off);
+    let cache = db.query_cache();
+    assert_cache(&cache, State::Clean);
+    Task::query().find(1).on(&cache).await.unwrap();
+    assert_cache(&cache, State::Dirty);
+    assert_uncached(&db).await;
     let (started_tx, started_rx) = tokio::sync::oneshot::channel();
     let (checked_tx, checked_rx) = tokio::sync::oneshot::channel::<()>();
-    let p = pool.clone();
+    let (other, p) = (db.clone(), pool.clone());
     let worker = tokio::spawn(async move {
-        let id = p.lease_connection().await.unwrap().id();
-        started_tx.send(id).unwrap();
+        let thread_2 = p.lease_connection().await.unwrap().id();
+        same_conn("L312", "assert_equal", thread_2 == thread_1);
+        assert_state(Box::pin(reads_cached(&other)).await, 0, State::Off);
+        let cache = other.query_cache();
+        assert_cache(&cache, State::Clean);
+        Task::query().find(1).on(&cache).await.unwrap();
+        assert_cache(&cache, State::Dirty);
+        started_tx.send(thread_2).unwrap();
         checked_rx.await.unwrap();
+        // The other task's lease and reads leave this task's cache as it was.
+        assert_cache(&cache, State::Dirty);
         p.release_connection();
-        id
+        cache.finish();
     });
     let thread_2 = started_rx.await.unwrap();
-    same_conn("L312", "assert_equal", thread_2 == thread_1);
     let thread_1_again = pool.lease_connection().await.unwrap().id();
     same_conn("L331", "refute_equal", thread_1_again != thread_2);
     checked_tx.send(()).unwrap();
     worker.await.unwrap();
+    assert_uncached(&db).await;
+    let left = cache.finish().size;
+    pool.release_connection();
+    assert_uncached(&db).await;
+    assert_state(Box::pin(reads_cached(&db)).await, left, State::Off);
+}
+
+/// `assert_cache :off` on a connection given back to the pool, which has no cache at all (`nil`).
+async fn assert_uncached(db: &Db) {
+    let on = Box::pin(reads_cached(db)).await;
+    check("L852", &on.then_some(true));
+    check("L854", &on.then_some(Store));
 }
 
 /// A pinned pool (the transactional test's) hands every task the same connection.

@@ -449,6 +449,11 @@ fn ruby_time_utc(
 /// (midnight); a time that does not exist is `nil`.
 #[must_use]
 pub fn datetime(text: &str) -> Option<DateTime<Utc>> {
+    datetime_and_offset(text).map(|(moment, _)| moment)
+}
+
+/// [`datetime`], and whether the text names its offset. A moment without one is a wall time in the default time zone.
+pub(crate) fn datetime_and_offset(text: &str) -> Option<(DateTime<Utc>, bool)> {
     if text.is_empty() {
         return None;
     }
@@ -460,20 +465,21 @@ pub fn datetime(text: &str) -> Option<DateTime<Utc>> {
         && let (Some(d), Some((h, mi, s))) = (date(day_text), clock(clock_text))
     {
         let naive = d.and_hms_opt(h, mi, s)?;
-        return Some(Utc.from_utc_datetime(&naive));
+        return Some((Utc.from_utc_datetime(&naive), false));
     }
     if let Some(parts) = date_parse::parse(text)
         && let (Some(clock), Some(year), Some(month), Some(day)) =
             (parts.clock, parts.year, parts.month, parts.day)
     {
-        return instant((year, month, day), clock, parts.offset);
+        let moment = instant((year, month, day), clock, parts.offset)?;
+        return Some((moment, parts.offset.is_some()));
     }
     // A clock that does not exist (`2020-01-01 99:00`) makes no time.
     if text.contains(':') {
         return None;
     }
     let d = date(text)?;
-    Some(Utc.from_utc_datetime(&d.and_hms_opt(0, 0, 0)?))
+    Some((Utc.from_utc_datetime(&d.and_hms_opt(0, 0, 0)?), false))
 }
 
 /// A day, a clock (with microseconds) and an offset in minutes as the moment they name.
@@ -487,7 +493,7 @@ fn instant(
 }
 
 /// `YYYY-MM-DD[T ]HH:MM:SS[.ffffff][Z|+HH[:MM]]`, the form Rails reads without `Date._parse`.
-fn iso_datetime(text: &str) -> Option<DateTime<Utc>> {
+fn iso_datetime(text: &str) -> Option<(DateTime<Utc>, bool)> {
     let (day, rest) = text.split_once(['T', ' '])?;
     let day: Vec<&str> = day.split('-').collect();
     if day.len() != 3 || !day.iter().zip([4, 2, 2]).all(|(p, n)| all_digits(p, n)) {
@@ -507,7 +513,7 @@ fn iso_datetime(text: &str) -> Option<DateTime<Utc>> {
         "" | "Z" => None,
         zone => Some(date_parse::numeric_offset(zone)?),
     };
-    instant(
+    let moment = instant(
         (
             day[0].parse().ok()?,
             day[1].parse().ok()?,
@@ -520,7 +526,8 @@ fn iso_datetime(text: &str) -> Option<DateTime<Utc>> {
             micro,
         ),
         offset,
-    )
+    )?;
+    Some((moment, !zone.is_empty()))
 }
 
 /// `ActiveRecord::Type::Time#cast` of text: the time of day, on `2000-01-01` in Rails. A clock
@@ -540,7 +547,7 @@ pub fn time_on_day_one(text: &str) -> Option<chrono::NaiveDateTime> {
         Some((day, rest)) if date(day).is_some() => rest,
         _ => t,
     };
-    if let Some(iso) = iso_datetime(&format!("2000-01-01 {rest}")) {
+    if let Some((iso, _)) = iso_datetime(&format!("2000-01-01 {rest}")) {
         return Some(iso.naive_utc());
     }
     let parts = date_parse::parse(rest)?;

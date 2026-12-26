@@ -10,7 +10,10 @@ use loco_orm::prelude::*;
     clippy::too_long_first_doc_paragraph,
     reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
 )]
-#[model(table_name = "developers")]
+#[model(
+    table_name = "developers",
+    alias_attribute(updated_at = "legacy_updated_at")
+)]
 pub struct TouchDeveloper {
     pub id: Id<TouchDeveloper>,
     pub name: Option<String>,

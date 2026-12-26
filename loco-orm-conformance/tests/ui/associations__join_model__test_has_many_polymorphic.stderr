@@ -1,42 +1,311 @@
 error[E0277]: the `source` of a `through` relation is not a relation of `Tagging`
-  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:11:1
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:12:1
    |
-11 | #[model(table_name = "tags")]
+12 | #[model(table_name = "tags")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `through` names a relation of the join model with `source = ..`; a `#[polymorphic]` field needs `source_type`
    |
-   = note: a `has_many ... through` looks for `source` (default: the singular relation name) on the join model
-help: the trait `RelOf<16913222229232800036>` is not implemented for `Tagging`
-      but trait `RelOf<6257658332262737139>` is implemented for it
-  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:18:1
+help: the trait `loco_orm::write::RelOf<16913222229232800036>` is not implemented for `Tagging`
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:22:1
    |
-18 | #[model(table_name = "taggings")]
+22 | pub struct Tagging {
+   | ^^^^^^^^^^^^^^^^^^
+   = note: a `has_many ... through` looks for `source` (default: the singular relation name) on the join model
+help: `Tagging` implements trait `loco_orm::write::RelOf<NAME>`
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:19:1
+   |
+19 | #[model(table_name = "taggings")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `loco_orm::write::RelOf<17994675985386273268>`
+   | `loco_orm::write::RelOf<6257658332262737139>`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: `tagging::taggable` is not a relation
-  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:11:1
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:19:1
    |
-11 | #[model(table_name = "tags")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a relation constant
+19 | #[model(table_name = "taggings")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a relation constant
    |
 help: the trait `Relation` is not implemented for `tagging::taggable`
-  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:18:1
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:19:1
    |
-18 | #[model(table_name = "taggings")]
+19 | #[model(table_name = "taggings")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
    = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
 help: the following other types implement trait `Relation`
-  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:11:1
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:12:1
    |
-11 | #[model(table_name = "tags")]
+12 | #[model(table_name = "tags")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    | |
    | `tag::taggables`
    | `tag::taggings`
 ...
-18 | #[model(table_name = "taggings")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `tagging::tag`
+19 | #[model(table_name = "taggings")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `tagging::tag`
+   | `tagging::things`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `tagging::taggable` is not a relation
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:21:36
+   |
+21 | #[has_many(things: Post, through = taggable)]
+   |                                    ^^^^^^^^ not a relation constant
+   |
+help: the trait `Relation` is not implemented for `tagging::taggable`
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:19:1
+   |
+19 | #[model(table_name = "taggings")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
+   = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
+help: the following other types implement trait `Relation`
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:12:1
+   |
+12 | #[model(table_name = "tags")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `tag::taggables`
+   | `tag::taggings`
+...
+19 | #[model(table_name = "taggings")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `tagging::tag`
+   | `tagging::things`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `tagging::taggable` is not a relation
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:30:32
+   |
+30 |     tag.related(Tag::taggings).eager_load(Tagging::taggable).all().on(db).await?;
+   |                                ^^^^^^^^^^ not a relation constant
+   |
+help: the trait `Relation` is not implemented for `tagging::taggable`
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:19:1
+   |
+19 | #[model(table_name = "taggings")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
+   = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
+help: the following other types implement trait `Relation`
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:12:1
+   |
+12 | #[model(table_name = "tags")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `tag::taggables`
+   | `tag::taggings`
+...
+19 | #[model(table_name = "taggings")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `tagging::tag`
+   | `tagging::things`
+   = note: required for `tagging::taggable` to implement `loco_orm::load::EagerSpec`
+   = note: required for `tagging::taggable` to implement `loco_orm::query::EagerArg<Tagging, (), loco_orm::query::EagerRel<_>>`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `tagging::taggable` is not a relation
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:30:5
+   |
+30 |     tag.related(Tag::taggings).eager_load(Tagging::taggable).all().on(db).await?;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a relation constant
+   |
+help: the trait `Relation` is not implemented for `tagging::taggable`
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:19:1
+   |
+19 | #[model(table_name = "taggings")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
+   = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
+help: the following other types implement trait `Relation`
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:12:1
+   |
+12 | #[model(table_name = "tags")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `tag::taggables`
+   | `tag::taggings`
+...
+19 | #[model(table_name = "taggings")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `tagging::tag`
+   | `tagging::things`
+note: required by a bound in `Include`
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   | pub struct Include<R: Relation, N = ()> {
+   |                       ^^^^^^^^ required by this bound in `Include`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `tagging::taggable` is not a relation
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:30:5
+   |
+30 |     tag.related(Tag::taggings).eager_load(Tagging::taggable).all().on(db).await?;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a relation constant
+   |
+help: the trait `Relation` is not implemented for `tagging::taggable`
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:19:1
+   |
+19 | #[model(table_name = "taggings")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
+   = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
+help: the following other types implement trait `Relation`
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:12:1
+   |
+12 | #[model(table_name = "tags")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `tag::taggables`
+   | `tag::taggings`
+...
+19 | #[model(table_name = "taggings")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `tagging::tag`
+   | `tagging::things`
+note: required by a bound in `Include`
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   | pub struct Include<R: Relation, N = ()> {
+   |                       ^^^^^^^^ required by this bound in `Include`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `tagging::taggable` is not a relation
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:30:75
+   |
+30 |     tag.related(Tag::taggings).eager_load(Tagging::taggable).all().on(db).await?;
+   |                                                                           ^^^^^ not a relation constant
+   |
+help: the trait `Relation` is not implemented for `tagging::taggable`
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:19:1
+   |
+19 | #[model(table_name = "taggings")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
+   = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
+help: the following other types implement trait `Relation`
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:12:1
+   |
+12 | #[model(table_name = "tags")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `tag::taggables`
+   | `tag::taggings`
+...
+19 | #[model(table_name = "taggings")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `tagging::tag`
+   | `tagging::things`
+note: required by a bound in `Include`
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   | pub struct Include<R: Relation, N = ()> {
+   |                       ^^^^^^^^ required by this bound in `Include`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `tagging::taggable` is not a relation
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:30:5
+   |
+30 |     tag.related(Tag::taggings).eager_load(Tagging::taggable).all().on(db).await?;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a relation constant
+   |
+help: the trait `Relation` is not implemented for `tagging::taggable`
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:19:1
+   |
+19 | #[model(table_name = "taggings")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
+   = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
+help: the following other types implement trait `Relation`
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:12:1
+   |
+12 | #[model(table_name = "tags")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `tag::taggables`
+   | `tag::taggings`
+...
+19 | #[model(table_name = "taggings")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `tagging::tag`
+   | `tagging::things`
+note: required by a bound in `Include`
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   | pub struct Include<R: Relation, N = ()> {
+   |                       ^^^^^^^^ required by this bound in `Include`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `tagging::taggable` is not a relation
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:30:5
+   |
+30 |     tag.related(Tag::taggings).eager_load(Tagging::taggable).all().on(db).await?;
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a relation constant
+   |
+help: the trait `Relation` is not implemented for `tagging::taggable`
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:19:1
+   |
+19 | #[model(table_name = "taggings")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
+   = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
+help: the following other types implement trait `Relation`
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:12:1
+   |
+12 | #[model(table_name = "tags")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `tag::taggables`
+   | `tag::taggings`
+...
+19 | #[model(table_name = "taggings")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `tagging::tag`
+   | `tagging::things`
+note: required by a bound in `Include`
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   | pub struct Include<R: Relation, N = ()> {
+   |                       ^^^^^^^^ required by this bound in `Include`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `tagging::taggable` is not a relation
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:12:1
+   |
+12 | #[model(table_name = "tags")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a relation constant
+   |
+help: the trait `Relation` is not implemented for `tagging::taggable`
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:19:1
+   |
+19 | #[model(table_name = "taggings")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
+   = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
+help: the following other types implement trait `Relation`
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:12:1
+   |
+12 | #[model(table_name = "tags")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `tag::taggables`
+   | `tag::taggings`
+...
+19 | #[model(table_name = "taggings")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `tagging::tag`
+   | `tagging::things`
 note: required by a bound in `loco_orm::load::association_primary_key_of`
   --> $WORKSPACE/loco-orm/src/load.rs
    |
@@ -45,29 +314,32 @@ note: required by a bound in `loco_orm::load::association_primary_key_of`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: `tagging::taggable` is not a relation
-  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:11:1
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:12:1
    |
-11 | #[model(table_name = "tags")]
+12 | #[model(table_name = "tags")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a relation constant
    |
 help: the trait `Relation` is not implemented for `tagging::taggable`
-  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:18:1
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:19:1
    |
-18 | #[model(table_name = "taggings")]
+19 | #[model(table_name = "taggings")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
    = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
 help: the following other types implement trait `Relation`
-  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:11:1
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:12:1
    |
-11 | #[model(table_name = "tags")]
+12 | #[model(table_name = "tags")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    | |
    | `tag::taggables`
    | `tag::taggings`
 ...
-18 | #[model(table_name = "taggings")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `tagging::tag`
+19 | #[model(table_name = "taggings")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `tagging::tag`
+   | `tagging::things`
 note: required by a bound in `chain_of`
   --> $WORKSPACE/loco-orm/src/load.rs
    |
@@ -76,29 +348,32 @@ note: required by a bound in `chain_of`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: `tagging::taggable` is not a relation
-  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:11:1
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:12:1
    |
-11 | #[model(table_name = "tags")]
+12 | #[model(table_name = "tags")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a relation constant
    |
 help: the trait `Relation` is not implemented for `tagging::taggable`
-  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:18:1
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:19:1
    |
-18 | #[model(table_name = "taggings")]
+19 | #[model(table_name = "taggings")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
    = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
 help: the following other types implement trait `Relation`
-  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:11:1
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:12:1
    |
-11 | #[model(table_name = "tags")]
+12 | #[model(table_name = "tags")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    | |
    | `tag::taggables`
    | `tag::taggings`
 ...
-18 | #[model(table_name = "taggings")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `tagging::tag`
+19 | #[model(table_name = "taggings")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `tagging::tag`
+   | `tagging::things`
 note: required by a bound in `loco_orm::load::hops_of`
   --> $WORKSPACE/loco-orm/src/load.rs
    |
@@ -107,29 +382,32 @@ note: required by a bound in `loco_orm::load::hops_of`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: `tagging::taggable` is not a relation
-  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:11:1
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:12:1
    |
-11 | #[model(table_name = "tags")]
+12 | #[model(table_name = "tags")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a relation constant
    |
 help: the trait `Relation` is not implemented for `tagging::taggable`
-  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:18:1
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:19:1
    |
-18 | #[model(table_name = "taggings")]
+19 | #[model(table_name = "taggings")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
    = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
 help: the following other types implement trait `Relation`
-  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:11:1
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:12:1
    |
-11 | #[model(table_name = "tags")]
+12 | #[model(table_name = "tags")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    | |
    | `tag::taggables`
    | `tag::taggings`
 ...
-18 | #[model(table_name = "taggings")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `tagging::tag`
+19 | #[model(table_name = "taggings")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `tagging::tag`
+   | `tagging::things`
 note: required by a bound in `loco_orm::load::uses_inside`
   --> $WORKSPACE/loco-orm/src/load.rs
    |
@@ -138,29 +416,32 @@ note: required by a bound in `loco_orm::load::uses_inside`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: `tagging::taggable` is not a relation
-  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:11:1
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:12:1
    |
-11 | #[model(table_name = "tags")]
+12 | #[model(table_name = "tags")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a relation constant
    |
 help: the trait `Relation` is not implemented for `tagging::taggable`
-  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:18:1
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:19:1
    |
-18 | #[model(table_name = "taggings")]
+19 | #[model(table_name = "taggings")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
    = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
 help: the following other types implement trait `Relation`
-  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:11:1
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:12:1
    |
-11 | #[model(table_name = "tags")]
+12 | #[model(table_name = "tags")]
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    | |
    | `tag::taggables`
    | `tag::taggings`
 ...
-18 | #[model(table_name = "taggings")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `tagging::tag`
+19 | #[model(table_name = "taggings")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `tagging::tag`
+   | `tagging::things`
 note: required by a bound in `loco_orm::load::check_through`
   --> $WORKSPACE/loco-orm/src/load.rs
    |
@@ -169,4 +450,120 @@ note: required by a bound in `loco_orm::load::check_through`
 ...
    |     B: Relation<Source = A::Target, Target = D>,
    |        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `check_through`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0599]: no associated function or constant named `thing` found for type `_` in the current scope
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:19:1
+   |
+19 | #[model(table_name = "taggings")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `_`
+   |
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `tagging::taggable` is not a relation
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:21:36
+   |
+21 | #[has_many(things: Post, through = taggable)]
+   |                                    ^^^^^^^^ not a relation constant
+   |
+help: the trait `Relation` is not implemented for `tagging::taggable`
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:19:1
+   |
+19 | #[model(table_name = "taggings")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
+   = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
+help: the following other types implement trait `Relation`
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:12:1
+   |
+12 | #[model(table_name = "tags")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `tag::taggables`
+   | `tag::taggings`
+...
+19 | #[model(table_name = "taggings")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `tagging::tag`
+   | `tagging::things`
+note: required by a bound in `loco_orm::load::link_scope_merge`
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   | pub const fn link_scope_merge<R: Relation, T: Model>() -> Option<LinkMerge<R, T>> {
+   |                                  ^^^^^^^^ required by this bound in `link_scope_merge`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `tagging::taggable` is not a relation
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:21:36
+   |
+19 | #[model(table_name = "taggings")]
+   | --------------------------------- required by a bound introduced by this call
+20 | #[belongs_to(tag: Tag)]
+21 | #[has_many(things: Post, through = taggable)]
+   |                                    ^^^^^^^^ not a relation constant
+   |
+help: the trait `Relation` is not implemented for `tagging::taggable`
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:19:1
+   |
+19 | #[model(table_name = "taggings")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
+   = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
+help: the following other types implement trait `Relation`
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:12:1
+   |
+12 | #[model(table_name = "tags")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `tag::taggables`
+   | `tag::taggings`
+...
+19 | #[model(table_name = "taggings")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `tagging::tag`
+   | `tagging::things`
+note: required by a bound in `loco_orm::load::uses_inside`
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   | pub fn uses_inside<R: Relation>(
+   |                       ^^^^^^^^ required by this bound in `uses_inside`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: `tagging::taggable` is not a relation
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:19:1
+   |
+19 | #[model(table_name = "taggings")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a relation constant
+   |
+help: the trait `Relation` is not implemented for `tagging::taggable`
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:19:1
+   |
+19 | #[model(table_name = "taggings")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: name a relation by its constant, not by text: `Post::comments` (Rails `includes(:comments)`, `joins(:comments)`)
+   = note: relations are declared on the model with `#[has_many(comments: Comment)]` / `#[belongs_to(user: User)]`
+help: the following other types implement trait `Relation`
+  --> tests/ui/associations__join_model__test_has_many_polymorphic.rs:12:1
+   |
+12 | #[model(table_name = "tags")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `tag::taggables`
+   | `tag::taggings`
+...
+19 | #[model(table_name = "taggings")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   | |
+   | `tagging::tag`
+   | `tagging::things`
+note: required by a bound in `loco_orm::load::check_through`
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   | pub fn check_through<D, A, B>(_through: A, _source: B)
+   |        ------------- required by a bound in this function
+   | where
+   |     A: Relation,
+   |        ^^^^^^^^ required by this bound in `check_through`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

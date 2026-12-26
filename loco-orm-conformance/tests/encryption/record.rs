@@ -19,8 +19,8 @@ use loco_orm_conformance::ser::Ser;
 use serde_json::{json, Value};
 use std::sync::OnceLock;
 
-use super::common::SALT;
-use super::models::config;
+use super::common::{assert_encrypted_attribute, check_unreadable, SALT};
+use super::models::{config, EncAuthor, EncBook, IcBook, IcName};
 
 // ---- schemes ---------------------------------------------------------------------------------
 
@@ -29,25 +29,15 @@ fn provider(secret: &str) -> DerivedSecretKeyProvider {
     DerivedSecretKeyProvider::with_digest(&[secret], SALT, Digest::Sha1)
 }
 
-/// `ActiveRecord::Encryption.config` of `cases/helper.rb`, with its SHA-1 `hash_digest_class`.
-fn rails_encryptor(support_unencrypted: bool) -> Encryptor {
-    let config: loco_orm::EncryptionConfig = serde_json::from_value(json!({
-        "primary_key": "test master key",
-        "deterministic_key": "test deterministic key",
-        "key_derivation_salt": SALT,
-        "support_unencrypted_data": support_unencrypted,
-        "hash_digest_class": "sha1",
-    }))
-    .unwrap();
-    Encryptor::new(&config).unwrap()
-}
 static LENIENT: OnceLock<Encryptor> = OnceLock::new();
+/// `ActiveRecord::Encryption.config.support_unencrypted_data = true`.
 pub fn lenient() -> &'static Encryptor {
-    LENIENT.get_or_init(|| rails_encryptor(true))
+    LENIENT.get_or_init(|| Encryptor::new(&config(true)).unwrap())
 }
 static STRICT: OnceLock<Encryptor> = OnceLock::new();
+/// The configuration of `cases/helper.rb`, which does not support clear text.
 pub fn strict() -> &'static Encryptor {
-    STRICT.get_or_init(|| rails_encryptor(false))
+    STRICT.get_or_init(|| Encryptor::new(&config(false)).unwrap())
 }
 
 macro_rules! scheme {
@@ -61,26 +51,30 @@ macro_rules! scheme {
 }
 
 #[rustfmt::skip]
-scheme!(Rand, lenient());
+scheme!(Rand, strict());
 #[rustfmt::skip]
-scheme!(Strict, strict());
-#[rustfmt::skip]
-scheme!(Det, lenient(), const DETERMINISTIC: bool = true;);
-#[rustfmt::skip]
-scheme!(DetStrict, strict(), const DETERMINISTIC: bool = true;);
+scheme!(Det, strict(), const DETERMINISTIC: bool = true;);
 #[rustfmt::skip]
 scheme!(
     DetDown,
-    lenient(),
-    const DETERMINISTIC: bool = true;
-    const DOWNCASE: bool = true;
-);
-#[rustfmt::skip]
-scheme!(
-    DetDownStrict,
     strict(),
     const DETERMINISTIC: bool = true;
     const DOWNCASE: bool = true;
+);
+
+// `Det` and `Rand` on a column whose database default is `<untitled>`.
+#[rustfmt::skip]
+scheme!(
+    DetUntitled,
+    strict(),
+    const DETERMINISTIC: bool = true;
+    const COLUMN_DEFAULT: Option<&'static str> = Some("<untitled>");
+);
+#[rustfmt::skip]
+scheme!(
+    RandUntitled,
+    strict(),
+    const COLUMN_DEFAULT: Option<&'static str> = Some("<untitled>");
 );
 
 static BODY_PROV: OnceLock<DerivedSecretKeyProvider> = OnceLock::new();
@@ -90,14 +84,6 @@ fn body_provider() -> &'static DerivedSecretKeyProvider {
 #[rustfmt::skip]
 scheme!(
     BodyOwn,
-    lenient(),
-    fn key_provider() -> Option<&'static dyn KeyProvider> {
-        Some(body_provider())
-    }
-);
-#[rustfmt::skip]
-scheme!(
-    BodyOwnStrict,
     strict(),
     fn key_provider() -> Option<&'static dyn KeyProvider> {
         Some(body_provider())
@@ -119,12 +105,12 @@ scheme!(
 
 static AUTHOR_KEY: OnceLock<DerivedSecretKeyProvider> = OnceLock::new();
 fn author_provider() -> &'static DerivedSecretKeyProvider {
-    AUTHOR_KEY.get_or_init(|| provider("some test key"))
+    AUTHOR_KEY.get_or_init(|| provider("some secret key!"))
 }
 #[rustfmt::skip]
 scheme!(
     AuthorOwn,
-    lenient(),
+    strict(),
     fn key_provider() -> Option<&'static dyn KeyProvider> {
         Some(author_provider())
     }
@@ -144,8 +130,7 @@ static FAILING: FailingProvider = FailingProvider;
 #[rustfmt::skip]
 scheme!(
     Failing,
-    lenient(),
-    const DETERMINISTIC: bool = true;
+    strict(),
     fn key_provider() -> Option<&'static dyn KeyProvider> {
         Some(&FAILING)
     }
@@ -154,7 +139,7 @@ scheme!(
 struct Tagging;
 impl Compressor for Tagging {
     fn deflate(data: &[u8]) -> Vec<u8> {
-        [b"[compressed]".as_slice(), data].concat()
+        [b"[compressed] ".as_slice(), data].concat()
     }
     fn inflate(data: &[u8]) -> Res<Vec<u8>> {
         Ok(data.to_vec())
@@ -162,7 +147,11 @@ impl Compressor for Tagging {
 }
 static TAGGING: OnceLock<Encryptor> = OnceLock::new();
 fn tagging() -> &'static Encryptor {
-    TAGGING.get_or_init(|| rails_encryptor(true).with_compressor::<Tagging>(true))
+    TAGGING.get_or_init(|| {
+        Encryptor::new(&config(false))
+            .unwrap()
+            .with_compressor::<Tagging>(true)
+    })
 }
 #[rustfmt::skip]
 scheme!(Compress, tagging());
@@ -209,6 +198,17 @@ scheme!(
     }
 );
 
+static CONFIGURED: OnceLock<&'static [Previous]> = OnceLock::new();
+// Declared before the configuration is set: the previous schemes are asked for at each use.
+#[rustfmt::skip]
+scheme!(
+    ConfiguredLater,
+    sha256(),
+    fn previous() -> &'static [Previous] {
+        CONFIGURED.get().copied().unwrap_or_default()
+    }
+);
+
 // ---- models ----------------------------------------------------------------------------------
 
 #[model(table_name = "posts")]
@@ -219,15 +219,9 @@ pub struct Post {
     pub tags_count: Option<i32>,
 }
 #[model(table_name = "posts")]
-pub struct PostStrict {
-    pub id: Id<PostStrict>,
-    pub title: Encrypted<Strict>,
-    pub body: Encrypted<BodyOwnStrict>,
-}
-#[model(table_name = "posts")]
 pub struct PostWrongKey {
     pub id: Id<PostWrongKey>,
-    pub title: Encrypted<Strict>,
+    pub title: Encrypted<Rand>,
     pub body: Encrypted<BodyWrong>,
     pub tags_count: Option<i32>,
 }
@@ -301,14 +295,19 @@ pub struct BookSerializedBinary {
     clippy::unnecessary_wraps,
     reason = "the `normalize` column hook is called with the value by move and returns an Option"
 )]
-fn lower(name: Encrypted<Det>) -> Option<Encrypted<Det>> {
+fn lower(name: Encrypted<RandUntitled>) -> Option<Encrypted<RandUntitled>> {
     Some(Encrypted::new(name.0.to_lowercase()))
+}
+fn lower_bytes(logo: EncryptedBytes<Rand>) -> Option<EncryptedBytes<Rand>> {
+    Some(EncryptedBytes::new(logo.0.to_ascii_lowercase()))
 }
 #[model(table_name = "encrypted_books")]
 pub struct BookNormalized {
     pub id: Id<BookNormalized, i32>,
     #[column(normalize = lower)]
-    pub name: Option<Encrypted<Det>>,
+    pub name: Option<Encrypted<RandUntitled>>,
+    #[column(normalize = lower_bytes)]
+    pub logo: Option<EncryptedBytes<Rand>>,
 }
 #[model(table_name = "encrypted_books")]
 pub struct BookDated {
@@ -324,7 +323,7 @@ pub struct BookDisk {
     pub format: Option<String>,
 }
 #[rustfmt::skip]
-scheme!(Original, lenient());
+scheme!(Original, strict());
 #[model(table_name = "encrypted_books")]
 pub struct BookIgnoresCase {
     pub id: Id<BookIgnoresCase, i32>,
@@ -332,15 +331,39 @@ pub struct BookIgnoresCase {
     pub original_name: Option<Encrypted<Original>>,
 }
 type Ignore = IgnoreCase<DetDown, Original>;
-#[rustfmt::skip]
-scheme!(DetDownStrictOrig, strict());
-#[model(table_name = "encrypted_books")]
-pub struct BookIgnoresCaseStrict {
-    pub id: Id<BookIgnoresCaseStrict, i32>,
-    pub name: Option<Encrypted<DetDownStrict>>,
-    pub original_name: Option<Encrypted<Strict>>,
+/// `Class.new(EncryptedBookThatIgnoresCase) { self.table_name = "books"; def name; "#{super}-overridden"; end }`.
+#[model(table_name = "books")]
+pub struct OverridingBook {
+    pub id: Id<OverridingBook, i32>,
+    pub name: Option<Encrypted<DetDown>>,
+    pub original_name: Option<Encrypted<Original>>,
 }
-type IgnoreStrict = IgnoreCase<DetDownStrict, Strict>;
+/// The column constant has the attribute's name on the model itself, so the reader is a trait's.
+trait OverriddenName {
+    fn name(&self) -> String;
+}
+impl OverriddenName for OverridingBook {
+    fn name(&self) -> String {
+        let read = Ignore::read(self.name.as_ref(), self.original_name.as_ref());
+        format!("{}-overridden", read.unwrap_or_default())
+    }
+}
+/// `EncryptedBook` with its `created_at`, where clear text is supported.
+#[model(table_name = "encrypted_books")]
+pub struct BookTimed {
+    pub id: Id<BookTimed, i32>,
+    pub name: Option<Encrypted<super::models::Det>>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+}
+/// `EncryptedBook` whose `name` is left to the database's default.
+#[model(table_name = "encrypted_books")]
+pub struct BookLeavingDefault {
+    pub id: Id<BookLeavingDefault, i32>,
+    #[column(default)]
+    pub name: Option<Encrypted<DetUntitled>>,
+    pub format: Option<String>,
+}
 /// `encrypts :name, deterministic: true`, with the column's own default (`<untitled>`).
 #[model(table_name = "encrypted_books")]
 pub struct BookDefault {
@@ -357,13 +380,7 @@ fn untitled() -> Encrypted<Det> {
 pub struct Light {
     pub id: Id<Light>,
     pub state: Option<EncryptedSerialized<Vec<String>, Rand>>,
-    pub long_state: Encrypted<Rand>,
-}
-#[model(table_name = "traffic_lights")]
-pub struct LightFirst {
-    pub id: Id<LightFirst>,
-    pub state: Option<EncryptedSerialized<Vec<String>, Det>>,
-    pub long_state: Encrypted<Rand>,
+    pub long_state: AsText<Json<Vec<String>>>,
 }
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Colors {
@@ -373,7 +390,7 @@ pub struct Colors {
 pub struct LightWithStore {
     pub id: Id<LightWithStore>,
     pub state: Option<EncryptedSerialized<Colors, Rand>>,
-    pub long_state: Encrypted<Rand>,
+    pub long_state: AsText<Json<Vec<String>>>,
 }
 #[model(table_name = "traffic_lights")]
 pub struct LightDisk {
@@ -382,47 +399,6 @@ pub struct LightDisk {
 }
 
 // ---- helpers ---------------------------------------------------------------------------------
-
-/// The recorded `assert_encrypted_attribute` (8 assertions from occurrence `occ` of `line`).
-fn aea<C: Ser + ?Sized, D: Ser + ?Sized>(line: &str, clear: &C, stored: &str, decrypted: &D) {
-    aea2(line, clear, stored, decrypted, decrypted);
-}
-
-/// [`aea`] where the stored text decrypts to `decrypted` and the attribute reads as `read`.
-fn aea2<C: Ser + ?Sized, D: Ser + ?Sized, R: Ser + ?Sized>(
-    line: &str,
-    clear: &C,
-    stored: &str,
-    decrypted: &D,
-    read: &R,
-) {
-    let differs = clear.ser() != Value::String(stored.to_owned());
-    for round in 0..2 {
-        let base = 4 * round;
-        check_held(&format!("{line}#{base}"), &["refute_equal"], differs);
-        check_held(&format!("{line}#{}", base + 1), &["refute_equal"], differs);
-        check(&format!("{line}#{}", base + 2), decrypted);
-        check(&format!("{line}#{}", base + 3), read);
-    }
-}
-
-fn label(e: &loco_orm::Error) -> Option<&'static str> {
-    match e {
-        loco_orm::Error::Decode { message, .. }
-            if message.contains("decrypt") || message.contains("not an encrypted message") =>
-        {
-            Some("decryption")
-        }
-        _ => None,
-    }
-}
-
-async fn stored_title(tx: &Transaction<'_>, id: i64) -> String {
-    PostDisk::find(Id::new(id)).on(tx).await.unwrap().title
-}
-async fn stored_body(tx: &Transaction<'_>, id: i64) -> String {
-    PostDisk::find(Id::new(id)).on(tx).await.unwrap().body
-}
 
 const TITLE: &str = "The Starfleet is here!";
 const BODY: &str = "<p>the Starfleet is here, we are safe now!</p>";
@@ -448,11 +424,39 @@ async fn new_book(tx: &Transaction<'_>, name: &str) -> Book {
         .unwrap()
 }
 
-/// `assert_encrypted_attribute(post, :title, clear)` for a persisted post.
-async fn assert_title(tx: &Transaction<'_>, line: &str, post: &Post, clear: &str) {
-    let stored = stored_title(tx, *post.id.get()).await;
-    let reloaded = Post::find(post.id).on(tx).await.unwrap();
-    aea(line, clear, &stored, &reloaded.title.0);
+/// `assert_encrypted_attribute(post, :title, _)`.
+async fn assert_title(tx: &Transaction<'_>, line: &str, post: &Post) {
+    assert_encrypted_attribute!(
+        line,
+        tx,
+        *post,
+        PostDisk,
+        |p: &Post| p.title.0.clone(),
+        |d: &PostDisk| d.title.clone(),
+        |s: &String| Encrypted::<Rand>::decrypt_text(s).unwrap()
+    );
+}
+/// `assert_encrypted_attribute(post, :body, _)`.
+async fn assert_body(tx: &Transaction<'_>, line: &str, post: &Post) {
+    assert_encrypted_attribute!(
+        line,
+        tx,
+        *post,
+        PostDisk,
+        |p: &Post| p.body.0.clone(),
+        |d: &PostDisk| d.body.clone(),
+        |s: &String| Encrypted::<BodyOwn>::decrypt_text(s).unwrap()
+    );
+}
+/// The value `EncryptedSerialized` stores: the encrypted JSON text.
+fn open_json(stored: &str) -> Value {
+    serde_json::from_str(&Encrypted::<Rand>::decrypt_text(stored).unwrap()).unwrap()
+}
+/// The stored bytes of a binary attribute, decrypted.
+fn open_bytes(stored: &[u8]) -> Vec<u8> {
+    strict()
+        .decrypt_json_bytes(stored, false, None, None)
+        .unwrap()
 }
 
 // ---- rows ------------------------------------------------------------------------------------
@@ -463,7 +467,7 @@ async fn encryption__encryptable_record__test_encrypts_the_attribute_seamlessly_
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let post = new_post(&tx, TITLE, "take cover!").await;
-    assert_title(&tx, "L14", &post, TITLE).await;
+    assert_title(&tx, "L14", &post).await;
     let post = post
         .change()
         .set(Post::title, Encrypted::new("The Klingons are coming!"))
@@ -471,7 +475,7 @@ async fn encryption__encryptable_record__test_encrypts_the_attribute_seamlessly_
         .on(&tx)
         .await
         .unwrap();
-    assert_title(&tx, "L17", &post, "The Klingons are coming!").await;
+    assert_title(&tx, "L17", &post).await;
     let post = post
         .change()
         .set(Post::title, Encrypted::new("You sure?"))
@@ -479,7 +483,7 @@ async fn encryption__encryptable_record__test_encrypts_the_attribute_seamlessly_
         .on(&tx)
         .await
         .unwrap();
-    assert_title(&tx, "L21", &post, "You sure?").await;
+    assert_title(&tx, "L21", &post).await;
     let post = post
         .change()
         .set(Post::title, Encrypted::new("The Klingons are leaving!"))
@@ -487,7 +491,7 @@ async fn encryption__encryptable_record__test_encrypts_the_attribute_seamlessly_
         .on(&tx)
         .await
         .unwrap();
-    assert_title(&tx, "L25", &post, "The Klingons are leaving!").await;
+    assert_title(&tx, "L25", &post).await;
 }
 
 #[tokio::test]
@@ -495,14 +499,11 @@ async fn encryption__encryptable_record__test_attribute_is_not_accessible_with_t
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let post = new_post(&tx, TITLE, "take cover!").await;
-    // Regular attributes stay readable; the body under another key cannot be read.
-    PostDisk::find(Id::new(*post.id.get()))
-        .on(&tx)
-        .await
-        .unwrap();
+    // `post.reload.tags_count`: regular attributes are readable.
+    let _ = post.reload().on(&tx).await.unwrap().tags_count;
+    // The keys of the body's provider are replaced: the body, and so the row that holds it, cannot be read.
     let wrong = PostWrongKey::find(Id::new(*post.id.get())).on(&tx).await;
-    let got = wrong.as_ref().err().and_then(label);
-    check_raised("L33", "ActiveRecord::Encryption::Errors::Decryption", got);
+    check_unreadable("L33", &wrong);
 }
 
 #[tokio::test]
@@ -518,53 +519,16 @@ async fn encryption__encryptable_record__test_swapping_key_providers_via_with_en
         new_post(&tx, "post2!", "second post!").await
     })
     .await;
-    let dec = "ActiveRecord::Encryption::Errors::Decryption";
-    check_raised(
-        "L51",
-        dec,
-        Post::find(post1.id)
-            .on(&tx)
-            .await
-            .as_ref()
-            .err()
-            .and_then(label),
-    );
-    check_raised(
-        "L56",
-        dec,
-        Post::find(post2.id)
-            .on(&tx)
-            .await
-            .as_ref()
-            .err()
-            .and_then(label),
-    );
+    check_unreadable("L51", &post1.reload().on(&tx).await);
+    check_unreadable("L56", &post2.reload().on(&tx).await);
     with_encryption_context(ctx("first"), async {
-        check("L62", &Post::find(post1.id).on(&tx).await.unwrap().title.0);
-        check_raised(
-            "L65",
-            dec,
-            Post::find(post2.id)
-                .on(&tx)
-                .await
-                .as_ref()
-                .err()
-                .and_then(label),
-        );
+        check("L62", &post1.reload().on(&tx).await.unwrap().title.0);
+        check_unreadable("L65", &post2.reload().on(&tx).await);
     })
     .await;
     with_encryption_context(ctx("second"), async {
-        check("L72", &Post::find(post2.id).on(&tx).await.unwrap().title.0);
-        check_raised(
-            "L75",
-            dec,
-            Post::find(post1.id)
-                .on(&tx)
-                .await
-                .as_ref()
-                .err()
-                .and_then(label),
-        );
+        check("L72", &post2.reload().on(&tx).await.unwrap().title.0);
+        check_unreadable("L75", &post1.reload().on(&tx).await);
     })
     .await;
 }
@@ -590,43 +554,34 @@ async fn encryption__encryptable_record__test_ignores_empty_values() {
     check("L86", &book.name.map(|n| n.0));
 }
 
-async fn light_checks(tx: &Transaction<'_>, line: &str, id: i64, stored_scheme_det: bool) {
-    let stored = LightDisk::find(Id::new(id))
+async fn new_light(tx: &Transaction<'_>) -> Light {
+    Light::new()
+        .set(Light::state, Some(EncryptedSerialized::new(states())))
+        .set(Light::long_state, AsText(Json(states())))
+        .create()
         .on(tx)
         .await
         .unwrap()
-        .state
-        .unwrap();
-    let json = if stored_scheme_det {
-        Encrypted::<Det>::decrypt_text(&stored).unwrap()
-    } else {
-        Encrypted::<Rand>::decrypt_text(&stored).unwrap()
-    };
-    let value: Value = serde_json::from_str(&json).unwrap();
-    aea(line, &value, &stored, &value);
+}
+/// `assert_encrypted_attribute(traffic_light, :state, _)`.
+async fn assert_light(tx: &Transaction<'_>, line: &str, light: &Light) {
+    assert_encrypted_attribute!(
+        line,
+        tx,
+        *light,
+        LightDisk,
+        |l: &Light| l.state.as_ref().map(|s| s.0.clone()),
+        |d: &LightDisk| d.state.clone().unwrap(),
+        open_json
+    );
 }
 
 #[tokio::test]
 async fn encryption__encryptable_record__test_encrypts_serialized_attributes() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let light = Light::new()
-        .set(Light::state, Some(EncryptedSerialized::new(states())))
-        .set(Light::long_state, Encrypted::new("[\"green\",\"red\"]"))
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    Light::find(light.id).on(&tx).await.unwrap();
-    let stored = LightDisk::find(Id::new(*light.id.get()))
-        .on(&tx)
-        .await
-        .unwrap()
-        .state
-        .unwrap();
-    let json: Vec<String> =
-        serde_json::from_str(&Encrypted::<Rand>::decrypt_text(&stored).unwrap()).unwrap();
-    aea("L92", &states(), &stored, &json);
+    let light = new_light(&tx).await;
+    assert_light(&tx, "L92", &light).await;
 }
 
 #[tokio::test]
@@ -634,25 +589,9 @@ async fn encryption__encryptable_record__test_encrypts_serialized_attributes_whe
 ) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let light = LightFirst::new()
-        .set(LightFirst::state, Some(EncryptedSerialized::new(states())))
-        .set(
-            LightFirst::long_state,
-            Encrypted::new("[\"green\",\"red\"]"),
-        )
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let stored = LightDisk::find(Id::new(*light.id.get()))
-        .on(&tx)
-        .await
-        .unwrap()
-        .state
-        .unwrap();
-    let json: Vec<String> =
-        serde_json::from_str(&Encrypted::<Det>::decrypt_text(&stored).unwrap()).unwrap();
-    aea("L98", &states(), &stored, &json);
+    // One type says both `serialize` and `encrypts`: there is no order to declare them in.
+    let light = new_light(&tx).await;
+    assert_light(&tx, "L98", &light).await;
 }
 
 #[tokio::test]
@@ -666,24 +605,21 @@ async fn encryption__encryptable_record__test_encrypts_store_attributes_with_acc
                 color: "red".into(),
             })),
         )
-        .set(
-            LightWithStore::long_state,
-            Encrypted::new("[\"green\",\"red\"]"),
-        )
+        .set(LightWithStore::long_state, AsText(Json(states())))
         .create()
         .on(&tx)
         .await
         .unwrap();
     check("L103", &light.state.as_ref().unwrap().0.color);
-    let stored = LightDisk::find(Id::new(*light.id.get()))
-        .on(&tx)
-        .await
-        .unwrap()
-        .state
-        .unwrap();
-    let value: Value =
-        serde_json::from_str(&Encrypted::<Rand>::decrypt_text(&stored).unwrap()).unwrap();
-    aea("L104", &json!({ "color": "red" }), &stored, &value);
+    assert_encrypted_attribute!(
+        "L104",
+        &tx,
+        light,
+        LightDisk,
+        |l: &LightWithStore| l.state.as_ref().map(|s| json!(s.0)),
+        |d: &LightDisk| d.state.clone().unwrap(),
+        open_json
+    );
 }
 
 #[tokio::test]
@@ -692,9 +628,7 @@ async fn encryption__encryptable_record__test_can_configure_a_custom_key_provide
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let post = new_post(&tx, TITLE, "take cover!").await;
-    let stored = stored_body(&tx, *post.id.get()).await;
-    let reloaded = Post::find(post.id).on(&tx).await.unwrap();
-    aea("L109", "take cover!", &stored, &reloaded.body.0);
+    assert_body(&tx, "L109", &post).await;
 }
 
 #[tokio::test]
@@ -708,13 +642,15 @@ async fn encryption__encryptable_record__test_can_configure_a_custom_key_on_a_pe
         .on(&tx)
         .await
         .unwrap();
-    let stored = AuthorDisk::find(Id::new(*author.id.get()))
-        .on(&tx)
-        .await
-        .unwrap()
-        .name;
-    let reloaded = AuthorWithKey::find(author.id).on(&tx).await.unwrap();
-    aea("L114", "Stephen King", &stored, &reloaded.name.0);
+    assert_encrypted_attribute!(
+        "L114",
+        &tx,
+        author,
+        AuthorDisk,
+        |a: &AuthorWithKey| a.name.0.clone(),
+        |d: &AuthorDisk| d.name.clone(),
+        |s: &String| Encrypted::<AuthorOwn>::decrypt_text(s).unwrap()
+    );
 }
 
 #[tokio::test]
@@ -723,10 +659,8 @@ async fn encryption__encryptable_record__test_encrypts_multiple_attributes_with_
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let post = new_post(&tx, TITLE, BODY).await;
-    assert_title(&tx, "L122", &post, TITLE).await;
-    let stored = stored_body(&tx, *post.id.get()).await;
-    let reloaded = Post::find(post.id).on(&tx).await.unwrap();
-    aea("L123", BODY, &stored, &reloaded.body.0);
+    assert_title(&tx, "L122", &post).await;
+    assert_body(&tx, "L123", &post).await;
 }
 
 fn syms(names: &[&str]) -> Value {
@@ -783,27 +717,18 @@ async fn encryption__encryptable_record__test_deterministic_attributes_can_be_se
 ) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    new_book(&tx, "Dune").await;
-    let found = Book::filter(Book::name.eq(Encrypted::new("Dune")))
-        .first()
-        .on(&tx)
-        .await
-        .unwrap();
-    check_held("L146", &["assert"], found.is_some());
-    let none = Book::filter(Book::name.eq(Encrypted::new("not Dune")))
-        .first()
-        .on(&tx)
-        .await
-        .unwrap();
-    check_held("L147", &["refute"], none.is_none());
-    check(
-        "L149",
-        &(Book::filter(Book::name.eq(Encrypted::new("Dune")))
-            .count()
-            .on(&tx)
-            .await
-            .unwrap() as i64),
+    let made = new_book(&tx, "Dune").await;
+    let find = |name: &'static str| Book::find_by(Book::name.eq(Encrypted::new(name))).on(&tx);
+    check_held(
+        "L146",
+        &["assert"],
+        find("Dune").await.unwrap() == Some(made),
     );
+    let none = find("not Dune").await.unwrap();
+    check("L147", &none.map(|b| b.id));
+    let dunes = Book::filter(Book::name.eq(Encrypted::new("Dune")));
+    let count = dunes.count().on(&tx).await.unwrap();
+    check("L149", &count);
 }
 
 #[tokio::test]
@@ -811,9 +736,9 @@ async fn encryption__encryptable_record__test_deterministic_attributes_can_be_cr
 ) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let _one = new_book(&tx, "Dune").await;
-    let two = new_book(&tx, "Dune").await;
-    check("L156", &two.ciphertext_for("name"));
+    let one = new_book(&tx, "Dune").await.ciphertext_for("name");
+    let two = new_book(&tx, "Dune").await.ciphertext_for("name");
+    check("L156", &(one == two).then_some(two));
 }
 
 #[tokio::test]
@@ -843,8 +768,13 @@ async fn encryption__encryptable_record__test_encryption_errors_when_saving_reco
         .on(&tx)
         .await;
     let after = BookFailing::count().on(&tx).await.unwrap();
-    let refused = saved.is_err() && before == after;
-    check("L169", &refused.then_some(after));
+    // `Errors::Encryption` of the key provider (L170) reaches the caller as a value that cannot be written.
+    let refused = matches!(
+        &saved,
+        Err(loco_orm::Error::UnstorableValue { column: Some(column), message })
+            if column == "name" && message == "value cannot be encrypted: cannot encrypt"
+    );
+    check("L169", &(refused && before == after).then_some(after));
 }
 
 #[tokio::test]
@@ -852,8 +782,8 @@ async fn encryption__encryptable_record__test_can_work_with_pre_encryption_nil_v
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let book = without_encryption(async {
-        Book::new()
-            .set(Book::name, None)
+        EncBook::new()
+            .set(EncBook::name, None)
             .create()
             .on(&tx)
             .await
@@ -868,8 +798,8 @@ async fn encryption__encryptable_record__test_can_work_with_pre_encryption_empty
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let book = without_encryption(async {
-        Book::new()
-            .set(Book::name, Some(Encrypted::new("")))
+        EncBook::new()
+            .set(EncBook::name, Some(Encrypted::new("")))
             .create()
             .on(&tx)
             .await
@@ -883,14 +813,14 @@ async fn encryption__encryptable_record__test_can_work_with_pre_encryption_empty
 async fn encryption__encryptable_record__test_by_default_it_s_case_sensitive() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    new_book(&tx, "Dune").await;
-    let find = |name: &'static str| {
-        Book::filter(Book::name.eq(Encrypted::new(name)))
-            .first()
-            .on(&tx)
-    };
-    check_held("L221", &["assert"], find("Dune").await.unwrap().is_some());
-    check_held("L222", &["refute"], find("dune").await.unwrap().is_none());
+    let made = new_book(&tx, "Dune").await;
+    let find = |name: &'static str| Book::find_by(Book::name.eq(Encrypted::new(name))).on(&tx);
+    check_held(
+        "L221",
+        &["assert"],
+        find("Dune").await.unwrap() == Some(made),
+    );
+    check("L222", &find("dune").await.unwrap().map(|b| b.id));
 }
 
 #[tokio::test]
@@ -905,8 +835,7 @@ async fn encryption__encryptable_record__test_when_using_downcase_true_it_ignore
         .await
         .unwrap();
     for (line, q) in [("L227", "Dune"), ("L228", "dune"), ("L229", "DUNE")] {
-        let found = BookDowncase::filter(BookDowncase::name.eq(Encrypted::new(q)))
-            .first()
+        let found = BookDowncase::find_by(BookDowncase::name.eq(Encrypted::new(q)))
             .on(&tx)
             .await
             .unwrap();
@@ -924,8 +853,7 @@ async fn encryption__encryptable_record__test_when_downcase_true_it_creates_cont
         .on(&tx)
         .await
         .unwrap();
-    let found = BookDowncase::filter(BookDowncase::name.eq(Encrypted::new("dune")))
-        .first()
+    let found = BookDowncase::find_by(BookDowncase::name.eq(Encrypted::new("dune")))
         .on(&tx)
         .await
         .unwrap();
@@ -949,8 +877,7 @@ async fn encryption__encryptable_record__test_when_ignore_case_true_it_ignores_c
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     new_ignoring_case(&tx, "Dune").await;
-    let book = BookIgnoresCase::filter(BookIgnoresCase::name.eq(Ignore::query("dune")))
-        .first()
+    let book = BookIgnoresCase::find_by(BookIgnoresCase::name.eq(Ignore::query("dune")))
         .on(&tx)
         .await
         .unwrap();
@@ -968,25 +895,24 @@ async fn encryption__encryptable_record__test_when_ignore_case_true_it_keeps_bot
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let book = new_ignoring_case(&tx, "Dune").await;
-    let stored = BookDisk::find(Id::new(*book.id.get()))
-        .on(&tx)
-        .await
-        .unwrap();
-    let (name, original) = (stored.name.unwrap(), stored.original_name.unwrap());
-    let fresh = BookIgnoresCase::find(book.id).on(&tx).await.unwrap();
-    let read = Ignore::read(fresh.name.as_ref(), fresh.original_name.as_ref());
-    aea2(
+    assert_encrypted_attribute!(
         "L246",
-        "Dune",
-        &name,
-        &Encrypted::<DetDown>::decrypt_text(&name).unwrap(),
-        &read,
+        &tx,
+        book,
+        BookDisk,
+        |b: &BookIgnoresCase| Ignore::read(b.name.as_ref(), b.original_name.as_ref()),
+        |b: &BookIgnoresCase| b.name.as_ref().map(|n| n.0.clone()),
+        |d: &BookDisk| d.name.clone().unwrap(),
+        |s: &String| Encrypted::<DetDown>::decrypt_text(s).unwrap()
     );
-    aea(
+    assert_encrypted_attribute!(
         "L247",
-        "Dune",
-        &original,
-        &Encrypted::<Original>::decrypt_text(&original).unwrap(),
+        &tx,
+        book,
+        BookDisk,
+        |b: &BookIgnoresCase| b.original_name.as_ref().map(|n| n.0.clone()),
+        |d: &BookDisk| d.original_name.clone().unwrap(),
+        |s: &String| Encrypted::<Original>::decrypt_text(s).unwrap()
     );
 }
 
@@ -1016,19 +942,30 @@ async fn encryption__encryptable_record__test_when_ignore_case_true_it_returns_t
 ) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let plain = BookDisk::new()
-        .set(BookDisk::name, Some("Dune".to_owned()))
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let book = BookIgnoresCase::find(Id::new(*plain.id.get()))
-        .on(&tx)
-        .await
-        .unwrap();
+    // `create_unencrypted_book_ignoring_case name: "Dune"` (`encryption/helper.rb`).
+    let (name, original_name) = IcName::pair("Dune");
+    let book = without_encryption(async {
+        IcBook::new()
+            .set(IcBook::name, Some(name))
+            .set(IcBook::original_name, Some(original_name))
+            .create()
+            .on(&tx)
+            .await
+            .unwrap()
+    })
+    .await;
+    raw::execute(&format!(
+        "UPDATE encrypted_books SET name = 'Dune' WHERE id = {}",
+        book.id.get()
+    ))
+    .run()
+    .on(&tx)
+    .await
+    .unwrap();
+    let book = book.reload().on(&tx).await.unwrap();
     check(
         "L260",
-        &Ignore::read(book.name.as_ref(), book.original_name.as_ref()),
+        &IcName::read(book.name.as_ref(), book.original_name.as_ref()),
     );
 }
 
@@ -1037,20 +974,21 @@ async fn encryption__encryptable_record__test_when_ignore_case_true_users_can_ov
 ) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    new_ignoring_case(&tx, "Dune").await;
-    let book = BookIgnoresCase::filter(BookIgnoresCase::name.eq(Ignore::query("dune")))
-        .first()
+    let (name, original_name) = Ignore::pair("Dune");
+    OverridingBook::new()
+        .set(OverridingBook::name, Some(name))
+        .set(OverridingBook::original_name, Some(original_name))
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
+    let book = OverridingBook::find_by(OverridingBook::name.eq(Ignore::query("dune")))
         .on(&tx)
         .await
         .unwrap();
     check_held("L274", &["assert"], book.is_some());
-    let book = book.unwrap();
-    // `def name; "#{super}-overridden"; end`: the accessor wraps the library's reader.
-    let overridden = format!(
-        "{}-overridden",
-        Ignore::read(book.name.as_ref(), book.original_name.as_ref()).unwrap_or_default()
-    );
-    check("L275", &overridden);
+    let book = book.unwrap().reload().on(&tx).await.unwrap();
+    check("L275", &book.name());
 }
 
 #[tokio::test]
@@ -1058,23 +996,9 @@ async fn encryption__encryptable_record__test_reading_a_not_encrypted_value_will
 ) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let book = without_encryption(async {
-        let (name, original_name) = IgnoreStrict::pair("dune");
-        BookIgnoresCaseStrict::new()
-            .set(BookIgnoresCaseStrict::name, Some(name))
-            .set(BookIgnoresCaseStrict::original_name, Some(original_name))
-            .create()
-            .on(&tx)
-            .await
-            .unwrap()
-    })
-    .await;
-    let read = BookIgnoresCaseStrict::find(book.id).on(&tx).await;
-    check_raised(
-        "L285",
-        "ActiveRecord::Encryption::Errors::Decryption",
-        read.as_ref().err().and_then(label),
-    );
+    let book = without_encryption(async { new_ignoring_case(&tx, "dune").await }).await;
+    // Rails decrypts when the attribute is read, loco-orm when the row is.
+    check_unreadable("L285", &book.reload().on(&tx).await);
 }
 
 #[tokio::test]
@@ -1083,16 +1007,17 @@ async fn encryption__encryptable_record__test_reading_a_not_encrypted_value_won_
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let author = without_encryption(async {
-        Author::new()
-            .set(Author::name, Encrypted::new("Stephen King"))
+        EncAuthor::new()
+            .set(EncAuthor::name, Encrypted::new("Stephen King"))
             .create()
             .on(&tx)
             .await
             .unwrap()
     })
     .await;
-    let read = Author::find(author.id).on(&tx).await.unwrap();
-    check("L297", &read.name.0);
+    // Rails decrypts when the attribute is read, loco-orm when the row is: the record and the row read again agree.
+    let read = author.reload().on(&tx).await.unwrap().name.0;
+    check("L297", &(read == author.name.0).then_some(read));
 }
 
 #[tokio::test]
@@ -1100,31 +1025,31 @@ async fn encryption__encryptable_record__test_track_previous_changes_properly_fo
 ) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let book = new_book(&tx, "Dune").await;
-    let book = book
+    let book = BookTimed::new()
+        .set(BookTimed::name, Some(Encrypted::new("Dune")))
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
+    let an_hour_ago = chrono::Utc::now().naive_utc() - chrono::Duration::hours(1);
+    let saved = book
         .change()
-        .set(Book::format, Some("paperback".to_owned()))
+        .set(BookTimed::created_at, Some(an_hour_ago))
         .update_saved()
         .on(&tx)
         .await
         .unwrap();
-    check_held(
-        "L316",
-        &["refute"],
-        book.saved_change_to(Book::name).is_none(),
-    );
-    let book = Clone::clone(&*book)
+    let changed =
+        |book: &loco_orm::Saved<BookTimed>| book.saved_change_to(BookTimed::name).is_some();
+    check("L316", &changed(&saved));
+    let saved = Clone::clone(&*saved)
         .change()
-        .set(Book::name, Some(Encrypted::new("A new title!")))
+        .set(BookTimed::name, Some(Encrypted::new("A new title!")))
         .update_saved()
         .on(&tx)
         .await
         .unwrap();
-    check_held(
-        "L319",
-        &["assert_predicate"],
-        book.saved_change_to(Book::name).is_some(),
-    );
+    check("L319", &changed(&saved));
 }
 
 #[tokio::test]
@@ -1133,14 +1058,15 @@ async fn encryption__encryptable_record__test_support_encrypted_attributes_defin
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let book = BookDefault::new().create().on(&tx).await.unwrap();
-    let stored = BookDisk::find(Id::new(*book.id.get()))
-        .on(&tx)
-        .await
-        .unwrap()
-        .name
-        .unwrap();
-    let reloaded = BookDefault::find(book.id).on(&tx).await.unwrap();
-    aea("L348", "<untitled>", &stored, &reloaded.name.unwrap().0);
+    assert_encrypted_attribute!(
+        "L348",
+        &tx,
+        book,
+        BookDisk,
+        |b: &BookDefault| b.name.as_ref().map(|n| n.0.clone()),
+        |d: &BookDisk| d.name.clone().unwrap(),
+        |s: &String| Encrypted::<Det>::decrypt_text(s).unwrap()
+    );
 }
 
 #[tokio::test]
@@ -1148,13 +1074,17 @@ async fn encryption__encryptable_record__test_loading_records_with_encrypted_att
 ) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    raw::execute("INSERT INTO encrypted_books (format) VALUES ('ebook')")
-        .run()
-        .on(&tx)
-        .await
-        .unwrap();
-    let book = BookDefault::query().last().on(&tx).await.unwrap().unwrap();
-    check("L356", &book.name.map(|n| n.0));
+    BookLeavingDefault::insert_all([
+        BookLeavingDefault::new().set(BookLeavingDefault::format, Some("ebook".to_owned()))
+    ])
+    .on_conflict_ignore()
+    .insert()
+    .run()
+    .on(&tx)
+    .await
+    .unwrap();
+    let book = BookLeavingDefault::query().last().on(&tx).await.unwrap();
+    check("L356", &book.unwrap().name.map(|n| n.0));
 }
 
 #[tokio::test]
@@ -1162,30 +1092,29 @@ async fn encryption__encryptable_record__test_supports_decrypting_data_encrypted
 ) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let post = PostSha1::new()
+    PostSha1::new()
         .set(PostSha1::title, Encrypted::new("Post 1"))
         .set(PostSha1::body, "The post body".to_owned())
         .create()
         .on(&tx)
         .await
         .unwrap();
-    let read = PostSha256::find(Id::new(*post.id.get()))
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L385", &read.title.0);
+    let last = PostSha256::query().last().on(&tx).await.unwrap();
+    check("L385", &last.map(|p| p.title.0));
 }
 
 #[tokio::test]
 async fn encryption__encryptable_record__test_encryption_schemes_are_resolved_when_used_not_when_declared(
 ) {
-    let cx = Cx::new(&[]).await;
-    let _tx = cx.tx().await;
-    // `previous_schemes.one?`: the SHA-1 scheme the application's configuration adds.
+    let _cx = Cx::new(&[]).await;
+    let previous_schemes = Encrypted::<ConfiguredLater>::previous_scheme_count;
+    let when_declared = previous_schemes();
+    // `ActiveRecord::Encryption.configure`, with the SHA-1 scheme `support_sha1_for_non_deterministic_encryption` adds.
+    CONFIGURED.set(sha1_previous()).unwrap_or_default();
     check_held(
         "L400",
         &["assert_predicate"],
-        Encrypted::<Sha256Title>::previous_scheme_count() == 1,
+        when_declared == 0 && previous_schemes() == 1,
     );
 }
 
@@ -1217,65 +1146,31 @@ async fn encryption__encryptable_record__test_binary_data_can_be_encrypted() {
     check("L407", &empty.logo.map(|l| String::from_utf8(l.0).unwrap()));
 }
 
+/// `assert_encrypted_attribute EncryptedBookWithBinary.create!(logo: bytes), :logo, bytes`.
+async fn assert_logo(tx: &Transaction<'_>, line: &str, bytes: Vec<u8>) {
+    let book = BookBinary::new()
+        .set(BookBinary::logo, Some(EncryptedBytes::new(bytes)))
+        .create()
+        .on(tx)
+        .await
+        .unwrap();
+    assert_encrypted_attribute!(
+        line,
+        tx,
+        book,
+        BookDisk,
+        |b: &BookBinary| b.logo.as_ref().map(|l| l.0.clone()),
+        |d: &BookDisk| d.logo.clone().unwrap(),
+        open_bytes
+    );
+}
+
 #[tokio::test]
 async fn encryption__encryptable_record__test_binary_data_can_be_encrypted_uncompressed() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let low: Vec<u8> = (0..128).collect();
-    let high: Vec<u8> = (128..=255).collect();
-    let book = BookBinary::new()
-        .set(BookBinary::logo, Some(EncryptedBytes::new(low.clone())))
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let stored = BookDisk::find(Id::new(*book.id.get()))
-        .on(&tx)
-        .await
-        .unwrap()
-        .logo
-        .unwrap();
-    let read = BookBinary::find(book.id)
-        .on(&tx)
-        .await
-        .unwrap()
-        .logo
-        .unwrap()
-        .0;
-    let low_text = String::from_utf8(low.clone()).unwrap();
-    aea2(
-        "L413",
-        &low_text,
-        &String::from_utf8_lossy(&stored),
-        &String::from_utf8(read.clone()).unwrap(),
-        &String::from_utf8(read).unwrap(),
-    );
-    let book = BookBinary::new()
-        .set(BookBinary::logo, Some(EncryptedBytes::new(high.clone())))
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let stored = BookDisk::find(Id::new(*book.id.get()))
-        .on(&tx)
-        .await
-        .unwrap()
-        .logo
-        .unwrap();
-    let read = BookBinary::find(book.id)
-        .on(&tx)
-        .await
-        .unwrap()
-        .logo
-        .unwrap()
-        .0;
-    aea2(
-        "L414",
-        &high,
-        &String::from_utf8_lossy(&stored),
-        &read,
-        &read,
-    );
+    assert_logo(&tx, "L413", (0..128).collect()).await;
+    assert_logo(&tx, "L414", (128..=255).collect()).await;
 }
 
 #[tokio::test]
@@ -1283,7 +1178,8 @@ async fn encryption__encryptable_record__test_serialized_binary_data_can_be_encr
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let json_bytes: Vec<String> = (32u8..=127).map(|b| char::from(b).to_string()).collect();
-    for (line, ()) in [("L419", ()), ("L420", ())] {
+    // `serialize` before `encrypts` and after it: one type says both, there is no order to declare them in.
+    for line in ["L419", "L420"] {
         let book = BookSerializedBinary::new()
             .set(
                 BookSerializedBinary::logo,
@@ -1293,25 +1189,14 @@ async fn encryption__encryptable_record__test_serialized_binary_data_can_be_encr
             .on(&tx)
             .await
             .unwrap();
-        let stored = BookDisk::find(Id::new(*book.id.get()))
-            .on(&tx)
-            .await
-            .unwrap()
-            .logo
-            .unwrap();
-        let read = BookSerializedBinary::find(book.id)
-            .on(&tx)
-            .await
-            .unwrap()
-            .logo
-            .unwrap()
-            .0;
-        aea2(
+        assert_encrypted_attribute!(
             line,
-            &json_bytes,
-            &String::from_utf8_lossy(&stored),
-            &read,
-            &read,
+            &tx,
+            book,
+            BookDisk,
+            |b: &BookSerializedBinary| b.logo.as_ref().map(|l| l.0.clone()),
+            |d: &BookDisk| d.logo.clone().unwrap(),
+            |s: &Vec<u8>| serde_json::from_slice::<Value>(&open_bytes(s)).unwrap()
         );
     }
 }
@@ -1327,18 +1212,14 @@ async fn encryption__encryptable_record__test_can_compress_data_with_custom_comp
         .on(&tx)
         .await
         .unwrap();
-    let read = BookCompressed::find(book.id).on(&tx).await.unwrap();
-    check_held(
-        "L425",
-        &["assert"],
-        read.name.unwrap().0.starts_with("[compressed]"),
-    );
+    check("L425", &book.name.unwrap().0.starts_with("[compressed]"));
 }
 
 #[tokio::test]
 async fn encryption__encryptable_record__test_encrypts_normalized_data() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
+    // `normalizes` before `encrypts` and after it: both are part of one field, there is no order to declare them in.
     for line in ["L434", "L435"] {
         let book = BookNormalized::new()
             .set(BookNormalized::name, Some(Encrypted::new("Book")))
@@ -1346,20 +1227,35 @@ async fn encryption__encryptable_record__test_encrypts_normalized_data() {
             .on(&tx)
             .await
             .unwrap();
-        let stored = BookDisk::find(Id::new(*book.id.get()))
+        assert_encrypted_attribute!(
+            line,
+            &tx,
+            book,
+            BookDisk,
+            |b: &BookNormalized| b.name.as_ref().map(|n| n.0.clone()),
+            |d: &BookDisk| d.name.clone().unwrap(),
+            |s: &String| Encrypted::<Rand>::decrypt_text(s).unwrap()
+        );
+    }
+    for line in ["L436", "L437"] {
+        let book = BookNormalized::new()
+            .set(
+                BookNormalized::logo,
+                Some(EncryptedBytes::new(b"Book".to_vec())),
+            )
+            .create()
             .on(&tx)
             .await
-            .unwrap()
-            .name
             .unwrap();
-        let read = BookNormalized::find(book.id)
-            .on(&tx)
-            .await
-            .unwrap()
-            .name
-            .unwrap()
-            .0;
-        aea(line, "book", &stored, &read);
+        assert_encrypted_attribute!(
+            line,
+            &tx,
+            book,
+            BookDisk,
+            |b: &BookNormalized| b.logo.as_ref().map(|l| l.0.clone()),
+            |d: &BookDisk| d.logo.clone().unwrap(),
+            open_bytes
+        );
     }
 }
 
@@ -1374,18 +1270,13 @@ async fn encryption__encryptable_record__test_encrypts_attribute_data() {
         .on(&tx)
         .await
         .unwrap();
-    let stored = BookDisk::find(Id::new(*book.id.get()))
-        .on(&tx)
-        .await
-        .unwrap()
-        .name
-        .unwrap();
-    let read = BookDated::find(book.id)
-        .on(&tx)
-        .await
-        .unwrap()
-        .name
-        .unwrap()
-        .0;
-    aea("L441", &date.to_string(), &stored, &read.to_string());
+    assert_encrypted_attribute!(
+        "L441",
+        &tx,
+        book,
+        BookDisk,
+        |b: &BookDated| b.name.as_ref().map(|n| n.0),
+        |d: &BookDisk| d.name.clone().unwrap(),
+        open_json
+    );
 }

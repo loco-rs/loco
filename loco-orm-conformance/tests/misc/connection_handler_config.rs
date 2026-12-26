@@ -1,8 +1,9 @@
 //! `connection_adapters/connection_handler_test.rb`, the rows that resolve which configuration `establish_connection(name)` opens (D2936).
 //! Rails finds the pool by name in the handler; here the configuration is `DatabaseConfigs::find_db_config(name, current_env)` and the
-//! pool is a `Registry` entry under an owner `Base`. The current environment (`RAILS_ENV`) is a value, not process state.
+//! pool is a `Registry` entry under an owner `Base`, opened from that configuration and read back by the owner's name. The current environment (`RAILS_ENV`) is a value, not process state.
 use loco_orm::database_url::{DatabaseConfigs, DatabaseUrl, EnvConfig};
-use loco_orm::{Base, Registry, Scope, ShardKey};
+use loco_orm::{Base, ConnectOptions, Db, Registry, Role, RoleConfig, Scope, ShardKey};
+use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::oracle::{check_held, check_holds, check_match, rails_skipped};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
@@ -23,20 +24,41 @@ impl Ser for Pool {
     }
 }
 
-#[allow(
-    clippy::ref_option,
-    reason = "the helper is called with `&row.column` at every call site; `Option<&T>` would need `.as_ref()` at each"
-)]
-fn pool(found: &Option<EnvConfig>) -> Option<Pool> {
-    found.as_ref().map(|_| Pool)
+/// `handler.establish_connection(name, owner_name:)`: a pool on the configuration `name` finds in `env`, under `owner`. Like Rails'
+/// pool it opens no connection until one is asked for.
+async fn establish(
+    registry: Registry,
+    configs: &DatabaseConfigs,
+    (name, env): (&str, &str),
+    owner: Base,
+) -> Registry {
+    let config = configs.find_db_config(name, env).expect("a configuration");
+    let database = config.database().expect("a database");
+    let options = ConnectOptions::new(format!("sqlite://{database}")).lazy_pool(true);
+    let role_config = RoleConfig {
+        name: config.name.clone(),
+        database: Some(database.to_owned()),
+    };
+    registry
+        .connect(
+            owner,
+            ShardKey::DEFAULT,
+            Db::connect_with(options).await.unwrap(),
+        )
+        .with_config(owner, ShardKey::DEFAULT, Role::Writing, role_config)
 }
 
-#[allow(
-    clippy::ref_option,
-    reason = "the helper is called with `&row.column` at every call site; `Option<&T>` would need `.as_ref()` at each"
-)]
-fn database(found: &Option<EnvConfig>) -> Option<String> {
-    found.as_ref().and_then(|c| c.database().map(str::to_owned))
+/// `handler.retrieve_connection_pool(owner)`
+fn pool(registry: &Registry, owner: &'static str) -> Option<Pool> {
+    registry
+        .retrieve_connection_pool(Base(owner), ShardKey::DEFAULT)
+        .map(|_| Pool)
+}
+
+/// `pool.db_config.database`
+fn database(registry: &Registry, owner: &'static str) -> Option<String> {
+    let routed = registry.route(Base(owner), &Scope::new()).ok()?;
+    routed.db_config(registry)?.database
 }
 
 #[tokio::test]
@@ -66,13 +88,16 @@ async fn connection_adapters__connection_handler__test_establish_connection_usin
         )
         .named("another_env", "primary", db("test/db/bad-primary.sqlite3"))
         .named("common", "primary", db("test/db/common.sqlite3"));
-    let find = |name| configs.find_db_config(name, "default_env");
-    check("L53", &pool(&find("readonly")));
-    check("L54", &database(&find("readonly")));
-    check("L56", &pool(&find("primary")));
-    check("L57", &database(&find("primary")));
-    check("L59", &pool(&find("common")));
-    check("L60", &database(&find("common")));
+    let mut handler = Registry::new();
+    for name in ["common", "primary", "readonly"] {
+        handler = establish(handler, &configs, (name, "default_env"), Base(name)).await;
+    }
+    check("L53", &pool(&handler, "readonly"));
+    check("L54", &database(&handler, "readonly"));
+    check("L56", &pool(&handler, "primary"));
+    check("L57", &database(&handler, "primary"));
+    check("L59", &pool(&handler, "common"));
+    check("L60", &database(&handler, "common"));
 }
 
 #[tokio::test]
@@ -97,9 +122,10 @@ async fn connection_adapters__connection_handler__test_establish_connection_usin
         );
     // `establish_connection` with no name: the current environment's first configuration.
     let env = DatabaseConfigs::default_env(Some("default_env"), None);
+    let handler = establish(Registry::new(), &configs, (&env, &env), ACTIVE_RECORD_BASE).await;
     check_match(
         "L153",
-        &database(&configs.find_db_config(&env, &env)).unwrap(),
+        &database(&handler, ACTIVE_RECORD_BASE.0).unwrap(),
         "test/db/primary.sqlite3",
     );
 }
@@ -115,21 +141,22 @@ async fn connection_adapters__connection_handler__test_establish_connection_usin
         .named("default_env", "primary", db("test/db/primary.sqlite3"))
         .named("another_env", "primary", db("test/db/bad-primary.sqlite3"));
     let env = DatabaseConfigs::default_env(Some("default_env"), None);
+    let handler = establish(Registry::new(), &configs, (&env, &env), ACTIVE_RECORD_BASE).await;
     check_match(
         "L175",
-        &database(&configs.find_db_config(&env, &env)).unwrap(),
+        &database(&handler, ACTIVE_RECORD_BASE.0).unwrap(),
         "test/db/primary.sqlite3",
     );
 }
 
-/// `establish_connection(name, owner_name:)`, then `retrieve_connection_pool(owner)` and the pool's `db_config`.
-fn establish(cx: &Cx, configs: &DatabaseConfigs, name: &str, owner: &'static str, keys: [&str; 3]) {
-    let found = configs.find_db_config(name, "arunit");
-    check(keys[0], &pool(&found));
-    let reg = Registry::new().connect(Base(owner), ShardKey::DEFAULT, cx.db().clone());
-    let routed = reg.route(Base(owner), &Scope::new()).unwrap();
+/// `establish_connection(name, owner_name:)`, then `retrieve_connection_pool(owner)`: the pool, that its connections may write, and
+/// its `db_config`.
+async fn established(configs: &DatabaseConfigs, name: &str, owner: &'static str, keys: [&str; 3]) {
+    let handler = establish(Registry::new(), configs, (name, "arunit"), Base(owner)).await;
+    check(keys[0], &pool(&handler, owner));
+    let routed = handler.route(Base(owner), &Scope::new()).unwrap();
     check(keys[1], &!routed.is_preventing_writes());
-    check(keys[2], &database(&found));
+    check(keys[2], &database(&handler, owner));
 }
 
 #[tokio::test]
@@ -138,16 +165,16 @@ async fn connection_adapters__connection_handler__test_establish_connection_usin
     if rails_skipped() {
         return;
     }
-    let cx = Cx::new(&[]).await;
+    let _cx = Cx::new(&[]).await;
     let configs =
         DatabaseConfigs::new().named("development", "primary", db("test/db/primary.sqlite3"));
-    establish(
-        &cx,
+    established(
         &configs,
         "development",
         "development",
         ["L189", "L190", "L191"],
-    );
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -156,7 +183,7 @@ async fn connection_adapters__connection_handler__test_establish_connection_usin
     if rails_skipped() {
         return;
     }
-    let cx = Cx::new(&[]).await;
+    let _cx = Cx::new(&[]).await;
     let configs = DatabaseConfigs::new()
         .named("development", "primary", db("test/db/primary.sqlite3"))
         .named(
@@ -164,13 +191,13 @@ async fn connection_adapters__connection_handler__test_establish_connection_usin
             "primary",
             db("test/db/readonly.sqlite3"),
         );
-    establish(
-        &cx,
+    established(
         &configs,
         "development_readonly",
         "development_readonly",
         ["L205", "L206", "L207"],
-    );
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -179,7 +206,7 @@ async fn connection_adapters__connection_handler__test_establish_connection_with
     if rails_skipped() {
         return;
     }
-    let cx = Cx::new(&[]).await;
+    let _cx = Cx::new(&[]).await;
     let configs = DatabaseConfigs::new()
         .named("development", "primary", db("test/db/primary.sqlite3"))
         .named(
@@ -187,13 +214,13 @@ async fn connection_adapters__connection_handler__test_establish_connection_with
             "primary",
             db("test/db/readonly.sqlite3"),
         );
-    establish(
-        &cx,
+    established(
         &configs,
         "development_readonly",
         "custom_connection",
         ["L221", "L222", "L223"],
-    );
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -202,13 +229,20 @@ async fn connection_adapters__connection_handler__test_establish_connection_with
     if rails_skipped() {
         return;
     }
-    let _cx = Cx::new(&[]).await;
+    let cx = Cx::new(&[]).await;
     let configs = DatabaseConfigs::new().named("primary", "primary", db("test/db/primary.sqlite3"));
-    // Nothing in the resolution warns: a configuration is found by its name.
-    check(
-        "L128",
-        &configs.find_db_config("primary", "default_env").is_some(),
-    );
+    configs
+        .find_db_config("primary", "default_env")
+        .expect("the configuration named primary");
+    // The name "primary" is an owner like any other: its connection is retrieved and its pool removed.
+    let primary = Base("primary");
+    let handler = Registry::new().connect(primary, ShardKey::DEFAULT, cx.db().clone());
+    let retrieved = match handler.route(primary, &Scope::new()) {
+        Ok(routed) => routed.db().acquire().await.is_ok(),
+        Err(_) => false,
+    };
+    let handler = handler.remove_connection_pool(primary, ShardKey::DEFAULT);
+    check("L128", &(retrieved && pool(&handler, "primary").is_none()));
 }
 
 // ---- the pools of one handler (D2936): `retrieve_connection`, `retrieve_connection_pool`, `connection_pools`, `active_connections?`
@@ -317,8 +351,14 @@ async fn connection_adapters__connection_handler__test_default_handlers_are_writ
         return;
     }
     let _cx = Cx::new(&[]).await;
-    check("L335", &loco_orm_conformance::mig::Sym::new("writing"));
-    check("L336", &loco_orm_conformance::mig::Sym::new("reading"));
+    let name = |role| match role {
+        Role::Writing => Sym::new("writing"),
+        Role::Reading => Sym::new("reading"),
+        Role::Named(name) => Sym::new(name),
+    };
+    let handler = Registry::new();
+    check("L335", &name(handler.writing_role()));
+    check("L336", &name(handler.reading_role()));
 }
 
 #[tokio::test]
@@ -333,13 +373,13 @@ async fn connection_adapters__connection_handler__test_fixtures_dont_raise_if_th
     let routed = |role| reg.route(ACTIVE_RECORD_BASE, &Scope::new().role(role));
     check_holds(
         "L96",
-        routed(loco_orm::Role::Writing).is_ok() && routed(loco_orm::Role::Reading).is_ok(),
+        routed(Role::Writing).is_ok() && routed(Role::Reading).is_ok(),
     );
     let id = |role| routed(role).unwrap().pool_id();
     check_held(
         "L103",
         &["assert_equal"],
-        id(loco_orm::Role::Writing) == id(loco_orm::Role::Reading),
+        id(Role::Writing) == id(Role::Reading),
     );
 }
 

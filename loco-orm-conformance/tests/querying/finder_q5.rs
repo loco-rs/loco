@@ -18,27 +18,18 @@ async fn finder__test_find() {
 
 #[tokio::test]
 async fn finder__test_find_with_custom_select_excluding_id() {
-    // The first form is `find` over the model; the second selects the title and keeps the key.
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
-    let ids = |rows: Vec<Topic>| rows.into_iter().map(|t| *t.id.get()).collect::<Vec<_>>();
     let keys = || [4, 2, 5].map(Id::<Topic>::new);
-    let rows = Topic::query().find_many(keys()).on(&tx).await;
-    check("L64", &rows.map(ids));
-    // `select(:title).order(:id).find([..])`: the key stays in the select list, so the selected
-    // rows still carry their ids, in the database's order.
-    let rows = Topic::filter(Topic::id.in_list(keys().to_vec()))
-        .order(Topic::id.asc())
-        .select((Topic::id, Topic::title))
-        .all()
-        .on(&tx)
-        .await
-        .map(|rows| {
-            rows.into_iter()
-                .map(|(id, _title)| *id.get())
-                .collect::<Vec<_>>()
-        });
-    check("L68", &rows);
+    let titles = || Topic::query().select_partial(Topic::title);
+    let ids = |rows: Vec<loco_orm::Partial<Topic>>| {
+        rows.iter()
+            .map(|t| t.read(Topic::id).map(|id| *id.get()))
+            .collect::<Vec<_>>()
+    };
+    check("L64", &titles().find_many(keys()).on(&tx).await.map(ids));
+    let ordered = titles().order(Topic::id).find_many(keys()).on(&tx).await;
+    check("L68", &ordered.map(ids));
 }
 
 #[tokio::test]
@@ -89,8 +80,9 @@ async fn finder__test_exists_with_loaded_relation() {
     let cx = Cx::new(TOPICS).await;
     let tx = cx.tx().await;
     drop(Topic::query().all().on(&tx).await.unwrap());
-    let (_, sql) = capture(Topic::query().exists().on(&tx)).await;
+    let (exists, sql) = capture(Topic::query().exists().on(&tx)).await;
     check("L294", &probe_once(&sql));
+    check("L294/1:assert", &exists.unwrap());
 }
 
 #[tokio::test]
@@ -104,8 +96,9 @@ async fn finder__test_exists_with_empty_loaded_relation() {
         .await
         .unwrap();
     drop(Topic::query().all().on(&tx).await.unwrap());
-    let (_, sql) = capture(Topic::query().exists().on(&tx)).await;
+    let (exists, sql) = capture(Topic::query().exists().on(&tx)).await;
     check("L302", &probe_once(&sql));
+    check("L302/1:refute", &exists.unwrap());
 }
 
 #[tokio::test]
@@ -157,10 +150,9 @@ mod nth {
             .on(&tx)
             .await
             .unwrap();
-        check("L899", &Topic::query().nth(1).on(&tx).await);
-        check("L900", &Topic::query().limit(5).nth(1).on(&tx).await);
-        // `order(nil)` is no order at all, the same call as the first line.
-        check("L901", &Topic::query().nth(1).on(&tx).await);
+        check("L899", &Topic::query().second().on(&tx).await);
+        check("L900", &Topic::query().limit(5).second().on(&tx).await);
+        check("L901", &Topic::query().order(()).second().on(&tx).await);
     }
 
     #[tokio::test]
@@ -175,9 +167,9 @@ mod nth {
             .on(&tx)
             .await
             .unwrap();
-        check("L923", &Topic::query().nth(2).on(&tx).await);
-        check("L924", &Topic::query().limit(5).nth(2).on(&tx).await);
-        check("L925", &Topic::query().nth(2).on(&tx).await);
+        check("L923", &Topic::query().third().on(&tx).await);
+        check("L924", &Topic::query().limit(5).third().on(&tx).await);
+        check("L925", &Topic::query().order(()).third().on(&tx).await);
     }
 
     #[tokio::test]
@@ -194,7 +186,7 @@ mod nth {
             .unwrap();
         check("L875", &Topic::query().first().on(&tx).await);
         check("L876", &Topic::query().limit(5).first().on(&tx).await);
-        check("L877", &Topic::query().first().on(&tx).await);
+        check("L877", &Topic::query().order(()).first().on(&tx).await);
     }
 
     #[tokio::test]
@@ -209,7 +201,7 @@ mod nth {
             .on(&tx)
             .await
             .unwrap();
-        check("L1002", &Topic::query().nth_last(1).on(&tx).await);
+        check("L1002", &Topic::query().second_to_last().on(&tx).await);
     }
 
     #[tokio::test]
@@ -224,46 +216,57 @@ mod nth {
             .on(&tx)
             .await
             .unwrap();
-        check("L1033", &Topic::query().nth_last(2).on(&tx).await);
+        check("L1033", &Topic::query().third_to_last().on(&tx).await);
     }
 
     #[tokio::test]
     async fn finder__test_third_with_offset() {
         let cx = Cx::new(TOPICS).await;
         let tx = cx.tx().await;
-        check("L917", &Topic::query().offset(2).nth(2).on(&tx).await);
+        check("L917", &Topic::query().offset(2).third().on(&tx).await);
     }
 
     #[tokio::test]
     async fn finder__test_fourth_with_offset() {
         let cx = Cx::new(TOPICS).await;
         let tx = cx.tx().await;
-        check("L941", &Topic::query().offset(1).nth(3).on(&tx).await);
+        check("L941", &Topic::query().offset(1).fourth().on(&tx).await);
     }
 
     #[tokio::test]
     async fn finder__test_fifth_with_offset() {
         let cx = Cx::new(TOPICS).await;
         let tx = cx.tx().await;
-        check("L965", &Topic::query().offset(0).nth(4).on(&tx).await);
+        check("L965", &Topic::query().offset(0).fifth().on(&tx).await);
     }
 
     enum Pos {
         First,
-        Nth(u64),
-        NthLast(u64),
+        Second,
+        Third,
+        Fourth,
+        Fifth,
+        SecondToLast,
+        ThirdToLast,
+        Last,
     }
 
     async fn at(pos: &Pos, tx: &Transaction<'_>) -> Result<Topic> {
         let row = match pos {
-            Pos::First => Topic::query().first().on(tx).await,
-            Pos::Nth(n) => Topic::query().nth(*n).on(tx).await,
-            Pos::NthLast(n) => Topic::query().nth_last(*n).on(tx).await,
+            Pos::First => return Topic::query().first_or_fail().on(tx).await,
+            Pos::Last => return Topic::query().last_or_fail().on(tx).await,
+            Pos::Second => Topic::query().second().on(tx).await,
+            Pos::Third => Topic::query().third().on(tx).await,
+            Pos::Fourth => Topic::query().fourth().on(tx).await,
+            Pos::Fifth => Topic::query().fifth().on(tx).await,
+            Pos::SecondToLast => Topic::query().second_to_last().on(tx).await,
+            Pos::ThirdToLast => Topic::query().third_to_last().on(tx).await,
         };
         row.required()
     }
 
-    /// `Topic.<nth>!`: the row, then `RecordNotFound` once the table is empty.
+    /// `Topic.<nth>!`: the row, then `RecordNotFound` once the table is empty, whose message matches
+    /// `Couldn't find Topic`.
     async fn bang(pos: Pos, found: &str, missing: &str) {
         let cx = Cx::new(TOPICS).await;
         let tx = cx.tx().await;
@@ -274,7 +277,13 @@ mod nth {
             .on(&tx)
             .await
             .unwrap();
-        check_err(missing, &at(&pos, &tx).await);
+        let none = at(&pos, &tx).await;
+        check_err(missing, &none);
+        let message = none.err().map(|e| e.to_string());
+        check(
+            &format!("{missing}/2:assert"),
+            &message.and_then(|text| text.find("Couldn't find Topic")),
+        );
     }
 
     #[tokio::test]
@@ -284,46 +293,37 @@ mod nth {
 
     #[tokio::test]
     async fn finder__test_model_class_responds_to_second_bang() {
-        bang(Pos::Nth(1), "L905", "L907").await;
+        bang(Pos::Second, "L905", "L907").await;
     }
 
     #[tokio::test]
     async fn finder__test_model_class_responds_to_third_bang() {
-        bang(Pos::Nth(2), "L929", "L931").await;
+        bang(Pos::Third, "L929", "L931").await;
     }
 
     #[tokio::test]
     async fn finder__test_model_class_responds_to_fourth_bang() {
-        bang(Pos::Nth(3), "L953", "L955").await;
+        bang(Pos::Fourth, "L953", "L955").await;
     }
 
     #[tokio::test]
     async fn finder__test_model_class_responds_to_fifth_bang() {
-        bang(Pos::Nth(4), "L977", "L979").await;
+        bang(Pos::Fifth, "L977", "L979").await;
     }
 
     #[tokio::test]
     async fn finder__test_model_class_responds_to_second_to_last_bang() {
-        bang(Pos::NthLast(1), "L1006", "L1008").await;
+        bang(Pos::SecondToLast, "L1006", "L1008").await;
     }
 
     #[tokio::test]
     async fn finder__test_model_class_responds_to_third_to_last_bang() {
-        bang(Pos::NthLast(2), "L1037", "L1039").await;
+        bang(Pos::ThirdToLast, "L1037", "L1039").await;
     }
 
     #[tokio::test]
     async fn finder__test_model_class_responds_to_last_bang() {
-        let cx = Cx::new(TOPICS).await;
-        let tx = cx.tx().await;
-        check("L1067", &Topic::query().last().on(&tx).await.required());
-        Topic::query()
-            .all_rows()
-            .delete_all()
-            .on(&tx)
-            .await
-            .unwrap();
-        check_err("L1068", &Topic::query().last().on(&tx).await.required());
+        bang(Pos::Last, "L1067", "L1068").await;
     }
 
     #[tokio::test]
@@ -345,7 +345,7 @@ mod nth {
 mod conditions {
     use loco_orm_conformance::ar::assoc::t3::Topic;
     use loco_orm_conformance::ar::assoc::{Author, Comment, Post};
-    use loco_orm_conformance::fixtures::posts;
+    use loco_orm_conformance::fixtures::{authors, posts};
     use loco_orm_conformance::prelude::*;
     use loco_orm_conformance::ser::Ser;
 
@@ -367,10 +367,9 @@ mod conditions {
     async fn finder__test_find_by_with_range_conditions_returns_the_first_matching_record() {
         let cx = Cx::new(POSTS).await;
         let tx = cx.tx().await;
-        // `id: a...b`: the half-open range.
-        let found = Post::filter(Post::id.ge(Id::new(posts::EAGER_OTHER)))
-            .filter(Post::id.lt(Id::new(posts::MISC_BY_BOB)))
-            .first()
+        let range = Id::new(posts::EAGER_OTHER)..Id::new(posts::MISC_BY_BOB);
+        let found = Post::query()
+            .find_by(Post::id.in_range(range))
             .on(&tx)
             .await;
         check("L1958", &found);
@@ -380,9 +379,8 @@ mod conditions {
     async fn finder__test_find_by_returns_nil_if_the_record_is_missing() {
         let cx = Cx::new(POSTS).await;
         let tx = cx.tx().await;
-        // `find_by("1 = 0")`: a condition that matches nothing.
         let found = Post::query()
-            .find_by(Post::id.in_list(Vec::<Id<Post>>::new()))
+            .find_by(loco_orm::raw::condition("1 = 0"))
             .on(&tx)
             .await;
         check("L1962", &found);
@@ -392,17 +390,16 @@ mod conditions {
     async fn finder__test_find_by_with_associations() {
         let cx = Cx::new(POSTS).await;
         let tx = cx.tx().await;
-        for (line, id) in [("L1966", 1), ("L1967", 2)] {
+        for (line, id) in [("L1966", authors::DAVID), ("L1967", authors::MARY)] {
             let author = Author::find(Id::new(id)).on(&tx).await.unwrap();
-            let post = Post::filter(Post::author_id.eq(author.id))
-                .first()
+            // `Post.find_by(author: author).author`
+            let post = Post::query()
+                .find_by(Post::author.is(&author).unwrap())
                 .on(&tx)
-                .await;
-            let owner = match post.unwrap() {
-                Some(p) => Some(Author::find(p.author_id.unwrap()).on(&tx).await.unwrap()),
-                None => None,
-            };
-            check(line, &owner);
+                .await
+                .required()
+                .unwrap();
+            check(line, &post.related(Post::author).take().on(&tx).await);
         }
     }
 
@@ -488,8 +485,8 @@ mod conditions {
         let cx = Cx::new(POSTS).await;
         let tx = cx.tx().await;
         let ids = |lo: i64, hi: i64, plo: i64, phi: i64| {
-            Comment::filter(Comment::id.between(Id::new(lo), Id::new(hi)))
-                .filter(Comment::post_id.between(Id::new(plo), Id::new(phi)))
+            Comment::filter(Comment::id.in_range(Id::new(lo)..=Id::new(hi)))
+                .filter(Comment::post_id.in_range(Id::new(plo)..=Id::new(phi)))
                 .order(Comment::id.asc())
         };
         let rows = ids(1, 3, 1, 2).all().on(&tx).await;

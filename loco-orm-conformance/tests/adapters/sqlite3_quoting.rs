@@ -3,7 +3,7 @@
 use loco_orm::raw::quoting;
 use loco_orm::types::Bind;
 use loco_orm::{Decimal, Dialect};
-use loco_orm_conformance::oracle::rails_skipped;
+use loco_orm_conformance::oracle::{rails_skipped, unchecked};
 use loco_orm_conformance::prelude::*;
 
 fn i64_of(b: &Bind) -> i64 {
@@ -83,17 +83,22 @@ async fn adapters__sqlite3__quoting__test_quoted_time_returns_date_qualified_tim
     );
 }
 
-/// `Time.utc(2018, 3, 11, 12, 30, 0, 999999)`: the Time type keeps only the time of day, so the
-/// bind is the same one and the literal is dated `2000-01-01`.
+/// `Time.utc(2018, 3, 11, 12, 30, 0, 999999)`: the Time type keeps only the time of day, which
+/// is what a `time` column takes of a dated value, and the literal is dated `2000-01-01`.
 #[tokio::test]
 async fn adapters__sqlite3__quoting__test_quoted_time_normalizes_date_qualified_time() {
     if rails_skipped() {
         return;
     }
     let _cx = Cx::new(&[]).await;
+    let value = chrono::NaiveDate::from_ymd_opt(2018, 3, 11)
+        .unwrap()
+        .and_hms_micro_opt(12, 30, 0, 999_999)
+        .unwrap();
+    let time = loco_orm::types::cast::time(&value.to_string()).unwrap();
     check(
         "L70",
-        &quoting::quote(&half_past_noon(), Dialect::Sqlite).unwrap(),
+        &quoting::quote(&Bind::Time(time), Dialect::Sqlite).unwrap(),
     );
 }
 
@@ -105,7 +110,6 @@ async fn adapters__sqlite3__quoting__test_quote_numeric_infinity() {
         return;
     }
     let _cx = Cx::new(&[]).await;
-    // `BigDecimal(Float::INFINITY)` (L102, L103) cannot exist: a `Decimal` is always finite.
     check(
         "L100",
         &quoting::quote(&Bind::F64(f64::INFINITY), Dialect::Sqlite).unwrap(),
@@ -114,6 +118,9 @@ async fn adapters__sqlite3__quoting__test_quote_numeric_infinity() {
         "L101",
         &quoting::quote(&Bind::F64(f64::NEG_INFINITY), Dialect::Sqlite).unwrap(),
     );
+    let why = "a `Decimal` is always finite";
+    unchecked("L102", &["assert_equal"], why);
+    unchecked("L103", &["assert_equal"], why);
 }
 
 #[tokio::test]
@@ -122,11 +129,11 @@ async fn adapters__sqlite3__quoting__test_quote_float_nan() {
         return;
     }
     let _cx = Cx::new(&[]).await;
-    // `BigDecimal(Float::NAN)` (L108) cannot exist: a `Decimal` is always a number.
     check(
         "L107",
         &quoting::quote(&Bind::F64(f64::NAN), Dialect::Sqlite).unwrap(),
     );
+    unchecked("L108", &["assert_equal"], "a `Decimal` is always a number");
 }
 
 /// `Time.new(2000, 7, 1, 0, 0, 0, "+04:30")`, as a `time` column takes it: the day is dropped and the

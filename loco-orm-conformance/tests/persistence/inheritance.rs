@@ -246,7 +246,7 @@ async fn inheritance__test_alt_update_all_within_inheritance() {
 async fn inheritance__test_destroy_all_within_inheritance() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    Client::query().delete_all().on(&tx).await.unwrap();
+    Client::destroy_all().on(&tx).await.unwrap();
     check("L427", &Client::query().count().on(&tx).await);
     check("L428", &Firm::query().count().on(&tx).await);
 }
@@ -255,7 +255,7 @@ async fn inheritance__test_destroy_all_within_inheritance() {
 async fn inheritance__test_alt_destroy_all_within_inheritance() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    Cabbage::query().delete_all().on(&tx).await.unwrap();
+    Cabbage::destroy_all().on(&tx).await.unwrap();
     check("L433", &Cabbage::query().count().on(&tx).await);
     check("L434", &Cucumber::query().count().on(&tx).await);
 }

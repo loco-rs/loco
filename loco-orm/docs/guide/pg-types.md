@@ -1115,8 +1115,8 @@ change.attribute_change_key(LANGUAGE);           // Rails language_change
 # Ok(()) }
 ```
 
-`tests/suite_h/grp_e3_filter/ea_pg_hstore.rs` runs the 40 ported `hstore_test.rb` rows on PostgreSQL (and the SQLite refusal);
-there is no Rails recording for hstore, so they are native tests like `py_pg_xml`.
+The 45 `hstore_test.rb` rows are ported in `loco-orm-conformance/tests/adapters` (`pg_hstore_rows.rs`, `xq_hstore_coder.rs`), checked against the
+recorded Rails run on PostgreSQL; `tests/suite_h/grp_e3_filter/ea_pg_hstore.rs` tests the types here (and the SQLite refusal).
 
 ## 423. Geometric columns read as Rails reads them
 
