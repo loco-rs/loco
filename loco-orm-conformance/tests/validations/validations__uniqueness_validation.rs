@@ -11,7 +11,7 @@ use loco_orm::raw;
 use loco_orm_conformance::ar::assoc::v1::*;
 use loco_orm_conformance::ar::ql::*;
 use loco_orm_conformance::models::Topic;
-use loco_orm_conformance::oracle::{rails_skipped, unchecked, Dialect};
+use loco_orm_conformance::oracle::{known_gap, rails_skipped, unchecked, Dialect};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["topics", "warehouse-things"];
@@ -1011,6 +1011,40 @@ async fn validations__uniqueness_validation__test_validate_uniqueness_scoped_to_
         .on(&tx)
         .await;
     check("L269", &r3.is_ok_and(|r| r.type_ == ReplyKind::Reply));
+
+    // Rails looks for the content among the unique replies (`type IN ('UniqueReply', 'SillyUniqueReply')`, recorded at
+    // L261), so the plain reply `r2` of another topic does not take it from that topic's first unique reply.
+    if known_gap(Dialect::Sqlite, "uniqueness-of-a-kind-sees-siblings")
+        || known_gap(Dialect::Postgres, "uniqueness-of-a-kind-sees-siblings")
+    {
+        return;
+    }
+    let other = ReplyTopic::new()
+        .set(ReplyTopic::title, "What, me worry?")
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
+    other
+        .related(ReplyTopic::replies)
+        .create(
+            PlainReply::new()
+                .set(PlainReply::title, "r2")
+                .set(PlainReply::content, content),
+        )
+        .on(&tx)
+        .await
+        .unwrap();
+    let first = other
+        .related(ReplyTopic::unique_replies)
+        .create(
+            UniqueReply::new()
+                .set(UniqueReply::title, "r1")
+                .set(UniqueReply::content, content),
+        )
+        .on(&tx)
+        .await;
+    check("L261#0", &first.is_ok());
 }
 
 /// The class column of `inept_wizards`.
