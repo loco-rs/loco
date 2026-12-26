@@ -7,7 +7,7 @@ error[E0277]: the trait bound `S: Scheme` is not satisfied
 note: required by a bound in `Encrypted`
  --> src/encryption.rs
   |
-  | pub struct Encrypted<S: Scheme>(pub String, PhantomData<S>, Option<String>);
+  | pub struct Encrypted<S: Scheme>(
   |                         ^^^^^^ required by this bound in `Encrypted`
 help: consider further restricting type parameter `S` with trait `Scheme`
   |
@@ -23,7 +23,7 @@ error[E0277]: the trait bound `S: Scheme` is not satisfied
 note: required by a bound in `Encrypted`
  --> src/encryption.rs
   |
-  | pub struct Encrypted<S: Scheme>(pub String, PhantomData<S>, Option<String>);
+  | pub struct Encrypted<S: Scheme>(
   |                         ^^^^^^ required by this bound in `Encrypted`
 help: consider further restricting type parameter `S` with trait `Scheme`
   |

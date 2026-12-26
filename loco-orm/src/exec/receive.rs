@@ -13,7 +13,7 @@ use crate::exec::Executor;
 use crate::names::Names;
 
 /// A read of at most this many rows is handed over whole.
-pub(crate) const BATCH: usize = 128;
+pub const BATCH: usize = 128;
 
 /// Takes the rows of a statement while it runs.
 trait Receive: Send + Sync {
@@ -93,6 +93,7 @@ impl<T: Send, F: FnMut(Row) -> Result<T> + Send> Receive for Records<T, F> {
         {
             *records = Err(error);
         }
+        drop(state);
         rows.clear();
     }
 
@@ -117,7 +118,7 @@ fn build<T>(
 
 /// Run `statement` and build a record from each row. `most` is the number of rows it can return,
 /// when that is known; `names` the columns the rows are read by.
-pub(crate) async fn records<T, E, F>(
+pub async fn records<T, E, F>(
     mut statement: Statement,
     most: Option<u64>,
     mut names: Names,

@@ -9,13 +9,13 @@
 
 pub mod quoting;
 
-use std::fmt::Write as _;
+use std::fmt::{self, Write as _};
 use std::marker::PhantomData;
 
 use crate::ast::Statement;
 use crate::driver::Row;
 use crate::error::{Error, Result};
-use crate::exec::{Executor, Primary};
+use crate::exec::{Executor, Primary, Unsent};
 use crate::model::Model;
 use crate::names::{last, Names, MISSING};
 use crate::types::{decode_nullable, decode_required, Bind, SqlType};
@@ -68,12 +68,20 @@ macro_rules! binders {
 }
 
 /// A raw statement that returns no rows; built by [`execute`].
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct RawExecute {
     sql: String,
     binds: Vec<Bind>,
     portable: bool,
     name: Option<&'static str>,
+}
+
+impl fmt::Debug for RawExecute {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("RawExecute")
+            .field(&Unsent(&self.sql, &self.binds))
+            .finish()
+    }
 }
 
 /// Start a raw statement that returns no rows: `raw::execute(text).bind(v).run().on(&db)`.
@@ -451,6 +459,8 @@ pub enum CastType {
     DateTime,
     /// Read as a float (Rails `Type::Float`); `0.0` when it does not parse.
     Float,
+    /// A PostgreSQL enum type (Rails `OID::Enum`): the label, unchanged.
+    Enum,
     /// The value, unchanged.
     Identity,
 }
@@ -466,7 +476,7 @@ impl CastType {
             Cast::Text(t) => t.clone(),
         };
         match self {
-            Self::Identity | Self::Date | Self::DateTime => value.clone(),
+            Self::Identity | Self::Date | Self::DateTime | Self::Enum => value.clone(),
             // Ruby's `to_i`: an optional sign and the leading digits (`"1.1"` is 1, `"1-2"` is 1,
             // `"abc"` is 0).
             Self::Integer | Self::Sqlite3Integer => {
@@ -489,21 +499,49 @@ impl CastType {
 /// (`ActiveRecord::Result`): built by [`select_all`] or by hand with [`ResultSet::new`].
 ///
 /// A statement that returns no row has no columns here (the driver reads the names off a row).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct ResultSet {
     columns: Vec<String>,
     rows: Vec<Vec<Cast>>,
     types: Vec<Option<CastType>>,
     /// The driver's declared type of each column (`INTEGER`, `DATE`, ..), empty when the result was built by hand.
     declared: Vec<String>,
+    /// Whether the driver says each column is of an enum type; empty as `declared` is.
+    enums: Vec<bool>,
     affected_rows: Option<usize>,
+}
+
+impl fmt::Debug for ResultSet {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let row = |row: &Vec<Cast>| -> Vec<String> {
+            (self.columns.iter().zip(row))
+                .map(|(name, value)| format!("{:?}", crate::filter::Named(name, value)))
+                .collect()
+        };
+        f.debug_struct("ResultSet")
+            .field("columns", &self.columns)
+            .field("rows", &self.rows.iter().map(row).collect::<Vec<_>>())
+            .finish_non_exhaustive()
+    }
 }
 
 /// One row of a [`ResultSet`] as Rails' row hash: column name to value, in column order.
 /// When two columns share a name the later value wins and the key keeps its first place.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct ResultRow {
     cells: Vec<(String, Cast)>,
+}
+
+impl fmt::Debug for ResultRow {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let shown = |(name, value): &(String, Cast)| {
+            (
+                name.clone(),
+                format!("{:?}", crate::filter::Named(name, value)),
+            )
+        };
+        f.debug_map().entries(self.cells.iter().map(shown)).finish()
+    }
 }
 
 impl ResultRow {
@@ -552,6 +590,7 @@ impl ResultSet {
             rows,
             types,
             declared: Vec::new(),
+            enums: Vec::new(),
             affected_rows: None,
         }
     }
@@ -622,6 +661,9 @@ impl ResultSet {
     /// [`declared_type`](Self::declared_type) by position (Rails `result.column_types[0]`).
     #[must_use]
     pub fn declared_type_at(&self, at: usize) -> Option<CastType> {
+        if self.enums.get(at) == Some(&true) {
+            return Some(CastType::Enum);
+        }
         let declared = self.declared.get(at)?.to_ascii_uppercase();
         // `datetime(6)` is a `DATETIME` with a precision.
         match declared.split('(').next().unwrap_or_default().trim() {
@@ -835,6 +877,10 @@ impl SelectAll {
             .first()
             .map(super::driver::Row::column_type_names)
             .unwrap_or_default();
+        let enums = rows
+            .first()
+            .map(super::driver::Row::enum_columns)
+            .unwrap_or_default();
         if db.dialect() == crate::error::Dialect::Postgres {
             reload_unrecognized_types(db, &declared).await?;
         }
@@ -852,6 +898,7 @@ impl SelectAll {
             rows,
             types: Vec::new(),
             declared,
+            enums,
             affected_rows: None,
         })
     }
@@ -952,10 +999,18 @@ async fn probe_columns<E: Executor>(db: &E, text: &str, binds: &[Bind]) -> Resul
 /// keeps its columns even when it returns no row; a write has no columns and carries
 /// [`ResultSet::affected_rows`]; a write with `RETURNING` carries the returned rows too.
 /// Built by [`exec_query`].
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct ExecQuery {
     sql: String,
     binds: Vec<Bind>,
+}
+
+impl fmt::Debug for ExecQuery {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("ExecQuery")
+            .field(&Unsent(&self.sql, &self.binds))
+            .finish()
+    }
 }
 
 /// Start `exec_query`: `raw::exec_query("UPDATE t SET a = ?").bind(1_i64).run().on(&db)`.
@@ -1007,7 +1062,7 @@ impl ExecQuery {
 
 /// An `INSERT` that answers with the new row's id (`exec_insert` / `insert` / `create`);
 /// built by [`insert`].
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct RawInsert {
     sql: String,
     binds: Vec<Bind>,
@@ -1018,6 +1073,14 @@ pub struct RawInsert {
     id_bind: Option<Bind>,
     name: Option<&'static str>,
     discover_key: bool,
+}
+
+impl fmt::Debug for RawInsert {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("RawInsert")
+            .field(&Unsent(&self.sql, &self.binds))
+            .finish()
+    }
 }
 
 /// Start a raw `INSERT`:
@@ -1259,12 +1322,28 @@ impl InsertValue {
 /// `INSERT INTO t (cols) VALUES (..), (..)` where a value may be SQL text written unescaped
 /// (Rails `create_values_list([[1, Arel.sql("DEFAULT")]])`); built by [`insert_values`].
 /// The typed `insert_all` binds every value of its column type; this is the escape hatch.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct RawInsertValues {
     table: String,
     columns: Vec<String>,
     rows: Vec<Vec<InsertValue>>,
     select: Option<String>,
+}
+
+impl fmt::Debug for RawInsertValues {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let row = |row: &Vec<InsertValue>| -> Vec<String> {
+            (self.columns.iter().zip(row))
+                .map(|(name, value)| format!("{:?}", crate::filter::Named(name, value)))
+                .collect()
+        };
+        f.debug_struct("RawInsertValues")
+            .field("table", &self.table)
+            .field("columns", &self.columns)
+            .field("rows", &self.rows.iter().map(row).collect::<Vec<_>>())
+            .field("select", &self.select)
+            .finish()
+    }
 }
 
 /// Start a raw `INSERT .. VALUES` into `table`:
@@ -1795,7 +1874,7 @@ impl RawCond {
 
 /// A raw SQL fragment usable as a condition (Rails `where("a = ?", v)`); built by [`condition`].
 /// Each `?` outside a quoted string takes the next bound value.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct RawCond {
     text: String,
     /// What each positional `?` takes, in order: one value, or a list (`IN (?)`).
@@ -1806,7 +1885,16 @@ pub struct RawCond {
     named: Vec<(String, Piece)>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+impl fmt::Debug for RawCond {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let (text, binds) = self.clone().expand(", ");
+        f.debug_tuple("RawCond")
+            .field(&Unsent(&text, &binds))
+            .finish()
+    }
+}
+
+#[derive(Clone, PartialEq)]
 enum Piece {
     One(Bind),
     List(Vec<Bind>),
@@ -1972,8 +2060,16 @@ fn bound_named(
 }
 
 /// One item of [`RawCond::bind_items`]: a value, or a raw condition with its own binds.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct ListItem(String, Vec<Bind>);
+
+impl fmt::Debug for ListItem {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("ListItem")
+            .field(&Unsent(&self.0, &self.1))
+            .finish()
+    }
+}
 
 impl<T: SqlType> From<T> for ListItem {
     fn from(value: T) -> Self {
@@ -2026,8 +2122,8 @@ impl RawCond {
     /// Bind the next `?` to NULL (Rails `where("a = ?", nil)`, written `NULL`).
     #[must_use]
     pub fn bind_null(mut self) -> Self {
-        self.pieces
-            .push(Piece::One(Bind::Null(crate::types::LogicalType::Text)));
+        // As text: a parameter needs a type, and nothing here says which.
+        self.pieces.push(Piece::Sql("NULL".to_owned()));
         self
     }
 
@@ -2087,10 +2183,8 @@ impl RawCond {
     /// Bind the marker `:name` to NULL.
     #[must_use]
     pub fn bind_named_null(mut self, name: &str) -> Self {
-        self.named.push((
-            name.to_owned(),
-            Piece::One(Bind::Null(crate::types::LogicalType::Text)),
-        ));
+        self.named
+            .push((name.to_owned(), Piece::Sql("NULL".to_owned())));
         self
     }
 

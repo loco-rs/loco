@@ -26,6 +26,8 @@ pub(super) struct Extras {
     options: Vec<(usize, Map<String, Value>)>,
     /// The caller's message before `%{..}` was filled in, by index.
     templates: Vec<(usize, String)>,
+    /// The failures of the attached records themselves, by relation and place.
+    children: Vec<(&'static str, usize, ValidationErrors)>,
     /// The new record a create refused.
     refused: Refused,
 }
@@ -56,7 +58,7 @@ type Entry = (Cow<'static, str>, ErrorKind, Cow<'static, str>);
 
 /// Validation failures, one entry per column or, for a rule that is not about one
 /// column, per name given to `add_base`.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Default)]
 pub struct ValidationErrors {
     pub(super) errors: Vec<Entry>,
     /// Indices of the entries whose message the rule or caller wrote (`message = ".."`, `add`):
@@ -73,6 +75,15 @@ pub struct ValidationErrors {
     pub(super) extras: Option<Box<Extras>>,
 }
 
+/// The attributes with their failures. The refused values are not shown: nothing here says whether
+/// their model filters them.
+impl fmt::Debug for ValidationErrors {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ValidationErrors")
+            .field("errors", &self.errors)
+            .finish_non_exhaustive()
+    }
+}
 /// The failures are compared, not the record they are about.
 impl PartialEq for ValidationErrors {
     fn eq(&self, other: &Self) -> bool {
@@ -332,7 +343,7 @@ impl ValidationErrors {
         }
     }
 
-    /// [`details`](Self::details) with the refused value, where the rule recorded one (`unique`
+    /// [`details`](Self::details) with the refused value, where the rule recorded one (`uniqueness`
     /// does): Rails' `errors.details` entries `{error: :taken, value: "ann@example.com"}`.
     pub fn details_valued(
         &self,
@@ -482,6 +493,17 @@ impl ValidationErrors {
                 self.errors.push(entry);
             }
         }
+    }
+
+    /// Keep what the attached record at `index` of `relation` failed on.
+    pub(crate) fn keep_child(&mut self, relation: &'static str, index: usize, own: Self) {
+        self.extras_mut().children.push((relation, index, own));
+    }
+
+    pub(crate) fn child(&self, relation: &str, index: usize) -> Option<&Self> {
+        let children = &self.extras.as_deref()?.children;
+        let mut of = children.iter().filter(|c| c.0 == relation && c.1 == index);
+        of.next().map(|(_, _, own)| own)
     }
 
     /// File one failure under a name.
@@ -876,6 +898,7 @@ impl ValidationErrors {
     pub fn add_base(&mut self, name: impl Into<String>, message: impl Into<String>) {
         self.errors
             .push((name.into().into(), ErrorKind::Custom, message.into().into()));
+        self.mark_last_explicit();
     }
 
     /// The messages recorded for a column: `errors.on(Review::rating)`. The result reads as a

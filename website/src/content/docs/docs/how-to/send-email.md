@@ -28,7 +28,7 @@ assets/views/
 
 A release build reads the templates of a mail once, so restart it after you edit one. A debug build reads them for every mail.
 
-(An app with a database already has `PasswordsMailer`, which mails the password reset link.)
+(A new app with a database already has `PasswordsMailer`, which mails the password reset link.)
 
 A mailer is a struct with one function per mail. The function returns a `Mail`; the caller decides when it is sent:
 
@@ -108,7 +108,8 @@ mailer:
     enable: true
     host: smtp.example.com
     port: 465
-    tls: implicit # overrides `secure` — see below
+    secure: true # required, but `tls` overrides it — see below
+    tls: implicit
     auth:
       user: postmaster@mg.example.com
       password: "<%= get_env(name='SMTP_PASSWORD') %>"
@@ -117,7 +118,7 @@ mailer:
 
 ### Picking the right `tls` mode
 
-`tls` is the authoritative setting; when present it **overrides** the legacy `secure` boolean:
+`tls` is the authoritative setting; when present it **overrides** the older `secure` boolean, which the config still has to hold:
 
 | `tls` value | Port | Behavior |
 |---|---|---|

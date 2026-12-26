@@ -7,7 +7,7 @@ pub fn draw(routes: &mut RouteSet) {
     routes.layer(RequireAuthentication);
     routes.get("/api/users/search", controllers::user_search::search);
     routes.allow_unauthenticated(|routes| {
-        let period = std::time::Duration::from_secs(180);
+        let period = std::time::Duration::from_mins(3);
         routes
             .post("/session", controllers::sessions::create)
             .rate_limit(10, period);

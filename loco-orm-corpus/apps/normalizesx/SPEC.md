@@ -12,4 +12,4 @@ Table `users(id, email, phone, nickname, code, ssn)`; four normalizers and an en
 | N13 | `normalizes` on an encrypted attribute: stored encrypted, found by the dashed or the plain value Cov: S.str.case |
 | N14 | `update_all` normalizes through the type |
 
-The stored `ssn` ciphertext differs by design (HKDF vs PBKDF2 key derivation, D1118): the table dump is `EXPECTED_DIFF` (`table:users`), the steps compare plain values.
+The stored `ssn` ciphertext is the same on both sides and is compared in the table dump.

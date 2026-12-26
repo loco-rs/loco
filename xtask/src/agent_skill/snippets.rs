@@ -528,35 +528,37 @@ fn overlay(from: &Path, app: &Path) -> eyre::Result<()> {
                 &app.join("src").join(dir.file_name().unwrap_or_default()),
             )?;
         } else if dir.extension().is_some_and(|e| e == "rs") {
-            add_file(&dir, &app.join("src"), "lib.rs")?;
+            fs::copy(
+                &dir,
+                app.join("src").join(dir.file_name().unwrap_or_default()),
+            )?;
+            let lib = app.join("src/lib.rs");
+            let stem = dir.file_stem().unwrap_or_default().to_string_lossy();
+            let mods = fs::read_to_string(&lib)?;
+            fs::write(&lib, format!("{mods}\npub mod {stem};\n"))?;
         }
-    }
-    Ok(())
-}
-
-/// Copy the module `file` into `to`, where `index` names the modules.
-fn add_file(file: &Path, to: &Path, index: &str) -> eyre::Result<()> {
-    fs::copy(file, to.join(file.file_name().unwrap_or_default()))?;
-    let index = to.join(index);
-    let stem = file.file_stem().unwrap_or_default().to_string_lossy();
-    let mods = fs::read_to_string(&index)?;
-    // A later overlay may bring a fuller version of the same file.
-    if !mods.contains(&format!("\npub mod {stem};\n")) {
-        fs::write(&index, format!("{mods}\npub mod {stem};\n"))?;
     }
     Ok(())
 }
 
 fn copy(from: &Path, to: &Path) -> eyre::Result<()> {
     fs::create_dir_all(to)?;
+    let index = to.join("mod.rs");
     for entry in fs::read_dir(from)? {
         let path = entry?.path();
+        let target = to.join(path.file_name().unwrap_or_default());
         if path.is_dir() {
-            copy(&path, &to.join(path.file_name().unwrap_or_default()))?;
-        } else if path.extension().is_some_and(|e| e == "rs") {
-            add_file(&path, to, "mod.rs")?;
-        } else {
-            fs::copy(&path, to.join(path.file_name().unwrap_or_default()))?;
+            copy(&path, &target)?;
+            continue;
+        }
+        fs::copy(&path, &target)?;
+        if path.extension().is_some_and(|e| e == "rs") {
+            let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+            let mods = fs::read_to_string(&index)?;
+            // A later overlay may bring a fuller version of the same file.
+            if !mods.contains(&format!("\npub mod {stem};\n")) {
+                fs::write(&index, format!("{mods}\npub mod {stem};\n"))?;
+            }
         }
     }
     Ok(())

@@ -53,4 +53,5 @@ mod features_uuid_keys;
 mod features_validations;
 mod filter_attributes_inherit;
 mod lists_and_groups;
+mod reports_and_names;
 mod valid_unset_required;

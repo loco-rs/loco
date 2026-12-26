@@ -8,11 +8,12 @@ use std::sync::Mutex;
 use crate::error::{Error, Result};
 use crate::types::Value;
 
-use super::StatementEvent;
+use super::log::Sent;
+use super::{Dialect, StatementEvent};
 
 /// A statement as the explain subscriber sees it (Rails' `sql.active_record`
 /// payload).
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct ExplainPayload<'a> {
     /// The payload name (`"SQL"`, `"SCHEMA"`, `"EXPLAIN"`, a model's load name).
     pub name: Option<&'a str>,
@@ -24,6 +25,16 @@ pub struct ExplainPayload<'a> {
     pub failed: bool,
 }
 
+impl std::fmt::Debug for ExplainPayload<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ExplainPayload")
+            .field("name", &self.name)
+            .field("statement", &Sent(self.sql, self.binds, Dialect::Postgres))
+            .field("failed", &self.failed)
+            .finish()
+    }
+}
+
 /// Names whose statements are never collected.
 pub const IGNORED_NAMES: [&str; 2] = ["SCHEMA", "EXPLAIN"];
 
@@ -33,10 +44,22 @@ pub struct ExplainRegistry {
     state: Mutex<State>,
 }
 
-#[derive(Debug, Default)]
+#[derive(Default)]
 struct State {
     collect: bool,
     queries: Vec<(String, Vec<Value>)>,
+}
+
+impl std::fmt::Debug for State {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let queries: Vec<_> = (self.queries.iter())
+            .map(|(sql, binds)| Sent(sql, binds, Dialect::Postgres))
+            .collect();
+        f.debug_struct("State")
+            .field("collect", &self.collect)
+            .field("queries", &queries)
+            .finish()
+    }
 }
 
 impl ExplainRegistry {
@@ -126,12 +149,21 @@ pub fn explainable(sql: &str) -> bool {
 }
 
 /// One bound value of an explained statement with its name (Rails' `[["name", "honda"]]`).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct ExplainBind {
     /// The bind's name: the column or `LIMIT`; `$1`, `$2`, .. when only the position is known.
     pub name: String,
     /// The bound value.
     pub value: Value,
+}
+
+impl std::fmt::Debug for ExplainBind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ExplainBind")
+            .field("name", &self.name)
+            .field("value", &crate::filter::Named(&self.name, &self.value))
+            .finish()
+    }
 }
 
 impl ExplainBind {

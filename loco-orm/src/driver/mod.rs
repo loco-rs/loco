@@ -1242,8 +1242,12 @@ impl Tx {
                 let started = std::time::Instant::now();
                 // A `BEGIN` that fails drops the writer, and its turn, with the connection.
                 let _ = writer.join(&sql).await?;
+                let keep = sqlite::is_the_database(conn.marks());
+                // The transaction begins here: a caller dropped from now on takes the connection with it.
+                conn.set_unfinished(!keep);
                 conn.attach().await;
-                let tx = opentx::SqliteTx::begin(conn, sql, None, writer)
+                conn.set_unfinished(false);
+                let tx = opentx::SqliteTx::begin(conn, sql, None, writer, keep)
                     .await
                     .map_err(|e| {
                         locked_for(
@@ -1263,7 +1267,7 @@ impl Tx {
                     copy_at.timeout,
                     Phase::InTransaction,
                     pin!(async {
-                        opentx::PgTx::begin(conn, sql, deadline, ())
+                        opentx::PgTx::begin(conn, sql, deadline, (), false)
                             .await
                             .map_err(|e| begin_error(translate(e, Dialect::Postgres)))
                     }),
@@ -1608,12 +1612,13 @@ pub fn translate_for(error: sqlx::Error, dialect: Dialect, read: bool) -> Error 
     match error {
         sqlx::Error::Database(db) => {
             let code = db.code().map(std::borrow::Cow::into_owned);
-            let violation = Violation {
+            let violation = Box::new(Violation {
                 constraint: db.constraint().map(str::to_string),
                 table: db.table().map(str::to_string),
                 column: None,
                 message: db.message().to_string(),
-            };
+                connection_pool: None,
+            });
             match db.kind() {
                 sqlx::error::ErrorKind::UniqueViolation => Error::UniqueViolation(violation),
                 sqlx::error::ErrorKind::ForeignKeyViolation => {
@@ -1650,6 +1655,7 @@ pub fn translate_for(error: sqlx::Error, dialect: Dialect, read: bool) -> Error 
         sqlx::Error::PoolTimedOut => Error::PoolTimeout {
             timeout: Duration::ZERO,
             waited: Duration::ZERO,
+            pool: crate::error::NamedPool::default(),
         },
         sqlx::Error::PoolClosed => Error::PoolClosed,
         // The phase is not tracked per call site; the conservative
@@ -1734,12 +1740,10 @@ fn by_code(code: Option<String>, message: String, dialect: Dialect) -> Error {
         // `ON DELETE RESTRICT` / `NO ACTION` raise SQLITE_CONSTRAINT_TRIGGER (1811), which
         // sqlx files under `Other`; the message is the only thing that says it is a foreign key.
         (Dialect::Sqlite, Some("1811")) if message.contains("FOREIGN KEY constraint failed") => {
-            Some(Error::ForeignKeyViolation(Violation {
-                constraint: None,
-                table: None,
-                column: None,
+            Some(Error::ForeignKeyViolation(Box::new(Violation {
                 message: message.clone(),
-            }))
+                ..Violation::default()
+            })))
         }
         _ => None,
     };
@@ -2103,6 +2107,23 @@ impl Row {
         }
     }
 
+    /// Whether each column is of a PostgreSQL enum type.
+    #[doc(hidden)]
+    pub fn enum_columns(&self) -> Vec<bool> {
+        #[cfg(feature = "postgres")]
+        use sqlx::{postgres::PgTypeKind, Column as _, Row as _};
+        match self.inner() {
+            #[cfg(feature = "sqlite")]
+            RowInner::Sqlite(_) => Vec::new(),
+            #[cfg(feature = "postgres")]
+            RowInner::Postgres(row) => row
+                .columns()
+                .iter()
+                .map(|c| matches!(c.type_info().kind(), PgTypeKind::Enum(_)))
+                .collect(),
+        }
+    }
+
     /// The column names, in order.
     #[doc(hidden)]
     pub fn column_names(&self) -> Vec<String> {
@@ -2152,7 +2173,11 @@ pub fn keeps_prepared(sql: &str, has_binds: bool) -> bool {
 /// timeout and how long the caller waited.
 pub fn with_wait(error: Error, timeout: Duration, waited: Duration) -> Error {
     match error {
-        Error::PoolTimeout { .. } => Error::PoolTimeout { timeout, waited },
+        Error::PoolTimeout { pool, .. } => Error::PoolTimeout {
+            timeout,
+            waited,
+            pool,
+        },
         other => other,
     }
 }

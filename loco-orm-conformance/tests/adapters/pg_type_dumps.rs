@@ -49,8 +49,7 @@ async fn dumped_on(setup: &[&str], table: &str, public: bool) -> (String, Mig) {
 
 #[tokio::test]
 async fn adapters__postgresql__array__test_schema_dump_with_shorthand() {
-    // The dump writes `e.string()` for `varchar(255)[]`: the limit is lost.
-    if rails_skipped() || known_gap(Dialect::Postgres, "array-dump-element-limit") {
+    if rails_skipped() {
         return;
     }
     let (out, _m) = dumped(

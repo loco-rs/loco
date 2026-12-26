@@ -1,4 +1,4 @@
-error: relation option `counter_cache` is not supported here
+error: relation option `counter_cache` is not supported here; `has_one` takes `foreign_key`, `scope`, `scope_with`, `scope_on`, `inverse_of`, `autosave`, `validate`, `presence`, `size`, `nested`, `readonly`, `strict_loading`, `deprecated`, `primary_key`, `dependent`, `ensuring_owner_was`, `through`, `source`, `source_type`, `disable_joins`, `as`, `foreign_type`, `required`, `touch`
  --> tests/ui/associations__has_one_through_associations__test_has_one_through_relationship_cannot_have_a_counter_cache.rs:7:48
   |
 7 | #[has_one(thing: Thing, through = other_thing, counter_cache = things_count)]

@@ -77,7 +77,7 @@ Now you can create your new app (this one is a `SaaS` app with a client-side fro
 ✔ ❯ Select your background worker type · Async (in-process tokio async tasks)
 
 🚂 Loco app generated successfully in:
-myapp/
+/home/me/myapp
 
 - assets: You've selected `clientside` for your asset serving configuration.
 

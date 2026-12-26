@@ -4,11 +4,11 @@ use crate::attached::{accessors, framework_path, parse_attached, AttachedDecl};
 use crate::plain_impls::Struct;
 use crate::secure::{apply_encrypts, inject_secure_fields, parse_secure_password, SecureDecl};
 use crate::{
-    crate_tokens, format_ident, inject_implied_fields, parse_delegated, parse_field,
-    parse_model_args, parse_relation, pluralize, quote, quote_spanned, replace_self_type,
-    snake_case, static_sql, DelegatedDecl, Error, Expr, Extras, FieldInfo, FieldKind, Fields,
-    Ident, ItemStruct, ModelArgs, RelationDecl, RelationKind, Result, Spanned, Stamp, ToTokens,
-    Tokens, Type, Visibility, RESERVED,
+    crate_tokens, dangerous_name, format_ident, inject_implied_fields, parse_delegated,
+    parse_field, parse_model_args, parse_relation, pluralize, quote, quote_spanned,
+    replace_self_type, snake_case, static_sql, string_value, DelegatedDecl, Error, Expr, Extras,
+    FieldInfo, FieldKind, Fields, Ident, IdentExt, ItemStruct, ModelArgs, RelationDecl,
+    RelationKind, Result, Spanned, Stamp, ToTokens, Tokens, Type, Visibility,
 };
 
 pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
@@ -98,6 +98,32 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                 ));
             }
             fields[at].alias_of = Some(primary);
+        }
+    }
+    // The user names the key enum; a type the macro writes for this model may have that name.
+    let model_name = syn::ext::IdentExt::unraw(&item.ident).to_string();
+    for field in &fields {
+        let FieldKind::Morph(morph) = &field.kind else {
+            continue;
+        };
+        let taken = [
+            format!("New{model_name}"),
+            format!("Loaded{model_name}"),
+            format!("{model_name}Changes"),
+            format!("{model_name}Changeset"),
+            format!("{model_name}Context"),
+            format!("{model_name}Params"),
+            format!("{model_name}Scopes"),
+        ];
+        if taken.iter().any(|name| morph.key_enum == name) {
+            return Err(Error::new(
+                morph.key_enum.span(),
+                format!(
+                    "`#[model]` writes a type named `{0}` for `{model_name}`: \
+                     give the key enum another name, such as `{0}Key`",
+                    morph.key_enum
+                ),
+            ));
         }
     }
     // A key column of `id = (..)` that is also an ordinary field is read from the field.
@@ -235,7 +261,7 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                     format!("The query constraints on the `{owner}` model does not include the primary key so loco-orm is unable to derive the foreign key constraints for the association `{}`. You need to explicitly define the query constraints for this association.", relation.name),
                 ));
             };
-            let derived = format_ident!("{}_id", snake_case(&owner));
+            let derived = format_ident!("{}_id", key_stem(&args, &owner));
             let fks: Vec<Ident> = args
                 .constraints
                 .iter()
@@ -304,8 +330,8 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         ));
     }
     for relation in &relations {
-        let name = relation.name.to_string();
-        if RESERVED.contains(&name.as_str()) || fields.iter().any(|f| f.ident == relation.name) {
+        let name = relation.name.unraw().to_string();
+        if dangerous_name(&name) || fields.iter().any(|f| f.ident == relation.name) {
             return Err(Error::new(
                 relation.name.span(),
                 format!("relation `{name}` collides with a field or a model verb"),
@@ -333,8 +359,8 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
         None => None,
     };
     for (at, decl) in attached.iter().enumerate() {
-        let name = decl.name.to_string();
-        if RESERVED.contains(&name.as_str())
+        let name = decl.name.unraw().to_string();
+        if dangerous_name(&name)
             || fields.iter().any(|f| f.ident == decl.name)
             || relations.iter().any(|r| r.name == decl.name)
             || attached[..at].iter().any(|other| other.name == decl.name)
@@ -348,11 +374,6 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
 
     let plain = Struct::new(&item.ident, &item.fields);
     let (clone, partial_eq) = (plain.clone(), plain.partial_eq());
-    let debug = if args.filter_debug {
-        debug_impl(&item, &fields, args.krate.as_ref())
-    } else {
-        plain.debug()
-    };
     let generator = Generator::new(
         &item,
         &args,
@@ -369,6 +390,16 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
             sti: args.sti.as_ref().map(|s| (&s.column, s.kinds.as_slice())),
         },
     );
+    // The `Debug` of a `#[model(inspect)]` one is its own `inspect` text.
+    let private = &generator.private;
+    let own = args.inspect.then(|| {
+        quote! {
+            if let ::core::option::Option::Some(__done) = #private::own_debug(self, __f) {
+                return __done;
+            }
+        }
+    });
+    let debug = plain.debug(private, &item.ident, &quote!(#own));
     // Every generated function is written with `#[inline]`: compiled where it is called, not as a
     // root of the model's crate. `every_generated_function_is_inline` holds it to that.
     let generated = generator.generate()?;
@@ -443,38 +474,15 @@ fn alias_relative_targets(model: &syn::Ident, relations: &mut [RelationDecl]) ->
     })
 }
 
-/// The `Debug` of a model: the derived output, one `Show` hook per column for `filter_attributes`.
-pub fn debug_impl(item: &ItemStruct, fields: &[FieldInfo], krate: Option<&syn::Path>) -> Tokens {
-    let krate = crate_tokens(krate);
-    let p = quote!(#krate::__private);
-    let model = &item.ident;
-    let name = model.to_string();
-    let Fields::Named(named) = &item.fields else {
-        return quote!();
-    };
-    let steps = named.named.iter().filter_map(|field| {
-        let ident = field.ident.as_ref()?;
-        let label = ident.to_string();
-        let label = label.strip_prefix("r#").unwrap_or(&label).to_owned();
-        Some(match fields.iter().find(|f| f.ident == *ident) {
-            Some(f) if f.nullable => {
-                quote! { __d.field(#label, &__active.show_opt(#label, &self.#ident)); }
-            }
-            Some(_) => quote! { __d.field(#label, &__active.show(#label, &self.#ident)); },
-            None => quote! { __d.field(#label, &self.#ident); },
-        })
-    });
-    quote! {
-        impl ::core::fmt::Debug for #model {
-            #[inline]
-            fn fmt(&self, __f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
-                let __active = #p::ActiveFilters::<#model>::of();
-                let mut __d = __f.debug_struct(#name);
-                #(#steps)*
-                __d.finish()
-            }
-        }
-    }
+/// What a foreign key that points at a model is named by (Rails `model_name.to_s.foreign_key`): the
+/// last part of `model_name = ".."`, else the struct. A `model_name` that is a function is not known
+/// here.
+fn key_stem(args: &ModelArgs, model: &str) -> String {
+    let named = args.extras.model_name.as_ref();
+    let named = named.and_then(|name| string_value(name).ok());
+    let last = named.as_deref().and_then(|name| name.rsplit("::").next());
+    let is_name = |name: &&str| syn::parse_str::<Ident>(name).is_ok();
+    snake_case(last.map(str::trim).filter(is_name).unwrap_or(model))
 }
 
 pub struct Generator<'a> {
@@ -483,6 +491,8 @@ pub struct Generator<'a> {
     pub(crate) model_name: String,
     pub(crate) table: String,
     pub(crate) module: Ident,
+    /// `post` of the foreign key `post_id` that points at this model.
+    pub(crate) key_stem: Ident,
     pub(crate) changes_trait: Ident,
     pub(crate) loaded: Ident,
     pub(crate) fields: &'a [FieldInfo],
@@ -542,6 +552,8 @@ pub struct Generator<'a> {
     pub(crate) sti: Option<(&'a Ident, &'a [Expr])>,
     pub(crate) sti_within: Vec<syn::Path>,
     pub(crate) sti_base: Option<syn::Path>,
+    /// `base = Self`: the model is its own `base_class`.
+    pub(crate) sti_own_base: bool,
     pub(crate) sti_default: Option<Expr>,
     pub(crate) filter: Option<Vec<Expr>>,
     pub(crate) extras: Extras,
@@ -605,7 +617,8 @@ impl<'a> Generator<'a> {
             model,
             model_name: model_name.clone(),
             table,
-            module: Ident::new(&snake, model.span()),
+            module: crate::module_ident(model, model.span()),
+            key_stem: Ident::new(&key_stem(args, &model_name), model.span()),
             changes_trait: format_ident!("{}Changeset", model_name, span = model.span()),
             loaded: format_ident!("Loaded{}", model_name, span = model.span()),
             fields,
@@ -657,6 +670,7 @@ impl<'a> Generator<'a> {
                 .map(|s| {
                     let mut within = s.within.clone();
                     if let Some(base) = &s.base
+                        && !s.own_base()
                         && !within
                             .iter()
                             .any(|w| quote!(#w).to_string() == quote!(#base).to_string())
@@ -666,7 +680,15 @@ impl<'a> Generator<'a> {
                     within
                 })
                 .unwrap_or_default(),
-            sti_base: args.sti.as_ref().and_then(|s| s.base.clone()),
+            sti_base: args
+                .sti
+                .as_ref()
+                .filter(|s| !s.own_base())
+                .and_then(|s| s.base.clone()),
+            sti_own_base: args
+                .sti
+                .as_ref()
+                .is_some_and(crate::args::StiArgs::own_base),
             sti_default: args.sti.as_ref().and_then(|s| s.default.clone()),
         }
     }
@@ -793,6 +815,11 @@ impl<'a> Generator<'a> {
             })
             .collect();
         static_sql::static_sql_fn(&self.krate, &self.table, &key.column, &columns)
+    }
+
+    /// The base model of the family, whose name a polymorphic reference to this subtype stores.
+    pub(crate) fn family_base(&self) -> Option<&syn::Path> {
+        self.sti_within.first().filter(|_| !self.sti_own_base)
     }
 
     pub(crate) fn generate(&self) -> Result<Tokens> {

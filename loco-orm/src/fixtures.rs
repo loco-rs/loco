@@ -60,11 +60,11 @@ use serde_yaml::Value as Yaml;
 
 use crate::ast::Statement;
 use crate::error::{Error, Result};
-use crate::exec::{Dialect, Erased, Executor, Primary};
+use crate::exec::{atomically, Dialect, Erased, Executor, Primary};
 use crate::load::{foreign_key_columns, Relation};
 use crate::model::{ColumnInfo, Keyed, Model, Morph};
 use crate::render::quote::{ident, ident_list, text};
-use crate::types::{Bind, DbIntEnum, Element, Id, LogicalType, SqlType, Timestamp};
+use crate::types::{Bind, DbBoolEnum, DbIntEnum, Element, Id, LogicalType, SqlType, Timestamp};
 
 /// Encrypts one fixture value into the bind the column stores.
 type EncryptFn = fn(&str) -> Bind;
@@ -395,9 +395,9 @@ impl Fixtures {
         self
     }
 
-    /// Load every table inside one transaction (its own, or the open one it joins), then fire
-    /// the [`after_commit`](Self::after_commit) hooks once when that transaction commits. A
-    /// failed load rolls back everything and fires nothing.
+    /// [`load`](Self::load) in its own transaction, or in the open one it joins, then fire the
+    /// [`after_commit`](Self::after_commit) hooks once when that transaction commits. A failed
+    /// load rolls back everything and fires nothing.
     #[track_caller]
     pub fn load_atomic(
         &self,
@@ -407,7 +407,7 @@ impl Fixtures {
     > {
         crate::exec::Run::__new(async move {
             crate::exec::transaction(async |tx: &crate::exec::Current| {
-                let count = self.__in_load(tx).await?;
+                let count = self.load_on(Erased::new(tx)).await?;
                 if let Some(tx) = tx.__tx_ref() {
                     for hook in &self.commit_hooks {
                         let hook = hook.0.clone();
@@ -752,19 +752,20 @@ impl Fixtures {
     }
 
     /// [`enum_names`](Self::enum_names) for a boolean enum (Rails'
-    /// `enum :boolean_status, { enabled: true, disabled: false }`).
+    /// `enum :boolean_status, { enabled: true, disabled: false }`): the values are the variants of a
+    /// `#[db_enum(bool)]`, or `true` and `false`.
     #[must_use]
-    pub fn enum_names_bool<C: crate::model::Column>(
+    pub fn enum_names_bool<C: crate::model::Column, E: DbBoolEnum>(
         mut self,
         _column: C,
-        names: &[(&'static str, bool)],
+        names: &[(&'static str, E)],
     ) -> Self {
         let (set, column) = self.column_set::<C>("enum_names_bool");
         set.enums.push((
             column,
             names
                 .iter()
-                .map(|(n, v)| (*n, EnumStored::Bool(*v)))
+                .map(|(n, v)| (*n, EnumStored::Bool(v.as_bool())))
                 .collect(),
         ));
         self
@@ -1061,8 +1062,14 @@ impl Fixtures {
     /// Write every row, table by table in the order added, and return how many rows were written
     /// (the fixture rows and the join rows their inline lists add). A table's rows share
     /// multi-row `INSERT`s (see [`Chunking`]).
+    ///
+    /// All of it is one transaction, or a savepoint of the open one: a failed load leaves the
+    /// tables as they were.
     pub async fn load<E: Primary>(&self, db: &E) -> Result<usize> {
-        self.load_on(Erased::new(db)).await
+        atomically(Erased::new(db), async |tx| {
+            self.load_on(Erased::new(tx)).await
+        })
+        .await
     }
 
     #[boxed]
@@ -1147,9 +1154,13 @@ impl Fixtures {
     }
 
     /// Delete every row of the fixture tables and their habtm join tables (Rails clears a
-    /// table before writing its fixtures). Children go first: tables in reverse order.
+    /// table before writing its fixtures). Children go first: tables in reverse order. One
+    /// transaction, as [`load`](Self::load).
     pub async fn clear<E: Primary>(&self, db: &E) -> Result<()> {
-        self.clear_on(Erased::new(db)).await
+        atomically(Erased::new(db), async |tx| {
+            self.clear_on(Erased::new(tx)).await
+        })
+        .await
     }
 
     #[boxed]
@@ -1445,19 +1456,24 @@ impl FixtureCache {
     }
 
     /// Load `fixtures` unless this cache has already loaded this exact set. Returns the
-    /// statement count, or `None` when the load was skipped.
+    /// statement count, or `None` when the load was skipped. Emptying the tables and writing
+    /// them is one transaction.
     pub async fn load<E: Primary>(&self, fixtures: &Fixtures, db: &E) -> Result<Option<usize>> {
         let key = fixtures.fingerprint();
         if self.lock().contains_key(&key) {
             return Ok(None);
         }
+        let count = atomically(Erased::new(db), async |tx| {
+            fixtures.clear_on(Erased::new(tx)).await?;
+            fixtures.load_on(Erased::new(tx)).await
+        })
+        .await?;
+        // A set that shares a table with this one has lost its rows. A load that failed took everything back.
         let tables = fixtures.cleared_tables();
-        // Before the write: a load that fails half way has emptied the tables all the same.
-        self.lock()
-            .retain(|_, theirs| !theirs.iter().any(|table| tables.contains(table)));
-        fixtures.__in_clear(db).await?;
-        let count = fixtures.__in_load(db).await?;
-        self.lock().insert(key, tables);
+        let mut loaded = self.lock();
+        loaded.retain(|_, theirs| !theirs.iter().any(|table| tables.contains(table)));
+        loaded.insert(key, tables);
+        drop(loaded);
         Ok(Some(count))
     }
 
@@ -1851,18 +1867,26 @@ impl JoinSet {
             }
         }
         let cols = ident_list(&names);
-        let marks = (1..=binds.len())
-            .map(|n| match dialect {
-                Dialect::Postgres => format!("${n}"),
-                _ => "?".to_string(),
-            })
-            .collect::<Vec<_>>()
-            .join(", ");
+        let mut marks = Vec::with_capacity(binds.len());
+        let mut sent = Vec::with_capacity(binds.len());
+        for bind in binds {
+            // As in `render_insert`.
+            if matches!(bind, Bind::Null(_)) {
+                marks.push("NULL".to_owned());
+                continue;
+            }
+            sent.push(bind);
+            marks.push(match dialect {
+                Dialect::Postgres => format!("${}", sent.len()),
+                Dialect::Sqlite => "?".to_owned(),
+            });
+        }
+        let marks = marks.join(", ");
         let sql = format!(
             "INSERT INTO {} ({cols}) VALUES ({marks})",
             ident(self.table)
         );
-        Ok(Statement::new(sql, binds))
+        Ok(Statement::new(sql, sent))
     }
 }
 
@@ -2374,8 +2398,9 @@ impl TableSet {
 
 /// Rails' `connection.insert_fixtures_set(fixture_set, tables_to_delete)`: write rows as they are,
 /// with no labels, keys or timestamps generated (a key the rows leave out is the table's own,
-/// `AUTOINCREMENT` / a sequence). Inside one load with referential integrity off: delete every row
-/// of `tables_to_delete`, then write each table's rows, one multi-row `INSERT` per run of rows that
+/// `AUTOINCREMENT` / a sequence). In one transaction (a savepoint of an open one), so that a failed
+/// insert puts the deleted rows back, and with referential integrity off: delete every row of
+/// `tables_to_delete`, then write each table's rows, one multi-row `INSERT` per run of rows that
 /// fill the same columns. A list or map value is written as its YAML (Rails' `with_yaml_fallback`).
 /// Table and column names are quoted, each as one name.
 ///
@@ -2404,16 +2429,20 @@ pub async fn insert_fixtures_set<E: Primary>(
             });
         }
     }
-    let db = Erased::new(db);
-    disable_referential_integrity(db).await?;
-    for table in tables_to_delete {
-        db.__execute(plain(&format!("DELETE FROM {}", ident(table))))
-            .await?;
-    }
-    for statement in group_inserts(inserts, Chunking::default(), db.dialect()) {
-        db.__execute(statement).await?;
-    }
-    restore_referential_integrity(db).await
+    let inserts = group_inserts(inserts, Chunking::default(), db.dialect());
+    atomically(Erased::new(db), async |tx| {
+        let db = Erased::new(tx);
+        disable_referential_integrity(db).await?;
+        for table in tables_to_delete {
+            db.__execute(plain(&format!("DELETE FROM {}", ident(table))))
+                .await?;
+        }
+        for statement in inserts {
+            db.__execute(statement).await?;
+        }
+        restore_referential_integrity(db).await
+    })
+    .await
 }
 
 /// A JSON fixture value as a bind: its scalar, or the YAML text of a list or map.
@@ -2503,6 +2532,11 @@ fn render_insert(rows: &[Insert], dialect: Dialect) -> Statement {
         for (i, bind) in row.binds.iter().enumerate() {
             if i > 0 {
                 sql.push_str(", ");
+            }
+            // Written out: a parameter needs the type of its column, which is not known here.
+            if matches!(bind, Bind::Null(_)) {
+                sql.push_str("NULL");
+                continue;
             }
             match dialect {
                 Dialect::Sqlite => sql.push('?'),
@@ -3240,7 +3274,7 @@ fn habtm_hops<R: Relation>() -> (&'static str, &'static str, &'static str) {
 /// (`PRAGMA defer_foreign_keys`, which a transaction resets by itself); PostgreSQL turns the
 /// constraint triggers off for the transaction (`session_replication_role = replica`, a superuser
 /// setting, as Rails' `ALTER TABLE .. DISABLE TRIGGER ALL` is) and defers what it can otherwise.
-/// Inside a transaction only; outside one each statement is its own and the keys are checked.
+/// Inside a transaction only.
 async fn disable_referential_integrity(db: Erased<'_>) -> Result<()> {
     match db.dialect() {
         Dialect::Sqlite => {

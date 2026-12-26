@@ -21,6 +21,7 @@ use serde::{Deserialize, Serialize};
 ///     enable: true
 ///     host: smtp.example.com
 ///     port: 465
+///     secure: true
 ///     tls: implicit
 ///     auth:
 ///       user: postmaster@mg.example.com

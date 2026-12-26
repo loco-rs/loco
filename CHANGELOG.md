@@ -6,6 +6,8 @@
 
 Most entries here can need an edit in a 1.x app; a few say how something new in 2.0 behaves. The [upgrade guide](https://loco.rs/docs/extras/upgrades) has the steps.
 
+- An extension trait for `Query<M, S, L>` with a generic `L` needs `L: loco_orm::load::LoadSet<M>` to call `exists`, `size`, `group`, `sum`, `change`, `delete_all` and the like; they join the includes now.
+- A float range that starts at `-inf` or ends at `inf` is stored without that bound, as Rails stores `Float::INFINITY`.
 - **SeaORM is replaced by loco-orm**, Loco's own ORM, modelled on Rails' Active Record and reached as `loco_rs::orm`. No `sea-*` crate is left in the dependency tree. An app has to port its models, queries and migrations; there is no compatibility layer. Supported databases are SQLite and PostgreSQL; MySQL is not supported.
 
   | Before | After |
@@ -163,7 +165,7 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 ### Added
 
 - `db::SelectDatabase` runs the `GET` and `HEAD` requests on the read replica and the others on the primary (Rails' `DatabaseSelector` middleware). A browser reads its own write from the primary for a time you choose.
-- Connections: `Error::binds()` answers the values sent with a statement that failed; `Display`, `Debug` and the log do not show them. `Db::canceller` returns a `Canceller` that stops the statements a `Db` is running. `Db::on_statement_when(wants, hook)` is `Db::on_statement` for a subscriber that only sometimes needs a statement's values and the line that called it: while `wants` says no, they are not copied. `Connection::raw_connection` makes the transactions of one connection eager until it is given back.
+- Connections: `Error::binds()` answers the values sent with a statement that failed; `Display`, `Debug` and the log do not show them. `Error::connection_pool()` names the pool of any error of a statement. `DatabaseConfigs::with_urls` lays `<NAME>_DATABASE_URL` over each database of an environment, and `named_url` adds one given as a URL. `SchemaCache::write_to` writes what a cache holds. `Db::canceller` returns a `Canceller` that stops the statements a `Db` is running. `Db::on_statement_when(wants, hook)` is `Db::on_statement` for a subscriber that only sometimes needs a statement's values and the line that called it: while `wants` says no, they are not copied. `Connection::raw_connection` makes the transactions of one connection eager until it is given back.
 - PostgreSQL: a statement whose caller is gone is cancelled. `pg::columns_for_distinct_by` takes typed order terms, and `InfinitableZoned` is a time-zone-aware column that can hold `infinity`.
 - Queries: `load_keyed` and `Query::keyed` give rows their cache key, also with loaded associations. `Query::merge` takes a `readonly()` query and gives a readonly one, a grouped query has `merge` too, and `unlocked()` takes the lock off. `in_batches().record_count()` and `.batch_count()` are Rails' `find_each.size` and `find_in_batches.size`. `select_partial(..).find_many(keys)` reads partial records by key, and `Composed::matches_any(&values)` writes one `IN` list for a value held in one column. `count` of a query that selects one column leaves out its `NULL`s, as in Rails, and `size` counts them. A list of values may be longer than the driver's bind limit. A column constant (`Post::title`) has the visibility of its field, so another module cannot name the column of a private one (`E0624`).
 - Associations: `post.assoc(Post::comments).size()`, `is_empty()`, `any()` and `has_none()` read an active `counter_cache` without a statement, as in Rails, and count the rows once something was written through that proxy. `delete_ids` is Rails' `post.tags.delete(1, 2)`: on a many-to-many the join rows go without the targets being read. `owner.assoc(Owner::badge).build_replacing(..)` is `build_badge` on a stored owner, which takes the stored record out first. `proxy_association` and `owner` are on every many-to-many proxy, and `Graph::through_parent` takes a relation with a `source_type`. A relation without `inverse_of` has the inverse Rails finds; `inverse_of = false` turns it off.
@@ -248,6 +250,13 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 - `cargo loco logs --file <PATH>` filters any log of JSON lines, and `--file -` standard input: `docker logs app 2>&1 | cargo loco logs --file -`. Without a log to read in production, the error says so.
 - New Inertia apps with a database have `AppInertia` in `src/inertia.rs`, one place for the props of every page that depend on the request, such as the signed-in user (Rails' `inertia_share`).
 - New apps have a `clippy.toml` and deny `unused_must_use` and `clippy::let_underscore_must_use`.
+- `#[db_enum(bool)]` stores an enum in a boolean column: Rails' `enum :status, { enabled: true, disabled: false }`.
+- `MessagePackRecord::dump` and `load` keep the relations a query loaded, and `RailsYaml` writes and reads a `Tracked` record with its changes (`dump_tracked`) and a record that is not saved (`dump_unsaved`).
+- `sti(.., base = Self)` for a subtype below an abstract class, which is its own `base_class`.
+- `destroy_all()` on a `has_many through`: every join row the association reads is destroyed through its own delete, and the targets stay.
+- `Built::owner` and `Validator::owner` give the record an association builds or creates a row for, as Rails' `inverse_of` does.
+- Migrations: `t.timestamps().default(..)` and `default_sql(..)`, and `s.remove_constraint(table, name)` for a constraint of any kind. `db.schema().reset_pk_sequence_named(table, key, sequence)` resets a sequence the key does not own.
+- `is_null()` and `is_not_null()` on a polymorphic field, `raw::quoting::quoted_time` for an instant, and `Header::Float` and `Header::Null` for an encrypted message.
 
 ### Fixed
 
@@ -321,6 +330,11 @@ Most entries here can need an edit in a 1.x app; a few say how something new in 
 - A job waiting in `BackgroundAsync` mode and a `loco_rs::spawn` task take less memory.
 - SQLite no longer counts the memory it uses, so queries on several threads do not wait for the count's lock. `PRAGMA soft_heap_limit`, `PRAGMA hard_heap_limit` and `sqlite3_memory_used()` have no effect; limit memory with `cache_size`.
 - `start` lets go of the context it sets up the logger with before the server makes its own. It used to keep both, so a server held a second connection pool, with an open connection per database, for as long as it ran.
+- `clear`, `replace`, `delete_all` and `set_ids` on an association with a scope, and `dependent` when its owner is destroyed, take out only the rows the association reads, as in Rails. A 2.0 development version also removed the join rows of targets outside the scope, and a `has_one` let go of every row with the owner's key, not only of the record it holds.
+- `delete_all(how)` of an association takes `Dependent::DeleteAll` or `Dependent::Nullify`, as in Rails, and refuses every other strategy before it sends anything. `Dependent::Delete` destroyed each record with its callbacks: call `destroy_all`.
+- An association, an attachment or a polymorphic reference named like a method of the record (`destroy`, `valid`) is a compile error, as it is an `ArgumentError` in Rails. The message of an unknown association option lists the valid ones.
+- `migrations![..]` refuses two migrations of one name, as Rails does. Rename one: the version in its name keeps it applied.
+- `MessagePackRecord::dump` needs `#[model(wire)]`, as `load` did.
 - `loco-rs` is two crates: the framework is `loco-core`, which `loco-rs` re-exports whole, and `loco-rs` adds `loco_rs::testing`. `cargo test` after `cargo build` no longer compiles the framework a second time. Depend on `loco-rs` as before; every path, feature and log target keeps its name. An app that sets `[profile.dev.package.loco-rs]` needs the same lines for `loco-core`, as `loco new` writes them.
 - `loco new` sets `lto = "off"` in `[profile.dev]`: Cargo ran ThinLTO inside every dependency that profile optimises. The optimisation levels stay. Add the line to an existing app that optimises dependencies in development.
 - `loco new` writes a new development profile: dependencies build without debug assertions and overflow checks, except Loco's own crates; `loco-orm` is unoptimised, and the HTTP stack, serialization and tracing are lightly optimised. Copy the `[profile.dev]` sections into an existing app together: with debug assertions off for all dependencies, `loco-gen`, `loco-core` and `loco-rs` need them on.

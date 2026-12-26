@@ -201,18 +201,19 @@ async fn reflection__test_foreign_key() {
     );
 }
 
+#[model(table_name = "posts", model_name = "Post")]
+#[has_many(comments: Comment)]
+pub struct PostRecord {
+    pub id: Id<PostRecord>,
+}
+
 #[tokio::test]
 async fn reflection__test_foreign_key_is_inferred_from_model_name() {
-    // `PostRecord` answers `Post` as its `model_name`; the key is taken from the struct's own name.
-    if known_gap(Dialect::Sqlite, "foreign-key-from-model-name")
-        || known_gap(Dialect::Postgres, "foreign-key-from-model-name")
-    {
-        return;
-    }
+    // `PostRecord` answers `Post` as its `model_name`.
     let _cx = Cx::new(&[]).await;
     check(
         "L527",
-        &info(Post::comments).foreign_key.map(RelColumn::name),
+        &info(PostRecord::comments).foreign_key.map(RelColumn::name),
     );
 }
 

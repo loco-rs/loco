@@ -51,6 +51,28 @@ pub fn quote(value: &Bind, dialect: Dialect) -> Result<String> {
     })
 }
 
+/// Rails' `quoted_time(value)` of an instant: its time of day as a `time` column holds it. The time is put on
+/// `2000-01-01` in its own offset before the zone is asked, as Rails does, so a time in July is written
+/// at the zone's winter offset. A time of day of its own, `NaiveTime`, is in no zone.
+#[must_use]
+pub fn quoted_time<Z: chrono::TimeZone>(
+    instant: &chrono::DateTime<Z>,
+    zone: crate::exec::DefaultTimezone,
+) -> String {
+    let time = instant.naive_local().time();
+    let day = chrono::NaiveDate::from_ymd_opt(2000, 1, 1).unwrap_or_default();
+    let utc = day.and_time(time) - chrono::Offset::fix(instant.offset());
+    let wall = match zone {
+        crate::exec::DefaultTimezone::Utc => utc,
+        crate::exec::DefaultTimezone::Local => {
+            utc.and_utc().with_timezone(&chrono::Local).naive_local()
+        }
+    };
+    let text = crate::types::quoted_date(&wall);
+    text.split_once(' ')
+        .map_or(text.clone(), |(_, time)| time.to_owned())
+}
+
 /// [`quote`] under `ActiveRecord.default_timezone`: with `DefaultTimezone::Local` a timestamp is
 /// written as the wall time of the process zone (Rails `quoted_date` of `t.getlocal`), with
 /// `DefaultTimezone::Utc` as UTC; every other value is as [`quote`] writes it.

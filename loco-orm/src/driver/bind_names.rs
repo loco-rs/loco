@@ -223,6 +223,8 @@ fn insert_columns(toks: &[Tok]) -> (Option<usize>, Vec<Arc<str>>) {
                 Tok::Open => in_list = true,
                 Tok::Close => in_list = false,
                 Tok::Ident(n) if in_list => insert_cols.push(n.clone()),
+                // A bare column of raw SQL.
+                Tok::Word(w) if in_list => insert_cols.push(w.to_ascii_lowercase().into()),
                 _ => {}
             }
         }

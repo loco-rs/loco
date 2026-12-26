@@ -24,3 +24,9 @@
 | D4879 | orm-c | Fixtures of a composite key | decisions/D4879.md |
 | D4880 | orm-c | The PostgreSQL template of the conformance tests is built before the lock | decisions/D4880.md |
 | D4881 | orm-c | A target twice in a collection | decisions/D4881.md |
+| D4882 | orm-c | Every error names its pool | decisions/D4882.md |
+| D4883 | orm-c | The savepoint of a write is sent with its first statement | decisions/D4883.md |
+| D4884 | orm-c | A dropped `BEGIN` closes the connection of a SQLite file | decisions/D4884.md |
+| D4885 | orm-c | The URLs of several databases | decisions/D4885.md |
+| D4886 | orm-c | The connection of `psql` and `pg_dump` is in the environment | decisions/D4886.md |
+| D4887 | orm-c | A fraction of a second in `max_age` | decisions/D4887.md |

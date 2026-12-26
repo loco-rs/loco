@@ -14,7 +14,7 @@ Goal: cache a value (a computed result, an external API response, a hot query) b
 Cache drivers are configured entirely in YAML — no code changes needed to switch drivers between environments.
 
 ```yaml
-# config/development.yaml — fast, disposable, no external dependency
+# config/development.yaml — in this process, no external dependency
 cache:
   kind: InMem
   max_capacity: 33554432 # optional, entries; default 32 * 1024 * 1024
@@ -47,13 +47,13 @@ cache:
 
 ### The database cache
 
-`kind: Database` is Loco's version of Rails' Solid Cache. It stores entries in the `loco_cache` table of `ctx.db`, so it works on Postgres and SQLite, is shared by every process that uses the database, and survives restarts. Loco creates the table with `CREATE TABLE IF NOT EXISTS` the first time the cache is used, so there is no migration to write.
+`kind: Database` is Loco's version of Rails' Solid Cache. It stores entries in the `loco_cache` table of `ctx.db`, so it works on Postgres and SQLite, is shared by every process that uses the database, and survives restarts. Loco creates the table with `CREATE TABLE IF NOT EXISTS` when the app boots, or on first use if it is missing then, so there is no migration to write.
 
 - An entry past its TTL counts as missing as soon as it expires. Expired rows are physically deleted in batches: every `sweep_every` writes, up to `sweep_batch` rows go.
-- It is a database table, so a read costs a query, about a millisecond on SQLite and more on a remote Postgres. Use `InMem` for values you read on every request and `Database` for the shared, durable ones.
+- It is a database table, so a read costs a query. Use `InMem` for values you read on every request and `Database` for the shared, durable ones.
 - The cache shares the database's write lock. On SQLite that makes a write-heavy cache compete with your other writes; see [Run SQLite in production](/docs/how-to/run-sqlite-in-production).
 
-If you omit `cache` from the config file altogether, Loco silently falls back to the **`Null` driver**: `get()` always returns `None`, and every mutating operation (`insert`, `insert_with_expiry`, `remove`, `clear`, `ping`) returns an error. This is a fail-fast default for "you haven't configured a real cache" — don't ship it to production by accident.
+If you omit `cache` from the config file altogether, Loco falls back to the **`Null` driver**: `get()` always returns `None`, and every other operation (`insert`, `insert_with_expiry`, `remove`, `clear`, `contains_key`, `ping`, `increment`, `lock`) returns an error. The first read or write of a process also logs a warning. This is a fail-fast default for "you haven't configured a real cache" — don't ship it to production by accident.
 
 ## 2. Insert and read values
 

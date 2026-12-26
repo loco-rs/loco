@@ -222,6 +222,7 @@ fn merge_joins(ast: &mut SelectAst, joins: Vec<JoinAst>, filter_tables: &[&'stat
 /// Merge `other` into `ast` (Rails `Relation::Merger#merge`).
 fn merge_ast(ast: &mut SelectAst, other: SelectAst) {
     ast.joins_collection |= other.joins_collection;
+    ast.separate.extend(&other.separate);
     let other_repeats = other.repeated().is_some();
     // Rails `relation.none! if other.null_relation?`.
     ast.none |= other.none;
@@ -554,8 +555,9 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// Keep only the given clauses, drop the others (Rails `only`):
     /// `query.only([Clause::Where, Clause::Order])`.
     pub fn only<const N: usize>(mut self, keep: [Clause; N]) -> Self {
-        self.ast.refined();
         use crate::query::Unscope;
+
+        self.ast.refined();
         for clause in [
             Clause::Where,
             Clause::Order,

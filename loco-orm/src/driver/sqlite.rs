@@ -320,6 +320,10 @@ pub(super) async fn connect(config: &PoolConfig) -> Result<Handle> {
         started,
     )
     .await?;
+    if in_memory {
+        pool.marks()
+            .fetch_or(IN_MEMORY, std::sync::atomic::Ordering::Relaxed);
+    }
     // The first checkout above created the file: read connections can open it now.
     let readers = ReadPool::for_config(config, &db_path, false);
     let writers = ReadPool::for_config(config, &db_path, true);
@@ -444,6 +448,13 @@ type LimitMemo = std::sync::Mutex<
 const SESSION_STATE: u8 = 1;
 /// A pool's mark: a read asked for state of the writing connection (`last_insert_rowid()`).
 const CONNECTION_STATE: u8 = 2;
+/// A pool's mark: its one connection is the database (`:memory:`), which goes when the connection closes.
+const IN_MEMORY: u8 = 4;
+
+/// Whether the connection of the pool with `marks` is the database itself.
+pub(super) fn is_the_database(marks: &std::sync::atomic::AtomicU8) -> bool {
+    marks.load(std::sync::atomic::Ordering::Relaxed) & IN_MEMORY != 0
+}
 
 /// Mark `marks` (the pool the statement runs on) when `sql` makes connection-local state.
 pub(super) fn note_session_state(marks: &std::sync::atomic::AtomicU8, sql: &str) {

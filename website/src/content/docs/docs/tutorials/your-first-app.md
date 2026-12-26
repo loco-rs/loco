@@ -27,7 +27,7 @@ loco new --name hello_loco --db sqlite --bg async --assets none
 
 ```sh
 🚂 Loco app generated successfully in:
-hello_loco/
+/path/to/hello_loco
 ```
 
 <div class="infobox">
@@ -38,7 +38,7 @@ You now have a `hello_loco/` folder with a runnable app inside it. Here's the pa
 
 | Path | What's there |
 |---|---|
-| `src/app.rs` | Wires routes, workers, and tasks together — the one file that ties everything to `Hooks`. |
+| `src/app.rs` | Wires routes, jobs, and tasks together — the one file that ties everything to `Hooks`. |
 | `src/routes.rs` | Every route of the app: which path runs which handler. |
 | `src/controllers/` | Request handlers, one file per resource. |
 | `src/models/` | One file per model: a `#[model]` struct plus your own model logic. |
@@ -83,10 +83,11 @@ The scaffold is **adaptive** — no kind flag to pick. In a headless app (like t
 
 ```sh
 * Fixtures for model `Post` added in `tests/fixtures/posts.yml`.
-* Migration for `posts` added! Apply it with `$ cargo loco db migrate`.
+* Migration for `post` added! Apply it with `$ cargo loco db migrate`.
 * Model `Post` added in `src/models/post.rs`.
 * A test for model `Post` was added. Run with `cargo test`.
 * Controller `Post` was added successfully.
+* Request test for `posts` was added successfully.
 * View `PostView` was added successfully.
 ```
 
@@ -94,7 +95,7 @@ The scaffold is **adaptive** — no kind flag to pick. In a headless app (like t
 <strong>Why <code>--no-auth</code>?</strong> Scaffolded routes are authenticated by default: <code>src/routes.rs</code> has <code>routes.layer(RequireAuthentication)</code>, so an anonymous <code>curl</code> gets <code>401 Unauthorized</code>. That's the right default for a real resource, but it would turn this lesson into an auth tutorial. <code>--no-auth</code> generates the same controller and draws its routes in <code>allow_unauthenticated</code>. To see the authenticated flavor — create a user, sign in, send the token — follow <a href="/docs/tutorials/saas-with-auth">Build a small authenticated app</a>.
 </div>
 
-The generator writes files; it doesn't touch the database. Apply the new migration, as the first line of output says:
+The generator writes files; it doesn't touch the database. Apply the new migration, as the output says:
 
 ```sh
 cargo loco db migrate

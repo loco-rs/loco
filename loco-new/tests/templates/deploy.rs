@@ -55,6 +55,11 @@ fn deploy_files(
         dockerfile.contains("COPY --from=frontend /app/frontend/dist frontend/dist"),
         matches!(asset, AssetsOption::Clientside | AssetsOption::Inertia)
     );
+    // Mail templates are embedded in a server-rendered app, and read from disk in the others.
+    assert_eq!(
+        dockerfile.contains("COPY --from=build /app/assets assets\n"),
+        asset != AssetsOption::Serverside
+    );
     // A binary needs the glibc it was linked with, or a later one.
     let debian = dockerfile
         .lines()

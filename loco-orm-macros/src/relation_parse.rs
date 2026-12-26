@@ -227,6 +227,76 @@ pub fn option_ident(key: &Ident, value: Expr) -> Result<Ident> {
     }
 }
 
+/// The options of each kind of relation, for the message of an unknown one.
+const OPTIONS: [(&[RelationKind], &[&str]); 8] = {
+    use RelationKind::{BelongsTo, Habtm, HasMany, HasOne};
+    [
+        (
+            &[BelongsTo, HasMany, HasOne, Habtm],
+            &[
+                "foreign_key",
+                "scope",
+                "scope_with",
+                "scope_on",
+                "inverse_of",
+                "autosave",
+                "validate",
+                "presence",
+                "size",
+                "nested",
+                "readonly",
+                "strict_loading",
+                "deprecated",
+            ],
+        ),
+        (
+            &[BelongsTo, HasMany, HasOne],
+            &["primary_key", "dependent", "ensuring_owner_was"],
+        ),
+        (
+            &[HasMany, HasOne],
+            &[
+                "through",
+                "source",
+                "source_type",
+                "disable_joins",
+                "as",
+                "foreign_type",
+            ],
+        ),
+        (&[BelongsTo, HasOne], &["required", "touch"]),
+        (&[BelongsTo], &["optional", "default"]),
+        (&[BelongsTo, HasMany], &["counter_cache"]),
+        (
+            &[HasMany, Habtm],
+            &["before_add", "after_add", "before_remove", "after_remove"],
+        ),
+        (&[Habtm], &["join_table", "association_foreign_key"]),
+    ]
+};
+
+fn options_of(kind: RelationKind) -> impl Iterator<Item = &'static str> {
+    OPTIONS
+        .iter()
+        .filter(move |(kinds, _)| kinds.contains(&kind))
+        .flat_map(|(_, names)| names.iter().copied())
+}
+
+/// Rails: "Unknown key: :trough. Valid keys are: ..".
+fn unknown_option(kind: RelationKind, name: &str) -> String {
+    let shape = match kind {
+        RelationKind::BelongsTo => "belongs_to",
+        RelationKind::HasMany => "has_many",
+        RelationKind::HasOne => "has_one",
+        RelationKind::Habtm => "has_and_belongs_to_many",
+    };
+    let valid: Vec<_> = options_of(kind).map(|o| format!("`{o}`")).collect();
+    format!(
+        "relation option `{name}` is not supported here; `{shape}` takes {}",
+        valid.join(", ")
+    )
+}
+
 pub fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDecl> {
     let body: RelationBody = attr.parse_args()?;
     let mut decl = RelationDecl {
@@ -675,10 +745,7 @@ pub fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDe
                 ));
             }
             _ => {
-                return Err(Error::new(
-                    key.span(),
-                    format!("relation option `{key}` is not supported here"),
-                ));
+                return Err(Error::new(key.span(), unknown_option(kind, &name)));
             }
         }
     }
@@ -687,7 +754,7 @@ pub fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDe
     {
         return Err(Error::new(
             key.span(),
-            format!("relation option `{key}` is not supported here"),
+            format!("relation option `{key}` goes with `dependent = destroy_async`"),
         ));
     }
     if decl.through.is_some() {
@@ -726,4 +793,65 @@ pub fn parse_relation(attr: &Attribute, kind: RelationKind) -> Result<RelationDe
         ));
     }
     Ok(decl)
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, reason = "a test")]
+mod tests {
+    use super::*;
+
+    const KINDS: [RelationKind; 4] = [
+        RelationKind::BelongsTo,
+        RelationKind::HasMany,
+        RelationKind::HasOne,
+        RelationKind::Habtm,
+    ];
+
+    /// The error of a relation with the one option `name`, if any.
+    fn refused(kind: RelationKind, name: &str) -> Option<String> {
+        let name = quote::format_ident!("{name}");
+        let attr: Attribute = syn::parse_quote!(#[relation(posts: Post, #name)]);
+        parse_relation(&attr, kind).err().map(|e| e.to_string())
+    }
+
+    #[test]
+    fn the_message_of_an_unknown_option_lists_what_the_parser_takes() {
+        // Every option name the parser matches on.
+        let source = include_str!("relation_parse.rs");
+        let start = source.find("match name.as_str() {").unwrap();
+        let body = &source[start..source.find("#[cfg(test)]").unwrap()];
+        let arms = body.lines().filter(|l| {
+            l.strip_prefix("            ")
+                .is_some_and(|l| l.starts_with('"'))
+        });
+        let names: std::collections::BTreeSet<&str> = arms
+            .flat_map(|l| {
+                l.split(" if ")
+                    .next()
+                    .unwrap()
+                    .split("=>")
+                    .next()
+                    .unwrap()
+                    .split('"')
+            })
+            .filter(|n| n.chars().all(|c| c.is_ascii_lowercase() || c == '_') && !n.is_empty())
+            .collect();
+        assert!(names.len() > 30, "{names:?}");
+        for kind in KINDS {
+            let listed: Vec<_> = options_of(kind).collect();
+            for name in &names {
+                let taken =
+                    !refused(kind, name).is_some_and(|e| e.contains("is not supported here"));
+                // Known to the parser only to say what to write instead, or a second spelling.
+                let aside = match *name {
+                    "inverse" | "polymorphic" | "query_constraints" => true,
+                    "touch" => kind == RelationKind::HasMany,
+                    "disable_joins" => !listed.contains(&"through"),
+                    _ => false,
+                };
+                assert_eq!(listed.contains(name), taken && !aside, "{name}");
+            }
+            assert!(listed.iter().all(|o| names.contains(o)), "{listed:?}");
+        }
+    }
 }

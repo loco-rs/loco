@@ -388,9 +388,6 @@ async fn associations__eager__test_eager_with_has_many_and_limit_and_conditions_
 #[tokio::test]
 async fn associations__eager__test_eager_with_has_many_and_limit_and_conditions_array_on_the_eagers(
 ) {
-    if gap("references-first-and-count") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let q = || {
@@ -1357,9 +1354,6 @@ async fn associations__eager__test_nested_loading_through_has_one_association_wi
 #[tokio::test]
 async fn associations__eager__test_nested_loading_through_has_one_association_with_conditions_on_association(
 ) {
-    if gap("references-first-and-count") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let aa = AuthorAddress::query()
@@ -1384,9 +1378,6 @@ async fn associations__eager__test_nested_loading_through_has_one_association_wi
 #[tokio::test]
 async fn associations__eager__test_nested_loading_through_has_one_association_with_conditions_on_nested_association(
 ) {
-    if gap("references-first-and-count") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let aa = AuthorAddress::query()
@@ -1925,9 +1916,6 @@ async fn associations__eager__test_eager_with_has_many_and_limit_and_high_offset
 #[tokio::test]
 async fn associations__eager__test_eager_count_performed_on_a_has_many_association_with_multi_table_conditional(
 ) {
-    if gap("references-first-and-count") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = j1::Author::find(authors::DAVID).on(&tx).await.unwrap();
@@ -2592,9 +2580,6 @@ async fn associations__eager__test_preconfigured_includes_with_has_many() {
 
 #[tokio::test]
 async fn associations__eager__test_count_with_include() {
-    if gap("references-first-and-count") {
-        return;
-    }
     // `posts_with_comments.where("length(comments.body) > 15").references(:comments).count`: the
     // comments are joined, each post is counted once.
     let cx = Cx::new(FIXTURES).await;
@@ -3397,9 +3382,6 @@ async fn associations__eager__test_including_associations_with_where_not_adds_im
 #[tokio::test]
 async fn associations__eager__test_preloading_a_polymorphic_association_with_references_to_the_associated_table(
 ) {
-    if gap("references-first-and-count") {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `includes(:tags).references(:tags).where("tags.name = ?", "General")`: the tags are read

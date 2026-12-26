@@ -6,3 +6,6 @@ pub async fn index() -> Result<Response> {
 pub async fn stats() -> Result<Response> {
     format::empty()
 }
+pub async fn home() -> Result<Response> {
+    format::empty()
+}

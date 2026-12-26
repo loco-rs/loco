@@ -146,7 +146,7 @@ pub struct ConnectEvent {
     pub config: crate::error::Dialect,
     /// The base the pool was registered as (Rails `connection_name`).
     pub connection_name: &'static str,
-    /// The role (`"writing"`: a registered `Db` carries both roles, the event is for its writing one).
+    /// The role: `"writing"` for a `Db` that carries both roles, else the name it was registered under.
     pub role: &'static str,
     /// The shard.
     pub shard: ShardKey,
@@ -156,7 +156,8 @@ type ConnectHook = Arc<dyn Fn(&ConnectEvent) + Send + Sync>;
 
 impl Registry {
     /// Subscribe to the registration of pools (Rails `ActiveSupport::Notifications.subscribe("!connection.active_record")`): `hook` is
-    /// called for each [`connect`](Self::connect) after it.
+    /// called for each [`connect`](Self::connect), [`connect_writing_only`](Self::connect_writing_only) and
+    /// [`connect_named`](Self::connect_named) after it.
     #[must_use]
     pub fn on_connect(mut self, hook: impl Fn(&ConnectEvent) + Send + Sync + 'static) -> Self {
         Arc::make_mut(&mut self.connect_hooks).push(Arc::new(hook));
@@ -231,18 +232,30 @@ impl Registry {
     #[must_use]
     pub fn connect(mut self, base: Base, shard: ShardKey, db: Db) -> Self {
         let base = self.bind_name(base);
-        let event = ConnectEvent {
-            config: crate::exec::Executor::dialect(&db),
-            connection_name: base.0,
-            role: "writing",
-            shard,
-        };
+        let config = crate::exec::Executor::dialect(&db);
         Arc::make_mut(&mut self.databases).insert((base, shard), db);
         self.note_shard(base, shard);
+        self.announce(config, base, "writing", shard);
+        self
+    }
+
+    /// Tell the [`on_connect`](Self::on_connect) hooks of a pool that is registered now.
+    fn announce(
+        &self,
+        config: crate::error::Dialect,
+        base: Base,
+        role: &'static str,
+        shard: ShardKey,
+    ) {
+        let event = ConnectEvent {
+            config,
+            connection_name: base.0,
+            role,
+            shard,
+        };
         for hook in self.connect_hooks.iter() {
             hook(&event);
         }
-        self
     }
 
     fn note_shard(&mut self, base: Base, shard: ShardKey) {
@@ -298,9 +311,11 @@ impl Registry {
     #[must_use]
     pub fn connect_writing_only(mut self, base: Base, shard: ShardKey, db: Db) -> Self {
         let base = self.bind_name(base);
+        let config = crate::exec::Executor::dialect(&db);
         Arc::make_mut(&mut self.databases).insert((base, shard), db);
         Arc::make_mut(&mut self.writing_only).insert((base, shard));
         self.note_shard(base, shard);
+        self.announce(config, base, "writing", shard);
         self
     }
 
@@ -316,8 +331,10 @@ impl Registry {
         db: Db,
     ) -> Self {
         let base = self.bind_name(base);
+        let config = crate::exec::Executor::dialect(&db);
         Arc::make_mut(&mut self.named).insert((base, shard, role), db);
         self.note_shard(base, shard);
+        self.announce(config, base, role, shard);
         self
     }
 
@@ -832,7 +849,11 @@ impl Routed {
     pub fn db_config(&self, registry: &Registry) -> Option<RoleConfig> {
         registry
             .configs
-            .get(&(self.base, self.shard, role_name(self.role)))
+            .get(&(
+                registry.connection_specification_name(self.base),
+                self.shard,
+                role_name(self.role),
+            ))
             .cloned()
     }
 
@@ -948,6 +969,12 @@ impl DatabaseSelector {
                 .to_std()
                 .map_or(true, |elapsed| elapsed < self.delay)
         })
+    }
+
+    /// Rails `reading_request?`: whether a request with the HTTP verb `method` only reads (`GET` and `HEAD`).
+    #[must_use]
+    pub fn is_reading_method(method: &str) -> bool {
+        matches!(method, "GET" | "HEAD")
     }
 
     /// The role a request runs under: a write request, or a read within the delay of the last write,
