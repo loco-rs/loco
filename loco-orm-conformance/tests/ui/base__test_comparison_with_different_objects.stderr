@@ -12,3 +12,4 @@ help: the trait `PartialEq<Category>` is not implemented for `Topic`
    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
    = help: for that trait implementation, expected `Topic`, found `Category`
    = note: required for `&Topic` to implement `PartialEq<&Category>`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

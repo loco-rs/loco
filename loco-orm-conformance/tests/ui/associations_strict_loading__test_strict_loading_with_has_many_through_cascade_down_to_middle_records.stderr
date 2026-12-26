@@ -5,11 +5,11 @@ error[E0277]: relation `developer::ship` is not loaded; add `.includes(Developer
    |                 ^^^^ `ship` was not asked for with `.includes(..)`
    |
    = help: the trait `__has_ship<loco_orm::load::There<_>>` is not implemented for `(Include<developer::contracts>, ())`
-note: required by a bound in `LoadedDeveloper::<L>::ship`
+note: required by a bound in `_::<impl LoadedDeveloper<L>>::ship`
   --> tests/ui/associations_strict_loading__test_strict_loading_with_has_many_through_cascade_down_to_middle_records.rs:6:1
    |
  6 | #[model(table_name = "developers")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `LoadedDeveloper::<L>::ship`
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `_::<impl LoadedDeveloper<L>>::ship`
  7 | #[has_many(contracts: Contract)]
  8 | #[has_one(ship: Ship)]
    |           ---- required by a bound in this associated function

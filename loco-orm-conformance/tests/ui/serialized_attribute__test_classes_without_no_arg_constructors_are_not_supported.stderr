@@ -1,31 +1,31 @@
 error[E0277]: the trait bound `File: Clone` is not satisfied
-  --> tests/ui/serialized_attribute__test_classes_without_no_arg_constructors_are_not_supported.rs:10:5
+  --> tests/ui/serialized_attribute__test_classes_without_no_arg_constructors_are_not_supported.rs:10:18
    |
  7 | #[model(table_name = "topics")]
    | ------------------------------- in this attribute macro expansion
 ...
 10 |     pub content: Option<Json<std::ops::Range<std::fs::File>>>,
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Clone` is not implemented for `File`
+   |                  ^^^^^^ the trait `Clone` is not implemented for `File`
    |
    = note: required for `std::ops::Range<File>` to implement `Clone`
    = note: 2 redundant requirements hidden
    = note: required for `Option<loco_orm::Json<std::ops::Range<File>>>` to implement `Clone`
-   = note: this error originates in the derive macro `::core::clone::Clone` which comes from the expansion of the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0369]: binary operation `==` cannot be applied to type `Option<loco_orm::Json<std::ops::Range<File>>>`
-  --> tests/ui/serialized_attribute__test_classes_without_no_arg_constructors_are_not_supported.rs:10:5
+  --> tests/ui/serialized_attribute__test_classes_without_no_arg_constructors_are_not_supported.rs:10:18
    |
  7 | #[model(table_name = "topics")]
    | ------------------------------- in this attribute macro expansion
 ...
 10 |     pub content: Option<Json<std::ops::Range<std::fs::File>>>,
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |                  ^^^^^^
    |
 note: `File` does not implement `PartialEq`
   --> $RUST/std/src/fs.rs
    |
    = note: `File` is defined in another crate
-   = note: this error originates in the derive macro `::core::cmp::PartialEq` which comes from the expansion of the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0277]: the trait bound `File: Clone` is not satisfied
   --> tests/ui/serialized_attribute__test_classes_without_no_arg_constructors_are_not_supported.rs:10:25

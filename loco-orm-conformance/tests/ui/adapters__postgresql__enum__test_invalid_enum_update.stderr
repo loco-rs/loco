@@ -21,9 +21,9 @@ help: the trait `loco_orm::expr::Operand<X, std::string::String>` is implemented
    | | }
    | |_- in this macro invocation
    = note: required for `loco_orm::col::Col<PostgresqlEnum, __names::current_mood, 0, 1>` to implement `loco_orm::write::ChangeKey<PostgresqlEnum, &str, (loco_orm::expr::Plain, (PostgresqlEnum, _), loco_orm::scope::Both<loco_orm::scope::Same, _>)>`
-note: required by a bound in `PostgresqlEnumChangeset::<T>::set`
+note: required by a bound in `_::<impl PostgresqlEnumChangeset<T>>::set`
   --> tests/ui/adapters__postgresql__enum__test_invalid_enum_update.rs:15:1
    |
 15 | #[model(table_name = "postgresql_enums")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `PostgresqlEnumChangeset::<T>::set`
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `_::<impl PostgresqlEnumChangeset<T>>::set`
    = note: this error originates in the macro `values` which comes from the expansion of the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

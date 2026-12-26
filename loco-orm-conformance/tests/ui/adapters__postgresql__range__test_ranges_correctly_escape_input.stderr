@@ -17,9 +17,9 @@ error[E0277]: column `loco_orm::col::Col<PostgresqlRange, __names::int8_range, 0
              `Attr<T>` implements `loco_orm::expr::Operand<X, Attr<T>>`
            and $N others
    = note: required for `loco_orm::col::Col<PostgresqlRange, __names::int8_range, 0, 1>` to implement `loco_orm::write::ChangeKey<PostgresqlRange, std::ops::Range<&str>, (loco_orm::expr::Plain, (PostgresqlRange, _), loco_orm::scope::Both<loco_orm::scope::Same, _>)>`
-note: required by a bound in `PostgresqlRangeChangeset::<T>::set`
+note: required by a bound in `_::<impl PostgresqlRangeChangeset<T>>::set`
   --> tests/ui/adapters__postgresql__range__test_ranges_correctly_escape_input.rs:8:1
    |
  8 | #[model(table_name = "postgresql_ranges")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `PostgresqlRangeChangeset::<T>::set`
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `_::<impl PostgresqlRangeChangeset<T>>::set`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
