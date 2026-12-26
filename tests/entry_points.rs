@@ -97,6 +97,23 @@ fn a_test_body_adds_few_functions_to_the_framework() {
     assert!((1..=40).contains(&count), "{count} functions");
 }
 
+async fn counted_handler(State(_ctx): State<AppContext>) -> Result<Response> {
+    format::json(1)
+}
+
+fn draw(routes: &mut RouteSet) {
+    routes.get("/counted", counted_handler);
+}
+
+/// What serves a route is compiled in the framework: the app builds what calls its handler.
+#[test]
+fn a_handler_adds_few_functions_to_the_framework() {
+    std::hint::black_box(draw as fn(&mut RouteSet));
+
+    let count = functions_naming("counted_handler");
+    assert!((1..=25).contains(&count), "{count} functions");
+}
+
 /// The functions of this program whose names have `marker` in them.
 fn functions_naming(marker: &str) -> usize {
     let program = std::fs::read(std::env::current_exe().unwrap()).unwrap();

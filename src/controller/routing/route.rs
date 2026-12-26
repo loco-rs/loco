@@ -1,19 +1,21 @@
 //! One route: verbs, path, name, what it runs, and what wraps it.
 
 use std::{
-    any::TypeId,
+    any::{Any, TypeId},
     borrow::Cow,
     collections::HashSet,
     convert::Infallible,
     fmt,
+    future::Future,
     panic::Location,
+    pin::Pin,
     sync::{Arc, LazyLock, Mutex},
 };
 
 use axum::{
     extract::Request,
     http::request::Parts,
-    response::IntoResponse,
+    response::{IntoResponse, Response},
     routing::{MethodRouter, Route as AxumRoute},
     Router,
 };
@@ -22,7 +24,8 @@ use tower::{Layer, Service};
 use super::{pattern::Pattern, verbs::Verbs};
 use crate::app::AppContext;
 
-type MakeFn = Arc<dyn Fn(Verbs) -> MethodRouter<AppContext> + Send + Sync>;
+type BoxedResponse = Pin<Box<dyn Future<Output = Response> + Send>>;
+type CallFn = Arc<dyn Fn(Request, AppContext) -> BoxedResponse + Send + Sync>;
 type WrapMethod = Arc<dyn Fn(MethodRouter<AppContext>) -> MethodRouter<AppContext> + Send + Sync>;
 type WrapRouter = Arc<dyn Fn(Router) -> Router + Send + Sync>;
 pub type RequestPredicate = Arc<dyn Fn(&Parts) -> bool + Send + Sync>;
@@ -53,13 +56,44 @@ pub trait RouteHandler<T>: axum::handler::Handler<T, AppContext> {}
 #[diagnostic::do_not_recommend]
 impl<H, T> RouteHandler<T> for H where H: axum::handler::Handler<T, AppContext> {}
 
+/// A handler without its type. axum compiles some sixty functions for each handler type it is
+/// given; it is only ever given this one, so an app compiles none of them per handler.
+#[derive(Clone)]
+struct AnyHandler(CallFn);
+
+impl axum::handler::Handler<(), AppContext> for AnyHandler {
+    type Future = BoxedResponse;
+
+    fn call(self, request: Request, ctx: AppContext) -> Self::Future {
+        (self.0)(request, ctx)
+    }
+}
+
+/// `future` in a box: itself when it is one already, as an `async fn` handler's is.
+fn boxed<F>(future: F) -> BoxedResponse
+where
+    F: Future<Output = Response> + Send + 'static,
+{
+    let mut future = Some(future);
+    let already = (&mut future as &mut dyn Any).downcast_mut::<Option<BoxedResponse>>();
+    if let Some(response) = already.and_then(Option::take) {
+        return response;
+    }
+    Box::pin(async move {
+        match future {
+            Some(future) => future.await,
+            None => unreachable!("only a boxed future is taken, and that one was returned"),
+        }
+    })
+}
+
 /// A handler a route runs, known by its type.
 #[derive(Clone)]
 pub struct HandlerTarget {
     id: TypeId,
     type_name: &'static str,
     args: &'static str,
-    make: MakeFn,
+    handler: AnyHandler,
 }
 
 impl HandlerTarget {
@@ -72,12 +106,9 @@ impl HandlerTarget {
             id: TypeId::of::<H>(),
             type_name: std::any::type_name::<H>(),
             args: std::any::type_name::<T>(),
-            make: Arc::new(move |verbs: Verbs| {
-                verbs.filter().map_or_else(
-                    || axum::routing::any(handler.clone()),
-                    |filter| axum::routing::on(filter, handler.clone()),
-                )
-            }),
+            handler: AnyHandler(Arc::new(move |request, ctx| {
+                boxed(handler.clone().call(request, ctx))
+            })),
         }
     }
 
@@ -100,7 +131,11 @@ impl HandlerTarget {
 
     /// The axum method router that serves `verbs` with this handler.
     pub(crate) fn method_router(&self, verbs: Verbs) -> MethodRouter<AppContext> {
-        (self.make)(verbs)
+        let handler = self.handler.clone();
+        match verbs.filter() {
+            Some(filter) => axum::routing::on(filter, handler),
+            None => axum::routing::any(handler),
+        }
     }
 }
 
@@ -259,7 +294,11 @@ impl Route {
         H: crate::controller::routing::RouteHandler<T>,
         T: 'static,
     {
-        let target = HandlerTarget::of(handler);
+        Self::to_target(verbs, path, HandlerTarget::of(handler))
+    }
+
+    #[track_caller]
+    fn to_target(verbs: Verbs, path: &str, target: HandlerTarget) -> Self {
         let (controller, action) = controller_action(target.type_name);
         Self::new(verbs, path, Endpoint::Handler(target), controller, action)
     }
@@ -636,6 +675,18 @@ fn intern(s: String) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_handlers_own_box_is_not_boxed_again() {
+        let made: BoxedResponse = Box::pin(async { "made".into_response() });
+        let at = std::ptr::from_ref(&*made).cast::<()>();
+        let same = boxed(made);
+        assert_eq!(std::ptr::from_ref(&*same).cast::<()>(), at);
+        assert_eq!(same.await.status(), 200);
+
+        let other = boxed(std::future::ready("other".into_response()));
+        assert_eq!(other.await.status(), 200);
+    }
 
     #[test]
     fn controller_and_action_from_the_type_name() {
