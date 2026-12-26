@@ -408,6 +408,7 @@ pub mod __private {
     pub use crate::inspect::{own_debug, relation_pretty, relation_text, Entry as InspectEntry};
     pub use crate::integration::{CacheFormat, CacheStamp, ParamText};
     pub use crate::load::Frozen;
+    pub use crate::load::WireRow;
     pub use crate::load::{
         association_primary_key_of, chain_of, check_inverse, check_single, check_through,
         check_through_morph, column_name, counter_column, database_of, decode_key,

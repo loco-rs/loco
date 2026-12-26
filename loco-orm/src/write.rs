@@ -17,7 +17,7 @@ pub(crate) mod held;
 mod nested;
 pub(crate) mod probe;
 mod shapes;
-mod unsaved;
+pub(crate) mod unsaved;
 mod watch;
 pub use assoc::{
     Assoc, BelongsToOf, Built, Collection, CollectionIds, Entry, HabtmOf, HasManyOf, HasOneOf,

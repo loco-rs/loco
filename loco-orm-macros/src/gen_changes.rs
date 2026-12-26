@@ -390,6 +390,31 @@ impl Generator<'_> {
                 }
             }
         });
+        let wire = self.wire.then(|| {
+            quote! {
+                impl #p::WireRow for #model {
+                    type Model = Self;
+                    type Loads = ();
+                    fn __parts(&self) -> (&Self, ()) {
+                        (self, ())
+                    }
+                    fn __join(model: Self, _values: ()) -> Self {
+                        model
+                    }
+                }
+
+                impl<L: #p::LoadSet<#model>> #p::WireRow for #loaded<L> {
+                    type Model = #model;
+                    type Loads = L;
+                    fn __parts(&self) -> (&#model, <L as #p::LoadSet<#model>>::Values) {
+                        (&self.model, ::core::clone::Clone::clone(&self.values))
+                    }
+                    fn __join(model: #model, values: <L as #p::LoadSet<#model>>::Values) -> Self {
+                        Self { model, values }
+                    }
+                }
+            }
+        });
         quote! {
             /// A record together with the relations the query loaded. It dereferences
             /// to the record; each loaded relation has an accessor. Name it through
@@ -434,6 +459,8 @@ impl Generator<'_> {
                     &self.model
                 }
             }
+
+            #wire
 
             impl<L: #p::LoadSet<#model>> #p::LazyReads for #loaded<L> {
                 type Model = #model;

@@ -33,6 +33,11 @@ impl<T> Readonly<T> {
         &self.0
     }
 
+    #[doc(hidden)]
+    pub(crate) fn __into_row(self) -> T {
+        self.0
+    }
+
     /// The value a column holds, at its Rust type; `None` for `NULL`.
     #[must_use]
     pub fn attribute<M, C>(&self, column: C) -> Option<C::Type>

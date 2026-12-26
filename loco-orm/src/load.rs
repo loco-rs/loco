@@ -356,6 +356,9 @@ pub trait Cardinality: Send + Sync + 'static {
         items: Vec<T>,
         model: &'static str,
     ) -> Result<Self::Wrap<T>>;
+    /// `collect` undone: the rows of a loaded relation.
+    #[doc(hidden)]
+    fn items<T: Clone + Debug + Send + Sync + 'static>(value: Self::Wrap<T>) -> Vec<T>;
     /// What `record.related(rel)` answers: a [`Query`], or a [`ReadonlyQuery`](crate::ReadonlyQuery)
     /// for a relation declared `readonly`.
     #[doc(hidden)]
@@ -431,6 +434,19 @@ pub struct OptionalOne;
 #[doc(hidden)]
 pub struct Many;
 
+/// A record of a `#[model(wire)]` model, alone or with loaded relations: what a wire format writes and reads.
+#[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` has no wire format",
+    note = "the model of the record needs `#[model(wire)]`"
+)]
+pub trait WireRow: Clone + Send + Sync + 'static {
+    type Model: Model;
+    type Loads: LoadSet<Self::Model>;
+    fn __parts(&self) -> (&Self::Model, <Self::Loads as LoadSet<Self::Model>>::Values);
+    fn __join(model: Self::Model, values: <Self::Loads as LoadSet<Self::Model>>::Values) -> Self;
+}
+
 /// The rows of a relation to at most one record, shared by [`One`] and [`OptionalOne`].
 macro_rules! single_rows {
     () => {
@@ -472,6 +488,9 @@ impl Cardinality for One {
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> T {
         item
     }
+    fn items<T: Clone + Debug + Send + Sync + 'static>(value: T) -> Vec<T> {
+        vec![value]
+    }
     type Seed<I: Relation<Card = Self>, N: LoadSet<I::Source>> = (Seeded<I>, N);
     fn seed<I: Relation<Card = Self>, N: LoadSet<I::Source>>(
         owner: &I::Target,
@@ -492,6 +511,9 @@ impl Cardinality for OptionalOne {
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = Option<T>;
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Option<T> {
         Some(item)
+    }
+    fn items<T: Clone + Debug + Send + Sync + 'static>(value: Option<T>) -> Vec<T> {
+        value.into_iter().collect()
     }
     type Seed<I: Relation<Card = Self>, N: LoadSet<I::Source>> = (Seeded<I>, N);
     fn seed<I: Relation<Card = Self>, N: LoadSet<I::Source>>(
@@ -544,6 +566,10 @@ impl<C: Cardinality> Cardinality for Frozen<C> {
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = C::Wrap<crate::query::Readonly<T>>;
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Self::Wrap<T> {
         C::single(crate::query::Readonly::new(item))
+    }
+    fn items<T: Clone + Debug + Send + Sync + 'static>(value: Self::Wrap<T>) -> Vec<T> {
+        let rows = C::items(value).into_iter();
+        rows.map(crate::query::Readonly::__into_row).collect()
     }
     type Seed<I: Relation<Card = Self>, N: LoadSet<I::Source>> = N;
     fn seed<I: Relation<Card = Self>, N: LoadSet<I::Source>>(
@@ -602,6 +628,9 @@ impl Cardinality for Many {
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = Vec<T>;
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Vec<T> {
         vec![item]
+    }
+    fn items<T: Clone + Debug + Send + Sync + 'static>(value: Vec<T>) -> Vec<T> {
+        value
     }
     type Seed<I: Relation<Card = Self>, N: LoadSet<I::Source>> = N;
     fn seed<I: Relation<Card = Self>, N: LoadSet<I::Source>>(

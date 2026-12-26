@@ -29,6 +29,7 @@ mod scoped;
 mod select;
 mod shown;
 mod text;
+mod wire;
 
 use loco_orm::prelude::*;
 use loco_orm::Dialect;

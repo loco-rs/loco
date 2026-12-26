@@ -89,6 +89,29 @@ impl<M: Model> Unsaved<M> {
         })
     }
 
+    /// A new record of the column values `binds`, changed from `base`.
+    #[cfg(feature = "msgpack")]
+    pub(crate) fn of_columns(binds: Vec<Bind>, base: Vec<Bind>) -> Self {
+        let extra = (M::ATTRIBUTES.iter())
+            .filter(|a| crate::model::column_index(M::COLUMNS, a).is_none())
+            .map(|a| (*a, Bind::Null(LogicalType::Text)))
+            .collect();
+        Self {
+            binds,
+            base,
+            extra,
+            instance: NEXT.fetch_add(1, Ordering::Relaxed),
+            errors: None,
+            model: PhantomData,
+        }
+    }
+
+    /// The column values, and what they were changed from.
+    #[cfg(feature = "msgpack")]
+    pub(crate) fn columns(&self) -> (&[Bind], &[Bind]) {
+        (&self.binds, &self.base)
+    }
+
     /// Rails' `inspect` of the new record: `#<Topic id: nil, title: nil, ..>` (see
     /// [`crate::inspect`]). A model's own [`Inspect`](crate::inspect::Inspect) holds here too.
     #[must_use]

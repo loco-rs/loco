@@ -6,13 +6,20 @@
 //! - [`MessagePackRecord`]: `ActiveRecord::MessagePack`: the record is `MessagePack` extension type 120, a time of day is
 //!   extension 118 and a binary value is extension 119.
 //!
-//! A record is rebuilt from its named column values, so the model needs `#[model(wire)]`.
+//! A record is rebuilt from its named column values, so the model needs `#[model(wire)]`. The relations a query
+//! loaded go with it in `MessagePack`, as Rails' cached associations do.
 
 use std::fmt::Write as _;
 
 use crate::error::{Error, Result};
+use crate::load::{
+    Cardinality, CollectionMark, CountName, Include, Inverse, JoinedNested, Load, LoadSet,
+    LooseMark, Relation, Seeded, StrictMark, WireRow, WithCount,
+};
 use crate::model::Model;
 use crate::types::{Bind, Date, Decimal, LogicalType, NaiveDateTime, Time, Timestamp, Uuid};
+use crate::write::tracked::Tracked;
+use crate::write::unsaved::Unsaved;
 
 /// The `MessagePack` extension types Rails registers (`ActiveRecord::MessagePack::Extensions`).
 pub const EXT_TIME_OF_DAY: i8 = 118;
@@ -83,7 +90,7 @@ fn bind_of(logical: LogicalType, cell: &Cell) -> Result<Bind> {
     if matches!(cell, Cell::Nil) {
         return Ok(Bind::Null(logical));
     }
-    let bad = || Error::Configuration(format!("cannot read {cell:?} as {logical:?}"));
+    let bad = || Error::Configuration(format!("a value of the document is not a {logical:?}"));
     let text = text_of(cell);
     if let Some(bind) = scalar_bind(logical, cell, &text, &bad) {
         return bind;
@@ -239,6 +246,69 @@ fn cells_of<M: Model>(record: &M) -> Result<Vec<(&'static str, Cell)>> {
 
 // ---- Rails' YAML ------------------------------------------------------------------------------
 
+/// What a document holds: the values, and what they were before they were assigned.
+struct Document {
+    pairs: Vec<(String, Cell)>,
+    original: Vec<(String, Cell)>,
+    new_record: bool,
+}
+
+/// The document of the column values `binds`, assigned over `base` where they differ.
+fn document<M: Model>(binds: &[Bind], base: &[Bind], new_record: bool) -> Result<String> {
+    let mut out = format!("--- !ruby/object:{}\nconcise_attributes:\n", M::NAME);
+    for ((column, bind), was) in M::COLUMNS.iter().zip(binds).zip(base) {
+        let same = crate::write::same_value(crate::facts::facts::<M>(), column.name, bind, was);
+        let (now, was) = (scalar(bind)?, scalar(was)?);
+        let kind = if same { "FromDatabase" } else { "FromUser" };
+        let name = column.name;
+        let _ = writeln!(
+            out,
+            "- !ruby/object:ActiveModel::Attribute::{kind}\n  name: {name}"
+        );
+        if let Some(value) = now {
+            let _ = writeln!(out, "  value_before_type_cast: {value}");
+        }
+        if !same {
+            let _ = writeln!(
+                out,
+                "  original_attribute: !ruby/object:ActiveModel::Attribute::FromDatabase\n    name: {name}"
+            );
+            if let Some(value) = was {
+                let _ = writeln!(out, "    value_before_type_cast: {value}");
+            }
+        }
+    }
+    let _ = write!(
+        out,
+        "new_record: {new_record}\nactive_record_yaml_version: {}\n",
+        RailsYaml::VERSION
+    );
+    Ok(out)
+}
+
+/// A value as a YAML scalar, `None` for NULL.
+fn scalar(bind: &Bind) -> Result<Option<String>> {
+    Ok(match cell_of(bind)? {
+        Cell::Nil => None,
+        Cell::Bool(b) => Some(i64::from(b).to_string()),
+        Cell::Int(n) => Some(n.to_string()),
+        Cell::Float(n) => Some(n.to_string()),
+        Cell::Text(t) | Cell::TimeOfDay(t) => Some(yaml_scalar(&t)),
+        Cell::Bytes(b) => Some(yaml_scalar(&String::from_utf8_lossy(&b))),
+    })
+}
+
+/// The column values the pairs hold, in column order.
+fn binds_of<M: Model>(pairs: &[(String, Cell)]) -> Result<Vec<Bind>> {
+    let cell = |name| {
+        let found = pairs.iter().find(|(n, _)| n == name);
+        found.map_or(&Cell::Nil, |(_, cell)| cell)
+    };
+    (M::COLUMNS.iter())
+        .map(|column| bind_of(column.logical, cell(column.name)))
+        .collect()
+}
+
 /// Rails' YAML text of a record (`active_record_yaml_version: 2`).
 pub struct RailsYaml;
 
@@ -259,35 +329,59 @@ impl RailsYaml {
     /// # Errors
     /// `Error::Configuration` for a column type the format cannot carry.
     pub fn dump_binds<M: Model>(binds: &[Bind], new_record: bool) -> Result<String> {
-        let mut out = format!("--- !ruby/object:{}\nconcise_attributes:\n", M::NAME);
-        let cells = M::COLUMNS
-            .iter()
-            .zip(binds)
-            .map(|(column, bind)| Ok((column.name, cell_of(bind)?)))
-            .collect::<Result<Vec<_>>>()?;
-        for (name, cell) in cells {
-            let _ = writeln!(
-                out,
-                "- !ruby/object:ActiveModel::Attribute::FromDatabase\n  name: {name}"
-            );
-            let value = match cell {
-                Cell::Nil => None,
-                Cell::Bool(b) => Some(i64::from(b).to_string()),
-                Cell::Int(n) => Some(n.to_string()),
-                Cell::Float(n) => Some(n.to_string()),
-                Cell::Text(t) | Cell::TimeOfDay(t) => Some(yaml_scalar(&t)),
-                Cell::Bytes(b) => Some(yaml_scalar(&String::from_utf8_lossy(&b))),
-            };
-            if let Some(value) = value {
-                let _ = writeln!(out, "  value_before_type_cast: {value}");
-            }
+        document::<M>(binds, binds, new_record)
+    }
+
+    /// `YAML.dump(record)` of a record with changes: each changed column has its value and the one it was
+    /// loaded with, so [`load_tracked`](Self::load_tracked) answers the same `changes`.
+    ///
+    /// # Errors
+    /// `Error::Configuration` for a column type the format cannot carry.
+    pub fn dump_tracked<M: Model>(record: &Tracked<M>) -> Result<String> {
+        document::<M>(&record.__binds(), &record.original().__binds(), false)
+    }
+
+    /// The record of [`dump_tracked`](Self::dump_tracked), with its changes.
+    ///
+    /// # Errors
+    /// As [`load`](Self::load), and for the document of a record that was never saved.
+    pub fn load_tracked<M: Model>(text: &str) -> Result<Tracked<M>> {
+        let document = Self::document(text)?;
+        if document.new_record {
+            return Err(Error::Configuration(
+                "the YAML holds a new record: read it with `RailsYaml::load_unsaved`".to_owned(),
+            ));
         }
-        let _ = write!(
-            out,
-            "new_record: {new_record}\nactive_record_yaml_version: {}\n",
-            Self::VERSION
-        );
-        Ok(out)
+        Ok(Tracked::changed_from(
+            record_of(&document.original)?,
+            record_of(&document.pairs)?,
+        ))
+    }
+
+    /// `YAML.dump(Model.new(..))`: a record that is not saved.
+    ///
+    /// # Errors
+    /// `Error::Configuration` for a column type the format cannot carry.
+    pub fn dump_unsaved<M: Model>(record: &Unsaved<M>) -> Result<String> {
+        let (binds, base) = record.columns();
+        document::<M>(binds, base, true)
+    }
+
+    /// The new record of [`dump_unsaved`](Self::dump_unsaved): still not saved.
+    ///
+    /// # Errors
+    /// As [`load`](Self::load), and for the document of a stored record.
+    pub fn load_unsaved<M: Model>(text: &str) -> Result<Unsaved<M>> {
+        let document = Self::document(text)?;
+        if !document.new_record {
+            return Err(Error::Configuration(
+                "the YAML holds a stored record: read it with `RailsYaml::load`".to_owned(),
+            ));
+        }
+        Ok(Unsaved::of_columns(
+            binds_of::<M>(&document.pairs)?,
+            binds_of::<M>(&document.original)?,
+        ))
     }
 
     /// `YAML.unsafe_load(text)` of a record dumped by Active Record 6.0 (the `attributes` format) or 7+.
@@ -296,25 +390,15 @@ impl RailsYaml {
     /// `Error::Configuration` (Rails' `RuntimeError`) with the message `Active Record doesn't know how to load YAML with this format.` for a
     /// document of another version.
     pub fn load<M: Model>(text: &str) -> Result<M> {
-        record_of::<M>(&Self::pairs(text)?)
+        record_of::<M>(&Self::document(text)?.pairs)
     }
 
     /// The column values (in column order) a document holds, for a record that is not saved and so is not a model value.
     pub fn load_binds<M: Model>(text: &str) -> Result<Vec<Bind>> {
-        let pairs = Self::pairs(text)?;
-        M::COLUMNS
-            .iter()
-            .map(|column| {
-                let cell = pairs
-                    .iter()
-                    .find(|(n, _)| n == column.name)
-                    .map_or(&Cell::Nil, |(_, c)| c);
-                bind_of(column.logical, cell)
-            })
-            .collect()
+        binds_of::<M>(&Self::document(text)?.pairs)
     }
 
-    fn pairs(text: &str) -> Result<Vec<(String, Cell)>> {
+    fn document(text: &str) -> Result<Document> {
         let refuse = || {
             Error::Configuration(
                 "Active Record doesn't know how to load YAML with this format.".to_owned(),
@@ -324,6 +408,7 @@ impl RailsYaml {
         let map = untag(&doc).as_mapping().ok_or_else(refuse)?;
         let get = |key: &str| map.get(serde_yaml::Value::from(key)).map(untag);
         let mut pairs: Vec<(String, Cell)> = Vec::new();
+        let mut original: Vec<(String, Cell)> = Vec::new();
         match get("active_record_yaml_version").and_then(serde_yaml::Value::as_u64) {
             Some(2) => {
                 let list = get("concise_attributes")
@@ -335,10 +420,16 @@ impl RailsYaml {
                         .get(serde_yaml::Value::from("name"))
                         .and_then(serde_yaml::Value::as_str)
                         .ok_or_else(refuse)?;
-                    let cell = attr
-                        .get(serde_yaml::Value::from("value_before_type_cast"))
-                        .map_or(Cell::Nil, yaml_cell);
-                    pairs.push((name.to_owned(), cell));
+                    let cell = |attr: &serde_yaml::Mapping| {
+                        attr.get(serde_yaml::Value::from("value_before_type_cast"))
+                            .map_or(Cell::Nil, yaml_cell)
+                    };
+                    // `FromUser`: assigned over the attribute it was loaded with.
+                    let was = attr
+                        .get(serde_yaml::Value::from("original_attribute"))
+                        .and_then(|was| untag(was).as_mapping());
+                    original.push((name.to_owned(), cell(was.unwrap_or(attr))));
+                    pairs.push((name.to_owned(), cell(attr)));
                 }
             }
             // Version 1 (Rails 6.0): the values before type cast in `raw_attributes`.
@@ -352,10 +443,16 @@ impl RailsYaml {
                         pairs.push((name.to_owned(), yaml_cell(v)));
                     }
                 }
+                original.clone_from(&pairs);
             }
             _ => return Err(refuse()),
         }
-        Ok(pairs)
+        let new_record = get("new_record").and_then(serde_yaml::Value::as_bool);
+        Ok(Document {
+            pairs,
+            original,
+            new_record: new_record.unwrap_or(false),
+        })
     }
 }
 
@@ -403,66 +500,46 @@ fn yaml_scalar(text: &str) -> String {
 pub struct MessagePackRecord;
 
 impl MessagePackRecord {
-    /// The bytes of the record: extension 120 holding `[class, new_record, {column => value}]`.
+    /// The bytes of the record: extension 120 holding `[class, new_record, {column => value}]`, and a fourth
+    /// part `{association => records}` for a row with loaded relations
+    /// (`Post::query().includes(Post::author)`), as Rails' document has the cached associations.
     ///
     /// # Errors
     /// `Error::Configuration` for a column type the format cannot carry.
-    pub fn dump<M: Model>(record: &M) -> Result<Vec<u8>> {
-        Self::dump_as(M::NAME, record)
+    pub fn dump<T>(row: &T) -> Result<Vec<u8>>
+    where
+        T: WireRow,
+        T::Loads: WireSet<T::Model>,
+    {
+        Self::dump_as(<T::Model as Model>::NAME, row)
     }
 
     /// [`dump`](Self::dump) under another class name (a record whose class has since been removed).
-    pub fn dump_as<M: Model>(class: &str, record: &M) -> Result<Vec<u8>> {
-        let mut body = Vec::new();
-        array_header(&mut body, 3);
-        str_bytes(&mut body, class);
-        body.push(0xc2); // new_record: false
-        let cells = cells_of(record)?;
-        map_header(&mut body, cells.len());
-        for (name, cell) in cells {
-            str_bytes(&mut body, name);
-            write_cell(&mut body, &cell);
-        }
-        let mut out = Vec::new();
-        ext(&mut out, EXT_RECORD, &body);
-        Ok(out)
+    pub fn dump_as<T>(class: &str, row: &T) -> Result<Vec<u8>>
+    where
+        T: WireRow,
+        T::Loads: WireSet<T::Model>,
+    {
+        let (record, values) = row.__parts();
+        let mut associations = Vec::new();
+        <T::Loads as WireSet<T::Model>>::write(values, &mut associations)?;
+        record_bytes(class, record, &associations)
     }
 
-    /// The record the bytes hold.
+    /// The record the bytes hold. `T` says which of the associations come with it: `Post` none of them,
+    /// `post::With<(post::author,)>` the author. An association the bytes do not hold is an error.
     ///
     /// # Errors
     /// `Error::Configuration` ("the record class no longer exists", Rails `MissingClassError`) when the class is not
-    /// `M`; `Error::Decode` for bytes that are not a record.
-    pub fn load<M: Model>(bytes: &[u8]) -> Result<M> {
-        let bad = |m: &str| Error::Decode {
-            model: M::NAME,
-            column: String::new(),
-            message: m.to_owned(),
-        };
-        let mut r = Reader { bytes, at: 0 };
-        let (kind, body) = r.ext().ok_or_else(|| bad("not a MessagePack extension"))?;
-        if kind != EXT_RECORD {
-            return Err(bad("not a record"));
-        }
-        let mut r = Reader { bytes: body, at: 0 };
-        if r.array_len() != Some(3) {
-            return Err(bad("not a record"));
-        }
-        let class = r.string().ok_or_else(|| bad("no class name"))?;
-        if class != M::NAME {
-            return Err(Error::Configuration(format!(
-                "MissingClassError: the record class `{class}` no longer exists"
-            )));
-        }
-        r.skip_one(); // new_record
-        let n = r.map_len().ok_or_else(|| bad("no attributes"))?;
-        let mut pairs = Vec::with_capacity(n);
-        for _ in 0..n {
-            let name = r.string().ok_or_else(|| bad("bad attribute name"))?;
-            let cell = r.cell().ok_or_else(|| bad("bad attribute value"))?;
-            pairs.push((name, cell));
-        }
-        record_of::<M>(&pairs)
+    /// the model's; `Error::Decode` for bytes that are not such a record.
+    pub fn load<T>(bytes: &[u8]) -> Result<T>
+    where
+        T: WireRow,
+        T::Loads: WireSet<T::Model>,
+    {
+        let (record, associations) = read_record::<T::Model>(bytes)?;
+        let values = <T::Loads as WireSet<T::Model>>::read(&associations)?;
+        Ok(T::__join(record, values))
     }
 
     /// The extension types [`dump`](Self::dump) uses for `record`, sorted: Rails' `registered_types`.
@@ -477,7 +554,277 @@ impl MessagePackRecord {
 }
 
 fn array_header(out: &mut Vec<u8>, n: usize) {
-    out.push(0x90 | u8::try_from(n).unwrap_or(15));
+    if n < 16 {
+        out.push(0x90 | u8::try_from(n).unwrap_or(15));
+    } else {
+        out.push(0xdd);
+        out.extend(u32::try_from(n).unwrap_or(u32::MAX).to_be_bytes());
+    }
+}
+
+/// The associations written next to a record: a name and its value's bytes.
+type Associations = Vec<(String, Vec<u8>)>;
+
+fn not_a_record(model: &'static str, message: &str) -> Error {
+    Error::Decode {
+        model,
+        column: String::new(),
+        message: message.to_owned(),
+    }
+}
+
+fn record_bytes<M: Model>(
+    class: &str,
+    record: &M,
+    associations: &[(String, Vec<u8>)],
+) -> Result<Vec<u8>> {
+    let mut body = Vec::new();
+    array_header(&mut body, if associations.is_empty() { 3 } else { 4 });
+    str_bytes(&mut body, class);
+    body.push(0xc2); // new_record: false
+    let cells = cells_of(record)?;
+    map_header(&mut body, cells.len());
+    for (name, cell) in cells {
+        str_bytes(&mut body, name);
+        write_cell(&mut body, &cell);
+    }
+    if !associations.is_empty() {
+        map_header(&mut body, associations.len());
+        for (name, value) in associations {
+            str_bytes(&mut body, name);
+            body.extend(value);
+        }
+    }
+    let mut out = Vec::new();
+    ext(&mut out, EXT_RECORD, &body);
+    Ok(out)
+}
+
+fn read_record<M: Model>(bytes: &[u8]) -> Result<(M, Associations)> {
+    let bad = |m: &str| not_a_record(M::NAME, m);
+    let mut r = Reader { bytes, at: 0 };
+    let (kind, body) = r.ext().ok_or_else(|| bad("not a MessagePack extension"))?;
+    if kind != EXT_RECORD {
+        return Err(bad("not a record"));
+    }
+    let mut r = Reader { bytes: body, at: 0 };
+    let parts = r.array_len().filter(|n| matches!(n, 3 | 4));
+    let parts = parts.ok_or_else(|| bad("not a record"))?;
+    let class = r.string().ok_or_else(|| bad("no class name"))?;
+    if class != M::NAME {
+        return Err(Error::Configuration(format!(
+            "MissingClassError: the record class `{class}` no longer exists"
+        )));
+    }
+    r.skip_one(); // new_record
+    let n = r.map_len().ok_or_else(|| bad("no attributes"))?;
+    let mut pairs = Vec::with_capacity(n);
+    for _ in 0..n {
+        let name = r.string().ok_or_else(|| bad("bad attribute name"))?;
+        let cell = r.cell().ok_or_else(|| bad("bad attribute value"))?;
+        pairs.push((name, cell));
+    }
+    let mut associations = Vec::new();
+    if parts == 4 {
+        for _ in 0..r.map_len().ok_or_else(|| bad("no associations"))? {
+            let name = r.string().ok_or_else(|| bad("bad association name"))?;
+            let value = r.value().ok_or_else(|| bad("bad association"))?;
+            associations.push((name, value.to_vec()));
+        }
+    }
+    Ok((record_of(&pairs)?, associations))
+}
+
+/// The value of the association `name`.
+fn association<'a>(
+    from: &'a [(String, Vec<u8>)],
+    model: &'static str,
+    name: &str,
+) -> Result<Reader<'a>> {
+    let found = from.iter().find(|(n, _)| n == name);
+    let (_, bytes) = found
+        .ok_or_else(|| not_a_record(model, &format!("the record was dumped without `{name}`")))?;
+    Ok(Reader { bytes, at: 0 })
+}
+
+/// A load list a record is written and read with.
+#[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "a record with these loaded relations has no wire format",
+    note = "relations to one model have one; a `#[polymorphic]` reference has none"
+)]
+pub trait WireSet<M: Model>: LoadSet<M> {
+    fn write(values: Self::Values, to: &mut Vec<(String, Vec<u8>)>) -> Result<()>;
+    fn read(from: &[(String, Vec<u8>)]) -> Result<Self::Values>;
+}
+
+impl<M: Model> WireSet<M> for () {
+    fn write((): (), _to: &mut Associations) -> Result<()> {
+        Ok(())
+    }
+    fn read(_from: &[(String, Vec<u8>)]) -> Result<()> {
+        Ok(())
+    }
+}
+
+impl<M: Model, H: WireLoad<M>, T: WireSet<M>> WireSet<M> for (H, T) {
+    fn write(values: Self::Values, to: &mut Associations) -> Result<()> {
+        <H as WireLoad<M>>::write(values.0, to)?;
+        <T as WireSet<M>>::write(values.1, to)
+    }
+    fn read(from: &[(String, Vec<u8>)]) -> Result<Self::Values> {
+        Ok((
+            <H as WireLoad<M>>::read(from)?,
+            <T as WireSet<M>>::read(from)?,
+        ))
+    }
+}
+
+/// One loaded thing of a [`WireSet`].
+#[doc(hidden)]
+pub trait WireLoad<M: Model>: Load<M> {
+    fn write(value: Self::Value, to: &mut Vec<(String, Vec<u8>)>) -> Result<()>;
+    fn read(from: &[(String, Vec<u8>)]) -> Result<Self::Value>;
+}
+
+/// The records of a relation, each with what `L` loaded for it.
+fn write_related<C, T, L>(
+    name: &str,
+    value: C::Wrap<L::Output>,
+    to: &mut Associations,
+) -> Result<()>
+where
+    C: Cardinality,
+    T: Model,
+    L: WireSet<T>,
+{
+    let items = C::items(value);
+    let mut bytes = Vec::new();
+    array_header(&mut bytes, items.len());
+    for item in items {
+        let (record, values) = L::unwrap(item);
+        let mut nested = Vec::new();
+        L::write(values, &mut nested)?;
+        bytes.extend(record_bytes(T::NAME, &record, &nested)?);
+    }
+    to.push((name.to_owned(), bytes));
+    Ok(())
+}
+
+fn read_related<C, T, L>(
+    from: &[(String, Vec<u8>)],
+    model: &'static str,
+    name: &str,
+) -> Result<C::Wrap<L::Output>>
+where
+    C: Cardinality,
+    T: Model,
+    L: WireSet<T>,
+{
+    let bad = || not_a_record(model, &format!("`{name}` is not a list of records"));
+    let mut r = association(from, model, name)?;
+    let mut items = Vec::new();
+    for _ in 0..r.array_len().ok_or_else(bad)? {
+        let (record, nested) = read_record::<T>(r.value().ok_or_else(bad)?)?;
+        items.push(L::wrap(record, L::read(&nested)?));
+    }
+    C::collect(items, T::NAME)
+}
+
+impl<R, N> WireLoad<R::Source> for Include<R, N>
+where
+    R: Relation,
+    N: LoadSet<R::Target>,
+    <R::Inv as Inverse<R>>::Set<N>: WireSet<R::Target>,
+{
+    fn write(value: Self::Value, to: &mut Associations) -> Result<()> {
+        write_related::<R::Card, R::Target, <R::Inv as Inverse<R>>::Set<N>>(R::NAME, value, to)
+    }
+    fn read(from: &[(String, Vec<u8>)]) -> Result<Self::Value> {
+        let model = <R::Source as Model>::NAME;
+        read_related::<R::Card, R::Target, <R::Inv as Inverse<R>>::Set<N>>(from, model, R::NAME)
+    }
+}
+
+impl<R, N> WireLoad<R::Source> for JoinedNested<Include<R, N>>
+where
+    R: Relation,
+    N: LoadSet<R::Target>,
+    Self: Load<R::Source, Value = <Include<R, N> as Load<R::Source>>::Value>,
+    Include<R, N>: WireLoad<R::Source>,
+{
+    fn write(value: Self::Value, to: &mut Associations) -> Result<()> {
+        <Include<R, N> as WireLoad<R::Source>>::write(value, to)
+    }
+    fn read(from: &[(String, Vec<u8>)]) -> Result<Self::Value> {
+        <Include<R, N> as WireLoad<R::Source>>::read(from)
+    }
+}
+
+/// The owner an `inverse_of` put on the records it was read with. Its name is marked: the relation may be
+/// loaded as well, with more under it.
+impl<I: Relation> WireLoad<I::Source> for Seeded<I> {
+    fn write(value: Self::Value, to: &mut Associations) -> Result<()> {
+        write_related::<I::Card, I::Target, ()>(&format!("~{}", I::NAME), value, to)
+    }
+    fn read(from: &[(String, Vec<u8>)]) -> Result<Self::Value> {
+        let model = <I::Source as Model>::NAME;
+        read_related::<I::Card, I::Target, ()>(from, model, &format!("~{}", I::NAME))
+    }
+}
+
+/// The name a count is written under.
+fn count_name<R: Relation, A: CountName>() -> String {
+    format!("#{}", A::key(R::COUNT_KEY).unwrap_or(R::NAME))
+}
+
+impl<R: Relation, A: CountName> WireLoad<R::Source> for WithCount<R, A> {
+    fn write(value: i64, to: &mut Associations) -> Result<()> {
+        let mut bytes = Vec::new();
+        write_cell(&mut bytes, &Cell::Int(value));
+        to.push((count_name::<R, A>(), bytes));
+        Ok(())
+    }
+    fn read(from: &[(String, Vec<u8>)]) -> Result<i64> {
+        let (model, name) = (<R::Source as Model>::NAME, count_name::<R, A>());
+        match association(from, model, &name)?.cell() {
+            Some(Cell::Int(n)) => Ok(n),
+            _ => Err(not_a_record(model, &format!("`{name}` is not a count"))),
+        }
+    }
+}
+
+impl<M: Model> WireLoad<M> for StrictMark {
+    fn write((): (), _to: &mut Associations) -> Result<()> {
+        Ok(())
+    }
+    fn read(_from: &[(String, Vec<u8>)]) -> Result<()> {
+        Ok(())
+    }
+}
+
+impl<M: Model> WireLoad<M> for LooseMark {
+    fn write((): (), _to: &mut Associations) -> Result<()> {
+        Ok(())
+    }
+    fn read(_from: &[(String, Vec<u8>)]) -> Result<()> {
+        Ok(())
+    }
+}
+
+impl<M: Model> WireLoad<M> for CollectionMark {
+    fn write(strict: bool, to: &mut Associations) -> Result<()> {
+        let mut bytes = Vec::new();
+        write_cell(&mut bytes, &Cell::Bool(strict));
+        to.push(("~strict".to_owned(), bytes));
+        Ok(())
+    }
+    fn read(from: &[(String, Vec<u8>)]) -> Result<bool> {
+        match association(from, M::NAME, "~strict")?.cell() {
+            Some(Cell::Bool(strict)) => Ok(strict),
+            _ => Err(not_a_record(M::NAME, "the strict mark is not a boolean")),
+        }
+    }
 }
 
 fn map_header(out: &mut Vec<u8>, n: usize) {
@@ -567,7 +914,27 @@ impl<'a> Reader<'a> {
 
     fn array_len(&mut self) -> Option<usize> {
         let b = self.byte()?;
+        if b == 0xdd {
+            return Some(u32::from_be_bytes(self.take(4)?.try_into().ok()?) as usize);
+        }
         (b & 0xf0 == 0x90).then_some(usize::from(b & 0x0f))
+    }
+
+    /// The bytes of the next value: a list of records, a record, or what [`cell`](Self::cell) reads.
+    fn value(&mut self) -> Option<&'a [u8]> {
+        let from = self.at;
+        let items = match self.bytes.get(from)? {
+            0x90..=0x9f | 0xdd => self.array_len()?,
+            _ => 1,
+        };
+        // A list holds records alone, so lists do not nest.
+        for _ in 0..items {
+            match self.bytes.get(self.at)? {
+                0xc7..=0xc9 => drop(self.ext()?),
+                _ => drop(self.cell()?),
+            }
+        }
+        self.bytes.get(from..self.at)
     }
 
     fn map_len(&mut self) -> Option<usize> {
@@ -628,26 +995,26 @@ impl<'a> Reader<'a> {
     }
 }
 
-/// Every extension type in `bytes`, looking inside extension 120's body.
+/// Every extension type in `bytes`, looking inside records and lists.
 fn scan_ext(bytes: &[u8], found: &mut Vec<i8>) {
     let mut r = Reader { bytes, at: 0 };
-    if let Some((kind, body)) = r.ext() {
-        found.push(kind);
-        if kind == EXT_RECORD {
-            let mut r = Reader { bytes: body, at: 0 };
-            let _ = r.array_len();
-            let _ = r.string();
-            r.skip_one();
-            if let Some(n) = r.map_len() {
-                for _ in 0..n {
-                    let _ = r.string();
-                    match r.cell() {
-                        Some(Cell::Bytes(_)) => found.push(EXT_BINARY),
-                        Some(Cell::TimeOfDay(_)) => found.push(EXT_TIME_OF_DAY),
-                        _ => {}
-                    }
+    while let Some(tag) = r.bytes.get(r.at).copied() {
+        match tag {
+            0x90..=0x9f | 0xdd => {
+                r.array_len();
+            }
+            0x80..=0x8f | 0xde => {
+                r.map_len();
+            }
+            0xc7..=0xc9 => {
+                let Some((kind, body)) = r.ext() else { return };
+                found.push(kind);
+                if kind == EXT_RECORD {
+                    scan_ext(body, found);
                 }
             }
+            _ if r.cell().is_none() => return,
+            _ => {}
         }
     }
 }
