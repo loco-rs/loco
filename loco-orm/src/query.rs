@@ -20,11 +20,11 @@ mod partial;
 pub use partial::{Partial, ReadAs, ReadAsAttribute};
 mod readonly;
 pub(crate) use merge::merge_terms;
-pub use merge::MergedInto;
+pub use merge::{MergedInto, MergedIntoGroup};
 pub use readonly::{LazyReads, Readonly, ReadonlyQuery};
 mod scoping;
 mod values;
-pub use scoping::Scoped;
+pub use scoping::{Scoped, ScopedQuery};
 pub use values::QueryValues;
 
 pub use batches::{
@@ -1103,25 +1103,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// The relation's `WHERE` as Rails prints it in a `RecordNotFound` message
     /// (`[WHERE "books"."title" = ?]`), `None` when it has none.
     pub(crate) fn conditions_text<E: Executor>(&self, db: &E) -> Option<String> {
-        let mut ast = self.ast.clone();
-        ast.order.clear();
-        ast.limit = None;
-        ast.offset = None;
-        let statement = crate::render::select(&ast, db.dialect()).ok()?;
-        let sql = statement.sql.as_str();
-        let rest = &sql[sql.find(" WHERE ")? + 1..];
-        let end = [
-            " GROUP BY ",
-            " HAVING ",
-            " ORDER BY ",
-            " LIMIT ",
-            " OFFSET ",
-        ]
-        .iter()
-        .filter_map(|k| rest.find(k))
-        .min()
-        .unwrap_or(rest.len());
-        Some(format!("[{}]", &rest[..end]))
+        conditions_text_of(&self.ast, db)
     }
 
     /// The query without the terms `M`'s `default_scope` adds (the `type IN (..)` of a
@@ -1409,6 +1391,17 @@ impl<M: Model, S, L> Query<M, S, L> {
     #[must_use]
     pub const fn limit_value(&self) -> Option<u64> {
         self.ast.limit
+    }
+
+    /// The query with what a row created through it needs.
+    pub(crate) fn created_via(mut self, via: crate::write::CreateVia) -> Self {
+        self.ast.create_via = via;
+        self
+    }
+
+    /// Whether the query is of a relation whose scope takes one owner, built without it.
+    pub(crate) fn is_owner_only(&self) -> bool {
+        self.ast.pending == Some(crate::load::OWNER_ONLY)
     }
 
     /// The row offset (Rails `offset_value`, Arel `offset`): `None` without one.
@@ -2247,8 +2240,9 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// their counts (Rails `Model.group(:association).count`): one grouped `COUNT(*)`, then
     /// the records the keys name, in the order of the groups. A composite foreign key groups
     /// by each of its columns. The relation's key must be the target's key (a `belongs_to`
-    /// with `primary_key = ..` pointing elsewhere is not supported); a group whose key is
-    /// NULL or names no record is left out.
+    /// with `primary_key = ..` pointing elsewhere is not supported). A group whose key is NULL
+    /// or names no record is under `None`, as Rails answers it under `nil`; keys that name no
+    /// record are a group each, where Rails' hash keeps the count of the last one only.
     #[allow(
         clippy::no_effect_underscore_binding,
         clippy::used_underscore_binding,
@@ -2258,7 +2252,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         self,
         _relation: R,
         db: &E,
-    ) -> Result<Vec<(R::Target, i64)>>
+    ) -> Result<Vec<(Option<R::Target>, i64)>>
     where
         R: Relation<Source = M>,
         R::Target: Keyed + Clone,
@@ -2292,7 +2286,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         hop: &crate::load::Hop,
         width: usize,
         db: &E,
-    ) -> Result<Vec<(R::Target, i64)>>
+    ) -> Result<Vec<(Option<R::Target>, i64)>>
     where
         R: Relation<Source = M>,
         R::Target: Keyed + Clone,
@@ -2304,32 +2298,30 @@ impl<M: Model, S, L> Query<M, S, L> {
         let statement =
             crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect())?;
         let rows = db.__fetch(statement).await?;
-        let mut groups: Vec<(Bind, i64)> = Vec::new();
+        let mut groups: Vec<(Option<Bind>, i64)> = Vec::new();
         for row in &rows {
-            let Some(key) = hop.key.map(|read| read(row, 0)).transpose()?.flatten() else {
-                continue;
-            };
+            let key = hop.key.map(|read| read(row, 0)).transpose()?.flatten();
             let n = <i64 as SqlType>::decode(row, width)?.unwrap_or(0);
             groups.push((key, n));
         }
-        if groups.is_empty() {
-            return Ok(Vec::new());
-        }
-        let filter = crate::load::in_keys(
-            hop.to_node(<R::Target as Model>::TABLE),
-            groups.iter().map(|(key, _)| key.clone()),
-        );
-        let targets = Query::<R::Target>::new()
-            .filter_node(filter)
-            .__in_all(db)
-            .await?;
-        let mut out = Vec::with_capacity(groups.len());
-        for (key, n) in groups {
-            if let Some(found) = targets.iter().find(|t| t.key().to_bind() == key) {
-                out.push((found.clone(), n));
-            }
-        }
-        Ok(out)
+        let keys: Vec<Bind> = groups.iter().filter_map(|(key, _)| key.clone()).collect();
+        let targets = if keys.is_empty() {
+            Vec::new()
+        } else {
+            let filter =
+                crate::load::in_keys(hop.to_node(<R::Target as Model>::TABLE), keys.into_iter());
+            Query::<R::Target>::new()
+                .filter_node(filter)
+                .__in_all(db)
+                .await?
+        };
+        Ok(groups
+            .into_iter()
+            .map(|(key, n)| {
+                let target = key.and_then(|key| targets.iter().find(|t| t.key().to_bind() == key));
+                (target.cloned(), n)
+            })
+            .collect())
     }
 
     /// Apply a query scope, a function from a query to a query (Rails `relation.scope_name`):
@@ -3528,6 +3520,18 @@ pub(crate) fn lead_with_default_scope(ast: &mut SelectAst, hops: &[crate::load::
 pub(crate) fn related_query_of_values<R: Relation>(
     owner: &[(&'static str, Bind)],
 ) -> Query<R::Target> {
+    let query = unsaved_related_query::<R>(owner);
+    if R::KIND == "belongs_to" {
+        return query;
+    }
+    // Rails refuses to create through an owner that is not saved, whatever key it was given.
+    query.created_via(crate::write::CreateVia::Unsaved {
+        model: <R::Source as Model>::NAME,
+        association: R::NAME,
+    })
+}
+
+fn unsaved_related_query<R: Relation>(owner: &[(&'static str, Bind)]) -> Query<R::Target> {
     let hops = R::hops();
     let Some(first) = hops.first() else {
         return Query::<R::Target>::new().none();
@@ -3642,6 +3646,9 @@ pub(crate) fn related_query_of<R: Relation>(owner: &R::Source, key: &R::Key) -> 
     }
     if let Some(scope) = R::OWNER_SCOPE {
         query = scope(query, owner);
+    }
+    if const { R::THROUGH || R::LINKS.is_some() } {
+        query = query.created_via(crate::write::create_via::<R>(owner, key));
     }
     query
 }
@@ -4112,6 +4119,29 @@ fn decoder<S, I, P: Projection<S, I>>() -> DecodeFn<P::Output> {
 
 fn decode_row<S, I, P: Projection<S, I>>(row: &Row, index: &mut usize) -> Result<P::Output> {
     P::decode(row, index)
+}
+
+/// The `WHERE` of a query, as the text a "not found" error quotes.
+fn conditions_text_of<E: Executor>(ast: &SelectAst, db: &E) -> Option<String> {
+    let mut ast = ast.clone();
+    ast.order.clear();
+    ast.limit = None;
+    ast.offset = None;
+    let statement = crate::render::select(&ast, db.dialect()).ok()?;
+    let sql = statement.sql.as_str();
+    let rest = &sql[sql.find(" WHERE ")? + 1..];
+    let end = [
+        " GROUP BY ",
+        " HAVING ",
+        " ORDER BY ",
+        " LIMIT ",
+        " OFFSET ",
+    ]
+    .iter()
+    .filter_map(|k| rest.find(k))
+    .min()
+    .unwrap_or(rest.len());
+    Some(format!("[{}]", &rest[..end]))
 }
 
 /// A grouped query waiting for its projection.
@@ -4895,6 +4925,11 @@ impl<M: Writable, S> Query<M, S, ()> {
         crate::write::apply_scope::<M>(&mut given, &self.scope_for_create().values);
         // A subtype writes its own discriminator unless the row or the query set one.
         crate::write::sti_default::<M>(&mut given);
+        let via = self.ast.create_via;
+        if !via.values_do() {
+            // Boxed: a rare path would size every `create` future.
+            return Box::pin(via.create::<M, E>(given, db)).await;
+        }
         crate::write::insert_given::<M, E>(given, db).await
     }
 
@@ -4921,7 +4956,8 @@ impl<M: Writable, S> Query<M, S, ()> {
         N: PartialRow<M>,
         I: IntoIterator<Item = N>,
     {
-        crate::write::InsertMany::new(self.scoped_rows(rows))
+        let refused = self.ast.create_via.bulk_refusal();
+        crate::write::InsertMany::new(self.scoped_rows(rows)).__refused(refused)
     }
 
     /// Rails `Book.create_with(..).upsert_all(rows)`.
@@ -4930,7 +4966,8 @@ impl<M: Writable, S> Query<M, S, ()> {
         N: PartialRow<M>,
         I: IntoIterator<Item = N>,
     {
-        crate::upsert::Upsert::__new(self.scoped_rows(rows))
+        let refused = self.ast.create_via.bulk_refusal();
+        crate::upsert::Upsert::__new(self.scoped_rows(rows)).__refused(refused)
     }
 
     /// An unsaved row that starts as [`Query::create`] would start it (Rails `relation.new`
@@ -5040,8 +5077,9 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
     /// Update the rows with these keys, one `update` each, callbacks included (Rails
     /// `relation.update(ids, attributes_list)`). The receiver's own conditions are not
     /// consulted, as Rails sends it to the class (`none.update(ids, ..)` still updates);
-    /// `change` receives the position of the key in `keys` and that row's changeset. A key
-    /// with no row is `Error::NotFound`.
+    /// `change` receives the position of the key in `keys` and that row's changeset. Every row is
+    /// read first, so a key with no row is `Error::NotFound` before anything is written; a key given
+    /// twice is read twice, and its second write starts from the row as it was read.
     ///
     /// # Errors
     /// `Error::NotFound` for a key with no row, or the first `update` that fails.
@@ -5053,9 +5091,12 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
         F: FnMut(usize, M::Changes<crate::write::OneRow>) -> M::Changes<crate::write::OneRow>,
         M::Changes<crate::write::OneRow>: Into<crate::write::Changes<M, crate::write::OneRow>>,
     {
-        let mut stored = Vec::new();
-        for (i, key) in keys.into_iter().enumerate() {
-            let row = M::__in_find(key, db).await?;
+        let mut rows = Vec::new();
+        for key in keys {
+            rows.push(M::__in_find(key, db).await?);
+        }
+        let mut stored = Vec::with_capacity(rows.len());
+        for (i, row) in rows.into_iter().enumerate() {
             let changes: crate::write::Changes<M, crate::write::OneRow> =
                 change(i, row.change()).into();
             stored.push(changes.__in_update(db).await?);

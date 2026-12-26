@@ -2,7 +2,7 @@
 //!
 //! - `composed_of` is `impl Composed<Customer> for Address` (`ar::assoc::q3`);
 //!   `where(address: addr)` is `filter(addr.matches())`, an array is
-//!   `filter(Cond::any_of(..))`, `nil` is `filter(Address::blank())`. `customers(:david).address` is `Address::compose(&row)`.
+//!   `filter(Address::matches_any(..))`, `nil` is `filter(Address::blank())`. `customers(:david).address` is `Address::compose(&row)`.
 //! - `implicit_order_column` is `#[model(implicit_order_column = [..])]`; `query_constraints` is the same
 //!   ordering columns (`none` ends the list).
 //!
@@ -11,7 +11,7 @@
 
 use loco_orm::Composed;
 use loco_orm_conformance::ar::assoc::q3::*;
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
+use loco_orm_conformance::oracle::{check_pair_equal, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 
 const CUSTOMERS: &[&str] = &["customers"];
@@ -126,11 +126,7 @@ async fn finder__test_hash_condition_find_with_aggregate_having_three_mappings_a
     check("L1522", &david);
     check("L1523", &zaphod);
     let mut found = Customer::query()
-        .filter(Cond::any_of(
-            [&david, &zaphod, &barney]
-                .into_iter()
-                .map(Composed::matches),
-        ))
+        .filter(Composed::matches_any([&david, &zaphod, &barney]))
         .all()
         .on(&tx)
         .await;
@@ -148,19 +144,20 @@ async fn finder__test_hash_condition_find_with_aggregate_having_one_mapping_arra
     let zaphod = Money::compose(&customer(&tx, ZAPHOD).await).unwrap();
     check("L1531", &david);
     check("L1532", &zaphod);
-    let mut found = Customer::query()
-        .filter(Cond::any_of(
-            [&david, &zaphod].into_iter().map(Composed::matches),
-        ))
-        .all()
-        .on(&tx)
-        .await;
+    let customers = Customer::filter(Money::matches_any([&david, &zaphod]));
+    let mut found = customers.clone().all().on(&tx).await;
     if let Ok(rows) = found.as_mut() {
         rows.sort_by_key(|c| c.id);
     }
     check("L1534", &found);
-    // L1535 compares two `to_sql` texts (`IN (50, 62)`); loco-orm's text carries binds and a
-    // column list, so the statement text is not compared here.
+    // `Customer.where(balance: [amount, amount]).to_sql`: one `IN` list.
+    let amounts = Customer::filter(Customer::balance.in_list([david.amount, zaphod.amount]));
+    let dialect = cx.db().dialect();
+    check_pair_equal(
+        "L1535",
+        &amounts.to_sql_inline(dialect).unwrap(),
+        &customers.to_sql_inline(dialect).unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -227,10 +224,7 @@ async fn finder__test_hash_condition_find_with_aggregate_having_three_mappings()
             .await
             .map(|r| Relation("Customer", r)),
     );
-    // `unscope(where: [:address_city, :address_country])` keeps the street condition.
-    let street = Customer::query()
-        .filter(Customer::address_street.eq(address.street.clone()))
-        .order(Customer::id);
+    let street = customers().unscope((Customer::address_city, Customer::address_country));
     check(
         "L1564",
         &street.all().on(&tx).await.map(|r| Relation("Customer", r)),
@@ -273,12 +267,10 @@ async fn finder__test_hash_condition_find_nil_with_aggregate_having_multiple_map
     let cx = Cx::new(CUSTOMERS).await;
     let tx = cx.tx().await;
     let david = customer(&tx, DAVID).await;
-    // `update(address: nil)` writes every mapped column NULL.
+    // `update(address: nil)`
     let cleared = david
         .change()
-        .set(Customer::address_street, None)
-        .set(Customer::address_city, None)
-        .set(Customer::address_country, None)
+        .compose_none::<Address>()
         .update()
         .on(&tx)
         .await
@@ -299,9 +291,7 @@ async fn finder__test_hash_condition_find_empty_array_with_aggregate_having_mult
     let cx = Cx::new(CUSTOMERS).await;
     let tx = cx.tx().await;
     let none = Customer::query()
-        .filter(Cond::any_of(
-            Vec::<&Address>::new().into_iter().map(Composed::matches),
-        ))
+        .filter(Address::matches_any([]))
         .first()
         .on(&tx)
         .await;
@@ -311,7 +301,10 @@ async fn finder__test_hash_condition_find_empty_array_with_aggregate_having_mult
 // ---- implicit_order_column and query_constraints ----
 
 /// `assert_queries_match(/ORDER BY .. LIMIT/i) { .. }`: Rails records `nil` when a statement matches.
-fn ordered(sql: &Sql, tail: &str) -> Option<String> {
+fn ordered<T>(row: &loco_orm::Result<T>, sql: &Sql, tail: &str) -> Option<String> {
+    if let Err(e) = row {
+        return Some(e.to_string());
+    }
     let want = tail.to_lowercase();
     let hit = sql
         .statements
@@ -325,11 +318,10 @@ async fn finder__test_first_with_at_least_implict_order_column() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (r, sql) = capture(OrderedEdge::query().first().on(&tx)).await;
-    let failed = r
-        .err()
-        .map(|e| e.to_string())
-        .or_else(|| ordered(&sql, "ORDER BY edges.source_id ASC LIMIT"));
-    check("L1144", &failed);
+    check(
+        "L1144",
+        &ordered(&r, &sql, "ORDER BY edges.source_id ASC LIMIT"),
+    );
 }
 
 #[tokio::test]
@@ -337,11 +329,10 @@ async fn finder__test_last_with_at_least_implict_order_column() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (r, sql) = capture(OrderedEdge::query().last().on(&tx)).await;
-    let failed = r
-        .err()
-        .map(|e| e.to_string())
-        .or_else(|| ordered(&sql, "ORDER BY edges.source_id DESC LIMIT"));
-    check("L1199", &failed);
+    check(
+        "L1199",
+        &ordered(&r, &sql, "ORDER BY edges.source_id DESC LIMIT"),
+    );
 }
 
 #[tokio::test]
@@ -350,21 +341,21 @@ async fn finder__test_last_with_at_least_query_constraints() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let (r, sql) = capture(OrderedEdge::query().last().on(&tx)).await;
-    let failed = r
-        .err()
-        .map(|e| e.to_string())
-        .or_else(|| ordered(&sql, "ORDER BY edges.source_id DESC LIMIT"));
-    check("L1208", &failed);
+    check(
+        "L1208",
+        &ordered(&r, &sql, "ORDER BY edges.source_id DESC LIMIT"),
+    );
 }
 
 #[tokio::test]
 async fn finder__test_implicit_order_column_is_configurable_with_multiple_values() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(TopicByTitleAuthor::query().last().on(&tx)).await;
+    let (r, sql) = capture(TopicByTitleAuthor::query().last().on(&tx)).await;
     check(
         "L1283",
         &ordered(
+            &r,
             &sql,
             "ORDER BY topics.title DESC, topics.author_name DESC, topics.id DESC LIMIT",
         ),
@@ -376,10 +367,10 @@ async fn finder__test_ordering_does_not_append_primary_keys_or_query_constraints
 ) {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(TopicByAuthorOnly::query().last().on(&tx)).await;
+    let (r, sql) = capture(TopicByAuthorOnly::query().last().on(&tx)).await;
     check(
         "L1294",
-        &ordered(&sql, "ORDER BY topics.author_name DESC LIMIT"),
+        &ordered(&r, &sql, "ORDER BY topics.author_name DESC LIMIT"),
     );
 }
 
@@ -387,77 +378,86 @@ async fn finder__test_ordering_does_not_append_primary_keys_or_query_constraints
 async fn finder__test_implicit_order_set_to_primary_key() {
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(TopicById::query().last().on(&tx)).await;
-    check("L1305", &ordered(&sql, "ORDER BY topics.id DESC LIMIT"));
+    let (r, sql) = capture(TopicById::query().last().on(&tx)).await;
+    check("L1305", &ordered(&r, &sql, "ORDER BY topics.id DESC LIMIT"));
 }
 
 #[tokio::test]
 async fn finder__test_implicit_order_for_model_without_primary_key() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(NonPrimaryKeyOrdered::query().last().on(&tx)).await;
+    let (r, sql) = capture(NonPrimaryKeyOrdered::query().last().on(&tx)).await;
     check(
         "L1316",
-        &ordered(&sql, "ORDER BY non_primary_keys.created_at DESC LIMIT"),
+        &ordered(&r, &sql, "ORDER BY non_primary_keys.created_at DESC LIMIT"),
     );
 }
 
 #[tokio::test]
 async fn finder__test_implicit_order_column_reorders_query_constraints() {
-    let cx = Cx::new(&[]).await;
+    let cx = Cx::new(&["clothing_items"]).await;
     let tx = cx.tx().await;
     let (r, sql) = capture(ClothingByColor::query().first().on(&tx)).await;
     check(
         "L1328",
         &ordered(
+            &r,
             &sql,
             "ORDER BY clothing_items.color ASC, clothing_items.clothing_type ASC LIMIT",
         ),
     );
-    let _ = r;
+    // `assert_kind_of ClothingItem, row`: there is a row, and its type is the model's.
+    check("L1328/0:assert", &r.unwrap().is_some());
 }
 
 #[tokio::test]
 async fn finder__test_implicit_order_column_prepends_query_constraints() {
-    let cx = Cx::new(&[]).await;
+    let cx = Cx::new(&["clothing_items"]).await;
     let tx = cx.tx().await;
     let (r, sql) = capture(ClothingByDescription::query().first().on(&tx)).await;
     check(
         "L1341",
         &ordered(
-            &sql,
+            &r, &sql,
             "ORDER BY clothing_items.description ASC, clothing_items.clothing_type ASC, clothing_items.color ASC LIMIT",
         ),
     );
-    let _ = r;
+    // `assert_kind_of ClothingItem, row`: there is a row, and its type is the model's.
+    check("L1341/0:assert", &r.unwrap().is_some());
 }
 
 #[tokio::test]
 async fn finder__test_last_for_a_model_with_composite_query_constraints() {
-    let cx = Cx::new(&[]).await;
+    let cx = Cx::new(&["clothing_items"]).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(ClothingItem::query().last().on(&tx)).await;
+    let (r, sql) = capture(ClothingItem::query().last().on(&tx)).await;
     check(
         "L2050",
         &ordered(
+            &r,
             &sql,
             "ORDER BY clothing_items.clothing_type DESC, clothing_items.color DESC LIMIT",
         ),
     );
+    // `assert_kind_of ClothingItem, row`: there is a row, and its type is the model's.
+    check("L2050/0:assert", &r.unwrap().is_some());
 }
 
 #[tokio::test]
 async fn finder__test_first_for_a_model_with_composite_query_constraints() {
-    let cx = Cx::new(&[]).await;
+    let cx = Cx::new(&["clothing_items"]).await;
     let tx = cx.tx().await;
-    let (_, sql) = capture(ClothingItem::query().first().on(&tx)).await;
+    let (r, sql) = capture(ClothingItem::query().first().on(&tx)).await;
     check(
         "L2059",
         &ordered(
+            &r,
             &sql,
             "ORDER BY clothing_items.clothing_type ASC, clothing_items.color ASC LIMIT",
         ),
     );
+    // `assert_kind_of ClothingItem, row`: there is a row, and its type is the model's.
+    check("L2059/0:assert", &r.unwrap().is_some());
 }
 
 #[tokio::test]

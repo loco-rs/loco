@@ -88,11 +88,6 @@ async fn adapters__postgresql__bit_string__test_default() {
     if rails_skipped() {
         return;
     }
-    if known_gap(Dialect::Sqlite, "unsaved-default-types")
-        || known_gap(Dialect::Postgres, "unsaved-default-types")
-    {
-        return;
-    }
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
     // `column_defaults[..]` is the default as the database stores it.

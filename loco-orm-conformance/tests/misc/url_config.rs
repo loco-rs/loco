@@ -1,6 +1,7 @@
 //! `database_configurations/url_config_test.rb`: the Rails config keys a URL's query string carries
 //! (`DbConfig::from_url`, D2136).
-use loco_orm::migrate::{DbConfig, QueryCacheSetting, SchemaFile};
+use crate::hash_config::schema_dump;
+use loco_orm::migrate::{DatabaseTasks, DbConfig, QueryCacheSetting, SchemaFormat};
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
@@ -25,23 +26,12 @@ fn query_cache(c: &DbConfig) -> Value {
 #[tokio::test]
 async fn database_configurations__url_config__test_schema_dump_parsing() {
     let _cx = Cx::new(&[]).await;
-    // `schema_dump=false` is nil; a name is that file; none is the default (`schema.rb` in Rails, `schema.rs` here).
-    check(
-        "L10",
-        &(config("schema_dump=false").schema_dump != SchemaFile::Disabled).then_some("schema"),
-    );
-    check(
-        "L13",
-        &match config("schema_dump=db/foo_schema.rb").schema_dump {
-            SchemaFile::Named(file) => file,
-            other => format!("{other:?}"),
-        },
-    );
-    check_held(
-        "L16",
-        &["assert_equal"],
-        config("").schema_dump == SchemaFile::Default,
-    );
+    check("L10", &schema_dump(&config("schema_dump=false")));
+    // Rails answers the value as it was given; the dump goes to that path, not to `db/db/foo_schema.rb`.
+    let named = config("schema_dump=db/foo_schema.rb");
+    let path = DatabaseTasks::new("db").schema_dump_path(&named, SchemaFormat::Source, None);
+    check("L13", &path.map(|p| p.display().to_string()));
+    check("L16", &schema_dump(&config("")));
 }
 
 #[tokio::test]

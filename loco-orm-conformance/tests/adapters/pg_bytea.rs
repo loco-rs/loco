@@ -5,7 +5,9 @@
 //! attribute type to deserialize; here the value is written and read back through the model.
 use loco_orm::prelude::*;
 use loco_orm::raw;
-use loco_orm_conformance::mig::Mig;
+use loco_orm::reflect::Reflect;
+use loco_orm_conformance::ar::assoc::s2::rails_type;
+use loco_orm_conformance::mig::{Mig, Sym};
 use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 
@@ -26,15 +28,6 @@ async fn setup(cx: &Cx) {
     .unwrap();
 }
 
-/// `column.type`: the Rails symbol of the type the database reports.
-fn column_type(sql_type: &str) -> serde_json::Value {
-    let sym = match sql_type {
-        "bytea" => "binary",
-        other => other,
-    };
-    serde_json::json!({ "__sym": sym })
-}
-
 #[tokio::test]
 async fn adapters__postgresql__bytea__test_column() {
     if rails_skipped() {
@@ -43,16 +36,18 @@ async fn adapters__postgresql__bytea__test_column() {
     let mut m = Mig::new().await;
     m.apply(|s| {
         s.create_table("bytea_data_type", |t| {
-            t.binary("payload");
-            t.binary("serialized");
+            t.id();
+            t.binary("payload").null();
+            t.binary("serialized").null();
         });
     })
     .await
     .unwrap();
-    let column = m.catalog().column("bytea_data_type", "payload").await;
+    let column = m.db().schema().column("bytea_data_type", "payload").await;
+    let column = column.unwrap();
     // `@column.is_a?(PostgreSQLColumn)`: the column exists.
     check("L30", &column.is_some());
-    check("L31", &column_type(&column.unwrap().sql_type));
+    check("L31", &Sym::new(rails_type(column.unwrap().ty)));
 }
 
 #[tokio::test]
@@ -88,13 +83,14 @@ async fn adapters__postgresql__bytea__test_read_value() {
     }
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
-    raw::execute("insert into bytea_data_type (payload) VALUES ('\\x1f')")
+    raw::execute("insert into bytea_data_type (payload) VALUES ('\u{1f}')")
         .run()
         .on(cx.db())
         .await
         .unwrap();
     let record = ByteaDataType::first().on(cx.db()).await.unwrap().unwrap();
     check("L62", &record.payload);
+    record.delete().on(cx.db()).await.unwrap();
 }
 
 #[tokio::test]
@@ -111,6 +107,7 @@ async fn adapters__postgresql__bytea__test_read_nil_value() {
         .unwrap();
     let record = ByteaDataType::first().on(cx.db()).await.unwrap().unwrap();
     check("L69", &record.payload);
+    record.delete().on(cx.db()).await.unwrap();
 }
 
 #[tokio::test]
@@ -157,9 +154,11 @@ async fn adapters__postgresql__bytea__test_write_binary() {
     check("L103", &record.payload);
     check(
         "L104",
-        &ByteaDataType::find(record.id)
+        &ByteaDataType::filter(ByteaDataType::id.eq(record.id))
+            .first()
             .on(cx.db())
             .await
+            .unwrap()
             .unwrap()
             .payload,
     );
@@ -185,9 +184,11 @@ async fn adapters__postgresql__bytea__test_write_nil() {
     check("L110", &record.payload);
     check(
         "L111",
-        &ByteaDataType::find(record.id)
+        &ByteaDataType::filter(ByteaDataType::id.eq(record.id))
+            .first()
             .on(cx.db())
             .await
+            .unwrap()
             .unwrap()
             .payload,
     );

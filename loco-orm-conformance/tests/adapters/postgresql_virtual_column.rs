@@ -9,7 +9,7 @@ use loco_orm::raw;
 use loco_orm::reflect::{DbColumn, Reflect};
 use loco_orm_conformance::mig::{rails_column, Mig};
 use loco_orm_conformance::oracle::{
-    check_holds, check_passes, pg18_missing, rails_skipped, Dialect,
+    check_held, check_holds, check_passes, pg18_missing, rails_skipped, Dialect,
 };
 use loco_orm_conformance::prelude::*;
 
@@ -20,6 +20,16 @@ pub struct VirtualColumn {
     pub column1: Option<i32>,
     #[column(generated)]
     pub upper_name: Option<String>,
+    #[column(generated)]
+    pub name_length: Option<i32>,
+}
+
+/// `VirtualColumn` after `reset_column_information`, with the column `test_change_table` adds.
+#[model(table_name = "virtual_columns")]
+pub struct WithLowerName {
+    pub id: i64,
+    #[column(generated)]
+    pub lower_name: Option<String>,
 }
 
 #[model(table_name = "regular_columns")]
@@ -151,7 +161,8 @@ async fn adapters__postgresql__virtual_column__test_virtual_column() {
             .generated
             .is_some(),
     );
-    check("L49", &take(&m, "upper_name").await);
+    let taken = VirtualColumn::query().take().on(m.db()).await.unwrap();
+    check("L49", &taken.unwrap().upper_name);
 }
 
 #[tokio::test]
@@ -168,10 +179,8 @@ async fn adapters__postgresql__virtual_column__test_stored_column() {
             .is_some(),
     );
     // `virtual_stored?` is asserted only on PostgreSQL 18 or later.
-    check(
-        "L56",
-        &take(&m, "name_length").await.parse::<i32>().unwrap_or(-1),
-    );
+    let taken = VirtualColumn::query().take().on(m.db()).await.unwrap();
+    check("L56", &taken.unwrap().name_length);
 }
 
 #[tokio::test]
@@ -194,7 +203,8 @@ async fn adapters__postgresql__virtual_column__test_change_table() {
             .generated
             .is_some(),
     );
-    check("L67", &take(&m, "lower_name").await);
+    let taken = WithLowerName::query().take().on(m.db()).await.unwrap();
+    check("L67", &taken.unwrap().lower_name);
 }
 
 #[tokio::test]
@@ -214,6 +224,12 @@ async fn adapters__postgresql__virtual_column__test_non_persisted_column() {
         })
         .await;
     check_err("L100", &r);
+    let message = "PostgreSQL versions before 18 do not support VIRTUAL (not persisted) generated columns.\nSpecify 'stored: true' option for 'invalid_definition'\n";
+    check_held(
+        "L100#0",
+        &["assert_raises"],
+        r.unwrap_err().to_string().contains(message),
+    );
 }
 
 #[tokio::test]

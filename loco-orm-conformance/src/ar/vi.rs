@@ -8,36 +8,12 @@
 use loco_orm::prelude::*;
 use loco_orm::validate::Validator;
 
-fn d(unscaled: i64, scale: u32) -> Decimal {
-    Decimal::new(unscaled, scale)
-}
-fn big() -> Decimal {
-    // `1_000_000_000.123454`
-    d(1_000_000_000_123_454, 6)
-}
-fn sixty_five_six() -> Decimal {
-    d(656, 1)
-}
-fn p5_target() -> Decimal {
-    d(12345, 2)
-}
-fn max_99_99() -> Decimal {
-    d(9999, 2)
-}
-fn greater_than_one(v: &Decimal) -> std::result::Result<(), String> {
-    if *v > Decimal::ONE {
-        Ok(())
-    } else {
-        Err("must be greater than 1".into())
-    }
-}
-
 /// `attribute :virtual_decimal_number, :decimal`, `equal_to: 1_000_000_000.123454`.
 #[model(table_name = "numeric_data")]
 pub struct ViVirtual {
     pub id: Id<ViVirtual>,
     #[transient(decimal)]
-    #[validate(range(min = big(), max = big(), digits = 15))]
+    #[validate(numericality(equal_to = 1_000_000_000.123_454))]
     pub virtual_decimal_number: Decimal,
 }
 
@@ -46,7 +22,7 @@ pub struct ViVirtual {
 pub struct ViNoPrecision {
     pub id: Id<ViNoPrecision>,
     #[transient(decimal)]
-    #[validate(range(min = sixty_five_six(), max = sixty_five_six(), digits = 15))]
+    #[validate(numericality(equal_to = Decimal::new(656, 1)))]
     pub virtual_decimal_number: Decimal,
 }
 
@@ -55,7 +31,7 @@ pub struct ViNoPrecision {
 pub struct ViPrecision5 {
     pub id: Id<ViPrecision5>,
     #[transient(decimal(precision = 5))]
-    #[validate(range(min = p5_target(), max = p5_target(), digits = 5))]
+    #[validate(numericality(equal_to = 123.45))]
     pub virtual_decimal_number: Decimal,
 }
 
@@ -64,7 +40,7 @@ pub struct ViPrecision5 {
 pub struct ViScale2 {
     pub id: Id<ViScale2>,
     #[transient(decimal(scale = 2))]
-    #[validate(custom = greater_than_one)]
+    #[validate(numericality(greater_than = 1))]
     pub virtual_decimal_number: Decimal,
 }
 
@@ -73,7 +49,7 @@ pub struct ViScale2 {
 pub struct ViPrecision4Scale2 {
     pub id: Id<ViPrecision4Scale2>,
     #[transient(decimal(precision = 4, scale = 2))]
-    #[validate(range(max = max_99_99(), digits = 4))]
+    #[validate(numericality(less_than_or_equal_to = 99.99))]
     pub virtual_decimal_number: Decimal,
 }
 

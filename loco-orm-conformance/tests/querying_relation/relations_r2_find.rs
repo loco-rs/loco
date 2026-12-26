@@ -61,10 +61,13 @@ async fn relations__test_where_with_ar_object() {
 
 #[tokio::test]
 async fn relations__test_where_with_ar_relation() {
+    use loco_orm_conformance::ar::assoc::r3::RPost;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let last = Post::query().last().on(&tx).await.unwrap().unwrap();
-    let posts = Post::filter(Post::author_id.eq(last.author_id.unwrap()))
+    // `author = Post.last.author`, then `Post.all.where(author: author)`.
+    let last = RPost::query().last().on(&tx).await.unwrap().unwrap();
+    let author = last.related(RPost::author).first().on(&tx).await.unwrap();
+    let posts = RPost::filter(RPost::author.is(&author.unwrap()).unwrap())
         .all()
         .on(&tx)
         .await
@@ -80,7 +83,7 @@ async fn relations__test_reorder_with_first() {
     let (post, sql) = capture(
         Post::query()
             .order(Post::title.asc())
-            .unscope(Clause::Order)
+            .reorder(())
             .first()
             .on(&tx),
     )
@@ -101,14 +104,13 @@ async fn relations__test_reorder_with_take() {
     let (post, sql) = capture(
         Post::query()
             .order(Post::title.asc())
-            .unscope(Clause::Order)
+            .reorder(())
             .take()
             .on(&tx),
     )
     .await;
-    // `assert Post.order(:title).reorder(nil).take`: which row `take` returns is not defined
-    // (unordered), so only that there is one is read; L2030 is the check.
-    post.unwrap().unwrap();
+    // Which row `take` returns is not defined (unordered): only that there is one is asked.
+    check_held("L2028", &["assert"], post.unwrap().is_some());
     check(
         "L2030",
         &sql.statements
@@ -146,19 +148,21 @@ async fn relations__test_presence() {
 
 #[tokio::test]
 async fn relations__test_delete_by() {
+    use loco_orm_conformance::ar::assoc::r3::{RAuthor, RPost};
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let before = Post::query().count().on(&tx).await.unwrap();
-    Post::filter(Post::author_id.eq(1))
-        .filter(Post::body.eq("hello"))
-        .delete_all()
+    let david = RAuthor::query().find(1).on(&tx).await.unwrap();
+    let before = RPost::query().count().on(&tx).await.unwrap();
+    david
+        .related(RAuthor::posts)
+        .delete_by(RPost::body.eq("hello"))
         .on(&tx)
         .await
         .unwrap();
-    let after = Post::query().count().on(&tx).await.unwrap();
+    let after = RPost::query().count().on(&tx).await.unwrap();
     check("L2058", &(after - before));
-    let deleted = Author::filter(Author::id.eq(Id::new(1)))
-        .delete_all()
+    let deleted = RAuthor::query()
+        .delete_by(RAuthor::id.eq(david.id))
         .on(&tx)
         .await;
     check("L2061", &deleted.map(|n| i64::try_from(n).unwrap()));
@@ -188,14 +192,19 @@ async fn relations__test_distinct() {
                 .id,
         );
     }
-    let query = || Tag::filter(Tag::id.in_list(ids.clone())).select(Tag::name);
-    let names = query().all().on(&tx).await.unwrap();
+    let query = || Tag::filter(Tag::id.in_list(ids.clone()));
+    let names = query().select(Tag::name).all().on(&tx).await.unwrap();
     check("L1855", &names);
-    let (_, sql) = capture(query().distinct().all().on(&tx)).await;
+    // `query.distinct` and `query.distinct(true)` are the one call.
+    let distinct = || query().distinct().select(Tag::name).all();
+    let (names, sql) = capture(distinct().on(&tx)).await;
+    check("L1856/0:assert_equal", &names.unwrap());
     check_sql("L1856", &sql);
-    // `query.distinct(true).map(&:name)` is the same DISTINCT statement as `distinct`.
+    let (names, sql) = capture(distinct().on(&tx)).await;
+    check("L1859/0:assert_equal", &names.unwrap());
     check_sql("L1859", &sql);
-    // `query.distinct(true).distinct(false)` switches it off again: the plain query.
-    let plain = query().all().on(&tx).await.unwrap();
-    check("L1862", &plain);
+    // `query.distinct(true).distinct(false)` takes it off again.
+    let plain = query().distinct().unscope(Clause::Distinct);
+    let names = plain.select(Tag::name).all().on(&tx).await.unwrap();
+    check("L1862", &names);
 }

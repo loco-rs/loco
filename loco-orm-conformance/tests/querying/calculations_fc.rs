@@ -10,13 +10,15 @@ use loco_orm_conformance::ar::assoc::q6::{CommentsRatings, DevComment, DevPost, 
 use loco_orm_conformance::ar::assoc::t1::{Minivan, Speedometer};
 use loco_orm_conformance::ar::assoc::t2::DependentFirm;
 use loco_orm_conformance::ar::assoc::Company;
-use loco_orm_conformance::ar::cr::CrBook;
+use loco_orm_conformance::ar::cr::{CrBook, CrOrder};
 use loco_orm_conformance::ar::fc::{FcCompany, FcContract};
 use loco_orm_conformance::ar::Account;
 use loco_orm_conformance::fixtures;
 use loco_orm_conformance::grouped;
 use loco_orm_conformance::int_enums::enum_name;
-use loco_orm_conformance::models::{Book, Club, CpkBook, CpkChapter, Having, Post, T1NeedQuoting};
+use loco_orm_conformance::models::{
+    Book, Club, CpkBook, Having, Organization, Post, T1NeedQuoting,
+};
 use loco_orm_conformance::oracle::{rails_skipped, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
@@ -44,6 +46,17 @@ fn first_bind() -> &'static str {
         OracleDialect::Sqlite => "?",
     }
 }
+
+/// `Client`: `belongs_to :firm, foreign_key: "client_of"`.
+#[model(table_name = "companies")]
+#[belongs_to(firm: FirmClient, foreign_key = client_of)]
+pub struct FirmClient {
+    pub id: Id<FirmClient>,
+    #[column(name = "type")]
+    pub type_: Option<String>,
+    pub client_of: Option<Id<FirmClient>>,
+}
+loco_orm_conformance::ser_model!(FirmClient);
 
 /// The class names the `Client` subclasses store in `companies.type`.
 const CLIENT_TYPES: [&str; 4] = [
@@ -91,6 +104,9 @@ fn class_of<M: Model>(_: &M) -> serde_json::Value {
 /// `cpk_books(:cpk_great_author_first_book)`.
 const GREAT_AUTHOR_FIRST_BOOK: (i32, i32) = (550_090_038, 342_015_473);
 
+/// `cpk_orders(:cpk_book_order_1)`: `(shop_id, id)`.
+const BOOK_ORDER_1: (i32, i64) = (37_647_470, 75_294_940);
+
 #[tokio::test]
 async fn calculations__test_count_for_a_composite_primary_key_model() {
     let cx = Cx::new(FIXTURES).await;
@@ -118,37 +134,26 @@ async fn calculations__test_group_by_count_for_a_composite_primary_key_model() {
         .await
         .unwrap();
     let by_author = || CpkBook::filter(CpkBook::author_id.eq(book.author_id));
-    let grouped_count = by_author()
-        .group(CpkBook::author_id)
-        .select((CpkBook::author_id, count()))
-        .all()
-        .on(&tx)
-        .await;
-    // Rails compares the grouped count with `{ book.author_id => count }`; the recorded hash
-    // is that value.
-    check("L456", &grouped_count.map(grouped::map));
+    let expected = (book.author_id, by_author().count().on(&tx).await.unwrap());
+    let grouped_count = by_author().group(CpkBook::author_id).count().on(&tx).await;
+    // Rails compares the grouped count with `{ book.author_id => count }`: both sides are the
+    // recorded hash.
+    check("L456#0", &grouped::map([expected]));
+    check("L456#0", &grouped_count.map(grouped::map));
 }
 
 #[tokio::test]
 async fn calculations__test_count_for_a_composite_primary_key_model_with_includes_and_references() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `includes(:chapters).references(:chapters)` is the distinct left join on both key columns.
-    let counts = async {
-        let all = CpkBook::query().count().on(&tx).await?;
-        let joined = CpkBook::query()
-            .left_join_on::<CpkChapter, _, _>(
-                CpkChapter::author_id.eq(CpkBook::author_id) & CpkChapter::book_id.eq(CpkBook::id),
-            )
-            .distinct()
-            .count()
-            .on(&tx)
-            .await?;
-        Ok::<_, loco_orm::Error>((all, joined))
-    }
-    .await;
+    // `includes(:chapters).references(:chapters)` is an eager load.
+    let all = CrBook::query().count().on(&tx).await;
+    let joined = CrBook::query()
+        .eager_load(CrBook::chapters)
+        .count()
+        .on(&tx)
+        .await;
     // `assert_equal Cpk::Book.count, <the joined count>`: both sides are the recorded value.
-    let (all, joined) = counts.unwrap();
     check("L460#0", &all);
     check("L460#0", &joined);
 }
@@ -157,16 +162,19 @@ async fn calculations__test_count_for_a_composite_primary_key_model_with_include
 async fn calculations__test_group_by_a_belongs_to_association_with_a_composite_primary_key_model() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Cpk::Book.group(:order).count`: the counts by the composite foreign key, then each
-    // key's record (D526).
-    let grouped_count = CrBook::query()
+    let order = CrOrder::find(BOOK_ORDER_1).on(&tx).await.unwrap();
+    let books = || {
+        CrBook::filter(CrBook::shop_id.eq(order.shop_id) & CrBook::order_id.eq(i64::from(order.id)))
+    };
+    check("L466", &books().exists().on(&tx).await);
+    let result = books()
         .group_by_relation(CrBook::order)
         .on(&tx)
-        .await;
-    // L470's hash is keyed by a record with creation timestamps (the oracle skips its value);
-    // L466's `assert_predicate .., :any?` is the live check that a group was found.
-    check("L466", &grouped_count.as_ref().is_ok_and(|g| !g.is_empty()));
-    check("L470", &grouped_count.map(grouped::map));
+        .await
+        .unwrap();
+    let count = books().count().on(&tx).await.unwrap();
+    // The recorded hash is keyed by a record with creation timestamps, which the oracle does not compare.
+    check_held("L470", &["assert_equal"], result == [(Some(order), count)]);
 }
 
 #[tokio::test]
@@ -186,38 +194,34 @@ async fn calculations__test_should_group_by_association_with_non_numeric_foreign
         .on(&tx)
         .await
         .unwrap();
-    // `Minivan.group(:speedometer).count(:all)`: the counts by foreign key, then each key's record.
-    let counts = Minivan::query()
-        .group(Minivan::speedometer_id)
-        .select((Minivan::speedometer_id, count()))
-        .order(Minivan::speedometer_id.asc())
-        .all()
+    let c = Minivan::query()
+        .group_by_relation(Minivan::speedometer)
         .on(&tx)
         .await
         .unwrap();
-    let (key, n) = counts.first().cloned().unwrap();
-    let speedometer = Speedometer::find(key.unwrap()).on(&tx).await.unwrap();
-    check("L573", &class_of(&speedometer));
-    check("L574", &n);
+    let (first_key, count) = c.first().unwrap();
+    check("L573", &class_of(first_key.as_ref().unwrap()));
+    check("L574", count);
 }
 
 #[tokio::test]
 async fn calculations__test_should_sum_scoped_field_with_from() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Organization.clubs` is `from("clubs")`: the same table read through a raw `FROM`.
+    // `Organization.clubs` is `scope :clubs, -> { from("clubs") }`.
     let (counts, sql) = Box::pin(capture(async {
         let all = Club::query().count().on(&tx).await?;
-        let (via_from,) = raw::query::<(i64,)>("SELECT COUNT(*) FROM clubs")
-            .one()
+        let clubs = Organization::query()
+            .from_raw("clubs")
+            .count()
             .on(&tx)
             .await?;
-        Ok::<_, loco_orm::Error>((all, via_from))
+        Ok::<_, loco_orm::Error>((all, clubs))
     }))
     .await;
-    let (all, via_from) = counts.unwrap();
+    let (all, clubs) = counts.unwrap();
     check("L618#0", &all);
-    check("L618#0", &via_from);
+    check("L618#0", &clubs);
     check_sql("L618", &sql);
 }
 
@@ -314,12 +318,10 @@ async fn calculations__test_calculation_with_polymorphic_relation() {
     let tx = cx.tx().await;
     part_with_trinket(&tx).await;
     let joined = || ShipPart::query().joins(ShipPart::trinkets);
-    let (sum, sql) = capture(joined().sum(ShipPart::id.raw()).on(&tx)).await;
+    let sum = joined().sum(ShipPart::id.raw()).on(&tx).await;
     check("L1363", &sum);
-    check_sql("L1363", &sql);
-    // `assert_async_equal`: the same call; its value is the second record (`#1`).
-    let asked = joined().sum(ShipPart::id.raw()).on(&tx).await;
-    check("L1364#1", &asked);
+    let promise = joined().sum_async(ShipPart::id.raw()).on(&tx);
+    check_async("L1364", promise.await).await;
 }
 
 #[tokio::test]
@@ -327,16 +329,11 @@ async fn calculations__test_pluck_joined_with_polymorphic_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     part_with_trinket(&tx).await;
-    let joined = || {
-        ShipPart::query()
-            .joins(ShipPart::trinkets)
-            .select(ShipPart::id)
-    };
-    let (ids, sql) = capture(joined().all().on(&tx)).await;
+    let joined = || ShipPart::query().joins(ShipPart::trinkets);
+    let ids = joined().pluck(ShipPart::id).on(&tx).await;
     check("L1383", &ids);
-    check_sql("L1383", &sql);
-    let asked = joined().all().on(&tx).await;
-    check("L1384#1", &asked);
+    let promise = joined().select(ShipPart::id).load_async().on(&tx);
+    check_async("L1384", promise.await).await;
 }
 
 #[tokio::test]
@@ -344,14 +341,13 @@ async fn calculations__test_grouped_calculation_with_polymorphic_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     part_with_trinket(&tx).await;
-    let rows = ShipPart::query()
+    let sums = ShipPart::query()
         .joins(ShipPart::trinkets)
         .group(ShipPart::name)
-        .select((ShipPart::name, sum(ShipPart::id.raw())))
-        .all()
+        .sum(ShipPart::id.raw())
         .on(&tx)
         .await;
-    check("L1480", &rows.map(grouped::map));
+    check("L1480", &sums.map(grouped::map));
 }
 
 // ---- loaded relations: `pluck` / `pick` read the rows in hand --------------------------------
@@ -434,22 +430,15 @@ async fn calculations__test_pluck_with_multiple_columns_and_includes() {
         .on(&tx)
         .await
         .unwrap();
-    // `includes(:contracts)` with a pluck of both tables' columns is the left join.
-    // `order("companies.id")` is a string fragment, so the statement is not compared.
-    let read = async {
-        let rows = FcCompany::query()
-            .left_joins(FcCompany::contracts)
-            .order(FcCompany::id.asc())
-            .select((FcCompany::name, FcContract::developer_id))
-            .all()
-            .on(&tx)
-            .await?;
-        let total = FcCompany::query().count().on(&tx).await?;
-        Ok::<_, loco_orm::Error>((rows, total))
-    }
-    .await;
-    let (rows, total) = read.unwrap();
-    check("L1297#0", &total);
+    // `includes(:contracts)` with a pluck of a column of its table is an eager load.
+    let rows = FcCompany::query()
+        .order(FcCompany::id)
+        .eager_load(FcCompany::contracts)
+        .pluck((FcCompany::name, FcContract::developer_id))
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L1297#0", &FcCompany::query().count().on(&tx).await);
     check("L1297#0", &rows.len());
     check("L1298", &rows.first());
     check("L1299", &rows.last());
@@ -518,22 +507,18 @@ async fn calculations__test_calculation_grouped_by_association_doesnt_error_when
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let clients = || EnCompany::filter(EnCompany::type_.in_list(CLIENT_TYPES));
+    let clients = || FirmClient::filter(FirmClient::type_.in_list(CLIENT_TYPES));
     clients()
         .change()
-        .set(EnCompany::client_of, None)
+        .set(FirmClient::client_of, None)
         .update_all()
         .on(&tx)
         .await
         .unwrap();
-    // `Client.group(:firm).count`: every row has no firm, so the one group is `nil`.
-    let counts = clients()
-        .group(EnCompany::client_of)
-        .select((EnCompany::client_of, count()))
-        .all()
-        .on(&tx)
-        .await;
-    check("L1485", &counts.map(grouped::map));
+    let count = clients().count().on(&tx).await.unwrap();
+    check("L1485#0", &grouped::map([(None::<i64>, count)]));
+    let counts = clients().group_by_relation(FirmClient::firm).on(&tx).await;
+    check("L1485#0", &counts.map(grouped::map));
 }
 
 #[tokio::test]
@@ -562,7 +547,14 @@ async fn calculations__test_should_reference_correct_aliases_while_joining_table
     )
     .await;
     check("L1489", &counted);
-    check_sql("L1489", &sql);
+    // The recorded statements hold the clock of the insert, so the aliases are compared here.
+    check_held(
+        "L1489#0",
+        &["assert_nothing_raised"],
+        sql.only().contains(
+            r#"LEFT OUTER JOIN "comments" AS "comments_ratings" ON "comments_ratings"."id" = "ratings"."comment_id""#,
+        ),
+    );
 }
 
 #[tokio::test]
@@ -570,20 +562,15 @@ async fn calculations__test_group_by_attribute_with_custom_type() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `status` is an integer enum; Rails names each group by its label.
-    let counts = Book::query()
-        .group(Book::status)
-        .select((Book::status, count()))
-        .all()
-        .on(&tx)
-        .await;
-    check(
-        "L1541",
-        &counts.map(|rows| grouped::map(named(rows, "status"))),
-    );
+    let counts = Book::query().group(Book::status).count().on(&tx).await;
+    check("L1541", &counts.map(|c| grouped::map(named(c, "status"))));
 }
 
 /// The groups of an integer enum column, keyed by the label Rails prints for each stored value.
-fn named<V>(rows: Vec<(Option<i32>, V)>, column: &str) -> Vec<(Option<&'static str>, V)> {
+fn named<V>(
+    rows: impl IntoIterator<Item = (Option<i32>, V)>,
+    column: &str,
+) -> Vec<(Option<&'static str>, V)> {
     rows.into_iter()
         .map(|(stored, v)| {
             (
@@ -610,42 +597,14 @@ async fn calculations__test_aggregate_attribute_on_enum_type() {
         &Book::query().maximum(Book::difficulty).on(&tx).await,
     );
     let by_status = || Book::query().group(Book::status);
-    let sums = by_status()
-        .select((Book::status, sum(Book::status)))
-        .all()
-        .on(&tx)
-        .await;
-    check(
-        "L1549",
-        &sums.map(|rows| grouped::map(named(rows, "status"))),
-    );
-    let sums = by_status()
-        .select((Book::status, sum(Book::difficulty)))
-        .all()
-        .on(&tx)
-        .await;
-    check(
-        "L1550",
-        &sums.map(|rows| grouped::map(named(rows, "status"))),
-    );
-    let mins = by_status()
-        .select((Book::status, min(Book::difficulty)))
-        .all()
-        .on(&tx)
-        .await;
-    check(
-        "L1551",
-        &mins.map(|rows| grouped::map(named(rows, "status"))),
-    );
-    let maxes = by_status()
-        .select((Book::status, max(Book::difficulty)))
-        .all()
-        .on(&tx)
-        .await;
-    check(
-        "L1552",
-        &maxes.map(|rows| grouped::map(named(rows, "status"))),
-    );
+    let sums = by_status().sum(Book::status).on(&tx).await;
+    check("L1549", &sums.map(|c| grouped::map(named(c, "status"))));
+    let sums = by_status().sum(Book::difficulty).on(&tx).await;
+    check("L1550", &sums.map(|c| grouped::map(named(c, "status"))));
+    let mins = by_status().minimum(Book::difficulty).on(&tx).await;
+    check("L1551", &mins.map(|c| grouped::map(named(c, "status"))));
+    let maxes = by_status().maximum(Book::difficulty).on(&tx).await;
+    check("L1552", &maxes.map(|c| grouped::map(named(c, "status"))));
 }
 
 #[tokio::test]
@@ -656,15 +615,14 @@ async fn calculations__test_group_by_with_order_by_virtual_count_attribute() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `order(:count)` on PostgreSQL is the row count of each group.
-    let rows = Post::query()
+    let greatest = Post::query()
         .group(Post::type_)
-        .select((Post::type_, max(Post::legacy_comments_count)))
-        .order(count().asc())
+        .order(count())
         .limit(2)
-        .all()
+        .maximum(Post::legacy_comments_count)
         .on(&tx)
         .await;
-    check("L1236", &rows.map(grouped::map));
+    check("L1236", &greatest.map(grouped::map));
 }
 
 #[tokio::test]
@@ -674,8 +632,7 @@ async fn calculations__test_group_alias_is_properly_quoted() {
     // `NeedQuoting.group(:name).count` over a table whose name starts with a digit.
     let counts = T1NeedQuoting::query()
         .group(T1NeedQuoting::name)
-        .select((T1NeedQuoting::name, count()))
-        .all()
+        .count()
         .on(&tx)
         .await;
     check("L1780", &counts.map(grouped::map));

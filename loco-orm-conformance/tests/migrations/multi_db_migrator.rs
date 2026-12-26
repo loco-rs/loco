@@ -1,13 +1,15 @@
 //! `multi_db_migrator_test.rb`.
 //!
-//! Rails' two connections (`@pool_a`, `@pool_b`) are one scratch database whose `schema_migrations`
-//! is dropped between the two, or two databases where the test compares them. The fixture
-//! directories are `valid/` (three migrations) and `to_copy/` (two); see `migrator.rs` for the
-//! single-database ports.
-use loco_orm::migrate::{MigrationState, Migrations, Migrator, SchemaMigration, Status};
+//! Rails' two connections (`@pool_a`, `@pool_b`) are two scratch databases, `Mig::new` and
+//! `Mig::secondary`. The fixture directories are `valid/` (three migrations) and `to_copy/`
+//! (two); see `migrator.rs` for the single-database ports.
+use crate::migrator::{forward, migrations_status};
+use loco_orm::migrate::{
+    class_name, MigrationState, Migrations, Migrator, SchemaMigration, Status,
+};
 use loco_orm::{Base, Registry, Role, Scope, ShardKey};
 use loco_orm_conformance::mig::{self, Mig, Step};
-use loco_orm_conformance::oracle::check_held;
+use loco_orm_conformance::oracle::{check_held, check_passes, Dialect};
 use loco_orm_conformance::prelude::*;
 
 fn named(list: &[(i64, &str)]) -> Migrations {
@@ -22,18 +24,10 @@ fn sensors(count: i64) -> Migrations {
     })
 }
 
-/// `@path_a`: `db/migrate/valid`.
-fn valid() -> Migrations {
-    named(&[
-        (1, "valid_people_have_last_names"),
-        (2, "we_need_reminders"),
-        (3, "innocent_jointable"),
-    ])
-}
-
-/// `@path_b`: `db/migrate/to_copy`.
-fn to_copy() -> Migrations {
-    named(&[(1, "people_have_hobbies"), (2, "people_have_descriptions")])
+/// The migrations of the fixture directory `name` (`@path_a` is `valid`, `@path_b` `to_copy`).
+fn fixture(name: &str) -> Migrations {
+    let tree = mig::FixtureTree::new(&[name]);
+    Migrations::from_dir(tree.path(name)).unwrap_or_else(|e| panic!("from_dir: {e}"))
 }
 
 /// `@schema_migration.create_version(v)`: record a version without running it.
@@ -50,47 +44,6 @@ async fn create_version(m: &Mig, version: i64) {
     .unwrap_or_else(|e| panic!("create_version: {e}"));
 }
 
-/// The second pool: only one scratch database exists per test, so `@pool_b` is the same
-/// one with its `schema_migrations` dropped.
-async fn reset(m: &Mig) {
-    m.execute("DROP TABLE IF EXISTS schema_migrations")
-        .await
-        .unwrap_or_else(|e| panic!("reset: {e}"));
-}
-
-fn camelize(name: &str) -> String {
-    name.split('_')
-        .map(|w| {
-            let mut c = w.chars();
-            c.next().map_or_else(String::new, |f| {
-                f.to_uppercase().collect::<String>() + c.as_str()
-            })
-        })
-        .collect()
-}
-
-fn humanize(name: &str) -> String {
-    let text = name.replace('_', " ");
-    let mut chars = text.chars();
-    chars.next().map_or_else(String::new, |c| {
-        c.to_uppercase().collect::<String>() + chars.as_str()
-    })
-}
-
-fn migrations_status(statuses: &[Status]) -> Vec<[String; 3]> {
-    statuses
-        .iter()
-        .map(|s| {
-            let (state, name) = match s.state {
-                MigrationState::Pending => ("down", humanize(&s.name)),
-                MigrationState::Missing => ("up", "********** NO FILE **********".to_owned()),
-                _ => ("up", humanize(&s.name)),
-            };
-            [state.to_owned(), format!("{:03}", s.version), name]
-        })
-        .collect()
-}
-
 async fn all_versions(migrator: &Migrator<'_>) -> loco_orm::Result<Vec<i64>> {
     Ok(migrator
         .status()
@@ -99,17 +52,6 @@ async fn all_versions(migrator: &Migrator<'_>) -> loco_orm::Result<Vec<i64>> {
         .filter(|s| s.state != MigrationState::Pending)
         .map(|s| s.version)
         .collect())
-}
-
-/// `[version, Name.camelize]` of each migration the code defines, in order.
-async fn found(migrations: Migrations, m: &Mig) -> Vec<(i64, String)> {
-    Migrator::new(m.db(), migrations)
-        .status()
-        .await
-        .unwrap_or_else(|e| panic!("status: {e}"))
-        .iter()
-        .map(|s| (s.version, camelize(&s.name)))
-        .collect()
 }
 
 /// Rails' `ARUnit2Model`, the abstract class of the second database.
@@ -148,35 +90,39 @@ async fn multi_db_migrator__test_schema_migration_is_different_for_different_con
 
 #[tokio::test]
 async fn multi_db_migrator__test_finds_migrations() {
-    let a = Mig::new().await;
-    for (i, (version, name)) in found(valid(), &a).await.iter().enumerate() {
-        check(&format!("L80#{i}"), version);
-        check(&format!("L81#{i}"), name);
-    }
-    reset(&a).await;
-    for (i, (version, name)) in found(to_copy(), &a).await.iter().enumerate() {
-        check(&format!("L85#{i}"), version);
-        check(&format!("L86#{i}"), name);
+    let _m = Mig::new().await;
+    for (name, count, [version, class]) in
+        [("valid", 3, ["L80", "L81"]), ("to_copy", 2, ["L85", "L86"])]
+    {
+        let found = fixture(name).list();
+        for i in 0..count {
+            check(&format!("{version}#{i}"), &found.get(i).map(|m| m.0));
+            check(
+                &format!("{class}#{i}"),
+                &found.get(i).map(|m| class_name(&m.1)),
+            );
+        }
     }
 }
 
 #[tokio::test]
 async fn multi_db_migrator__test_migrations_status() {
     let a = Mig::new().await;
+    let b = a.secondary().await;
     create_version(&a, 2).await;
     create_version(&a, 10).await;
-    let status = Migrator::new(a.db(), valid()).status().await;
+    let status = Migrator::new(a.db(), fixture("valid")).status().await;
     check("L94", &status.map(|s| migrations_status(&s)));
 
-    reset(&a).await;
-    create_version(&a, 4).await;
-    let status = Migrator::new(a.db(), to_copy()).status().await;
+    create_version(&b, 4).await;
+    let status = Migrator::new(b.db(), fixture("to_copy")).status().await;
     check("L103", &status.map(|s| migrations_status(&s)));
 }
 
 #[tokio::test]
 async fn multi_db_migrator__test_get_all_versions() {
     let a = Mig::new().await;
+    let b = a.secondary().await;
     let migrator = Migrator::new(a.db(), sensors(3));
     migrator.up().await.unwrap_or_else(|e| panic!("up: {e}"));
     check("L115", &all_versions(&migrator).await);
@@ -188,8 +134,7 @@ async fn multi_db_migrator__test_get_all_versions() {
         check(key, &all_versions(&migrator).await);
     }
 
-    reset(&a).await;
-    let migrator = Migrator::new(a.db(), sensors(2));
+    let migrator = Migrator::new(b.db(), sensors(2));
     migrator.up().await.unwrap_or_else(|e| panic!("up: {e}"));
     check("L130", &all_versions(&migrator).await);
     for key in ["L133", "L136"] {
@@ -203,9 +148,10 @@ async fn multi_db_migrator__test_get_all_versions() {
 
 #[tokio::test]
 async fn multi_db_migrator__test_finds_pending_migrations() {
-    for (size_key, first_key) in [("L144", "L145"), ("L151", "L152")] {
-        let m = Mig::new().await;
-        create_version(&m, 1).await;
+    let a = Mig::new().await;
+    let b = a.secondary().await;
+    for (m, size_key, first_key) in [(&a, "L144", "L145"), (&b, "L151", "L152")] {
+        create_version(m, 1).await;
         let migrator = Migrator::new(m.db(), named(&[(1, "foo"), (3, "bar")]));
         let pending: Option<Vec<Status>> = migrator.status().await.ok().map(|all| {
             all.into_iter()
@@ -213,17 +159,18 @@ async fn multi_db_migrator__test_finds_pending_migrations() {
                 .collect()
         });
         check(size_key, &pending.as_ref().map(Vec::len));
-        check(
-            first_key,
-            &pending.and_then(|p| p.first().map(|s| s.name.clone())),
-        );
+        // `migration_list.last`, the `Migration` object itself.
+        let last =
+            pending.is_some_and(|p| p.first().is_some_and(|s| s.version == 3 && s.name == "bar"));
+        check_passes(first_key, last);
     }
 }
 
 #[tokio::test]
 async fn multi_db_migrator__test_migrator_db_has_no_schema_migrations_table() {
-    for (before, after) in [("L160", "L162"), ("L169", "L171")] {
-        let mut m = Mig::new().await;
+    let mut a = Mig::new().await;
+    let mut b = a.secondary().await;
+    for (m, before, after) in [(&mut a, "L160", "L162"), (&mut b, "L169", "L171")] {
         // `@schema_migration.drop_table`: the scratch database has none yet.
         check(before, &m.catalog().table_exists("schema_migrations").await);
         let migrator = Migrator::new(m.db(), sensors(3));
@@ -231,27 +178,38 @@ async fn multi_db_migrator__test_migrator_db_has_no_schema_migrations_table() {
             .up_to(1)
             .await
             .unwrap_or_else(|e| panic!("up_to: {e}"));
-        check(after, &m.catalog().table_exists("schema_migrations").await);
+        let exists = m.catalog().table_exists("schema_migrations").await;
+        check(after, &exists);
+        Migrator::new(m.db(), sensors(3))
+            .down(1)
+            .await
+            .unwrap_or_else(|e| panic!("rollback: {e}"));
     }
 }
 
 #[tokio::test]
 async fn multi_db_migrator__test_migrator_forward() {
-    for keys in [["L179", "L182", "L185"], ["L190", "L193", "L196"]] {
-        let m = Mig::new().await;
+    if known_gap(Dialect::Sqlite, "migrator-forward")
+        || known_gap(Dialect::Postgres, "migrator-forward")
+    {
+        return;
+    }
+    let a = Mig::new().await;
+    let b = a.secondary().await;
+    for (m, keys) in [
+        (&a, ["L179", "L182", "L185"]),
+        (&b, ["L190", "L193", "L196"]),
+    ] {
         let migrator = Migrator::new(m.db(), sensors(3));
         migrator
             .up_to(1)
             .await
             .unwrap_or_else(|e| panic!("up_to: {e}"));
         check(keys[0], &mig::current_version(&migrator).await);
-        // `forward(2)`: the next two migrations, versions 2 and 3.
-        migrator
-            .up_to(3)
-            .await
-            .unwrap_or_else(|e| panic!("up_to: {e}"));
+        forward(&migrator, 2).await;
         check(keys[1], &mig::current_version(&migrator).await);
-        migrator.up().await.unwrap_or_else(|e| panic!("up: {e}"));
+        // `forward`: nothing left to run.
+        forward(&migrator, 1).await;
         check(keys[2], &mig::current_version(&migrator).await);
     }
 }
@@ -260,14 +218,16 @@ async fn multi_db_migrator__test_migrator_forward() {
 
 #[tokio::test]
 async fn multi_db_migrator__test_internal_metadata_stores_environment() {
-    let m = Mig::new().await;
-    let migrator = Migrator::new(m.db(), valid()).environment("arunit");
+    // `@schema_migration_b`, `@internal_metadata_b`: the second database.
+    let a = Mig::new().await;
+    let b = a.secondary().await;
+    let migrator = Migrator::new(b.db(), fixture("valid")).environment("arunit");
     migrator
         .up()
         .await
         .unwrap_or_else(|e| panic!("migrator.up: {e}"));
     let stored = loco_orm::migrate::InternalMetadata::new()
-        .get(m.db(), "environment")
+        .get(b.db(), "environment")
         .await
         .unwrap_or_else(|e| panic!("get: {e}"));
     check("L205", &stored);

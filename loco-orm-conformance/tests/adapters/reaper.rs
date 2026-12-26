@@ -235,9 +235,15 @@ async fn reaper__test_reap_flush_on_discarded_pool() {
     let db = new_pool("discarded", None).await;
     let pool = db.connection_pool();
     pool.discard().await;
+    // `pool.reap; pool.flush`: neither finds a slot in a discarded pool.
     pool.reap();
-    pool.flush(Some(0.0)).await;
-    check_held("L141", &["assert_nothing_raised"], pool.discarded());
+    let idle = PoolSettings::from_pairs(&[]).unwrap().idle_timeout;
+    let closed = pool.flush(idle.map(|t| t.as_secs_f64())).await;
+    check_held(
+        "L141",
+        &["assert_nothing_raised"],
+        closed == 0 && pool.connections().is_empty(),
+    );
 }
 
 #[tokio::test]

@@ -309,11 +309,20 @@ async fn migration__unique_constraint__test_remove_non_existing_unique_constrain
         return;
     }
     let mut m = sections().await;
-    // L215 also matches Rails' message text, which is not loco-orm's.
     let r = m
         .apply(|s| s.remove_unique_constraint_named("sections", "nonexistent"))
         .await;
     check_err("L215", &r);
+    let message = r
+        .as_ref()
+        .err()
+        .map(ToString::to_string)
+        .unwrap_or_default();
+    check_held(
+        "L215/2:assert",
+        &["assert"],
+        message.contains("Table 'sections' has no unique constraint"),
+    );
 }
 
 #[tokio::test]
@@ -398,11 +407,13 @@ async fn migration__unique_constraint__test_added_deferrable_initially_immediate
                 .update()
                 .on(tx)
                 .await?;
-            Err(loco_orm::Error::Configuration("Rollback".to_owned()))
+            tx.set_rollback_only();
+            Ok(())
         })
         .await;
-    // `assert_nothing_raised` records the block's value, `nil`, when it ended in the
-    // rollback and not in a violation.
-    let rolled_back = matches!(&rolled, Err(loco_orm::Error::Configuration(m)) if m == "Rollback");
-    check("L152", &mig::returned(rolled_back, serde_json::Value::Null));
+    // `assert_nothing_raised` records the block's value, `nil`.
+    check(
+        "L152",
+        &mig::returned(rolled.is_ok(), serde_json::Value::Null),
+    );
 }

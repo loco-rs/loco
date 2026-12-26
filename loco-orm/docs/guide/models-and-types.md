@@ -170,11 +170,13 @@ impl Composed<Note> for Address {
 }
 
 Note::query().filter(home.matches()).all().on(db).await?;            // street = ? AND city = ?
-Note::query().filter(Cond::any_of([&home, &elm].map(Composed::matches))).all().on(db).await?; // (.. AND ..) OR (.. AND ..); [] matches nothing
+Note::query().filter(Address::matches_any([&home, &elm])).all().on(db).await?; // (.. AND ..) OR (.. AND ..); [] matches nothing
 Note::query().filter(Address::blank()).all().on(db).await?; // both columns IS NULL
 let home = Address::compose(&row);                             // `note.address`
 # Ok(()) }
 ```
+
+`matches_any` of a value held in one column is one list, `balance IN (50, 62)`, as in Rails.
 
 **`implicit_order_column` is a model option.** `first`, `last`, `nth`, `nth_last` and `paginate`
 order a query that has no order by these columns, then by the key, as Rails does. A trailing `none`

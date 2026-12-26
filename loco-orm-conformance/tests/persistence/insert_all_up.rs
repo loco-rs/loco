@@ -175,10 +175,13 @@ async fn insert_all__test_upsert_all_resets_relation() {
         .await
         .unwrap();
     let mut logs = developer.assoc(BkDeveloper::audit_logs).collection();
-    logs.load().on(&tx).await.unwrap();
+    // The developer's own audit log is the row the upsert meets.
+    let stored = logs.load().on(&tx).await.unwrap()[0].id;
     let from = logs.loaded();
     let write = logs
-        .upsert_all([BkAuditLog::new().set(BkAuditLog::message, "event")])
+        .upsert_all([BkAuditLog::new()
+            .set(BkAuditLog::id, stored)
+            .set(BkAuditLog::message, "event")])
         .on_conflict(BkAuditLog::id)
         .update_all_columns();
     logs.write(write, &tx).await.unwrap();

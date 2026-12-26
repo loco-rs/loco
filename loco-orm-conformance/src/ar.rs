@@ -1324,25 +1324,10 @@ crate::ser_model!(PresentNameHuman);
 #[model(table_name = "numeric_data")]
 pub struct BalancedNumeric {
     pub id: Id<BalancedNumeric>,
-    #[validate(range(min = balance(), max = balance()))]
+    #[validate(numericality(equal_to = 10_000_000.12))]
     pub bank_balance: Option<Decimal>,
 }
 crate::ser_model!(BalancedNumeric);
-
-fn balance() -> Decimal {
-    Decimal::new(1_000_000_012, 2)
-}
-
-/// `Interest` with `validates_presence_of :human` (`association_validation_test`): the
-/// `belongs_to` is present when its key is.
-#[model(table_name = "interests")]
-pub struct HumanInterest {
-    pub id: Id<HumanInterest>,
-    pub topic: Option<String>,
-    #[validate(presence)]
-    pub human_id: Option<i32>,
-}
-crate::ser_model!(HumanInterest);
 
 /// Whether `DupTopic`'s `after_initialize` has run (`Topic.after_initialize_called`).
 pub static DUP_TOPIC_INITIALIZED: std::sync::atomic::AtomicBool =

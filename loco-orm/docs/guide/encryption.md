@@ -463,10 +463,13 @@ column seals the current value afresh; it does not return the ciphertext already
 stored value is the JSON message as bytes, as in Rails). `Option<EncryptedJson<T, S>>` encrypts a
 serialized value (`serialize :logo, coder: JSON` + `encrypts :logo`): `T` is written as JSON and the
 JSON is encrypted. Both honour `previous` schemes and `support_unencrypted_data`; neither appears in
-`encrypted_attributes()` or `encrypt`/`decrypt` (those read text columns).
+`encrypted_attributes()` or `encrypt`/`decrypt` (those read text columns). An `EncryptedBytes` column takes
+`#[column(normalize = f)]`, and with a deterministic scheme `eq` finds a value by its current ciphertext.
 
-**Defaults.** `#[column(default)]` is the database's default, so it is stored as plain text and read
-back through `support_unencrypted_data`. For Rails' app-side default (the default is encrypted on
+**Defaults.** `#[column(default)]` is the database's default, so it is stored as plain text. Name it in the
+scheme, `const COLUMN_DEFAULT: Option<&'static str> = Some("<untitled>");`, and a stored value equal to it is
+read as it is, as Rails does with the default it finds in the schema; any other plain text needs
+`support_unencrypted_data`. For Rails' app-side default (the default is encrypted on
 insert) use `#[column(generate = untitled)]` with `fn untitled() -> Encrypted<Det>`.
 
 **Changes.** Dirty tracking compares encrypted columns by plaintext: writing the value a column

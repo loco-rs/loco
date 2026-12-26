@@ -5,12 +5,14 @@
 //! the rows that pass a bound walk `in_batches(..).load(true)`. The composite-key rows are
 //! gapped (`composite-key-batch-order`).
 
+use loco_orm::raw::condition;
 use loco_orm::BatchOrder;
 use loco_orm_conformance::ar::assoc::ck::CkOrder;
 use loco_orm_conformance::ar::assoc::g2::PostSlice;
 use loco_orm_conformance::ar::assoc::l1::StampedDeveloper;
 use loco_orm_conformance::ar::assoc::q6::Subscriber;
 use loco_orm_conformance::models::Post;
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts, :subscribers, :developers, :cpk_orders`; the composite-key orders are not
@@ -34,6 +36,13 @@ fn ordered_by_id(sql: &Sql, tail: &str) -> Option<String> {
     } else {
         Some("no statement matched".to_owned())
     }
+}
+
+/// `assert_kind_of Array, batch; assert_kind_of Post, batch.first` in the `nth` block: the type says the rest, the
+/// first row has to be there.
+fn check_first<T>(key: &str, nth: &mut usize, first: Option<&T>) {
+    check(&format!("{key}/{}:assert", 2 * *nth + 1), &first.is_some());
+    *nth += 1;
 }
 
 /// `@total = Post.count`, taken outside the counted window.
@@ -60,8 +69,6 @@ async fn batches__test_each_should_execute_one_query_per_batch() {
 async fn batches__test_each_should_not_return_query_chain_and_execute_only_one_query() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `find_each` answers the number of rows handed over, never a relation to chain on, so
-    // the recorded `assert_nil result` has no value to compare; the one statement is checked.
     let (walked, sql) = Box::pin(capture(
         Post::query()
             .batch_size(100_000)
@@ -71,6 +78,11 @@ async fn batches__test_each_should_not_return_query_chain_and_execute_only_one_q
     .await;
     walked.unwrap();
     check("L27", &sent(&sql));
+    unchecked(
+        "L27/0:assert_nil",
+        &["assert_nil"],
+        "`find_each` answers the number of rows it handed over, by its type never a query",
+    );
 }
 
 #[tokio::test]
@@ -147,10 +159,14 @@ async fn batches__test_logger_not_required() {
 async fn batches__test_find_in_batches_should_return_batches() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    let mut nth = 0;
     let (walked, sql) = Box::pin(capture(
         Post::query()
             .batch_size(1)
-            .find_in_batches(async |_| Ok(()))
+            .find_in_batches(|batch| {
+                check_first("L117", &mut nth, batch.first());
+                async { Ok(()) }
+            })
             .on(&tx),
     ))
     .await;
@@ -162,13 +178,17 @@ async fn batches__test_find_in_batches_should_return_batches() {
 async fn batches__test_find_in_batches_should_end_at_the_finish_option() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    let mut nth = 0;
     let (walked, sql) = capture(
         Post::query()
             .batch_size(1)
             .in_batches()
             .load(true)
             .finish(5)
-            .each(async |_| Ok(()))
+            .each(|batch| {
+                check_first("L135", &mut nth, batch.rows().unwrap_or_default().first());
+                async { Ok(()) }
+            })
             .on(&tx),
     )
     .await;
@@ -205,10 +225,14 @@ async fn batches__test_find_in_batches_shouldnt_execute_query_unless_needed() {
 async fn batches__test_find_in_batches_should_quote_batch_order() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    let mut nth = 0;
     let (walked, sql) = Box::pin(capture(
         Post::query()
             .batch_size(1)
-            .find_in_batches(async |_| Ok(()))
+            .find_in_batches(|batch| {
+                check_first("L154", &mut nth, batch.first());
+                async { Ok(()) }
+            })
             .on(&tx),
     ))
     .await;
@@ -243,7 +267,9 @@ async fn batches__test_find_in_batches_should_use_any_column_as_primary_key() {
         .on(&tx)
         .await
         .unwrap();
-    check("L266", &nicks);
+    let expected: Vec<_> = by_nick[1..].iter().map(|s| s.nick.clone()).collect();
+    check("L266#0", &expected);
+    check("L266#0", &nicks);
 }
 
 #[tokio::test]
@@ -251,10 +277,14 @@ async fn batches__test_find_in_batches_should_use_any_column_as_primary_key_when
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    let mut nth = 0;
     let (walked, sql) = Box::pin(capture(
         Subscriber::query()
             .batch_size(1)
-            .find_in_batches(async |_| Ok(()))
+            .find_in_batches(|batch| {
+                check_first("L270", &mut nth, batch.first());
+                async { Ok(()) }
+            })
             .on(&tx),
     ))
     .await;
@@ -304,8 +334,7 @@ async fn batches__test_find_in_batches_should_honor_limit_if_no_block_is_passed(
 async fn batches__test_in_batches_touch_all_returns_zero_when_no_batches() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let n = StampedDeveloper::query()
-        .none()
+    let n = StampedDeveloper::filter(condition("1=0"))
         .batch_size(2)
         .in_batches()
         .touch_all(None)
@@ -318,8 +347,7 @@ async fn batches__test_in_batches_touch_all_returns_zero_when_no_batches() {
 async fn batches__test_in_batches_delete_all_returns_zero_when_no_batches() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let n = Post::query()
-        .none()
+    let n = Post::filter(condition("1=0"))
         .batch_size(2)
         .in_batches()
         .delete_all()
@@ -387,19 +415,16 @@ async fn batches__test_in_batches_should_use_any_column_as_primary_key() {
         .start(start)
         .each(async |batch| {
             // `subscribers.concat(relation)` loads the batch's relation.
-            let rows = batch
-                .relation()
-                .order(Subscriber::nick)
-                .all()
-                .on(&tx)
-                .await?;
+            let rows = batch.relation().all().on(&tx).await?;
             nicks.borrow_mut().extend(rows.into_iter().map(|r| r.nick));
             Ok(())
         })
         .on(&tx)
         .await
         .unwrap();
-    check("L772", &nicks.into_inner());
+    let expected: Vec<_> = by_nick[1..].iter().map(|s| s.nick.clone()).collect();
+    check("L772#0", &expected);
+    check("L772#0", &nicks.into_inner());
 }
 
 #[tokio::test]
@@ -407,12 +432,16 @@ async fn batches__test_in_batches_should_use_any_column_as_primary_key_when_star
 {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    let mut nth = 0;
     let (walked, sql) = capture(
         Subscriber::query()
             .batch_size(1)
             .in_batches()
             .load(true)
-            .each(async |_| Ok(()))
+            .each(|batch| {
+                check_first("L776", &mut nth, batch.rows().unwrap_or_default().first());
+                async { Ok(()) }
+            })
             .on(&tx),
     )
     .await;
@@ -427,7 +456,7 @@ async fn limited_total(
     size: u64,
     load: bool,
     ranges: Option<bool>,
-) -> u64 {
+) -> i64 {
     let mut batches = Post::query()
         .limit(limit)
         .batch_size(size)
@@ -436,16 +465,16 @@ async fn limited_total(
     if let Some(r) = ranges {
         batches = batches.use_ranges(r);
     }
-    let mut seen = 0_u64;
+    let seen = std::cell::Cell::new(0);
     batches
-        .each(|batch| {
-            seen += batch.len();
-            async { Ok(()) }
+        .each(async |batch| {
+            seen.set(seen.get() + batch.relation().count().on(tx).await?);
+            Ok(())
         })
         .on(tx)
         .await
         .unwrap();
-    seen
+    seen.get()
 }
 
 #[tokio::test]
@@ -528,6 +557,7 @@ fn by_key() -> Query<CkOrder> {
 async fn batches__test_find_each_iterates_over_composite_primary_key() {
     let cx = Cx::new(&["cpk_orders"]).await;
     let tx = cx.tx().await;
+    let orders = by_key().all().on(&tx).await.unwrap();
     let mut seen: Vec<CkOrder> = Vec::new();
     CkOrder::query()
         .batch_size(1)
@@ -539,9 +569,11 @@ async fn batches__test_find_each_iterates_over_composite_primary_key() {
         .await
         .unwrap();
     for (i, order) in seen.iter().enumerate() {
+        check(&format!("L1058#{i}"), &AsCpk(&orders[i]));
         check(&format!("L1058#{i}"), &AsCpk(order));
     }
-    check("L1061", &seen.len());
+    check("L1061#0", &orders.len());
+    check("L1061#0", &seen.len());
 }
 
 #[tokio::test]
@@ -564,7 +596,8 @@ async fn batches__test_in_batches_with_scope_and_using_composite_primary_key() {
         .unwrap()
         .unwrap();
     let relation = batch.relation().first().on(&tx).await.unwrap().unwrap();
-    check("L1080", &AsCpk(&relation));
+    check("L1080#0", &AsCpk(&firsts[1]));
+    check("L1080#0", &AsCpk(&relation));
 }
 
 // ---- default scopes and batches (unit DS, D217) ----------------------------------------------

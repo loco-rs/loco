@@ -757,12 +757,11 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         Vec::new()
     }
 
-    /// `(parent table, count column)` of each `belongs_to(.., counter_cache = field)`: the
-    /// counters this model already moves, so a `has_many` that names the same column does not
+    /// Each `belongs_to(.., counter_cache = field)`: the counters this model already moves, so a `has_many` that names the same column does not
     /// count the row twice (Rails `inverse_updates_counter_cache?`).
     #[doc(hidden)]
     #[must_use]
-    fn __counted_parents() -> Vec<(&'static str, &'static str)> {
+    fn __counted_parents() -> Vec<CountedParent> {
         Vec::new()
     }
 
@@ -2775,12 +2774,27 @@ pub trait OptionalMorph: Morph {}
 #[doc(hidden)]
 pub const fn require_optional_morph<P: OptionalMorph>(_field: P) {}
 
+/// A counter a model keeps on a parent through `belongs_to(.., counter_cache = column)`.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug)]
+pub struct CountedParent {
+    /// The parent's table.
+    pub table: &'static str,
+    /// The count column on it.
+    pub column: &'static str,
+    /// The columns of the counting model that name the parent.
+    pub link: &'static [&'static str],
+}
+
 /// A `#[polymorphic]` reference that can point at `T`: the type string it stores for `T`,
 /// and the key it holds when it does.
 #[doc(hidden)]
 pub trait MorphTo<T: Keyed>: Morph {
     /// The text stored in the type column for `T`.
     const STORED: &'static str;
+    /// What the key columns store for `record`: its key, or its `primary_key` column.
+    #[doc(hidden)]
+    fn __link(record: &T) -> Bind;
 }
 
 /// A row a finder returns: a model, or a model with loaded relations.
@@ -3299,6 +3313,7 @@ pub trait Record: Keyed {
         let key = self.key();
         let row = row_filter::<Self>(self);
         async move {
+            db.__dirty_cache();
             // A default scope reaches a reload only when it is `all_queries`.
             let mut ast = if Self::ALL_QUERIES {
                 Self::__all_queries_scope(Query::raw()).into_ast()
@@ -3323,6 +3338,7 @@ pub trait Record: Keyed {
         let key = self.key();
         let row = row_filter::<Self>(self);
         async move {
+            db.__dirty_cache();
             let mut ast = Query::<Self>::raw().into_ast();
             crate::query::lift_soft_delete(crate::facts::facts::<Self>(), &mut ast);
             ast.and_filter(row);

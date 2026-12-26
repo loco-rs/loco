@@ -27,16 +27,10 @@ async fn validations__test_validates_acceptance_of_with_non_existent_table() {
 
 #[tokio::test]
 async fn validations__test_validates_acceptance_of_with_undefined_attribute_methods() {
-    let cx = Cx::new(&[]).await;
-    let tx = cx.tx().await;
+    let _cx = Cx::new(&[]).await;
     // `klass.undefine_attribute_methods` has nothing to undefine: the accessors are the struct's.
-    let topic = RrAcceptedTopic::new()
-        .set(RrAcceptedTopic::approved, true)
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L152", &topic.approved);
+    let topic = RrAcceptedTopic::new().set(RrAcceptedTopic::approved, true);
+    check("L152", &topic.attribute(RrAcceptedTopic::approved));
 }
 
 #[tokio::test]

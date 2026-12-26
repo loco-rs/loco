@@ -443,6 +443,22 @@ let unpublished = Author::filter(Author::id.not_in_query(Book::query().select(Bo
 # Ok(()) }
 ```
 
+A grouped query takes the conditions, `HAVING`, joins and order of another one over the same model with `merge` (Rails
+`Book.group(:author_id).merge(other)`). The key stays: a query grouped by the same key can be merged too, and one that
+would change the key is an error when it runs.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn run(db: &Db) -> Result<()> {
+let counts = Book::query()
+    .group(Book::author_id)
+    .merge(Book::filter(Book::id.gt(Id::new(10))))
+    .count().on(db)
+    .await?;
+# let _ = counts;
+# Ok(()) }
+```
+
 `in_query` and `not_in_query` come from the `InQuery` trait (in the prelude) and
 take a `Select` of exactly one column of the left side's type; `Option<T>` columns
 are accepted. Selecting two columns, or a column of another type, is a compile
@@ -1116,7 +1132,9 @@ let old = Book::query().published_before(1975).available().count().on(db).await?
 # Ok(()) }
 ```
 
-The scope's name is still an associated item, so it cannot share a column's name. Code in
+The scope's name is still an associated item, so it cannot share a column's name. A name `Query` has
+as a method (`limit`, `distinct`) does not compile either: chained, it would call that method and drop
+the scope. Code in
 another module imports `BookScopes` to chain (`Book::available()` alone needs nothing).
 Apps write `#[scopes(crate = loco_rs::orm)]`, as with `#[model]`.
 
@@ -2019,7 +2037,10 @@ For a cache that outlives one block (a request, a test) make it with `Cached::ne
 used) and end it with `cache.finish()`. `cache.uncached(..)` reads past the cache while writes
 still empty it; `cache.uncached_clean(..)` leaves it alone; `cache.cached(..)` inside turns it
 back on. `Query::skip_query_cache()` bypasses the cache for one query and what it preloads. A
-`FOR UPDATE` read is never cached. `cache.stats()` counts hits, misses and clears, and
+`FOR UPDATE` read is never cached. A `reload` (of a record, a collection or an association) empties the
+cache first. A write through a cached handle empties every cache over its pool, and the caches of the
+blocks the task is in, over any pool: two pools can reach one database. A `Cached` over another pool
+that is in no enclosing block is not found; call `clear`. `cache.stats()` counts hits, misses and clears, and
 `cache.on_hit(|hit| ..)` sees each read that was answered from memory. A multi-statement write
 needs a transaction: `cache.transaction(async |tx| ..)` hands the block a cached view of it.
 

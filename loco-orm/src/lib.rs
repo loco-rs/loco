@@ -293,7 +293,7 @@ pub use write::dirty::{AttributeChange, ColumnRef, Key, Saved};
 pub use write::{
     Attached, Build, ChangeRow, Collection, CounterCache, Counters, Dependent, Destroy, Entry,
     Graph, InnerError, InsertMany, JoinHooks, ManyRows, Member, NestedError, NestedMany, NewRecord,
-    NewRow, NewValues, OneRow, Owner, Shared, Sibling,
+    NewRow, NewValues, OneRow, Owner, Shared, Sibling, Stamps,
 };
 
 /// The names application code uses without thinking about them: the model macros, the
@@ -427,14 +427,15 @@ pub mod __private {
         ThroughScope, Under, UnderSet, ViaNone, With, WithCount,
     };
     pub use crate::load::{EagerScope, EagerStep, JoinedNested};
+    pub use crate::model::bind_of;
     pub use crate::model::StiWithin;
     pub use crate::model::{__new_from_values, bind_is_blank, secure_token, SecureToken};
     pub use crate::model::{
         related_of, related_through_of, related_unscoped_of, NPlusOneRecord, Record,
     };
     pub use crate::model::{
-        require_optional_morph, Blank, Callbacks, Column, ColumnInfo, Draft, FoundRow,
-        Instantiable, Keyed, Model, ModelTag, Morph, MorphTo, Op, OptionalMorph, Ordered,
+        require_optional_morph, Blank, Callbacks, Column, ColumnInfo, CountedParent, Draft,
+        FoundRow, Instantiable, Keyed, Model, ModelTag, Morph, MorphTo, Op, OptionalMorph, Ordered,
         ScopeNames, SoftDelete, Writable,
     };
     pub use crate::password::{
@@ -445,6 +446,7 @@ pub mod __private {
     pub use crate::query::Lockable;
     pub use crate::query::Readonly;
     pub use crate::query::SameRows;
+    pub use crate::query::ScopedQuery;
     pub use crate::query::ValuesOf;
     pub use crate::query::{parent_missing, requery, scoped, Query, Shaped};
     pub use crate::scope::Scope as ScopeOf;
@@ -488,6 +490,7 @@ pub mod __private {
     };
     pub use crate::write::{normalize_binds, put_morph};
     pub use crate::write::{touch_condition, touch_parent_cols};
+    pub use crate::write::{LinkFn, LinkHabtm, LinkOf, NoLink};
     pub use loco_orm_macros::terminals;
     pub use regex::Regex;
     pub use serde;

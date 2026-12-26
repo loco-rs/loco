@@ -11,6 +11,7 @@
 use chrono::Datelike;
 use loco_orm::sql::greatest;
 use loco_orm::warnings::{WarningAction, WarningPolicy};
+use loco_orm::{AsText, Json};
 use loco_orm_conformance::ar::assoc::h1::select_all;
 use loco_orm_conformance::ar::assoc::i3::{
     AuthorI3, BookI3, JsonBook, ReadonlyNameBook, ShipOff, StampedDeveloper,
@@ -53,28 +54,36 @@ fn result_of(rows: &[Book]) -> serde_json::Value {
     select_all(&columns, &cells)
 }
 
+/// `Book` whose `name` takes a list, stored as its JSON text.
+#[model(table_name = "books")]
+struct ListBook {
+    id: Id<ListBook, i32>,
+    name: Option<AsText<Json<Vec<String>>>>,
+}
+
 #[tokio::test]
 async fn insert_all__test_insert_with_type_casting_and_serialize_is_consistent() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let name = || serde_json::to_string(&vec!["Array"]).unwrap();
-    let created = JsonBook::new()
-        .set(JsonBook::name, name())
+    let name = || AsText(Json(vec!["Array".to_owned()]));
+    let created = ListBook::new()
+        .set(ListBook::name, name())
         .create()
         .on(&tx)
         .await
         .unwrap();
-    let inserted = JsonBook::insert_all([JsonBook::new().set(JsonBook::name, name())])
+    let inserted = ListBook::insert_all([ListBook::new().set(ListBook::name, name())])
         .returning_keys()
         .on(&tx)
         .await
         .unwrap();
-    let created = JsonBook::find(created.id).on(&tx).await.unwrap();
-    let inserted = JsonBook::find(inserted[0]).on(&tx).await.unwrap();
-    let text = |b: &JsonBook| b.name.clone();
-    // Rails' `assert_equal created.name, inserted.name`: both names are the recorded text.
-    check("L58#0", &text(&created));
-    check("L58#0", &text(&inserted));
+    // `assert_equal created.name, inserted.name`: the text each path stored is the recorded one.
+    for id in [created.id, inserted[0]] {
+        let stored = JsonBook::find(Id::<JsonBook, i32>::new(id.into_inner()))
+            .on(&tx)
+            .await;
+        check("L58#0", &stored.map(|b| b.name));
+    }
 }
 
 #[tokio::test]

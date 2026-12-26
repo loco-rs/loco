@@ -5,7 +5,8 @@
 //! rendered SQL and binds; a repeat is answered from memory and sends nothing. Any write
 //! through it empties the cache first, as does a rolled-back transaction block. Nothing is
 //! ambient: the cache lives in the `Cached` value (and in the views it hands out), so a
-//! statement that does not go through it neither reads nor clears it.
+//! statement that does not go through a `Cached` neither reads nor clears one. A write through one
+//! also empties the others over its pool, and those of the blocks the task is in, over any pool.
 
 use std::collections::{HashMap, VecDeque};
 use std::future::Future;
@@ -141,6 +142,42 @@ impl CacheGroup {
             if !std::ptr::eq(Arc::as_ptr(&state), except) {
                 state.clear();
             }
+        }
+    }
+}
+
+/// A cache some executor holds, to empty it from elsewhere.
+#[doc(hidden)]
+#[derive(Clone)]
+pub struct CacheHandle(Arc<State>);
+
+/// The caches of the blocks a task is in, the innermost first ([`Executor::cached`], a request with a
+/// query cache). A write through a [`Cached`] empties them whatever database they are over: two pools
+/// can reach one database (Rails `clear_query_caches_for_current_thread`).
+#[derive(Clone, Default)]
+pub(super) struct ScopeCaches(Option<Arc<ScopeCache>>);
+
+struct ScopeCache {
+    cache: CacheHandle,
+    outer: ScopeCaches,
+}
+
+impl ScopeCaches {
+    /// These and the cache of `exec`, when it has one.
+    pub(super) fn with(self, cache: Option<CacheHandle>) -> Self {
+        match cache {
+            Some(cache) => Self(Some(Arc::new(ScopeCache { cache, outer: self }))),
+            None => self,
+        }
+    }
+
+    fn clear(&self, except: &State) {
+        let mut at = self;
+        while let Some(held) = &at.0 {
+            if !std::ptr::eq(Arc::as_ptr(&held.cache.0), except) {
+                held.cache.0.clear();
+            }
+            at = &held.outer;
         }
     }
 }
@@ -420,6 +457,7 @@ impl<'a, E: Executor> Cached<'a, E> {
     fn dirty(&self) {
         if self.enabled || self.dirties {
             self.state.clear_group();
+            super::scope_now().caches.clear(&self.state);
         }
     }
 
@@ -588,6 +626,10 @@ impl<E: Executor> Executor for Cached<'_, E> {
     fn __dirty_cache(&self) {
         self.dirty();
         self.inner.__dirty_cache();
+    }
+
+    fn __cache(&self) -> Option<CacheHandle> {
+        Some(CacheHandle(self.state.clone()))
     }
 
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {

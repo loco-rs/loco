@@ -410,6 +410,10 @@ pub trait Scheme: Send + Sync + 'static {
     /// `encrypts :name, support_unencrypted_data: true | false`: overrides the configured value
     /// for this attribute (`None` follows the configuration).
     const SUPPORT_UNENCRYPTED: Option<bool> = None;
+    /// The default the database gives the text column, in clear text (`default: "<untitled>"` of the
+    /// migration): a stored value equal to it is read as it is, not decrypted. Rails takes it from
+    /// the schema; a scheme has to name it. `None`: such a row does not decrypt.
+    const COLUMN_DEFAULT: Option<&'static str> = None;
 }
 
 static APP: std::sync::OnceLock<Encryptor> = std::sync::OnceLock::new();
@@ -565,9 +569,13 @@ impl<S: Scheme> Encrypted<S> {
         S::previous().len() + S::previous_codecs().len() + usize::from(Self::plain_supported())
     }
 
-    /// The plaintext of `stored`: the current scheme first, then each previous one, then (with
+    /// The plaintext of `stored`: `stored` itself when it is the scheme's
+    /// [`COLUMN_DEFAULT`](Scheme::COLUMN_DEFAULT), else the current scheme first, then each previous one, then (with
     /// unencrypted data supported) `stored` itself.
     pub fn decrypt_text(stored: &str) -> Res<String> {
+        if S::COLUMN_DEFAULT == Some(stored) {
+            return Ok(stored.to_owned());
+        }
         let current = match S::codec() {
             Some(c) => {
                 if encryption_context::mode() == encryption_context::Mode::Normal {
@@ -1093,6 +1101,10 @@ impl<S: Scheme> SqlType for EncryptedBytes<S> {
         }
     }
 }
+
+bind_operand!([S: Scheme] EncryptedBytes<S>);
+
+impl<X, T, S: Scheme> Present<X, T> for EncryptedBytes<S> {}
 
 /// `new`, `Clone`, `Debug` (filtered) and `PartialEq` of a `(T, PhantomData<S>)` wrapper.
 macro_rules! wrapper_impls {

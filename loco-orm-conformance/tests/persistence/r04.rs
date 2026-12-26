@@ -3,6 +3,7 @@
 //! then answers `changed?` / `changes` / `attribute_change` as Rails does for the cast value.
 use loco_orm::rails_time::Zone;
 use loco_orm::types::cast;
+use loco_orm::write::{NewRow as _, Unsaved};
 use loco_orm_conformance::grouped;
 use loco_orm_conformance::models::{NumericData, Pirate, Topic};
 use loco_orm_conformance::prelude::*;
@@ -104,19 +105,20 @@ async fn dirty__test_zero_to_blank_marked_as_changed() {
 async fn dirty__test_attribute_should_be_compared_with_type_cast() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = Topic::new().create().on(&tx).await.unwrap();
-    check("L342", &(topic.approved == Some(true)));
-    check(
-        "L343",
-        &!topic.change().will_save_change_to(Topic::approved),
-    );
+    // `Topic.new`: `approved` holds the table's default, true.
+    let topic = Topic::new().unsaved(&tx).await.unwrap();
+    let approved_changed =
+        |t: &Unsaved<Topic>| t.changed().iter().any(|column| column.name() == "approved");
+    check("L342", &(topic.get(Topic::approved) == Some(true)));
+    check("L343", &!approved_changed(&topic));
     // `topic.attributes = { approved: 1 }`: a web form's `1` is true, which is what it already is.
-    let same = topic.change().set(Topic::approved, cast::boolean("1"));
-    check(
-        "L349",
-        &same.attribute_was(Topic::approved).unwrap_or_default(),
-    );
-    check("L350", &!same.will_save_change_to(Topic::approved));
+    let topic = Topic::new()
+        .set(Topic::approved, cast::boolean("1"))
+        .unsaved(&tx)
+        .await
+        .unwrap();
+    check("L349", &(topic.get(Topic::approved) == Some(true)));
+    check("L350", &!approved_changed(&topic));
 }
 
 #[tokio::test]
@@ -133,7 +135,7 @@ async fn dirty__test_string_attribute_should_compare_with_typecast_symbol_after_
     let pirate = pirate
         .change()
         .set(Pirate::catchphrase, "foo".to_owned())
-        .update()
+        .update_columns()
         .on(&tx)
         .await
         .unwrap();

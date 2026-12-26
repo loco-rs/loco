@@ -6,6 +6,15 @@ use loco_orm_conformance::arel::{name_does_not_match, name_matches, Product, Use
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
+/// `users` with an instant in `created_at`.
+#[model(table_name = "users")]
+pub struct StampedUser {
+    pub id: Id<StampedUser>,
+    pub name: Option<String>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+}
+
 #[tokio::test]
 async fn arel__attributes__attribute__test_not_eq_should_handle_nil() {
     let cx = Cx::arel().await;
@@ -113,15 +122,20 @@ async fn arel__attributes__attribute__test_not_in_can_be_constructed_with_a_unio
 #[tokio::test]
 async fn arel__attributes__attribute__test_gt_should_accept_various_data_types() {
     let cx = Cx::arel().await;
-    let by_name = User::filter(User::name.gt("fake_name")).select(User::id);
-    let (rows, sql) = capture(by_name.all().on(cx.db())).await;
+    let q = StampedUser::filter(StampedUser::name.gt("fake_name"));
+    let (rows, sql) = capture(q.clone().select(StampedUser::id).all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L95", &sql);
-    // L99 is not ported: Rails compares the DATE column `created_at` with
-    // `Time.now` at recording time ('2026-12-02 17:01:52 +0000', inlined as Arel's
-    // fake quoting leaves it). A typed `Date` column takes no instant, and the date
-    // alone is a different bound; the bind-aware check (D73) caught the old port,
-    // which bound midnight and passed.
+    // `current_time = ::Time.now`: Rails builds the pattern from the clock, and so does the port.
+    let now = chrono::Timelike::with_nanosecond(&chrono::Utc::now().naive_utc(), 0).expect("time");
+    let q = q
+        .filter(StampedUser::created_at.gt(now))
+        .select(StampedUser::id);
+    let (rows, _) = capture(q.clone().all().on(cx.db())).await;
+    rows.expect("query");
+    let text = q.to_sql_inline(cx.db().dialect()).expect("sql");
+    let pattern = format!(r#""users"."created_at" > '{now}'"#);
+    check_held("L99", &["assert_match"], text.contains(&pattern));
 }
 
 #[tokio::test]
@@ -160,12 +174,20 @@ async fn arel__attributes__attribute__test_gteq_should_generate_in_sql() {
 #[tokio::test]
 async fn arel__attributes__attribute__test_gteq_should_accept_various_data_types() {
     let cx = Cx::arel().await;
-    let q = User::filter(User::name.ge("fake_name")).select(User::id);
-    let (rows, sql) = capture(q.all().on(cx.db())).await;
+    let q = StampedUser::filter(StampedUser::name.ge("fake_name"));
+    let (rows, sql) = capture(q.clone().select(StampedUser::id).all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L154", &sql);
-    // The `created_at` assertion (`Time.now`, inlined at recording time) is not ported;
-    // see `test_gt_should_accept_various_data_types`.
+    // `current_time = ::Time.now`: Rails builds the pattern from the clock, and so does the port.
+    let now = chrono::Timelike::with_nanosecond(&chrono::Utc::now().naive_utc(), 0).expect("time");
+    let q = q
+        .filter(StampedUser::created_at.ge(now))
+        .select(StampedUser::id);
+    let (rows, _) = capture(q.clone().all().on(cx.db())).await;
+    rows.expect("query");
+    let text = q.to_sql_inline(cx.db().dialect()).expect("sql");
+    let pattern = format!(r#""users"."created_at" >= '{now}'"#);
+    check_held("L158", &["assert_match"], text.contains(&pattern));
 }
 
 #[tokio::test]
@@ -204,12 +226,20 @@ async fn arel__attributes__attribute__test_lt_should_generate_in_sql() {
 #[tokio::test]
 async fn arel__attributes__attribute__test_lt_should_accept_various_data_types() {
     let cx = Cx::arel().await;
-    let q = User::filter(User::name.lt("fake_name")).select(User::id);
-    let (rows, sql) = capture(q.all().on(cx.db())).await;
+    let q = StampedUser::filter(StampedUser::name.lt("fake_name"));
+    let (rows, sql) = capture(q.clone().select(StampedUser::id).all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L213", &sql);
-    // The `created_at` assertion (`Time.now`, inlined at recording time) is not ported;
-    // see `test_gt_should_accept_various_data_types`.
+    // `current_time = ::Time.now`: Rails builds the pattern from the clock, and so does the port.
+    let now = chrono::Timelike::with_nanosecond(&chrono::Utc::now().naive_utc(), 0).expect("time");
+    let q = q
+        .filter(StampedUser::created_at.lt(now))
+        .select(StampedUser::id);
+    let (rows, _) = capture(q.clone().all().on(cx.db())).await;
+    rows.expect("query");
+    let text = q.to_sql_inline(cx.db().dialect()).expect("sql");
+    let pattern = format!(r#""users"."created_at" < '{now}'"#);
+    check_held("L217", &["assert_match"], text.contains(&pattern));
 }
 
 #[tokio::test]
@@ -248,12 +278,20 @@ async fn arel__attributes__attribute__test_lteq_should_generate_in_sql() {
 #[tokio::test]
 async fn arel__attributes__attribute__test_lteq_should_accept_various_data_types() {
     let cx = Cx::arel().await;
-    let q = User::filter(User::name.le("fake_name")).select(User::id);
-    let (rows, sql) = capture(q.all().on(cx.db())).await;
+    let q = StampedUser::filter(StampedUser::name.le("fake_name"));
+    let (rows, sql) = capture(q.clone().select(StampedUser::id).all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L272", &sql);
-    // The `created_at` assertion (`Time.now`, inlined at recording time) is not ported;
-    // see `test_gt_should_accept_various_data_types`.
+    // `current_time = ::Time.now`: Rails builds the pattern from the clock, and so does the port.
+    let now = chrono::Timelike::with_nanosecond(&chrono::Utc::now().naive_utc(), 0).expect("time");
+    let q = q
+        .filter(StampedUser::created_at.le(now))
+        .select(StampedUser::id);
+    let (rows, _) = capture(q.clone().all().on(cx.db())).await;
+    rows.expect("query");
+    let text = q.to_sql_inline(cx.db().dialect()).expect("sql");
+    let pattern = format!(r#""users"."created_at" <= '{now}'"#);
+    check_held("L276", &["assert_match"], text.contains(&pattern));
 }
 
 #[tokio::test]

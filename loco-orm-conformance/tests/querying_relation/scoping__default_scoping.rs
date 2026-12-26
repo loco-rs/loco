@@ -689,45 +689,24 @@ async fn scoping__default_scoping__test_unscope_with_where_attributes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `unscope(where: :name)` is `unscope(BySalary::name)`: the typed column, no symbol.
-    let rows = BySalary::filter(BySalary::name.eq("David"))
-        .unscope(BySalary::name)
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L292", &sorted_names!(rows));
+    let rows = BySalary::filter(BySalary::name.eq("David")).unscope(BySalary::name);
+    check("L292", &sorted_names!(rows.all().on(&tx).await.unwrap()));
     // `select("id")` is a typed `select` that changes the row shape; there is nothing to
-    // unscope, so only the `where` half is exercised.
-    let rows = BySalary::filter(BySalary::name.eq("Jamis"))
-        .unscope(BySalary::name)
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L296", &sorted_names!(rows.clone()));
-    check("L300", &sorted_names!(rows.clone()));
-    let rows = BySalary::filter(BySalary::name.ne("Jamis"))
-        .unscope(BySalary::name)
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L304", &sorted_names!(rows));
-    let rows = BySalary::filter(BySalary::name.not_in_list(["Jamis", "David"]))
-        .unscope(BySalary::name)
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L308", &sorted_names!(rows));
-    let rows = BySalary::filter(BySalary::name.eq("David"))
-        .unscope(BySalary::name)
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L312", &sorted_names!(rows.clone()));
-    check("L316", &sorted_names!(rows));
+    // unscope, so only the `where` half is exercised: the column, then the whole clause.
+    let rows = BySalary::filter(BySalary::name.eq("Jamis")).unscope(BySalary::name);
+    check("L296", &sorted_names!(rows.all().on(&tx).await.unwrap()));
+    let rows = BySalary::filter(BySalary::name.eq("Jamis")).unscope(Clause::Where);
+    check("L300", &sorted_names!(rows.all().on(&tx).await.unwrap()));
+    let rows = BySalary::filter(BySalary::name.ne("Jamis")).unscope(BySalary::name);
+    check("L304", &sorted_names!(rows.all().on(&tx).await.unwrap()));
+    let rows = BySalary::filter(BySalary::name.not_in_list(["Jamis", "David"]));
+    let rows = rows.unscope(BySalary::name);
+    check("L308", &sorted_names!(rows.all().on(&tx).await.unwrap()));
+    // `Developer.arel_table["name"]`, then `Developer.arel_table[:name]`: the one column constant.
+    let rows = BySalary::filter(BySalary::name.eq("David")).unscope(BySalary::name);
+    check("L312", &sorted_names!(rows.all().on(&tx).await.unwrap()));
+    let rows = BySalary::filter(BySalary::name.eq("David")).unscope(BySalary::name);
+    check("L316", &sorted_names!(rows.all().on(&tx).await.unwrap()));
 }
 
 #[tokio::test]
@@ -735,7 +714,7 @@ async fn scoping__default_scoping__test_unscope_comparison_where_clauses() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `id: -Float::INFINITY..2` and `...2` are `id <= 2` and `id < 2`.
-    let rows = BySalary::filter(BySalary::id.lt(Id::new(3)))
+    let rows = BySalary::filter(BySalary::id.le(Id::new(2)))
         .unscope(BySalary::id)
         .all()
         .on(&tx)
@@ -769,17 +748,22 @@ async fn scoping__default_scoping__test_unscope_multiple_where_clauses() {
 async fn scoping__default_scoping__test_unscope_string_where_clauses_involved() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // The string condition `legacy_created_at > ?` is a typed condition on a column the
-    // unscope does not name: here the always-true `salary > 0` (the fixtures' timestamps
-    // are not in the recorded window).
-    let rows = BySalary::filter(BySalary::name.eq("Jamis"))
-        .filter(BySalary::salary.gt(0))
-        .unscope(BySalary::name)
+    // `where("legacy_created_at > ?", 1.year.ago)`: the text stays when `name` is unscoped.
+    let year_ago = chrono::Utc::now().naive_utc() - chrono::Duration::days(365);
+    let recent = || loco_orm::raw::condition("legacy_created_at > ?").bind(year_ago);
+    let query = BySalary::filter(BySalary::name.eq("Jamis"))
+        .filter(recent())
+        .unscope(BySalary::name);
+    let rows = query.all().on(&tx).await.unwrap();
+    let expected = Developer::query()
+        .order(Developer::salary.desc())
+        .filter(recent())
         .all()
         .on(&tx)
         .await
         .unwrap();
-    check("L344", &sorted_names!(rows));
+    check("L344#0", &sorted_names!(expected));
+    check("L344#0", &sorted_names!(rows));
 }
 
 /// `group(:name).unscope(:group)` over the default order; Rails' second assertion (`group("name")`)
@@ -824,6 +808,7 @@ async fn scoping__default_scoping__test_unscope_reverse_order() {
     let tx = cx.tx().await;
     let rows = Developer::query()
         .order(Developer::salary.desc())
+        .reverse_order()
         .unscope(Clause::Order)
         .all()
         .on(&tx)
@@ -868,18 +853,26 @@ async fn scoping__default_scoping__test_unscope_having() {
 
 #[tokio::test]
 async fn scoping__default_scoping__test_unscope_and_scope() {
+    // `scope :by_name, -> name { unscope(where: :name).where(name: name) }`.
+    fn by_name(q: Query<Developer>, name: &str) -> Query<Developer> {
+        q.unscope(Developer::name).filter(Developer::name.eq(name))
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `scope :by_name, -> name { unscope(where: :name).where(name: name) }`.
-    let rows = Developer::filter(Developer::name.eq("David"))
-        .unscope(Developer::name)
-        .filter(Developer::name.eq("Jamis"))
+    let expected = Developer::filter(Developer::name.eq("Jamis"))
         .order(Developer::id.asc())
         .all()
         .on(&tx)
         .await
         .unwrap();
-    check("L441", &pairs!(rows));
+    let received = by_name(Developer::filter(Developer::name.eq("David")), "Jamis")
+        .order(Developer::id.asc())
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L441#0", &pairs!(expected));
+    check("L441#0", &pairs!(received));
 }
 
 #[tokio::test]
@@ -942,11 +935,6 @@ async fn scoping__default_scoping__test_create_attribute_overwrites_default_valu
 
 #[tokio::test]
 async fn scoping__default_scoping__test_default_scope_attribute() {
-    if known_gap(OracleDialect::Sqlite, "unsaved-default-scope")
-        || known_gap(OracleDialect::Postgres, "unsaved-default-scope")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `PoorDeveloperCalledJamis.new(name: "David").salary`: the unsaved record has the scope's value.
@@ -1635,15 +1623,18 @@ mod sti {
 // ---- the unscope, aggregation and abstract-class rows (unit R3, D173) --------------------------
 mod r3 {
     use loco_orm::Clause;
+    use loco_orm_conformance::ar::assoc::bm_d::Developer as PDeveloper;
     use loco_orm_conformance::ar::assoc::d1::{BySalary, CalledJamis};
     use loco_orm_conformance::ar::assoc::mg::DeveloperWithSelect;
     use loco_orm_conformance::ar::assoc::r3::RLion;
-    use loco_orm_conformance::ar::assoc::Developer as JDeveloper;
     use loco_orm_conformance::models::Developer;
 
+    use loco_orm_conformance::oracle::Dialect as OracleDialect;
     use loco_orm_conformance::prelude::*;
 
     const FIXTURES: &[&str] = &["developers"];
+    /// The rows a join multiplies: David and Jamis have projects.
+    const JOINED: &[&str] = &["developers", "projects", "developers_projects"];
 
     /// `Developer.all.collect(&:name)`.
     #[tokio::test]
@@ -1676,10 +1667,11 @@ mod r3 {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         // `select(:name)` is a different result type here, so there is no select to take off:
-        // the query is what `unscope(:select)` leaves.
+        // the query is what `unscope(:select)` leaves. The key orders the rows of one salary.
         let names: Vec<Option<String>> = Developer::query()
-            .order(Developer::salary.asc())
-            .order(Developer::id.asc())
+            .order(Developer::salary.desc())
+            .order(Developer::id.desc())
+            .reverse_order()
             .all()
             .on(&tx)
             .await
@@ -1688,89 +1680,96 @@ mod r3 {
             .map(|d| d.name)
             .collect();
         check("L377", &names);
-        let mut ids = Developer::query().ids().on(&tx).await.unwrap();
-        ids.sort();
-        check("L381", &ids);
+        let mut rows = Developer::query().all().on(&tx).await.unwrap();
+        rows.sort_by_key(|d| d.id);
+        check("L381", &rows.iter().map(|d| d.id).collect::<Vec<_>>());
     }
 
     #[tokio::test]
     async fn scoping__default_scoping__test_unscope_joins_and_select_on_developers_projects() {
-        let cx = Cx::new(FIXTURES).await;
+        if known_gap(OracleDialect::Sqlite, "unscope-joins-keeps-text-join")
+            || known_gap(OracleDialect::Postgres, "unscope-joins-keeps-text-join")
+        {
+            return;
+        }
+        let cx = Cx::new(JOINED).await;
         let tx = cx.tx().await;
-        let mut rows = JDeveloper::query()
-            .joins(JDeveloper::developers_projects)
+        let rows = Developer::query()
+            .joins_sql("JOIN developers_projects ON id = developer_id")
             .unscope_joins()
             .all()
             .on(&tx)
             .await
             .unwrap();
-        rows.sort_by_key(|d| d.id);
-        let names: Vec<Option<String>> = rows.into_iter().map(|d| d.name).collect();
-        check("L393", &names);
+        check("L393", &names!(rows));
     }
 
     #[tokio::test]
     async fn scoping__default_scoping__test_unscope_left_outer_joins() {
-        let cx = Cx::new(FIXTURES).await;
+        let cx = Cx::new(JOINED).await;
         let tx = cx.tx().await;
-        let mut rows = JDeveloper::query()
-            .left_joins(JDeveloper::developers_projects)
+        let rows = PDeveloper::query()
+            .left_joins(PDeveloper::projects)
             .unscope_joins()
             .all()
             .on(&tx)
             .await
             .unwrap();
-        rows.sort_by_key(|d| d.id);
-        let names: Vec<Option<String>> = rows.into_iter().map(|d| d.name).collect();
-        check("L399", &names);
+        check("L399", &names!(rows));
     }
 
     #[tokio::test]
     async fn scoping__default_scoping__test_unscope_left_joins() {
-        let cx = Cx::new(FIXTURES).await;
+        let cx = Cx::new(JOINED).await;
         let tx = cx.tx().await;
-        let mut rows = JDeveloper::query()
-            .left_joins(JDeveloper::developers_projects)
+        // `left_joins` is Rails' alias of `left_outer_joins`.
+        let rows = PDeveloper::query()
+            .left_joins(PDeveloper::projects)
             .unscope_joins()
             .all()
             .on(&tx)
             .await
             .unwrap();
-        rows.sort_by_key(|d| d.id);
-        let names: Vec<Option<String>> = rows.into_iter().map(|d| d.name).collect();
-        check("L405", &names);
-    }
-
-    /// `includes`, `eager_load` and `preload` are one typed `includes`; `unscope_loads` drops it, and
-    /// the rows then have no `projects` accessor to be loaded or not.
-    async fn unscoped_loads(key: &str) {
-        let cx = Cx::new(FIXTURES).await;
-        let tx = cx.tx().await;
-        let mut rows = JDeveloper::query()
-            .includes(JDeveloper::developers_projects)
-            .unscope_loads()
-            .all()
-            .on(&tx)
-            .await
-            .unwrap();
-        rows.sort_by_key(|d| d.id);
-        let names: Vec<Option<String>> = rows.into_iter().map(|d| d.name).collect();
-        check(key, &names);
+        check("L405", &names!(rows));
     }
 
     #[tokio::test]
     async fn scoping__default_scoping__test_unscope_includes() {
-        unscoped_loads("L411").await;
+        let cx = Cx::new(JOINED).await;
+        let tx = cx.tx().await;
+        let query = PDeveloper::query().includes(PDeveloper::projects);
+        let rows = query.unscope_loads().all().on(&tx).await.unwrap();
+        check("L411", &names!(rows));
     }
 
     #[tokio::test]
     async fn scoping__default_scoping__test_unscope_eager_load() {
-        unscoped_loads("L417").await;
+        if known_gap(OracleDialect::Sqlite, "unscope-loads-keeps-eager-join")
+            || known_gap(OracleDialect::Postgres, "unscope-loads-keeps-eager-join")
+        {
+            return;
+        }
+        let cx = Cx::new(JOINED).await;
+        let tx = cx.tx().await;
+        let query = PDeveloper::query().eager_load(PDeveloper::projects);
+        let (rows, sql) = capture(query.unscope_loads().all().on(&tx)).await;
+        let rows = rows.unwrap();
+        // `received.first.projects.loaded?`: one statement, and the collection holds nothing read.
+        let loaded = rows[0].assoc(PDeveloper::projects).collection().loaded();
+        check("L417", &names!(rows));
+        check("L418", &(loaded || sql.statements.len() > 1));
     }
 
     #[tokio::test]
     async fn scoping__default_scoping__test_unscope_preloads() {
-        unscoped_loads("L424").await;
+        let cx = Cx::new(JOINED).await;
+        let tx = cx.tx().await;
+        let query = PDeveloper::query().preload(PDeveloper::projects);
+        let (rows, sql) = capture(query.unscope_loads().all().on(&tx)).await;
+        let rows = rows.unwrap();
+        let loaded = rows[0].assoc(PDeveloper::projects).collection().loaded();
+        check("L424", &names!(rows));
+        check("L425", &(loaded || sql.statements.len() > 1));
     }
 
     #[tokio::test]

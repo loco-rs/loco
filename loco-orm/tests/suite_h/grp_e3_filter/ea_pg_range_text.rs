@@ -85,7 +85,11 @@ fn excluded_lower_bound_is_a_typed_error() {
         .contains("excluded lower bound"));
     refused("(1, 10]".parse::<PgRange<i32>>());
     refused("(10, 100]".parse::<PgRange<i64>>());
-    refused("('2012-01-02', '2012-01-04']".parse::<PgRange<NaiveDate>>());
+    assert!(
+        refused("('2012-01-02', '2012-01-04']".parse::<PgRange<NaiveDate>>())
+            .kind
+            .contains("excluded lower bound")
+    );
     refused("(2012-01-02, 2012-01-04]".parse::<PgRange<NaiveDate>>());
     refused("(2010-01-01 14:30, 2011-01-01 14:30]".parse::<PgRange<NaiveDateTime>>());
     refused("(2010-01-01 14:30:00+05, 2011-01-01 14:30:00-03]".parse::<PgRange<Utc_>>());

@@ -2,7 +2,10 @@
 
 use loco_orm::query::TableAlias as _;
 use loco_orm_conformance::arel::{User, Users2};
+use loco_orm_conformance::oracle::check_node_sql;
 use loco_orm_conformance::prelude::*;
+
+use super::xc_nodes2::written;
 
 #[tokio::test]
 async fn arel__table__test_take_should_add_a_limit() {
@@ -67,8 +70,10 @@ async fn arel__table__test_where_returns_a_tree_manager() {
     let q = User::query()
         .filter(User::id.eq(Id::<User>::new(1)))
         .select(User::id);
-    let (rows, sql) = capture(q.all().on(cx.db())).await;
+    let (rows, sql) = capture(q.clone().all().on(cx.db())).await;
     rows.expect("query");
+    let manager = written(&cx, async { q.all().on(cx.db()).await }).await;
+    check_node_sql("L168", &manager);
     check_sql("L169", &sql);
 }
 

@@ -127,11 +127,6 @@ async fn autosave_association__test_save_succeeds_for_invalid_has_one_with_valid
 
 #[tokio::test]
 async fn autosave_association__test_build_before_child_saved() {
-    if known_gap(Dialect::Sqlite, "graph-has-one-replaces")
-        || known_gap(Dialect::Postgres, "graph-has-one-replaces")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = Firm::find(1).on(&tx).await.unwrap();
@@ -732,11 +727,6 @@ async fn autosave_association__test_should_still_raise_an_activerecordrecord_inv
 
 #[tokio::test]
 async fn autosave_association__test_mark_for_destruction_is_ignored_without_autosave_true() {
-    if known_gap(Dialect::Sqlite, "mark-without-autosave")
-        || known_gap(Dialect::Postgres, "mark-without-autosave")
-    {
-        return;
-    }
     let cx = Cx::new(&[]).await;
     let _tx = cx.tx().await;
     // `ShipWithoutNestedAttributes` has no autosave on `parts`: a built part marked for

@@ -6,6 +6,7 @@
 use loco_orm::expr::Alias;
 use loco_orm::sql::{function, raw_expr, select, val};
 use loco_orm_conformance::arel::{Product, User};
+use loco_orm_conformance::oracle::check_match;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -65,6 +66,8 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_contain_a_single
     let q = User::query().order(User::name).bare_select();
     let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L18", &sql);
+    // `check_sql` reads any run of spaces as one; the test is about that one space.
+    check_match("L296", sql.only(), "\"users\" ORDER BY");
 }
 
 #[tokio::test]
@@ -75,7 +78,10 @@ async fn arel__visitors__to_sql__test_the_to_sql_visitor_should_visit_arel_selec
     let sub = User::query()
         .from_raw("\"foo\"")
         .select(raw_expr::<Id<User>>("bar"));
-    check_sql("L18", &Sql::of(&sub, cx.db().dialect()));
+    let outer = User::filter(User::id.in_query(sub)).select(User::id);
+    let sql = Sql::of(&outer, cx.db().dialect());
+    let (_, subquery) = sql.only().split_once(" IN ").expect("a subquery");
+    check("L373", &subquery);
 }
 
 #[tokio::test]

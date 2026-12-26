@@ -108,7 +108,7 @@ async fn am__attribute_methods__test_unrelated_classes_should_not_share_attribut
 async fn am__attribute_methods__test_define_attribute_method_generates_attribute_method() {
     let _cx = Cx::active_model().await;
     check("L116", &responds_to::<ModelWithAttributes>("foo"));
-    check("L117", &ModelWithAttributes::build().foo);
+    check("L117", &send(&ModelWithAttributes::build(), "foo"));
 }
 
 /// A method of the host's own that has the name of an attribute.
@@ -182,15 +182,15 @@ async fn am__attribute_methods__test_define_attribute_method_generates_attribute
 async fn am__attribute_methods__test_define_attribute_methods_works_passing_multiple_arguments() {
     let _cx = Cx::active_model().await;
     let record = ModelWithAttributes::build();
-    check("L185", &record.foo);
-    check("L186", &record.baz);
+    check("L185", &send(&record, "foo"));
+    check("L186", &send(&record, "baz"));
 }
 
 #[tokio::test]
 async fn am__attribute_methods__test_define_attribute_methods_generates_attribute_methods() {
     let _cx = Cx::active_model().await;
     check("L194", &responds_to::<ModelWithAttributes>("foo"));
-    check("L195", &ModelWithAttributes::build().foo);
+    check("L195", &send(&ModelWithAttributes::build(), "foo"));
 }
 
 /// `alias_attribute :bar, :foo`.

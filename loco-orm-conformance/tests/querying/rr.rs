@@ -165,6 +165,16 @@ async fn relation__test_update_all_goes_through_normal_type_casting() {
 async fn relations__test_find_with_readonly_option() {
     let cx = Cx::new(&["developers"]).await;
     let tx = cx.tx().await;
+    // `Developer.all.each { |d| assert_not d.readonly? }`
+    let plain = Developer::query()
+        .order(Developer::id)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
+    for (at, developer) in plain.iter().enumerate() {
+        check(&format!("L618#{at}"), &developer.readonly_p());
+    }
     // `Developer.all.readonly.each { |d| assert_predicate d, :readonly? }`
     let frozen = Developer::query()
         .order(Developer::id)

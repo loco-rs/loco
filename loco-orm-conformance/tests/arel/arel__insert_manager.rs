@@ -111,9 +111,18 @@ async fn arel__insert_manager__test_insert_inserts_time() {
 async fn arel__insert_manager__test_insert_noop_for_empty_list() {
     let cx = Cx::arel().await;
     clear(&cx).await;
-    // An empty second `insert []` adds nothing; the typed form is the one-column row.
-    let (n, sql) = capture(User::new().set(User::id, Id::new(1)).insert().on(cx.db())).await;
+    // `insert [[id, 1]]`, then `insert []`: the empty list sends nothing.
+    let (n, sql) = capture(async {
+        let row = User::new().set(User::id, Id::new(1));
+        row.insert().on(cx.db()).await?;
+        User::insert_all([(); 0].map(|()| User::new()))
+            .run()
+            .on(cx.db())
+            .await
+    })
+    .await;
     n.expect("insert");
+    check_held("L135#0", &["assert_equal"], sql.statements.len() == 1);
     check_sql("L135", &sql);
     clear(&cx).await;
 }

@@ -667,7 +667,7 @@ let rows = Topic::query()
 # Ok(()) }
 ```
 
-The ids form is `Query::update_ids([id1, id2], |i, c| c.title(..)).on(&tx)` (Rails `relation.update(ids, attrs)`): it finds each key through the model, so the query's own conditions (even `none()`) are not consulted, and a missing key is `NotFound`.
+The ids form is `Query::update_ids([id1, id2], |i, c| c.title(..)).on(&tx)` (Rails `relation.update(ids, attrs)`): it finds each key through the model, so the query's own conditions (even `none()`) are not consulted, and a missing key is `NotFound`. Every row is found before the first is written, so a key with no row changes nothing.
 
 The closure receives each row's changeset and returns it with the columns to write; the answer is the rows as stored.
 The first failure (a validation, an `Error::Aborted` from a hook) stops the run and is returned, which is Rails'
@@ -765,7 +765,8 @@ built record fires the remove ones.
 
 A `through` association's `create` / `linked` also fires the callbacks of the **join** association
 (`R::JoinRel`) around the join insert, with the join's values, so a callback on the join relation sees the
-target already stored (Rails: the child is visible to the join model's add callbacks).
+target already stored (Rails: the child is visible to the join model's add callbacks). A `Graph`'s `through` runs them
+there too, under a new owner as well.
 
 `Chain::after_build` is `after_initialize` for a record an association builds (`car.build_bulb`,
 `car.create_bulb`, `post.comments.build`): it runs after the owner's key and the scope defaults are set, and
@@ -841,7 +842,9 @@ calls, the later one in front. `before_validation`, `validate`, `before_*`, `aro
 A callback that fails with `Error::aborted` is Rails' `throw(:abort)`: the write is `Err` (Rails answers
 `false`; the bang forms raise). Its message is `RecordNotSaved`'s, "Failed to save the record". A halt in
 `before_validation` or `after_validation` is `Error::Validation` with no errors ("Validation failed: ", Rails'
-`RecordInvalid`). `update_columns` is `.change()..no_touch().update_all().on(db)`: no callbacks, no validation, no
+`RecordInvalid`). `update_columns(.., touch: true)` is `.change()..update_columns_touching(Stamps::now())`
+(`Stamps::at(time)` for `touch: { time: }`, `.and(Post::written_on)` for `touch: :written_on`).
+`update_columns` is `.change()..no_touch().update_all().on(db)`: no callbacks, no validation, no
 `updated_at`.
 
 ```rust

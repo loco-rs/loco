@@ -106,9 +106,9 @@ async fn associations__left_outer_join_association__test_left_outer_joins_count_
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (rows, sql) = capture(Post::query().left_joins(Post::comments).all().on(&tx)).await;
+    // Rails asserts the size; the trace marks this statement volatile.
+    let rows = Post::query().left_joins(Post::comments).all().on(&tx).await;
     check("L43", &rows.unwrap().len());
-    check_sql("L43", &sql);
     let (count, sql) = capture(Post::query().left_joins(Post::comments).count().on(&tx)).await;
     check("L44", &count.unwrap());
     check_sql("L44", &sql);
@@ -205,7 +205,14 @@ async fn associations__left_outer_join_association__test_join_conditions_added_t
     // Rails writes the `writer_type` test before the key in the `ON`; the order differs.
     check(
         "L100",
-        &sql.statements.iter().any(|s| s.contains("writer_type")),
+        // `/writer_type.*?=.*?(Author|\?|\$1|:a1)/i`
+        &sql.statements.iter().any(|s| {
+            let test = s.find("writer_type").and_then(|at| {
+                let rest = &s[at..];
+                rest.find('=').map(|eq| &rest[eq..])
+            });
+            test.is_some_and(|t| ["Author", "?", "$1"].iter().any(|v| t.contains(v)))
+        }),
     );
     check(
         "L101",

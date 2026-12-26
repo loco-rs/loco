@@ -19,11 +19,13 @@ pub(crate) mod probe;
 mod shapes;
 pub(crate) mod unsaved;
 mod watch;
+pub(crate) use assoc::create_via;
 pub use assoc::{
     Assoc, BelongsToOf, Built, Collection, CollectionIds, Entry, HabtmOf, HasManyOf, HasOneOf,
     HookedRows, JoinHooks, JoinRows, Joined, KeyedRows, MorphVia, Owns, PartialRow, RelOf,
     ScopedMany, TargetMember, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource, UnkeyedRows,
 };
+pub use assoc::{CreateVia, LinkFn, LinkHabtm, LinkOf, NoLink};
 pub(crate) use graph::validates as validates_children;
 
 pub use graph::{
@@ -564,6 +566,15 @@ pub(crate) async fn insert_given<M, E>(given: Vec<(&'static str, Bind)>, db: &E)
 where
     M: Model,
     E: Executor + Suits<M::Write>,
+{
+    insert_given_in::<M, E>(given, db).await
+}
+
+/// [`insert_given`] on an executor whose caller settled that it may write.
+pub(crate) async fn insert_given_in<M, E>(given: Vec<(&'static str, Bind)>, db: &E) -> Result<M>
+where
+    M: Model,
+    E: Executor,
 {
     insert_boxed(New::of::<M>(), false, given, Erased::new(db))
         .await?
@@ -2020,6 +2031,7 @@ where
     };
     // A counter moving in the same statement leads the `SET` list.
     let mut sets: Vec<(&'static str, Node)> = counter.into_iter().collect();
+    let counted = sets.len();
     for c in P::UPDATED_AT.iter().chain(extra).chain(prior.iter()) {
         if !sets.iter().any(|(name, _)| name == c) {
             sets.push((
@@ -2027,6 +2039,16 @@ where
                 Node::Bind(stamp_bind(crate::facts::facts::<P>(), c, now)),
             ));
         }
+    }
+    if crate::facts::facts::<P>().readonly {
+        let stamped = sets.iter().map(|(name, _)| *name).skip(counted).collect();
+        refuse_touch(
+            crate::facts::facts::<P>(),
+            stamped,
+            filter.clone(),
+            Erased::new(db),
+        )
+        .await?;
     }
     sets.extend(lock_moved(crate::facts::facts::<P>()));
     let listens = P::HOOKED || P::TOUCHES;
@@ -2073,6 +2095,27 @@ where
         }
     }
     Ok(())
+}
+
+/// A touch of a row whose timestamp is `#[column(readonly)]` is refused; with no row to touch there
+/// is nothing to refuse.
+fn refuse_touch<'a>(
+    model: &'static crate::facts::Facts,
+    stamped: Vec<&'static str>,
+    filter: Node,
+    db: Erased<'a>,
+) -> steps::DynFuture<'a, ()> {
+    Box::pin(async move {
+        let refused = model.writable(stamped);
+        if refused.is_err() {
+            let mut rows = SelectAst::new(model.table, Vec::new());
+            rows.and_filter(filter);
+            if !crate::query::exists_rows(rows, false, &db).await? {
+                return Ok(());
+            }
+        }
+        refused
+    })
 }
 
 /// `has_one(.., touch)`: the owned row moves its `updated_at` when the owner is written, as
@@ -2396,6 +2439,15 @@ where
                     dialect: db.dialect(),
                 });
             };
+            // Rails nullifies the row of a `has_one` with `update_columns`, which refuses a readonly
+            // column, and those of a `has_many` with `update_all`, which does not.
+            if R::KIND == "has_one" && matches!(how, Dependent::Nullify) {
+                let link = hop
+                    .to_cols()
+                    .into_iter()
+                    .chain(hop.extra.map(|(_, c, _)| c));
+                crate::facts::facts::<R::Target>().writable(link)?;
+            }
             let filter = if R::KIND == "has_one" {
                 // It loads its row and acts on it only when there is one (Rails
                 // `HasOneAssociation#delete`); a `has_many` sends its one statement whatever is there.
@@ -3344,6 +3396,8 @@ pub struct InsertMany<M> {
     ignore_conflicts: bool,
     record_timestamps: Option<bool>,
     single: bool,
+    /// Why nothing is written ([`CreateVia::bulk_refusal`]).
+    refused: Option<Error>,
     _model: PhantomData<fn() -> M>,
 }
 
@@ -3377,6 +3431,7 @@ impl<M: Writable> InsertMany<M> {
             ignore_conflicts: false,
             record_timestamps: None,
             single: false,
+            refused: None,
             _model: PhantomData,
         }
     }
@@ -3411,8 +3466,16 @@ impl<M: Writable> InsertMany<M> {
         self
     }
 
+    pub(crate) fn __refused(mut self, refused: Option<Error>) -> Self {
+        self.refused = refused;
+        self
+    }
+
     /// Hash the passwords of the rows, before a transaction holds a connection.
     async fn hashed(mut self) -> Result<Self> {
+        if let Some(refused) = self.refused.take() {
+            return Err(refused);
+        }
         self.rows = crate::password::settled_rows::<M, _>(self.rows).await?;
         Ok(self)
     }
@@ -3560,6 +3623,8 @@ pub struct Changes<M, T> {
     keep_lock: bool,
     /// Child links to rewrite when the owner's key changes (`cascade`).
     cascades: Vec<assoc::KeyCascade>,
+    /// Write `#[column(readonly)]` columns too: Rails does this write with `update_all`.
+    lift_readonly: bool,
     /// The condition of a `Scoped` that applies to all queries (`scoping(all_queries: true)`), added to the record's `WHERE`.
     /// Boxed: few writes have one, and every setter moves the changeset.
     scope: Option<Box<Node>>,
@@ -3581,6 +3646,7 @@ impl<M: Clone, T> Clone for Changes<M, T> {
             expect_lock: self.expect_lock,
             keep_lock: self.keep_lock,
             cascades: self.cascades.clone(),
+            lift_readonly: self.lift_readonly,
             scope: self.scope.clone(),
             _target: PhantomData,
         }
@@ -3601,6 +3667,7 @@ impl<M: Model, T> Changes<M, T> {
             expect_lock: None,
             keep_lock: false,
             cascades: Vec::new(),
+            lift_readonly: false,
             scope: None,
             target,
             _target: PhantomData,
@@ -3945,6 +4012,23 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     where
         E: Executor + Suits<M::Write>,
     {
+        self.write_columns_only(None, db).await
+    }
+
+    /// [`update_columns`](Self::update_columns) that also writes timestamps (Rails
+    /// `update_columns(title: "x", touch: true)`): `updated_at`, and the columns `stamps` names. A
+    /// column that is set here keeps the value it was given.
+    pub async fn update_columns_touching<E>(self, stamps: Stamps<M>, db: &E) -> Result<M>
+    where
+        E: Executor + Suits<M::Write>,
+    {
+        self.write_columns_only(Some(stamps), db).await
+    }
+
+    async fn write_columns_only<E>(self, stamps: Option<Stamps<M>>, db: &E) -> Result<M>
+    where
+        E: Executor + Suits<M::Write>,
+    {
         let Self {
             sets,
             hashed,
@@ -3967,10 +4051,20 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 other => (name, other),
             })
             .collect();
+        crate::facts::facts::<M>().writable(sets.iter().map(|(name, _)| *name))?;
+        crate::ast::narrow(&mut sets, M::COLUMNS);
+        if let Some(Stamps { time, columns, .. }) = stamps {
+            let now = time.unwrap_or_else(|| db.now());
+            for column in M::UPDATED_AT.iter().copied().chain(columns) {
+                if !sets.iter().any(|(name, _)| *name == column) {
+                    let bind = stamp_bind(crate::facts::facts::<M>(), column, now);
+                    sets.push((column, Node::Bind(bind)));
+                }
+            }
+        }
         if sets.is_empty() {
             return Ok(record);
         }
-        crate::ast::narrow(&mut sets, M::COLUMNS);
         sets.sort_by_key(|(name, _)| {
             crate::model::column_index(M::COLUMNS, name).unwrap_or(usize::MAX)
         });
@@ -4058,6 +4152,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
             forced: self.forced,
             expect_lock: self.expect_lock,
             cascades: self.cascades,
+            lift_readonly: self.lift_readonly,
             scope: self.scope.map(|scope| *scope),
             track,
         };
@@ -4382,6 +4477,7 @@ struct Plan {
     forced: Values,
     expect_lock: Option<i64>,
     cascades: Vec<assoc::KeyCascade>,
+    lift_readonly: bool,
     scope: Option<Node>,
     /// Whether to build the saved changes.
     track: bool,
@@ -4399,6 +4495,7 @@ impl Plan {
             forced: Vec::new(),
             expect_lock: None,
             cascades: Vec::new(),
+            lift_readonly: false,
             scope: None,
             track: false,
         }
@@ -4523,6 +4620,7 @@ async fn update_steps(row: &mut dyn Update, plan: Plan, db: Erased<'_>) -> Resul
         forced,
         expect_lock,
         cascades,
+        lift_readonly,
         scope,
         track,
     } = plan;
@@ -4530,6 +4628,11 @@ async fn update_steps(row: &mut dyn Update, plan: Plan, db: Erased<'_>) -> Resul
     let model = kind.facts;
     if db.__suppressed(model.table) {
         return Err(Error::Suppressed { model: model.name });
+    }
+    // Rails refuses the assignment, whatever the value and before any callback runs.
+    let refuses = model.readonly && !lift_readonly;
+    if refuses {
+        model.writable(sets.iter().map(|(name, _)| *name))?;
     }
     // A version the column cannot hold is one the row cannot have: stale.
     if let (Some(version), Some(lock)) = (expect_lock, model.lock_version)
@@ -4565,6 +4668,9 @@ async fn update_steps(row: &mut dyn Update, plan: Plan, db: Erased<'_>) -> Resul
     if kind.hooked && row.begin(&mut sets)? {
         return Ok(Vec::new());
     }
+    if refuses && kind.hooked {
+        model.writable(sets.iter().map(|(name, _)| *name))?;
+    }
     // The whole row is cloned only when the saved changes are wanted (the "was" side of the
     // diff); otherwise each assigned column reads its one stored bind.
     let current = track.then(|| every_bind(row.record()));
@@ -4586,6 +4692,9 @@ async fn update_steps(row: &mut dyn Update, plan: Plan, db: Erased<'_>) -> Resul
     }
     if !no_touch && model.record_timestamps {
         stamp_sets(model, &mut sets, db.now(), &held);
+        if refuses {
+            model.writable(sets.iter().map(|(name, _)| *name))?;
+        }
     }
     order_sets(model, &mut sets);
     // The lock version is bumped last, as Rails appends it (`Locking::Optimistic#_update_row`).
@@ -5480,6 +5589,45 @@ pub trait StampColumns<M: Model> {
     fn __names(&self) -> Vec<&'static str>;
 }
 
+/// The timestamps [`update_columns_touching`](ChangeSetOne::update_columns_touching) writes: Rails'
+/// `touch:` option.
+#[derive(Clone, Debug)]
+pub struct Stamps<M> {
+    time: Option<Timestamp>,
+    columns: Vec<&'static str>,
+    _model: PhantomData<fn() -> M>,
+}
+
+impl<M: Model> Stamps<M> {
+    /// `touch: true`: the clock's time in every `updated_at` column.
+    #[must_use]
+    pub const fn now() -> Self {
+        Self {
+            time: None,
+            columns: Vec::new(),
+            _model: PhantomData,
+        }
+    }
+
+    /// `touch: { time: .. }`: this time instead of the clock's.
+    #[must_use]
+    pub const fn at(time: Timestamp) -> Self {
+        Self {
+            time: Some(time),
+            columns: Vec::new(),
+            _model: PhantomData,
+        }
+    }
+
+    /// `touch: :written_on`: these timestamp columns as well.
+    #[must_use]
+    #[allow(clippy::needless_pass_by_value)] // reason: columns are passed as a tuple value
+    pub fn and<C: StampColumns<M>>(mut self, columns: C) -> Self {
+        self.columns.extend(columns.__names());
+        self
+    }
+}
+
 /// A column a write may set: not the key, the lock version or a `#[column(readonly)]` one. The
 /// macro implements it; `touch_columns` takes only these (Rails raises `ActiveRecordError` for
 /// `touch(:readonly_column)`).
@@ -5640,6 +5788,7 @@ where
         }
         return Ok(record.clone());
     }
+    crate::facts::facts::<M>().writable(sets.iter().map(|(name, _)| *name))?;
     if let Some((column, current)) = lock_value(record) {
         sets.push((column, bumped(crate::facts::facts::<M>(), column, &current)));
     }
@@ -5699,6 +5848,7 @@ where
     if sets.is_empty() {
         return Ok(record.clone());
     }
+    crate::facts::facts::<M>().writable(sets.iter().map(|(name, _)| *name))?;
     let stamped: Vec<(&'static str, Bind)> = sets
         .iter()
         .filter_map(|(name, node)| match node {

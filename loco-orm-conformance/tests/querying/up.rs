@@ -26,7 +26,7 @@ async fn relations__test_find_all_using_where_with_relation_with_no_selects_and_
 
 // ---- real ports (D212) ---------------------------------------------------------------------------
 
-use loco_orm_conformance::ar::assoc::Post;
+use loco_orm_conformance::ar::assoc::Author;
 use loco_orm_conformance::prelude::*;
 
 /// The message of the `ArgumentError` Rails raised.
@@ -39,15 +39,21 @@ fn message<T>(result: &loco_orm::Result<T>) -> String {
 
 /// `Author.limit(10).select(:id).order(:name).and(Author.unscope(:order).limit(10).offset(10)
 /// .select(:id).order(:id))`: the two differ in their order and offset, so `and` is refused
-/// when the query runs (`select` is a type change, not a clause, so it is left out of both).
+/// when the query runs. The select comes after the `and`: `and` takes two queries, not two selects.
 #[tokio::test]
 async fn relation__and__test_and_with_structurally_incompatible_scope() {
-    let cx = Cx::new(&["posts"]).await;
+    let cx = Cx::new(&["authors", "author_addresses"]).await;
     let tx = cx.tx().await;
-    let result = Post::query()
+    let posts_scope = Author::query()
+        .unscope(loco_orm::Clause::Order)
         .limit(10)
-        .order(Post::body.asc())
-        .and(Post::query().limit(10).offset(10).order(Post::id.asc()))
+        .offset(10)
+        .order(Author::id);
+    let result = Author::query()
+        .limit(10)
+        .order(Author::name)
+        .and(posts_scope)
+        .select(Author::id)
         .all()
         .on(&tx)
         .await;

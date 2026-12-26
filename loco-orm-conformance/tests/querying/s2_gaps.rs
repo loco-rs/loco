@@ -227,11 +227,14 @@ async fn result__test_dup_preserve_all_attributes() {
     let _cx = Cx::new(&[]).await;
     let a = rows_3();
     let b = a.clone();
-    check("L137", &as_object(a.column_types()));
+    check("L137", &as_object(b.column_types()));
     check("L138", &b.columns());
     check("L139", &b.rows());
     check("L140", &as_object(b.column_indexes()));
     check("L141", &b.affected_rows());
+    // `b = b.dup`, once more.
+    #[allow(clippy::redundant_clone, reason = "the second copy is the subject")]
+    let b = b.clone();
     check("L146", &as_object(b.column_types()));
     check("L147", &b.columns());
     check("L148", &b.rows());

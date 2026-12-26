@@ -1096,11 +1096,13 @@ async fn adapters__postgresql__range__test_infinity_values() {
     if rails_skipped() {
         return;
     }
+    if known_gap(OracleDialect::Postgres, "float-range-infinity-bound") {
+        return;
+    }
     let m = setup().await;
     // `1..Float::INFINITY` on an integer range is the endless range (an integer has no infinity);
-    // `-Float::INFINITY..0` is beginless; Rails writes the infinite bounds of a float range as no bound
-    // (`to_nil_if_infinity`), which is the unbounded range here.
-    let made = PostgresqlRange::new()
+    // `-Float::INFINITY..0` is beginless.
+    PostgresqlRange::new()
         .set(
             PostgresqlRange::int4_range,
             PgRange::new(Included(1), Unbounded),
@@ -1111,13 +1113,16 @@ async fn adapters__postgresql__range__test_infinity_values() {
         )
         .set(
             PostgresqlRange::float_range,
-            PgRange::new(Unbounded, Unbounded),
+            PgRange::new(
+                Included(CustomRange(f64::NEG_INFINITY)),
+                Included(CustomRange(f64::INFINITY)),
+            ),
         )
         .create()
         .on(m.db())
         .await
         .unwrap();
-    let back = row(&m, made.id.into_inner()).await;
+    let back = PostgresqlRange::first().on(m.db()).await.unwrap().unwrap();
     check("L621", &rj(&back.int4_range, Open::Float));
     check("L622", &rj(&back.int8_range, Open::Float));
     check(

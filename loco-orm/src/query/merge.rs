@@ -3,7 +3,7 @@
 
 use std::marker::PhantomData;
 
-use super::{Clause, Query, ReadonlyQuery, Select};
+use super::{Clause, Grouped, Query, ReadonlyQuery, Select};
 use crate::ast::{JoinAst, Node, OrderAst, SelectAst};
 use crate::expr::IntoCond;
 use crate::model::Model;
@@ -288,6 +288,68 @@ fn merge_ast(ast: &mut SelectAst, other: SelectAst) {
     }
 }
 
+/// [`merge_ast`] of a query over the same model.
+fn merge_same_model(ast: &mut SelectAst, mut other: SelectAst) {
+    // Rails `Merger#merge_single_values`: the merged relation's `from` is taken when this
+    // one has none. (`merge_joined` is another class: its `from` is never taken.)
+    let from = other.from.take();
+    let from_table = other.from_table.take();
+    let from_raw = other.from_raw.take();
+    merge_ast(ast, other);
+    if ast.from.is_none() {
+        ast.from = from;
+    }
+    if ast.from_table.is_none() {
+        ast.from_table = from_table;
+    }
+    if ast.from_raw.is_none() {
+        ast.from_raw = from_raw;
+    }
+}
+
+/// What [`Grouped::merge`] takes: a [`Query`] over the same model, or a [`Grouped`] with the same
+/// type of key.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be merged into this grouped query",
+    label = "expected a query over the same model, plain or grouped by the same key"
+)]
+pub trait MergedIntoGroup<M, K> {
+    #[doc(hidden)]
+    fn merged_ast(self) -> SelectAst;
+}
+
+impl<M, K, S2, L2> MergedIntoGroup<M, K> for Query<M, S2, L2> {
+    fn merged_ast(self) -> SelectAst {
+        self.ast
+    }
+}
+
+impl<M, K, S2> MergedIntoGroup<M, K> for Grouped<S2, M, K> {
+    fn merged_ast(self) -> SelectAst {
+        self.ast
+    }
+}
+
+impl<S, M, K> Grouped<S, M, K> {
+    /// Combine another query over the same model into this one (Rails `group(..).merge(other)`), by
+    /// the rules of [`Query::merge`]. The grouping is this query's: merging a query grouped by the
+    /// same key keeps the key once (Rails repeats it, to the same result), and merging one
+    /// grouped by another key is an error when the query runs, since each result is under one key
+    /// of the type `K`. Group by a tuple for both.
+    #[must_use]
+    pub fn merge<O: MergedIntoGroup<M, K>>(mut self, other: O) -> Self {
+        let grouped = self.ast.group_by.clone();
+        merge_same_model(&mut self.ast, other.merged_ast());
+        if self.ast.group_by != grouped {
+            self.ast.invalid = Some(
+                "`merge` would change the key of a grouped query: group by a tuple of both keys"
+                    .to_owned(),
+            );
+        }
+        self
+    }
+}
+
 /// The names of the clauses in which two queries differ, Rails
 /// `structurally_incompatible_values_for`. A clause the left side sets and the right leaves
 /// empty is not a difference.
@@ -393,22 +455,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadJoin<L2>,
     {
         self.ast.refined();
-        // Rails `Merger#merge_single_values`: the merged relation's `from` is taken when this
-        // one has none. (`merge_joined` is another class: its `from` is never taken.)
-        let mut other_ast = other.ast;
-        let from = other_ast.from.take();
-        let from_table = other_ast.from_table.take();
-        let from_raw = other_ast.from_raw.take();
-        merge_ast(&mut self.ast, other_ast);
-        if self.ast.from.is_none() {
-            self.ast.from = from;
-        }
-        if self.ast.from_table.is_none() {
-            self.ast.from_table = from_table;
-        }
-        if self.ast.from_raw.is_none() {
-            self.ast.from_raw = from_raw;
-        }
+        merge_same_model(&mut self.ast, other.ast);
         // Rails: the merged relation's `create_with` values win over the receiver's.
         let mut create_with = self.create_with;
         create_with.extend(other.create_with);
