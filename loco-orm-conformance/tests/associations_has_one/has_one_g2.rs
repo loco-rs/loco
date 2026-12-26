@@ -533,7 +533,7 @@ async fn associations__has_one_associations__test_has_one_assignment_triggers_sa
         .await
         .unwrap();
     // `pirate.ship = new_ship` with the old ship held: the old one is nullified, the new one saved.
-    let (stored, sql) = Box::pin(capture(async {
+    let (stored, sql, control) = Box::pin(capture_counted(async {
         pirate
             .assoc(Pirate::ship)
             .set_over(Some(&old), &new_ship)
@@ -542,6 +542,9 @@ async fn associations__has_one_associations__test_has_one_assignment_triggers_sa
             .unwrap()
     }))
     .await;
-    check_sql_tail("L752", &sql);
+    check(
+        "L752/1:assert_equal",
+        &i64::try_from(sql.statements.len() + control).unwrap(),
+    );
     check("L757", &Ship::find(stored.id).on(&tx).await.unwrap().name);
 }

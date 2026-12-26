@@ -364,7 +364,11 @@ async fn connection_adapters__adapter_leasing__test_in_use() {
         &pool.connections().iter().any(|c| c.in_use).then_some(true),
     );
     let leased = pool.checkout().await.unwrap();
-    check("L24", &in_use(&pool, leased.id()));
+    check_held(
+        "L24",
+        &["assert_predicate"],
+        in_use(&pool, leased.id()).is_some(),
+    );
 }
 
 #[tokio::test]
@@ -376,7 +380,7 @@ async fn connection_adapters__adapter_leasing__test_expire_mutates_in_use() {
     let pool = cx.db().connection_pool();
     let leased = pool.checkout().await.unwrap();
     let id = leased.id();
-    check("L36", &in_use(&pool, id).is_some());
+    check_held("L36", &["assert_predicate"], in_use(&pool, id).is_some());
     pool.checkin(leased);
     check("L38", &in_use(&pool, id));
 }
@@ -389,17 +393,19 @@ async fn connection_adapters__adapter_leasing__test_close() {
     let cx = Cx::new(&[]).await;
     let pool = cx.db().connection_pool();
     let first = pool.lease_connection().await.unwrap();
-    check(
+    check_held(
         "L49",
-        &Adapter(first.id() == pool.lease_connection().await.unwrap().id()),
+        &["assert_equal"],
+        first.id() == pool.lease_connection().await.unwrap().id(),
     );
-    check("L50", &first.in_use());
+    check_held("L50", &["assert_predicate"], first.in_use());
     // `@adapter.close` puts the adapter back in the pool.
     first.close();
     check("L54", &!first.in_use());
-    check(
+    check_held(
         "L56",
-        &Adapter(pool.lease_connection().await.unwrap().id() == first.id()),
+        &["assert_equal"],
+        pool.lease_connection().await.unwrap().id() == first.id(),
     );
     pool.release_connection();
 }
