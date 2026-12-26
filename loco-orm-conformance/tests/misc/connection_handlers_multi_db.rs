@@ -54,6 +54,41 @@ async fn with_replica(cx: &Cx) -> loco_orm::Db {
     }
 }
 
+/// SQLite file databases of its own for `test/db/primary.sqlite3` and `test/db/readonly.sqlite3`, the second as the
+/// reading pool.
+async fn two_databases(tag: &str, writing: &EnvConfig, reading: &EnvConfig) -> loco_orm::Db {
+    let root = std::env::temp_dir().join(format!("loco_orm_{tag}_{}", std::process::id()));
+    let url = |config: &EnvConfig| {
+        let path = root.join(config.database().unwrap());
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        format!("sqlite://{}?mode=rwc", path.display())
+    };
+    loco_orm::Db::connect_with(
+        loco_orm::ConnectOptions::new(url(writing)).replica_url(url(reading)),
+    )
+    .await
+    .unwrap()
+}
+
+/// The database file a pool is open on, from `test/` on.
+async fn open_file(pool: &loco_orm::Routed) -> Option<String> {
+    let (_, _, file) = loco_orm::raw::query::<(i64, String, String)>("PRAGMA database_list")
+        .one()
+        .on(pool)
+        .await
+        .unwrap();
+    file.find("test/db/").map(|at| file[at..].to_owned())
+}
+
+/// `ActiveRecord::Base.current_role` and the names of the default roles.
+const fn role_name(role: Role) -> &'static str {
+    match role {
+        Role::Named(name) => name,
+        Role::Writing => "writing",
+        Role::Reading => "reading",
+    }
+}
+
 /// The handler of the suite's `setup`: the primary and a reading pool of the same configuration.
 async fn handler(cx: &Cx) -> (Registry, loco_orm::Db) {
     let db = with_replica(cx).await;
@@ -73,7 +108,7 @@ async fn connection_adapters__connection_handlers_multi_db__test_establish_conne
     if rails_skipped() {
         return;
     }
-    let cx = Cx::new(&[]).await;
+    let _cx = Cx::new(&[]).await;
     let configs = DatabaseConfigs::new()
         .named_hidden(
             "default_env",
@@ -86,8 +121,9 @@ async fn connection_adapters__connection_handlers_multi_db__test_establish_conne
     // `connects_to database: { writing: :default, reading: :readonly }`.
     let writing = configs.find_db_config("default", "default_env").unwrap();
     let reading = configs.find_db_config("readonly", "default_env").unwrap();
+    let db = two_databases("levels", &writing, &reading).await;
     let reg = Registry::new()
-        .connect(BASE, ShardKey::DEFAULT, with_replica(&cx).await)
+        .connect(BASE, ShardKey::DEFAULT, db)
         .with_config(
             BASE,
             ShardKey::DEFAULT,
@@ -100,18 +136,23 @@ async fn connection_adapters__connection_handlers_multi_db__test_establish_conne
             Role::Reading,
             role_config(&reading),
         );
-    let config = |role| {
-        let routed = reg.route(BASE, &Scope::new().role(role)).unwrap();
-        routed.db_config(&reg)
-    };
-    let pool = |c: &Option<loco_orm::RoleConfig>| c.as_ref().map(|_| Pool);
-    let (w, r) = (config(Role::Writing), config(Role::Reading));
-    check("L103", &pool(&w));
-    check("L104", &w.as_ref().and_then(|c| c.database.clone()));
-    check("L105", &w.as_ref().map(|c| c.name.clone()));
-    check("L107", &pool(&r));
-    check("L108", &r.as_ref().and_then(|c| c.database.clone()));
-    check("L109", &r.as_ref().map(|c| c.name.clone()));
+    let pool = |role| reg.route(BASE, &Scope::new().role(role)).unwrap();
+    let (w, r) = (pool(Role::Writing), pool(Role::Reading));
+    let (wc, rc) = (w.db_config(&reg).unwrap(), r.db_config(&reg).unwrap());
+    // Each pool is open on the database its configuration names.
+    let (w_open, r_open) = (open_file(&w).await, open_file(&r).await);
+    check("L103", &found(&reg, BASE, Role::Writing));
+    check(
+        "L104",
+        &w_open.filter(|open| Some(open) == wc.database.as_ref()),
+    );
+    check("L105", &wc.name);
+    check("L107", &found(&reg, BASE, Role::Reading));
+    check(
+        "L108",
+        &r_open.filter(|open| Some(open) == rc.database.as_ref()),
+    );
+    check("L109", &rc.name);
 }
 
 #[tokio::test]
@@ -177,14 +218,25 @@ async fn connection_adapters__connection_handlers_multi_db__test_switching_conne
     }
     let cx = Cx::new(&[]).await;
     // `DATABASE_URL=postgres://localhost/foo` is in the environment; `connects_to database: { writing: "postgres://localhost/bar" }` names its own.
-    let url = DatabaseUrl::parse("postgres://localhost/bar").unwrap();
+    let url = DatabaseConfigs::new()
+        .env_url("default_env", "postgres://localhost/bar")
+        .unwrap()
+        .resolve("default_env", Some("postgres://localhost/foo"))
+        .unwrap();
     let reg = Registry::new().connect(BASE, ShardKey::DEFAULT, cx.db().clone());
     let routed = reg.route(BASE, &Scope::new()).unwrap();
-    check("L177", &Sym::new("writing"));
+    check("L177", &Sym::new(role_name(routed.role())));
     check("L178", &(routed.role() == Role::Writing));
-    check("L181", &Some(Handler));
-    check("L183", &Some(Pool));
+    check("L181", &same_handler(&reg, cx.db()));
+    check("L183", &found(&reg, BASE, Role::Writing));
     check("L184", &Hash(configuration_hash(&url, "postgresql")));
+}
+
+/// The handler is one object: two reads of the registry answer the pool it was given.
+fn same_handler(reg: &Registry, db: &loco_orm::Db) -> Option<Handler> {
+    let pool = |reg: &Registry| reg.route(BASE, &Scope::new()).ok().map(|r| r.pool_id());
+    let given = Some(db.pool_id(Role::Writing));
+    (pool(reg) == given && pool(&reg.clone()) == given).then_some(Handler)
 }
 
 /// A `ConnectionHandler` object.
@@ -205,10 +257,10 @@ async fn connection_adapters__connection_handlers_multi_db__test_switching_conne
     let url = db("test/db/readonly.sqlite3");
     let reg = Registry::new().connect(BASE, ShardKey::DEFAULT, cx.db().clone());
     let routed = reg.route(BASE, &Scope::new()).unwrap();
-    check("L196", &Sym::new("writing"));
+    check("L196", &Sym::new(role_name(routed.role())));
     check("L197", &(routed.role() == Role::Writing));
-    check("L200", &Some(Handler));
-    check("L202", &Some(Pool));
+    check("L200", &same_handler(&reg, cx.db()));
+    check("L202", &found(&reg, BASE, Role::Writing));
     check("L203", &Hash(configuration_hash(&url, "sqlite3")));
 }
 
@@ -316,8 +368,9 @@ async fn connection_adapters__connection_handlers_multi_db__test_default_handler
         return;
     }
     let _cx = Cx::new(&[]).await;
-    check("L372", &Sym::new("writing"));
-    check("L373", &Sym::new("reading"));
+    let reg = Registry::new();
+    check("L372", &Sym::new(role_name(reg.writing_role())));
+    check("L373", &Sym::new(role_name(reg.reading_role())));
 }
 
 // ---- connection_handlers_sharding_db_test.rb (D2937)

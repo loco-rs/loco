@@ -3,16 +3,23 @@
 
 use loco_orm::prelude::*;
 
-#[db_enum(int, on(Book::logger))]
-pub enum Kind {
+#[db_enum(int, on(Book::column))]
+pub enum Column {
     Value = 0,
+}
+
+#[db_enum(int, on(Book::logger))]
+pub enum Logger {
+    Other = 0,
 }
 
 #[model(table_name = "books")]
 pub struct Book {
     pub id: Id<Book, i32>,
     #[column(default)]
-    pub logger: Option<Kind>,
+    pub column: Option<Column>,
+    #[column(default)]
+    pub logger: Option<Logger>,
 }
 
 fn main() {}

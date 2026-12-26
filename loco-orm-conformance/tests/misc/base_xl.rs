@@ -18,7 +18,12 @@ async fn base__test_arel_attribute_normalization() {
         C::NAME
     }
     // `Post.arel_table[:text]` is the `body` attribute (`alias_attribute :text, :body`); the string and symbol spellings of
-    // `:body` are one Rust column (L124 is opaque).
+    // `:body` are one Rust column.
+    check_held(
+        "L124",
+        &["assert_equal"],
+        column_name(DsPost::body) == "body",
+    );
     check_held(
         "L125",
         &["assert_equal"],
@@ -176,4 +181,42 @@ async fn base__test_column_types_on_queries_on_postgresql() {
         .await
         .unwrap();
     check("L1687", &result.declared_type("test").unwrap());
+}
+
+/// `Class.new(ActiveRecord::Type::Value) { def cast(value) "t.lo" end }`.
+pub struct AlwaysTlo;
+
+impl loco_orm::Codec for AlwaysTlo {
+    type Value = String;
+    fn dump(value: &String) -> Option<String> {
+        Some(value.clone())
+    }
+    fn load(_text: Option<&str>) -> std::result::Result<String, String> {
+        Ok("t.lo".to_owned())
+    }
+}
+
+/// `Topic.instantiate(attrs, "author_name" => typecast.new)`: a row is given another type for a column by
+/// reading it into another model of the table.
+#[model(table_name = "topics")]
+pub struct TypecastTopic {
+    pub id: Id<TypecastTopic>,
+    pub author_name: Option<loco_orm::Coded<AlwaysTlo>>,
+}
+
+#[tokio::test]
+async fn base__test_column_types_typecast() {
+    let cx = Cx::new(&["topics"]).await;
+    let tx = cx.tx().await;
+    let topic = loco_orm_conformance::models::Topic::first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    check("L1667", &topic.author_name);
+    let topic = TypecastTopic::find(Id::new(topic.id.into_inner()))
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L1681", &topic.author_name.map(|name| name.0));
 }

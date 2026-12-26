@@ -1424,12 +1424,13 @@ async fn calculations__test_should_perform_joined_include_when_referencing_inclu
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `where(companies: { name: ... })` references the table, so Rails eager-loads with a
-    // LEFT JOIN. loco-orm says so: `left_joins` filters, `includes` loads.
+    // LEFT JOIN. A condition on an included table needs `eager_load` here, which is that join.
     let q = assoc::Account::query()
-        .left_joins(assoc::Account::firm)
+        .eager_load(assoc::Account::firm)
         .filter(assoc::Company::name.eq("37signals"));
-    let (n, sql) = capture(q.select(count_distinct(assoc::Account::id)).one().on(&tx)).await;
-    check("L652", &n);
+    check("L652", &q.clone().count().on(&tx).await);
+    // An account has one firm, so `count` leaves the `DISTINCT` out; asked for, the statement is Rails'.
+    let (_, sql) = capture(q.select(count_distinct(assoc::Account::id)).one().on(&tx)).await;
     check_sql("L652", &sql);
 }
 

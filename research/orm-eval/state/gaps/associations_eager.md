@@ -1,0 +1,7 @@
+# Gaps of the `associations_eager` tests
+
+| area | row id | missing capability | suggested API | SPEC |
+|---|---|---|---|---|
+| associations | `strict-npo-through-one`: strict_loading__test_strict_loading_n_plus_one_only_mode_with_belongs_to | a record in `strict_loading_n_plus_one()` mode hands its mode to the row a lazy `belongs_to` / `has_one` returns (Rails `Association#set_strict_loading`), so `developer.ship.parts` are strict and `part.trinkets` raises. loco-orm returns a plain row: the parts are not strict and the N+1 one level further down runs with no error | the row a one-relation of `NPlusOneRecord` returns keeps the `n_plus_one_only` mark with `is_strict_loading()` false | n/a |
+| associations | `strict-default-false`: strict_loading__test_strict_loading_by_default_is_inheritable | `#[model(strict_loading_by_default = false)]` compiles and does nothing: with `load::set_strict_loading_by_default(true)` a row of that model is strict. In Rails the model's own `false` wins | tell "not said" from `false` in `STRICT_BY_DEFAULT` | n/a |
+| associations | `strict-fixture-record`: strict_loading__test_strict_loading_violations_are_ignored_on_fixtures | a record the fixture accessor returns is not strict in Rails, also for a model with `strict_loading_by_default`; `Model::fixture(&fx, label)` returns a plain row, which the model's option makes strict. `.strict_loading_off()` on it is the way round | `fixture(..)` answers the record with strict loading off | n/a |

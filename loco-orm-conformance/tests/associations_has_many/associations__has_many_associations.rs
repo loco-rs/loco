@@ -330,16 +330,15 @@ async fn associations__has_many_associations__test_create_many() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = Company::find(1).on(&tx).await.unwrap();
-    for name in ["Another Client", "Another Client II"] {
-        Client::new()
-            .set(Client::client_of, firm.id)
-            .set(Client::type_, "Client")
-            .set(Client::name, name)
-            .create()
-            .on(&tx)
-            .await
-            .unwrap();
-    }
+    firm.assoc(Company::clients_of_firm)
+        .create_all(["Another Client", "Another Client II"].map(|name| {
+            Client::new()
+                .set(Client::type_, "Client")
+                .set(Client::name, name)
+        }))
+        .on(&tx)
+        .await
+        .unwrap();
     check(
         "L1269",
         &firm
@@ -484,7 +483,7 @@ async fn associations__has_many_associations__test_calling_many_should_count_ins
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = Company::find(1).on(&tx).await.unwrap();
-    let (_, sql) = capture(clients(&firm).limit(2).count().on(&tx)).await;
+    let (_, sql) = capture(clients(&firm).many().on(&tx)).await;
     check("L2380", &sql.statements.len());
 }
 
@@ -509,11 +508,11 @@ async fn associations__has_many_associations__test_calling_many_should_return_fa
     let tx = cx.tx().await;
     let another = Company::find(15).on(&tx).await.unwrap();
     let ms = || clients(&another).filter(Client::name.eq("Microsoft"));
-    check("L2412", &(ms().count().on(&tx).await.unwrap() <= 1));
+    check("L2412", &!ms().many().on(&tx).await.unwrap());
     check("L2413", &ms().count().on(&tx).await.unwrap());
     let firm = Company::find(1).on(&tx).await.unwrap();
     let limited = || clients(&firm).order(Client::id).limit(1);
-    check("L2416", &(limited().count().on(&tx).await.unwrap() <= 1));
+    check("L2416", &!limited().many().on(&tx).await.unwrap());
     check("L2417", &limited().count().on(&tx).await.unwrap());
 }
 
@@ -523,9 +522,8 @@ async fn associations__has_many_associations__test_calling_many_should_return_tr
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = Company::find(1).on(&tx).await.unwrap();
-    let n = clients(&firm).count().on(&tx).await.unwrap();
-    check("L2422", &(n > 1));
-    check("L2423", &n);
+    check("L2422", &clients(&firm).many().on(&tx).await.unwrap());
+    check("L2423", &clients(&firm).count().on(&tx).await.unwrap());
 }
 
 #[tokio::test]
@@ -534,7 +532,7 @@ async fn associations__has_many_associations__test_calling_none_should_count_ins
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = Company::find(1).on(&tx).await.unwrap();
-    let (_, sql) = capture(clients(&firm).exists().on(&tx)).await;
+    let (_, sql) = capture(clients(&firm).has_none().on(&tx)).await;
     check("L2428", &sql.statements.len());
 }
 
@@ -544,7 +542,7 @@ async fn associations__has_many_associations__test_calling_none_should_return_tr
     let tx = cx.tx().await;
     let another = Company::find(15).on(&tx).await.unwrap();
     let ms = || clients(&another).filter(Client::name.eq("Microsoft"));
-    check("L2452", &!ms().exists().on(&tx).await.unwrap());
+    check("L2452", &ms().has_none().on(&tx).await.unwrap());
     check("L2453", &ms().count().on(&tx).await.unwrap());
 }
 
@@ -554,7 +552,7 @@ async fn associations__has_many_associations__test_calling_none_should_return_fa
     let tx = cx.tx().await;
     let firm = k::Firm::find(1).on(&tx).await.unwrap();
     let limited = || firm.related(k::Firm::limited_clients);
-    check("L2458", &limited().exists().on(&tx).await.unwrap());
+    check("L2458", &!limited().has_none().on(&tx).await.unwrap());
     check("L2459", &limited().count().on(&tx).await.unwrap());
 }
 
@@ -564,7 +562,7 @@ async fn associations__has_many_associations__test_calling_one_should_count_inst
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = Company::find(1).on(&tx).await.unwrap();
-    let (_, sql) = capture(clients(&firm).limit(2).count().on(&tx)).await;
+    let (_, sql) = capture(clients(&firm).exactly_one().on(&tx)).await;
     check("L2464", &sql.statements.len());
 }
 
@@ -588,7 +586,7 @@ async fn associations__has_many_associations__test_calling_one_should_return_fal
     let tx = cx.tx().await;
     let another = Company::find(15).on(&tx).await.unwrap();
     let ms = || clients(&another).filter(Client::name.eq("Microsoft"));
-    check("L2496", &(ms().count().on(&tx).await.unwrap() != 1));
+    check("L2496", &!ms().exactly_one().on(&tx).await.unwrap());
     check("L2497", &ms().count().on(&tx).await.unwrap());
 }
 
@@ -598,7 +596,7 @@ async fn associations__has_many_associations__test_calling_one_should_return_tru
     let tx = cx.tx().await;
     let firm = k::Firm::find(1).on(&tx).await.unwrap();
     let limited = || firm.related(k::Firm::limited_clients);
-    check("L2502", &(limited().count().on(&tx).await.unwrap() == 1));
+    check("L2502", &limited().exactly_one().on(&tx).await.unwrap());
     check("L2503", &limited().count().on(&tx).await.unwrap());
 }
 
@@ -608,9 +606,11 @@ async fn associations__has_many_associations__test_calling_one_should_return_fal
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let firm = Company::find(1).on(&tx).await.unwrap();
-    let n = clients(&firm).count().on(&tx).await.unwrap();
-    check("L2508", &(n != 1));
-    check("L2509", &n);
+    check(
+        "L2508",
+        &!clients(&firm).exactly_one().on(&tx).await.unwrap(),
+    );
+    check("L2509", &clients(&firm).count().on(&tx).await.unwrap());
 }
 
 #[tokio::test]

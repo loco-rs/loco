@@ -1,14 +1,14 @@
-error[E0599]: no associated function or constant named `is_present_class` found for struct `Topic` in the current scope
+error[E0599]: no associated function or constant named `is_present` found for struct `Topic` in the current scope
   --> tests/ui/misc_base__test_present_and_blank_on_activerecord_base_classes.rs:13:12
    |
  7 | pub struct Topic {
-   | ---------------- associated function or constant `is_present_class` not found for this struct
+   | ---------------- associated function or constant `is_present` not found for this struct
 ...
-13 |     Topic::is_present_class();
-   |            ^^^^^^^^^^^^^^^^ associated function or constant not found in `Topic`
+13 |     Topic::is_present();
+   |            ^^^^^^^^^^ associated function or constant not found in `Topic`
    |
-help: there is an associated function `inspect_class` with a similar name
+help: there is a method `present` with a similar name, but with different arguments
+  --> $WORKSPACE/loco-orm/src/present.rs
    |
-13 -     Topic::is_present_class();
-13 +     Topic::inspect_class();
-   |
+   |     fn present<C: Column<Model = Self>>(&self, column: C) -> bool {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

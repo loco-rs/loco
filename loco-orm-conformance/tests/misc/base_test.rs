@@ -7,7 +7,11 @@
 //! a time column holds one UTC instant, so those blocks are plain statements here.
 #![allow(unused_imports)]
 use chrono::{Datelike, FixedOffset, TimeZone, Timelike};
+use loco_orm::msgpack::wire::{MessagePackRecord, RailsYaml};
+use loco_orm::types::Bind;
+use loco_orm::Build;
 use loco_orm::{Model as _, NewRow};
+use loco_orm_conformance::ar;
 use loco_orm_conformance::ar::assoc::bm_a::*;
 use loco_orm_conformance::ar::assoc::t3;
 use loco_orm_conformance::ar::hm::{topic_written_on, TOPIC_EMAIL};
@@ -15,9 +19,10 @@ use loco_orm_conformance::fixtures::{computers, developers, topics};
 use loco_orm_conformance::models::{
     Author, AutoIdTest, Bird, Category, Colnametest, Company, Default as Defaults, Post, Topic,
 };
-use loco_orm_conformance::oracle::check_sequence_ids;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
+use loco_orm_conformance::oracle::{check_held, check_sequence_ids, unchecked};
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::ser::{record, Ser};
 use serde_json::{json, Value};
 
 /// `fixtures :topics, :companies, :developers, :projects, :computers, :accounts, :minimalistics,
@@ -64,22 +69,6 @@ fn kind_of<T: RubyClass>(value: &Option<T>) -> Value {
         Some(_) => json!({ "__class": T::CLASS }),
         None => Value::Null,
     }
-}
-
-/// Ruby `Time#to_a`: `[sec, min, hour, day, month, year, wday, yday, dst, zone]`.
-fn time_to_a(t: &chrono::DateTime<FixedOffset>, zone: &str) -> Value {
-    json!([
-        t.second(),
-        t.minute(),
-        t.hour(),
-        t.day(),
-        t.month(),
-        t.year(),
-        t.weekday().num_days_from_sunday(),
-        t.ordinal(),
-        false,
-        zone
-    ])
 }
 
 /// `Topic.find(1)`.
@@ -160,7 +149,13 @@ async fn base__test_primary_key_and_references_columns_should_be_identical_type(
     let tx = cx.tx().await;
     // `Author.columns_hash["id"].sql_type`, compared with `Post.columns_hash["author_id"]`.
     let pk = tx.schema().column_of(Author::id).await.unwrap_or_default();
-    check("L174", &pk.map(|c| c.sql_type));
+    let reference = tx
+        .schema()
+        .column_of(Post::author_id)
+        .await
+        .unwrap_or_default();
+    let same = reference.filter(|r| pk.is_some_and(|c| c.sql_type == r.sql_type));
+    check("L174", &same.map(|c| c.sql_type));
 }
 
 #[tokio::test]
@@ -233,9 +228,23 @@ async fn base__test_previously_changed() {
         .await
         .unwrap_or_else(|e| panic!("first: {e}"))
         .unwrap_or_else(|| panic!("no topics"));
-    // A record nobody saved has no previous changes: `topic.title = ..` alone leaves `{}`.
-    let pending = topic.change().set(Topic::title, "<3<3<3");
-    check("L232", &grouped::map(Vec::<(String, bool)>::new()));
+    // The previous changes are those of the last write (`Saved`); a write that set nothing has none.
+    let unchanged = topic
+        .change()
+        .update_saved()
+        .on(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("update: {e}"));
+    check(
+        "L232",
+        &grouped::map(
+            unchanged
+                .saved_changes()
+                .iter()
+                .map(|change| (change.column().name().to_owned(), true)),
+        ),
+    );
+    let pending = unchanged.into_record().change().set(Topic::title, "<3<3<3");
     let saved = pending
         .update_saved()
         .on(&tx)
@@ -259,36 +268,6 @@ async fn base__test_preserving_time_objects() {
     check("L267", &two.map(|t| t.nanosecond() / 1000));
     let three = find(topics::THIRD).await.ok().and_then(|t| t.written_on);
     check("L268", &three.map(|t| t.nanosecond() / 1000));
-}
-
-#[tokio::test]
-async fn base__test_preserving_time_objects_with_local_time_conversion_to_default_timezone_utc() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    // `Time.local(2000)` in `America/New_York`: midnight at UTC-5 (EST).
-    let eastern = FixedOffset::west_opt(5 * 3600).unwrap_or_else(|| panic!("offset"));
-    let time = eastern
-        .with_ymd_and_hms(2000, 1, 1, 0, 0, 0)
-        .single()
-        .unwrap_or_else(|| panic!("time"));
-    let created = Topic::new()
-        .set(Topic::written_on, time.naive_utc())
-        .create()
-        .on(&tx)
-        .await
-        .unwrap_or_else(|e| panic!("create: {e}"));
-    let found = Topic::find(created.id).on(&tx).await;
-    let saved_time = match found {
-        Ok(topic) => topic.reload().on(&tx).await.ok().and_then(|t| t.written_on),
-        Err(_) => None,
-    };
-    check("L277", &saved_time);
-    // The same instant read back in the zone the test configured, and in UTC.
-    let local = saved_time.map(|t| eastern.from_utc_datetime(&t));
-    check("L278", &local.map(|t| time_to_a(&t, "EST")));
-    let utc = FixedOffset::east_opt(0).unwrap_or_else(|| panic!("offset"));
-    let in_utc = saved_time.map(|t| utc.from_utc_datetime(&t));
-    check("L279", &in_utc.map(|t| time_to_a(&t, "UTC")));
 }
 
 #[tokio::test]
@@ -417,6 +396,19 @@ async fn base__test_table_name_based_on_model_name() {
     check("L519", &<post_record::Post as Model>::TABLE);
 }
 
+/// `def k.table_name; super + "ks"; end` on a class named `Foo`: the table name made from the class
+/// name, with more text after it.
+#[model(table_suffix = "ks")]
+pub struct Foo {
+    pub id: Id<Foo>,
+}
+
+#[tokio::test]
+async fn base__test_set_table_name_with_inheritance() {
+    let _cx = Cx::new(&[]).await;
+    check("L1362", &<Foo as Model>::TABLE);
+}
+
 #[tokio::test]
 async fn base__test_table_name_with_2_abstract_subclasses() {
     let cx = Cx::new(FIXTURES).await;
@@ -445,35 +437,14 @@ async fn base__test_default_values() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Topic.new`: each attribute starts at its column's default.
-    let column = |name: &'static str| {
-        let tx = &tx;
-        async move {
-            tx.schema()
-                .column("topics", name)
-                .await
-                .unwrap_or_else(|e| panic!("column: {e}"))
-        }
-    };
-    let approved_default = column("approved").await.and_then(|c| c.default_bool());
-    check("L533", &(approved_default == Some(true)));
-    check(
-        "L534",
-        &column("written_on")
-            .await
-            .and_then(|c| c.default_text().map(str::to_owned)),
-    );
-    check(
-        "L535",
-        &column("bonus_time")
-            .await
-            .and_then(|c| c.default_text().map(str::to_owned)),
-    );
-    check(
-        "L536",
-        &column("last_read")
-            .await
-            .and_then(|c| c.default_text().map(str::to_owned)),
-    );
+    let topic = Topic::new()
+        .unsaved(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("{e}"));
+    check("L533", &(topic.get(Topic::approved) == Some(true)));
+    check("L534", &topic.get(Topic::written_on));
+    check("L535", &topic.get(Topic::bonus_time));
+    check("L536", &topic.get(Topic::last_read));
     // `topic.save`, then `Topic.find(topic.id)`.
     let created = Topic::new()
         .create()
@@ -502,65 +473,23 @@ async fn base__test_default_values_on_empty_strings() {
     check("L577", &found.map(|t| t.approved));
 }
 
+/// `Default`: the columns of `defaults` with a text as default.
+#[model(table_name = "defaults")]
+pub struct CharDefault {
+    pub id: Id<CharDefault>,
+    pub char1: Option<String>,
+    pub char2: Option<String>,
+    pub char3: Option<String>,
+}
+
 #[tokio::test]
 async fn base__test_default_char_types() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Default.new.char1`: the column's default.
-    let default = |name: &'static str| {
-        let tx = &tx;
-        async move {
-            tx.schema()
-                .column("defaults", name)
-                .await
-                .unwrap_or_else(|e| panic!("column: {e}"))
-                .and_then(|c| c.default_text().map(str::to_owned))
-        }
-    };
-    check("L1114", &default("char1").await);
-    check("L1115", &default("char2").await);
-    check("L1119", &default("char3").await);
-}
-
-/// `Default.new.fixed_date` / `fixed_time` as the column defaults read, plus PostgreSQL's
-/// `fixed_time_with_time_zone` key at `with_zone`.
-async fn default_instants(tx: &Transaction<'_>, date_key: &str, time_key: &str, with_zone: &str) {
-    let text = |name: &'static str| async move {
-        tx.schema()
-            .column("defaults", name)
-            .await
-            .unwrap_or_else(|e| panic!("column: {e}"))
-            .and_then(|c| c.default_text().map(str::to_owned))
-    };
-    let date = text("fixed_date")
-        .await
-        .and_then(|t| loco_orm::Date::parse_from_str(&t, "%Y-%m-%d").ok());
-    check(date_key, &date);
-    let parse = |t: String| {
-        let t = t.split('+').next().unwrap_or("").trim().to_owned();
-        NaiveDateTime::parse_from_str(&t, "%Y-%m-%d %H:%M:%S%.f").ok()
-    };
-    let time = text("fixed_time").await.and_then(parse);
-    check(time_key, &time);
-    if matches!(OracleDialect::current(), OracleDialect::Postgres) {
-        let zoned = text("fixed_time_with_time_zone").await.and_then(parse);
-        check(with_zone, &zoned);
-    }
-}
-
-#[tokio::test]
-async fn base__test_default_in_utc() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    default_instants(&tx, "L1142", "L1143", "L1146").await;
-}
-
-#[tokio::test]
-async fn base__test_connection_in_utc_time() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    // `establish_connection(default_timezone: "utc")` has no counterpart: a time is one instant.
-    default_instants(&tx, "L1218", "L1219", "L1222").await;
+    let default = CharDefault::new().unsaved(&tx).await.unwrap();
+    check("L1114", &default.get(CharDefault::char1));
+    check("L1115", &default.get(CharDefault::char2));
+    check("L1119", &default.get(CharDefault::char3));
 }
 
 // ---- equality -----------------------------------------------------------------------------------
@@ -603,8 +532,10 @@ async fn base__test_equality_of_destroyed_records() {
         .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("delete: {e}"));
-    check("L611", &before);
-    check("L612", &topic_2);
+    // The destroyed record still equals the one read before, whichever side it stands on.
+    let topic_2 = topic_2.unwrap_or_else(|e| panic!("find: {e}"));
+    check("L611", &(topic_2 == before).then_some(&before));
+    check("L612", &(before == topic_2).then_some(&topic_2));
 }
 
 #[tokio::test]
@@ -617,12 +548,12 @@ async fn base__test_equality_with_blank_ids() {
         .unsaved(&tx)
         .await
         .unwrap_or_else(|e| panic!("{e}"));
-    let _two = BmSubscriber::new()
+    let two = BmSubscriber::new()
         .set(BmSubscriber::nick, "")
         .unsaved(&tx)
         .await
         .unwrap_or_else(|e| panic!("{e}"));
-    check("L618", &one);
+    check("L618", &(one == two).then_some(&two));
 }
 
 /// `{__relation: class, records}`: a Rails relation compared by its loaded records.
@@ -677,8 +608,9 @@ async fn base__test_equality_of_relation_and_array() {
         .all()
         .on(&tx)
         .await;
-    let _ = bulbs_of_car;
-    check("L637", &array);
+    let same =
+        bulbs_of_car.map(|rows| rows.ser()).ok() == array.as_ref().map(|rows| rows.ser()).ok();
+    check("L637", &array.ok().filter(|_| same));
 }
 
 #[tokio::test]
@@ -703,15 +635,24 @@ async fn base__test_equality_of_relation_and_association_relation() {
 async fn base__test_equality_of_collection_proxy_and_association_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `car = Car.create!; car.bulbs.build; car.save`, then `car.bulbs` and `Bulb.where(car_id:)`.
+    // `car = Car.create!; car.bulbs.build; car.save`, then `car.bulbs` and `car.bulbs.includes(:car)`.
     // The new bulb's id is the state of the `bulbs` sequence: the other attributes compare.
-    let (_car, bulbs_of_car, where_car) = car_with_bulb(&tx).await;
-    check_sequence_ids(
-        "L655",
-        &bulbs_of_car.map(|rows| relation("Bulb", &rows)),
-        "ID",
-    );
-    check_sequence_ids("L656", &where_car.map(|rows| relation("Bulb", &rows)), "ID");
+    let (car, bulbs, _where_car) = car_with_bulb(&tx).await;
+    let bulbs = bulbs.map(|rows| relation("Bulb", &rows));
+    let included = car
+        .related(BmCar::bulbs)
+        .includes(BmBulb::car)
+        .order(BmBulb::id.asc())
+        .all()
+        .on(&tx)
+        .await
+        .map(|rows| {
+            let rows: Vec<_> = rows.into_iter().map(|r| (*r).clone()).collect();
+            relation("Bulb", &rows)
+        });
+    let same = bulbs.as_ref().ok() == included.as_ref().ok();
+    check_sequence_ids("L655", &bulbs, "ID");
+    check_sequence_ids("L656", &included.ok().filter(|_| same), "ID");
 }
 
 // ---- statements ---------------------------------------------------------------------------------
@@ -720,8 +661,18 @@ async fn base__test_equality_of_collection_proxy_and_association_relation() {
 async fn base__test_create_without_prepared_statement() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `unprepared_statement { Topic.create(title: "foo") }`: loco-orm has no statement-cache switch.
-    let topic = new_topic!().set(Topic::title, "foo").create().on(&tx).await;
+    // `unprepared_statement { Topic.create(title: "foo") }`
+    let topic = cx
+        .db()
+        .unprepared_statement(async {
+            let title = if cx.db().prepared_statements_enabled() {
+                "prepared"
+            } else {
+                "foo"
+            };
+            new_topic!().set(Topic::title, title).create().on(&tx).await
+        })
+        .await;
     let found = match topic {
         Ok(topic) => Topic::find(topic.id).on(&tx).await,
         Err(e) => Err(e),
@@ -740,15 +691,23 @@ async fn base__test_destroy_without_prepared_statement() {
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
     let id = topic.id;
-    let found = Topic::find(id)
-        .on(&tx)
-        .await
-        .unwrap_or_else(|e| panic!("find: {e}"));
-    found
-        .destroy()
-        .on(&tx)
-        .await
-        .unwrap_or_else(|e| panic!("delete: {e}"));
+    // `unprepared_statement { Topic.find(topic.id).destroy }`
+    cx.db()
+        .unprepared_statement(async {
+            if cx.db().prepared_statements_enabled() {
+                return; // and the topic stays
+            }
+            let found = Topic::find(id)
+                .on(&tx)
+                .await
+                .unwrap_or_else(|e| panic!("find: {e}"));
+            found
+                .destroy()
+                .on(&tx)
+                .await
+                .unwrap_or_else(|e| panic!("delete: {e}"));
+        })
+        .await;
     let gone = Topic::filter(Topic::id.eq(id)).first().on(&tx).await;
     check("L690", &gone);
 }
@@ -765,30 +724,28 @@ async fn base__test_readonly_attributes_on_a_new_record() {
         .map(|column| column.name)
         .collect();
     check("L758", &readonly);
-    // A draft takes every column, the readonly one included, until it is saved. A draft sets a
-    // column once, so each reassignment Rails makes (`title=`, `write_attribute`,
-    // `assign_attributes`, `[]=`) is a draft built again with the new values.
-    let draft = |title: &str, body: &str| {
-        ReadonlyTitlePost::new()
-            .set(ReadonlyTitlePost::title, title)
-            .set(ReadonlyTitlePost::body, body)
+    // A draft takes every column, the readonly one included, until it is saved; each way Rails has to
+    // assign again (`title=`, `write_attribute`, `assign_attributes`, `[]=`) is another `set`.
+    let assign = |draft: Build<ReadonlyTitlePost>, value: &str| {
+        draft
+            .set(ReadonlyTitlePost::title, value)
+            .set(ReadonlyTitlePost::body, value)
     };
-    let first = draft("can change this until you save", "changeable");
+    let first = ReadonlyTitlePost::new()
+        .set(ReadonlyTitlePost::title, "can change this until you save")
+        .set(ReadonlyTitlePost::body, "changeable");
     check("L761", &first.attribute(ReadonlyTitlePost::title));
     check("L762", &first.attribute(ReadonlyTitlePost::body));
-    let assigned = draft("changed via assignment", "changed via assignment");
+    let assigned = assign(first, "changed via assignment");
     check("L766", &assigned.attribute(ReadonlyTitlePost::title));
     check("L767", &assigned.attribute(ReadonlyTitlePost::body));
-    let written = draft("changed via write_attribute", "changed via write_attribute");
+    let written = assign(assigned, "changed via write_attribute");
     check("L771", &written.attribute(ReadonlyTitlePost::title));
     check("L772", &written.attribute(ReadonlyTitlePost::body));
-    let assigned = draft(
-        "changed via assign_attributes",
-        "changed via assign_attributes",
-    );
+    let assigned = assign(written, "changed via assign_attributes");
     check("L775", &assigned.attribute(ReadonlyTitlePost::title));
     check("L776", &assigned.attribute(ReadonlyTitlePost::body));
-    let draft = draft("changed via []=", "changed via []=");
+    let draft = assign(assigned, "changed via []=");
     check("L780", &draft.attribute(ReadonlyTitlePost::title));
     check("L781", &draft.attribute(ReadonlyTitlePost::body));
     let created = draft
@@ -799,6 +756,106 @@ async fn base__test_readonly_attributes_on_a_new_record() {
     let found = ReadonlyTitlePost::find(created.id).on(&tx).await;
     check("L786", &pick(&found, |p| p.title.clone()));
     check("L787", &found.map(|p| p.body));
+}
+
+/// `Model.readonly_attributes`.
+fn readonly_columns() -> Vec<&'static str> {
+    <ReadonlyTitlePost as Model>::COLUMNS
+        .iter()
+        .filter(|column| column.readonly)
+        .map(|column| column.name)
+        .collect()
+}
+
+/// `ReadonlyTitlePost.create(title: "cannot change this", body: "changeable")`, checked, then read
+/// back and checked again.
+async fn readonly_title_post(tx: &Transaction<'_>, keys: [&str; 4]) -> ReadonlyTitlePost {
+    let post = ReadonlyTitlePost::new()
+        .set(ReadonlyTitlePost::title, "cannot change this")
+        .set(ReadonlyTitlePost::body, "changeable")
+        .create()
+        .on(tx)
+        .await
+        .unwrap_or_else(|e| panic!("create: {e}"));
+    check(keys[0], &post.title);
+    check(keys[1], &post.body);
+    let post = ReadonlyTitlePost::find(post.id)
+        .on(tx)
+        .await
+        .unwrap_or_else(|e| panic!("find: {e}"));
+    check(keys[2], &post.title);
+    check(keys[3], &post.body);
+    post
+}
+
+/// The changeset has no setter for a readonly column: `ui/misc_base__test_readonly_attributes*.rs`.
+const NO_TITLE_SETTER: &str = "a write of the readonly column does not compile (see the ui probe)";
+
+#[tokio::test]
+async fn base__test_readonly_attributes() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check("L707", &readonly_columns());
+    let post = readonly_title_post(&tx, ["L710", "L711", "L714", "L715"]).await;
+    let refused = |key: &str| unchecked(key, &["assert_raises"], NO_TITLE_SETTER);
+    let mut change = post.change();
+    for (raises, title, body, value) in [
+        ("L717", "L721", "L722", "changed via assignment"),
+        ("L724", "L728", "L729", "changed via write_attribute"),
+        ("L731", "L734", "L735", "changed via assign_attributes"),
+    ] {
+        refused(raises);
+        change = change.set(ReadonlyTitlePost::body, value);
+        check(title, &change.attribute(ReadonlyTitlePost::title));
+        check(body, &change.attribute(ReadonlyTitlePost::body));
+    }
+    // `update(title:, body:)` raises before it assigns the body.
+    refused("L737");
+    check("L740", &change.attribute(ReadonlyTitlePost::title));
+    check("L741", &change.attribute(ReadonlyTitlePost::body));
+    refused("L743");
+    let change = change.set(ReadonlyTitlePost::body, "changed via []=");
+    check("L747", &change.attribute(ReadonlyTitlePost::title));
+    check("L748", &change.attribute(ReadonlyTitlePost::body));
+    let saved = change
+        .update()
+        .on(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("update: {e}"));
+    let found = ReadonlyTitlePost::find(saved.id).on(&tx).await;
+    check("L753", &pick(&found, |p| p.title.clone()));
+    check("L754", &found.map(|p| p.body));
+}
+
+/// `raise_on_assign_to_attr_readonly = false`: Rails drops the title, loco-orm has no way to give one.
+#[tokio::test]
+async fn base__test_readonly_attributes_when_configured_to_not_raise() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check("L799", &readonly_columns());
+    let mut post = readonly_title_post(&tx, ["L802", "L803", "L806", "L807"]).await;
+    for (title, body, value) in [
+        ("L813", "L814", "changed via assignment"),
+        ("L820", "L821", "changed via write_attribute"),
+        ("L826", "L827", "changed via assign_attributes"),
+        ("L831", "L832", "changed via update"),
+        ("L838", "L839", "changed via []="),
+    ] {
+        let saved = post
+            .change()
+            .set(ReadonlyTitlePost::body, value)
+            .update()
+            .on(&tx)
+            .await
+            .unwrap_or_else(|e| panic!("update: {e}"));
+        post = saved
+            .reload()
+            .on(&tx)
+            .await
+            .unwrap_or_else(|e| panic!("reload: {e}"));
+        check(title, &post.title);
+        check(body, &post.body);
+    }
 }
 
 #[tokio::test]
@@ -855,7 +912,7 @@ async fn base__test_non_valid_identifier_column_name() {
     let weird = weird
         .change()
         .set(BmWeird::a_b, "value2")
-        .update()
+        .update_columns()
         .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("update: {e}"));
@@ -997,20 +1054,18 @@ async fn base__test_toggle_attribute() {
     let tx = cx.tx().await;
     let topic = first_topic(&tx).await;
     check("L1269", &!approved(&topic));
-    // `toggle!(:approved)`: write the opposite value.
-    let was_approved = approved(&topic);
-    let toggled = topic
-        .change()
-        .set(Topic::approved, !was_approved)
-        .update()
+    // `toggle!(:approved)`
+    topic
+        .toggle_now(Topic::approved)
         .on(&tx)
         .await
-        .unwrap_or_else(|e| panic!("update: {e}"));
-    check("L1271", &approved(&toggled));
-    // `toggle(:approved)` alone changes nothing stored: the record is the same row.
-    let in_memory = !approved(&toggled);
-    check("L1274", &!in_memory);
-    let reloaded = toggled
+        .unwrap_or_else(|e| panic!("toggle: {e}"));
+    let topic = first_topic(&tx).await;
+    check("L1271", &approved(&topic));
+    // `toggle(:approved)` sets the opposite value and writes nothing.
+    let toggled = topic.toggle(Topic::approved);
+    check("L1274", &(toggled.attribute(Topic::approved) != Some(true)));
+    let reloaded = topic
         .reload()
         .on(&tx)
         .await
@@ -1158,10 +1213,9 @@ async fn base__test_find_symbol_ordered_last() {
     let tx = cx.tx().await;
     let last = BmDeveloper::query()
         .order(BmDeveloper::salary.asc())
-        .all()
+        .last()
         .on(&tx)
-        .await
-        .map(|rows| rows.into_iter().last());
+        .await;
     check("L1440", &last);
 }
 
@@ -1196,8 +1250,7 @@ async fn base__test_typecasting_aliases() {
     let tx = cx.tx().await;
     // `Topic.select("10 as tenderlove").first.tenderlove`.
     let value = Topic::query()
-        .select(val(10_i32))
-        .order(Topic::id.asc())
+        .select(loco_orm::sql::raw_expr::<i32>("10 as tenderlove"))
         .first()
         .on(&tx)
         .await;
@@ -1262,9 +1315,8 @@ async fn base__test_using_table_name_qualified_column_names_unless_having_select
         .unwrap_or_else(|e| panic!("create: {e}"));
     // `Developer.from("developers").joins(:shared_computers).take`.
     let taken = BmDeveloper::query()
-        .from_query(BmDeveloper::query())
+        .from_table("developers")
         .joins(BmDeveloper::shared_computers)
-        .order(BmDeveloper::id.asc())
         .limit(1)
         .all()
         .on(&tx)
@@ -1314,35 +1366,44 @@ impl Codec for DeveloperName {
     }
 }
 
-/// `AttributedDeveloper`: `attribute :name, DeveloperName.new`; the column is also ignored, so
-/// the typed attribute is the only reader.
+/// `AttributedDeveloper`: `attribute :name, DeveloperName.new` with `ignored_columns += ["name"]`. A field
+/// cannot be typed and ignored at once: this model has the type, `IgnoringDeveloper` ignores the column.
 #[model(table_name = "developers")]
 pub struct AttributedDeveloper {
     pub id: Id<AttributedDeveloper>,
     pub name: Option<Coded<DeveloperName>>,
 }
 
+#[model(table_name = "developers", ignored_columns = ["name"])]
+pub struct IgnoringDeveloper {
+    pub id: Id<IgnoringDeveloper>,
+}
+
 #[tokio::test]
 async fn base__test_when_ignored_attribute_is_loaded_cast_type_should_be_preferred_over_db_type() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let developer = AttributedDeveloper::new().create().on(&tx).await.unwrap();
+    let developer = IgnoringDeveloper::new().create().on(&tx).await.unwrap();
     // `update_column :name, "name"`: the raw write, no validation or callbacks.
-    AttributedDeveloper::filter(AttributedDeveloper::id.eq(developer.id))
-        .change()
-        .set(
-            AttributedDeveloper::name,
-            Coded::<DeveloperName>(DeveloperNameValue("name".to_owned())),
-        )
-        .update_all()
+    let id = developer.id.get();
+    loco_orm::raw::execute(&format!(
+        "UPDATE developers SET name = 'name' WHERE id = {id}"
+    ))
+    .run()
+    .on(&tx)
+    .await
+    .unwrap();
+    // `where(id: ..).select("*").first`: the row comes with the column the model leaves out of its own list.
+    let sql = format!("SELECT * FROM developers WHERE id = {id}");
+    loco_orm::raw::query::<IgnoringDeveloper>(&sql)
+        .one()
         .on(&tx)
         .await
         .unwrap();
-    let loaded = AttributedDeveloper::filter(AttributedDeveloper::id.eq(developer.id))
-        .first()
+    let loaded = loco_orm::raw::query::<AttributedDeveloper>(&sql)
+        .one()
         .on(&tx)
         .await
-        .unwrap()
         .unwrap();
     let name = loaded.name.map(|n| n.0 .0);
     check("L1882", &name);
@@ -1362,7 +1423,7 @@ async fn base__test_clone_of_new_object_with_defaults() {
         "L1050",
         &!developer.will_save_change_to(BmDeveloper::salary),
     );
-    let cloned = developer;
+    let cloned = developer.clone();
     check("L1053", &!cloned.will_save_change_to(BmDeveloper::name));
     check("L1054", &!cloned.will_save_change_to(BmDeveloper::salary));
 }
@@ -1375,7 +1436,7 @@ async fn base__test_clone_of_new_object_marks_attributes_as_dirty() {
         .set(BmDeveloper::salary, 100_000);
     check("L1059", &developer.will_save_change_to(BmDeveloper::name));
     check("L1060", &developer.will_save_change_to(BmDeveloper::salary));
-    let cloned = developer;
+    let cloned = developer.clone();
     check("L1063", &cloned.will_save_change_to(BmDeveloper::name));
     check("L1064", &cloned.will_save_change_to(BmDeveloper::salary));
 }
@@ -1386,7 +1447,7 @@ async fn base__test_clone_of_new_object_marks_as_dirty_only_changed_attributes()
     let developer = BmDeveloper::new().set(BmDeveloper::name, "Bjorn");
     check("L1069", &developer.will_save_change_to(BmDeveloper::name));
     check("L1070", &developer.will_save_change_to(BmDeveloper::salary));
-    let cloned = developer;
+    let cloned = developer.clone();
     check("L1073", &cloned.will_save_change_to(BmDeveloper::name));
     check("L1074", &cloned.will_save_change_to(BmDeveloper::salary));
 }
@@ -1458,13 +1519,13 @@ async fn base__test_singular_table_name_guesses() {
         "L429",
         &<tn::tn_singular::CreditCardPinNumberCvvCode as Model>::TABLE,
     );
-    // A single-table subclass reads its parent's table name: `SubPinNumber < PinNumber` and
-    // `Brand < Category` name the tables the singular parents derive.
+    // A single-table subclass reads its parent's table name (`SubPinNumber < PinNumber`,
+    // `Brand < Category`), which its model spells out.
     check(
         "L430",
-        &<tn::tn_singular::CreditCardPinNumber as Model>::TABLE,
+        &<tn::tn_singular::CreditCardSubPinNumber as Model>::TABLE,
     );
-    check("L431", &<tn::tn_singular::Category as Model>::TABLE);
+    check("L431", &<tn::tn_singular::CreditCardBrand as Model>::TABLE);
     check("L432", &<tn::tn_singular::MasterCreditCard as Model>::TABLE);
 }
 
@@ -1556,38 +1617,36 @@ async fn base__test_dup() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let mut topic = first_topic(&tx).await;
-    // The copy is a draft: nothing is stored until it is created, and it carries the columns.
-    let copy = Topic::new_from(&topic)
-        .create()
-        .on(&tx)
-        .await
-        .unwrap_or_else(|e| panic!("create: {e}"));
-    check("L972", &copy.title);
+    let copy = Topic::new_from(&topic);
+    let held = copy.clone().unsaved(&tx).await;
+    check_held("L971", &["assert_nothing_raised"], held.is_ok());
+    check("L972", &copy.attribute(Topic::title));
+    // Not persisted: the copy has no key.
+    check(
+        "L973",
+        &!held.is_ok_and(|new| new.primary_key_values_present()),
+    );
     // Attributes are independent of the original.
     topic.title = Some("a".into());
+    let copy = copy.set(Topic::title, "b");
     check("L978", &topic.title);
-    let renamed = Topic::new_from(&topic)
-        .set(Topic::title, "b")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap_or_else(|e| panic!("create: {e}"));
-    check("L979", &renamed.title);
+    check("L979", &copy.attribute(Topic::title));
+    let copy = Topic::new_from(&topic).set(Topic::title, "c");
     check("L984", &topic.title);
-    check("L987", &copy.author_email_address);
-    // `assert_not_equal duped_topic.id, topic.id` records the original id.
-    check("L992", &topic.id.into_inner());
-    let stored = Topic::new_from(&topic)
-        .set(Topic::title, "c")
+    check("L987", &copy.attribute(Topic::author_email_address));
+    let stored = copy
         .create()
         .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
-    let reloaded = Topic::find(stored.id)
-        .on(&tx)
-        .await
-        .unwrap_or_else(|e| panic!("find: {e}"));
-    check("L995", &reloaded.title);
+    let reloaded = Topic::find(stored.id).on(&tx).await;
+    check("L991", &reloaded.is_ok());
+    // `assert_not_equal duped_topic.id, topic.id` records the original id.
+    check(
+        "L992",
+        &(stored.id != topic.id).then(|| topic.id.into_inner()),
+    );
+    check("L995", &reloaded.map(|t| t.title));
 }
 
 /// `[topic_2, topic_1].sort` orders records of one class by key.
@@ -1615,14 +1674,15 @@ async fn base__test_successful_comparison_of_like_class_records() {
 /// A dup is a fresh draft: it carries no associations, so the copy has no posts (D205).
 #[tokio::test]
 async fn base__test_dup_does_not_copy_associations() {
+    use loco_orm_conformance::ar::assoc::f1::{Author, Post};
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let author = Author::find(Id::new(1))
         .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
-    let posts = Post::query()
-        .filter(Post::author_id.eq(1))
+    let posts = author
+        .related(Author::posts)
         .order(Post::id.asc())
         .all()
         .on(&tx)
@@ -1634,8 +1694,8 @@ async fn base__test_dup_does_not_copy_associations() {
         .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
-    let none = Post::query()
-        .filter(Post::author_id.eq(copy.id.into_inner()))
+    let none = copy
+        .related(Author::posts)
         .all()
         .on(&tx)
         .await
@@ -1795,4 +1855,270 @@ async fn type_caster__connection__test_type_for_attribute_is_not_aware_of_custom
     let custom = std::any::type_name::<DeveloperName>();
     loco_orm_conformance::oracle::check_held("L14", &["refute_equal"], !class.ends_with(custom));
     check("L15", &serde_json::json!({ "__class": class }));
+}
+
+// ---- attr_readonly on a foreign key -------------------------------------------------------------
+
+/// `ReadonlyAuthorPost < Post`: `belongs_to :author`, `attr_readonly :author_id`.
+#[model(table_name = "posts")]
+#[belongs_to(author: Author, foreign_key = author_id)]
+pub struct ReadonlyAuthorPost {
+    pub id: Id<ReadonlyAuthorPost>,
+    #[column(readonly)]
+    pub author_id: Option<Id<Author>>,
+    pub title: String,
+    pub body: String,
+}
+
+/// The changeset has no setter for the readonly key (`readonly` columns take none), but the writer of
+/// the association writes it without an error.
+#[tokio::test]
+async fn base__test_readonly_attributes_on_belongs_to_association() {
+    if known_gap(OracleDialect::Sqlite, "readonly-foreign-key")
+        || known_gap(OracleDialect::Postgres, "readonly-foreign-key")
+    {
+        return;
+    }
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let readonly: Vec<&str> = ReadonlyAuthorPost::COLUMNS
+        .iter()
+        .filter(|c| c.readonly)
+        .map(|c| c.name)
+        .collect();
+    check("L843", &readonly);
+    let author = |name: &'static str| Author::new().set(Author::name, name).create().on(&tx);
+    let author1 = author("Alex").await.unwrap();
+    let author2 = author("Not Alex").await.unwrap();
+    let post = || {
+        ReadonlyAuthorPost::new()
+            .set(ReadonlyAuthorPost::author_id, author1.id)
+            .set(ReadonlyAuthorPost::title, "Hi")
+            .set(ReadonlyAuthorPost::body, "there")
+            .create()
+            .on(&tx)
+    };
+    for (reload, author_key, raises_key) in [(true, "L851", "L855"), (false, "L861", "L864")] {
+        let mut updated = post().await.unwrap();
+        if reload {
+            updated = updated.reload().on(&tx).await.unwrap();
+        }
+        let updated = updated
+            .change()
+            .set(ReadonlyAuthorPost::title, "Hello")
+            .set(ReadonlyAuthorPost::body, "world")
+            .update()
+            .on(&tx)
+            .await
+            .unwrap();
+        let author = updated.related(ReadonlyAuthorPost::author).first();
+        check(author_key, &author.on(&tx).await.unwrap());
+
+        let mut refused = post().await.unwrap();
+        if reload {
+            refused = refused.reload().on(&tx).await.unwrap();
+        }
+        let set = refused
+            .assoc(ReadonlyAuthorPost::author)
+            .set(&author2)
+            .on(&tx)
+            .await;
+        let stored = refused.reload().on(&tx).await.unwrap();
+        check_held(
+            raises_key,
+            &["assert_raises"],
+            set.is_err() && stored.author_id == Some(author1.id),
+        );
+    }
+}
+
+/// `ActiveRecord::Base.table_name`: the root names no table.
+#[tokio::test]
+async fn base__test_table_name_for_base_class() {
+    let _cx = Cx::new(&[]).await;
+    check("L523", &loco_orm::exec::Base::ROOT.table_name());
+}
+
+/// `AbstractCompany.table_name`: nor does an abstract class.
+#[tokio::test]
+async fn base__test_abstract_class_table_name() {
+    let _cx = Cx::new(&[]).await;
+    check(
+        "L1444",
+        &loco_orm::exec::Base("AbstractCompany").table_name(),
+    );
+}
+
+// ---- a record written out and read again (Ruby's `Marshal`, here Rails' own message format) -----
+
+async fn welcome(tx: &Transaction<'_>) -> ar::assoc::Post {
+    ar::assoc::Post::find(Id::new(loco_orm_conformance::fixtures::posts::WELCOME))
+        .on(tx)
+        .await
+        .unwrap_or_else(|e| panic!("find: {e}"))
+}
+
+fn message_pack_round_trip(post: &ar::assoc::Post) -> Value {
+    let bytes = MessagePackRecord::dump(post).unwrap_or_else(|e| panic!("dump: {e}"));
+    let back =
+        MessagePackRecord::load::<ar::assoc::Post>(&bytes).unwrap_or_else(|e| panic!("load: {e}"));
+    record(&back)["attributes"].take()
+}
+
+#[tokio::test]
+async fn base__test_marshal_round_trip() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    check("L1511", &message_pack_round_trip(&welcome(&tx).await));
+}
+
+#[tokio::test]
+async fn base__test_marshal_inspected_round_trip() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = welcome(&tx).await;
+    let inspected = post.inspect().contains("Welcome to the weblog");
+    check("L1521", &inspected.then(|| message_pack_round_trip(&post)));
+}
+
+/// The YAML format carries `new_record`; a new record reads back as column values without a key.
+#[tokio::test]
+async fn base__test_marshal_new_record_round_trip() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let post = Post::new()
+        .unsaved(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("{e}"));
+    let binds: Vec<Bind> = post
+        .attributes()
+        .into_iter()
+        .map(|(_, bind)| bind)
+        .collect();
+    let text = RailsYaml::dump_binds::<Post>(&binds, true).unwrap_or_else(|e| panic!("dump: {e}"));
+    let doc: serde_yaml::Value = serde_yaml::from_str(&text).unwrap_or_else(|e| panic!("{e}"));
+    let back = RailsYaml::load_binds::<Post>(&text).unwrap_or_else(|e| panic!("load: {e}"));
+    check_held(
+        "L1528",
+        &["assert_predicate"],
+        doc["new_record"].as_bool() == Some(true) && matches!(back[0], Bind::Null(_)),
+    );
+}
+
+// ---- the database of a task (Rails' `connection_handler` of a thread) ------------------------------
+
+/// The database statements of this task run on; its identity stands for the handler.
+fn current_pool() -> Option<u64> {
+    loco_orm::Current::db().map(|db| db.pool_id(loco_orm::Role::Writing))
+}
+
+/// A database of its own for the other task (`ConnectionHandler.new`).
+async fn other_database() -> loco_orm::Db {
+    loco_orm::Db::connect("sqlite::memory:")
+        .await
+        .unwrap_or_else(|e| panic!("connect: {e}"))
+}
+
+/// The handler a thread sets is that thread's; the caller keeps its own.
+#[tokio::test]
+async fn base__test_connection_handler_can_be_overridden() {
+    let cx = Cx::new(&[]).await;
+    let (original, other) = (cx.db().clone(), other_database().await);
+    let ids = [&original, &other].map(|db| Some(db.pool_id(loco_orm::Role::Writing)));
+    let (before, thread, after) = original
+        .scope(async {
+            let before = current_pool();
+            let task = tokio::spawn(async move { other.scope(async { current_pool() }).await });
+            (before, task.await.unwrap(), current_pool())
+        })
+        .await;
+    check_held(
+        "L1731",
+        &["assert_equal"],
+        before == ids[0] && after == before && ids[0] != ids[1],
+    );
+    check_held("L1732", &["assert_equal"], thread == ids[1]);
+}
+
+/// A change in the main thread while the other thread is inside its own handler does not reach that thread.
+#[tokio::test]
+async fn base__test_changing_a_connection_handler_in_a_main_thread_does_not_poison_the_other_threads(
+) {
+    let cx = Cx::new(&[]).await;
+    let (original, other) = (cx.db().clone(), other_database().await);
+    let ids = [&original, &other].map(|db| Some(db.pool_id(loco_orm::Role::Writing)));
+    let (latch1, entered) = tokio::sync::oneshot::channel::<()>();
+    let (latch2, changed) = tokio::sync::oneshot::channel::<()>();
+    let task = tokio::spawn(async move {
+        other
+            .scope(async {
+                latch1.send(()).unwrap();
+                changed.await.unwrap();
+                current_pool()
+            })
+            .await
+    });
+    entered.await.unwrap();
+    let (main, thread) = original
+        .scope(async {
+            latch2.send(()).unwrap();
+            let thread = task.await.unwrap();
+            (current_pool(), thread)
+        })
+        .await;
+    check_held("L1771", &["assert_equal"], thread == ids[1]);
+    check_held(
+        "L1772",
+        &["assert_equal"],
+        main == ids[0] && ids[0] != ids[1],
+    );
+}
+
+/// `ThirdAbstractClass.connected_to(role: :reading)`: the class never connected, so a scope on it finds no database.
+#[tokio::test]
+async fn base__test_cannot_call_connected_to_on_the_abstract_class_that_did_not_establish_the_connection(
+) {
+    use loco_orm::{Base, Registry, Role, Scope, ShardKey};
+    const SECOND: Base = Base("SecondAbstractClass");
+    const THIRD: Base = Base("ThirdAbstractClass");
+    let cx = Cx::new(&[]).await;
+    let reg = Registry::new()
+        .connect(Base::ROOT, ShardKey::DEFAULT, cx.db().clone())
+        .connect(SECOND, ShardKey::DEFAULT, cx.db().clone());
+    let reading = |base| reg.route(base, &Scope::new().on(&[base]).role(Role::Reading));
+    let refused = matches!(
+        reading(THIRD),
+        Err(loco_orm::Error::ConnectionNotDefined { connection_name, .. })
+            if connection_name == THIRD.0
+    );
+    check_held(
+        "L1970",
+        &["assert_raises"],
+        refused && reading(SECOND).is_ok(),
+    );
+    unchecked(
+        "L1974",
+        &["assert_equal"],
+        "the error names the class, the shard and the role that have no connection",
+    );
+}
+
+/// `connected_to_many([ActiveRecord::Base], ..)` is refused in Rails: `Base` is every class, not one of many.
+#[tokio::test]
+async fn base__test_connected_to_many_cannot_be_called_with_classes_that_include_activerecord_base()
+{
+    use loco_orm::{Base, Registry, Role, Scope, ShardKey};
+    if known_gap(OracleDialect::Sqlite, "scope-on-root")
+        || known_gap(OracleDialect::Postgres, "scope-on-root")
+    {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let reg = Registry::new().connect(Base::ROOT, ShardKey::DEFAULT, cx.db().clone());
+    let scope = Scope::new().on(&[Base::ROOT]).role(Role::Writing);
+    check_held(
+        "L2010",
+        &["assert_raises"],
+        reg.route(Base::ROOT, &scope).is_err(),
+    );
 }

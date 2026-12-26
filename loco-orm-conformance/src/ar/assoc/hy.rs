@@ -302,6 +302,16 @@ pub struct ReqOneChild {
 }
 crate::ser_model!(ReqOneChild);
 
+/// `subclass_of(Child) { belongs_to :parent, required: true, inverse_of: false }`. The key can be
+/// NULL in the table, so the model asks for the parent (`Id`, not `Option<Id>`, would ask the compiler).
+#[model(table_name = "children")]
+#[belongs_to(parent: ReqParent, foreign_key = parent_id, required)]
+pub struct ReqMustChild {
+    pub id: Id<ReqMustChild>,
+    pub parent_id: Option<Id<ReqParent>>,
+}
+crate::ser_model!(ReqMustChild);
+
 // ---- `touch_later_test.rb`: `Node` and `Tree` with their touching `belongs_to` ------------------
 
 /// `Tree` (`tree.rb`): `updated_at` is stamped by a touch.

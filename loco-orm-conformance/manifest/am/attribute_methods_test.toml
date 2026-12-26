@@ -186,8 +186,8 @@ area = "activemodel"
 ruby = "test_should_not_interfere_with_respond_to?_if_the_attribute_has_a_private/protected_method"
 class = "AttributeMethodsTest"
 kind = "test"
-status = "compile-fail"
-decision = "D3881"
+status = "port"
+decision = "D4452"
 
 [[test]]
 id = "am__attribute_methods__test_should_use_attribute_missing_to_dispatch_a_missing_attribute"

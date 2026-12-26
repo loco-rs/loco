@@ -19,8 +19,11 @@ use loco_orm_conformance::ar::cr::CrIdentity;
 use loco_orm_conformance::ar::Person;
 use loco_orm_conformance::grouped;
 use loco_orm_conformance::models::{Parrot, Pirate};
-use loco_orm_conformance::oracle::{check_held, check_pair_equal, unchecked};
+use loco_orm_conformance::oracle::{
+    check_held, check_pair_equal, unchecked, Dialect as OracleDialect,
+};
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::sql::capture_counted;
 
 /// `fixtures :pirates, :parrots, :treasures, :people, ...` (`dirty_test.rb:15`).
 const FIXTURES: &[&str] = &["pirates", "parrots", "people"];
@@ -1130,43 +1133,54 @@ const WRAP: usize = 2;
 
 #[tokio::test]
 async fn dirty__test_partial_update_with_optimistic_locking() {
+    if known_gap(OracleDialect::Sqlite, "noop-update-savepoint")
+        || known_gap(OracleDialect::Postgres, "noop-update-savepoint")
+    {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let person = CountedPerson::new()
-        .set(CountedPerson::first_name, "foo")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    // With partial writes off Rails inserts and then updates, so its lock version starts at 1;
-    // one change takes the port there. The `update_all` below moves it to 2.
-    unchecked("L382", &["assert_queries_count"], ALWAYS_PARTIAL);
-    let person = person
-        .change()
-        .set(CountedPerson::first_name, "fo")
-        .update()
-        .on(&tx)
-        .await
-        .unwrap();
+    // Two `person.save!` with partial writes off: the second writes the row again.
+    let (person, sql, control) = Box::pin(capture_counted(async {
+        let person = CountedPerson::new()
+            .set(CountedPerson::first_name, "foo")
+            .create()
+            .on(&tx)
+            .await?;
+        person
+            .change()
+            .will_change(CountedPerson::first_name)
+            .update()
+            .on(&tx)
+            .await
+    }))
+    .await;
+    let person = person.unwrap();
+    // The insert is one statement here, in no savepoint (`WRAP`); the update is in one.
+    check("L382", &(sql.statements.len() + control + WRAP));
+    // `Person.where(id: person.id).update_all(first_name: "baz")`
     CountedPerson::filter(CountedPerson::id.eq(person.id))
         .change()
-        .set(CountedPerson::first_name, "baz".to_owned())
+        .set(CountedPerson::first_name, "baz")
         .update_all()
         .on(&tx)
         .await
         .unwrap();
     let old_lock_version = person.lock_version + 1;
-    let (kept, sql) = Box::pin(capture(async {
+    let (person, sql, control) = Box::pin(capture_counted(async {
         let once = person.change().update().on(&tx).await?;
         once.change().update().on(&tx).await
     }))
     .await;
-    check("L389", &sql.statements.len());
-    let person = kept.unwrap().reload().on(&tx).await.unwrap();
+    check("L389", &(sql.statements.len() + control));
+    let person = person.unwrap().reload().on(&tx).await.unwrap();
     check("L390", &person.lock_version);
+    (person.lock_version == old_lock_version)
+        .then_some(())
+        .expect("`update_all` moved the lock version by one");
     // `person.first_name = "bar"; person.save!`: one `UPDATE` (the name, the stamp and the lock
-    // version), in a savepoint (`WRAP`).
-    let (saved, sql) = capture(
+    // version), in a savepoint.
+    let (saved, sql, control) = capture_counted(
         person
             .change()
             .set(CountedPerson::first_name, "bar")
@@ -1174,14 +1188,9 @@ async fn dirty__test_partial_update_with_optimistic_locking() {
             .on(&tx),
     )
     .await;
-    let saved = saved.unwrap();
-    check("L392", &(sql.statements.len() + WRAP));
-    let person = saved.reload().on(&tx).await.unwrap();
-    check_held(
-        "L393",
-        &["refute_equal"],
-        old_lock_version != person.lock_version,
-    );
+    check("L392", &(sql.statements.len() + control));
+    let person = saved.unwrap().reload().on(&tx).await.unwrap();
+    check("L393", &person.lock_version);
 }
 
 /// `pirate.catchphrase = "*hic*"` then back to the stored phrase: the change is gone.

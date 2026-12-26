@@ -61,3 +61,14 @@ async fn arel__visitors__sqlite__test_nodes_isdistinctfrom_should_handle_column_
     rows.expect("query");
     check_sql("L13", &sql);
 }
+
+/// A statement with an offset and no limit: `LIMIT -1 OFFSET 1` on SQLite.
+#[tokio::test]
+async fn arel__visitors__sqlite__test_defaults_limit_to_1() {
+    let cx = Cx::arel().await;
+    let q = loco_orm::raw::select_text().offset(1);
+    // Rails' test reads the SQLite visitor, so the statement is compiled for SQLite in both runs.
+    let sql = Sql::of(&q, loco_orm::Dialect::Sqlite);
+    check("L20", &sql.statements[0]);
+    let _ = cx;
+}

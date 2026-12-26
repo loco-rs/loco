@@ -269,17 +269,17 @@ async fn adapters__postgresql__virtual_column__test_schema_dumping() {
     check_match(
         "L110",
         &out,
-        r#"t\.string\("upper_name"\)[^\n]*\.generated\("upper\("#,
+        r#"t\.string\("upper_name"\)[^\n]*\.generated\("upper\(\(name\)::text\)"\)"#,
     );
     check_match(
         "L111",
         &out,
-        r#"t\.integer\("name_length"\)[^\n]*\.generated\("length\("#,
+        r#"t\.integer\("name_length"\)[^\n]*\.generated\("length\(\(name\)::text\)"\)"#,
     );
     check_match(
         "L112",
         &out,
-        r#"t\.integer\("name_octet_length"\)[^\n]*\.generated\("octet_length\("#,
+        r#"t\.integer\("name_octet_length"\)[^\n]*\.generated\("octet_length\(\(name\)::text\)"\)"#,
     );
     check_match(
         "L113",

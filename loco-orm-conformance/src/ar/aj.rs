@@ -232,6 +232,33 @@ impl AjSoftBelongsTo {
     }
 }
 
+/// `DestroyAsyncParentSoftDelete` as the target of a `belongs_to`: its `destroy` marks the row.
+#[model(table_name = "destroy_async_parent_soft_deletes")]
+pub struct AjMarkedParent {
+    pub id: Id<AjMarkedParent>,
+    #[soft_delete]
+    pub deleted_at: Option<Timestamp>,
+}
+crate::ser_model!(AjMarkedParent);
+
+/// `DlKeyedBelongsToSoftDelete` of that parent.
+#[model(table_name = "dl_keyed_belongs_to_soft_deletes")]
+#[belongs_to(parent: AjMarkedParent, foreign_key = destroy_async_parent_soft_delete_id, dependent = destroy_async, ensuring_owner_was = AjMarkedBelongsTo::is_deleted)]
+pub struct AjMarkedBelongsTo {
+    pub id: Id<AjMarkedBelongsTo>,
+    pub destroy_async_parent_soft_delete_id: Option<Id<AjMarkedParent>>,
+    pub deleted: Option<bool>,
+}
+crate::ser_model!(AjMarkedBelongsTo);
+
+impl AjMarkedBelongsTo {
+    /// `deleted?`.
+    #[must_use]
+    pub fn is_deleted(&self) -> bool {
+        self.deleted == Some(true)
+    }
+}
+
 /// `Sharded::BlogPostDestroyAsync`.
 #[model(table_name = "sharded_blog_posts", primary_key = (blog_id, id))]
 #[has_many(blog_post_tags: AjBlogPostTag, foreign_key = (blog_id, blog_post_id))]

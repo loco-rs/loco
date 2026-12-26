@@ -1,0 +1,625 @@
+row id	verdict	note
+am__dirty__test_attribute_mutation	ok	Read against the Rails test: the reason holds.
+am__dirty__test_model_can_be_dup_ed_without_attributes	ok	Read against the Rails test: the reason holds.
+am__error__test_comparing_against_different_class_would_not_raise_error	ok	Read against the Rails test: the reason holds.
+am__type__integer__test_casting_objects_without_to_i	ok	Read against the Rails test: the reason holds.
+am__type__integer__test_deserialising_type_without_max_min	ok	Read against the Rails test: the reason holds.
+am__type__integer__test_marshal_round_trip_preserves_behaviour	ok	Read against the Rails test: the reason holds.
+am__validations__with_validation__test_each_validator_checks_validity	ok	Read against the Rails test: the reason holds.
+am__validations__with_validation__test_each_validator_expects_attributes_to_be_given	ok	Read against the Rails test: the reason holds.
+am__validations__test_validates_each_custom_reader	ok	Read against the Rails test: the reason holds.
+am__validations__test_validates_with_array_condition_does_not_mutate_the_array	ok	Read against the Rails test: the reason holds.
+am__validations__test_invalid_validator	ok	Read against the Rails test: the reason holds.
+am__validations__test_invalid_options_to_validate	ok	Read against the Rails test: the reason holds.
+am__validations__test_does_not_modify_options_argument	ok	Read against the Rails test: the reason holds.
+active_record__test_disconnect_all_closes_all_connections	ok	Read against the Rails test: the port asserts the same.
+activejob__destroy_association_async__test_destroying_a_record_destroys_the_has_many_through_records_using_a_job	ok	Read against the Rails test: the port asserts the same.
+activejob__destroy_association_async__test_destroying_a_record_destroys_has_many_through_associated_by_composite_primary_key_using_a_job	ok	Read against the Rails test: the port asserts the same.
+activejob__destroy_association_async__test_destroying_a_scoped_has_many_through_only_deletes_within_the_scope_deleted	ok	Read against the Rails test: the port asserts the same.
+activejob__destroy_association_async__test_enqueues_the_has_many_through_to_be_deleted_with_custom_primary_key	ok	Read against the Rails test: the port asserts the same.
+activejob__destroy_association_async__test_enqueues_multiple_jobs_if_count_of_dependent_records_to_destroy_is_greater_than_batch_size	ok	Read against the Rails test: the port asserts the same.
+activejob__destroy_association_async__test_belongs_to	ok	Read against the Rails test: the port asserts the same.
+activejob__destroy_association_async__test_belongs_to_associated_by_composite_primary_key	ok	Read against the Rails test: the port asserts the same.
+activejob__destroy_association_async__test_enqueues_belongs_to_to_be_deleted_with_custom_primary_key	ok	Read against the Rails test: the port asserts the same.
+activejob__destroy_association_async__test_polymorphic_belongs_to	ok	Read against the Rails test: the port asserts the same.
+activejob__destroy_association_async__test_has_one	ok	Read against the Rails test: the port asserts the same.
+activejob__destroy_association_async__test_enqueues_has_one_to_be_deleted_with_custom_primary_key	ok	Read against the Rails test: the port asserts the same.
+activejob__destroy_association_async__test_has_many	ok	Read against the Rails test: the port asserts the same.
+activejob__destroy_association_async__test_has_many_with_sti_parent_class_destroys_all_children_class_records	ok	Read against the Rails test: the port asserts the same.
+activejob__destroy_association_async__test_enqueues_the_has_many_to_be_deleted_with_custom_primary_key	ok	Read against the Rails test: the port asserts the same.
+activejob__destroy_association_async__test_has_many_associated_with_composite_primary_key	ok	Read against the Rails test: the port asserts the same.
+activejob__destroy_association_async__test_not_enqueue_the_job_if_transaction_is_not_committed	ok	Read against the Rails test: the port asserts the same.
+activejob__destroy_association_async__test_has_many_ensures_function_for_parent	ok	Read against the Rails test: the port asserts the same.
+activejob__destroy_association_async__test_has_one_ensures_function_for_parent	ok	Read against the Rails test: the port asserts the same.
+activejob__destroy_association_async__test_enqueues_belongs_to_to_be_deleted_with_ensuring_function	weaker	Rails checks the parent is marked deleted; the port only checks that it is not visible.
+activejob__destroy_association_async__test_don_t_enqueue_with_no_relations	ok	Read against the Rails test: the port asserts the same.
+activejob__destroy_association_async__test_rollback_prevents_jobs_from_being_enqueued	ok	Read against the Rails test: the port asserts the same.
+adapters__abstract_mysql_adapter__mysql_boolean__test_column_type_with_emulated_booleans	ok	Read against the Rails test: the reason holds.
+adapters__abstract_mysql_adapter__mysql_boolean__test_column_type_without_emulated_booleans	ok	Read against the Rails test: the reason holds.
+adapters__abstract_mysql_adapter__mysql_boolean__test_type_casting_with_emulated_booleans	ok	Read against the Rails test: the reason holds.
+adapters__abstract_mysql_adapter__mysql_boolean__test_type_casting_without_emulated_booleans	ok	Read against the Rails test: the reason holds.
+adapters__abstract_mysql_adapter__mysql_boolean__test_with_booleans_stored_as_1_and_0	ok	Read against the Rails test: the reason holds.
+adapters__abstract_mysql_adapter__mysql_boolean__test_with_booleans_stored_as_t	ok	Read against the Rails test: the reason holds.
+adapters__abstract_mysql_adapter__mysql_enum__test_should_not_be_unsigned	ok	Read against the Rails test: the reason holds.
+adapters__abstract_mysql_adapter__mysql_enum__test_should_not_be_bigint	ok	Read against the Rails test: the reason holds.
+adapters__abstract_mysql_adapter__mysql_enum__test_schema_dumping	ok	Read against the Rails test: the reason holds.
+adapters__abstract_mysql_adapter__mysql_enum__test_enum_with_attribute	ok	Read against the Rails test: the reason holds.
+adapters__postgresql__serial__test_schema_dump_with_shorthand	ok	Read against the Rails test: the port asserts the same.
+adapters__postgresql__serial__test_schema_dump_with_not_serial	ok	Read against the Rails test: the port asserts the same.
+adapters__postgresql__serial__test_schema_dump_with_shorthand_2	ok	Read against the Rails test: the port asserts the same.
+adapters__postgresql__serial__test_schema_dump_with_not_bigserial	ok	Read against the Rails test: the port asserts the same.
+adapters__postgresql__serial__test_schema_dump_with_collided_sequence_name	ok	Read against the Rails test: the port asserts the same.
+adapters__postgresql__serial__test_schema_dump_with_long_table_name	ok	Read against the Rails test: the port asserts the same.
+adapters__postgresql__transaction__test_raises_interrupt_when_canceling_statement_via_interrupt	reachable	A statement cancelled by aborting the task is the counterpart of Interrupt.
+adapters__postgresql__type_lookup__test_array_delimiters_are_looked_up_correctly	ok	Read against the Rails test: the port asserts the same.
+adapters__postgresql__type_lookup__test_array_types_correctly_respect_registration_of_subtypes	ok	Read against the Rails test: the port asserts the same.
+adapters__postgresql__type_lookup__test_range_types_correctly_respect_registration_of_subtypes	ok	Read against the Rails test: the port asserts the same.
+adapters__postgresql__virtual_column__test_change_table_as_stored_false	ok	Read against the Rails test: the port asserts the same.
+adapters__postgresql__virtual_column__test_change_table_without_stored_option	ok	Read against the Rails test: the port asserts the same.
+adapters__postgresql__virtual_column__test_schema_dumping	weaker	The dump patterns end before the function argument.
+adapters__postgresql__virtual_column__test_build_fixture_sql	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_has_one_through_with_has_one	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_has_one_through_executes_limited_query	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_creating_association_creates_through_record	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_association_create_constructor_creates_through_record	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_creating_association_builds_through_record	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_association_build_constructor_builds_through_record	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_creating_association_builds_through_record_for_new	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_building_multiple_associations_builds_through_record	weaker	The member type and the polymorphic link are not built or checked.
+associations__has_one_through_associations__test_building_works_with_has_one_through_belongs_to	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_creating_multiple_associations_creates_through_record	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_creating_association_sets_both_parent_ids_for_new	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_replace_target_record	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_replacing_target_record_deletes_old_association	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_set_record_to_nil_should_delete_association	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_set_record_after_delete_association	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_has_one_through_eager_loading	weaker	The number of statements is not pinned.
+associations__has_one_through_associations__test_has_one_through_with_conditions_eager_loading	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_has_one_through_nonpreload_eagerloading	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_has_one_through_nonpreload_eager_loading_through_polymorphic	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_has_one_through_nonpreload_eager_loading_through_polymorphic_with_more_than_one_through_record	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_uninitialized_has_one_through_should_return_nil_for_unsaved_record	ok	Read against the Rails test: the reason holds.
+associations__has_one_through_associations__test_assigning_association_correctly_assigns_target	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_has_one_through_proxy_should_not_respond_to_private_methods	ok	Read against the Rails test: the reason holds.
+associations__has_one_through_associations__test_has_one_through_proxy_should_respond_to_private_methods_via_send	ok	Read against the Rails test: the reason holds.
+associations__has_one_through_associations__test_assigning_to_has_one_through_preserves_decorated_join_record	weaker	L257 and L263 not asserted.
+associations__has_one_through_associations__test_reassigning_has_one_through	weaker	L271 to L287 not asserted.
+associations__has_one_through_associations__test_preloading_has_one_through_on_belongs_to	weaker	L302 (no queries) not pinned.
+associations__has_one_through_associations__test_save_of_record_with_loaded_has_one_through	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_through_belongs_to_after_destroy	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_has_one_through_polymorphic_with_primary_key_option	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_has_one_through_with_primary_key_option	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_has_one_through_with_default_scope_on_join_model	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_has_one_through_many_raises_exception	ok	Read against the Rails test: the reason holds.
+associations__has_one_through_associations__test_has_one_through_polymorphic_association	ok	Read against the Rails test: the reason holds.
+associations__has_one_through_associations__test_has_one_through_belongs_to_should_update_when_the_through_foreign_key_changes	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_has_one_through_belongs_to_setting_belongs_to_foreign_key_after_nil_target_loaded	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_assigning_has_one_through_belongs_to_with_new_record_owner	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_has_one_through_with_custom_select_on_join_model_default_scope	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_has_one_through_relationship_cannot_have_a_counter_cache	ok	Read against the Rails test: the reason holds.
+associations__has_one_through_associations__test_has_one_through_do_not_cache_association_reader_if_the_though_method_has_default_scopes	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_loading_cpk_association_with_unpersisted_owner	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_cpk_stale_target	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_the_has_one_itself_is_deprecated	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_the_through_association_is_deprecated	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_the_source_association_is_deprecated	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_all_deprecated	ok	Read against the Rails test: the port asserts the same.
+associations__has_one_through_associations__test_deprecated_nested_association	ok	Read against the Rails test: the port asserts the same.
+associations__left_outer_join_association__test_construct_finder_sql_ignores_empty_left_outer_joins_hash	ok	Read against the Rails test: the port asserts the same.
+associations__left_outer_join_association__test_construct_finder_sql_ignores_empty_left_outer_joins_array	ok	Read against the Rails test: the port asserts the same.
+associations__left_outer_join_association__test_left_outer_joins_forbids_to_use_string_as_argument	ok	Read against the Rails test: the reason holds.
+associations__left_outer_join_association__test_left_outer_joins_with_string_join	ok	Read against the Rails test: the port asserts the same.
+associations__left_outer_join_association__test_find_with_sti_join	ok	Read against the Rails test: the port asserts the same.
+associations__left_outer_join_association__test_does_not_override_select	ok	Read against the Rails test: the port asserts the same.
+associations__left_outer_join_association__test_the_default_scope_of_the_target_is_applied_when_joining_associations	ok	Read against the Rails test: the port asserts the same.
+associations__required__test_required_belongs_to_associations_have_presence_validated	reachable	A required belongs_to on an optional key can be saved and refused at run time.
+associations__required__test_belongs_to_associations_can_be_required_by_default	reachable	As 113.
+associations__required__test_required_has_one_associations_have_presence_validated	ok	Read against the Rails test: the port asserts the same.
+associations__required__test_required_has_one_associations_have_a_correct_error_message	ok	Read against the Rails test: the port asserts the same.
+associations__required__test_required_belongs_to_associations_have_a_correct_error_message	reachable	As 113, with the message.
+base__test_generated_association_methods_module_name	ok	The operation has no counterpart (type-level or a compile-time constant) and no public API reaches it; the probe fails as stated.
+base__test_generated_relation_methods_module_name	ok	The operation has no counterpart (type-level or a compile-time constant) and no public API reaches it; the probe fails as stated.
+base__test_no_anonymous_modules	ok	The operation has no counterpart (type-level or a compile-time constant) and no public API reaches it; the probe fails as stated.
+base__test_arel_attribute_normalization	weaker	L124 (the quoted/normalised column) is never asserted; add `check_held("L124", &["assert_equal"], ..)` on the DsPost::body column name (tests/misc/base_xl.rs:14).
+base__test_incomplete_schema_loading	ok	Checked: the Rails body tests a half-loaded class during schema loading by a second thread; a model's columns are compile-time constants.
+base__test_column_names_are_escaped	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_columns_should_obey_set_primary_key	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_primary_key_with_no_id	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_primary_key_and_references_columns_should_be_identical_type	weaker	Only authors.id is read, so the two types are never compared; also read `tx.schema().column_of(Post::author_id)` and compare both sql types (loco-orm-conformance/tests/misc/base_test.rs:157).
+base__test_many_mutations	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_limit_without_comma	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_limit_should_take_value_from_latest_limit	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_invalid_limit	ok	The operation has no counterpart (type-level or a compile-time constant) and no public API reaches it; the probe fails as stated.
+base__test_limit_should_sanitize_sql_injection_for_limit_without_commas	ok	The operation has no counterpart (type-level or a compile-time constant) and no public API reaches it; the probe fails as stated.
+base__test_limit_should_sanitize_sql_injection_for_limit_with_commas	ok	The operation has no counterpart (type-level or a compile-time constant) and no public API reaches it; the probe fails as stated.
+base__test_select_symbol	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_table_exists	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_preserving_date_objects	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_previously_changed	weaker	L232 checks a hand-made empty map; run a real write with no change (`topic.change().update_saved()`) and check `Saved::saved_changes()` / `has_saved_changes()` (loco-orm-conformance/tests/misc/base_test.rs:225).
+base__test_previously_changed_dup	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_preserving_time_objects	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_preserving_time_objects_with_local_time_conversion_to_default_timezone_utc	weaker	Local zone is a hand-made FixedOffset and "EST" is passed by the test, so no process zone is exercised; use the `Cx::in_zone(FIXTURES, "America/New_York")` pattern of rows 141/142 (base_zone.rs) with a round trip (loco-orm-conformance/tests/misc/base_test.rs:264).
+base__test_preserving_time_objects_with_time_with_zone_conversion_to_default_timezone_utc	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_preserving_time_objects_with_utc_time_conversion_to_default_timezone_local	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_preserving_time_objects_with_time_with_zone_conversion_to_default_timezone_local	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_time_zone_aware_attribute_with_default_timezone_utc_on_utc_can_be_created	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_custom_mutator	ok	No call by method name exists in Rust, so nothing is reachable; the probe itself uses a made-up name and proves little.
+base__test_initialize_with_attributes	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_initialize_with_invalid_attribute	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_create_after_initialize_without_block	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_create_after_initialize_with_block	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_create_after_initialize_with_array_param	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_load	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_load_with_condition	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_table_name_guesses	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_singular_table_name_guesses	weaker	L430/L431 check the parent constants again, not the declared `CreditCardSubPinNumber::TABLE` / `CreditCardBrand::TABLE`; assert those. Their tables are also spelled by hand in the models (src/ar/assoc/bm_a.rs:67-78), so inheritance of the parent's table is not computed (loco-orm-conformance/tests/misc/base_test.rs:1446).
+base__test_table_name_guesses_with_prefixes_and_suffixes	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_singular_table_name_guesses_with_prefixes_and_suffixes	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_table_name_guesses_with_inherited_prefixes_and_suffixes	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_singular_table_name_guesses_for_individual_table	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_table_name_based_on_model_name	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_table_name_for_base_class	reachable	Probe fails for the wrong reason: the .stderr is E0061 (missing `self`), not the declared E0599, and it shows that `Base::table_name(self) -> Option` exists (loco-orm/src/exec/routing.rs:93). Port: `check("L523", &loco_orm::Base::ROOT.table_name())` (None).
+base__test_null_fields	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_default_values	weaker	L533-L536 read the schema's default text, not a new record; use `let topic = Topic::new().unsaved(&tx).await?` and check approved, written_on, bonus_time, last_read on it (loco-orm-conformance/tests/misc/base_test.rs:443). These defaults are NULL, so the row does not hit the date-default defect of 213-219.
+base__test_utc_as_time_zone	weaker	Topic 1 is loaded and never assigned, and the date 2000-01-01 is added by the test with chrono; set `Topic::bonus_time` from the ORM cast of "5:42:00AM" on `topic.change()` and check `.attribute(Topic::bonus_time)` (tests/misc/base_r04.rs:94).
+base__test_utc_as_time_zone_and_new	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_default_values_on_empty_strings	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_equality	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_find_by_slug	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_out_of_range_slugs	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_find_by_slug_with_array	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_find_by_slug_with_range	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_equality_of_new_records	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_equality_of_destroyed_records	weaker	The destroyed record is not compared with the other one; assert both directions with `before == topic_2` and `topic_2 == before` for L611/L612 (loco-orm-conformance/tests/misc/base_test.rs:589).
+base__test_equality_with_blank_ids	weaker	`_two` is built and unused, so equality is never tested; add `check("L618/0:assert", &(one == _two))` (`Unsaved` has Rails' PartialEq, unsaved.rs:253) (loco-orm-conformance/tests/misc/base_test.rs:610).
+base__test_equality_of_relation_and_collection_proxy	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_equality_of_relation_and_array	weaker	`let _ = bulbs_of_car;` drops the relation side; compare the relation's rows with the array (loco-orm-conformance/tests/misc/base_test.rs:668).
+base__test_equality_of_relation_and_association_relation	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_equality_of_collection_proxy_and_association_relation	weaker	Never uses `.includes(BmBulb::car)` and never compares proxy rows with the association relation's; use the included query of row 175 and `==` for L655/L656 (loco-orm-conformance/tests/misc/base_test.rs:702).
+base__test_hashing	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_successful_comparison_of_like_class_records	ok	Order matches, but the port sorts with the caller's `sort_by_key(id)`; records have no `Ord` (Rails `<=>` compares keys).
+base__test_failed_comparison_of_unlike_class_records	ok	The operation has no counterpart (type-level or a compile-time constant) and no public API reaches it; the probe fails as stated.
+base__test_create_without_prepared_statement	weaker	The comment `loco-orm has no statement-cache switch` is false: `unprepared_statement` is public (loco-orm/src/unprepared.rs). Wrap the create in `tx.unprepared_statement(async { .. })` (loco-orm-conformance/tests/misc/base_test.rs:719).
+base__test_destroy_without_prepared_statement	weaker	Runs with prepared statements and does not say so; wrap the find and destroy in `tx.unprepared_statement(async { .. })` (loco-orm-conformance/tests/misc/base_test.rs:732).
+base__test_comparison_with_different_objects	ok	The operation has no counterpart (type-level or a compile-time constant) and no public API reaches it; the probe fails as stated.
+base__test_comparison_with_different_objects_in_array	ok	The operation has no counterpart (type-level or a compile-time constant) and no public API reaches it; the probe fails as stated.
+base__test_readonly_attributes	reachable	The probe covers one readonly `.set`; the rest runs: L707 readonly list from `Model::COLUMNS[..].readonly` (as row 185 does), create with title and reload (L710-715), body updates leaving title unchanged (L721-754). Add a runtime port beside the probe.
+base__test_readonly_attributes_on_a_new_record	weaker	The comment `A draft sets a column once` is false: `Build::set` says `A later call for the same column wins` (loco-orm/src/write/build.rs:125). Each reassignment builds a new draft, so reassigning is untested; call `.set` again on the same draft for L764-L781 (loco-orm-conformance/tests/misc/base_test.rs:758).
+base__test_readonly_attributes_in_abstract_class_descendant	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_readonly_attributes_when_configured_to_not_raise	reachable	The probe only covers the setter. That the body is saved while title stays (L799-L839) runs: `post.change().set(body, ..).update()`, reload, check title and body; add a runtime port beside the probe.
+base__test_readonly_attributes_on_belongs_to_association	missing	SILENT-WRONG re-pointing a `belongs_to` over a `#[column(readonly)]` key through the association writes it with no error; Rails raises ReadonlyAttributeError. `post.assoc(ReadonlyAuthorPost::author).set(&author2).on(&tx)` goes `BelongsToOf::set` -> `write_columns` -> `put_node` (loco-orm/src/write/assoc.rs:1925, :640), and nothing there reads `readonly`; same for `clear`/`create`. The probe tests only the column setter, on a model without the relation. Fix (S): return an error in `write_columns` when a changed set column is readonly. Read in the code, not run. L843, L851, L861 are also portable.
+base__test_unicode_column_name	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_respect_internal_encoding	ok	The operation has no counterpart (type-level or a compile-time constant) and no public API reaches it; the probe fails as stated.
+base__test_non_valid_identifier_column_name	weaker	The second write called `update`, Rails calls `update_columns`; now `update_columns`.
+base__test_group_weirds_by_from	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_attributes_on_dummy_time	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_attributes_on_dummy_time_with_invalid_time	weaker	Only `cast::time("not a time")` is checked and the loaded topic is unused; set `Topic::bonus_time` from the cast on `topic.change()` and check `.attribute(Topic::bonus_time)` (tests/misc/base_r04.rs:110).
+base__test_attributes	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_new_record_returns_boolean	weaker	L942 is `rows(&tx) != before` after building a draft, which compares row counts and is false whatever the ORM means by persisted. No `persisted?` exists on records (D3023: a draft and a record are different types); either give the row that reason or add the predicate (S) (tests/misc/base_r17.rs:15).
+base__test_previously_new_record_returns_boolean	weaker	L947 is the same row-count tautology on a draft; L948 is fair (`saved_change_to_attribute(id)` on `create_saved`), L949 checks a no-op update rather than the found record. No `previously_new_record?` exists (D3023) (base_r17.rs:25).
+base__test_previously_new_record_on_destroyed_record	weaker	L957 only checks that the row is gone, not a previously-new state after destroy; loco-orm has no such predicate, so say so in the reason or add it (S) (base_r17.rs:41).
+base__test_previously_persisted_returns_boolean	weaker	L961, L962, L963 are all `rows(&tx) != before` with nothing done in between, and L964/L965 only check that destroy succeeds; L965 uses destroy where Rails uses `delete`. No `previously_persisted?` exists (D3023) (base_r17.rs:53).
+base__test_dup	weaker	L971, L973, L991 are left out, L978/L984 read back a Rust field the test set, and L992 records the original id without comparing it to the copy's; use `Topic::new_from(&topic)` with `.attribute(..)` before the create, and assert `stored.id != topic.id` (loco-orm-conformance/tests/misc/base_test.rs:1552).
+base__test_dup_for_a_composite_primary_key_model	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_dup_with_aggregate_of_same_name_as_attribute	weaker	Only L1019 is checked, on the plain integer column; L1014, L1017, L1018, L1020, L1026, L1028-L1030 are missing without a word. Use a model with a `Composed` value over salary, set 42 on the dup, create it, compare amount and ids (tests/misc/xg_base.rs:6).
+base__test_dup_does_not_copy_associations	weaker	The posts were read by a filter on the foreign key; now through the association.
+base__test_clone_preserves_subtype	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_clone_of_new_object_with_defaults	weaker	`let cloned = developer;` is a move, not a clone; `Build` is Clone (loco-orm/src/write/build.rs:33), so write `developer.clone()` (loco-orm-conformance/tests/misc/base_test.rs:1356).
+base__test_clone_of_new_object_marks_attributes_as_dirty	weaker	Same as 205: a move, not a clone; use `developer.clone()` (loco-orm-conformance/tests/misc/base_test.rs:1370).
+base__test_clone_of_new_object_marks_as_dirty_only_changed_attributes	weaker	Same as 205: a move, not a clone; use `developer.clone()` (loco-orm-conformance/tests/misc/base_test.rs:1383).
+base__test_dup_of_saved_object_marks_attributes_as_dirty	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_dup_of_saved_object_marks_as_dirty_only_changed_attributes	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_bignum	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_bignum_pk	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_default_char_types	weaker	Reads the schema's default text, not a new record; use `Default::new().unsaved(&tx)` and check char1, char2, char3 (text defaults do work there) (loco-orm-conformance/tests/misc/base_test.rs:505).
+base__test_default_in_local_time	missing	SILENT-WRONG a table's literal date/time/timestamp column default reads as NULL on a new record, with no error: `parse` in loco-orm/src/write/unsaved.rs:308 has no arm for those types (`_ => return None`) and nothing applies `default_timezone`; Rails' `Default.new` reads the default. The port hides it: it parses the schema's default text itself with chrono (tests/misc/base_zone.rs:66). Fix (S): add Date/Time/NaiveDateTime/Timestamp arms that read the text in the connection's DefaultTimezone, then port as `Default::new().unsaved(&tx)`. An app meets it when a column has a literal date default and it reads or renders the unsaved record.
+base__test_default_in_utc	missing	SILENT-WRONG a table's literal date/time/timestamp column default reads as NULL on a new record, with no error: `parse` in loco-orm/src/write/unsaved.rs:308 has no arm for those types (`_ => return None`) and nothing applies `default_timezone`; Rails' `Default.new` reads the default. The port hides it: `default_instants` parses the schema's default text itself with chrono (loco-orm-conformance/tests/misc/base_test.rs:551). Fix (S): add Date/Time/NaiveDateTime/Timestamp arms that read the text in the connection's DefaultTimezone, then port as `Default::new().unsaved(&tx)`. An app meets it when a column has a literal date default and it reads or renders the unsaved record.
+base__test_default_in_utc_with_time_zone	missing	SILENT-WRONG a table's literal date/time/timestamp column default reads as NULL on a new record, with no error: `parse` in loco-orm/src/write/unsaved.rs:308 has no arm for those types (`_ => return None`) and nothing applies `default_timezone`; Rails' `Default.new` reads the default. The port hides it: it parses the schema's default text itself with chrono (tests/misc/base_zone.rs:73). Fix (S): add Date/Time/NaiveDateTime/Timestamp arms that read the text in the connection's DefaultTimezone, then port as `Default::new().unsaved(&tx)`. An app meets it when a column has a literal date default and it reads or renders the unsaved record.
+base__test_switching_default_time_zone	missing	SILENT-WRONG a table's literal date/time/timestamp column default reads as NULL on a new record, with no error: `parse` in loco-orm/src/write/unsaved.rs:308 has no arm for those types (`_ => return None`) and nothing applies `default_timezone`; Rails' `Default.new` reads the default. The port hides it: it parses the schema's default text itself with chrono (tests/misc/base_zone.rs:84). Fix (S): add Date/Time/NaiveDateTime/Timestamp arms that read the text in the connection's DefaultTimezone, then port as `Default::new().unsaved(&tx)`. An app meets it when a column has a literal date default and it reads or renders the unsaved record.
+base__test_mutating_time_objects	missing	SILENT-WRONG a table's literal date/time/timestamp column default reads as NULL on a new record, with no error: `parse` in loco-orm/src/write/unsaved.rs:308 has no arm for those types (`_ => return None`) and nothing applies `default_timezone`; Rails' `Default.new` reads the default. The port hides it: it parses the schema's default text itself with chrono (tests/misc/base_zone.rs:94). L1183's mutation is only the same read repeated. Fix (S): add Date/Time/NaiveDateTime/Timestamp arms that read the text in the connection's DefaultTimezone, then port as `Default::new().unsaved(&tx)`. An app meets it when a column has a literal date default and it reads or renders the unsaved record.
+base__test_connection_in_local_time	missing	SILENT-WRONG a table's literal date/time/timestamp column default reads as NULL on a new record, with no error: `parse` in loco-orm/src/write/unsaved.rs:308 has no arm for those types (`_ => return None`) and nothing applies `default_timezone`; Rails' `Default.new` reads the default. The port hides it: it parses the schema's default text itself with chrono (tests/misc/base_zone.rs:104). The local connection is ignored and the text is read as UTC. Fix (S): add Date/Time/NaiveDateTime/Timestamp arms that read the text in the connection's DefaultTimezone, then port as `Default::new().unsaved(&tx)`. An app meets it when a column has a literal date default and it reads or renders the unsaved record.
+base__test_connection_in_utc_time	missing	SILENT-WRONG a table's literal date/time/timestamp column default reads as NULL on a new record, with no error: `parse` in loco-orm/src/write/unsaved.rs:308 has no arm for those types (`_ => return None`) and nothing applies `default_timezone`; Rails' `Default.new` reads the default. The port hides it: `default_instants` parses the schema's default text itself with chrono (loco-orm-conformance/tests/misc/base_test.rs:558). The comment `a time is one instant` overlooks `ConnectOptions::default_timezone`. Fix (S): add Date/Time/NaiveDateTime/Timestamp arms that read the text in the connection's DefaultTimezone, then port as `Default::new().unsaved(&tx)`. An app meets it when a column has a literal date default and it reads or renders the unsaved record.
+base__test_auto_id	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_sql_injection_via_find	ok	The key is typed: a string does not convert to `Id<Topic>` (E0277), the claimed reason.
+base__test_column_name_properly_quoted	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_quoting_arrays	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_quote	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_toggle_attribute	weaker	`toggle`/`toggle_now` exist on `Record` but the port writes the opposite value by hand and L1274 is an in-memory `!(!approved)`; use `topic.toggle(Topic::approved).attribute(Topic::approved)` and `topic.toggle_now(Topic::approved)` (loco-orm-conformance/tests/misc/base_test.rs:994).
+base__test_reload	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_switching_between_table_name	ok	The operation has no counterpart (type-level or a compile-time constant) and no public API reaches it; the probe fails as stated.
+base__test_clear_cache_when_setting_table_name	ok	The operation has no counterpart (type-level or a compile-time constant) and no public API reaches it; the probe fails as stated.
+base__test_dont_clear_sequence_name_when_setting_explicitly	reason	Rails protects an explicit `sequence_name`; the probe is about `set_table_name`. Right reason: loco-orm has no setting for a sequence name, it is computed from the key (`schema().sequence_name::<M>()`), so there is nothing explicit to keep. An app with a legacy sequence name would lack that setting.
+base__test_dont_clear_inheritance_column_when_setting_explicitly	ok	The discriminator column is declared with the model, no run-time setter; the probe's name is made up but nothing else is reachable.
+base__test_set_table_name_symbol_converted_to_string	ok	The operation has no counterpart (type-level or a compile-time constant) and no public API reaches it; the probe fails as stated.
+base__test_quoted_table_name_after_set_table_name	ok	The operation has no counterpart (type-level or a compile-time constant) and no public API reaches it; the probe fails as stated.
+base__test_set_table_name_with_inheritance	reachable	super + "ks" is table_suffix: the name made from the struct, with the text after it.
+base__test_sequence_name_with_abstract_class	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_sequence_name_for_cpk_model	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_count_with_join	weaker	The `count_by_sql` sides are never run, so the join counts are compared only with recorded numbers; run the same count as raw SQL and compare (no `count_by_sql` in orm-index.md) (tests/querying/joins_xc.rs:92).
+base__test_no_limit_offset	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_last	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_all	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_all_with_conditions	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_find_ordered_last	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_find_reverse_ordered_last	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_find_multiple_ordered_last	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_find_keeps_multiple_order_values	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_find_keeps_multiple_group_values	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_find_symbol_ordered_last	weaker	The port took the last of all rows and never called `last`; now `.last()`.
+base__test_abstract_class_table_name	reachable	The reason `there are no abstract classes` is false: `Base` and the `AbstractModel` trait are public. The probe calls a made-up name. Port: `check("L1444", &Base("AbstractCompany").table_name())` (loco-orm/src/exec/routing.rs:93).
+base__test_find_on_abstract_base_class_doesnt_use_type_condition	weaker	The row is created through `XqLoosePerson` itself, so finding a descendant's row through the parent without a type condition is not exercised; create it with a second model over `people` (tests/misc/xq_base.rs:111).
+base__test_assert_queries_count	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_benchmark_with_log_level	weaker	Rails runs `Topic.count` in each benchmark block; the port's bodies are `async {}`. Run the count inside each (tests/misc/instrumentation.rs:1085).
+base__test_benchmark_with_use_silence	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_marshal_round_trip	reachable	Marshal is Ruby's, but the protected behaviour (a record survives a dump and load) is public API: `MessagePackRecord::load::<Post>(&MessagePackRecord::dump(&post)?)?` or `RailsYaml::dump/load`, then compare attributes.
+base__test_marshal_inspected_round_trip	reachable	As 252: format the record with `inspect` first, then `MessagePackRecord` dump and load, and compare attributes.
+base__test_marshal_new_record_round_trip	reachable	`RailsYaml::dump_binds::<Post>(&unsaved_binds, true)` carries the new_record flag and `load_binds` reads it back (loco-orm/src/msgpack/wire.rs:260, :303); port the flag in the document. Partial: the loaded value is binds, not an unsaved record.
+base__test_marshalling_with_associations_6_1	ok	No format in loco-orm carries unsaved association targets; Marshal is Ruby's.
+base__test_marshalling_with_associations_7_1	ok	As 255, with Rails' own Marshal format version.
+base__test_marshal_between_processes	ok	Ruby Marshal through a forked process; no counterpart for a built child.
+base__test_marshalling_new_record_round_trip_with_associations	ok	As 255: a new record with a built child in Marshal.
+base__test_attribute_names	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_has_attribute	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_has_attribute_with_symbol	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_attribute_names_on_table_not_exists	weaker	No model is used: the empty answer is a hand-made `Vec::new()`; read the missing table through the schema reader or a model over it (tests/misc/r10.rs:81).
+base__test_attribute_names_on_abstract_class	weaker	`Base::attribute_names` is always `[]`, because `columns_hash` always errs (loco-orm/src/exec/routing.rs:99-113): the API restates the expected answer (D3948). Say so in the reason, or test through a real `AbstractModel`.
+base__test_touch_should_raise_error_on_a_new_object	ok	`touch` needs a stored record; the probe fails on `Build<Company>` for that reason.
+base__test_distinct_delegates_to_scoped	ok	Read port against the Rails body: every assert has a check, through the ORM.
+base__test_table_name_with_2_abstract_subclasses	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+base__test_column_types_typecast	reachable	Probe calls a made-up Topic::instantiate(HashMap, HashMap). A per-read type override exists: raw ResultSet::cast_values_with(&[(col, CastType)]) (loco-orm/src/raw.rs:687), and Partial::<Topic>::instantiate(row) is the attributes half. Port: exec_query SELECT, cast with an overriding type, check the value. Unsure: no override exists on a typed model row.
+base__test_column_types_on_queries_on_postgresql	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+base__test_column_types_on_queries_on_sqlite	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+base__test_typecasting_aliases	weaker	Port binds val(10_i32) and drops the SQL text and alias. Fix: raw::exec_query("SELECT 10 AS tenderlove FROM topics ..") and check the value plus declared_type("tenderlove").
+base__test_default_values_are_deeply_dupped	weaker	tests/misc/xq_base.rs:72 updates a stored row, Rails changes the default held by one new record. Fix: build Company::new().new_record(&tx) twice, change the first, and check that the second .get(Company::description) still holds the default.
+base__test_scoped_can_take_a_values_hash	weaker	Port uses select(raw_expr("foo")).select_values(); Rails merges a values hash into the relation and reads it back. The merge is not exercised; assert after Query::merge, or record as a limit with unchecked().
+base__test_connection_handler_can_be_overridden	reachable	Reason "nothing is thread-local" is stale: Db::scope is a task-local ambient database (loco-orm/src/exec.rs, about 1535). Port: two tasks each in db.scope(..), compare Current::db() inside and after.
+base__test_new_threads_get_default_the_default_connection_handler	reachable	Reason "nothing is thread-local" is stale: Db::scope is a task-local ambient database (loco-orm/src/exec.rs, about 1535). Port: two tasks each in db.scope(..), compare Current::db() inside and after. A spawned task does not inherit the scope (Error::Scope), which is what this row should assert.
+base__test_changing_a_connection_handler_in_a_main_thread_does_not_poison_the_other_threads	reachable	Reason "nothing is thread-local" is stale: Db::scope is a task-local ambient database (loco-orm/src/exec.rs, about 1535). Port: two tasks each in db.scope(..), compare Current::db() inside and after.
+base__test_records_without_an_id_have_unique_hashes	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+base__test_records_of_different_classes_have_different_hashes	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+base__test_ignored_columns_are_not_present_in_columns_hash	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+base__test_columns_hash_raises_an_error_if_the_record_has_an_empty_table_name	ok	Reason true / port equal; the leftover probe that calls a made-up Topic::columns_hash_abstract (E0599) should be deleted.
+base__test_ignored_columns_have_no_attribute_methods	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+base__test_ignored_columns_don_t_prevent_explicit_declaration_of_attribute_methods	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+base__test_permitted_columns_have_attribute_methods	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+base__test_not_permitted_columns_have_not_attribute_methods	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+base__test_ignored_columns_are_stored_as_an_array_of_string	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+base__test_when_reload_called_ignored_columns_attribute_methods_are_not_defined	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+base__test_when_ignored_attribute_is_loaded_cast_type_should_be_preferred_over_db_type	weaker	AttributedDeveloper (base_test.rb:1319) ignores the column "name" and the query has select("*"); the port has neither. Add ignored_columns = ["name"] to the port model and read through a select-star query.
+base__test_when_assigning_new_ignored_columns_it_invalidates_cache_for_column_names	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+base__test_ignored_columns_not_included_in_select	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+base__test_only_columns_are_enumerated_in_select	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+base__test_column_names_are_quoted_when_using_from_clause_and_model_has_ignored_columns	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+base__test_using_table_name_qualified_column_names_unless_having_select_list_explicitly	weaker	base_test.rb:1250 selects from a table name; the port uses from_query(BmDeveloper::query()) with an extra order. Fix: .from_table("developers") with the join, no extra order.
+base__test_protected_environments_by_default_is_an_array_with_production	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+base__test_protected_environments_are_stored_as_an_array_of_string	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+base__test_present_and_blank_on_activerecord_base_classes	reason	Probe calls a made-up is_present_class(). Right reason: a Rust type is not a value, so it has no presence. The other half (L1934, Topic.all is not empty) is reachable with Topic::query().exists().
+base__test_cannot_call_connects_to_on_non_abstract_or_non_activerecord_base_classes	ok	The base__ probe fails for the claimed reason (E0308); the duplicate misc_base__ probes add nothing and D2938 still calls the row na(R07).
+base__test_cannot_call_connected_to_with_role_and_shard_on_non_abstract_classes	ok	The base__ probe fails for the claimed reason (E0308); the duplicate misc_base__ probes add nothing and D2938 still calls the row na(R07).
+base__test_can_call_connected_to_with_role_and_shard_on_abstract_classes	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+base__test_cannot_call_connected_to_on_the_abstract_class_that_did_not_establish_the_connection	reachable	Probe calls a made-up Topic::connected_to(). A real path exists: Registry::route for a Base that never connected returns Error::ConnectionNotDefined (routing.rs:461). Port that error; Rails raises NotImplementedError with other text, so class and message differ.
+base__test_connecting_to_with_role	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+base__test_connecting_to_with_role_and_shard	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+base__test_connecting_to_with_prevent_writes	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+base__test_connected_to_many_cannot_be_called_on_anything_but_activerecord_base	reason	Rightly exempt, but the probe passes a model as argument while Rails calls connected_to_many on another receiver. Right reason: Scope::on is the only entry, so no other receiver exists.
+base__test_connected_to_many_cannot_be_called_with_classes_that_include_activerecord_base	missing	Rails refuses connected_to_many([ActiveRecord::Base]). Scope::new().on(&[Base::ROOT]) is accepted without an error (routing.rs:585); the probe passes a model instead, which is another error. Size S; an app rarely meets it.
+base__test_connected_to_many_sets_prevent_writes_if_role_is_reading	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+base__test_connected_to_many_with_a_single_argument_for_classes	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+base__test_connected_to_many_with_a_multiple_classes_without_brackets_works	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+batches__test_each_should_return_an_enumerator_if_no_block_is_present	weaker	Only the statements were counted, so a walk that yields no post would pass; now every post must be yielded once.
+batches__test_each_should_return_a_sized_enumerator	missing	batches.rs:1177 on: Rails .size on batches is one COUNT, loco-orm has no size() on InBatches, so the port walks all batches (statement count not checked); L44 also uses batch_size(1) where Rails has 2. Size S, seldom met (progress bars).
+batches__test_each_enumerator_should_execute_one_query_per_batch	weaker	Only the statements were counted, so a walk that yields no post would pass; now every post must be yielded once.
+batches__test_each_should_raise_if_select_is_set_without_id	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+batches__test_logger_not_required	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+batches__test_each_should_raise_if_order_is_invalid	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+batches__test_in_batches_without_block_should_raise_if_order_is_invalid	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+batches__test_find_in_batches_should_not_use_records_after_yielding_them_in_case_original_array_is_modified	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+batches__test_find_in_batches_should_ignore_the_order_default_scope	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+batches__test_find_in_batches_should_not_ignore_the_default_scope_if_it_is_other_then_order	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+batches__test_find_in_batches_should_return_an_enumerator	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+batches__test_in_batches_should_not_be_loaded	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+batches__test_in_batches_should_be_loaded	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+batches__test_in_batches_if_not_loaded_executes_more_queries	weaker	`assert_not_predicate relation, :loaded?` in the block was not checked; now it is, once for each batch.
+batches__test_in_batches_when_loaded_runs_no_queries	weaker	tests/querying/batches.rs:315: the inner asserts of L475 (each batch starts after the previous one) are not checked. Fix: let ids: Vec<_> = batches.iter().flatten().map(|p| p.id).collect(); assert!(ids.is_sorted());
+batches__test_in_batches_when_loaded_runs_no_queries_with_order_argument	weaker	tests/querying/batches.rs:329: the descending order (L492 inner asserts) is never verified, and it is the point of order: :desc. Fix: collect the ids of the flattened batches and assert!(ids.is_sorted_by(|a, b| a > b)).
+batches__test_in_batches_when_loaded_runs_no_queries_with_start_and_end_arguments	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+batches__test_in_batches_when_loaded_runs_no_queries_with_start_and_end_arguments_and_reverse_order	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+batches__test_in_batches_when_loaded_can_return_an_enum	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+batches__test_in_batches_when_loaded_runs_no_queries_when_batching_over_cpk_model	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+batches__test_in_batches_when_loaded_iterates_using_custom_column	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+batches__test_in_batches_loaded_should_unscope_cursor_after_pluck	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+batches__test_in_batches_should_not_ignore_default_scope_without_order_statements	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+batches__test_in_batches_should_return_an_enumerator	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+batches__test_in_batches_with_custom_columns_raises_when_start_missing_items	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+batches__test_in_batches_with_custom_columns_raises_when_finish_missing_items	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+batches__test_find_in_batches_should_return_a_sized_enumerator	missing	find_in_batches(..).size is one COUNT in Rails (sql=1); loco-orm has no size() on InBatches and the port at batches.rs:1210 walks every batch, statement count unchecked. Sample: Post::query().in_batches().size(). Size S; D575 does not cover it.
+batches__test_find_each_bypasses_the_query_cache_for_its_own_queries	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+batches__test_find_each_does_not_disable_the_query_cache_inside_the_given_block	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+batches__test_find_in_batches_bypasses_the_query_cache_for_its_own_queries	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+batches__test_find_in_batches_does_not_disable_the_query_cache_inside_the_given_block	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+batches__test_in_batches_bypasses_the_query_cache_for_its_own_queries	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+batches__test_in_batches_does_not_disable_the_query_cache_inside_the_given_block	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+connection_adapters__connection_handlers_multi_db__test_multiple_connections_works_in_a_threaded_environment	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+connection_adapters__connection_handlers_multi_db__test_establish_connection_using_3_levels_config	weaker	loco-orm-conformance/tests/misc/connection_handlers_multi_db.rs:70: the configuration is attached by hand with with_config to an unrelated pool and read back, so nothing ties a pool to its database. Fix: open two SQLite files from find_db_config(..), connect those, and check PRAGMA database_list through the routed pool. Unsure: a Db is never opened by a Registry, so this may be a design limit to record.
+connection_adapters__connection_handlers_multi_db__test_switching_connections_via_handler	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+connection_adapters__connection_handlers_multi_db__test_establish_connection_using_3_levels_config_with_non_default_handlers	weaker	tests/misc/named_roles.rs:92: same as row 341, both named roles are clones of one pool with hand-attached configurations. Fix: two databases opened from find_db_config(..), and compare the database each role really reads.
+connection_adapters__connection_handlers_multi_db__test_switching_connections_with_database_url	weaker	loco-orm-conformance/tests/misc/connection_handlers_multi_db.rs:172: L177, L181 and L183 compare constants, L184 is built from the parsed URL and not from the routed pool; DATABASE_URL precedence is not exercised. Fix: take L177 from routed.role(), L181/L183 from reg.route(..), L184 from with_config + routed.db_config(&reg) with configs.resolve(name, Some(url)).
+connection_adapters__connection_handlers_multi_db__test_switching_connections_with_database_config_hash	weaker	loco-orm-conformance/tests/misc/connection_handlers_multi_db.rs:198: same as row 344, L196/L200/L202 are constants and L203 comes from the db(..) value. Fix: read role, pool and configuration from the routed result.
+connection_adapters__connection_handlers_multi_db__test_switching_connections_without_database_and_role_raises	ok	connected_to without arguments does not compile (genuine E0061). Note: Scope::new().on(&[base]) with neither role nor shard is accepted and routes to the defaults.
+connection_adapters__connection_handlers_multi_db__test_connection_pool_list	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+connection_adapters__connection_handlers_multi_db__test_retrieve_connection	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+connection_adapters__connection_handlers_multi_db__test_active_connections	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+connection_adapters__connection_handlers_multi_db__test_retrieve_connection_pool	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+connection_adapters__connection_handlers_multi_db__test_retrieve_connection_pool_with_invalid_id	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+connection_adapters__connection_handlers_multi_db__test_calling_connected_to_on_a_non_existent_handler_raises	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+connection_adapters__connection_handlers_multi_db__test_default_handlers_are_writing_and_reading	weaker	loco-orm-conformance/tests/misc/connection_handlers_multi_db.rs:312 compares the constants Sym::new("writing") and Sym::new("reading"). Fix: let reg = Registry::new(); check L372 with reg.writing_role() and L373 with reg.reading_role(), as in named_roles.rs:131.
+connection_adapters__connection_handlers_multi_db__test_an_application_can_change_the_default_handlers	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+defaults__test_nil_defaults_for_not_null_columns	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+defaults__test_multiline_default_text	weaker	loco-orm-conformance/tests/persistence/defaults.rs:41 parses the schema default text in the test; Rails reads the attribute of Model.new. Fix: a model of the table, then Model::new().new_record(&tx) and .get(Model::column) (loco-orm/src/write/unsaved.rs:225); keep the text only for before_type_cast.
+defaults__test_default_positive_integer	weaker	loco-orm-conformance/tests/persistence/defaults.rs:76 parses the schema default text in the test; Rails reads the attribute of Model.new. Fix: a model of the table, then Model::new().new_record(&tx) and .get(Model::column) (loco-orm/src/write/unsaved.rs:225); keep the text only for before_type_cast.
+defaults__test_default_negative_integer	weaker	loco-orm-conformance/tests/persistence/defaults.rs:84 parses the schema default text in the test; Rails reads the attribute of Model.new. Fix: a model of the table, then Model::new().new_record(&tx) and .get(Model::column) (loco-orm/src/write/unsaved.rs:225); keep the text only for before_type_cast.
+defaults__test_default_decimal_number	weaker	loco-orm-conformance/tests/persistence/defaults.rs:92 parses the schema default text in the test; Rails reads the attribute of Model.new. Fix: a model of the table, then Model::new().new_record(&tx) and .get(Model::column) (loco-orm/src/write/unsaved.rs:225); keep the text only for before_type_cast.
+defaults__test_default_strings	weaker	loco-orm-conformance/tests/persistence/defaults.rs:124 parses the schema default text in the test; Rails reads the attribute of Model.new. Fix: a model of the table, then Model::new().new_record(&tx) and .get(Model::column) (loco-orm/src/write/unsaved.rs:225); keep the text only for before_type_cast.
+defaults__test_default_strings_containing_single_quotes	weaker	loco-orm-conformance/tests/persistence/defaults.rs:133 parses the schema default text in the test; Rails reads the attribute of Model.new. Fix: a model of the table, then Model::new().new_record(&tx) and .get(Model::column) (loco-orm/src/write/unsaved.rs:225); keep the text only for before_type_cast.
+defaults__test_default_varbinary_string	weaker	loco-orm-conformance/tests/persistence/defaults.rs:179 parses the schema default text in the test; Rails reads the attribute of Model.new. Fix: a model of the table, then Model::new().new_record(&tx) and .get(Model::column) (loco-orm/src/write/unsaved.rs:225); keep the text only for before_type_cast.
+defaults__test_default_binary_string	ok	MySQL-only: the test sits inside a Mysql2/Trilogy branch (defaults_test.rb:102).
+defaults__test_default_varbinary_string_that_looks_like_hex	weaker	loco-orm-conformance/tests/persistence/defaults.rs:188 parses the schema default text in the test; Rails reads the attribute of Model.new. Fix: a model of the table, then Model::new().new_record(&tx) and .get(Model::column) (loco-orm/src/write/unsaved.rs:225); keep the text only for before_type_cast.
+defaults__test_default_texts	weaker	loco-orm-conformance/tests/persistence/defaults.rs:142 parses the schema default text in the test; Rails reads the attribute of Model.new. Fix: a model of the table, then Model::new().new_record(&tx) and .get(Model::column) (loco-orm/src/write/unsaved.rs:225); keep the text only for before_type_cast.
+defaults__test_default_texts_containing_single_quotes	weaker	loco-orm-conformance/tests/persistence/defaults.rs:148 parses the schema default text in the test; Rails reads the attribute of Model.new. Fix: a model of the table, then Model::new().new_record(&tx) and .get(Model::column) (loco-orm/src/write/unsaved.rs:225); keep the text only for before_type_cast.
+defaults__test_schema_dump_includes_default_expression	weaker	loco-orm-conformance/tests/persistence/defaults.rs:208: L155 accepts any text between the name and default_sql, so precision: nil is not checked, and L154 tolerates one. The dumper writes .precision(None) (loco-orm/src/migrate/dump.rs:50). Fix: L155 r#"\("modified_time_without_precision"\)\.precision\(None\)\.default_sql"#; L154 and the other lines without [^;\n]*.
+defaults__test_schema_dump_includes_default_expression_2	ok	MySQL-only row; no trace on SQLite or PostgreSQL.
+defaults__test_schema_dump_includes_default_expression_with_single_quotes_reflected_correctly	ok	MySQL-only row; no trace on SQLite or PostgreSQL.
+defaults__test_schema_dump_datetime_includes_default_expression	ok	MySQL-only row; no trace on SQLite or PostgreSQL.
+defaults__test_schema_dump_datetime_includes_precise_default_expression	ok	MySQL-only row; no trace on SQLite or PostgreSQL.
+defaults__test_schema_dump_datetime_includes_precise_default_expression_with_on_update	ok	MySQL-only row; no trace on SQLite or PostgreSQL.
+defaults__test_schema_dump_timestamp_includes_default_expression	ok	MySQL-only row; no trace on SQLite or PostgreSQL.
+defaults__test_schema_dump_timestamp_includes_precise_default_expression	ok	MySQL-only row; no trace on SQLite or PostgreSQL.
+defaults__test_schema_dump_timestamp_includes_precise_default_expression_with_on_update	ok	MySQL-only row; no trace on SQLite or PostgreSQL.
+defaults__test_schema_dump_timestamp_without_default_expression	ok	MySQL-only row; no trace on SQLite or PostgreSQL.
+defaults__test_mysql_not_null_defaults_non_strict	ok	MySQL strict mode only.
+defaults__test_mysql_not_null_defaults_strict	ok	MySQL strict mode only.
+defaults__test_schema_dump_includes_default_expression_3	weaker	loco-orm-conformance/tests/persistence/defaults.rs:247: L315 accepts any text, so precision: nil is not checked. Fix as in row 367: require .precision(None) for modified_time_without_precision and no precision on modified_time (L314).
+disconnected__test_reconnects_to_execute_statements_when_disconnected	weaker	tests/adapters/adapter_connection.rs:255: L28 is not named and backend_pid is None on SQLite, so a new connection is not verified there. Fix: on SQLite create a TEMP table before disconnect and check it is gone, then check_held("L28", &["refute_equal"], renewed).
+encryption__properties__test_validate_allowed_types_on_creation	missing	The refused half is a genuine E0277. But Rails accepts every example_of_valid_values, among them 123.5 and nil (properties_test.rb:67); crypto::Header has no float or null (loco-orm/src/crypto.rs:86) though its doc says "the types Rails allows". Add both variants and a port that adds each value. Size S; rarely met.
+encryption__properties__test_validate_allowed_types_setting_headers	missing	The refused half is a genuine E0277. But Rails accepts every example_of_valid_values, among them 123.5 and nil (properties_test.rb:67); crypto::Header has no float or null (loco-orm/src/crypto.rs:86) though its doc says "the types Rails allows". Add both variants and a port that adds each value. Size S; rarely met.
+hot_compatibility__test_insert_after_remove_column	weaker	The record was found again by its key, Rails calls `reload`; now `reload`.
+hot_compatibility__test_update_after_remove_column	weaker	The record was found again by its key, Rails calls `reload`; now `reload`.
+hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_a_transaction	missing	L75 asserts the class PreparedStatementCacheExpired; loco-orm returns the general Error::Database and the port only searches the text (hot_compatibility.rs:105, check_held in place of check_err). is_cached_plan_failure is private (loco-orm/src/exec.rs:4776). Add an error variant and map it in oracle/mappings.toml. Size S; an app that migrates while running can meet it. The cache checks are fine.
+hot_compatibility__test_cleans_up_after_prepared_statement_failure_in_nested_transactions	missing	L101 asserts the class PreparedStatementCacheExpired; loco-orm returns the general Error::Database and the port only searches the text (hot_compatibility.rs:155, check_held in place of check_err). is_cached_plan_failure is private (loco-orm/src/exec.rs:4776). Add an error variant and map it in oracle/mappings.toml. Size S; an app that migrates while running can meet it. The cache checks are fine.
+invalid_connection__test_inspect_on_model_class_does_not_raise	ok	MySQL-only, no trace; loco-orm/src/inspect.rs:640 has the same text.
+migrator__test_migrator_with_duplicate_names	reachable	The probe repeats one module, so it fails for the version, not the name. Migrations::from_dir on two files named chunky with different versions gives Error::Configuration "two migrations are named Chunky" (loco-orm/src/migrate/files.rs:131). Port: write both files to a temp directory and check class and text. Note: migrations![..1_chunky, ..2_chunky] is not refused (loco-orm-macros/src/migration_list.rs:131 compares versions only), a missing check of size S.
+migrator__test_migrator_with_duplicate_versions	reachable	A list made with Migrations::add is refused at run time (Error::Configuration), and no migration runs.
+migrator__test_migrator_verbosity	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+migrator__test_migrator_verbosity_off	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+migrator__test_migrator_output_when_running_multiple_migrations	weaker	tests/migrations/migrator.rs:445: map_or(0, ..) turns an error into 0, and L433 expects 0, so a failing second up() would pass. Fix: migrator.up().await.unwrap().len() in all three lines.
+migrator__test_migrator_output_when_running_single_migration	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+readonly__test_cant_save_readonly_record	weaker	Rails also asserts that destroy raises; the probe tried only change().
+readonly__test_cant_touch_readonly_record	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+readonly__test_cant_touch_readonly_column	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+readonly__test_cant_update_column_readonly_record	weaker	update_column is on no record, so the probe failed with or without Readonly; now the real spelling.
+readonly__test_cant_update_columns_readonly_record	weaker	update_columns is on the changeset, not the record, so the probe failed with or without Readonly; now the real spelling.
+readonly__test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_by_id	ok	plain_row takes only a Model, which Readonly<T> is not: the assertion is a compile-time bound, the returned value is constant.
+readonly__test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_first	ok	plain_row takes only a Model, which Readonly<T> is not: the assertion is a compile-time bound, the returned value is constant.
+readonly__test_has_many_with_through_is_not_implicitly_marked_readonly_while_finding_last	ok	plain_row takes only a Model, which Readonly<T> is not: the assertion is a compile-time bound, the returned value is constant.
+reaper__test_connection_pool_starts_reaper_in_fork	ok	The process fork is the subject; rightly exempt.
+relation__merging__test_relation_merging_with_skip_query_cache	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+relation__merging__test_merging_with_order_with_binds	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+relation__merging__test_merging_with_order_without_binds	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+relation__test_initialize_single_values	ok	Every value read from Query::values(); frozen and the five typed clauses are declared with unchecked().
+relation__test_multi_value_initialize	ok	Every value read from Query::values(); frozen and the five typed clauses are declared with unchecked().
+relation__test_multi_values_deduplication_with_merge	missing	`includes` and `preload` merged with themselves load once; `eager_load` selects its columns twice: known gap `merge-eager-load-twice`.
+relation__test_extensions	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+relation__test_empty_where_values_hash	ok	All three asserted; the conditions are on separate queries and not added to one, which has the same effect.
+relation__test_has_values	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+relation__test_values_wrong_table	weaker	relations_y1.rs:225 uses raw::condition text, which can never pin a column, so the table check (loco-orm/src/write.rs:767) is not exercised. Fix: Post::query().joins(Post::comments).filter(Comment::id.eq(Id::new(10))) and check pinned as {} (make pinned generic over the scope).
+relation__test_tree_is_not_traversed	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+relation__test_scope_for_create	weaker	relations_y1.rs:159: L110 compares a constant empty map; the scope is read into `let _`. Fix: check_held("L110", &["assert_equal"], Post::query().scope_for_create().is_empty()).
+relation__test_create_with_value	reachable	The probe only shows that Post::hello does not exist. create_with shows in scope_for_create with a real column: Post::query().create_with(Post::new().title("world")).scope_for_create().get(Post::title). Port that; keep the unknown name as a note.
+relation__test_create_with_value_with_wheres	weaker	relations_y1.rs:169: L121 compares a constant empty map, L124 does not look at len(), and L127 is left out in a comment. Fix: L121 from Post::query().scope_for_create().is_empty(); add assert_eq!(scope.len(), 1); L127 with create_with on a real column (title), checking that both title and id are present.
+relation__test_bad_constants_raise_errors	ok	Ruby constant lookup; rightly exempt.
+relation__test_empty_eager_loading	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+relation__test_eager_load_values	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+relation__test_merging_a_hash_into_a_relation	weaker	where_clause_xp.rs:380 merges the condition and readonly in two separate queries; Rails merges both at once. Fix: one merge(WcNamedPost::filter(..).readonly()), then L176 on it and L175 on .writable(), plus where_values_hash().len() == 1. D3948 "a read-only query cannot be merged" is stale.
+relation__test_merging_an_empty_hash_into_a_relation	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+relation__test_merging_a_hash_with_unknown_keys_raises	ok	merge takes only a query; the HashMap is refused for that reason (E0277; the probe-expects line says E0308).
+relation__test_merging_nil_or_false_raises	ok	false is refused for the claimed reason. nil is not probed; Option is refused by the same bound.
+relation__test_values_returns_a_dup_of_the_values	reachable	Query::values() returns an owned QueryValues. Port: let q = Post::query().filter(Post::title.eq("foo")).limit(1); let mut v = q.values(); v.limit = None; then check that q.values().limit is still Some(1) and q.where_values_hash() still holds title.
+relation__test_relations_can_be_created_with_a_values_hash	ok	Port asserts the value. The old probe relation__test_relations_can_be_created_with_a_values_hash.rs (made-up with_values) should be deleted.
+relation__test_merging_a_hash_interpolates_conditions	ok	Text and bind both compared. The sanitize_sql override of the Rails test has no counterpart.
+relation__test_merge_raises_with_invalid_argument	ok	true is refused for the claimed reason.
+relation__test_respond_to_for_non_selected_element	reachable	Partial::has(column) (loco-orm/src/query/partial.rs:104) answers whether the row carries a column. Port: a row from Post::query().select_partial(Post::title), then check_held("L305", &["refute_respond_to"], !post.has(Post::body)). L308 the same with a row that does not select title.
+relation__test_relation_merging_with_merged_joins_as_strings	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+relation__test_relation_with_optimizer_hints_filters_sql_comment_delimiters	ok	Read against the Rails test and the port or probe: the stated reason holds, or the port asserts the same. No gap found.
+relation__test_does_not_duplicate_optimizer_hints_on_merge	ok	The port asserts what the Rails test asserts.
+relation__test_update_all_goes_through_normal_type_casting	ok	The port asserts what the Rails test asserts.
+relation__test_skip_preloading_after_arel_has_been_generated	ok	The port asserts what the Rails test asserts.
+relation__test_can_unscope_empty_in	ok	The port asserts what the Rails test asserts.
+secure_password__test_authenticate_by_authenticates_when_password_is_correct	ok	The found record is masked and its id compared on SQLite only; enough for what Rails asserts.
+secure_password__test_authenticate_by_does_not_authenticate_when_password_is_incorrect	ok	The port asserts what the Rails test asserts.
+secure_password__test_authenticate_by_takes_the_same_amount_of_time_regardless_of_whether_record_is_found	weaker	loco-orm-conformance/tests/misc/cache_key.rs:1468 times both lookups with the password "wrong". Use the right password "abc123" for both, as Rails does, and assert the existing user is Some and the missing one None.
+secure_password__test_authenticate_by_short_circuits_when_password_is_nil	ok	The port asserts what the Rails test asserts.
+secure_password__test_authenticate_by_short_circuits_when_password_is_an_empty_string	ok	The port asserts what the Rails test asserts.
+secure_password__test_authenticate_by_finds_record_using_multiple_attributes	ok	The port asserts what the Rails test asserts.
+secure_password__test_authenticate_by_authenticates_using_multiple_passwords	ok	The port asserts what the Rails test asserts.
+secure_password__test_authenticate_by_requires_at_least_one_password	ok	The probe fails for the stated reason: E0061, the password argument is missing.
+secure_password__test_authenticate_by_requires_at_least_one_attribute	reachable	SILENT-WRONG: `User::query().authenticate_by(None::<Cond<User>>, password(User::password_digest,"abc123"))` type-checks by reading (not compiled), the None condition becomes TRUE (loco-orm/src/expr.rs:333) and the password is checked against the first user with no finder; Rails raises ArgumentError "One or more finder arguments are required". The probe only omits the argument; reject a constant-true condition in authenticate_by (loco-orm/src/password.rs, about :324; size S) and port the row with that call.
+secure_password__test_authenticate_by_accepts_any_object_that_implements_to_h	ok	The na(R09) status and its reason hold against the Rails test and the public API.
+serialization__test_include_root_in_json_is_false_by_default	ok	The port asserts what the Rails test asserts.
+serialization__test_serialize_should_be_reversible	weaker	The port reads the JSON back with serde_json (`read_back`, serialization.rs:52-64, :280), not with the ORM. Use `loco_orm::serializable::from_json::<BmcContact>(&json, false)` and check the attributes of the record it returns.
+serialization__test_serialize_should_allow_attribute_only_filtering	weaker	The port reads the JSON back with serde_json (`read_back`, serialization.rs:52-64, :280), not with the ORM. Use `loco_orm::serializable::from_json::<BmcContact>(&json, false)` and check the attributes of the record it returns.
+serialization__test_serialize_should_allow_attribute_except_filtering	weaker	The port reads the JSON back with serde_json (`read_back`, serialization.rs:52-64, :280), not with the ORM. Use `loco_orm::serializable::from_json::<BmcContact>(&json, false)` and check the attributes of the record it returns.
+serialization__test_include_root_in_json_allows_inheritance	ok	The compile-fail status and its reason hold against the Rails test and the public API.
+serialization__test_read_attribute_for_serialization_with_format_without_method_missing	ok	The port asserts what the Rails test asserts.
+serialization__test_read_attribute_for_serialization_with_format_after_init	ok	The port asserts what the Rails test asserts.
+serialization__test_read_attribute_for_serialization_with_format_after_find	ok	The port asserts what the Rails test asserts.
+serialization__test_find_records_by_serialized_attributes_through_join	weaker	The title is a plain String column (loco-orm-conformance/src/ar/assoc/bm_c.rs:53, serialization.rs:94), while Rails tests a serialized attribute inside a joined where. Declare the title with a coded (serialized) type and filter on it through the join.
+statement_cache__test_statement_cache	ok	The port asserts what the Rails test asserts.
+statement_cache__test_statement_cache_id	ok	The port asserts what the Rails test asserts.
+statement_cache__test_statement_cache_with_simple_statement	ok	The port asserts what the Rails test asserts.
+statement_cache__test_statement_cache_with_complex_statement	ok	The port asserts what the Rails test asserts.
+statement_cache__test_statement_cache_values_differ	ok	The port asserts what the Rails test asserts.
+statement_cache__test_unprepared_statements_dont_share_a_cache_with_prepared_statements	weaker	The comment "always binds (R17)" (ql.rs:414) is stale: `db.unprepared_statement(async { .. })` exists (loco-orm/src/exec.rs:3493). Run the second lookup inside it and check that no statement-cache entry is added.
+statement_cache__test_out_of_range_bind_value_returns_an_empty_result	ok	Read against the Rails test: verdict and reason hold.
+statement_cache__test_out_of_range_bind_value_returns_an_empty_result_when_async	ok	Read against the Rails test: verdict and reason hold.
+statement_cache__test_find_by_does_not_use_statement_cache_if_table_name_is_changed	ok	Read against the Rails test: verdict and reason hold.
+statement_cache__test_find_does_not_use_statement_cache_if_table_name_is_changed	ok	Read against the Rails test: verdict and reason hold.
+statement_cache__test_find_association_does_not_use_statement_cache_if_table_name_is_changed	ok	Read against the Rails test: verdict and reason hold.
+test_fixtures__test_use_transactional_tests_defaults_to_true	weaker	test_fixtures.rs:72 exercises the harness `Cx::tx`, not a loco facility. The app counterpart is the rollback of `boot_test` (or `.isolated()`): write in one, then assert the row is gone in the next.
+test_fixtures__test_use_transactional_tests_can_be_overridden	ok	The na(R14) status and its reason hold against the Rails test and the public API.
+test_fixtures__test_inclusion_runs_active_record_fixtures_load_hook	ok	The na(R14) status and its reason hold against the Rails test and the public API.
+test_fixtures__test_run_successfully	reason	na is right but D2706 is stale (superseded by D3052). Right reason: this is an inner method of the anonymous Minitest class built by the row before it, has no trace of its own, and what it asserts is checked in that outer row (470, 472, 474, 476; for 468 the outer row is itself left na).
+test_fixtures__test_teardown_shared_connection_pool_disconnects_pool_configs_for_removed_roles	ok	The na(R14) status and its reason hold against the Rails test and the public API.
+test_fixtures__test_transactional_tests_per_db_explicitly_disabled	weaker	`run()` (test_fixtures.rs:25-48) reads and writes the row with raw SQL, so neither fixtures nor the model are tested. Use a `#[model(table_name = "zines")]`, `Zine::fixture(&fx, "going_out")`, `.first()` and `change().set(..).update()`.
+test_fixtures__test_run_successfully_2	reason	na is right but D2706 is stale (superseded by D3052). Right reason: this is an inner method of the anonymous Minitest class built by the row before it, has no trace of its own, and what it asserts is checked in that outer row (470, 472, 474, 476; for 468 the outer row is itself left na).
+test_fixtures__test_transactional_tests_per_db_explicitly_enabled	weaker	`run()` (test_fixtures.rs:25-48) reads and writes the row with raw SQL, so neither fixtures nor the model are tested. Use a `#[model(table_name = "zines")]`, `Zine::fixture(&fx, "going_out")`, `.first()` and `change().set(..).update()`.
+test_fixtures__test_run_successfully_3	reason	na is right but D2706 is stale (superseded by D3052). Right reason: this is an inner method of the anonymous Minitest class built by the row before it, has no trace of its own, and what it asserts is checked in that outer row (470, 472, 474, 476; for 468 the outer row is itself left na).
+test_fixtures__test_transactional_tests_per_db_default_enabled	weaker	`run()` (test_fixtures.rs:25-48) reads and writes the row with raw SQL, so neither fixtures nor the model are tested. Use a `#[model(table_name = "zines")]`, `Zine::fixture(&fx, "going_out")`, `.first()` and `change().set(..).update()`.
+test_fixtures__test_run_successfully_4	reason	na is right but D2706 is stale (superseded by D3052). Right reason: this is an inner method of the anonymous Minitest class built by the row before it, has no trace of its own, and what it asserts is checked in that outer row (470, 472, 474, 476; for 468 the outer row is itself left na).
+test_fixtures__test_transactional_tests_per_db_default_disabled	weaker	`run()` (test_fixtures.rs:25-48) reads and writes the row with raw SQL, so neither fixtures nor the model are tested. Use a `#[model(table_name = "zines")]`, `Zine::fixture(&fx, "going_out")`, `.first()` and `change().set(..).update()`.
+test_fixtures__test_run_successfully_5	reason	na is right but D2706 is stale (superseded by D3052). Right reason: this is an inner method of the anonymous Minitest class built by the row before it, has no trace of its own, and what it asserts is checked in that outer row (470, 472, 474, 476; for 468 the outer row is itself left na).
+transaction_instrumentation__test_start_transaction_is_triggered_when_the_transaction_is_materialized	weaker	L13 and L20 are opaque and skipped, so the count of events is not asserted. Assert that the collected events are exactly one `Started` at that point.
+transaction_instrumentation__test_start_transaction_is_not_triggered_for_ordinary_nested_calls	weaker	loco-orm-conformance/tests/transactions/transaction_instrumentation.rs:131 reuses t1 instead of opening a nested joining transaction, so L29 is a tautology. Open `cx.db().transaction(..)` inside the first and assert no second `Started` and the same transaction id.
+transaction_instrumentation__test_start_transaction_is_triggered_for_requires_new	weaker	L49 is a tautology and the identity of t1 and t2 is never compared. Keep the id of both `Started` events and compare each with its own transaction handle.
+transaction_instrumentation__test_transaction_instrumentation_on_commit	weaker	The transaction identity (L73/L74, L96/L97) is skipped. Compare the id of the `Started` event with that of the `Finished` event, as row 483 already does.
+transaction_instrumentation__test_transaction_instrumentation_on_rollback	weaker	The transaction identity (L73/L74, L96/L97) is skipped. Compare the id of the `Started` event with that of the `Finished` event, as row 483 already does.
+transaction_instrumentation__test_transaction_instrumentation_with_savepoints	ok	The port asserts what the Rails test asserts.
+transaction_instrumentation__test_transaction_instrumentation_with_restart_parent_transaction_on_commit	ok	The port asserts what the Rails test asserts.
+transaction_instrumentation__test_transaction_instrumentation_with_restart_parent_transaction_on_rollback	ok	The port asserts what the Rails test asserts.
+transaction_instrumentation__test_transaction_instrumentation_with_unmaterialized_restart_parent_transactions	ok	The port asserts what the Rails test asserts.
+transaction_instrumentation__test_transaction_instrumentation_with_materialized_restart_parent_transactions	ok	The port asserts what the Rails test asserts.
+transaction_instrumentation__test_transaction_instrumentation_with_restart_savepoint_parent_transactions	ok	The port asserts what the Rails test asserts.
+transaction_instrumentation__test_transaction_instrumentation_with_restart_savepoint_parent_transactions_on_commit	ok	The port asserts what the Rails test asserts.
+transaction_instrumentation__test_transaction_instrumentation_only_fires_if_materialized	ok	The port asserts what the Rails test asserts.
+transaction_instrumentation__test_transaction_instrumentation_only_fires_on_rollback_if_materialized	ok	The port asserts what the Rails test asserts.
+transaction_instrumentation__test_transaction_instrumentation_fires_before_after_commit_callbacks	weaker	transaction_instrumentation.rs:442/:470 use the `tx.after_commit`/`tx.after_rollback` closures, but Rails tests a model callback. Use a model whose Hooks define `after_commit(&self, Op)` / `after_rollback` (loco-orm/src/model.rs:1488) and write it with `.create()`.
+transaction_instrumentation__test_transaction_instrumentation_fires_before_after_rollback_callbacks	weaker	transaction_instrumentation.rs:442/:470 use the `tx.after_commit`/`tx.after_rollback` closures, but Rails tests a model callback. Use a model whose Hooks define `after_commit(&self, Op)` / `after_rollback` (loco-orm/src/model.rs:1488) and write it with `.create()`.
+transaction_instrumentation__test_transaction_instrumentation_on_failed_commit	ok	L378 only checks is_err; the rest of the row is compared.
+transaction_instrumentation__test_transaction_instrumentation_on_failed_rollback_when_unmaterialized	ok	The na(R09) status and its reason hold against the Rails test and the public API.
+transaction_instrumentation__test_transaction_instrumentation_on_broken_subscription	ok	The compile-fail status and its reason hold against the Rails test and the public API.
+transactions__test_after_current_transaction_commit_multidb_nested_transactions	ok	The port asserts what the Rails test asserts.
+transactions__test_rollback_dirty_changes	ok	The port asserts what the Rails test asserts.
+transactions__test_transaction_does_not_apply_default_scope	ok	UNSURE: the relation form is only named in a comment, but the behaviour checked is the same.
+transactions__test_rollback_dirty_changes_even_with_raise_during_rollback_removes_from_pool	ok	Same in_pool check as row 499; it covers what Rails asserts.
+transactions__test_rollback_dirty_changes_even_with_raise_during_rollback_doesnt_commit_transaction	ok	The port asserts what the Rails test asserts.
+transactions__test_connection_removed_from_pool_when_commit_raises_and_rollback_raises	ok	The port asserts what the Rails test asserts.
+transactions__test_connection_removed_from_pool_when_begin_raises_after_successfully_beginning_a_transaction	ok	The port asserts what the Rails test asserts.
+transactions__test_connection_removed_from_pool_when_thread_killed_in_begin_after_successfully_beginning_a_transaction	reachable	UNSURE. Thread#kill has a counterpart: dropping or aborting the task while BEGIN is in flight. Sketch: spawn `db.transaction(..)`, abort it during a blocked BEGIN, then assert the connection was discarded or came back clean, with `in_pool` (xq_commit.rs:118).
+transactions__test_rollback_dirty_changes_multiple_saves	ok	The port asserts what the Rails test asserts.
+transactions__test_rollback_dirty_changes_then_retry_save	ok	The port asserts what the Rails test asserts.
+transactions__test_rollback_dirty_changes_then_retry_save_on_new_record	weaker	UNSURE, minor. dy.rs:89 rebuilds a fresh draft with the `draft()` closure after the rollback, so L377 only reads a new value. Keep one draft (clone it before the create) and check that one, or declare the assertion unchecked.
+transactions__test_rollback_dirty_changes_then_retry_save_on_new_record_with_autosave_association	ok	The port asserts what the Rails test asserts.
+transactions__test_persisted_in_a_model_with_custom_primary_key_after_failed_save	weaker	r17.rs:59 only checks `saved.is_err()`, so any failure passes. Assert `Error::Validation(_)` and that no row was written.
+transactions__test_raise_after_destroy	ok	UNSURE: a freeze check, kept na(R09) by D3605; right as long as that decision stands.
+transactions__test_add_to_null_transaction	ok	The na(R09) status and its reason hold against the Rails test and the public API.
+transactions__test_successful_with_return_outside_inner_transaction	ok	The port asserts what the Rails test asserts.
+transactions__test_number_of_transactions_in_commit	ok	The na(R09) status and its reason hold against the Rails test and the public API.
+transactions__test_raising_exception_in_callback_rollbacks_in_save	ok	The port asserts what the Rails test asserts.
+transactions__test_rolling_back_in_a_callback_rollbacks_before_save	ok	The port asserts what the Rails test asserts.
+transactions__test_raising_exception_in_nested_transaction_restore_state_in_save	weaker	r17.rs:67 raises from the transaction block, not from an after_save callback. Arm the model as row 514 does (`tx::arm(Plan { raise_after_save, .. })`) and check the same state after the rollback.
+transactions__test_transaction_state_is_cleared_when_record_is_persisted	weaker	hc.rs:85 only checks `is_ok() == false`. Assert `Error::Validation(_)`.
+transactions__test_update_should_rollback_on_failure	ok	The port asserts what the Rails test asserts.
+transactions__test_update_should_rollback_on_failure_2	ok	The port asserts what the Rails test asserts.
+transactions__test_cancellation_from_before_destroy_rollbacks_in_destroy	weaker	UNSURE, minor. L679 passes a bool the port computes itself (`&(before == book_count(..))`, transactions.rs:901) where Rails asserts equal counts. Compare the counts with `assert_eq!(before, book_count(&tx).await)`.
+transactions__test_cancellation_from_before_filters_rollbacks_in_filter	weaker	Rails loops over the `save` and the `validation` filters; the port has only before_save (BeSaveTopic, loco-orm-conformance/src/ar/be.rs:13). Add a model with a `before_validation` (`Chain::before_validation`, orm-index.md:6630) that creates a Book and aborts, and repeat L689-L691 on it.
+transactions__test_cancellation_from_before_filters_rollbacks_in_filter_2	weaker	Same gap as row 521: only the before_save filter is run, the before_validation one is missing. The error class (Rails RecordNotSaved) is not asserted either; match the error variant.
+transactions__test_invalid_keys_for_transaction	reason	The comment "takes the block and nothing else" is incomplete: `transaction_with(TxOptions, ..)` takes options (loco-orm/src/exec.rs:3321). The compile-fail is still right, but the honest probe is an unknown option on `TxOptions`.
+transactions__test_rollback_when_commit_raises	weaker	L1044 only checks is_err and the message of L1049 is dropped. Use `cx.db().fail_next_tx(TxStep::Commit, "OH NOES")` (D3626) and `check("L1049", &message)`.
+transactions__test_rollback_when_saving_a_frozen_record	ok	The na(R09) status and its reason hold against the Rails test and the public API.
+transactions__test_restore_active_record_state_for_all_records_in_a_transaction	ok	The port asserts what the Rails test asserts.
+transactions__test_restore_frozen_state_after_double_destroy	ok	UNSURE: a freeze check, kept na(R09) by D3605; right as long as that decision stands.
+transactions__test_restore_new_record_after_double_save	ok	The port asserts what the Rails test asserts.
+transactions__test_dont_restore_new_record_in_subsequent_transaction	ok	The port asserts what the Rails test asserts.
+transactions__test_restore_previously_new_record_after_double_save	missing	`previously_new_record?` has no counterpart: nothing in loco-orm/src has that name, and r17.rs:174 only checks that the row exists. Closest are the `Op` given to after_commit and `create_saved()`; size S, an app would seldom need it.
+transactions__test_restore_composite_id_after_rollback	weaker	r17.rs:189 writes the composite key with a raw UPDATE. Use `book.clone().change().rekey((42, 42)).update().on(sp)`; `rekey` takes the tuple (loco-orm/src/write.rs:4193-4197).
+transactions__test_restore_id_after_rollback	ok	The port asserts what the Rails test asserts.
+transactions__test_restore_custom_primary_key_after_rollback	ok	The port asserts what the Rails test asserts.
+transactions__test_assign_id_after_rollback	ok	The compile-fail status and its reason hold against the Rails test and the public API.
+transactions__test_assign_custom_primary_key_after_rollback	ok	The compile-fail status and its reason hold against the Rails test and the public API.
+transactions__test_read_attribute_after_rollback	ok	The port asserts what the Rails test asserts.
+transactions__test_read_attribute_with_custom_primary_key_after_rollback	ok	The port asserts what the Rails test asserts.
+transactions__test_write_attribute_after_rollback	ok	The compile-fail status and its reason hold against the Rails test and the public API.
+transactions__test_write_attribute_with_custom_primary_key_after_rollback	ok	The compile-fail status and its reason hold against the Rails test and the public API.
+transactions__test_rollback_of_frozen_records	ok	UNSURE: a freeze check, kept na(R09) by D3605; right as long as that decision stands.
+transactions__test_mark_transaction_state_as_committed	ok	The probe fails for the stated reason: the value is consumed by the move (E0382).
+transactions__test_mark_transaction_state_as_rolledback	ok	The probe fails for the stated reason: the value is consumed by the move (E0382).
+transactions__test_mark_transaction_state_as_nil	ok	The probe fails for the stated reason: the value is consumed by the move (E0382).
+transactions__test_transaction_rollback_with_primarykeyless_tables	missing	The after_commit callback the Rails row is about is left out (transactions.rs:726): a keyless model cannot declare commit callbacks, and `JoinHooks` has only `after_destroy` (loco-orm/src/write/assoc.rs:280). Sample: `#[model(primary_key = none)]` with an after_commit hook; size S/M, rare in an app (`tx.after_commit(..)` is the way round).
+transactions__test_accessing_raw_connection_materializes_transaction	ok	The port asserts what the Rails test asserts.
+transactions__test_accessing_raw_connection_disables_lazy_transactions	ok	The port asserts what the Rails test asserts.
+transactions__test_checking_in_connection_reenables_lazy_transactions	missing	The port (r17.rs:216) never calls `raw_connection`, though row 546 does, so its no-raw-connection tag is stale. `Db::raw_connection` turns lazy transactions off for the whole pool until `enable_lazy_transactions()` (loco-orm/src/exec.rs:2651), and a check-in does not turn them on again as in Rails: only extra BEGIN/COMMIT, no wrong result; size S.
+transactions__test_the_uuid_is_lazily_computed	ok	The port asserts what the Rails test asserts.
+transactions__test_the_uuid_for_regular_transactions_is_generated_and_memoized	ok	The port asserts what the Rails test asserts.
+transactions__test_the_uuid_for_null_transactions_is_nil	ok	The port asserts what the Rails test asserts.
+type__time__test_default_year_is_correct	weaker	loco-orm-conformance/tests/at_attributes/multiparameter.rs:712 takes `.wall().time()` and so drops the year the test is about. Check the whole value with `check("L13", &stamp.wall())`; the class checks are constants.
+type__time__test_serialize_cast_value_is_equivalent_to_serialize_after_cast	weaker	type__time.rs:13 does not check L31, never compares the value and does not apply precision 1 (Rails: 22:34:56.7). Build the type with precision 1, check the cast value, and check `cast(None)`.
+arel__collectors__bind__test_compile_gathers_all_bind_params	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_join_sources	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_backwards_compatibility_project_accepts_symbols_as_sql_literals	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_backwards_compatibility_order_accepts_symbols	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_backwards_compatibility_group_takes_a_symbol	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_backwards_compatibility_as_makes_an_as_node_by_grouping_the_ast	weaker	loco-orm-conformance/tests/arel/arel__select_manager.rs:998/:1006 compare only an empty SELECT; `.as("foo")` (L51-L53, L59) is neither ported nor declared unchecked. Render the select as an aliased subquery (`scalar(..).as_("foo")` or a derived table) and check `(SELECT ..) foo`.
+arel__select_manager__test_backwards_compatibility_as_converts_right_to_sqlliteral_if_a_string	weaker	loco-orm-conformance/tests/arel/arel__select_manager.rs:998/:1006 compare only an empty SELECT; `.as("foo")` (L51-L53, L59) is neither ported nor declared unchecked. Render the select as an aliased subquery (`scalar(..).as_("foo")` or a derived table) and check `(SELECT ..) foo`.
+arel__select_manager__test_backwards_compatibility_from_ignores_strings_when_table_of_same_name_exists	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_backwards_compatibility_having_converts_strings_to_sqlliterals	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_backwards_compatibility_having_can_have_multiple_items_specified_separately	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_backwards_compatibility_having_can_receive_any_node	weaker	loco-orm-conformance/tests/arel/arel__select_manager.rs:889 writes "foo AND bar" by hand, so the joining of two HAVING conditions is not tested. Use `User::query().having(raw::condition("foo") & raw::condition("bar")).bare_select()`.
+arel__select_manager__test_backwards_compatibility_on_converts_to_sqlliterals	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_backwards_compatibility_on_converts_to_sqlliterals_with_multiple_items	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_clone_creates_new_cores	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_clone_makes_updates_to_the_correct_copy	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_initialize_uses_alias_in_sql	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_skip_should_add_an_offset	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_skip_should_chain	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_offset_should_add_an_offset	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_offset_should_remove_an_offset	weaker	loco-orm-conformance/tests/arel/arel__select_manager.rs:529 builds a fresh query and removes nothing. Use `User::query().offset(10).unscope(Clause::Offset)` and check that the OFFSET is gone.
+arel__select_manager__test_offset_should_return_the_offset	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_ast_should_return_the_ast	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_taken_should_return_limit	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_lock_adds_a_lock_node	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_orders_returns_order_clauses	weaker	loco-orm-conformance/tests/arel/arel__select_manager.rs:1035 builds the expected attribute from the quoting functions, not from a query. Use `User::query().order(User::id).order_values(dialect)` and compare with `"users"."id"`.
+arel__select_manager__test_order_chains	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_on_takes_two_params	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_on_takes_three_params	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_should_hand_back_froms	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_should_create_and_nodes	reachable	`Cond::<User>::all_of([raw::condition("foo").into(), raw::condition("bar").into()])` joins several string conditions, as the port of row 565 does. Port it with check_sql.
+arel__select_manager__test_should_create_insert_managers	ok	UNSURE: the probe names an invented method (`create_insert`), but a query has no real way to an insert manager.
+arel__select_manager__test_should_create_join_nodes	reachable	UNSURE. The string ON condition is expressible: `.join_as/.full_join_as/.left_join_as/.right_join_as::<Users2, _, _>(raw::condition("bar").into())`, the method of this row, as row 564 does. Only the string table on the left has no typed form; `joins_sql` covers it.
+arel__select_manager__test_should_create_join_nodes_with_a_full_outer_join_klass	reachable	UNSURE. The string ON condition is expressible: `.join_as/.full_join_as/.left_join_as/.right_join_as::<Users2, _, _>(raw::condition("bar").into())`, the method of this row, as row 564 does. Only the string table on the left has no typed form; `joins_sql` covers it.
+arel__select_manager__test_should_create_join_nodes_with_an_outer_join_klass	reachable	UNSURE. The string ON condition is expressible: `.join_as/.full_join_as/.left_join_as/.right_join_as::<Users2, _, _>(raw::condition("bar").into())`, the method of this row, as row 564 does. Only the string table on the left has no typed form; `joins_sql` covers it.
+arel__select_manager__test_should_create_join_nodes_with_a_right_outer_join_klass	reachable	UNSURE. The string ON condition is expressible: `.join_as/.full_join_as/.left_join_as/.right_join_as::<Users2, _, _>(raw::condition("bar").into())`, the method of this row, as row 564 does. Only the string table on the left has no typed form; `joins_sql` covers it.
+arel__select_manager__test_join_responds_to_join	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_join_takes_a_class	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_join_takes_the_right_outer_join_class	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_join_noops_on_nil	ok	UNSURE: the probe leaves the argument out rather than passing None; no join trait is implemented for Option, so None would not compile either.
+arel__select_manager__test_join_raises_emptyjoinerror_on_empty	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_outer_join_responds_to_join	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_outer_join_noops_on_nil	ok	UNSURE: the probe leaves the argument out rather than passing None; no join trait is implemented for Option, so None would not compile either.
+arel__select_manager__test_joins_returns_inner_join_sql	ok	Right result; UNSURE only because D3537 still states E0277 while the probe now fails on a missing argument.
+arel__select_manager__test_joins_returns_outer_join_sql	ok	Right result; UNSURE only because D3537 still states E0277 while the probe now fails on a missing argument.
+arel__select_manager__test_joins_returns_string_join_sql	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_group_takes_an_attribute	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_group_chains	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_group_takes_multiple_args	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_group_makes_strings_literals	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_where_sql_returns_nil_when_there_are_no_wheres	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_update_creates_an_update_statement	reachable	The D66.4 claim that a key cannot be set is stale: `rekey_with` sets a single-column key on many rows (loco-orm/src/write.rs:4655), so `User::query().all_rows().change().rekey_with(<expr>).update_all()` (608: a filter and `.limit(42)` first) writes this UPDATE. The literal 1 can also go through `raw::update("users").set_sql(..).where_sql(..)`, as rows 604/605 do.
+arel__select_manager__test_update_takes_a_string	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_update_copies_limits	weaker	The port writes the `IN (subselect)` text by hand (arel tests :970/:984), so nothing of loco-orm builds it. Use the typed `User::query().limit(1)` (605) or `User::query().all_rows().order(..)` (606), then `.change().set(..).update_all()`, which writes the key subselect itself (basics.md:717).
+arel__select_manager__test_update_copies_order	weaker	The port writes the `IN (subselect)` text by hand (arel tests :970/:984), so nothing of loco-orm builds it. Use the typed `User::query().limit(1)` (605) or `User::query().all_rows().order(..)` (606), then `.change().set(..).update_all()`, which writes the key subselect itself (basics.md:717).
+arel__select_manager__test_update_copies_where_clauses	reachable	The D66.4 claim that a key cannot be set is stale. A changeset does it, `change().rekey(Id::new(1)).update()` (loco-orm/src/write.rs:4197), giving `UPDATE .. SET id = 1 WHERE id = 10`; or use `raw::update("users").set_sql(..).where_sql(..)`.
+arel__select_manager__test_update_copies_where_clauses_when_nesting_is_triggered	reachable	The D66.4 claim that a key cannot be set is stale: `rekey_with` sets a single-column key on many rows (loco-orm/src/write.rs:4655), so `User::query().all_rows().change().rekey_with(<expr>).update_all()` (608: a filter and `.limit(42)` first) writes this UPDATE. The literal 1 can also go through `raw::update("users").set_sql(..).where_sql(..)`, as rows 604/605 do.
+arel__select_manager__test_project_takes_sql_literals	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_project_takes_multiple_args	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_project_takes_strings	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_projections_reads_projections	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_projections_overwrites_projections	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_take_chains	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_take_removes_limit_when_nil_is_passed	weaker	loco-orm-conformance/tests/arel/arel__select_manager.rs:951 builds a fresh query and removes nothing. Use `User::query().limit(10).unscope(Clause::Limit)` and check that the LIMIT is gone.
+arel__select_manager__test_where_chains	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_source_returns_the_join_source_of_the_select_core	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_distinct_sets_the_quantifier	weaker	loco-orm-conformance/tests/arel/arel__select_manager.rs:1028 checks only the final state; L1181 (DISTINCT switched on) is dropped. Also check that `select_text().distinct()` renders `SELECT DISTINCT`.
+arel__select_manager__test_distinct_chains	ok	The port asserts what the Rails test asserts.
+arel__select_manager__test_distinct_on_sets_the_quantifier	weaker	xk_arel_rows.rs:61/:84 skip SQLite without a word, where Rails raises NotImplementedError. Assert that `to_sql_with_binds` for SQLite is `Err(Unsupported)`; "distinct_on(false)" is only a fresh query.
+arel__select_manager__test_distinct_on_chains	weaker	xk_arel_rows.rs:61/:84 skip SQLite without a word, where Rails raises NotImplementedError. Assert that `to_sql_with_binds` for SQLite is `Err(Unsupported)`; "distinct_on(false)" is only a fresh query.
+arel__select_manager__test_comment_chains	ok	The port asserts what the Rails test asserts.
+arel__visitors__sqlite__test_defaults_limit_to_1	reachable	D83/na(R12) is stale: `raw::select_text().offset(1)` on SQLite renders `SELECT LIMIT -1 OFFSET 1` (D3529). Port it with `check_sql("L20", ..)`.

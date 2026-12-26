@@ -96,11 +96,15 @@ async fn base__test_utc_as_time_zone() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `topic.attributes = { "bonus_time" => "5:42:00AM" }`: a time of day on 2000-01-01, UTC.
-    let _topic = Topic::find(Id::new(topics::FIRST as _))
+    let topic = Topic::find(Id::new(topics::FIRST as _))
         .on(&tx)
         .await
         .unwrap();
-    let at = cast::time("5:42:00AM").unwrap();
+    let at = topic
+        .change()
+        .set(Topic::bonus_time, cast::time("5:42:00AM"))
+        .attribute(Topic::bonus_time)
+        .unwrap();
     let stamp = chrono::NaiveDate::from_ymd_opt(2000, 1, 1)
         .unwrap()
         .and_time(at);
@@ -111,11 +115,23 @@ async fn base__test_utc_as_time_zone() {
 async fn base__test_attributes_on_dummy_time_with_invalid_time() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let _topic = Topic::find(Id::new(topics::FIRST as _))
+    let topic = Topic::find(Id::new(topics::FIRST as _))
         .on(&tx)
         .await
         .unwrap();
-    check("L927", &cast::time("not a time").map(|t| t.to_string()));
+    let had = topic.bonus_time.is_some();
+    let change = topic
+        .change()
+        .set(Topic::bonus_time, cast::time("not a time"));
+    let time = change.attribute(Topic::bonus_time).map(|t| t.to_string());
+    check(
+        "L927",
+        &if had {
+            time
+        } else {
+            Some("no time to lose".to_owned())
+        },
+    );
 }
 
 #[tokio::test]

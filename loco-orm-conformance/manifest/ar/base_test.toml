@@ -424,9 +424,9 @@ area = "misc"
 ruby = "test_table_name_for_base_class"
 class = "BasicsTest"
 kind = "def"
-status = "compile-fail"
-decision = "D406"
-tags = ["was:deferred(table-name-config)", "spec:type-guaranteed:static-table-name"]
+status = "port"
+decision = "D4053"
+tags = ["spec:type-guaranteed:static-table-name", "was:compile-fail"]
 
 [[test]]
 id = "base__test_null_fields"
@@ -679,8 +679,9 @@ area = "misc"
 ruby = "test_readonly_attributes"
 class = "BasicsTest"
 kind = "def"
-status = "compile-fail"
-decision = "D255"
+status = "port"
+decision = "D4053"
+tags = ["was:compile-fail"]
 
 [[test]]
 id = "base__test_readonly_attributes_on_a_new_record"
@@ -709,8 +710,9 @@ area = "misc"
 ruby = "test_readonly_attributes_when_configured_to_not_raise"
 class = "BasicsTest"
 kind = "def"
-status = "compile-fail"
-tags = ["spec:type-guaranteed:readonly-attribute-write"]
+status = "port"
+decision = "D4053"
+tags = ["spec:type-guaranteed:readonly-attribute-write", "was:compile-fail"]
 
 [[test]]
 id = "base__test_readonly_attributes_on_belongs_to_association"
@@ -719,8 +721,9 @@ area = "misc"
 ruby = "test_readonly_attributes_on_belongs_to_association"
 class = "BasicsTest"
 kind = "def"
-status = "compile-fail"
-decision = "D255"
+status = "port"
+decision = "D4052"
+tags = ["was:compile-fail"]
 
 [[test]]
 id = "base__test_unicode_column_name"
@@ -979,7 +982,7 @@ ruby = "test_default_in_local_time"
 class = "BasicsTest"
 kind = "def"
 status = "port"
-decision = "D3026"
+decision = "D4052"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -990,7 +993,7 @@ ruby = "test_default_in_utc"
 class = "BasicsTest"
 kind = "def"
 status = "port"
-decision = "D255"
+decision = "D4052"
 
 [[test]]
 id = "base__test_default_in_utc_with_time_zone"
@@ -1000,7 +1003,7 @@ ruby = "test_default_in_utc_with_time_zone"
 class = "BasicsTest"
 kind = "def"
 status = "port"
-decision = "D3026"
+decision = "D4052"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -1011,7 +1014,7 @@ ruby = "test_switching_default_time_zone"
 class = "BasicsTest"
 kind = "def"
 status = "port"
-decision = "D3026"
+decision = "D4052"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -1022,7 +1025,7 @@ ruby = "test_mutating_time_objects"
 class = "BasicsTest"
 kind = "def"
 status = "port"
-decision = "D3026"
+decision = "D4052"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -1033,7 +1036,7 @@ ruby = "test_connection_in_local_time"
 class = "BasicsTest"
 kind = "def"
 status = "port"
-decision = "D3026"
+decision = "D4052"
 tags = ["spec:12.20"]
 
 [[test]]
@@ -1044,7 +1047,7 @@ ruby = "test_connection_in_utc_time"
 class = "BasicsTest"
 kind = "def"
 status = "port"
-decision = "D255"
+decision = "D4052"
 
 [[test]]
 id = "base__test_auto_id"
@@ -1147,6 +1150,7 @@ ruby = "test_dont_clear_sequence_name_when_setting_explicitly"
 class = "BasicsTest"
 kind = "def"
 status = "compile-fail"
+decision = "D4056"
 tags = ["was:deferred(table-name-config)", "spec:type-guaranteed:static-table-name"]
 
 [[test]]
@@ -1186,9 +1190,9 @@ area = "misc"
 ruby = "test_set_table_name_with_inheritance"
 class = "BasicsTest"
 kind = "def"
-status = "compile-fail"
-decision = "D406"
-tags = ["was:deferred(table-name-config)", "spec:type-guaranteed:static-table-name"]
+status = "port"
+decision = "D4053"
+tags = ["spec:type-guaranteed:static-table-name", "was:compile-fail"]
 
 [[test]]
 id = "base__test_sequence_name_with_abstract_class"
@@ -1331,9 +1335,9 @@ area = "misc"
 ruby = "test_abstract_class_table_name"
 class = "BasicsTest"
 kind = "def"
-status = "compile-fail"
-decision = "D406"
-tags = ["was:deferred(table-name-config)", "spec:type-guaranteed:static-table-name"]
+status = "port"
+decision = "D4053"
+tags = ["spec:type-guaranteed:static-table-name", "was:compile-fail"]
 
 [[test]]
 id = "base__test_find_on_abstract_base_class_doesnt_use_type_condition"
@@ -1391,8 +1395,9 @@ area = "misc"
 ruby = "test_marshal_round_trip"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3609"
+status = "port"
+decision = "D4053"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "base__test_marshal_inspected_round_trip"
@@ -1401,8 +1406,9 @@ area = "misc"
 ruby = "test_marshal_inspected_round_trip"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3609"
+status = "port"
+decision = "D4053"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "base__test_marshal_new_record_round_trip"
@@ -1411,8 +1417,9 @@ area = "misc"
 ruby = "test_marshal_new_record_round_trip"
 class = "BasicsTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3609"
+status = "port"
+decision = "D4053"
+tags = ["was:na(R09)"]
 
 [[test]]
 id = "base__test_marshalling_with_associations_6_1"
@@ -1541,8 +1548,9 @@ area = "misc"
 ruby = "test_column_types_typecast"
 class = "BasicsTest"
 kind = "def"
-status = "compile-fail"
-decision = "D255"
+status = "port"
+decision = "D4900"
+tags = ["was:compile-fail"]
 
 [[test]]
 id = "base__test_column_types_on_queries_on_postgresql"
@@ -1602,8 +1610,9 @@ area = "misc"
 ruby = "test_connection_handler_can_be_overridden"
 class = "BasicsTest"
 kind = "test"
-status = "compile-fail"
-decision = "D2938"
+status = "port"
+decision = "D4054"
+tags = ["was:compile-fail"]
 
 [[test]]
 id = "base__test_new_threads_get_default_the_default_connection_handler"
@@ -1613,7 +1622,7 @@ ruby = "test_new_threads_get_default_the_default_connection_handler"
 class = "BasicsTest"
 kind = "test"
 status = "compile-fail"
-decision = "D2938"
+decision = "D4056"
 
 [[test]]
 id = "base__test_changing_a_connection_handler_in_a_main_thread_does_not_poison_the_other_threads"
@@ -1622,8 +1631,9 @@ area = "misc"
 ruby = "test_changing_a_connection_handler_in_a_main_thread_does_not_poison_the_other_threads"
 class = "BasicsTest"
 kind = "test"
-status = "compile-fail"
-decision = "D2938"
+status = "port"
+decision = "D4054"
+tags = ["was:compile-fail"]
 
 [[test]]
 id = "base__test_records_without_an_id_have_unique_hashes"
@@ -1824,7 +1834,7 @@ ruby = "test_#present?_and_#blank?_on_ActiveRecord::Base_classes"
 class = "BasicsTest"
 kind = "test"
 status = "compile-fail"
-decision = "D3609"
+decision = "D4056"
 
 [[test]]
 id = "base__test_cannot_call_connects_to_on_non_abstract_or_non_activerecord_base_classes"
@@ -1863,8 +1873,9 @@ area = "misc"
 ruby = "test_cannot_call_connected_to_on_the_abstract_class_that_did_not_establish_the_connection"
 class = "BasicsTest"
 kind = "test"
-status = "compile-fail"
-decision = "D2938"
+status = "port"
+decision = "D4054"
+tags = ["was:compile-fail"]
 
 [[test]]
 id = "base__test_connecting_to_with_role"
@@ -1904,7 +1915,7 @@ ruby = "test_#connected_to_many_cannot_be_called_on_anything_but_ActiveRecord::B
 class = "BasicsTest"
 kind = "test"
 status = "compile-fail"
-decision = "D2938"
+decision = "D4056"
 
 [[test]]
 id = "base__test_connected_to_many_cannot_be_called_with_classes_that_include_activerecord_base"
@@ -1913,8 +1924,9 @@ area = "misc"
 ruby = "test_#connected_to_many_cannot_be_called_with_classes_that_include_ActiveRecord::Base"
 class = "BasicsTest"
 kind = "test"
-status = "compile-fail"
-decision = "D2938"
+status = "port"
+decision = "D4052"
+tags = ["was:compile-fail"]
 
 [[test]]
 id = "base__test_connected_to_many_sets_prevent_writes_if_role_is_reading"

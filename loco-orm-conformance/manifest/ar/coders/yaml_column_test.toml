@@ -51,8 +51,8 @@ area = "serialization"
 ruby = "test_returns_new_with_different_class"
 class = "ActiveRecord::Coders::YAMLColumnTest"
 kind = "def"
-status = "compile-fail"
-decision = "D255"
+status = "port"
+decision = "D4452"
 
 [[test]]
 id = "coders__yaml_column__test_returns_string_unless_starts_with_dash"

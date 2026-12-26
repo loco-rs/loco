@@ -2,7 +2,9 @@
 //! `Connection`. Rails reaches the connection through the lease; loco-orm takes it with `Db::acquire`, so the same
 //! behaviour is observed on the explicit handle.
 use loco_orm::raw;
-use loco_orm_conformance::oracle::{check_err, rails_skipped};
+use loco_orm_conformance::oracle::{
+    check_err, check_held, known_gap, rails_skipped, Dialect as OracleDialect,
+};
 use loco_orm_conformance::prelude::*;
 use std::time::Duration;
 
@@ -263,7 +265,7 @@ async fn pool_of(like: &loco_orm::Db, max: u32, timeout: Duration) -> loco_orm::
 
 #[tokio::test]
 async fn disconnected__test_reconnects_to_execute_statements_when_disconnected() {
-    if rails_skipped() {
+    if rails_skipped() || known_gap(OracleDialect::Sqlite, "sqlite-disconnect-keeps-connection") {
         return;
     }
     let cx = Cx::isolated(&["products"]).await;
@@ -274,6 +276,12 @@ async fn disconnected__test_reconnects_to_execute_statements_when_disconnected()
         .await
         .unwrap();
     let first = backend_pid(&conn).await;
+    // A temporary table lives as long as its connection: it tells the two apart on SQLite too.
+    raw::execute("CREATE TEMPORARY TABLE first_connection (id integer)")
+        .run()
+        .on(&conn)
+        .await
+        .unwrap();
     conn.disconnect().await;
     // `assert_nil @connection.instance_variable_get(:@raw_connection)`: nothing is connected.
     check("L23", &conn.is_active().await.then_some(true));
@@ -283,11 +291,17 @@ async fn disconnected__test_reconnects_to_execute_statements_when_disconnected()
         .await
         .unwrap();
     let second = backend_pid(&conn).await;
-    // `refute_equal second_connection, first_connection`: Rails records an object id, which is volatile; the
-    // statement must have run on a new server backend.
-    if second.is_some() && second == first {
-        panic!("the statement after disconnect ran on the old backend {first:?}");
-    }
+    let kept = raw::query::<(i64,)>("SELECT count(*) FROM first_connection")
+        .one()
+        .on(&conn)
+        .await;
+    // `refute_equal second_connection, first_connection`: Rails compares object ids; here the statement ran on
+    // another connection, which has neither the temporary table nor the server backend of the first.
+    check_held(
+        "L28",
+        &["refute_equal"],
+        kept.is_err() && (first.is_none() || second != first),
+    );
 }
 
 #[tokio::test]

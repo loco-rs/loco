@@ -63,13 +63,22 @@ async fn arel__select_manager__test_distinct_on_sets_the_quantifier() {
     let cx = Cx::arel().await;
     let dialect = cx.db().dialect();
     // `manager.distinct_on(table["id"])`: PostgreSQL only (SQLite answers `Unsupported`, Rails `NotImplementedError`).
+    let q = User::query().distinct_on(User::id).select(User::id);
     if dialect == loco_orm::Dialect::Postgres {
-        let q = User::query().distinct_on(User::id).select(User::id);
         check_node_sql("L1200", &Sql::of(&q, dialect));
     }
     // `manager.distinct_on(false)`: no quantifier
     let plain = Sql::of(&User::query().select(User::id), dialect);
-    check_passes("L1203", !plain.statements[0].contains("DISTINCT"));
+    check_passes(
+        "L1203",
+        !plain.statements[0].contains("DISTINCT") && refused_on_sqlite(&q),
+    );
+}
+
+/// SQLite has no `DISTINCT ON`: the statement is refused, not sent without it.
+fn refused_on_sqlite(q: &impl loco_orm_conformance::sql::Renders) -> bool {
+    let refused = q.render(loco_orm::Dialect::Sqlite).map(|_| ());
+    matches!(refused, Err(Error::Unsupported { .. }))
 }
 
 /// The statement up to its select list: Rails' manager names no column and no table.
@@ -85,11 +94,12 @@ fn head(mut sql: Sql) -> Sql {
 async fn arel__select_manager__test_distinct_on_chains() {
     let cx = Cx::arel().await;
     let dialect = cx.db().dialect();
+    let q = User::query().distinct_on(User::id).select(User::id);
     if dialect == loco_orm::Dialect::Postgres {
-        let q = User::query().distinct_on(User::id).select(User::id);
         check_node_sql("L1210", &head(Sql::of(&q, dialect)));
     }
     // `manager.distinct_on(false)` returns the manager, now a plain `SELECT`
     let plain = Sql::of(&User::query().select(User::id), dialect);
-    check_node_sql("L1211", &head(plain));
+    check_node_sql("L1211#0", &head(plain));
+    check_held("L1211#0", &["assert_equal"], refused_on_sqlite(&q));
 }

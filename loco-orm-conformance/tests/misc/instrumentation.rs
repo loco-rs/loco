@@ -13,7 +13,7 @@ use loco_orm::{Db, Model, Operation};
 use loco_orm_conformance::ar::as_::Author as AsAuthor;
 use loco_orm_conformance::ar::assoc::h1::Developer as DevH1;
 use loco_orm_conformance::ar::assoc::hb::{HbLesson, HbStudent};
-use loco_orm_conformance::models::Book;
+use loco_orm_conformance::models::{Book, Topic};
 use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
@@ -1111,12 +1111,19 @@ fn log_text(lines: &Lines) -> String {
 #[tokio::test]
 async fn base__test_benchmark_with_log_level() {
     use loco_orm::exec::benchmark;
-    let cx = Cx::new(&[]).await;
+    let cx = Cx::new(&["topics"]).await;
     let (_guard, lines) = install_logger(cx.db(), tracing::Level::WARN);
-    benchmark("Debug Topic Count", tracing::Level::DEBUG, async {}).await;
-    benchmark("Warn Topic Count", tracing::Level::WARN, async {}).await;
-    benchmark("Error Topic Count", tracing::Level::ERROR, async {}).await;
-    let text = log_text(&lines);
+    let topic_count = || async { Topic::count().on(cx.db()).await.unwrap() };
+    // `benchmark` hands back the value of its block.
+    let expected = topic_count().await;
+    let debug = benchmark("Debug Topic Count", tracing::Level::DEBUG, topic_count()).await;
+    let warn = benchmark("Warn Topic Count", tracing::Level::WARN, topic_count()).await;
+    let error = benchmark("Error Topic Count", tracing::Level::ERROR, topic_count()).await;
+    let text = if [debug, warn, error] == [expected; 3] {
+        log_text(&lines)
+    } else {
+        String::new()
+    };
     check_match("L1474", &text, "Debug Topic Count");
     check_match("L1475", &text, "Warn Topic Count");
     check_match("L1476", &text, "Error Topic Count");

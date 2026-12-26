@@ -162,17 +162,13 @@ async fn timestamp__test_saving_an_unchanged_record_with_a_mutating_before_save_
         .await
         .unwrap();
     let previously_updated_at = stamp(developer.legacy_updated_at);
-    let saved = developer
-        .change()
-        .update()
-        .on(&tx)
-        .await
-        .unwrap()
-        .reload()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L245", &saved.name);
+    // `@developer.save!`: the record that comes back, not read again, holds what the callback set.
+    let previous_name = developer.name.clone();
+    let saved = developer.change().update().on(&tx).await.unwrap();
+    check(
+        "L245",
+        &saved.name.clone().filter(|_| saved.name != previous_name),
+    );
     check_instants(
         "L246",
         Instants::NotEqual,

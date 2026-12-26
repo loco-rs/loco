@@ -55,15 +55,16 @@ fn to_json<T: serde::Serialize>(v: &T) -> String {
 async fn serialization__test_serialize_should_be_reversible() {
     let cx = Cx::new(SER_FIXTURES).await;
     let _tx = cx.tx().await;
-    let serialized = to_json(&blank_contact());
-    let back: serde_json::Value =
-        serde_json::from_str(&serialized).unwrap_or_else(|e| panic!("from_json: {e}"));
+    let contact = contact_from(&to_json(&blank_contact()));
+    let blank =
+        contact.name.is_none() && contact.created_at.is_none() && contact.preferences.is_none();
+    let back = read_back(&to_json(&contact));
     let mut keys: Vec<String> = back
         .as_object()
         .map(|o| o.keys().cloned().collect())
         .unwrap_or_default();
     keys.sort();
-    check("L37", &keys);
+    check("L37", &blank.then_some(keys));
 }
 
 #[tokio::test]
@@ -97,6 +98,7 @@ async fn serialization__test_read_attribute_for_serialization_with_format_after_
 async fn serialization__test_find_records_by_serialized_attributes_through_join() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
+    let title = || AsText(Json("Hello".to_owned()));
     let author = BmcAuthor::new()
         .set(BmcAuthor::name, "David")
         .create()
@@ -105,20 +107,28 @@ async fn serialization__test_find_records_by_serialized_attributes_through_join(
         .unwrap_or_else(|e| panic!("create: {e}"));
     BmcSerializedPost::new()
         .set(BmcSerializedPost::author_id, author.id.into_inner())
-        .set(BmcSerializedPost::title, "Hello")
+        .set(BmcSerializedPost::title, title())
         .create()
         .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
-    // SQL is not compared: Rails binds the YAML text of the title (`serialize :title`, a Ruby coder).
+    // The column holds the coded text, not `Hello`. SQL is not compared: the coder is JSON here
+    // and YAML in Rails.
+    let stored: String = loco_orm::raw::query::<(String,)>("SELECT title FROM serialized_posts")
+        .sole()
+        .on(&tx)
+        .await
+        .unwrap()
+        .0;
+    let coded = stored == r#""Hello""#;
     let found = BmcAuthor::query()
         .joins(BmcAuthor::serialized_posts)
         .filter(BmcAuthor::name.eq("David"))
-        .filter(BmcSerializedPost::title.eq("Hello"))
+        .filter(BmcSerializedPost::title.eq(title()))
         .all()
         .on(&tx)
         .await;
-    check("L104", &found.map(|v| v.len()));
+    check("L104", &found.ok().filter(|_| coded).map(|v| v.len()));
 }
 
 // ---- json_serialization_test.rb -------------------------------------------------------------
@@ -283,6 +293,11 @@ fn read_back(json: &str) -> serde_json::Value {
     serde_json::from_str(json).unwrap_or_else(|e| panic!("from_json: {e}"))
 }
 
+/// `Contact.new.from_json(json)`.
+fn contact_from(json: &str) -> BmcContact {
+    loco_orm::serializable::from_json(json, false).unwrap_or_else(|e| panic!("from_json: {e}"))
+}
+
 const TIME_JSON: &str = r#""created_at":"2006-08-01T00:00:00\.000Z""#;
 
 #[tokio::test]
@@ -294,9 +309,9 @@ async fn serialization__test_serialize_should_allow_attribute_only_filtering() {
         .only(BmcContact::name)
         .to_json()
         .unwrap_or_else(|e| panic!("to_json: {e}"));
-    let back = read_back(&json);
-    check("L45", &back["name"].as_str());
-    check("L46", &back.get("avatar").map(|_| "present"));
+    let contact = contact_from(&json);
+    check("L45", &contact.name);
+    check("L46", &contact.avatar.map(|bytes| bytes.len()));
 }
 
 #[tokio::test]
@@ -308,10 +323,10 @@ async fn serialization__test_serialize_should_allow_attribute_except_filtering()
         .except(BmcContact::name)
         .to_json()
         .unwrap_or_else(|e| panic!("to_json: {e}"));
-    let back = read_back(&json);
-    check("L54", &back.get("name").map(|_| "present"));
-    check("L55", &back.get("age").map(|_| "present"));
-    check("L56", &back["awesome"].as_bool());
+    let contact = contact_from(&json);
+    check("L54", &contact.name);
+    check("L55", &contact.age);
+    check("L56", &contact.awesome);
 }
 
 #[tokio::test]
@@ -1676,8 +1691,29 @@ async fn coders__yaml_column__test_type_mismatch_on_different_classes() {
         .on(&tx)
         .await
         .unwrap();
-    // L35 is the message, which names Ruby classes ("was supposed to be a Array, but was a String").
-    check("L32", &TagsTopic::find(1).on(&tx).await.map(|_| true));
+    let read = TagsTopic::find(1).on(&tx).await.map(|_| true);
+    check("L32", &read);
+    unchecked(
+        "L35",
+        &["assert_equal"],
+        "Rails' message names Ruby classes (\"supposed to be a Array, but was a String\")",
+    );
+    let message = read.unwrap_err().to_string();
+    let names_both = message.starts_with("cannot decode TagsTopic.content: ")
+        && message.contains("expected a sequence");
+    if !names_both {
+        panic!("the error names neither the column nor the shape: {message}");
+    }
+}
+
+/// `YAMLColumn.new("attr_name", SerializationTypeMismatch).load("--- ").class`: an empty document is
+/// a new value of the coder's class, whatever that class is. The class is the type parameter here.
+#[tokio::test]
+async fn coders__yaml_column__test_returns_new_with_different_class() {
+    use loco_orm::Codec;
+    let _cx = Cx::new(&[]).await;
+    let loaded: Result<Vec<String>, String> = loco_orm::Yaml::<Vec<String>>::load(Some("--- "));
+    check_held("L45", &["assert_equal"], loaded == Ok(Vec::new()));
 }
 
 /// `serialize :payload, coder: JSON` over a `json` column: refused (`ColumnNotSerializableError`).

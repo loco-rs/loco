@@ -300,8 +300,6 @@ async fn associations__belongs_to_associations__test_touch_notifies_on_update() 
     check("L2117", &updated.is_ok());
 }
 
-/// The `assert_predicate @car, :destroyed?` that follows needs `belongs_to dependent:`
-/// (`belongs-to-dependent`); only the touch report is checked.
 // ---- has_many -----------------------------------------------------------------------------
 
 /// Rows as the records of the `DATS` classes.

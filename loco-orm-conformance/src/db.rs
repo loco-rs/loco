@@ -510,6 +510,16 @@ impl Cx {
         db
     }
 
+    /// Another pool on this test's database with `default_timezone = :local` in the process zone `zone`
+    /// (see [`Cx::in_zone`]); the test's own pool stays at `:utc`.
+    ///
+    /// # Panics
+    /// As [`Cx::pool_with`].
+    pub async fn local_pool(&self, zone: &'static str) -> Db {
+        self.pool_with(|options| with_clock(options, &ClockChoice::LocalZone(zone)))
+            .await
+    }
+
     /// The second database of a [`Cx::with_second`] test.
     ///
     /// # Panics
