@@ -29,7 +29,7 @@ Took {{ job.started_at | distance_of_time_in_words(to=job.finished_at) }}
 
 renders `Posted 3 days ago` and `Took about 2 hours`. Like Rails, the helper does not add "ago" — the template does, so the same filter works for "in 3 days".
 
-The value can be anything a model serializes a time to: an RFC 3339 string (`DateTime<Utc>`, `DateTimeWithTimeZone`), a naive date-time string (read as UTC), a date (midnight UTC), or an integer of Unix seconds. Anything else is a render error that names the filter.
+The value can be anything a model serializes a time to: an RFC 3339 string (`Timestamp`, any `DateTime` with a zone), a naive date-time string (read as UTC), a date (midnight UTC), or an integer of Unix seconds. Anything else is a render error that names the filter.
 
 Keyword arguments:
 

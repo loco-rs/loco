@@ -88,7 +88,7 @@ rules.finish()?;
 
 ## 4. What the client sees on failure
 
-`errors.validation_response` in `config/<env>.yaml` picks the response. The default, and what new apps are generated with, is `unprocessable_entity`:
+`errors.validation_response` in `config/<env>.yaml` picks the response. The default is `unprocessable_entity`:
 
 ```yaml
 errors:

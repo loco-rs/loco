@@ -26,10 +26,10 @@ Started POST /api/posts for 127.0.0.1 [req 5b0c..]
   Processing by posts#create as JSON params={"title":"Hello","password":"[FILTERED]"}
   Post Create (0.8ms) INSERT INTO ..  [..] ↳ src/controllers/posts.rs:31
   Enqueued NotifySubscribersJob (post 7)
-Completed 201 Created in 4ms (DB: 0.8ms, 1 query)
-``` Of a request that queues more than 200 jobs, `jobs` has the first 200 and `jobs_left_out` the number of the others.
+Completed 201 Created in 4ms (DB: 0.8ms, 1 query | Jobs: 1)
+```
 
-`json` writes the same facts as one object per line, for a log aggregator.
+`json` writes the same facts as one object per line, for a log aggregator. Of a request that queues more than 200 jobs, `jobs` has the first 200 and `jobs_left_out` the number of the others.
 
 The text of SQL statements and their bound values are in the log in development and in tests, and at level `debug` or below. At `info` in production the line has their count and time only, `queries` and `db_ms`, as in Rails. To see the statements of a production app for a while, start it with `RUST_LOG=info,loco_rs::sql=debug`, or set `logger.level: debug`. When no log takes the text, Loco does not build it.
 
@@ -55,7 +55,7 @@ SELECT .. /*action:show,controller:posts*/
 SELECT .. /*job:NotifySubscribersJob*/
 ```
 
-To find the statements of one request, add `query_log_request_id: true`. The comment then ends with `request_id:5b0c..`, and a job's statements carry the id of the request that queued it. The id makes each statement's text new, so the database keeps no prepared statements, and queries take longer.
+To find the statements of one request, add `query_log_request_id: true`. The comment then ends with `request_id:5b0c..`, and a job's statements carry the id of the request that queued it. The id makes each statement's text new, so Loco uses no prepared statements then, and queries take longer.
 
 ## 3. Export traces
 
@@ -150,7 +150,8 @@ Without either one the command exits with status 3 and changes nothing. Only the
 
 | Command | In production |
 |---|---|
-| `db create`, `prepare`, `drop`, `migrate`, `forward`, `rollback`, `redo`, `reset`, `truncate`, `seed`, `schema load`, `fixtures load`, `migrations import`, `migrations repair` | needs `--write` |
+| `db drop`, `db schema load` | refused, also with `--write` |
+| `db create`, `prepare`, `migrate`, `forward`, `rollback`, `redo`, `reset`, `truncate`, `seed`, `fixtures load`, `migrations import`, `migrations repair` | needs `--write` |
 | `jobs cancel`, `tidy`, `purge`, `import`, `retry`, `requeue` | needs `--write` |
 | `credentials edit`, `task <name>`, `runner`, `scheduler --config <file>` | needs `--write` |
 | `console`, `eval` | read-only without `--write` |
@@ -171,7 +172,7 @@ Before such a command runs, it adds a line to `log/audit.jsonl` in the app's fol
 For `eval` and `runner` the line also has the code that is about to run, as `code`. `console --write` adds a line for everything you type, before it runs. A short form goes to stderr and the app's log.
 
 - If the line cannot be written, the command exits with status 3 and does not run. Make `log/` writable, or name another file in `LOCO_AUDIT_LOG`. It has to be a regular file.
-- The file is separate from the database, so it is still there after `db drop`. In a container, mount a volume on `log/`: otherwise the file goes away with the container.
+- The file is separate from the database, so it is still there when the database is gone. In a container, mount a volume on `log/`: otherwise the file goes away with the container.
 - Values of [filtered parameters](/docs/how-to/configure-logging) are left out when their name is next to them, as in `password:x`, `--password x`, `password = 'x'` or `password.eq("x")`. A value without its name, as in `INSERT INTO users VALUES ('x')`, is recorded as it is.
 - Whoever can run the command can also edit the file. Send it to another machine if you need a record that they cannot change.
 

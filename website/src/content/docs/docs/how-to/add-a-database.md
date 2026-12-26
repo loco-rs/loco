@@ -81,7 +81,7 @@ fn migrations() -> loco_rs::orm::migrate::Migrations {
 
 The feature also adds `truncate` and `seed` hooks. Both have defaults too (`truncate` empties every table except `schema_migrations`; `seed` loads nothing), so you only override them when you need to (see [Seed data](/docs/how-to/seed-data)).
 
-And `tests/mod.rs` gains its models module once you have model tests:
+`generate model` lists each model in `Hooks::models`, and adds that method if your app has none. It also writes a model test, and declares its module in `tests/mod.rs`:
 
 ```rust no-syntax-check="declares the files of the steps before"
 mod models;
@@ -109,12 +109,17 @@ database:
 # config/production.yaml
 database:
   uri: <%= get_env(name="DATABASE_URL") %>
+  enable_logging: false
+  connect_timeout: 5000
+  idle_timeout: 300000
+  min_connections: 1
+  max_connections: 10
   auto_migrate: false
   dangerously_truncate: false
   dangerously_recreate: false
 ```
 
-Use `sqlite://…?mode=rwc` for SQLite or `postgres://user:pass@host:5432/dbname` for Postgres. Never set `dangerously_truncate` or `dangerously_recreate` outside development and test.
+`uri`, `enable_logging`, the two timeouts and the two connection limits are required. Use `sqlite://…?mode=rwc` for SQLite or `postgres://user:pass@host:5432/dbname` for Postgres. Never set `dangerously_truncate` or `dangerously_recreate` outside development and test.
 
 ## 6. Verify
 

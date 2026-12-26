@@ -17,7 +17,7 @@ A controller is a file of `pub` handlers in `src/controllers/`. Which path runs 
 cargo loco generate controller <NAME> [ACTION ...]
 ```
 
-Controllers are generated as JSON API controllers; there is no kind flag to pick. Additional positional arguments become extra actions (a handler and a route each) alongside the default `index`.
+Controllers are generated as JSON API controllers; there is no kind flag to pick. Additional positional arguments become extra actions (a handler and a route each) alongside the default `index`. In an app with authentication the routes need a signed-in user; `--no-auth` opens them to anyone.
 
 ```sh
 cargo loco generate controller notes archive
@@ -181,7 +181,7 @@ routes.get("/report", controllers::reports::show).layer(my_other_layer());
 
 ## 7. Constrain a parameter
 
-A constraint is a regex the whole value must match. A request that does not match goes on to the next route, or gets a `404`:
+A constraint is a regex the whole value must match. A request that does not match goes on to the next route drawn at the same path, or gets a `404`:
 
 ```rust
 routes

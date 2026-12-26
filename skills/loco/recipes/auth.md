@@ -25,7 +25,7 @@ sign-in with an email address and a password, and a password reset.
 | `src/controllers/passwords.rs` | mail a reset link, set the new password |
 | `src/mailers/passwords_mailer.rs` | `PasswordsMailer::reset` |
 | `src/jobs/password_reset_job.rs` | `PasswordResetJob`: takes the address, finds the user, makes the token, sends the mail |
-| `tests/requests/sessions.rs` | request tests |
+| `tests/requests/sessions.rs`, `passwords.rs` | request tests |
 
 It also wires `src/app.rs` and `config/*.yaml`. There is no registration,
 email verification or magic link: `User::register` creates a user, and the
@@ -42,7 +42,7 @@ What you get depends on the app:
 
 | App | Sign-in | `auth.strategies` |
 |---|---|---|
-| has `src/initializers/view_engine.rs` (server-rendered) | HTML forms at `/session/new` and `/passwords/new`, a session cookie | `[session]` |
+| has `src/initializers/view_engine.rs` (server-rendered), or Inertia pages | forms at `/session/new` and `/passwords/new`, a session cookie | `[session]` |
 | any other | JSON: `POST`/`GET`/`DELETE /api/session`, `POST /api/passwords`, `PATCH /api/passwords/{token}` | `[jwt]` |
 
 In the JSON flavour, `POST /api/session` with `{"email", "password"}` answers
@@ -161,8 +161,8 @@ pub struct User {
   must match the confirmation when one is set.
 - `algorithm = argon2id` is what generated apps use (passwords up to 1024
   bytes). Without it the digest is bcrypt, as in Rails (up to 72 bytes). Both
-  kinds of digest sign in whatever the setting, and `authenticate_by` replaces
-  one of the other kind when its password is right.
+  kinds of digest sign in whatever the setting, and with `argon2id`
+  `authenticate_by` replaces a bcrypt one when its password is right.
 - `authenticate_by` hashes on the blocking pool and takes the same work for an
   unknown address. Sign in with it, not with a finder and `authenticate`.
 - Its conditions must name a record: `Cond::always()`, `Cond::all_of([])` or an

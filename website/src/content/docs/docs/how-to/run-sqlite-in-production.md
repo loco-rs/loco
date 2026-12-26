@@ -37,7 +37,7 @@ Loco applies these PRAGMAs to every connection of the app database pool and of t
 |---|---|---|
 | `journal_mode` | `WAL` | Readers do not block the writer, and the writer does not block readers. Skipped for `:memory:` databases. |
 | `synchronous` | `NORMAL` | Safe with WAL: a power cut can lose the last commits but not corrupt the file. |
-| `busy_timeout` | `5000` | A writer that finds the lock taken waits up to 5 seconds instead of failing with `database is locked`. Writers of one process take turns in the order they came; the timeout is for each writer's whole wait. |
+| `busy_timeout` | `5000` | A writer that finds the lock taken waits up to 5 seconds instead of failing with `database is locked`. The app's own writers in one process take turns in the order they came; the timeout is for each writer's whole wait. |
 | `foreign_keys` | `ON` | SQLite ignores foreign keys unless asked, per connection. |
 | `journal_size_limit` | `67108864` | Keeps the WAL file from staying huge after a big write. |
 | `mmap_size` | `134217728` | Memory-mapped reads. |
@@ -66,7 +66,7 @@ Loco also turns off SQLite's count of the memory it uses, before the first conne
 
 ## 3. The single-writer caveat
 
-SQLite lets many connections read at once but only one write at a time, per file. With WAL and `busy_timeout`, writers wait for each other instead of failing. Within one process they are served first come, first served, so no writer is passed over under load; between processes SQLite decides who is next. That is fine for the traffic a single server handles. What goes wrong:
+SQLite lets many connections read at once but only one write at a time, per file. With WAL and `busy_timeout`, writers wait for each other instead of failing. Within one process the writes of the app's database pools are served first come, first served, so none is passed over under load; between processes, and between the app and the job queue, SQLite decides who is next. That is fine for the traffic a single server handles. What goes wrong:
 
 - **Long transactions.** A transaction that holds the write lock while it calls an HTTP API stalls every other writer. Keep write transactions short, and do slow work before you begin them.
 - **Big pools.** More connections do not mean more writes. `max_connections` of 5 to 10 is plenty.
@@ -108,7 +108,7 @@ The Dockerfile from `cargo loco generate deployment docker` builds the app image
 services:
   app:
     build: .
-    command: ["start"]
+    command: ["start", "--all"]
     environment:
       DATABASE_URL: sqlite:///data/app.sqlite?mode=rwc
     volumes:
@@ -126,6 +126,8 @@ volumes:
   data:
 ```
 
+`start --all` runs the server, the worker and the scheduler. The Dockerfile that `loco new` writes does the same without a `command`, after `db prepare`, and runs as a user who can write only to `/app/storage` and `/app/log`: leave `command` out there, mount the volume on `/app/storage`, and use that path in `DATABASE_URL` and in `litestream.yml`.
+
 The `path` entries in `litestream.yml` must be the paths the Litestream container sees. Here that means `/data/app.sqlite` and `/data/queue.sqlite`, not the `/var/lib/myapp` paths above. Both containers see the same files, and WAL mode is what makes it safe for Litestream to read them while the app writes.
 
 ### Inside the app image
@@ -137,8 +139,8 @@ FROM debian:trixie-slim
 WORKDIR /usr/app
 COPY --from=litestream/litestream:latest /usr/local/bin/litestream /usr/local/bin/litestream
 COPY litestream.yml /etc/litestream.yml
-# ... the COPY lines the generator wrote ...
-ENTRYPOINT ["litestream", "replicate", "-exec", "/usr/app/myapp-cli start"]
+# ... the COPY lines the generator wrote, without its ENTRYPOINT and CMD ...
+ENTRYPOINT ["litestream", "replicate", "-exec", "/usr/app/myapp-cli start --all"]
 ```
 
 ### Restore

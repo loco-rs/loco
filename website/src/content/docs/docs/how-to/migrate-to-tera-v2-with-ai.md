@@ -13,11 +13,11 @@ compile and run successfully, but still contain errors that may or may not surfa
 
 ## Null Handling
 
-In Tera v1, you can do `<p>{{ text }}</p>` to render a blank tag if `text` does not exist.
+In Tera v2, `<p>{{ text }}</p>` renders a blank tag if `text` is `null`.
 
-In Tera v2, this becomes an error -- the worst kind of error, one that crashes only at runtime.
+If `text` is not in the context at all, or is a field its parent does not have, it is an error -- the worst kind of error, one that crashes only at runtime. A field of a `null` counts as missing too.
 
-The solution is to convert all nullable variable access to `expr or ""` which renders fine.
+The solution is to convert access to anything that may be missing to `expr or ""` which renders fine.
 
 AI is good in doing this modification and is usually quite thorough.
 
@@ -68,9 +68,9 @@ There is one catch: if `result` is falsy, it will be replaced with the default a
 
 Many built-in filters from Tera v1 no longer load by default.
 
-Some are no longer necessary, e.g. the `json_encode` filter is not needed as maps automatically render as JSON.
+The `json_encode` filter is one of them. A map renders as something close to JSON, but not always valid JSON (a `null` in it renders as nothing), so in a Loco app use Loco's `to_json` filter: `{{ settings | to_json }}`.
 
-The old filters are in the `tera-contrib` crate.  This crate must be added to `Cargo.toml` to use them.
+Other old filters are in the `tera-contrib` crate.  This crate must be added to `Cargo.toml` to use them.
 
 
 ## Coalescing Operators
@@ -143,13 +143,13 @@ where it detects additional arguments.
 Tera v2 component arguments can be typed, and an argument with a value of the wrong type
 will cause an error.
 
-If a type is not specified, it is essentially `any`, which can be anything (except `null`).
+If a type is not specified, it is essentially `any`, which can be anything, `null` included. An argument with a type refuses `null`.
 
 If a type is specified, e.g. `option: map`, then it expects an argument of that type.
 
 There is no _union_ typing, so it is either `any` (type omitted) or a fixed type.
 
-Notice that a typed argument is _mandatory_.
+Notice that an argument without a default is _mandatory_, typed or not.
 
 AI is mostly OK in putting in these types.
 
@@ -163,7 +163,7 @@ However, the gotcha is that they are also _typed_.
 Therefore, an argument `option = true` will type the argument `option` to `bool`, and it
 will no longer accept anything other than a `bool`.
 
-There is no way to specify a default for an optional argument without binding its type.
+The only default that does not bind a type is `none`: `option = none` leaves the argument open to any value.
 
 
 ### Rending components

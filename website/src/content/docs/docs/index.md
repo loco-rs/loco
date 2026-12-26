@@ -28,7 +28,7 @@ Loco is the **one-person framework for Rust** — batteries-included and Rails-i
 <a class="hub-card" href="/docs/tutorials/saas-with-auth/">
 <span class="hub-kicker">Tutorial</span>
 <span class="hub-title">Build a small authenticated app</span>
-<span class="hub-desc">Wire up auth, a database, and background jobs end to end.</span>
+<span class="hub-desc">Create a user, sign in, and protect a resource of your own.</span>
 </a>
 
 </div>
@@ -41,7 +41,7 @@ Loco is the **one-person framework for Rust** — batteries-included and Rails-i
 <a class="hub-card" href="/docs/how-to/">
 <span class="hub-kicker">How-to guides</span>
 <span class="hub-title">Get a task done</span>
-<span class="hub-desc">35 focused recipes — add a model, protect a route, schedule a job, deploy.</span>
+<span class="hub-desc">Focused recipes — add a model, protect a route, schedule a job, deploy.</span>
 </a>
 
 <a class="hub-card" href="/docs/reference/">

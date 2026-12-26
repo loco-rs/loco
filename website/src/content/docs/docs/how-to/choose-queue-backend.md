@@ -21,7 +21,7 @@ workers:
 |---|---|---|
 | `BackgroundQueue` (default) | yes | Enqueues to the configured provider; a separate worker process (or thread) dequeues and runs jobs. Survives restarts. |
 | `ForegroundBlocking` | no | Runs the job inline, blocking the caller until it finishes. Used in tests. |
-| `BackgroundAsync` | no | `tokio::spawn`s the job in the same process. No external store — jobs are lost on crash/restart. A process that ends waits up to `shutdown_timeout` for running jobs and logs `job lost` for each one it did not finish. |
+| `BackgroundAsync` | no | `tokio::spawn`s the job in the same process. No external store — jobs are lost on crash/restart. A process that ends waits up to `shutdown_timeout` for the jobs that are due and logs `job lost` for each one it did not finish. At most `workers.max_concurrent_jobs` run at once (default: 5 for each processor); the others wait. |
 
 If you only need `BackgroundAsync` or `ForegroundBlocking`, you can stop here — skip the `queue:` config entirely.
 
@@ -38,7 +38,7 @@ queue:
   kind: Redis
   uri: "<%= get_env(name='REDIS_URL', default='redis://127.0.0.1') %>"
   dangerously_flush: false # clears the queue on boot — dev/test only
-  queues: [high, low] # optional: named/priority queues, first = most important
+  queues: [reports, exports] # optional: more named queues, read in this order after the default ones
   num_workers: 2 # concurrent job handlers
 ```
 
@@ -71,7 +71,7 @@ Requires the `postgres` Cargo feature, which is **not** in the default feature s
 
 A job queued in the process that runs the workers, as in `cargo loco start --server-and-worker`, starts at once, or right after the commit when it was queued in a transaction. On SQLite and Redis, workers in other processes find it when they next look at the queue. On Postgres they are told of it.
 
-A process that queues jobs sends a `NOTIFY` after they are stored, never inside your transaction, and at most every 10 milliseconds. Worker processes `LISTEN`, so a job usually starts within a few milliseconds, and only workers whose tags match are told. Workers still look at the queue every `poll_interval_sec`, so a lost notice delays a job and never loses it.
+A process that queues jobs sends a `NOTIFY` after they are stored, never inside your transaction, and at most every 10 milliseconds. Worker processes `LISTEN`, so a job need not wait for the next poll, and only workers whose tags match are told. Workers still look at the queue every `poll_interval_sec`, so a lost notice delays a job and never loses it.
 
 - **Connections:** each worker process opens one more connection to the server, outside `max_connections`, and closes it at shutdown. Its heartbeat has another one. Count both in when you set the server's limit.
 - **PgBouncer in transaction mode** passes no notices on. A worker finds that out when it starts, logs one warning, and relies on `poll_interval_sec`. Set `enable_listen_notify: false` to turn notices off, or give the workers a `uri` that goes to the server directly.
@@ -92,7 +92,7 @@ queue:
 
 Running one server on SQLite? See [Run SQLite in production](/docs/how-to/run-sqlite-in-production) for the connection defaults (WAL, `busy_timeout`) the queue's pool gets, how to override them with `queue.pragmas`, and how to back the file up.
 
-Requires the `sqlite` Cargo feature (on by default). Uses `sqlt_loco_queue` (+ a lock table, since SQLite has no `SELECT ... FOR UPDATE SKIP LOCKED`).
+Requires the `sqlite` Cargo feature (on by default). Jobs live in a `sqlt_loco_queue` table, created in the same way as on Postgres. A worker claims a job with a single `UPDATE`, since SQLite has no `SELECT ... FOR UPDATE SKIP LOCKED`.
 
 The upshot: the `postgres`, `sqlite` and `redis` features each build in their queue. Which of them runs is a runtime choice: `queue.kind: Postgres | Sqlite | Redis`. For the exhaustive key list (defaults included), see [Configuration reference → queue](/docs/reference/configuration#queue). For flag names and how to trim the default feature set, see [Feature flags reference](/docs/reference/feature-flags).
 
@@ -115,11 +115,11 @@ DownloadJob::set().priority(100).perform_later(&ctx, &args).await?;
 
 To enqueue many jobs in one round trip, use `perform_all_later`; `set().priority_by(|args| ..)` gives each job its own priority. All three backends enqueue the batch atomically — one transaction on Postgres/SQLite, one `MULTI`/`EXEC` block on Redis — so either every job is enqueued or none are. See [Add a background job](/docs/how-to/add-worker#delays-priorities-unique-jobs-bulk).
 
-Redis additionally supports **named** queues via `queue.queues` — `Job::queue()` picks which named queue a job lands in, and the config list order sets each queue's priority (first = most important). The default named queues are `["default", "mailer"]`.
+Redis additionally has **named** queues: `Job::queue()` picks which one a job lands in, and a worker takes jobs from the first queue that has one ready. The order is `default`, `mailer`, `notifications`, then the others you list in `queue.queues`. List every other name your jobs use, or no worker looks at it. Between queues that order counts, and `priority` only within one.
 
 ## Managing jobs from the CLI
 
-With a database feature on, `cargo loco jobs` is available for all three backends — including Redis, which now fully supports admin operations (cancel, clear, requeue, dump/import are no longer Postgres/SQLite-only):
+`cargo loco jobs` works with all three backends:
 
 ```sh
 cargo loco jobs cancel --name <NAME>
@@ -130,7 +130,7 @@ cargo loco jobs import -f <file>
 cargo loco jobs requeue --from-age 0  # move stuck "processing" jobs back to "queued"
 ```
 
-See the full flag list in the [CLI reference](/docs/reference/cli#2-3-jobs-subcommands).
+In production the ones that change the queue [need `--write` and `LOCO_ACTOR`](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production). See the full flag list in the [CLI reference](/docs/reference/cli#23-jobs-subcommands).
 
 ### When a worker dies
 
@@ -173,7 +173,7 @@ On Docker, raise the wait or lower `shutdown_timeout` to about 5 seconds. Otherw
 
 ### Requeue by age (reaper)
 
-Older than the recovery above, and rarely needed next to it. A `reaper` block requeues jobs whose own heartbeat is older than the given age:
+Older than the recovery above, and rarely needed next to it. A `reaper` block requeues jobs whose own heartbeat is older than the given age. On Redis a running job has no heartbeat of its own, and its age counts from when it was queued, so a long job on a live worker is requeued too: do not use it there.
 
 ```yaml
 queue:
@@ -203,10 +203,10 @@ queue:
     interval_seconds: 3600 # optional, default 3600
 ```
 
-Leaving `retention` unset (the default) deletes nothing. Redis does not need it.
+Leaving `retention` unset (the default) deletes nothing. The Redis queue keeps finished jobs too and has no `retention`: run `cargo loco jobs tidy` or `jobs purge` now and then.
 
 ## Choosing between the three
 
-- **Redis** — lowest latency, named/priority queues, no extra schema. Good default if you already run Redis.
-- **Postgres** — no extra moving part if your app's database is already Postgres; `FOR UPDATE SKIP LOCKED` gives solid concurrency.
-- **SQLite** — zero extra infrastructure for small deployments or local dev; uses a lock table instead of `SKIP LOCKED`, so it's less suited to high worker concurrency.
+- **Redis** — named queues, no extra schema. Good default if you already run Redis.
+- **Postgres** — no extra moving part if your app's database is already Postgres; `FOR UPDATE SKIP LOCKED` lets many workers claim jobs at the same time.
+- **SQLite** — zero extra infrastructure for small deployments or local dev; one connection writes at a time, so it's less suited to high worker concurrency.

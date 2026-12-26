@@ -7,7 +7,7 @@ sidebar:
 
 Goal: control what Loco logs, in what shape, and where — stdout for development, structured JSON for production, and (optionally) a rotating log file — without drowning in third-party crate noise.
 
-Loco's logger is built on `tracing`. `logger.enable`, `logger.level`, and `logger.format` are required keys in every config file.
+Loco's logger is built on `tracing`. Every config file needs a `logger:` block with `enable`; `level` is `info` and `format` is `compact` when you leave them out.
 
 ## 1. Set the minimum config
 
@@ -62,7 +62,7 @@ logger:
 
 ## 4. Add a rotating file appender
 
-`file_appender` writes logs to disk independently of (and with its own level/format, separate from) the stdout logger — useful when you want stdout kept quiet but still capture a full trail on disk.
+`file_appender` writes logs to disk in a format of its own, also with `logger.enable: false`, which turns off only standard output. The file gets the lines that pass the filter of [section 2](#2-know-the-filtering-precedence), as standard output does.
 
 ```yaml
 logger:
@@ -72,9 +72,9 @@ logger:
   file_appender:
     enable: true
     non_blocking: false   # true offloads writes to a background thread
-    level: debug
+    level: info           # required, but the lines written follow `logger.level`
     format: json
-    rotation: daily       # minutely | hourly | daily | never — default is hourly
+    rotation: daily       # required: minutely | hourly | daily | never
     dir: ./logs           # default "./logs" if omitted
     filename_prefix: myapp
     filename_suffix: log

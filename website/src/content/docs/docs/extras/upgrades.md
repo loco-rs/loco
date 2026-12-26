@@ -91,8 +91,8 @@ are in `loco_rs::prelude`. Keep `async-trait` while an initializer or
 version to Loco's.
 
 Copy the `[profile.dev]` sections from the `Cargo.toml` of an app that 2.0's
-`loco new` wrote, all of them: they keep the first build short and requests fast,
-and they turn the debug checks off for every dependency but Loco's own crates.
+`loco new` wrote, all of them: they set how far each dependency is optimised, and
+they turn the debug checks off for every dependency but Loco's own crates.
 
 Several features were renamed. The old names still work in 2.0 and are removed
 in the release after it:
@@ -118,8 +118,9 @@ Three of them mean something else now:
 - `testing` no longer includes the HTML assertions (`assert_css_*`); add
   `testing-html` if you use them.
 
-Optional: an app that renders HTML starts faster, and so does each of its tests, when
-`fluent-templates` reads the translations without its default `ignore` feature:
+Optional: an app that renders HTML can read its translations without the default
+`ignore` feature of `fluent-templates`, which starts a thread per core and reads the
+git ignore files for each language, also in every test:
 
 ```toml
 fluent-templates = { version = "0.15", default-features = false, features = ["macros", "tera", "walkdir"] }
@@ -202,7 +203,7 @@ and your tests run against rules that production does not have.
 | `Char`, `CharLen(n)` | `t.char(.., 1)`, `t.char(.., n)` |
 | `SmallInteger`, `Integer`, `BigInteger` | `t.small_integer(..)`, `t.integer(..)`, `t.bigint(..)` |
 | `SmallUnsigned`, `Unsigned`, `BigUnsigned` | the same three: PostgreSQL and SQLite have no unsigned type |
-| `Float`, `Double`, `DecimalLen(p, s)`, `Money` | `t.float(..)`, `t.double(..)`, `t.decimal(.., p, s)`, `t.money(..)` (PostgreSQL only; `t.decimal(.., 19, 4)` elsewhere) |
+| `Float`, `Double`, `DecimalLen(p, s)`, `Money` | `t.real(..)`, `t.double(..)`, `t.decimal(.., p, s)`, `t.money(..)` (PostgreSQL only; `t.decimal(.., 19, 4)` elsewhere) |
 | `Decimal` | `t.decimal_unbounded(..)` |
 | `Boolean`, `Uuid` | `t.boolean(..)`, `t.uuid(..)` |
 | `Blob`, `Binary`, `BinaryLen(n)`, `VarBinary(n)` | `t.binary(..)` |
@@ -210,7 +211,7 @@ and your tests run against rules that production does not have.
 | `Interval(..)` | `t.interval(..)` (PostgreSQL) |
 | `Date`, `Time` | `t.date(..)`, `t.time(..)` |
 | `TimestampWithTimeZone`, `DateTime` | `t.timestamp(..)`, `t.datetime(..)` |
-| `Json`, `JsonBinary` | `t.json(..)` |
+| `Json`, `JsonBinary` | `t.json(..)`, `t.jsonb(..)` |
 | `Array(..)`, `Enum(name, ..)` | `t.array(.., \|e\| { e.text(); })`, `t.enum_native(.., name)` after `s.create_enum(name, [..])` |
 | `..Null` | `.null()`; without it a column is `NOT NULL` |
 | `..Uniq` | `.unique()` |
@@ -996,8 +997,8 @@ is built from the new migrations: remove the `*_test.sqlite*` files, or run
 `dropdb myapp_test && createdb myapp_test`.
 
 On PostgreSQL, let development builds optimize the hash that checks the
-password of every new connection. Without it, each connection a test opens takes
-tens of milliseconds:
+password of every new connection: it runs thousands of times for each one, and a
+test opens several:
 
 ```toml
 # Cargo.toml
@@ -1079,7 +1080,7 @@ whose meaning or default changed:
 | `logger.filter_parameters` | personal data and secrets are now filtered from the log; extend the list if you have more |
 | `errors.validation_response` | `unprocessable_entity` (`422`) by default; `bad_request` keeps the answer of 1.x (step 7) |
 | `errors.pages` | on by default; `false` keeps JSON errors for browsers when `assets/views/errors/` has templates |
-| `.env` | read in development and test; production does not read it |
+| `.env` | read in development and test; production does not read it unless `LOCO_DOTENV=1` is set |
 
 Commands that write in production need `--write`, in deploy scripts, cron and
 CI too ([details](#production-writes-need---write)). `cargo loco app update
@@ -1214,6 +1215,8 @@ Mount a volume on `log/` if the file is to outlive the container. See [Run a wri
 
 **A stopping worker waits 25 seconds for its jobs**, where it used to wait without limit. Jobs still running then go back to the queue. The limit is the top-level `shutdown_timeout`, which also holds for requests. `docker stop` waits only 10 seconds, so raise that time or lower the setting. See [stopping a worker](/docs/how-to/choose-queue-backend#stopping-a-worker).
 
+**`BackgroundAsync` runs a limited number of jobs at once**: five for each processor, where it used to start every job right away. The others wait for their turn. A job that never ends, such as a loop that listens to something, holds its place for good, and one that waits for another job can wait forever once the places are taken. Set `workers.max_concurrent_jobs` to raise the limit.
+
 **`perform_later` inside `transaction(..)` waits for the commit**, and a rollback drops the job. Code that queued a job in a transaction and waited for its result before the commit now waits forever; queue it before or after the block. See [inside a transaction](/docs/how-to/add-worker#inside-a-transaction).
 
 **The queue table gets new columns** and a second table for the worker processes. `cargo loco db migrate`, the first enqueue or the first worker adds them. An old worker does not touch the jobs of a new one: a waiting job is stored as `ready` and a running one as `running`, where 1.x wrote `queued` and `processing`, and on Redis under `ready:<queue>` and `running:<queue>`. 2.0 still runs the jobs 1.x left, and `cargo loco jobs` shows both as `queued` and `processing`. Change SQL or a dashboard of your own that reads these values. The jobs of an old worker are not recovered if it is killed; run `cargo loco jobs requeue` for them once no old worker is left.
@@ -1284,7 +1287,7 @@ auth:
 
 **`config show` and `doctor --config` hide more.** Every value under `settings:` that came from an environment variable or a credential prints as `[secret]`. Errors about the config no longer quote such values either.
 
-**Production's request line has no SQL.** At level `info` outside development and tests, the line has the count and time of the statements, `queries` and `db_ms`, and no `sql` with their text and bound values. If you read `sql` from the log of an earlier 2.0 version, set `logger.level: debug` or start the app with `RUST_LOG=info,loco_rs::sql=debug`.
+**Production's request line has no SQL.** At level `info` outside development and tests, the line has the count and time of the statements, `queries` and `db_ms`, and no `sql` with their text and bound values. To log the statements there too, set `logger.level: debug` or start the app with `RUST_LOG=info,loco_rs::sql=debug`.
 
 **A failed request is one log line.** With `format: json` or `rails`, neither a `4xx` nor a `5xx` writes a `controller_error` event any more, nor `server_panic` or tower-http's `response failed`. The reason is in the line of the request: `error` for a `4xx`, at level `info`; `error`, `error_details`, `error_causes`, `error_source` and `error_sql` for a `5xx`, at level `error`. An alert that counts `controller_error` must look at `status` in the lines whose `event` is `request` instead. `compact` and `pretty` logs keep the events.
 
@@ -1340,7 +1343,6 @@ DownloadJob::perform_later(&ctx, &Json(args)).await?;
 | Before | After |
 |---|---|
 | `perform_later_with_priority(&ctx, args, Some(50))` | `set().priority(50).perform_later(&ctx, &args)` |
-| `perform_in(&ctx, args, delay)`, `perform_at(&ctx, args, time)` | `set().wait(delay)`, `set().wait_until(time)` |
 | `perform_later_unique(&ctx, args, key)` | `set().unique(key)` |
 | `perform_all_later_with_priority(&ctx, jobs)` | `set().priority_by(..).perform_all_later(&ctx, &args)` |
 | `queue() -> Option<String>`, `tags() -> Vec<String>` | `queue() -> Option<&'static str>`, `tags() -> &'static [&'static str]` |

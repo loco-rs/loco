@@ -5,7 +5,7 @@ sidebar:
   order: 32
 ---
 
-Goal: get a Loco app running on a production host. Loco compiles to a single self-contained binary — the target server needs neither `cargo` nor a Rust toolchain, just the binary and a `config/` folder.
+Goal: get a Loco app running on a production host. Loco compiles to a single binary — the target server needs neither `cargo` nor a Rust toolchain, just the binary, the `config/` folder and the files the app reads at run time, such as `assets/`.
 
 ## 1. Build the release binary
 
@@ -13,11 +13,11 @@ Goal: get a Loco app running on a production host. Loco compiles to a single sel
 cargo build --release
 ```
 
-Your binary name matches the `[package] name` in `Cargo.toml` (with a `-cli` suffix, e.g. `myapp-cli`), and lands in `./target/release/`.
+The binary is called after your package, in snake case and with a `-cli` suffix (`myapp-cli`, or `my_app-cli` for `my-app`), and lands in `./target/release/`.
 
 ### A smaller binary (optional)
 
-Cargo can trade build time for a smaller binary, and a server with less code also keeps less of it in memory. `loco new` writes the setting that costs no build time. For an older app, add it to `Cargo.toml`:
+Cargo can trade build time for a smaller binary. `loco new` writes this setting; for an older app, add it to `Cargo.toml`:
 
 ```toml
 # Optimise each dependency as one unit, except the framework.
@@ -29,7 +29,7 @@ codegen-units = 16
 codegen-units = 16
 ```
 
-Without the last four lines the binary is smaller again, and a clean build takes about a fifth longer.
+Without the last four lines the binary is smaller again, and a clean build takes longer. Smaller still, with a longer build each time:
 
 ```toml
 # Optimise the whole program at once. This replaces the settings above.
@@ -38,22 +38,13 @@ lto = "fat"
 codegen-units = 1
 ```
 
-For a small app with a database, on four cores:
+Measure your own app before you choose.
 
-| Setting | Code | Memory when idle | Clean release build |
-| --- | --- | --- | --- |
-| Cargo's defaults | 37 to 39 MB | 25 MB | the baseline |
-| `codegen-units = 1` for every dependency | 6% less | 1 MB less | up to a fifth longer |
-| the same, except the framework | 5% less | not measured | the same |
-| `lto = "fat"` | 27% less | 3 MB less | almost twice as long |
-
-With `lto = "fat"` every later release build is slow too, because the whole program is optimised again. Measure your own app before you choose.
-
-On Linux with glibc 2.36 or later (Debian 12, Ubuntu 24.04), `RUSTFLAGS="-C link-arg=-Wl,-z,pack-relative-relocs"` makes the file about 1.5 MB smaller and saves about 1 MB of memory. The binary doesn't start on an older glibc. The generated `Dockerfile` already sets this flag, for its own build only.
+On Linux with glibc 2.36 or later (Debian 12, Ubuntu 24.04), `RUSTFLAGS="-C link-arg=-Wl,-z,pack-relative-relocs"` makes the file smaller. The binary doesn't start on an older glibc. The generated `Dockerfile` already sets this flag, for its own build only.
 
 ## 2. Build an image (optional)
 
-An app from `loco new` already has a `Dockerfile` and a `.dockerignore`. The image compiles on `rust:1.98-slim-trixie`, builds a `frontend/` on `node:22-alpine` when the app has one, and runs on `debian:trixie-slim` as a user without privileges. An Alpine image is smaller (21 MB to download instead of 47), but a server built for its C library, musl, is slower: with 64 connections on 4 cores, showing one record gave 27% fewer requests per second. Its entrypoint, `bin/docker-entrypoint`, runs `db prepare` before the server starts. With `loco new --kamal` there is also a `config/deploy.yml` for [Kamal](https://kamal-deploy.org).
+An app from `loco new` already has a `Dockerfile` and a `.dockerignore`. The image compiles on `rust:1.98-slim-trixie`, builds a `frontend/` on `node:22-alpine` when the app has one, and runs on `debian:trixie-slim` as a user without privileges. Its entrypoint, `bin/docker-entrypoint`, runs `db prepare`, when the app has a database or a SQL queue, before the server starts. The image also has the mail templates of `assets/`. With `loco new --kamal` there is also a `config/deploy.yml` for [Kamal](https://kamal-deploy.org).
 
 ```sh
 docker build -t myapp .
@@ -70,10 +61,10 @@ cargo loco generate deployment docker
 
 This writes two files to your project root:
 
-- `Dockerfile` — multi-stage build: compiles with `cargo rustc --release` in a `rust:1.95.0-slim-trixie` builder stage, then copies just the compiled binary and `config/` into a slim `debian:trixie-slim` runtime image. If your app has a `frontend/package.json` (client-side rendering), it also installs Node and runs `npm install && npm run build` in the builder stage. If `server.middlewares.static_assets` is configured, the folders it points to are copied into the final image too.
-- `.dockerignore` — excludes `target/`, `.git`, every `.env` file and other build artifacts from the Docker build context.
+- `Dockerfile` — multi-stage build: compiles with `cargo rustc --release` in a `rust:1.95.0-slim-trixie` builder stage, then copies just the compiled binary and `config/` into a slim `debian:trixie-slim` runtime image. If your app has a `frontend/package.json` (client-side rendering), it also installs Node and runs `npm install && npm run build` in the builder stage. An `assets/` folder, which holds views and mail templates, and the folders `server.middlewares.static` and `spa` point to are copied into the final image too. When the first mailer comes later, add a `COPY` for `assets/`.
+- `.dockerignore` — excludes `target/`, `.git`, every `.env` file, local config files and credential keys from the Docker build context.
 
-This image runs `start --all` and does not touch the database, so run `db prepare` as a step of your release: `docker run --env-file .env.production myapp db prepare --write`.
+This image runs `start --all`, which applies pending migrations when `database.auto_migrate` is on but does not create the database, so run `db prepare` as a step of your release: `docker run --env-file .env.production -e LOCO_ACTOR=release myapp db prepare --write`. The image does not set `LOCO_ENV`, so put `LOCO_ENV=production` in that file.
 
 ## 3. Generate an nginx config (optional)
 
@@ -103,13 +94,13 @@ cargo lambda build --release --arm64 --output-format zip
 cargo lambda deploy --enable-function-url
 ```
 
-`deploy` creates the function, an execution role, and a public **Function URL**, then prints the HTTPS endpoint. Set secrets with `cargo lambda deploy --enable-function-url --env-var DATABASE_URL=... --env-var JWT_SECRET=...` (or wire Secrets Manager).
+`deploy` creates the function, an execution role, and a public **Function URL**, then prints the HTTPS endpoint. Set secrets with `cargo lambda deploy --enable-function-url --env-var DATABASE_URL=... --env-var JWT_SECRET=... --env-var SESSION_SECRET=...` (or wire Secrets Manager).
 
 ### The deliverable
 
-`cargo lambda build` produces a `.zip` under `target/lambda/lambda/` containing a single `bootstrap` executable (your compiled Rust binary) plus the runtime files declared in the metadata `include`. That zip is the *entire* artifact submitted to AWS — there's no managed runtime layer; it runs on the `provided.al2023` custom runtime. **Measured for a stock db app:** ~18 MB unzipped → **~8 MB zip** — well under Lambda's 50 MB zipped / 250 MB unzipped direct-upload limit, so no S3 staging. Prefer `--arm64` (Graviton) for lower cost and faster cold starts.
+`cargo lambda build` produces a `.zip` under `target/lambda/lambda/` containing a single `bootstrap` executable (your compiled Rust binary) plus the runtime files declared in the metadata `include`. That zip is the *entire* artifact submitted to AWS — there's no managed runtime layer; it runs on the `provided.al2023` custom runtime. Lambda takes a direct upload of up to 50 MB zipped and 250 MB unzipped.
 
-**What ships beyond the binary:** anything Loco reads from disk at runtime — always `config/`, plus `assets/`, i18n files, and `src/mailers/` templates if your app serves views/static assets/i18n/mail. The generator detects these and lists them in the metadata `include`; add more entries there if you read other files at runtime. (Alternatively, containerize — see below — which packages the whole app dir.)
+**What ships beyond the binary:** anything Loco reads from disk at runtime — always `config/`, plus `assets/` for views, static files, translations and mail templates. The generator lists `config/`, `assets/` when it exists, and the folders of the `static` and `spa` middleware in the metadata `include`; add any other file you read at runtime. (Alternatively, containerize — see below — which packages the whole app dir.)
 
 ### What this touches on the AWS side
 
@@ -118,14 +109,14 @@ Beyond the function itself, a working deploy involves:
 - **A front door.** A [Lambda Function URL](https://docs.aws.amazon.com/lambda/latest/dg/urls-configuration.html) or an API Gateway (v2 HTTP API). `lambda_http` handles all three event shapes (Function URL, API GW v1/v2) transparently.
 - **An IAM execution role.** CloudWatch Logs permissions at minimum (`cargo lambda deploy` can create a basic role, or pass `--role`); add VPC-access permissions if you attach to a VPC, plus permissions for anything the app calls (S3, SES, Secrets Manager).
 - **Logs.** Loco's tracing output goes to stdout → CloudWatch Logs. Use JSON logging in production.
-- **Config & secrets.** Set `LOCO_ENV` and secrets (`DATABASE_URL`, JWT secret, …) as function env vars (`--env-var`) or via Secrets Manager/SSM.
+- **Config & secrets.** Set `LOCO_ENV` and secrets (`DATABASE_URL`, `JWT_SECRET`, `SESSION_SECRET`, …) as function env vars (`--env-var`) or via Secrets Manager/SSM.
 - **Networking to a database.** To reach RDS in a VPC, attach the function to the VPC's subnets + a security group (needs the VPC-access role). Outbound calls to SES/S3/Secrets Manager then need a NAT gateway or VPC endpoints. **Strongly consider [RDS Proxy](https://docs.aws.amazon.com/lambda/latest/dg/services-rds-tutorial.html):** each warm Lambda instance holds its own DB connections, so scaling can exhaust Postgres connection limits — RDS Proxy pools them.
 
 ### Notes & limits
 
 - **HTTP only.** Background workers and the scheduler aren't started in the Lambda entrypoint — they don't fit Lambda's request/response model. Run those on an always-on target (ECS/EC2), or drive them from SQS/EventBridge.
 - **Keep migrations out of the request path.** Run `LOCO_ACTOR=ci cargo loco db migrate --write` from CI or a one-off task (in production, a command that writes [needs `--write` and `LOCO_ACTOR`](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production)), and point the runtime `LOCO_ENV` at a config that doesn't auto-migrate on boot.
-- **Cold starts.** Rust starts fast, but Loco boots the whole app (including DB connect) per cold start; VPC attachment adds ENI setup latency. Provisioned concurrency smooths this if needed.
+- **Cold starts.** Loco boots the whole app (including DB connect) per cold start; VPC attachment adds ENI setup latency. Provisioned concurrency smooths this if needed.
 - **Prefer zero code changes?** You can instead containerize your normal binary with the [AWS Lambda Web Adapter](https://github.com/awslabs/aws-lambda-web-adapter) on top of the generated `Dockerfile` — no `lambda.rs` needed, and the whole app dir (config, assets) ships in the image.
 
 ## 5. Set the environment variables production requires
@@ -147,7 +138,7 @@ What it deliberately does **not** contain is any secret or address. Those read f
 | `HOST` | The public URL, with `https://`, that links in outgoing mail point to, and the host requests are accepted for | yes |
 | `SUPPORT_EMAIL` | The address users write to for help, in `settings:` | yes |
 | `MAILER_HOST`, `MAILER_USER`, `MAILER_PASSWORD` | SMTP server and credentials | yes, with a mailer |
-| `REDIS_URL` / `QUEUE_URL` | Queue backend | yes, with a queue |
+| `REDIS_URL` / `QUEUE_URL` | Queue backend | with a Redis queue / a SQL queue outside the app database |
 | `PORT`, `BINDING`, `LOG_LEVEL`, `DB_MAX_CONNECTIONS`, `DB_AUTO_MIGRATE` | Overrides | no, sensible defaults |
 
 Both secrets need at least 32 random characters; the app does not start with a shorter one, a placeholder, or one from `development.yaml` or `test.yaml`. A missing required variable stops the app at startup with the variable's name, rather than letting it run with a development secret or point at a database that isn't there. That is intentional: a boot failure you can read is better than an app that appears healthy and is signing tokens with a key committed to your repository.
@@ -186,16 +177,16 @@ myapp-cli doctor --config --environment production
 
 ## 7. Ship it
 
-Copy the binary and the `config/` folder to the server (no source, no `Cargo.lock`, no toolchain needed):
+Copy the binary and the `config/` folder to the server (no source, no `Cargo.lock`, no toolchain needed). Copy `assets/` too when the app has one, and `frontend/dist` when it has a frontend. Paths are read from the folder you start the binary in:
 
 ```sh
-scp target/release/myapp-cli config/ user@server:/opt/myapp/
-ssh user@server 'LOCO_ENV=production /opt/myapp/myapp-cli start'
+scp -r target/release/myapp-cli config assets user@server:/opt/myapp/
+ssh user@server 'cd /opt/myapp && LOCO_ENV=production ./myapp-cli start --all'
 ```
 
 ## 8. Migrate the database
 
-`myapp-cli db prepare --write` creates the database when it is missing, then runs the migrations. Several servers may run it at once: one migrates and the others wait. The database role needs `CREATEDB` only when there is a database to create.
+`LOCO_ACTOR=release myapp-cli db prepare --write` creates the database when it is missing, then runs the migrations. Several servers may run it at once: one migrates and the others wait. The database role needs `CREATEDB` only when there is a database to create.
 
 An app that starts with `auto_migrate: false` logs a warning that names the migrations its database lacks, and `doctor` fails on them.
 

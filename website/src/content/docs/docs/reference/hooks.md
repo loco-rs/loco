@@ -23,8 +23,9 @@ Have a default implementation; override to change behavior.
 | Method | Signature | Default behavior |
 |---|---|---|
 | `app_version` | `fn app_version() -> String` | Returns `"dev".to_string()`. |
-| `boot` | `async fn boot(mode: StartMode, environment: &Environment, config: Config) -> Result<BootResult>` | Calls `create_app::<Self>(mode, environment, config)`, which builds the context, converges the database (migrate, truncate, seed as configured) and the queue, then runs the app. Override only to boot differently. |
+| `boot` | `async fn boot(mode: StartMode, environment: &Environment, config: Config) -> Result<BootResult>` | Calls `create_app::<Self>(mode, environment, config)`, which builds the context, converges the database (migrate, recreate or truncate, as configured) and the queue, then runs the app. Override only to boot differently. |
 | `serve` | `async fn serve(app: AxumRouter, ctx: &AppContext, serve_params: &ServeParams) -> Result<()>` | Binds a `tokio::net::TcpListener` on `serve_params.binding:serve_params.port` and answers requests with the limits of [`server.timeouts`, `server.max_connections`](/docs/reference/configuration#server) and [`shutdown_timeout`](/docs/reference/configuration#shutdown_timeout) until a shutdown signal; then calls `Self::on_shutdown(&ctx)`. |
+| `authentication` | `#[cfg(feature = "auth")] fn authentication() -> loco_rs::auth::Authentication` | Takes the id in the session as it is. Override with [`Authentication::by::<User>()`](#authentication--name-the-user-model). |
 | `init_logger` | `fn init_logger(_ctx: &AppContext) -> Result<bool>` | Returns `Ok(false)`, meaning Loco initializes its own tracing/logging stack. |
 | `load_config` | `async fn load_config(env: &Environment) -> Result<Config>` | Returns `env.load()` — the standard `config/{env}.yaml` (+ `.local.yaml` overlay) loading path. |
 | `before_routes` | `async fn before_routes(_ctx: &AppContext) -> Result<AxumRouter<AppContext>>` | Returns `Ok(AxumRouter::new())` — an empty router. |
@@ -34,13 +35,13 @@ Have a default implementation; override to change behavior.
 | `before_run` | `async fn before_run(_app_context: &AppContext) -> Result<()>` | Returns `Ok(())` — no-op. |
 | `after_context` | `async fn after_context(ctx: AppContext) -> Result<AppContext>` | Returns `Ok(ctx)` unchanged. |
 | `models` | `fn models(_models: &mut Models)` | Lists no models. The models `cargo loco describe` prints and the console can use. |
-| `log_layers` | `fn log_layers(_ctx: &AppContext) -> Result<Vec<BoxedLayer>>` | Adds no layers to Loco's logger. |
+| `log_layers` | `fn log_layers(_ctx: &AppContext) -> Result<Vec<BoxedLayer>>` | Adds no layers to Loco's logger. Override to add an exporter, see [See what a request did](/docs/how-to/see-what-a-request-did). |
 | `tasks` | `fn tasks(_tasks: &mut Tasks)` | Registers no tasks. Override to add `cargo loco task` entries. |
 | `jobs` | `fn jobs(_jobs: &mut Jobs)` | Registers no jobs. List every `Job` type here so a worker can run what `perform_later` queued. |
 | `migrations` | `#[cfg(loco_db)] fn migrations() -> loco_rs::orm::migrate::Migrations` | Returns an empty list, for an app whose only database is the one of its queue. Override with `crate::migrations::all()`, the list built with `loco_rs::orm::migrations!` in `src/migrations/mod.rs`. `cargo loco doctor --wiring` reports a migration file that is not in the list. |
 | `schema` | `#[cfg(loco_db)] fn schema() -> Option<fn(&mut Schema)>` | Returns `None`, so `cargo loco db schema load` refuses. The first `cargo loco db schema dump` writes this method, returning the schema in `db/schema.rs`. |
-| `truncate` | `#[cfg(loco_db)] async fn truncate(ctx: &AppContext) -> Result<()>` | Empties every table except `schema_migrations` (`DatabaseTasks::truncate_all`). Runs at boot when `database.dangerously_truncate` is `true`. Override to keep some tables, e.g. `db::truncate::<User>(&ctx.db).await?`. |
-| `seed` | `#[cfg(loco_db)] async fn seed(_ctx: &AppContext, path: &Path) -> Result<()>` | Seeds nothing (logs that it is not overridden). Override to load the files in `path` (`db/seeds`) model by model: `db::seed::<User>(&ctx.db, &path.join("users.yaml")).await?`. Backs `cargo loco db seed` and `database.seed` at boot. |
+| `truncate` | `#[cfg(loco_db)] async fn truncate(ctx: &AppContext) -> Result<()>` | Empties every table except `schema_migrations` (`DatabaseTasks::truncate_all`). Runs at boot when `database.dangerously_truncate` is `true`, and for `cargo loco db truncate`. Override to keep some tables, e.g. `db::truncate::<User>(&ctx.db).await?`. |
+| `seed` | `#[cfg(loco_db)] async fn seed(_ctx: &AppContext, path: &Path) -> Result<()>` | Seeds nothing (logs that it is not overridden). Override to load the files in `path` (`db/seeds`) model by model: `db::seed::<User>(&ctx.db, &path.join("users.yaml")).await?`. Backs `cargo loco db seed`, and the seeding of `db reset` and of a new database in `db prepare`. It does not run at boot. |
 | `dump` | `#[cfg(loco_db)] async fn dump(_ctx: &AppContext, _base: &Path) -> Result<()>` | Returns an error: there is no default dump. The counterpart to `seed`, backing `cargo loco db seed --dump`; override it to write the models you want dumped to YAML files under `base`. |
 | `on_shutdown` | `async fn on_shutdown(_ctx: &AppContext)` | No-op. |
 
@@ -81,7 +82,7 @@ A type that is not in the stack fails boot. `cargo loco middleware` prints the r
 fn init_logger(_ctx: &AppContext) -> Result<bool>
 ```
 
-Runs once during boot, before the rest of the app context is wired up. Returning `Ok(true)` tells Loco **not** to initialize its own logger — the app is then responsible for setting up a complete tracing/logging stack itself. Returning `Ok(false)` (the default) leaves Loco's built-in logger in place.
+Runs once in each `cargo loco` command that builds the app, after `after_context` and before the command does its work. Under `--json` Loco skips it and logs to stderr itself. Returning `Ok(true)` tells Loco **not** to initialize its own logger — the app is then responsible for setting up a complete tracing/logging stack itself. Returning `Ok(false)` (the default) leaves Loco's built-in logger in place.
 
 ### `load_config` — replace the config loader
 
@@ -89,7 +90,7 @@ Runs once during boot, before the rest of the app context is wired up. Returning
 async fn load_config(env: &Environment) -> Result<Config>
 ```
 
-Runs during boot to produce the `Config` passed into `boot`. The default is `env.load()` (the standard `config/{env}.yaml` file resolution). Override to load configuration from a different source (e.g. a remote config service) while still returning a `Config`.
+Runs at the start of a command to produce the `Config` passed into `boot`. The default is `env.load()` (the standard `config/{env}.yaml` file resolution). Override to load configuration from a different source (e.g. a remote config service) while still returning a `Config`.
 
 ### `after_context` — post-process `AppContext`
 
@@ -118,7 +119,7 @@ Adding to `shared_store` needs no rebuild at all — it's interior-mutable, so `
 async fn before_run(_app_context: &AppContext) -> Result<()>
 ```
 
-Runs before the app starts serving/running (applies to the server and to other run modes such as tasks/jobs, not only HTTP serve). Use it to load or warm resources that don't belong on `AppContext` itself.
+Runs before the app starts, in every [start mode](/docs/explanation/architecture#startmode-what-actually-runs-in-this-process): the server and a worker alone. Commands such as `cargo loco task` do not run it. Use it to load or warm resources that don't belong on `AppContext` itself.
 
 ### `serve` — the HTTP serve loop
 
@@ -134,4 +135,4 @@ Runs when the app is started in server mode. The default binds a `TcpListener`, 
 fn app_version() -> String
 ```
 
-Called wherever Loco reports its version (e.g. `cargo loco version`, `/_ping`/`/_health` style diagnostics). Default is the literal `"dev"`; override to compose a real version string, e.g. from `CARGO_PKG_VERSION` plus a git SHA.
+What `cargo loco version` and `cargo loco --version` print. Default is the literal `"dev"`; override to compose a real version string, e.g. from `CARGO_PKG_VERSION` plus a git SHA.

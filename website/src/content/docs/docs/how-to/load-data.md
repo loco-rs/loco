@@ -13,9 +13,10 @@ This is a good fit for data that's read far more often than it changes: machine 
 
 ```
 $ cargo loco g data stocks
-added: "data/stocks/data.json"
-added: "src/data/stocks.rs"
-injected: "src/data/mod.rs"
+skipped (exists): src/data/mod.rs
+added: data/stocks/data.json
+added: src/data/stocks.rs
+injected: src/data/mod.rs
 * Data loader `Stocks` was added successfully.
 ```
 
@@ -46,7 +47,7 @@ pub async fn load_json_file<T: DeserializeOwned>(path: &str) -> Result<T>;
 pub fn load_json_file_sync<T: DeserializeOwned>(path: &str) -> Result<T>;
 ```
 
-Both resolve `path` relative to a data folder — `data/` by default. Call `data::stocks::get()` from anywhere to read the in-memory copy, loaded once for the life of the process; it's cheap to call as many times as you like. Call `data::stocks::read()` if you instead want to re-read straight from disk on every call (this pays an I/O cost each time).
+Both resolve `path` relative to a data folder — `data/` by default. Call `data::stocks::get()` from anywhere to read the in-memory copy, loaded once for the life of the process; it's cheap to call as many times as you like. When the file is missing or does not parse, `get()` returns the struct's `Default` instead of an error. Call `data::stocks::read()` if you instead want to re-read straight from disk on every call (this pays an I/O cost each time).
 
 ## 4. Point at a different data folder (optional)
 

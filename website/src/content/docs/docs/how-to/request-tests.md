@@ -113,7 +113,7 @@ Use `save_cookies` when a flow sets the cookie itself, such as posting the sign-
 app.ctx.clock.travel(chrono::Duration::minutes(16)); // the reset link has now expired
 ```
 
-`freeze()`, `travel_to(..)` and `travel_back()` work too. App code must read the time through `ctx.clock.now()` or `loco_rs::clock::now()`. Redis TTLs, queued jobs and the scheduler run on wall time.
+`freeze()`, `travel_to(..)` and `travel_back()` work too. App code must read the time through `ctx.clock.now()` or `loco_rs::clock::now()`. Redis TTLs and the scheduler run on wall time.
 
 ## Verify it
 

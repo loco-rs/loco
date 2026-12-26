@@ -1,6 +1,6 @@
 ---
 title: The configuration model
-description: How Loco resolves an environment, which config file wins, why YAML is rendered through a template pass first, and how secrets flow in without a dedicated vault type.
+description: How Loco resolves an environment, which config file wins, why YAML is rendered through a template pass first, and how secrets flow in.
 sidebar:
   order: 4
 ---
@@ -9,7 +9,7 @@ Every subsystem described elsewhere in this cluster — the DB pool, the queue b
 
 ## Why a typed config struct, not ad-hoc env vars
 
-The alternative most hand-rolled Axum services fall into is reading a scatter of environment variables (`DATABASE_URL`, `PORT`, `RUST_LOG`, ...) directly in `main()`, each parsed and defaulted slightly differently, with no single place that shows what the app's full configuration surface even is. Loco instead deserializes the whole environment file into one `Config` struct (`src/config/mod.rs`), with every sub-area — `server`, `database`, `logger`, `queue`, `cache`, `mailer`, `auth`, `workers` — as a typed field with `serde` defaults where a sane one exists and a hard requirement (a missing-field deserialize error at boot) where there isn't one. This is the same "prefer a built-in over hand-wiring" bias covered in [Why batteries included](/docs/explanation/why-batteries-included), applied specifically to app configuration: you get one document that *is* the app's configuration surface, checked at boot rather than discovered at the call site that happens to read an env var.
+The alternative most hand-rolled Axum services fall into is reading a scatter of environment variables (`DATABASE_URL`, `PORT`, `RUST_LOG`, ...) directly in `main()`, each parsed and defaulted slightly differently, with no single place that shows what the app's full configuration surface even is. Loco instead deserializes the whole environment file into one `Config` struct (`src/config/mod.rs`), with every sub-area — `server`, `database`, `logger`, `queue`, `cache`, `storage`, `mailer`, `auth`, `workers` and the rest — as a typed field with `serde` defaults where a sane one exists and a hard requirement (a missing-field deserialize error at boot) where there isn't one. This is the same "prefer a built-in over hand-wiring" bias covered in [Why batteries included](/docs/explanation/why-batteries-included), applied specifically to app configuration: you get one document that *is* the app's configuration surface, checked at boot rather than discovered at the call site that happens to read an env var.
 
 ## Which environment, and which file
 
@@ -21,6 +21,8 @@ Two independent questions get resolved before any YAML is even opened:
 2. `RAILS_ENV`
 3. `NODE_ENV`
 4. falls back to `"development"`
+
+All three are looked up in the process environment first, then in the base `.env` file.
 
 The `RAILS_ENV`/`NODE_ENV` fallbacks exist so that a Loco app dropped into infrastructure already standardized on Rails- or Node-style environment naming doesn't need a separate variable just for Loco.
 
@@ -52,7 +54,7 @@ Three tag forms are recognized, each rendered before YAML parsing ever runs:
 
 Rendering is purely textual: `<%= get_env(name="PORT", default="5150") %>` renders to the bare characters `5150`, and only then does `serde_yaml` parse the result and type it as an integer. A boolean or numeric field stays a boolean or numeric field — there's no need to quote a templated value just because it's templated.
 
-Under the hood, these tags still run through [Tera](https://keats.github.io/tera/): Loco translates the `<% %>` delimiters into Tera's native ones and renders the result. It can't use the obvious `Tera::one_off` shortcut, because that renders against a throwaway instance carrying only Tera's own built-ins — and `get_env(name=.., default=..)` is no longer one of them. Tera 1 shipped it; Tera 2 dropped it, leaving only `range` and `throw`. Since every Loco config depends on `get_env`, Loco registers its own implementation with Tera 1's semantics (return the variable if set, fall back to `default` if given, error if neither), which requires an instance it owns. Anything else Tera can do is available in a config file too, though `get_env` covers the overwhelming majority of real use.
+Under the hood, these tags still run through [Tera](https://keats.github.io/tera/): Loco translates the `<% %>` delimiters into Tera's native ones and renders the result. It can't use the obvious `Tera::one_off` shortcut, because that renders against a throwaway instance carrying only Tera's own built-ins — and `get_env(name=.., default=..)` is no longer one of them. Tera 1 shipped it; Tera 2 dropped it, leaving only `range` and `throw`. Since every Loco config depends on `get_env`, Loco registers its own implementation with Tera 1's semantics (return the variable if set, fall back to `default` if given, error if neither). Loco reads the process environment first and then, outside production, the `.env` files. The error names every missing variable at once, which requires an instance it owns. Anything else Tera can do is available in a config file too, though `get_env` covers the overwhelming majority of real use.
 
 ### Why `<% %>` and not `{{ }}`
 
@@ -60,18 +62,19 @@ Tera's own delimiters are `{{ }}`/`{% %}`, and earlier Loco versions used them d
 
 `<` is not a YAML indicator character, so `<%= ... %>` is an ordinary plain string scalar: the file parses as valid YAML *before* it's ever templated, and a formatter has nothing in it to restructure. This is the same trick Rails' ERB-in-`database.yml` has relied on for two decades.
 
-The legacy `{{ }}`/`{% %}` form still renders — this is not a breaking change, and existing config files keep working untouched — but using it now logs a deprecation warning, and it should be migrated to `<% %>` wherever a file might pass through a formatter (in practice, that's most places).
+The legacy `{{ }}`/`{% %}` form still renders — this is not a breaking change, and existing config files keep working untouched — but using it now prints a deprecation warning, and it should be migrated to `<% %>` wherever a file might pass through a formatter (in practice, that's most places).
 
 The practical implication: a config value that looks hardcoded may not be — always check for `<% %>` (or the legacy `{{ }}`) before assuming a YAML value is literal — and a value that needs to differ between "what's checked into git" and "what's true on this machine/host" belongs behind `get_env`, not behind a second config file.
 
-## Secrets: a convention, not a vault type
+## Secrets
 
-There is no dedicated `Secret` type or vault integration built into `Config`. A JWT secret, an SMTP password, a database URI — these are all just `String` fields on ordinary config structs (`auth.jwt.secret`, `mailer.smtp.auth.password`, `database.uri`). The secrets *model* is the composition of two things already covered above:
+`Config` has no dedicated `Secret` type. A JWT secret, an SMTP password, a database URI — these are all just `String` fields on ordinary config structs (`auth.jwt.secret`, `mailer.smtp.auth.password`, `database.uri`). What keeps them out of the shared YAML is one of three things:
 
 - Secret values are injected via `get_env(name=..)` at render time, so the checked-in YAML never contains the literal secret — only the name of the environment variable to read it from.
+- `credential(name=..)` reads a value from the environment's [encrypted credentials](/docs/reference/credentials), a file you can commit. Its key stays out of the repository.
 - Machine-local secrets that shouldn't even have an env-var name in shared code can go in `{env}.local.yaml` instead, which is expected to be gitignored entirely.
 
-This is deliberately unopinionated about *where* the environment variable itself comes from — a `.env` file, a process manager, a secrets manager injecting env vars at container start — because that's an operational concern outside the framework's scope, and Loco's contract stops at "a `String` field, populated from `get_env` or a local override file." One consequence worth knowing in advance: `auth.jwt.secret` specifically is expected to be valid **base64** (Loco base64-decodes it into the HMAC key) — a plain passphrase string will fail at the point the JWT extractor tries to decode it, not at config-load time.
+Printed configuration (`cargo loco config show`, `{:?}`) shows secrets as `[secret]`. Production does not start with a missing, short, placeholder or development secret. Where an environment variable itself comes from — a process manager, a secrets manager injecting env vars at container start — is up to you. One consequence worth knowing in advance: `auth.jwt.secret` specifically is expected to be valid **base64** (Loco base64-decodes it into the HMAC key) — production does not start with a plain passphrase, and elsewhere it fails when a token is signed or checked, not at config-load time.
 
 ## What this buys you day to day
 

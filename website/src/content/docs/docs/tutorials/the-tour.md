@@ -142,6 +142,8 @@ pub async fn comments_for_post(Record(post): Record<Post>) -> Result<Response> {
 }
 ```
 
+The generated `tests/requests/comments.rs` tests the `index` you just removed; delete it, with its `mod` line in `tests/requests/mod.rs`.
+
 Then draw the routes in `src/routes.rs`. Replace the two `allow_unauthenticated` blocks the generators wrote for `posts` and `comments` with one:
 
 ```rust
@@ -260,14 +262,16 @@ List and run it:
 
 ```sh
 $ cargo loco task
-posts_report        [Print every post's title]
+posts_report                  [Print every post's title]
+user:create                   [Create a user who can sign in. ...]
+user:delete                   [...]
 
 $ cargo loco task posts_report
 - Tour post
 done: 1 posts
 ```
 
-Tasks are compiled into your app binary and are environment-aware (`cargo loco task posts_report -e production` runs against production config) — a safer alternative to ad-hoc SQL against a live database. Tasks can also be triggered on a schedule; see [Write a one-off task](/docs/how-to/write-task) and [Schedule recurring jobs](/docs/how-to/schedule-jobs).
+Tasks are compiled into your app binary and are environment-aware (`LOCO_ACTOR=you cargo loco task posts_report -e production --write` runs it against the production config) — a safer alternative to ad-hoc SQL against a live database. Tasks can also be triggered on a schedule; see [Write a one-off task](/docs/how-to/write-task) and [Schedule recurring jobs](/docs/how-to/schedule-jobs).
 
 ## See everything you just wired
 
@@ -275,7 +279,7 @@ Tasks are compiled into your app binary and are environment-aware (`cargo loco t
 $ cargo loco routes
 ```
 
-lists every route across every controller — the scaffolded `posts` CRUD, the hand-written `comments` routes, the nested `posts/{id}/comments` route you added by hand, and the `/api/session` and `/api/passwords` routes that came with the database.
+lists every route across every controller — the scaffolded `posts` CRUD, the hand-written `comments` route, the nested `posts/{id}/comments` route you added by hand, and the `/api/session` and `/api/passwords` routes that came with the database.
 
 ## Next
 

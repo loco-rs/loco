@@ -11,7 +11,7 @@ This assumes a working app. For the full config-key/knob table for every built-i
 
 ## 1. Enable a built-in middleware via config
 
-Every middleware lives under `server.middlewares.<key>` in your environment YAML (`config/development.yaml`, `config/production.yaml`, ...). Most are disabled by default; a few (`catch_panic`, `etag`, `logger`, `request_id`, and `fallback` outside `Production`) are enabled unless you write the key at all.
+Every middleware lives under `server.middlewares.<key>` in your environment YAML (`config/development.yaml`, `config/production.yaml`, ...). Some are disabled by default. `catch_panic`, `etag`, `logger`, `request_id`, and `fallback` outside `Production`, are enabled as long as you do not write their key. `secure_headers` and `method_override` are enabled unless you set `enable: false`, and `limit_payload` always applies.
 
 Enable `remote_ip` (useful behind a proxy/load balancer) and `compression`:
 
@@ -24,7 +24,7 @@ server:
       enable: true
 ```
 
-> **Watch out:** for middlewares that are enabled *by default* (e.g. `etag`, `catch_panic`), writing the key at all — even as `{}` — replaces the framework's own default with the struct's own `#[serde(default)]`, which resolves `enable` to `false` unless you set `enable: true` explicitly. Don't add a middleware's key to config unless you also intend to set `enable`.
+> **Watch out:** for `catch_panic`, `etag`, `logger`, `request_id` and `fallback`, writing the key at all — even as `{}` — replaces the framework's own default with the struct's own `#[serde(default)]`, which resolves `enable` to `false` unless you set `enable: true` explicitly. Don't add one of these keys to config unless you also intend to set `enable`.
 
 ## 2. Verify it's registered
 
@@ -32,23 +32,32 @@ server:
 cargo loco middleware --config
 ```
 
-```sh
-limit_payload          {"body_limit":{"Limit":2000000}}
-cors                   (disabled)
-catch_panic            {"enable":true}
-etag                   {"enable":true}
-remote_ip              {"enable":true,"source":"RightmostXForwardedFor"}
-compression            {"enable":true}
-timeout_request        (disabled)
-static                 (disabled)
-secure_headers         {"enable":true,"preset":"rails","overrides":null}
-logger                 {"config":{"enable":true},"environment":"development"}
-request_id             {"enable":true}
-fallback               {"enable":true,"code":200,"file":null,"not_found":null}
-powered_by             {"ident":"loco.rs"}
+```
+ 1. powered_by             {"ident":"loco.rs"}
+ 2. method_override        {"enable":true}
+ 3. fallback               {"enable":true,"code":404,"file":null,"not_found":null}
+ 4. error_pages            {"pages":true}
+ 5. request_id             {"enable":true}
+ 6. logger                 {"config":{"enable":true},"environment":"development"}
+ 7. secure_headers         {"enable":true,"preset":"rails","overrides":null}
+ 8. compression            {"enable":true}
+ 9. remote_ip              {"enable":true,"source":"RightmostXForwardedFor"}
+10. etag                   {"enable":true}
+11. catch_panic            {"enable":true}
+12. limit_payload          {"body_limit":"2000000"}
+    host_authorization     (disabled)
+    respond_to             (disabled)
+    forgery_protection     (disabled)
+    content_security_policy (disabled)
+    spa                    (disabled)
+    static                 (disabled)
+    timeout_request        (disabled)
+    cors                   (disabled)
+    flash                  (disabled)
+    auth_session           (disabled)
 ```
 
-`cargo loco middleware` (without `--config`) prints just the enabled/disabled state.
+The enabled ones come first, in the order a request meets them. `cargo loco middleware` (without `--config`) leaves out the configuration.
 
 ## 3. Common examples
 

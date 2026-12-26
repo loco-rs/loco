@@ -89,6 +89,13 @@ use crate::jobs::notify_commenters::NotifyCommentersJob;
 {{hooks}}
 {{snippet}}
 }
+=== recipes/background-job.md: NewCommentJob
+struct NewCommentJob;
+impl Job for NewCommentJob {
+type Args = Comment;
+async fn perform(_ctx: &AppContext, _comment: Comment) -> Result<()> { Ok(()) }
+}
+{{snippet}}
 === recipes/background-job.md: perform_now
 use crate::{jobs::{notify_commenters::NotifyCommentersJob, resize::{ResizeArgs, ResizeJob}}, models::post::Post};
 async fn body(ctx: AppContext, post: Post, upload_id: i64) -> Result<()> {

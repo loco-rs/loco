@@ -143,6 +143,6 @@ In token mode, a post without the field or header gets `403` with
 
 ## Next
 
-- [Middleware catalog](/docs/reference/middleware/#10-forgery_protection) lists every knob.
+- [Middleware catalog](/docs/reference/middleware/#11-forgery_protection) lists every knob.
 - [Render views](/docs/how-to/render-views/) covers the Tera templates the
   token functions run in.

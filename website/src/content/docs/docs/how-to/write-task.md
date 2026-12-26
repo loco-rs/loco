@@ -13,7 +13,7 @@ Goal: run an ad-hoc, CLI-invokable operation (data fix, report, one-time migrati
 cargo loco generate task user_report
 ```
 
-This creates `src/tasks/user_report.rs`, adds `pub mod user_report;` to `src/tasks/mod.rs`, and registers it in `src/app.rs`:
+This creates `src/tasks/user_report.rs`, adds `pub mod user_report;` to `src/tasks/mod.rs`, registers it in `src/app.rs`, and writes a test in `tests/tasks/user_report.rs`:
 
 ```rust
 use loco_rs::{cli::output::say_args, prelude::*};
@@ -26,9 +26,14 @@ impl Task for UserReport {
             detail: "Task generator".to_string(),
         }
     }
-    async fn run(&self, _app_context: &AppContext, _vars: &task::Vars) -> Result<()> {
+    // Write it as `async fn run(..) -> Result<()>` once the body awaits something.
+    fn run(
+        &self,
+        _app_context: &AppContext,
+        _vars: &task::Vars,
+    ) -> impl std::future::Future<Output = Result<()>> + Send {
         say_args(format_args!("Task UserReport generated"));
-        Ok(())
+        std::future::ready(Ok(()))
     }
 }
 ```
@@ -110,6 +115,8 @@ General form:
 ```sh
 cargo loco task <TASK_NAME> [KEY:VALUE ...]
 ```
+
+Give `-e`/`--environment` before the first argument: what follows that goes to the task. In production a task needs `--write` and [`LOCO_ACTOR`](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production).
 
 ## 5. List all registered tasks
 

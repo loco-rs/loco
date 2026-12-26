@@ -63,7 +63,7 @@ impl Job for ReportJob {
 
 ## 3. Registration
 
-The generator did this. A job written by hand needs the same line, or a worker cannot run it:
+The generator did this. A job written by hand needs the same line. Without it `perform_later` returns an error that names the line to add:
 
 ```rust
 impl Hooks for App {
@@ -164,7 +164,7 @@ This needs the Postgres or SQLite queue. A job can also run a second time when i
 
 ## Tags
 
-Tags choose which worker process runs a job. Declare them on the job:
+Tags choose which worker process runs a job. A worker started with tags runs only jobs that have one of them, and a worker started without runs only jobs that have none. Declare them on the job:
 
 ```rust
 fn tags() -> &'static [&'static str] {

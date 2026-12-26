@@ -48,7 +48,7 @@ let same = User::find_by_password_reset_token(&token).await?;
 | cost | 19 MiB, 2 passes, 1 lane (the OWASP minimum) | `cost = 12` |
 | longest password | 1024 bytes | 72 bytes |
 
-Both kinds of digest are accepted whatever the setting, so users moved from Rails (bcrypt) or from Loco 1.x (Argon2id) keep their passwords. When a user signs in with `authenticate_by` and the stored digest is of the other kind, or of another cost, it is replaced by one of the kind set here. The replacement also ends that user's open reset links.
+Both kinds of digest are accepted whatever the setting, so users moved from Rails (bcrypt) or from Loco 1.x (Argon2id) keep their passwords. With `algorithm = argon2id`, a sign-in through `authenticate_by` replaces a bcrypt digest, or an Argon2id one made with less work, by one with the settings above. With bcrypt nothing is replaced. The replacement also ends that user's open reset links.
 
 `authenticate_by` does the same hashing whether or not the record exists, and whatever the password's length or the stored digest, so its time does not tell who has an account. It hashes on the blocking pool, at most one per CPU core at a time.
 
@@ -60,7 +60,7 @@ The options are `#[has_secure_password(recovery_password, algorithm = bcrypt, co
 
 For anything that is not a model's password.
 
-`loco_rs::hash` wraps Argon2id (`argon2` crate) for password hashing and a random alphanumeric generator for tokens. Unlike the JWT auth machinery, this module is **not** feature-gated — it's always available, with no Cargo feature to enable.
+`loco_rs::hash` wraps Argon2id (`argon2` crate) for password hashing and a random alphanumeric generator for tokens. `hash_password` and `verify_password` need the `auth` feature, which is on by default; `random_string` is always available.
 
 ## Hash a value
 
@@ -71,7 +71,7 @@ let hashed = hash::hash_password("the-users-plaintext-password")?;
 // store `hashed`, never the plaintext
 ```
 
-Both functions need the `auth` feature, which is on by default. `hash_password` uses Argon2id with a fresh random salt (`OsRng`) per call, so hashing the same password twice produces two different strings — that's expected; `verify_password` (below) handles the comparison. It returns Loco's `Result<String>`; a hashing failure surfaces as `Error::Message` via `Error::msg`.
+`hash_password` uses Argon2id with a fresh random salt (`OsRng`) per call, so hashing the same password twice produces two different strings — that's expected; `verify_password` (below) handles the comparison. It returns Loco's `Result<String>`; a hashing failure surfaces as `Error::Message` via `Error::msg`.
 
 ## Verify it against the hash
 

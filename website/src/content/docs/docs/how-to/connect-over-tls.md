@@ -7,7 +7,7 @@ sidebar:
 
 Goal: connect your app to a **managed** database or cache that requires (or should use) encryption in transit. Most cloud providers — AWS RDS/ElastiCache, Supabase, Neon, Azure, Upstash — either require TLS or strongly recommend it.
 
-Loco uses [rustls](https://github.com/rustls/rustls) with the pure-Rust `ring` provider for every TLS path, so none of this needs a system OpenSSL or a C toolchain.
+Loco uses [rustls](https://github.com/rustls/rustls) with the `ring` provider for every TLS path, so none of this needs a system OpenSSL.
 
 ## Postgres over TLS
 

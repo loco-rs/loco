@@ -7,7 +7,7 @@ sidebar:
 
 **Goal:** return server-rendered HTML from a controller using Loco's built-in [Tera](http://keats.github.io/tera/)-based view engine.
 
-This assumes a working app with the view engine initializer configured (the SaaS/HTML starters have this out of the box). If you generated an API-only app and are adding HTML for the first time, see step 5.
+This assumes a working app with the view engine initializer configured (an app created with server-side rendering has this out of the box). If you generated an API-only app and are adding HTML for the first time, see step 5.
 
 ## 1. Create a template
 
@@ -57,7 +57,7 @@ pub async fn render_home(ViewEngine(v): ViewEngine<TeraView>) -> Result<impl Int
 
 Draw its route in `src/routes.rs`, `routes.get("/home", controllers::dashboard::render_home);` — see [Add a controller](/docs/how-to/add-controller).
 
-`ViewEngine<E>` requires a `TeraLayer` `Extension` to be installed on the router; it panics with `"TeraLayer missing. Is the TeraLayer installed?"` if it isn't. This is wired up by the `ViewEngineInitializer` in `src/initializers/view_engine.rs` (present by default in HTML/HTMX starters) — see step 5 if you need to add it.
+`ViewEngine<E>` requires an `Extension` with the view engine to be installed on the router. Without it the request gets a `500`, and the log says `TeraLayer missing. Is the TeraLayer installed?`. The `ViewEngineInitializer` in `src/initializers/view_engine.rs` installs it (`loco new` writes one for apps with server-side rendering) — see step 5 if you need to add it.
 
 ## 4. Two ways to render
 
@@ -69,7 +69,7 @@ pub fn home(v: impl ViewRenderer) -> Result<impl IntoResponse> {
 }
 ```
 
-**`format::render()`** — a chainable builder when you need more than a bare 200 HTML body. It terminates with `.view(...)`, `.template(...)`, `.html(...)`, or `.json(...)`, and can add headers, an `ETag`, cookies, or a status code first:
+**`format::render()`** — a chainable builder when you need more than a bare 200 HTML body. It terminates with `.view(...)`, `.template(...)`, `.html(...)`, `.json(...)` or another body, and can add headers, an `ETag`, cookies, or a status code first:
 
 ```rust
 pub fn home(v: impl ViewRenderer) -> Result<impl IntoResponse> {
@@ -82,7 +82,7 @@ pub fn home(v: impl ViewRenderer) -> Result<impl IntoResponse> {
 
 `format::render()` also has a `.response()` escape hatch that returns the underlying `axum::http::response::Builder` if you need something the chain doesn't cover, and `.redirect(to)` / `.redirect_with_header_key(key, to)` for redirects (see [Respond with different formats](/docs/how-to/respond-formats)).
 
-For an inline template string with no file on disk, use `format::template(tmpl, data)` (or the builder's `.template(...)`) instead of `.view(...)`.
+For an inline template string with no file on disk, use `format::template(tmpl, data)` (or the builder's `.template(...)`) instead of `.view(...)`. Unlike a template file, it does not escape HTML in the values, so escape what a user typed: `{{ name | escape_html }}`.
 
 ## 5. Enabling the view engine on an API-only app
 
@@ -121,7 +121,7 @@ async fn initializers(_ctx: &AppContext) -> Result<Vec<Box<dyn Initializer>>> {
 }
 ```
 
-`TeraView::build()` loads templates from `assets/views` (`DEFAULT_ASSET_FOLDER = "assets"`). Use `TeraView::build_with_post_process(|tera| { ... })` instead if you need to register custom Tera functions (e.g. an i18n `t(...)` function) — see the demo app's `src/initializers/view_engine.rs` for a working example with `fluent-templates`.
+`TeraView::build()` loads the `.html` templates of `assets/views` (`DEFAULT_ASSET_FOLDER = "assets"`). A debug build loads them again when one changes. Use `TeraView::build_with_post_process(|tera| { ... })` instead if you need to register custom Tera functions (e.g. an i18n `t(...)` function) — see the demo app's `src/initializers/view_engine.rs` for a working example with `fluent-templates`.
 
 ## 6. Serving static assets referenced by your templates
 

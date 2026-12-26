@@ -38,12 +38,12 @@ server:
 
 | Key | Default | Purpose |
 |---|---|---|
-| `must_exist` | `true` | if `true`, a missing configured folder is a boot-time error |
+| `must_exist` | `true` | if `true`, a missing `folder.path` or `fallback` is a boot-time error |
 | `folder.uri` | `/static` | the URL prefix clients request under |
 | `folder.path` | `assets/static` | the on-disk folder served |
 | `fallback` | `assets/static/404.html` | page served, with `404`, when a requested file doesn't exist |
 | `precompressed` | `false` | serve a `.gz` sibling file instead of compressing on the fly, if one exists |
-| `cache_control` | `None` | e.g. `"max-age=31536000, public"`; set `null` to disable caching headers entirely |
+| `cache_control` | `None` | e.g. `"max-age=31536000, public"`; without it no `Cache-Control` header is sent |
 
 Reference the served files from HTML/templates as normal:
 
@@ -53,7 +53,7 @@ Reference the served files from HTML/templates as normal:
 
 ## 3. Disable the welcome-screen fallback if it's shadowing your assets
 
-Outside `Production`, Loco enables a separate `fallback` middleware by default (the "Loco welcome screen" for unmatched routes), and it takes precedence over `static`. If your static assets aren't showing up as expected in development, disable it:
+Outside `Production`, Loco enables a separate `fallback` middleware by default (the "Loco welcome screen" for unmatched routes). It replaces a `static` folder served at `uri: "/"`, which answers unmatched routes too; one under a prefix such as `/static` is not affected. To serve a folder at `/` in development, disable it:
 
 ```yaml
 server:
@@ -118,7 +118,7 @@ Your client-side router needs the same base (React Router's `basename: "/app"`).
 
 If the SPA is Loco's own clientside mode — a Vite/React frontend in `frontend/`, with TypeScript types generated from your Rust views — this config is already generated for you (mounted at `/`, pointing at `frontend/dist`). See [Build a typed React SPA](/docs/how-to/build-a-spa).
 
-Older apps serve the SPA with `static` and `fallback: "…/index.html"`. That still works, but it sends one `cache_control` for every response, sends the HTML of `index.html` (with `404`) for a missing `.js` file, and takes the only `static` slot.
+Older apps serve the SPA with `static` and `fallback: "…/index.html"`. That still works, but it sends one `cache_control` for every file, sends the HTML of `index.html` (with `404`) for a missing `.js` file, and takes the only `static` slot.
 
 The `spa` middleware always reads from disk, including with `embedded-assets` (section 6), so ship the build folder with the binary.
 
@@ -143,10 +143,12 @@ For single-binary deployment (no separate asset directory to ship or mount), ena
 loco-rs = { version = "...", features = ["embedded-assets"] }
 ```
 
-This is a **compile-time swap**, not a separate API — the same `server.middlewares.static` config key and knobs still apply, and your controllers/views don't change at all:
+This is a **compile-time swap**, not a separate API — the `static` middleware is still turned on by `server.middlewares.static`, and your controllers/views don't change at all:
 
 - the `static` middleware's implementation swaps from reading `assets/static/` off disk to serving files baked into the binary at build time
 - the Tera view engine (`TeraView`) likewise swaps to an embedded variant that serves compiled-in templates instead of reading `assets/views/` off disk
+
+Of the `static` keys, `enable`, `folder.uri`, `fallback` and `cache_control` matter in such a build. Leave `folder.uri` at `/static`: a file is served under its path in `assets/`. `must_exist`, `folder.path` and `precompressed` do nothing.
 
 The build looks for `assets/` in the directory `LOCO_APP_DIR` names. `loco new` sets it for apps with server-rendered pages:
 
@@ -158,15 +160,15 @@ LOCO_APP_DIR = { value = ".", relative = true }
 
 Without it the build looks in the directory that holds `target/`, so an older app that sets `CARGO_TARGET_DIR`, or that is a member of a workspace, needs these lines.
 
-At build time you'll see log output confirming what got embedded:
+`cargo build -vv` shows what got embedded. Without `-vv`, Cargo hides these lines, because they come from a dependency:
 
 ```
-warning: loco-rs@x.y.z: Discovered directories for assets:
-warning: loco-rs@x.y.z:   - /path/to/app/assets/static
-warning: loco-rs@x.y.z:   - /path/to/app/assets/views
-warning: loco-rs@x.y.z: Found asset: /path/to/app/assets/static/image.png -> /static/image.png
-warning: loco-rs@x.y.z: Found 6 asset files
-warning: loco-rs@x.y.z: Generated code for 6 static assets and 7 templates
+warning: loco-core@x.y.z: Discovered directories for assets:
+warning: loco-core@x.y.z:   - /path/to/app/assets/static
+warning: loco-core@x.y.z:   - /path/to/app/assets/views
+warning: loco-core@x.y.z: Found asset: /path/to/app/assets/static/image.png -> /static/image.png
+warning: loco-core@x.y.z: Found 6 asset files
+warning: loco-core@x.y.z: Generated code for 6 static assets and 7 templates
 ```
 
 Trade-offs: the binary grows by roughly the size of `assets/`, and any asset change requires a full recompile — there's no "edit and refresh" loop like serving from disk. Toggle the feature on/off per build profile (e.g. embedded for release, filesystem for local dev) if that recompile cost is a problem during active asset iteration.

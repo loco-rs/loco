@@ -36,7 +36,7 @@ Every middleware is `Option<T>`. When the key is **absent**, the framework's own
 default applies — and `catch_panic`, `etag`, `logger`, `request_id`, and (outside
 production) `fallback` default to **enabled**.
 
-The moment you write the key — even as an empty mapping `etag: {}` — the
+The moment you write the key of one of these — even as an empty mapping `etag: {}` — the
 struct's `#[serde(default)]` takes over, and that resolves `enable` to `false`.
 
 ```yaml
@@ -184,6 +184,7 @@ a P1 violation.
 ## Verifying
 
 ```sh
+cargo loco middleware  # the stack, outermost first, and what is disabled
 cargo loco routes      # shows registered routes
 cargo loco doctor      # config sanity
 ```

@@ -114,7 +114,7 @@ In production, starting a scheduler with `--config` needs `--write` and
 `LOCO_ACTOR`; a deployment names the file in `SCHEDULER_CONFIG` instead.
 
 Writing `config/scheduler.yaml` and running plain `cargo loco scheduler --list`
-gives `Scheduler(Empty)` — the file is never read. This is the most common
+fails with `schedulers not configured` — the file is never read. This is the most common
 scheduler mistake.
 
 The job block itself is the same either way:
@@ -150,8 +150,8 @@ Fields on a job:
 | `output` | `silent` or `stdout`; overrides the top-level default |
 
 **The cron expression starts with seconds**, not minutes:
-`sec min hour day-of-month month day-of-week year`. `0 0 3 * * *` is 3:00:00 AM
-daily. A 5-field crontab string copied from elsewhere will be misinterpreted.
+`sec min hour day-of-month month day-of-week [year]`, in UTC. `0 0 3 * * *` is
+3:00:00 AM daily. A 5-field crontab string copied from elsewhere is refused.
 
 `schedule` also accepts plain English, which Loco converts via
 `english-to-cron` — often clearer, and it sidesteps the seconds-field trap

@@ -40,7 +40,7 @@ async fn empty_object() -> Result<Response> {
 }
 
 async fn go_elsewhere() -> Result<Response> {
-    format::redirect("/dashboard") // axum::response::Redirect::to(..)
+    format::redirect("/dashboard") // 303 See Other
 }
 ```
 
@@ -66,7 +66,8 @@ Available builder methods:
 | `.status(code)` | set the response status (defaults to `200`) |
 | `.header(key, value)` | add a single response header |
 | `.etag(value)` | set the `ETag` header (errors on non-visible-ASCII input) |
-| `.cookies(&[Cookie, ..])` | add one `Set-Cookie` header per cookie |
+| `.cookies(&[Cookie, ..])` | add one `Set-Cookie` header per cookie (errors on an illegal value) |
+| `.session(session)` | send the session and its flash with the response (`auth` feature) |
 | `.response()` | escape hatch: hand back the raw `axum::http::response::Builder` |
 | `.redirect(to)` | `303 See Other` with `Location: <to>` |
 | `.redirect_with_header_key(key, to)` | same, but with a custom header instead of `Location` — e.g. `HX-Redirect` for HTMX |
@@ -79,7 +80,7 @@ async fn htmx_redirect() -> Result<Response> {
 
 ## 3. Content negotiation: respond differently per client
 
-Use the `RespondTo` extractor (or its wrapper `Format(pub RespondTo)`) to detect the request's format from `Content-Type` (checked first) or, failing that, `Accept`:
+Use the `RespondTo` extractor (or its wrapper `Format(pub RespondTo)`) to detect the request's format from `Content-Type` (checked first) or, failing that, `Accept`. A route drawn with `.defaults([("format", "json")])` has that format whatever the headers say:
 
 ```rust
 use loco_rs::prelude::*;
@@ -130,7 +131,7 @@ See [Handle errors](/docs/how-to/handle-errors) for what "the framework's defaul
 
 ## 5. One action, HTML or JSON: `format::respond_to`
 
-`format::respond_to` is the Rails `respond_to do |format|` block. Give it a branch per format; only the chosen branch runs. A request with no `Accept`/`Content-Type` (or an unrecognised one) gets the first branch, and a request for a format with no branch gets `406 {"error":"not_acceptable"}`:
+`format::respond_to` is the Rails `respond_to do |format|` block. Give it a branch per format; only the chosen branch runs. A request with no `Accept`/`Content-Type` (or an unrecognised one) gets the first branch, and a request for a format with no branch gets a `406` with `"error": "not_acceptable"`:
 
 ```rust
 use loco_rs::prelude::*;

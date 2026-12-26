@@ -72,7 +72,7 @@ curl 'http://127.0.0.1:5150/api/protected' --cookie 'auth_token=<TOKEN>'
 
 ## Multiple locations (tried in order)
 
-Set `location` to a YAML list instead of a single map. Loco tries each location in the order listed and uses the first one that yields a token — useful when, say, browser clients send a cookie but API clients send a Bearer header:
+Set `location` to a YAML list instead of a single map. Loco tries each location in the order listed and uses the first one that holds a token, valid or not — useful when, say, browser clients send a cookie but API clients send a Bearer header:
 
 ```yaml
 auth:

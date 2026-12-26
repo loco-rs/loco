@@ -45,16 +45,16 @@ Each returns `Result<U>` (always the `Err` arm), so `return unauthorized(msg)` t
 | Fn | HTTP status | Response body | Notes |
 |---|---|---|---|
 | `not_found()` | 404 | `{"error":"not_found","description":"Resource was not found"}` | Takes no message. |
-| `unauthorized(msg)` | 401 | `{"error":"unauthorized","description":"You do not have permission to access this resource"}` | `msg` is logged (`tracing::warn!`) but **not** sent to the client. |
+| `unauthorized(msg)` | 401 | `{"error":"unauthorized","description":"You do not have permission to access this resource"}` | `msg` is logged but **not** sent to the client. |
 | `bad_request(msg)` | 400 | `{"error":"Bad Request","description":"<msg>"}` | `msg` **is** sent to the client. |
 
 ## 2. Everything else falls through to 500
 
-`Error` is `#[non_exhaustive]` with ~28 more variants (`Orm`, `Model`, `IO`, `Tera`, `Message`, `InternalServerError`, ...). Only seven variants get a specific status; the framework's `IntoResponse` match ends in a wildcard arm — **every other variant becomes `500 Internal Server Error`** with body `{"error":"internal_server_error","description":"Internal Server Error"}`.
+`Error` is `#[non_exhaustive]` with many more variants (`Orm`, `Model`, `IO`, `Tera`, `Message`, `InternalServerError`, ...). Besides the three above, a status of their own have `CustomError`, `Http` (your own `HttpError`), `Validation`, the rejected bodies (`JsonRejection`, `AxumFormRejection`, `Multipart`), and `Model` and `Orm`, below. **Every other variant becomes `500 Internal Server Error`** with body `{"error":"internal_server_error","description":"Internal Server Error"}`.
 
-In practice this means: if you `?`-propagate an `std::io::Error`, a failed query, or anything else that converts into `Error` via `#[from]`, and you haven't matched it explicitly, the client gets a generic 500 — which is usually what you want (don't leak internals), and every response is logged at `tracing::error!` first regardless of variant, so you still see the real cause server-side.
+In practice this means: if you `?`-propagate an `std::io::Error`, a failed query, or anything else that converts into `Error` via `#[from]`, and you haven't matched it explicitly, the client gets a generic 500 — which is usually what you want (don't leak internals), and the error is logged, so you still see the real cause server-side.
 
-The one exception is an ORM error (`Orm`, or `Model` wrapping one): a missing row (`NotFound`, e.g. from `Post::find` or `.required()`) becomes 404, a unique violation or stale update 409, an aborted change 422, and a model validation failure gets the same response as `Validation`. Every other ORM error is still a 500.
+An ORM error (`Orm`, or `Model` wrapping one) has a status by its kind: a missing row (`NotFound`, e.g. from `Post::find` or `.required()`) becomes 404, a unique violation or stale update 409, an aborted change 422, a value the database cannot store (such as a NUL character in a text) 400, a full password-hashing queue 503, and a model validation failure gets the same response as `Validation`. Every other ORM error is a 500.
 
 The full variant → status table, including `Validation` (→ 422 by default, from the `validator` crate) and `JsonRejection` (→ axum's own rejection status), is in the [Error model reference](/docs/reference/errors).
 
@@ -88,11 +88,11 @@ async fn create(Json(params): Json<CreateParams>) -> Result<Response> {
 }
 ```
 
-`Error::CustomError(StatusCode, ErrorDetail)` passes both the status and the body through **unchanged** — it's the one variant the response mapping doesn't rewrite. `ErrorDetail::new(error, description)` sets both fields (an empty description collapses to `None`); `ErrorDetail::with_reason(error)` sets only `error`. The response body is always `{error, description, errors}` with `None` fields omitted from the JSON.
+`Error::CustomError(StatusCode, ErrorDetail)` passes both the status and the body through **unchanged**. `ErrorDetail::new(error, description)` sets both fields (an empty description collapses to `None`); `ErrorDetail::with_reason(error)` sets only `error`. The response body is always `{error, description, errors}` with `None` fields omitted from the JSON. For an error enum of your own, implement `HttpError` (in the prelude, with a derive) and `?` converts it, with the status you give it.
 
 ## 4. Convert a foreign error without a dedicated variant
 
-Use `Error::wrap`/`Error::msg` at a `?`/`.map_err(..)` call site to fold any `std::error::Error` into `Error::Any`/`Error::Message` (both fall through to the 500 catch-all above):
+Use `Error::wrap`/`Error::msg` at a `?`/`.map_err(..)` call site to fold any `std::error::Error + Send + Sync + 'static` into `Error::Any`/`Error::Message` (both fall through to the 500 catch-all above):
 
 ```rust
 let parsed: MyType = serde_json::from_str(&raw).map_err(Error::wrap)?;
@@ -113,13 +113,13 @@ let user = users.first().or_err("no users loaded")?;
 
 If an endpoint needs to render errors differently for HTML vs. JSON clients, match on both the fallible call's `Result` and the negotiated format in one place — see [Respond with different formats](/docs/how-to/respond-formats#4-combine-format-negotiation-with-error-handling).
 
-Note the boundary: that negotiation is something *your handler* does. An `Error` that propagates out of a handler is rendered by the framework's own `IntoResponse`, which always emits JSON (`{"error": ..., "description": ...}`) regardless of the request's `Accept` header. If an HTML client must see an HTML error page, catch the `Result` in the handler as above rather than letting the error propagate.
+Note the boundary: that negotiation is something *your handler* does. An `Error` that propagates out of a handler is rendered by the framework as JSON (`{"error": ..., "description": ...}`). A browser (a request whose `Accept` prefers `text/html`) gets the page `assets/views/errors/<status>.html` instead, when the app has a view engine and that template; apps created with server-side rendering start with `404.html` and `500.html`. In development a server error shows a debug page. Catch the `Result` in the handler, as above, when one endpoint needs something else.
 
 ## Verify
 
 ```sh
 curl -i localhost:5150/notes/999999   # -> 404 {"error":"not_found",...}
-curl -i -X POST localhost:5150/auth/login -d '{"email":"x","password":"y"}' -H 'content-type: application/json'
+curl -i -X POST localhost:5150/api/session -d '{"email":"x","password":"y"}' -H 'content-type: application/json'
 # -> 401 {"error":"unauthorized",...}
 ```
 
