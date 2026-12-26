@@ -1205,9 +1205,6 @@ async fn adapters__postgresql__json__test_default() {
     if loco_orm_conformance::oracle::rails_skipped() {
         return;
     }
-    if known_gap(TestDialect::Postgres, "document-default-of-a-new-record") {
-        return;
-    }
     let mut m = table().await;
     permissions_default(&mut m, ["L25", "L26"]).await;
 }
@@ -1215,9 +1212,6 @@ async fn adapters__postgresql__json__test_default() {
 #[tokio::test]
 async fn adapters__sqlite3__json__test_default() {
     if loco_orm_conformance::oracle::rails_skipped() {
-        return;
-    }
-    if known_gap(TestDialect::Sqlite, "document-default-of-a-new-record") {
         return;
     }
     let mut m = table().await;
@@ -1242,18 +1236,12 @@ async fn adapters__postgresql__json__test_default_before_type_cast() {
     if loco_orm_conformance::oracle::rails_skipped() {
         return;
     }
-    if known_gap(TestDialect::Postgres, "document-default-of-a-new-record") {
-        return;
-    }
     check_with_defaults("L30").await;
 }
 
 #[tokio::test]
 async fn adapters__sqlite3__json__test_default_before_type_cast() {
     if loco_orm_conformance::oracle::rails_skipped() {
-        return;
-    }
-    if known_gap(TestDialect::Sqlite, "document-default-of-a-new-record") {
         return;
     }
     check_with_defaults("L27").await;

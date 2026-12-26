@@ -134,6 +134,7 @@ impl<M: Model, S, L: Clone> Scoped<M, S, L> {
         let mut ast = self.scope.clone().into_ast();
         ast.and_filter(crate::model::row_filter::<M>(record));
         ast.limit = Some(1);
+        crate::exec::Executor::__dirty_cache(db);
         crate::query::fetch_models::<M, E>(ast, db)
             .await?
             .into_iter()
@@ -170,4 +171,20 @@ impl<M: Model, S, L: Clone> Scoped<M, S, L> {
             query
         }
     }
+}
+
+/// The query type of a `#[scopes]` block, over another scope type: where the macro looks a scope's
+/// name up among the methods of [`Query`].
+#[doc(hidden)]
+pub trait ScopedQuery {
+    /// The same query, where no scope trait is implemented.
+    type Elsewhere;
+}
+
+/// The scope type of [`ScopedQuery::Elsewhere`].
+#[doc(hidden)]
+pub struct Elsewhere<S>(std::marker::PhantomData<fn() -> S>);
+
+impl<M, S, L> ScopedQuery for Query<M, S, L> {
+    type Elsewhere = Query<M, Elsewhere<S>, L>;
 }

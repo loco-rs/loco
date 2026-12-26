@@ -4,7 +4,7 @@
 #![allow(non_snake_case)]
 use loco_orm::Graph;
 use loco_orm_conformance::ar::assoc::nq::{NqBoy, NqBoyFace, NqBoyInterest};
-use loco_orm_conformance::ar::va::{VaReply, VaTopic};
+use loco_orm_conformance::ar::va::{VaReply, VaTopicSaving};
 use loco_orm_conformance::prelude::*;
 
 /// A boy with two interests built on it (`boy.interests << [i1, i2]`), the first and the second
@@ -86,7 +86,7 @@ async fn validations__association_validation__test_validates_associated_marked_f
         } else {
             reply
         };
-        Graph::create(VaTopic::new()).has_many(VaTopic::replies, reply)
+        Graph::create(VaTopicSaving::new()).has_many(VaTopicSaving::replies, reply)
     };
     check("L45", &topic(false).validate().is_err());
     // `t.replies.first.mark_for_destruction`

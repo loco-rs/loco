@@ -369,9 +369,6 @@ async fn adapters__postgresql__hstore__test_default() {
     if rails_skipped() {
         return;
     }
-    if known_gap(TestDialect::Postgres, "document-default-of-a-new-record") {
-        return;
-    }
     let cx = setup().await;
     raw::execute(
         "ALTER TABLE hstores ADD COLUMN permissions hstore DEFAULT '\"users\"=>\"read\", \"articles\"=>\"write\"'",

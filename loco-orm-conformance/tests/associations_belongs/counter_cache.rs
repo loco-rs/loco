@@ -723,11 +723,6 @@ async fn counter_cache__test_reset_counter_of_has_many_through_association() {
 /// (L299), then the stored one after a reload (L300).
 #[tokio::test]
 async fn counter_cache__test_counters_are_updated_both_in_memory_and_in_the_database_on_create() {
-    if known_gap(Dialect::Sqlite, "counter-cache-in-memory")
-        || known_gap(Dialect::Postgres, "counter-cache-in-memory")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let car = Graph::create(CdCar::new().set(CdCar::engines_count, Some(0)))
@@ -744,11 +739,6 @@ async fn counter_cache__test_counters_are_updated_both_in_memory_and_in_the_data
 /// `Car.new(engines_count: nil)`: the count column starts NULL and the two engines make it 2.
 #[tokio::test]
 async fn counter_cache__test_counter_caches_are_updated_in_memory_when_the_default_value_is_nil() {
-    if known_gap(Dialect::Sqlite, "counter-cache-in-memory")
-        || known_gap(Dialect::Postgres, "counter-cache-in-memory")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let car = Graph::create(CdCar::new().set(CdCar::engines_count, None))
@@ -1216,11 +1206,6 @@ async fn counter_cache__test_counter_cache_column() {
 /// `any?` and `none?` each ask the database: five statements.
 #[tokio::test]
 async fn counter_cache__test_inactive_counter_cache() {
-    if known_gap(Dialect::Sqlite, "counter-cache-in-memory")
-        || known_gap(Dialect::Postgres, "counter-cache-in-memory")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let car = Graph::create(CdCar::new())
@@ -1253,15 +1238,9 @@ async fn counter_cache__test_inactive_counter_cache() {
 }
 
 /// `counter_cache: { active: true }`: `size`, `empty?`, `any?` and `none?` are answered from the
-/// column with no statement (L502); `count` asks the database (L509). Here only `size` reads the
-/// column (`counter-cache-predicates`).
+/// column with no statement (L502); `count` asks the database (L509).
 #[tokio::test]
 async fn counter_cache__test_active_counter_cache() {
-    if known_gap(Dialect::Sqlite, "counter-cache-predicates")
-        || known_gap(Dialect::Postgres, "counter-cache-predicates")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let saved = Graph::create(Car::new())
@@ -1273,13 +1252,13 @@ async fn counter_cache__test_active_counter_cache() {
         .unwrap();
     check("L499", &saved.custom_tires_count);
     let car = saved.reload().on(&tx).await.unwrap();
-    let tires = || car.related(Car::tires);
+    let tires = car.assoc(Car::tires);
     let ((size, empty, any, none), sql) = Box::pin(capture(async {
         (
-            car.assoc(Car::tires).size().on(&tx).await,
-            tires().is_empty().on(&tx).await,
-            tires().exists().on(&tx).await,
-            tires().has_none().on(&tx).await,
+            tires.size().on(&tx).await,
+            tires.is_empty().on(&tx).await,
+            tires.any().on(&tx).await,
+            tires.has_none().on(&tx).await,
         )
     }))
     .await;

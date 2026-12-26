@@ -1874,11 +1874,6 @@ pub struct ReadonlyAuthorPost {
 /// the association writes it without an error.
 #[tokio::test]
 async fn base__test_readonly_attributes_on_belongs_to_association() {
-    if known_gap(OracleDialect::Sqlite, "readonly-foreign-key")
-        || known_gap(OracleDialect::Postgres, "readonly-foreign-key")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let readonly: Vec<&str> = ReadonlyAuthorPost::COLUMNS

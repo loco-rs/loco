@@ -149,7 +149,7 @@ The derived table name follows Rails' inflector: a word already ending in `s` is
 | Attribute | Meaning |
 |---|---|
 | `#[column(name = "type")]` | exact column name (always quoted); use when the name is a Rust keyword, differs in case, or collides with a verb (§2.6) |
-| `#[column(readonly)]` | Rails `attr_readonly`: the create shape sets it, the changeset has no setter and no `set_some` for it; an attempt to write it after create does not compile; an upsert's `update_all_columns()` skips it; a query-level `update_all` has no setter for it either (stricter than Rails) |
+| `#[column(readonly)]` | Rails `attr_readonly`: the create shape sets it, the changeset has no setter and no `set_some` for it; an attempt to write it after create does not compile; an upsert's `update_all_columns()` skips it; a query-level `update_all` has no setter for it either (stricter than Rails). A write that reaches the column without naming it is refused with `Error::ReadonlyAttribute` where Rails raises: an association writer that moves a stored record, nested attributes, the `Graph`, `touch`, `increment`, and `has_one(.., dependent = nullify)`. Rails' `update_all` routes write it: `remove`, `clear` and `set` letting a child of a `has_many` go, `has_many(.., dependent = nullify)`, `touch_all` and `counters` (D4500) |
 | `#[column(default)]` | the database has a default; the field is optional in `M::new()` and read back after insert |
 | `#[column(generate = path)]` | `path: fn() -> T` fills the column on create (and `insert_many`, `upsert`) when the caller left it unset, before validation; a value the caller sets wins; the field is optional in `M::new()` |
 | `#[column(generate)]` | no default: a `before_validation` / `before_create` callback fills it with `Draft::set`; still unset at the INSERT is `Error::Validation` (`ErrorKind::Blank`) and no statement runs |
@@ -252,7 +252,10 @@ For `struct Post` in module `m`:
    each implementing `Column` or `Relation`.
 3. Associated constants on the struct, one per marker, with the field's name:
    `Post::title` (a value of type `post::title`). These are what application code
-   writes; the marker types are never named by hand.
+   writes; the marker types are never named by hand. The constant of a column has the field's
+   visibility, so a private field's column is named only in the model's module. An association
+   declared elsewhere needs the other model's key column to be visible there. Relation constants
+   are `pub`.
 4. The create shape `NewPost<State>` and `Post::new()` (§6.1).
 5. The changeset `PostChanges<T>` (§6.3): a generated type around `Changes<Post, T>`
    whose setters are inherent, so `post.change().set(Post::title, ..)` needs no import. It is
@@ -2509,7 +2512,8 @@ writes still empty the cache (`uncached(dirties: true)`); `uncached_clean` leave
 (`dirties: false`); `cached` inside turns caching back on. `Query::skip_query_cache()` bypasses
 the cache for that query and for the relations it preloads. The cache lives in the `Cached`
 value and its views, never in a thread or task: a statement sent on the inner executor or
-another connection neither reads nor empties it (call `clear`). `Cached<Db>` has no
+another connection neither reads nor empties it (call `clear`). A write through a `Cached` empties the
+others over its pool, and those of the blocks the task is in over any pool; a `reload` empties it too. `Cached<Db>` has no
 multi-statement writes; open `cache.transaction(..)` for them. Rails: `ActiveRecord::Base.cache
 { }`, `uncached`, `skip_query_cache!`; the middleware, thread-local and per-pool parts are
 the ambient connection and have no counterpart.
@@ -2818,7 +2822,7 @@ model it once described has changed or gone. Models are not importable from
 | `add_timestamps(table)` / `remove_timestamps(table)` | each other (`created_at` + `updated_at`, `timestamptz NOT NULL`); `_with(table, \|c\| …)` applies the closure to both columns |
 | `add_check_constraint(table, name, sql)` / `remove_check_constraint(table, name, sql)` | each other; `remove_check_constraint_if_exists(..)` skips a missing one |
 | `create_enum(name, values)` / `drop_enum(name, values)` | each other |
-| `add_enum_value(name, value)` | none (PostgreSQL cannot remove one) |
+| `add_enum_value(name, value)`; `add_enum_value_with(name, value, \|v\| …)` takes `before`, `after` and `if_not_exists` | none (PostgreSQL cannot remove one) |
 | `create_view(name, sql)` / `drop_view(name, sql)` | each other |
 | `execute(sql)` | none; `execute_with_down(up_sql, down_sql)` is reversible |
 | `run(step)` — an async data step given a `&Transaction` | none; `run_with_down(up, down)` — not provided yet (deferred: migration-data-steps); today a data step is `execute` / `execute_with_down` or an `up`/`down` pair |
@@ -3373,7 +3377,7 @@ The methods of the types above that no row of §§11.1–11.3 spells out, groupe
 | `add_reference`, `remove_reference`, `add_foreign_key`, `remove_foreign_key` | same; `polymorphic: true` is `add_morph` / `remove_morph` | shipped |
 | `add_check_constraint` (`validate: false`), `remove_check_constraint`, `validate_check_constraint` | `add_check_constraint` (`add_check_constraint_not_valid`), `remove_check_constraint`, `validate_check_constraint` (PostgreSQL) | shipped |
 | `columns`, `column_exists?`, `table_exists?`, `view_exists?`, `data_source_exists?`, `data_sources`, `primary_keys`, `indexes`, `index_exists?`, `index_name_exists?`, `foreign_keys`, `foreign_key_exists?`, `check_constraints`, `check_constraint_exists?`, `unique_constraints` | `db.schema()` (§10.7): `columns` / `column` / `column_exists`, `table_exists`, `view_exists`, `data_source_exists`, `data_sources`, `primary_key`, `indexes` / `index_named`, `index_exists`, `index_name_exists`, `foreign_keys`, `foreign_key_exists` / `foreign_key_exists_on` / `foreign_key_name_exists`, `check_constraints`, `check_constraint_name_exists`, `unique_constraints`; typed forms `columns_of::<M>()`, `column_of(M::col)` and friends | shipped |
-| `create_enum`, `drop_enum`, `add_enum_value` | same | shipped |
+| `create_enum`, `drop_enum`, `add_enum_value` (`before:`, `after:`, `if_not_exists:`) | same (`add_enum_value_with`) | shipped |
 | `execute`, `reversible`, `up_only`, `revert`, `revert SomeMigration` | `execute`, `execute_with_down`, `reversible`, `up_only`, `revert`, `revert_migration(&SomeMigration)` | shipped |
 | `db:migrate`, `db:rollback`, `db:migrate:status`, `db:migrate:redo`, `db:reset` | `Migrator::up`, `down`, `status`, `redo`, `reset` | shipped |
 | `schema.rb`, `db:schema:dump` | `db.dump_schema(&DumpOptions)`, `dump_schema_versions` | shipped |
@@ -3638,7 +3642,7 @@ A statement that would bind more than `SqlDialect::BIND_LIMIT` variables (the dr
 
 `Model::new_from(&record)` is a create shape holding every column but the key and the record timestamps (Rails `dup`); the create shape is `Clone`. A column whose value equals its `#[column(initial = f)]` is not a change of a new record (`will_save_change_to`). `#[model(table_prefix = "..", table_suffix = "..", singular)]` shape the derived table name (`<prefix><name><suffix>`, `singular` keeps the singular); an explicit `table = ".."` is used as written. `Callbacks::before_save_in(draft, op, db)` is a `before_create`/`before_update` that receives a `Primary` executor and may write other rows; an `Err` stops the write, and a hooked update inside a transaction runs in a savepoint so the hook's rows go back with it. `Callbacks::before_commit_in(&self, op, tx)` writes inside the committing transaction (before the COMMIT, once per row) and `Callbacks::after_commit_in(&self, op, db)` writes on the pool after it; they take concrete `&Transaction`/`&Db`, and a write made by `after_commit_in` runs its own hook, so a model guards by `op`.
 
-Built rows: `Built::read(col)` reads an unsaved built row as a record: the value the shape sets, else the zero of a `NOT NULL` column with a database default (`#[column(default)]`), else `None`; `get` answers only the set values (guide §159).
+Built rows: `Built::read(col)` reads an unsaved built row as a record: the value the shape sets, else the zero of a `NOT NULL` column with a database default (`#[column(default)]`), else `None`; `get` answers only the set values (guide §159). `Build::unsaved(&db)` reads the table's literal defaults for the columns the shape leaves out, of every column type a model can have; a time without an offset is a wall time in the pool's `default_timezone`, and a default the database computes (`now()`) is `None`, as in Rails.
 
 Scoped nested create: `Query::create_with_nested(Parent::children, params)` is Rails `create_with(children_attributes: [..])`; `.create(new, db)` merges the relation's pinned values under `new` and saves the parent with its children, `.find_or_create_by(cond, new, db)` creates only on a miss (guide §158).
 
