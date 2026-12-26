@@ -42,11 +42,11 @@ For a small app with a database, on four cores:
 
 With `lto = "fat"` every later release build is slow too, because the whole program is optimised again. Measure your own app before you choose.
 
-On Linux with glibc 2.36 or later (Debian 12, Ubuntu 24.04), `RUSTFLAGS="-C link-arg=-Wl,-z,pack-relative-relocs"` makes the file about 1.5 MB smaller. The binary doesn't start on an older glibc.
+On Linux with glibc 2.36 or later (Debian 12, Ubuntu 24.04), `RUSTFLAGS="-C link-arg=-Wl,-z,pack-relative-relocs"` makes the file about 1.5 MB smaller and saves about 1 MB of memory. The binary doesn't start on an older glibc. The generated `Dockerfile` already sets this flag, for its own build only.
 
 ## 2. Build an image (optional)
 
-An app from `loco new` already has a `Dockerfile` and a `.dockerignore`. The image compiles a static binary on `rust:1.98-alpine`, builds a `frontend/` on `node:22-alpine` when the app has one, and runs on `alpine:3.22` as a user without privileges. Its entrypoint, `bin/docker-entrypoint`, runs `db prepare` before the server starts. With `loco new --kamal` there is also a `config/deploy.yml` for [Kamal](https://kamal-deploy.org).
+An app from `loco new` already has a `Dockerfile` and a `.dockerignore`. The image compiles on `rust:1.98-slim-trixie`, builds a `frontend/` on `node:22-alpine` when the app has one, and runs on `debian:trixie-slim` as a user without privileges. An Alpine image is smaller (21 MB to download instead of 47), but a server built for its C library, musl, is slower: with 64 connections on 4 cores, showing one record gave 27% fewer requests per second. Its entrypoint, `bin/docker-entrypoint`, runs `db prepare` before the server starts. With `loco new --kamal` there is also a `config/deploy.yml` for [Kamal](https://kamal-deploy.org).
 
 ```sh
 docker build -t myapp .
@@ -63,7 +63,7 @@ cargo loco generate deployment docker
 
 This writes two files to your project root:
 
-- `Dockerfile` — multi-stage build: compiles with `cargo build --release` in a `rust:1.95.0-slim` builder stage, then copies just the compiled binary and `config/` into a slim `debian:bookworm-slim` runtime image. If your app has a `frontend/package.json` (client-side rendering), it also installs Node and runs `npm install && npm run build` in the builder stage. If `server.middlewares.static_assets` is configured, the folders it points to are copied into the final image too.
+- `Dockerfile` — multi-stage build: compiles with `cargo rustc --release` in a `rust:1.95.0-slim-trixie` builder stage, then copies just the compiled binary and `config/` into a slim `debian:trixie-slim` runtime image. If your app has a `frontend/package.json` (client-side rendering), it also installs Node and runs `npm install && npm run build` in the builder stage. If `server.middlewares.static_assets` is configured, the folders it points to are copied into the final image too.
 - `.dockerignore` — excludes `target/`, `.git`, every `.env` file and other build artifacts from the Docker build context.
 
 This image runs `start --all` and does not touch the database, so run `db prepare` as a step of your release: `docker run --env-file .env.production myapp db prepare --write`.
