@@ -1032,11 +1032,7 @@ async fn scoping__default_scoping__test_additional_conditions_are_anded_with_the
     // `where_clause.ast.children`: the default scope's condition and the one added.
     let sql = scope.to_sql(cx.db().dialect()).unwrap();
     check("L672", &conditions(&sql).len());
-    let rows = scope
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
+    let rows = scope.all().on(&tx).await.unwrap();
     check("L673", &rows);
 }
 
@@ -1050,11 +1046,7 @@ async fn scoping__default_scoping__test_additional_conditions_in_a_scope_are_and
     // `where_clause.ast.children`: the default scope's condition and the one added.
     let sql = scope.to_sql(cx.db().dialect()).unwrap();
     check("L678", &conditions(&sql).len());
-    let rows = scope
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
+    let rows = scope.all().on(&tx).await.unwrap();
     check("L679", &rows);
 }
 
@@ -1071,11 +1063,7 @@ async fn scoping__default_scoping__test_a_scope_can_remove_the_condition_from_th
         _ => "Arel::Nodes::And",
     };
     check("L684", &ArelClass(class));
-    let rows = scope
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
+    let rows = scope.all().on(&tx).await.unwrap();
     let ids: Vec<_> = rows.into_iter().map(|d| d.id.into_inner()).collect();
     check("L685", &ids);
 }

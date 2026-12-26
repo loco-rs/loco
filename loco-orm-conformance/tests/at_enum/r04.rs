@@ -149,9 +149,7 @@ async fn enum__test_assign_false_value_to_a_field_defined_as_not_boolean() {
 
 #[tokio::test]
 async fn enum__test_assign_false_value_to_a_field_defined_as_boolean() {
-    if known_gap(Dialect::Sqlite, "enum-boolean")
-        || known_gap(Dialect::Postgres, "enum-boolean")
-    {
+    if known_gap(Dialect::Sqlite, "enum-boolean") || known_gap(Dialect::Postgres, "enum-boolean") {
         return;
     }
     let _cx = Cx::new(FIXTURES).await;
@@ -183,9 +181,7 @@ async fn enum__test_attribute_before_type_cast() {
 
 #[tokio::test]
 async fn enum__test_find_via_where_should_be_type_casted() {
-    if known_gap(Dialect::Sqlite, "enum-boolean")
-        || known_gap(Dialect::Postgres, "enum-boolean")
-    {
+    if known_gap(Dialect::Sqlite, "enum-boolean") || known_gap(Dialect::Postgres, "enum-boolean") {
         return;
     }
     let cx = Cx::new(FIXTURES).await;

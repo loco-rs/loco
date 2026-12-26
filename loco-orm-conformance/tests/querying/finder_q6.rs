@@ -816,7 +816,11 @@ async fn finder__test_sole_on_loaded_relation() {
         [one] => Some(one),
         _ => None,
     };
-    check_held("L847/0:assert_equal", &["assert_equal"], sole == Some(&expected));
+    check_held(
+        "L847/0:assert_equal",
+        &["assert_equal"],
+        sole == Some(&expected),
+    );
     check_sql("L847", &sql);
 }
 

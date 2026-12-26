@@ -262,7 +262,10 @@ async fn finder__test_exists() {
     );
     check(
         "L193",
-        &ST::filter(ST::id.eq(Id::new("1".parse().unwrap()))).exists().on(&tx).await,
+        &ST::filter(ST::id.eq(Id::new("1".parse().unwrap())))
+            .exists()
+            .on(&tx)
+            .await,
     );
     check("L194", &titled("The First Topic").exists().on(&tx).await);
     check(
@@ -415,7 +418,8 @@ mod sti {
         let accounts = raw::query::<Account>(
             "SELECT * FROM accounts INNER JOIN companies ON companies.id = accounts.firm_id",
         )
-        .all().on(&tx)
+        .all()
+        .on(&tx)
         .await
         .unwrap();
         let mut classes: Vec<Value> = accounts
@@ -439,11 +443,7 @@ mod sti {
             Some(id) => condition("id = ?").bind(id.into_inner()),
             None => condition("id = CAST(? AS bigint)").bind_null(),
         };
-        let parent = Topic::filter(with_id)
-            .first()
-            .on(&tx)
-            .await
-            .required();
+        let parent = Topic::filter(with_id).first().on(&tx).await.required();
         check_err("L1355", &parent);
         let second = Reply::find(Id::new(2)).on(&tx).await.unwrap();
         let topic = second.related(Reply::topic).first().on(&tx).await;

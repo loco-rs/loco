@@ -25,13 +25,21 @@ async fn first_id(query: Query<EBook>, tx: &impl Executor) -> Option<i32> {
 /// `assert_equal books(..), <query>.first`: the row is that fixture, by its id.
 pub(super) async fn is_first(key: &str, fixture: i64, query: Query<EBook>, tx: &impl Executor) {
     let id = i32::try_from(fixture).unwrap();
-    check_held(key, &["assert_equal"], first_id(query, tx).await == Some(id));
+    check_held(
+        key,
+        &["assert_equal"],
+        first_id(query, tx).await == Some(id),
+    );
 }
 
 /// `assert_not_equal @book, <query>.first`.
 pub(super) async fn is_not_first(key: &str, query: Query<EBook>, tx: &impl Executor) {
     let id = i32::try_from(books::AWDR).unwrap();
-    check_held(key, &["refute_equal"], first_id(query, tx).await != Some(id));
+    check_held(
+        key,
+        &["refute_equal"],
+        first_id(query, tx).await != Some(id),
+    );
 }
 
 #[tokio::test]
@@ -72,10 +80,22 @@ async fn enum__test_find_via_scope() {
     is_first("L78", books::AWDR, EBook::read(), &tx).await;
     is_first("L79", books::AWDR, EBook::in_english(), &tx).await;
     is_first("L80", books::AWDR, EBook::author_visibility_visible(), &tx).await;
-    is_first("L81", books::AWDR, EBook::illustrator_visibility_visible(), &tx).await;
+    is_first(
+        "L81",
+        books::AWDR,
+        EBook::illustrator_visibility_visible(),
+        &tx,
+    )
+    .await;
     is_first("L82", books::AWDR, EBook::medium_to_read(), &tx).await;
     // `Book.forgotten` is `forgotten: nil`, the NULL label.
-    is_first("L83", books::DDD, EBook::filter(EBook::last_read.is_null()), &tx).await;
+    is_first(
+        "L83",
+        books::DDD,
+        EBook::filter(EBook::last_read.is_null()),
+        &tx,
+    )
+    .await;
     let david = EAuthor::find(loco_orm_conformance::fixtures::authors::DAVID)
         .on(&tx)
         .await
@@ -108,29 +128,103 @@ async fn enum__test_find_via_where_with_values() {
     // column takes the value itself.
     let published = BStatus::from_int(BStatus::Published.as_int()).unwrap();
     let written = BStatus::from_int(BStatus::Written.as_int()).unwrap();
-    is_first("L95", books::AWDR, EBook::filter(EBook::status.eq(published)), &tx).await;
+    is_first(
+        "L95",
+        books::AWDR,
+        EBook::filter(EBook::status.eq(published)),
+        &tx,
+    )
+    .await;
     is_not_first("L96", EBook::filter(EBook::status.eq(written)), &tx).await;
-    is_first("L97", books::AWDR, EBook::filter(EBook::status.in_list([published, published])), &tx).await;
-    is_not_first("L98", EBook::filter(EBook::status.in_list([written, written])), &tx).await;
+    is_first(
+        "L97",
+        books::AWDR,
+        EBook::filter(EBook::status.in_list([published, published])),
+        &tx,
+    )
+    .await;
+    is_not_first(
+        "L98",
+        EBook::filter(EBook::status.in_list([written, written])),
+        &tx,
+    )
+    .await;
     is_not_first("L99", EBook::filter(EBook::status.ne(published)), &tx).await;
-    is_first("L100", books::AWDR, EBook::filter(EBook::status.ne(written)), &tx).await;
+    is_first(
+        "L100",
+        books::AWDR,
+        EBook::filter(EBook::status.ne(written)),
+        &tx,
+    )
+    .await;
 }
 
 #[tokio::test]
 async fn enum__test_find_via_where_with_symbols() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    is_first("L116", books::AWDR, EBook::filter(EBook::status.eq(BStatus::Published)), &tx).await;
-    is_not_first("L117", EBook::filter(EBook::status.eq(BStatus::Written)), &tx).await;
-    is_first("L118", books::AWDR, EBook::filter(EBook::status.in_list([BStatus::Published, BStatus::Published])), &tx).await;
-    is_not_first("L119", EBook::filter(EBook::status.in_list([BStatus::Written, BStatus::Written])), &tx).await;
-    is_not_first("L120", EBook::filter(EBook::status.ne(BStatus::Published)), &tx).await;
-    is_first("L121", books::AWDR, EBook::filter(EBook::status.ne(BStatus::Written)), &tx).await;
-    is_first("L122", books::DDD, EBook::filter(EBook::last_read.is_null()), &tx).await;
+    is_first(
+        "L116",
+        books::AWDR,
+        EBook::filter(EBook::status.eq(BStatus::Published)),
+        &tx,
+    )
+    .await;
+    is_not_first(
+        "L117",
+        EBook::filter(EBook::status.eq(BStatus::Written)),
+        &tx,
+    )
+    .await;
+    is_first(
+        "L118",
+        books::AWDR,
+        EBook::filter(EBook::status.in_list([BStatus::Published, BStatus::Published])),
+        &tx,
+    )
+    .await;
+    is_not_first(
+        "L119",
+        EBook::filter(EBook::status.in_list([BStatus::Written, BStatus::Written])),
+        &tx,
+    )
+    .await;
+    is_not_first(
+        "L120",
+        EBook::filter(EBook::status.ne(BStatus::Published)),
+        &tx,
+    )
+    .await;
+    is_first(
+        "L121",
+        books::AWDR,
+        EBook::filter(EBook::status.ne(BStatus::Written)),
+        &tx,
+    )
+    .await;
+    is_first(
+        "L122",
+        books::DDD,
+        EBook::filter(EBook::last_read.is_null()),
+        &tx,
+    )
+    .await;
     // `:prohibited` is no variant, so there is no value to look for: Rails finds nothing.
     check("L123", &BStatus::from_name("prohibited"));
-    is_first("L124", books::AWDR, EBook::filter(EBook::cover.eq(Cover::Soft)), &tx).await;
-    is_first("L125", books::AWDR, EBook::filter(EBook::cover.ne(Cover::Hard)), &tx).await;
+    is_first(
+        "L124",
+        books::AWDR,
+        EBook::filter(EBook::cover.eq(Cover::Soft)),
+        &tx,
+    )
+    .await;
+    is_first(
+        "L125",
+        books::AWDR,
+        EBook::filter(EBook::cover.ne(Cover::Hard)),
+        &tx,
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -139,13 +233,42 @@ async fn enum__test_find_via_where_with_strings() {
     let tx = cx.tx().await;
     let published = BStatus::from_name("published").unwrap();
     let written = BStatus::from_name("written").unwrap();
-    is_first("L129", books::AWDR, EBook::filter(EBook::status.eq(published)), &tx).await;
+    is_first(
+        "L129",
+        books::AWDR,
+        EBook::filter(EBook::status.eq(published)),
+        &tx,
+    )
+    .await;
     is_not_first("L130", EBook::filter(EBook::status.eq(written)), &tx).await;
-    is_first("L131", books::AWDR, EBook::filter(EBook::status.in_list([published, published])), &tx).await;
-    is_not_first("L132", EBook::filter(EBook::status.in_list([written, written])), &tx).await;
+    is_first(
+        "L131",
+        books::AWDR,
+        EBook::filter(EBook::status.in_list([published, published])),
+        &tx,
+    )
+    .await;
+    is_not_first(
+        "L132",
+        EBook::filter(EBook::status.in_list([written, written])),
+        &tx,
+    )
+    .await;
     is_not_first("L133", EBook::filter(EBook::status.ne(published)), &tx).await;
-    is_first("L134", books::AWDR, EBook::filter(EBook::status.ne(written)), &tx).await;
-    is_first("L135", books::DDD, EBook::filter(EBook::last_read.is_null()), &tx).await;
+    is_first(
+        "L134",
+        books::AWDR,
+        EBook::filter(EBook::status.ne(written)),
+        &tx,
+    )
+    .await;
+    is_first(
+        "L135",
+        books::DDD,
+        EBook::filter(EBook::last_read.is_null()),
+        &tx,
+    )
+    .await;
     // `"prohibited"` is no variant, so there is no value to look for: Rails finds nothing.
     check("L136", &BStatus::from_name("prohibited"));
 }
@@ -536,8 +659,7 @@ async fn enum__test_building_new_objects_with_enum_scopes() {
         "L402",
         &(spanish.get(EBook::language) == Some(Language::Spanish)),
     );
-    let invisible =
-        EBook::illustrator_visibility_invisible().build(EBook::new());
+    let invisible = EBook::illustrator_visibility_invisible().build(EBook::new());
     check(
         "L403",
         &(invisible.get(EBook::illustrator_visibility) == Some(Visibility::Invisible)),
@@ -548,17 +670,9 @@ async fn enum__test_building_new_objects_with_enum_scopes() {
 async fn enum__test_creating_new_objects_with_enum_scopes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let written = EBook::written()
-        .create(EBook::new())
-        .on(&tx)
-        .await
-        .unwrap();
+    let written = EBook::written().create(EBook::new()).on(&tx).await.unwrap();
     check("L407", &written.is_written());
-    let read = EBook::read()
-        .create(EBook::new())
-        .on(&tx)
-        .await
-        .unwrap();
+    let read = EBook::read().create(EBook::new()).on(&tx).await.unwrap();
     check("L408", &read.is_read());
     let spanish = EBook::in_spanish()
         .create(EBook::new())
@@ -571,10 +685,7 @@ async fn enum__test_creating_new_objects_with_enum_scopes() {
         .on(&tx)
         .await
         .unwrap();
-    check(
-        "L410",
-        &invisible.is_illustrator_visibility_invisible(),
-    );
+    check("L410", &invisible.is_illustrator_visibility_invisible());
 }
 
 #[tokio::test]
@@ -734,10 +845,7 @@ async fn enum__test_enum_with_a_hash_with_symbol_values() {
         .await
         .unwrap();
     check("L758", &book.symbol_status);
-    check(
-        "L759",
-        &book.is_symbol_status_proposed(),
-    );
+    check("L759", &book.is_symbol_status_proposed());
 }
 
 #[tokio::test]
@@ -812,7 +920,10 @@ async fn enum__test_uses_default_value_from_database_on_initialization() {
     let _cx = Cx::new(FIXTURES).await;
     // `Book.new` has the column default before it is saved; an unsaved `EBook` does not.
     let book = EBook::new();
-    check("L820", &(book.attribute(EBook::status) == Some(BStatus::Proposed)));
+    check(
+        "L820",
+        &(book.attribute(EBook::status) == Some(BStatus::Proposed)),
+    );
 }
 
 #[tokio::test]
@@ -857,8 +968,7 @@ async fn enum__test_option_names_can_be_used_as_label() {
 #[tokio::test]
 async fn enum__test_capital_characters_for_enum_names() {
     let _cx = Cx::new(FIXTURES).await;
-    let computer = WComputer::extended_silver()
-        .build(WComputer::new());
+    let computer = WComputer::extended_silver().build(WComputer::new());
     check(
         "L986",
         &(computer.get(WComputer::extended_warranty) == Some(Warranty::ExtendedSilver)),

@@ -1,8 +1,8 @@
 //! `connection_management_test.rb` (D2950). Rails' `ConnectionManagement` middleware is `executor.wrap { app.call(env) }` with the
 //! pool hooks installed; here it is [`Db::with_executor`]: after the app (success, error or panic) the task's leased connection
 //! goes back unless the task has a joinable transaction open, and `load_async` queries started inside are cancelled. A nested
-//! wrap only runs its block. Rack's response-body proxy (`body.each`, `to_path`, the original response array) has no Rust
-//! counterpart: the app's value moves through `with_executor` as it is.
+//! wrap only runs its block. Rack's response-body proxy has no counterpart, because none is needed: the app's value comes out of
+//! `with_executor` as it is, so `body.each` and `to_path` are the body's own.
 use loco_orm::raw;
 use loco_orm_conformance::oracle::{check_err, check_held};
 use loco_orm_conformance::prelude::*;
@@ -188,4 +188,58 @@ async fn connection_management__test_doesn_t_clear_active_connections_when_runni
         })
         .await
         .unwrap();
+}
+
+/// The app's response is `[200, {}, body]`, and the body comes back through the wrap.
+async fn wrapped<B>(cx: &Cx, body: B) -> B {
+    let (status, _headers, body) = cx
+        .db()
+        .with_executor(async || Ok::<_, App>((200, json!({}), body)))
+        .await
+        .unwrap();
+    assert_eq!(status, 200);
+    body
+}
+
+#[tokio::test]
+async fn connection_management__test_body_responds_to_each() {
+    let cx = Cx::new(&[]).await;
+    let _pool = leased(&cx).await;
+    let mut bits = Vec::new();
+    for bit in wrapped(&cx, vec!["hi mom".to_owned()]).await {
+        bits.push(bit);
+    }
+    check("L44", &bits);
+}
+
+/// `Class.new(String) { def to_path; "/path"; end }`.
+struct FileBody(String);
+
+impl FileBody {
+    fn to_path(&self) -> &str {
+        &self.0
+    }
+}
+
+#[tokio::test]
+async fn connection_management__test_proxy_is_polite_to_its_body_and_responds_to_it() {
+    let cx = Cx::new(&[]).await;
+    let _pool = leased(&cx).await;
+    let body = wrapped(&cx, FileBody("/path".to_owned())).await;
+    // `assert_respond_to response_body, :to_path`: the call below compiles.
+    check_held("L123", &["assert_respond_to"], !body.to_path().is_empty());
+    check("L124", &body.to_path());
+}
+
+#[tokio::test]
+async fn connection_management__test_doesn_t_mutate_the_original_response() {
+    let cx = Cx::new(&[]).await;
+    let _pool = leased(&cx).await;
+    let original = std::sync::Arc::new((200, json!({}), "hi".to_owned()));
+    let app = std::sync::Arc::clone(&original);
+    cx.db()
+        .with_executor(async || Ok::<_, App>(app))
+        .await
+        .unwrap();
+    check("L131", &original.2);
 }

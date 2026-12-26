@@ -1067,7 +1067,9 @@ async fn strict_loading__test_strict_loading_n_plus_one_only_mode_with_has_many(
 /// `n_plus_one_only`: a `belongs_to` or `has_one` row is not strict, the rows of its `has_many` are (`:74`).
 #[tokio::test]
 async fn strict_loading__test_strict_loading_n_plus_one_only_mode_with_belongs_to() {
-    if known_gap(Dialect::Sqlite, "strict-npo-through-one") || known_gap(Dialect::Postgres, "strict-npo-through-one") {
+    if known_gap(Dialect::Sqlite, "strict-npo-through-one")
+        || known_gap(Dialect::Postgres, "strict-npo-through-one")
+    {
         return;
     }
     let cx = Cx::new(FIXTURES).await;
@@ -1097,7 +1099,9 @@ async fn strict_loading__test_strict_loading_n_plus_one_only_mode_with_belongs_t
 /// process's, as in Rails; the tests of this crate run one at a time.
 #[tokio::test]
 async fn strict_loading__test_strict_loading_by_default_is_inheritable() {
-    if known_gap(Dialect::Sqlite, "strict-default-false") || known_gap(Dialect::Postgres, "strict-default-false") {
+    if known_gap(Dialect::Sqlite, "strict-default-false")
+        || known_gap(Dialect::Postgres, "strict-default-false")
+    {
         return;
     }
     let cx = Cx::new(FIXTURES).await;
@@ -1122,7 +1126,11 @@ async fn strict_loading__test_raises_if_strict_loading_and_lazy_loading() {
     let dev = dev.on(&tx).await.unwrap().unwrap();
     check_held("L170", &["assert_predicate"], dev.is_strict_loading());
     let read = dev.related(sl::Developer::audit_logs).all().on(&tx).await;
-    violation("L172", read, &refused("Developer", "AuditLog", "audit_logs"));
+    violation(
+        "L172",
+        read,
+        &refused("Developer", "AuditLog", "audit_logs"),
+    );
 }
 
 /// The same for a model that is strict by default (`:177`).
@@ -1134,12 +1142,17 @@ async fn strict_loading__test_raises_if_strict_loading_by_default_and_lazy_loadi
     check_held("L180", &["assert_predicate"], dev.is_strict_loading());
     let logs = dev.related(sl::StrictByDefault::audit_logs);
     let read = logs.all().on(&tx).await;
-    violation("L182", read, &refused("StrictByDefault", "AuditLog", "audit_logs"));
+    violation(
+        "L182",
+        read,
+        &refused("StrictByDefault", "AuditLog", "audit_logs"),
+    );
 }
 
 /// `Developer.strict_loading.includes(:firms).first`: the loaded firm, the join rows and the ship all refuse (`:311`).
 #[tokio::test]
-async fn strict_loading__test_strict_loading_with_has_many_through_cascade_down_to_middle_records() {
+async fn strict_loading__test_strict_loading_with_has_many_through_cascade_down_to_middle_records()
+{
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let dev = developer(&tx).await;
@@ -1161,7 +1174,11 @@ async fn strict_loading__test_strict_loading_with_has_many_through_cascade_down_
     let read = contracts.first().on(&tx).await;
     violation("L325", read, &refused("Firm", "Contract", "contracts"));
     let read = dev.related(sl::Developer::contracts).first().on(&tx).await;
-    violation("L325#1", read, &refused("Developer", "Contract", "contracts"));
+    violation(
+        "L325#1",
+        read,
+        &refused("Developer", "Contract", "contracts"),
+    );
     let read = dev.related(sl::Developer::ship).sole().on(&tx).await;
     violation("L325#2", read, &refused("Developer", "Ship", "ship"));
 }
@@ -1174,7 +1191,11 @@ async fn strict_loading__test_on_lazy_loading_and_strict_loading_with_pluck() {
     let dev = by_default(&tx).await;
     let logs = dev.related(sl::StrictByDefault::audit_logs);
     let read = logs.pluck(sl::AuditLog::id).on(&tx).await;
-    violation("L348", read, &refused("StrictByDefault", "AuditLog", "audit_logs"));
+    violation(
+        "L348",
+        read,
+        &refused("StrictByDefault", "AuditLog", "audit_logs"),
+    );
 }
 
 /// `dev.audit_logs.first` (`:442`).
@@ -1186,7 +1207,11 @@ async fn strict_loading__test_raises_on_unloaded_relation_methods_if_strict_load
     let dev = dev.on(&tx).await.unwrap().unwrap();
     check_held("L444", &["assert_predicate"], dev.is_strict_loading());
     let read = dev.related(sl::Developer::audit_logs).first().on(&tx).await;
-    violation("L446", read, &refused("Developer", "AuditLog", "audit_logs"));
+    violation(
+        "L446",
+        read,
+        &refused("Developer", "AuditLog", "audit_logs"),
+    );
 }
 
 /// The same for a model that is strict by default (`:451`).
@@ -1198,7 +1223,11 @@ async fn strict_loading__test_raises_on_unloaded_relation_methods_if_strict_load
     check_held("L454", &["assert_predicate"], dev.is_strict_loading());
     let logs = dev.related(sl::StrictByDefault::audit_logs);
     let read = logs.first().on(&tx).await;
-    violation("L456", read, &refused("StrictByDefault", "AuditLog", "audit_logs"));
+    violation(
+        "L456",
+        read,
+        &refused("StrictByDefault", "AuditLog", "audit_logs"),
+    );
 }
 
 /// `belongs_to :strict_loading_mentor, strict_loading: true` on a plain developer (`:462`).
@@ -1211,18 +1240,31 @@ async fn strict_loading__test_raises_on_lazy_loading_a_strict_loading_belongs_to
     assert!(!dev.is_strict_loading());
     let mentor = dev.related(sl::Developer::strict_loading_mentor);
     let read = mentor.sole().on(&tx).await;
-    violation("L468", read, &refused("Developer", "Mentor", "strict_loading_mentor"));
+    violation(
+        "L468",
+        read,
+        &refused("Developer", "Mentor", "strict_loading_mentor"),
+    );
 }
 
 /// `developer.mentor` of a model that is strict by default (`:473`).
 #[tokio::test]
-async fn strict_loading__test_raises_on_lazy_loading_a_belongs_to_relation_if_strict_loading_by_default() {
+async fn strict_loading__test_raises_on_lazy_loading_a_belongs_to_relation_if_strict_loading_by_default(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     give_mentor(&tx).await;
     let dev = by_default(&tx).await;
-    let read = dev.related(sl::StrictByDefault::mentor).sole().on(&tx).await;
-    violation("L480", read, &refused("StrictByDefault", "Mentor", "mentor"));
+    let read = dev
+        .related(sl::StrictByDefault::mentor)
+        .sole()
+        .on(&tx)
+        .await;
+    violation(
+        "L480",
+        read,
+        &refused("StrictByDefault", "Mentor", "mentor"),
+    );
 }
 
 /// `has_one :strict_loading_ship, strict_loading: true` on a plain developer (`:519`).
@@ -1235,12 +1277,17 @@ async fn strict_loading__test_raises_on_lazy_loading_a_strict_loading_has_one_re
     assert!(!dev.is_strict_loading());
     let ship = dev.related(sl::Developer::strict_loading_ship);
     let read = ship.sole().on(&tx).await;
-    violation("L525", read, &refused("Developer", "Ship", "strict_loading_ship"));
+    violation(
+        "L525",
+        read,
+        &refused("Developer", "Ship", "strict_loading_ship"),
+    );
 }
 
 /// `developer.ship` of a model that is strict by default (`:530`).
 #[tokio::test]
-async fn strict_loading__test_raises_on_lazy_loading_a_has_one_relation_if_strict_loading_by_default() {
+async fn strict_loading__test_raises_on_lazy_loading_a_has_one_relation_if_strict_loading_by_default(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     give_ship(&tx).await;
@@ -1259,22 +1306,32 @@ async fn strict_loading__test_raises_on_lazy_loading_a_strict_loading_has_many_r
     assert!(!dev.is_strict_loading());
     let logs = dev.related(sl::Developer::strict_loading_opt_audit_logs);
     let read = logs.first().on(&tx).await;
-    violation("L568", read, &refused("Developer", "AuditLog", "strict_loading_opt_audit_logs"));
+    violation(
+        "L568",
+        read,
+        &refused("Developer", "AuditLog", "strict_loading_opt_audit_logs"),
+    );
 }
 
 /// `developer.audit_logs.first` of a model that is strict by default (`:573`).
 #[tokio::test]
-async fn strict_loading__test_raises_on_lazy_loading_a_has_many_relation_if_strict_loading_by_default() {
+async fn strict_loading__test_raises_on_lazy_loading_a_has_many_relation_if_strict_loading_by_default(
+) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     give_logs(&tx).await;
     let dev = by_default(&tx).await;
     let logs = dev.related(sl::StrictByDefault::audit_logs);
     let read = logs.first().on(&tx).await;
-    violation("L583", read, &refused("StrictByDefault", "AuditLog", "audit_logs"));
+    violation(
+        "L583",
+        read,
+        &refused("StrictByDefault", "AuditLog", "audit_logs"),
+    );
 }
 
-const NEVER_LOADED: &str = "a record read without `includes` has no loaded collection: `loaded?` is answered by the type";
+const NEVER_LOADED: &str =
+    "a record read without `includes` has no loaded collection: `loaded?` is answered by the type";
 
 /// `has_and_belongs_to_many :strict_loading_projects, strict_loading: true` on a plain developer (`:619`).
 #[tokio::test]
@@ -1286,19 +1343,32 @@ async fn strict_loading__test_raises_on_lazy_loading_a_strict_loading_habtm_rela
     unchecked("L623", &["refute"], NEVER_LOADED);
     let projects = dev.related(sl::Developer::strict_loading_projects);
     let read = projects.first().on(&tx).await;
-    violation("L625", read, &refused("Developer", "Project", "strict_loading_projects"));
+    violation(
+        "L625",
+        read,
+        &refused("Developer", "Project", "strict_loading_projects"),
+    );
 }
 
 /// `developer.projects.first` of a model that is strict by default (`:630`).
 #[tokio::test]
-async fn strict_loading__test_raises_on_lazy_loading_a_habtm_relation_if_strict_loading_by_default() {
+async fn strict_loading__test_raises_on_lazy_loading_a_habtm_relation_if_strict_loading_by_default()
+{
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     give_project(&tx).await;
     let dev = by_default(&tx).await;
     unchecked("L635", &["refute"], NEVER_LOADED);
-    let read = dev.related(sl::StrictByDefault::projects).first().on(&tx).await;
-    violation("L637", read, &refused("StrictByDefault", "Project", "projects"));
+    let read = dev
+        .related(sl::StrictByDefault::projects)
+        .first()
+        .on(&tx)
+        .await;
+    violation(
+        "L637",
+        read,
+        &refused("StrictByDefault", "Project", "projects"),
+    );
 }
 
 /// `ActiveRecord.action_on_strict_loading_violation` is `:raise` until it is set (`:667`).
@@ -1314,13 +1384,19 @@ async fn strict_loading__test_strict_loading_violation_raises_by_default() {
     let dev = dev.strict_loading();
     check_held("L674", &["assert_predicate"], dev.is_strict_loading());
     let read = dev.related(sl::Developer::audit_logs).all().on(&tx).await;
-    violation("L676", read, &refused("Developer", "AuditLog", "audit_logs"));
+    violation(
+        "L676",
+        read,
+        &refused("Developer", "AuditLog", "audit_logs"),
+    );
 }
 
 /// `StrictZine.first.interests.to_a`: the model is strict by default (`:776`).
 #[tokio::test]
 async fn strict_loading__test_strict_loading_violations_are_ignored_on_fixtures() {
-    if known_gap(Dialect::Sqlite, "strict-fixture-record") || known_gap(Dialect::Postgres, "strict-fixture-record") {
+    if known_gap(Dialect::Sqlite, "strict-fixture-record")
+        || known_gap(Dialect::Postgres, "strict-fixture-record")
+    {
         return;
     }
     use loco_orm::fixtures::{Fixture, Fixtures};
@@ -1334,10 +1410,18 @@ async fn strict_loading__test_strict_loading_violations_are_ignored_on_fixtures(
     // `strict_zines(:going_out)`
     let zine = sl::StrictZine::fixture(&sets, "going_out").on(&tx).await;
     let read = zine.unwrap().related(sl::StrictZine::interests).all();
-    check_held("L780", &["assert_nothing_raised"], read.on(&tx).await.is_ok());
+    check_held(
+        "L780",
+        &["assert_nothing_raised"],
+        read.on(&tx).await.is_ok(),
+    );
 
     let zine = sl::StrictZine::query().order(sl::StrictZine::id).first();
     let zine = zine.on(&tx).await.unwrap().unwrap();
     let read = zine.related(sl::StrictZine::interests).all().on(&tx).await;
-    violation("L784", read, &refused("StrictZine", "Interest", "interests"));
+    violation(
+        "L784",
+        read,
+        &refused("StrictZine", "Interest", "interests"),
+    );
 }
