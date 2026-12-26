@@ -2,6 +2,7 @@
 //! `firm.build_account` and `client.build_firm` answer the class the `type` column names. A kind
 //! that is not in the hierarchy does not compile (see `tests/ui/associations__*__test_building_*`).
 #![allow(non_snake_case)]
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
 #[db_enum]
@@ -116,8 +117,15 @@ async fn associations__belongs_to_associations__test_building_the_belonging_obje
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
     let owner = SbCompany::find(Id::new(1)).on(&tx).await.unwrap();
-    let built = owner.assoc(SbCompany::firm).build(SbCompany::new());
-    check("L446", &class(built.get(SbCompany::type_)));
+    let built = owner
+        .assoc(SbCompany::firm)
+        .build(SbCompany::new().set(SbCompany::type_, SbKind::Company));
+    check_held(
+        "L446#0",
+        &["assert_kind_of"],
+        built.get(SbCompany::type_) == Some(SbKind::Company),
+    );
+    check("L446#0", &class(built.get(SbCompany::type_)));
 }
 
 #[tokio::test]

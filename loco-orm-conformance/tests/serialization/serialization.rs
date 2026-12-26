@@ -973,20 +973,19 @@ async fn json_shared_test_cases__test_with_store_accessors() {
 #[tokio::test]
 async fn json_shared_test_cases__test_changes_in_place() {
     let m = table().await;
-    let json = create(&m, doc(serde_json::json!({}))).await;
-    // `klass.new` is not changed: a stored row starts a changeset that holds nothing.
-    check("L157", &!json.clone().change().has_changes_to_save());
-    let change = json.change().set(
+    let json = BmcJsonDataType::new();
+    check("L157", &json.changes().is_empty());
+    let json = json.set(
         BmcJsonDataType::payload,
         doc(serde_json::json!({ "one": "two" })),
     );
-    check("L160", &change.has_changes_to_save());
-    check("L161", &changed_names!(change).contains(&"payload"));
-    let saved = change
-        .update()
+    check("L160", &!json.changes().is_empty());
+    check("L161", &json.will_save_change_to(BmcJsonDataType::payload));
+    let saved = json
+        .create()
         .on(m.db())
         .await
-        .unwrap_or_else(|e| panic!("update: {e}"));
+        .unwrap_or_else(|e| panic!("create: {e}"));
     check("L164", &!saved.clone().change().has_changes_to_save());
     // `json.payload["three"] = "four"` edits the document in place.
     let mut edited = saved
@@ -1588,44 +1587,61 @@ async fn json_shared_test_cases__test_cast_value_on_write() {
 #[tokio::test]
 async fn json_shared_test_cases__test_duplication_with_store_accessors() {
     let m = table().await;
-    let resolution = |d: Option<&Json<serde_json::Value>>| {
+    let resolution = |d: Option<Json<serde_json::Value>>| {
         d.and_then(|j| j.0["resolution"].as_str().map(str::to_owned))
     };
-    let x = BmcJsonDataType::new()
-        .set(
-            BmcJsonDataType::settings,
-            doc(serde_json::json!({ "resolution": "320\u{d7}480" })),
-        )
+    let x = BmcJsonDataType::new().set(
+        BmcJsonDataType::settings,
+        doc(serde_json::json!({ "resolution": "320\u{d7}480" })),
+    );
+    check("L140", &resolution(x.attribute(BmcJsonDataType::settings)));
+    let y = x.clone();
+    check(
+        "L143#0",
+        &resolution(y.attribute(BmcJsonDataType::settings)),
+    );
+    // A stored record's copy holds it too.
+    let x = x
         .create()
         .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
-    check("L140", &resolution(x.settings.as_ref()));
     let y = BmcJsonDataType::new_from(&x);
     check(
-        "L143",
-        &resolution(y.attribute(BmcJsonDataType::settings).as_ref()),
+        "L143#0",
+        &resolution(y.attribute(BmcJsonDataType::settings)),
     );
+}
+
+/// The record the YAML round trip writes and reads back.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[model(table_name = "json_data_type")]
+pub struct YamlRecord {
+    pub id: Id<YamlRecord>,
+    pub settings: Option<Json<serde_json::Value>>,
 }
 
 /// `YAML.dump(x)` then load: the `settings` document survives a YAML round trip.
 #[tokio::test]
 async fn json_shared_test_cases__test_yaml_round_trip_with_store_accessors() {
     let m = table().await;
-    let resolution = |d: &serde_json::Value| d["resolution"].as_str().map(str::to_owned);
-    let x = BmcJsonDataType::new()
+    let resolution = |x: &YamlRecord| {
+        x.settings
+            .as_ref()
+            .and_then(|j| j.0["resolution"].as_str().map(str::to_owned))
+    };
+    let x = YamlRecord::new()
         .set(
-            BmcJsonDataType::settings,
+            YamlRecord::settings,
             doc(serde_json::json!({ "resolution": "320\u{d7}480" })),
         )
         .create()
         .on(m.db())
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
-    let settings = x.settings.map_or(serde_json::Value::Null, |j| j.0);
-    check("L148", &resolution(&settings));
-    let payload = serde_yaml::to_string(&settings).expect("dump");
-    let y: serde_json::Value = serde_yaml::from_str(&payload).expect("load");
+    check("L148", &resolution(&x));
+    let payload = serde_yaml::to_string(&x).expect("dump");
+    let y: YamlRecord = serde_yaml::from_str(&payload).expect("load");
     check("L152", &resolution(&y));
 }
 

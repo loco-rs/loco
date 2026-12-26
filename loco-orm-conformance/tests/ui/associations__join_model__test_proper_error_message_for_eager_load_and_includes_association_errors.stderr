@@ -1,8 +1,35 @@
 error[E0599]: no associated function or constant named `nonexistent_relation` found for struct `Post` in the current scope
-  --> tests/ui/associations__join_model__test_proper_error_message_for_eager_load_and_includes_association_errors.rs:12:36
+  --> tests/ui/associations__join_model__test_proper_error_message_for_eager_load_and_includes_association_errors.rs:12:34
    |
  7 | pub struct Post {
    | --------------- associated function or constant `nonexistent_relation` not found for this struct
 ...
-12 |     Post::query().eager_load(Post::nonexistent_relation).find(Id::new(1), db).await
+12 |     Post::query().includes(Post::nonexistent_relation).find(Id::new(1), db).await?;
+   |                                  ^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `Post`
+
+error[E0599]: no associated function or constant named `nonexistent_relation` found for struct `Post` in the current scope
+  --> tests/ui/associations__join_model__test_proper_error_message_for_eager_load_and_includes_association_errors.rs:13:36
+   |
+ 7 | pub struct Post {
+   | --------------- associated function or constant `nonexistent_relation` not found for this struct
+...
+13 |     Post::query().eager_load(Post::nonexistent_relation).find(Id::new(1), db).await?;
    |                                    ^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `Post`
+
+error[E0599]: no associated function or constant named `nonexistent_relation` found for struct `Post` in the current scope
+  --> tests/ui/associations__join_model__test_proper_error_message_for_eager_load_and_includes_association_errors.rs:15:27
+   |
+ 7 | pub struct Post {
+   | --------------- associated function or constant `nonexistent_relation` not found for this struct
+...
+15 |         .eager_load(Post::nonexistent_relation)
+   |                           ^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `Post`
+
+error[E0599]: no associated function or constant named `nonexistent_relation` found for struct `Post` in the current scope
+  --> tests/ui/associations__join_model__test_proper_error_message_for_eager_load_and_includes_association_errors.rs:16:25
+   |
+ 7 | pub struct Post {
+   | --------------- associated function or constant `nonexistent_relation` not found for this struct
+...
+16 |         .includes(Post::nonexistent_relation)
+   |                         ^^^^^^^^^^^^^^^^^^^^ associated function or constant not found in `Post`

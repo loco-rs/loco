@@ -78,6 +78,14 @@ pub struct EncBook {
     pub name: Option<Encrypted<Det>>,
 }
 
+/// `EncryptedBook` with the derives that dump and load a record.
+#[model(table_name = "encrypted_books")]
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct DumpedBook {
+    pub id: Id<DumpedBook, i32>,
+    pub name: Option<Encrypted<Det>>,
+}
+
 /// `UnencryptedBook`.
 #[model(table_name = "encrypted_books")]
 pub struct BookDisk {

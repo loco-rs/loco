@@ -9,6 +9,7 @@
 
 use loco_orm::Clause;
 use loco_orm_conformance::ar::assoc::{Author, Post};
+use loco_orm_conformance::oracle::{check_relation_sql, check_sql_tail};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts, :authors, :author_addresses, :comments` (`where_chain_test.rb:9`).
@@ -768,7 +769,14 @@ mod rewhere {
 #[model(table_name = "comments")]
 pub struct TitledComment {
     pub id: Id<TitledComment>,
+    pub post_id: Id<TitledPost>,
     pub title: String,
+}
+
+#[model(table_name = "posts")]
+#[has_many(comments: TitledComment, foreign_key = post_id)]
+pub struct TitledPost {
+    pub id: Id<TitledPost>,
 }
 
 #[tokio::test]
@@ -777,7 +785,9 @@ async fn relation__where_chain__test_association_not_eq() {
     let _tx = cx.tx().await;
     // `Post.joins(:comments).where.not(comments: { title: "hello" })`: the condition on `comments`, as Rails
     // prints `where_clause.ast` (a placeholder for the value).
-    let q = TitledComment::filter(TitledComment::title.ne("hello"));
+    let q = TitledPost::query()
+        .joins(TitledPost::comments)
+        .filter(TitledComment::title.ne("hello"));
     let (sql, _) = q.to_sql_with_binds(cx.db().dialect()).unwrap();
     let condition = sql.split(" WHERE ").nth(1).unwrap().replace("<>", "!=");
     check("L221", &condition);

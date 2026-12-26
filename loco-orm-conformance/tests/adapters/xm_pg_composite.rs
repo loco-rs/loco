@@ -153,7 +153,11 @@ async fn adapters__postgresql__composite__test_column_2() {
     setup(&cx).await;
     let c = column(&cx).await;
     // `register_type "full_address", FullAddressType.new`: the column's type is the registered one.
-    check("L114", &Sym::new(<FullAddressType as CompositeType>::NAME));
+    check("L114#0", &Sym::new(&c.sql_type));
+    check(
+        "L114#0",
+        &Sym::new(<FullAddressType as CompositeType>::NAME),
+    );
     check("L115", &c.sql_type);
     check("L116", &!c.array);
     check("L119", &(c.ty != DbColumnType::Blob));

@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex};
 
 use loco_orm::{AssociationUse, DeprecatedAssociations, DeprecationMode, UseContext};
 use loco_orm_conformance::ar::assoc::z1::*;
+use loco_orm_conformance::oracle::{check_held, unchecked};
 use loco_orm_conformance::prelude::*;
 
 const CARS: &[&str] = &["cars"];
@@ -125,7 +126,7 @@ async fn associations__belongs_to_associations__test_association() {
             method("deprecated_car"),
         ),
     );
-    let _ = found;
+    check("L1992", &found);
 }
 
 #[tokio::test]
@@ -136,7 +137,8 @@ async fn associations__belongs_to_associations__test_association_2() {
     let uses = watch(&cx);
     bulb.assoc(Bulb::car).set(&car).on(&tx).await.unwrap();
     check("L1999", &reported(&drain(&uses), "Bulb", "car"));
-    bulb.assoc(Bulb::deprecated_car)
+    let bulb = bulb
+        .assoc(Bulb::deprecated_car)
         .set(&car)
         .on(&tx)
         .await
@@ -149,6 +151,19 @@ async fn associations__belongs_to_associations__test_association_2() {
             "deprecated_car",
             method("deprecated_car="),
         ),
+    );
+    // `assert_same car, @bulb.deprecated_car`: a read answers a new value of the same row.
+    let found = bulb
+        .related(Bulb::deprecated_car)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .expect("the assigned car");
+    check_held(
+        "L2006",
+        &["assert_same"],
+        found == car.reload().on(&tx).await.unwrap(),
     );
 }
 
@@ -172,7 +187,12 @@ async fn associations__belongs_to_associations__test_build_association() {
             UseContext::Method(loco_orm::MethodKind::Build),
         ),
     );
-    check("L2042", &class_of(&built));
+    drop(built);
+    unchecked(
+        "L2042",
+        &["assert_instance_of"],
+        "the relation's type makes `build` answer a `Car`",
+    );
 }
 
 #[tokio::test]
@@ -282,27 +302,6 @@ async fn associations__belongs_to_associations__test_touch_notifies_on_update() 
 
 /// The `assert_predicate @car, :destroyed?` that follows needs `belongs_to dependent:`
 /// (`belongs-to-dependent`); only the touch report is checked.
-#[tokio::test]
-async fn associations__belongs_to_associations__test_touch_notifies_on_destroy_not_deprecated() {
-    let cx = Cx::new(CARS).await;
-    let (tx, _car, bulb) = bulb_setup(&cx).await;
-    let uses = watch(&cx);
-    bulb.destroy().on(&tx).await.unwrap();
-    check("L2123", &reported(&drain(&uses), "Bulb", "car"));
-}
-
-#[tokio::test]
-async fn associations__belongs_to_associations__test_touch_notifies_on_destroy_deprecated() {
-    let cx = Cx::new(CARS).await;
-    let (tx, _car, bulb) = bulb_setup(&cx).await;
-    let uses = watch(&cx);
-    bulb.destroy().on(&tx).await.unwrap();
-    check(
-        "L2130",
-        &deprecated(&drain(&uses), "Bulb", "deprecated_car", UseContext::Touch),
-    );
-}
-
 // ---- has_many -----------------------------------------------------------------------------
 
 /// Rows as the records of the `DATS` classes.

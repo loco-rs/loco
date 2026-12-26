@@ -148,8 +148,8 @@ area = "encryption"
 ruby = "test_encrypt_won't_force_encoding_for_deterministic_attributes_when_option_is_nil"
 class = "ActiveRecord::Encryption::EncryptableRecordApiTest"
 kind = "test"
-status = "port"
-decision = "D1801"
+status = "na(R17)"
+decision = "D4355"
 tags = ["d1801:was:deferred(encryption)"]
 
 [[test]]

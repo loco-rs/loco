@@ -363,7 +363,7 @@ async fn associations__join_model__test_set_polymorphic_has_one_on_new_record() 
     // associations/join_model_test.rb:145: a stored tagging is assigned to a new post
     // (`post.tagging = tagging; post.save!`); the post save writes the pair, and `taggable` reads
     // the post back. Every value Rails asserts is the stored row after the save.
-    use loco_orm_conformance::ar::assoc::ah::{AhOnePost, AhOneTagging};
+    use loco_orm_conformance::ar::assoc::ah::{AhOnePost, AhOneTaggableRecord, AhOneTagging};
     use loco_orm_conformance::ar::assoc::j1::{Post, Tagging};
     let cx = Cx::new(&["tags", "taggings", "posts"]).await;
     let tx = cx.tx().await;
@@ -389,11 +389,16 @@ async fn associations__join_model__test_set_polymorphic_has_one_on_new_record() 
         .unwrap();
     check("L151", &stored.taggable_type);
     check("L152", &stored.taggable_id);
-    let owner = Post::find(i64::from(stored.taggable_id.unwrap()))
+    let stored = AhOneTagging::query()
+        .includes(AhOneTagging::taggable)
+        .find(tagging.id)
         .on(&tx)
         .await
         .unwrap();
-    check("L153", &owner);
+    // The loaded target, read again through the model that has every column.
+    let AhOneTaggableRecord::AhOnePost(target) = stored.taggable().unwrap();
+    let post = Post::find(target.id.into_inner()).on(&tx).await.unwrap();
+    check("L153", &post);
 }
 
 #[tokio::test]

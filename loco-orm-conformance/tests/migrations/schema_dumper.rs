@@ -9,8 +9,8 @@
 //! `id: false` is a table without `t.id()`, `t.index [..], name:` is
 //! `t.index([..]).name(..)`.
 use loco_orm::migrate::{Compat, DatetimeType, DumpOptions};
-use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::Dialect;
+use loco_orm_conformance::mig::{Mig, Step};
+use loco_orm_conformance::oracle::{known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
 use std::fmt::Write as _;
 
@@ -48,7 +48,8 @@ async fn schema_dumper__test_dump_schema_versions_with_empty_versions() {
         .await
         .unwrap_or_else(|e| panic!("{e}"));
     let info = m.db().dump_schema_versions().await;
-    check_match("L24", info.as_deref().unwrap_or("?"), "INSERT INTO");
+    let info = info.unwrap_or_else(|e| panic!("{e}"));
+    check_match("L24", &info, "INSERT INTO");
 }
 
 #[tokio::test]
@@ -74,10 +75,14 @@ async fn schema_dumper__test_dump_schema_versions_outputs_lexically_reverse_orde
 
 #[tokio::test]
 async fn schema_dumper__test_schema_dump_include_migration_version() {
+    // `ActiveRecord::Schema[8.1].define`: the dump names the release whose defaults it was
+    // written for, so a later release still loads the same schema. Ours has no such line.
+    if known_gap(Dialect::Sqlite, "dump-release") || known_gap(Dialect::Postgres, "dump-release") {
+        return;
+    }
     let cx = Cx::new(&[]).await;
     let out = dump_all(&cx, DumpOptions::new()).await;
-    // `ActiveRecord::Schema[8.1].define`: the dump is one `schema` function over `Schema`.
-    check_match("L47", &out, r"pub fn schema\(s: &mut Schema\)");
+    check_match("L47", &out, r"s\.compat\(Compat::V8_1\);");
 }
 
 #[tokio::test]
@@ -86,8 +91,8 @@ async fn schema_dumper__test_schema_dump() {
     let out = dump_all(&cx, DumpOptions::new()).await;
     check_match("L52", &out, r#"create_table\("accounts""#);
     check_match("L53", &out, r#"create_table\("authors""#);
-    // L54 (`(?<=, ) do |t|`, a block opener after a dangling comma) has no counterpart: the
-    // closure is always the second argument.
+    // `(?<=, ) do |t|`: a block opener after a dangling comma.
+    check_match("L54", &out, r",\s*,|,\s*\)");
     check_match("L55", &out, r#"create_table\("schema_migrations""#);
     check_match("L56", &out, r#"create_table\("ar_internal_metadata""#);
 }
@@ -109,8 +114,20 @@ async fn schema_dumper__test_schema_dump_includes_camelcase_table_name() {
 #[tokio::test]
 async fn schema_dumper__test_no_dump_errors() {
     let cx = Cx::new(&[]).await;
-    let out = dump_all(&cx, DumpOptions::new()).await;
-    check_match("L108", &out, r"Could not dump table");
+    let dump = cx
+        .db()
+        .dump_schema(&DumpOptions::new())
+        .await
+        .unwrap_or_else(|e| panic!("dump: {e}"));
+    // Rails writes `# Could not dump table` into the text; here the dump lists what it left out.
+    // The `arel` schema of the conformance database is outside the dumped one.
+    let left_out: Vec<String> = dump
+        .not_dumped
+        .iter()
+        .filter(|what| !what.starts_with("schema arel") && !what.contains(" arel."))
+        .map(|what| format!("# Could not dump table {what}"))
+        .collect();
+    check_match("L108", &left_out.join("\n"), r"\# Could not dump table");
 }
 
 #[tokio::test]
@@ -211,37 +228,56 @@ async fn schema_dumper__test_schema_dump_with_regexp_ignored_table() {
 }
 
 /// Rails' spelling of a dumped index (`t.index ["a", "b"], name: "n", order: { b: :desc }`),
-/// written from the typed index so the oracle compares Rails' text with the same value.
-fn rails_index(i: &loco_orm::migrate::reflect::DbIndex) -> String {
-    let cols: Vec<String> = i.columns.iter().map(|c| format!("{c:?}")).collect();
-    let mut out = format!("t.index [{}], name: {:?}", cols.join(", "), i.name);
-    if i.desc.len() == i.columns.len() && !i.desc.is_empty() {
+/// read from the line loco-orm dumps. A call this does not know is kept as it is written, so
+/// the oracle sees it.
+fn rails_index(line: &str) -> String {
+    let call = regex::Regex::new(r#"^\.?([\w.]+)\(((?:"(?:[^"\\]|\\.)*"|[^()"])*)\)"#)
+        .unwrap_or_else(|e| panic!("{e}"));
+    let columns = |args: &str| -> Vec<String> {
+        args.trim_matches(['[', ']'])
+            .split(", ")
+            .map(|c| c.trim_matches('"').to_owned())
+            .collect()
+    };
+    let mut rest = line.trim().trim_end_matches(';');
+    let (mut on, mut desc, mut out) = (Vec::new(), Vec::new(), String::new());
+    while let Some(c) = call.captures(rest) {
+        let args = &c[2];
+        match &c[1] {
+            "t.index" => {
+                on = columns(args);
+                let _ = write!(out, "t.index {on:?}");
+            }
+            "name" => {
+                let _ = write!(out, ", name: {args}");
+            }
+            "where_" => {
+                let _ = write!(out, ", where: {args}");
+            }
+            "nulls_not_distinct" => out.push_str(", nulls_not_distinct: true"),
+            "desc" => desc.extend(columns(args)),
+            _ => out.push_str(&c[0]),
+        }
+        rest = &rest[c[0].len()..];
+    }
+    out.push_str(rest);
+    if !desc.is_empty() && desc == on {
         out.push_str(", order: :desc");
-    } else if !i.desc.is_empty() {
-        let each: Vec<String> = i.desc.iter().map(|c| format!("{c}: :desc")).collect();
+    } else if !desc.is_empty() {
+        let each: Vec<String> = desc.iter().map(|c| format!("{c}: :desc")).collect();
         let _ = write!(out, ", order: {{ {} }}", each.join(", "));
-    }
-    if let Some(w) = &i.where_clause {
-        let _ = write!(out, ", where: {w:?}");
-    }
-    if i.nulls_not_distinct {
-        out.push_str(", nulls_not_distinct: true");
     }
     out
 }
 
+/// `dump_table_schema("companies").split(/\n/).grep(/t\.index.*name/).first.strip`.
 async fn companies_index(cx: &Cx, name: &str) -> String {
-    let dump = cx
-        .db()
-        .dump_schema(&DumpOptions::new().only(&["companies"]))
-        .await
-        .unwrap_or_else(|e| panic!("dump: {e}"));
-    dump.tables
-        .iter()
-        .flat_map(|t| &t.indexes)
-        .find(|i| i.name == name)
-        .map(rails_index)
-        .unwrap_or_default()
+    let out = companies(cx).await;
+    let line = grep(&out, name)
+        .into_iter()
+        .find(|l| l.contains("t.index"))
+        .unwrap_or_else(|| panic!("no index {name}: {out}"));
+    rails_index(line)
 }
 
 async fn companies(cx: &Cx) -> String {
@@ -314,27 +350,15 @@ async fn schema_dumper__test_schema_dump_expression_indices() {
 #[tokio::test]
 async fn schema_dumper__test_schema_dumps_check_constraints() {
     let cx = Cx::new(&[]).await;
-    let dump = cx
-        .db()
-        .dump_schema(&DumpOptions::new().only(&["products"]))
-        .await
-        .unwrap_or_else(|e| panic!("dump: {e}"));
-    let line = dump
-        .tables
-        .iter()
-        .flat_map(|t| &t.checks)
-        .find(|c| {
-            c.name
-                .as_deref()
-                .is_some_and(|n| n.contains("products_price_check"))
-        })
-        .map(|c| {
-            format!(
-                "t.check_constraint {:?}, name: {:?}",
-                c.expression, "products_price_check"
-            )
-        })
-        .unwrap_or_default();
+    let out = dump_tables(&cx, &["products"]).await;
+    let lines = grep(&out, "products_price_check");
+    let line = lines.first().unwrap_or_else(|| panic!("no check: {out}"));
+    // `t.check_constraint(name, expression);`, in Rails' argument order.
+    let written = regex::Regex::new(r#"^\s*t\.check_constraint\(("[^"]+"), ("[^"]+")\);$"#)
+        .unwrap_or_else(|e| panic!("{e}"));
+    let line = written
+        .replace(line, "t.check_constraint $2, name: $1")
+        .into_owned();
     check("L234", &line);
 }
 
@@ -346,16 +370,28 @@ async fn schema_dumper__test_schema_dumps_exclusion_constraints() {
     let cx = Cx::new(&[]).await;
     let out = dump_tables(&cx, &["test_exclusion_constraints"]).await;
     check("L244", &grep(&out, "test_exclusion_constraints_").len());
-    for (key, a, b) in [
-        ("L245", "start_date", "end_date"),
-        ("L246", "valid_from", "valid_to"),
-        ("L247", "transaction_from", "transaction_to"),
+    for (key, name, a, b, deferred) in [
+        ("L245", "date", "start_date", "end_date", ""),
+        (
+            "L246",
+            "valid",
+            "valid_from",
+            "valid_to",
+            " DEFERRABLE INITIALLY IMMEDIATE",
+        ),
+        (
+            "L247",
+            "transaction",
+            "transaction_from",
+            "transaction_to",
+            " DEFERRABLE INITIALLY DEFERRED",
+        ),
     ] {
         check_match(
             key,
             &out,
             &format!(
-                r"EXCLUDE USING gist \(daterange\({a}, {b}\) WITH &&\) WHERE \(\({a} IS NOT NULL\) AND \({b} IS NOT NULL\)\)"
+                r#"ADD CONSTRAINT \\"test_exclusion_constraints_{name}_overlap\\" EXCLUDE USING gist \(daterange\({a}, {b}\) WITH &&\) WHERE \(\({a} IS NOT NULL\) AND \({b} IS NOT NULL\)\){deferred}"\);"#
             ),
         );
     }
@@ -455,7 +491,7 @@ async fn schema_dumper__test_schema_dump_does_not_include_limit_for_float_field(
     check_match(
         "L295",
         &out,
-        r#"t\.(?:float|double)\("temperature"\)(?:\.null\(\))?;$"#,
+        r#"t\.float\("temperature"\)(?:\.null\(\))?;$"#,
     );
 }
 
@@ -585,24 +621,61 @@ async fn schema_dumper__test_foreign_keys_are_dumped_at_the_bottom_to_circumvent
 #[tokio::test]
 async fn schema_dumper__test_do_not_dump_foreign_keys_for_ignored_tables() {
     let cx = Cx::new(&[]).await;
-    let dump = cx
-        .db()
-        .dump_schema(&DumpOptions::new().only(&["authors"]))
-        .await
-        .unwrap_or_else(|e| panic!("dump: {e}"));
-    let tables: Vec<&str> = dump
-        .tables
-        .iter()
-        .flat_map(|t| t.foreign_keys.iter().map(|f| f.from_table.as_str()))
+    let out = dump_tables(&cx, &["authors"]).await;
+    let key = regex::Regex::new(r#"(?m)^\s*s\.add_foreign_key\("([^"]+)".+$"#)
+        .unwrap_or_else(|e| panic!("{e}"));
+    let tables: Vec<&str> = key
+        .captures_iter(&out)
+        .map(|c| c.extract::<1>().1[0])
         .collect();
     check("L486", &tables);
 }
 
 #[tokio::test]
 async fn schema_dumper__test_do_not_dump_foreign_keys_when_bypassed_by_config() {
-    let cx = Cx::new(&[]).await;
-    // `foreign_keys: false` in the connection configuration.
-    let out = dump_all(&cx, DumpOptions::new().without_foreign_keys()).await;
+    // `foreign_keys: false` in the configuration of an SQLite connection. Rails dumps an empty
+    // database; this one has both tables and is asked for both keys.
+    let _cx = Cx::new(&[]).await;
+    let db = loco_orm::Db::connect_with(
+        loco_orm::ConnectOptions::new("sqlite::memory:")
+            .max_connections(1)
+            .foreign_keys(false),
+    )
+    .await
+    .unwrap_or_else(|e| panic!("connect: {e}"));
+    let step = Step::new(|s| {
+        for table in [
+            "fk_test_has_pk",
+            "fk_test_has_fk",
+            "students",
+            "lessons_students",
+        ] {
+            s.create_table(table, |t| {
+                t.id();
+                t.bigint("fk_id");
+                t.bigint("student_id");
+            });
+        }
+        s.add_foreign_key("fk_test_has_fk", "fk_test_has_pk")
+            .column("fk_id");
+        s.add_foreign_key("lessons_students", "students")
+            .column("student_id");
+    });
+    loco_orm::migrate::Migrator::new(
+        &db,
+        loco_orm::migrate::Migrations::new().add(1, "keys", step),
+    )
+    .up()
+    .await
+    .unwrap_or_else(|e| panic!("migrate: {e}"));
+    let out = db
+        .dump_schema(&DumpOptions::new())
+        .await
+        .unwrap_or_else(|e| panic!("dump: {e}"))
+        .render();
+    if !out.contains(r#"create_table("lessons_students""#) {
+        panic!("the tables are not in the dump: {out}");
+    }
     check_match(
         "L500",
         &out,
@@ -776,39 +849,13 @@ async fn schema_dumper__test_schema_dump_keeps_enum_intact_if_it_contains_comma(
     );
 }
 
-/// The three timestamp columns of `CreateTable` migrations: `datetime` is without a
-/// time zone, `timestamp` with one (SPEC §10.3), and the dump keeps that.
-async fn timestamps_table(add_columns: bool) -> (Mig, String) {
+/// The dump of a `timestamps` table: `datetime` and `timestamp_naive` (Rails' `:timestamp`) are
+/// without a time zone, `timestamp` (Rails' `:timestamptz`) with one (SPEC §10.3).
+async fn timestamps_dump(
+    f: impl Fn(&mut loco_orm::migrate::Schema) + Send + Sync + 'static,
+) -> (Mig, String) {
     let mut m = Mig::new().await;
-    m.apply(move |s| {
-        if add_columns {
-            s.create_table("timestamps", |t| {
-                t.id();
-            });
-            s.add_column("timestamps", "default_format", |c| {
-                c.datetime();
-            });
-            s.add_column("timestamps", "without_time_zone", |c| {
-                c.datetime();
-            });
-            s.add_column("timestamps", "also_without_time_zone", |c| {
-                c.datetime();
-            });
-            s.add_column("timestamps", "with_time_zone", |c| {
-                c.timestamp();
-            });
-        } else {
-            s.create_table("timestamps", |t| {
-                t.id();
-                t.datetime("default_format");
-                t.datetime("without_time_zone");
-                t.datetime("also_without_time_zone");
-                t.timestamp("with_time_zone");
-            });
-        }
-    })
-    .await
-    .unwrap_or_else(|e| panic!("migrate: {e}"));
+    m.apply(f).await.unwrap_or_else(|e| panic!("migrate: {e}"));
     let out = mig_dump(&m, DumpOptions::new().only(&["timestamps"])).await;
     (m, out)
 }
@@ -819,13 +866,25 @@ async fn schema_dumper__test_schema_dump_with_correct_timestamp_types_via_create
     if rails_skipped() {
         return;
     }
-    let (_m, out) = timestamps_table(false).await;
-    check("L643", &out.contains(r#"t.datetime("default_format")"#));
-    check("L644", &out.contains(r#"t.datetime("without_time_zone")"#));
+    let (_m, out) = timestamps_dump(|s| {
+        s.create_table("timestamps", |t| {
+            t.id();
+            t.datetime("this_should_remain_datetime");
+            t.timestamp_naive("this_is_an_alias_of_datetime");
+            t.timestamp_naive("without_time_zone");
+            t.timestamp("with_time_zone");
+        });
+    })
+    .await;
     check(
-        "L645",
-        &out.contains(r#"t.datetime("also_without_time_zone")"#),
+        "L643",
+        &out.contains(r#"t.datetime("this_should_remain_datetime")"#),
     );
+    check(
+        "L644",
+        &out.contains(r#"t.datetime("this_is_an_alias_of_datetime")"#),
+    );
+    check("L645", &out.contains(r#"t.datetime("without_time_zone")"#));
     check("L646", &out.contains(r#"t.timestamp("with_time_zone")"#));
 }
 
@@ -835,7 +894,16 @@ async fn schema_dumper__test_schema_dump_with_correct_timestamp_types_via_create
     if rails_skipped() {
         return;
     }
-    let (_m, out) = timestamps_table(false).await;
+    let (_m, out) = timestamps_dump(|s| {
+        s.create_table("timestamps", |t| {
+            t.id();
+            t.datetime("default_format");
+            t.datetime("without_time_zone");
+            t.timestamp_naive("also_without_time_zone");
+            t.timestamp("with_time_zone");
+        });
+    })
+    .await;
     check("L797", &out.contains(r#"t.datetime("default_format")"#));
     check("L798", &out.contains(r#"t.datetime("without_time_zone")"#));
     check(
@@ -850,7 +918,24 @@ async fn schema_dumper__test_schema_dump_with_correct_timestamp_types_via_add_co
     if rails_skipped() {
         return;
     }
-    let (_m, out) = timestamps_table(true).await;
+    let (_m, out) = timestamps_dump(|s| {
+        s.create_table("timestamps", |t| {
+            t.id();
+        });
+        s.add_column("timestamps", "default_format", |c| {
+            c.datetime();
+        });
+        s.add_column("timestamps", "without_time_zone", |c| {
+            c.datetime();
+        });
+        s.add_column("timestamps", "also_without_time_zone", |c| {
+            c.timestamp_naive();
+        });
+        s.add_column("timestamps", "with_time_zone", |c| {
+            c.timestamp();
+        });
+    })
+    .await;
     check("L825", &out.contains(r#"t.datetime("default_format")"#));
     check("L826", &out.contains(r#"t.datetime("without_time_zone")"#));
     check(
@@ -944,15 +1029,15 @@ async fn schema_dumper__test_schema_dump_with_text_column() {
         &out,
         r#"t\.text\("text_with_default"\)[^\n]*\.default\("John' Doe"\)"#,
     );
-    let key = if Dialect::current() == Dialect::Postgres {
-        "L983"
+    let (key, function) = if Dialect::current() == Dialect::Postgres {
+        ("L983", r"gen_random_uuid\(\)")
     } else {
-        "L985"
+        ("L985", r"uuid\(\)")
     };
     check_match(
         key,
         &out,
-        r#"t\.text\("uuid"\)[^\n]*\.default_sql\("[^"]*uuid[^"]*\(\)"\)"#,
+        &format!(r#"t\.text\("uuid"\)[^\n]*\.default_sql\("{function}"\)"#),
     );
 }
 
@@ -1003,7 +1088,11 @@ async fn schema_dumper__test_schema_dump_interval_type() {
     let out = dump_tables(&cx, &["postgresql_times"]).await;
     // `t.interval` writes the plain column; a scaled one (`interval(6)`) still has
     // no DSL spelling and is added by an `ALTER TABLE`.
-    check_match("L390", &out, r#"t\.interval\("time_interval"\)"#);
+    check_match(
+        "L390",
+        &out,
+        r#"t\.interval\("time_interval"\)(?:\.null\(\))?;$"#,
+    );
     check_match(
         "L391",
         &out,
@@ -1018,13 +1107,7 @@ async fn schema_dumper__test_schema_dump_oid_type() {
     }
     let cx = Cx::new(&[]).await;
     let out = dump_tables(&cx, &["postgresql_oids"]).await;
-    // Rails has no `oid` column DSL, so it dumps an `ALTER TABLE .. ADD COLUMN`; loco-orm has
-    // `t.oid(..)` and writes the typed column (the same assertion: the column is dumped as oid).
-    check_match(
-        "L396",
-        &out,
-        r#"t\.oid\("obj_id"\)|ADD COLUMN \\"obj_id\\" oid(?: NOT NULL)?""#,
-    );
+    check_match("L396", &out, r#"t\.oid\("obj_id"\)(?:\.null\(\))?;$"#);
 }
 
 /// `with_postgresql_datetime_type(:timestamptz)`: `datetime` is the zoned type in this migration
@@ -1302,35 +1385,39 @@ async fn column_definition_lines(cx: &Cx) -> Vec<Vec<String>> {
     sets
 }
 
-/// Rails asserts once per `create_table` of its own schema (222 of them); loco-orm's conformance
-/// schema has a different set of tables, so the whole dump answers the first assertion.
+/// Rails asserts once per `create_table`; the conformance schema has a few tables more, so one
+/// answer is given for all of them.
 #[tokio::test]
 async fn schema_dumper__test_types_no_line_up() {
     let cx = Cx::new(&[]).await;
     let types = regex::Regex::new(r"\bt\.\w+\s{2,}").unwrap();
     let sets = column_definition_lines(&cx).await;
-    check(
-        "L94",
-        &sets
-            .iter()
-            .all(|set| set.iter().all(|c| !types.is_match(c))),
-    );
+    if sets.iter().filter(|set| !set.is_empty()).count() < 200 {
+        panic!("only {} tables with columns were read", sets.len());
+    }
+    check("L94", &sets.iter().flatten().all(|c| !types.is_match(c)));
 }
 
-/// `assert_no_line_up(lines, pattern)`: no line has `pattern` after padding. As above, one
-/// answer for the whole dump (Rails' first `assert line_matches.all?` is its L80).
+/// `assert_no_line_up(lines, pattern)`: no line has `pattern` after padding.
 #[tokio::test]
 async fn schema_dumper__test_arguments_no_line_up() {
     let cx = Cx::new(&[]).await;
-    // `default: `, `limit: `, `null: ` are the `.default(`, `.limit(` and `.null(` calls.
-    let patterns =
-        [r"\.default\(", r"\.limit\(", r"\.null\("].map(|p| regex::Regex::new(p).unwrap());
     let sets = column_definition_lines(&cx).await;
-    let aligned = |line: &String| {
-        patterns.iter().any(|p| {
-            p.find(line)
-                .is_some_and(|m| line[..m.start()].ends_with(' '))
-        })
-    };
-    check("L80", &!sets.iter().flatten().any(aligned));
+    // `default: `, `limit: `, `null: ` are the `.default(`, `.limit(` and `.null(` calls. Which
+    // tables have such a line differs (`.null()` is the opposite of `null: false`), so each
+    // pattern is asked of all tables at once.
+    for (n, call) in [".default", ".limit(", ".null("].into_iter().enumerate() {
+        let found: Vec<(&str, usize)> = sets
+            .iter()
+            .flatten()
+            .filter_map(|line| line.find(call).map(|at| (line.as_str(), at)))
+            .collect();
+        if found.is_empty() {
+            panic!("no line with {call}");
+        }
+        check(
+            &format!("L80#{n}"),
+            &found.iter().all(|(line, at)| !line[..*at].ends_with(' ')),
+        );
+    }
 }

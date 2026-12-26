@@ -5,6 +5,13 @@ use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 use serde_json::json;
 
+/// `PgInteger`, table `pg_integers`.
+#[model(table_name = "pg_integers")]
+pub struct PgInteger {
+    pub id: Id<PgInteger>,
+    pub quota: Option<i64>,
+}
+
 #[tokio::test]
 async fn adapters__postgresql__integer__test_schema_properly_respects_bigint_ranges() {
     if rails_skipped() {
@@ -30,7 +37,13 @@ async fn adapters__postgresql__integer__test_schema_properly_respects_bigint_ran
         .iter()
         .find(|c| c.name == "quota")
         .and_then(|c| c.default_text().and_then(|d| d.parse().ok()));
-    check("L25", &quota);
+    check("L25#0", &quota);
+    // The database fills a row with it, and the typed model reads it whole.
+    m.execute("INSERT INTO pg_integers DEFAULT VALUES")
+        .await
+        .unwrap();
+    let row = PgInteger::query().first().on(m.db()).await.unwrap();
+    check("L25#0", &row.unwrap().quota);
     m.execute("DROP TABLE pg_integers").await.unwrap();
 }
 

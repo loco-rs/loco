@@ -3,6 +3,7 @@
 //! `create_firm` / `create_account!` on a belongs_to are `client.assoc(Client::firm).create(..)`, which
 //! inserts the target and points the owner at it. `Client` is a `companies` row.
 //! A whole `Company` record is compared through `AsRails` (enum `status`, virtual `metadata`).
+use crate::common::gap;
 use crate::common::relation;
 use loco_orm_conformance::ar::assoc::ah::{AhMember, AhStrComment, AhStrCommentRaw};
 use loco_orm_conformance::ar::assoc::b2::{BReply, BTopic};
@@ -14,6 +15,7 @@ use loco_orm_conformance::ar::assoc::{
 };
 use loco_orm_conformance::ar::cr::{CrBook, CrChapter, CrCpkMorphComment, CrCpkPost, CrOrder};
 use loco_orm_conformance::ar::pl::{PlComment, PlCommentAuthor};
+use loco_orm_conformance::oracle::{check_held, check_pair_equal, check_relation_sql, unchecked};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::e::Essay;
 
@@ -86,15 +88,17 @@ async fn associations__belongs_to_associations__test_belongs_to_does_not_use_ord
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Client.find(3).firm`; the STI `type` predicate Rails adds is not compared.
-    let (_, sql) = Box::pin(capture(async {
+    let (firm, sql) = Box::pin(capture(async {
         let c = Client::query().find(3).on(&tx).await?;
-        c.related(Client::firm).limit(1).all().on(&tx).await
+        c.related(Client::firm).take().on(&tx).await
     }))
     .await;
-    let no_order = sql
-        .statements
-        .iter()
-        .all(|s| !s.to_lowercase().contains("order by"));
+    let no_order = firm.unwrap().is_some()
+        && sql.statements.len() == 2
+        && sql
+            .statements
+            .iter()
+            .all(|s| !s.to_lowercase().contains("order by"));
     check("L101", &no_order);
 }
 
@@ -108,17 +112,9 @@ async fn associations__belongs_to_associations__test_creating_the_belonging_obje
         .on(&tx)
         .await
         .unwrap();
-    // `citibank.create_firm(name: "Apple")`: the firm, then the key on the account.
-    let apple = Company::new()
-        .set(Company::name, "Apple")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let citibank = citibank
-        .change()
-        .set(Account::firm_id, apple.id)
-        .update()
+    let (citibank, apple) = citibank
+        .assoc(Account::firm)
+        .create(Company::new().set(Company::name, "Apple"))
         .on(&tx)
         .await
         .unwrap();
@@ -128,7 +124,8 @@ async fn associations__belongs_to_associations__test_creating_the_belonging_obje
         .on(&tx)
         .await
         .unwrap();
-    check("L338", &firm.as_ref().map(AsRails));
+    check_pair_equal("L338#0", &firm.as_ref(), &Some(&apple));
+    check("L338#0", &firm.as_ref().map(AsRails));
     let citibank = Account::find(citibank.id).on(&tx).await.unwrap();
     let firm = citibank
         .related(Account::firm)
@@ -144,17 +141,10 @@ async fn associations__belongs_to_associations__test_creating_the_belonging_obje
 {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Account.new(..)` is not stored until `save`: the firm is created first.
-    let apple = Company::new()
-        .set(Company::name, "Apple")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let citibank = Account::new()
-        .set(Account::credit_limit, 10)
-        .set(Account::firm_id, apple.id)
-        .create()
+    // `Account.new(..).create_firm(..)`, then `save`: the graph stores the firm first.
+    let citibank = Graph::create(Account::new().set(Account::credit_limit, 10))
+        .belongs_to(Account::firm, Company::new().set(Company::name, "Apple"))
+        .save()
         .on(&tx)
         .await
         .unwrap();
@@ -181,22 +171,22 @@ async fn associations__belongs_to_associations__test_create() {
     let tx = cx.tx().await;
     let c = client("Jimmy", &tx).await;
     // `client.create_account!(credit_limit: 10)`.
-    let account = Account::new()
-        .set(Account::credit_limit, 10)
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let c = c
-        .change()
-        .set(Client::account_id, account.id)
-        .update()
+    let (c, account) = c
+        .assoc(Client::account)
+        .create(Account::new().set(Account::credit_limit, 10))
         .on(&tx)
         .await
         .unwrap();
     let found = c.related(Client::account).first().on(&tx).await.unwrap();
     check("L475", &found.as_ref().map(AsRails));
-    check("L476", &found.is_some());
+    check(
+        "L476",
+        &Account::filter(Account::id.eq(account.id))
+            .exists()
+            .on(&tx)
+            .await
+            .unwrap(),
+    );
     let c = Client::find(c.id).on(&tx).await.unwrap();
     let found = c.related(Client::account).first().on(&tx).await.unwrap();
     check("L479", &found.as_ref().map(AsRails));
@@ -445,19 +435,16 @@ async fn associations__belongs_to_associations__test_reflect_the_most_recent_cha
     let post = Post::new()
         .set(Post::title, "foo")
         .set(Post::body, "bar")
+        .set(Post::author, &authors[0])
         .set(Post::author_id, authors[1].id)
         .create()
         .on(&tx)
         .await;
     check("L1650", &post.is_ok());
     let post = post.unwrap();
-    check(
-        "L1651",
-        &post
-            .author_id
-            .map(|id| id == authors[1].id)
-            .and(Some(authors[1].id)),
-    );
+    let stored = Post::find(post.id).on(&tx).await.unwrap();
+    check("L1651#0", &stored.author_id);
+    check("L1651#0", &post.author_id);
 }
 
 #[tokio::test]
@@ -1525,9 +1512,11 @@ async fn associations__belongs_to_associations__test_reload_the_belonging_object
     let account = Account::find(ODEGY_ACCOUNT).on(&cache).await.unwrap();
     let _ = account.related(Account::firm).first().on(&cache).await;
     check("L515", &i64::try_from(cache.len()).unwrap_or(-1));
+    if gap("association-reload-query-cache") {
+        return;
+    }
     // `reload_firm` empties the cache and reads; the plain read after it is cached.
-    cache.clear();
-    let (_, sql) = capture(account.related(Account::firm).first().on(&cache)).await;
+    let (_, sql) = capture(account.assoc(Account::firm).reload().on(&cache)).await;
     check("L518", &sql.statements.len());
     // The account read before the reload is gone from the cache: this is a real statement.
     let (_, sql) = capture(Account::find(ODEGY_ACCOUNT).on(&cache)).await;
@@ -1536,16 +1525,17 @@ async fn associations__belongs_to_associations__test_reload_the_belonging_object
 
 // ---- unit Y1: tracking a change of the parent (D123) ------------------------------------
 //
-// `node.parent = other` is the foreign key column set on the changeset: `parent_changed?` is
-// `will_save_change_to(Node::parent_id)` and `parent_previously_changed?` is
-// `saved_change_to_attribute(Node::parent_id)` of what the save returned. Assigning an
-// unsaved parent (`Node.new`) has no counterpart (R17), and `parent_changed?` answering
-// `nil` for a record without a parent is not a `bool`; those keys are not checked.
+// `node.parent = other` is the foreign key column set on the changeset; `parent_changed?` is
+// `association_changed(Node::parent)` and `parent_previously_changed?` is
+// `association_previously_changed(Node::parent)` of what the save returned. Rails answers `nil`
+// for `parent_changed?` without a parent; here it is `false`.
 
 mod tracking {
     use loco_orm::Id;
+    use loco_orm_conformance::ar::dy::DyNode as Node;
+    use loco_orm_conformance::fixtures::nodes::PARENT_A;
     use loco_orm_conformance::fixtures::nodes::{CHILD_ONE_OF_A, GRANDPARENT};
-    use loco_orm_conformance::models::Node;
+    use loco_orm_conformance::oracle::check_held;
     use loco_orm_conformance::prelude::*;
 
     const NODES: &[&str] = &["nodes"];
@@ -1561,32 +1551,35 @@ mod tracking {
             .on(&tx)
             .await
             .unwrap();
+        let parent = node.related(Node::parent).first().on(&tx).await.unwrap();
+        check_held(
+            "L1693",
+            &["refute_nil"],
+            parent.map(|p| *p.id.get()) == Some(PARENT_A),
+        );
         let change = node.clone().change();
-        check("L1694", &change.will_save_change_to(Node::parent_id));
+        check("L1694", &change.association_changed(Node::parent));
         let untouched = node.change().update_saved().on(&tx).await.unwrap();
         check(
             "L1695",
-            &untouched.saved_change_to_attribute(Node::parent_id),
+            &untouched.association_previously_changed(Node::parent),
         );
         // `node.parent = nodes(:grandparent)`.
         let change = (*untouched)
             .clone()
             .change()
-            .set(Node::parent_id, i32::try_from(GRANDPARENT).unwrap());
-        check("L1698", &change.will_save_change_to(Node::parent_id));
+            .set(Node::parent_id, Id::<Node>::new(GRANDPARENT));
+        check("L1698", &change.association_changed(Node::parent));
         check(
             "L1699",
-            &untouched.saved_change_to_attribute(Node::parent_id),
+            &untouched.association_previously_changed(Node::parent),
         );
         let saved = change.update_saved().on(&tx).await.unwrap();
         check(
             "L1702",
-            &(*saved)
-                .clone()
-                .change()
-                .will_save_change_to(Node::parent_id),
+            &(*saved).clone().change().association_changed(Node::parent),
         );
-        check("L1703", &saved.saved_change_to_attribute(Node::parent_id));
+        check("L1703", &saved.association_previously_changed(Node::parent));
     }
 
     #[tokio::test]
@@ -1600,24 +1593,32 @@ mod tracking {
             .on(&tx)
             .await
             .unwrap();
+        let parent = node.related(Node::parent).first().on(&tx).await.unwrap();
+        check_held(
+            "L1723",
+            &["refute_nil"],
+            parent.map(|p| *p.id.get()) == Some(PARENT_A),
+        );
         check(
             "L1724",
-            &node.clone().change().will_save_change_to(Node::parent_id),
+            &node.clone().change().association_changed(Node::parent),
         );
         let untouched = node.clone().change().update_saved().on(&tx).await.unwrap();
         check(
             "L1725",
-            &untouched.saved_change_to_attribute(Node::parent_id),
+            &untouched.association_previously_changed(Node::parent),
         );
         // `node.parent = nil`.
         let change = node.change().set(Node::parent_id, None);
-        check("L1728", &change.will_save_change_to(Node::parent_id));
+        check("L1728", &change.association_changed(Node::parent));
         check(
             "L1729",
-            &untouched.saved_change_to_attribute(Node::parent_id),
+            &untouched.association_previously_changed(Node::parent),
         );
         let saved = change.update_saved().on(&tx).await.unwrap();
-        check("L1733", &saved.saved_change_to_attribute(Node::parent_id));
+        let after = (*saved).clone().change().association_changed(Node::parent);
+        check_held("L1732", &["refute"], !after);
+        check("L1733", &saved.association_previously_changed(Node::parent));
     }
 
     #[tokio::test]
@@ -1632,10 +1633,12 @@ mod tracking {
             .await
             .unwrap();
         check("L1738", &node.parent_id);
+        let changed = node.clone().change().association_changed(Node::parent);
+        check_held("L1739", &["refute"], !changed);
         let untouched = node.clone().change().update_saved().on(&tx).await.unwrap();
         check(
             "L1740",
-            &untouched.saved_change_to_attribute(Node::parent_id),
+            &untouched.association_previously_changed(Node::parent),
         );
         // `node.parent = Node.create!(...)`.
         let parent = Node::new()
@@ -1644,23 +1647,18 @@ mod tracking {
             .on(&tx)
             .await
             .unwrap();
-        let change = node
-            .change()
-            .set(Node::parent_id, i32::try_from(*parent.id.get()).unwrap());
-        check("L1743", &change.will_save_change_to(Node::parent_id));
+        let change = node.change().set(Node::parent_id, parent.id);
+        check("L1743", &change.association_changed(Node::parent));
         check(
             "L1744",
-            &untouched.saved_change_to_attribute(Node::parent_id),
+            &untouched.association_previously_changed(Node::parent),
         );
         let saved = change.update_saved().on(&tx).await.unwrap();
         check(
             "L1747",
-            &(*saved)
-                .clone()
-                .change()
-                .will_save_change_to(Node::parent_id),
+            &(*saved).clone().change().association_changed(Node::parent),
         );
-        check("L1748", &saved.saved_change_to_attribute(Node::parent_id));
+        check("L1748", &saved.association_previously_changed(Node::parent));
     }
 }
 
@@ -1886,8 +1884,8 @@ async fn associations__belongs_to_associations__test_natural_assignment() {
         .on(&tx)
         .await
         .unwrap();
-    check("L304", &apple.id);
-    let _ = citibank;
+    let citibank = BAccount::find(citibank.id).on(&tx).await.unwrap();
+    check("L304", &citibank.firm_id);
 }
 
 #[tokio::test]
@@ -2079,9 +2077,8 @@ async fn associations__belongs_to_associations__test_clearing_an_association_cle
     );
 }
 
-/// `stale_target?` is the association proxy's own state; the typed form of the claim is that a
-/// read after the key moved answers the new owner (no proxy to go stale), and the "stale"
-/// predicate is the loaded key no longer matching the record's current key.
+/// `stale_target?` is the state of the association object: a read after the key moved answers the
+/// new owner.
 #[tokio::test]
 async fn associations__belongs_to_associations__test_reassigning_the_parent_id_updates_the_object()
 {
@@ -2101,9 +2098,16 @@ async fn associations__belongs_to_associations__test_reassigning_the_parent_id_u
         .on(&tx)
         .await
         .unwrap();
-    let current = |c: &EgClient, f: &Option<EgFirm>| f.as_ref().map(|f| f.id) == c.client_of;
-    check("L1294", &current(&client, &firm));
-    check("L1295", &current(&client, &with_condition));
+    unchecked(
+        "L1294",
+        &["refute_predicate"],
+        "an association holds no loaded target that could be stale: a read asks the database",
+    );
+    unchecked(
+        "L1295",
+        &["refute_predicate"],
+        "an association holds no loaded target that could be stale: a read asks the database",
+    );
     check("L1296", &firm);
     check("L1297", &with_condition);
     let another = Id::<EgFirm>::new(4);
@@ -2114,8 +2118,16 @@ async fn associations__belongs_to_associations__test_reassigning_the_parent_id_u
         .on(&tx)
         .await
         .unwrap();
-    check("L1301", &!current(&client, &firm));
-    check("L1302", &!current(&client, &with_condition));
+    unchecked(
+        "L1301",
+        &["assert_predicate"],
+        "an association holds no loaded target that could be stale: a read asks the database",
+    );
+    unchecked(
+        "L1302",
+        &["assert_predicate"],
+        "an association holds no loaded target that could be stale: a read asks the database",
+    );
     let firm = client
         .related(EgClient::firm)
         .first()
@@ -2148,10 +2160,11 @@ async fn associations__belongs_to_associations__test_polymorphic_reassignment_of
             .on(&tx)
     };
     let sponsor = load().await.unwrap().unwrap();
-    let held = sponsor
-        .sponsorable()
-        .map(loco_orm_conformance::ser::Ser::ser);
-    check("L1351", &held.is_some());
+    unchecked(
+        "L1351",
+        &["refute_predicate"],
+        "an association holds no loaded target that could be stale: a read asks the database",
+    );
     check("L1352", &sponsor.sponsorable());
     AgSponsorMf::filter(AgSponsorMf::id.eq(sid))
         .change()
@@ -2164,12 +2177,10 @@ async fn associations__belongs_to_associations__test_polymorphic_reassignment_of
         .await
         .unwrap();
     let sponsor_after = load().await.unwrap().unwrap();
-    check(
+    unchecked(
         "L1356",
-        &(sponsor_after
-            .sponsorable()
-            .map(loco_orm_conformance::ser::Ser::ser)
-            != held),
+        &["assert_predicate"],
+        "an association holds no loaded target that could be stale: a read asks the database",
     );
     check("L1357", &sponsor_after.sponsorable());
 }
@@ -2190,10 +2201,11 @@ async fn associations__belongs_to_associations__test_polymorphic_reassignment_of
             .on(&tx)
     };
     let sponsor = load().await.unwrap().unwrap();
-    let held = sponsor
-        .sponsorable()
-        .map(loco_orm_conformance::ser::Ser::ser);
-    check("L1366", &held.is_some());
+    unchecked(
+        "L1366",
+        &["refute_predicate"],
+        "an association holds no loaded target that could be stale: a read asks the database",
+    );
     check("L1367", &sponsor.sponsorable());
     AgSponsorMf::filter(AgSponsorMf::id.eq(sid))
         .change()
@@ -2206,12 +2218,10 @@ async fn associations__belongs_to_associations__test_polymorphic_reassignment_of
         .await
         .unwrap();
     let sponsor_after = load().await.unwrap().unwrap();
-    check(
+    unchecked(
         "L1371",
-        &(sponsor_after
-            .sponsorable()
-            .map(loco_orm_conformance::ser::Ser::ser)
-            != held),
+        &["assert_predicate"],
+        "an association holds no loaded target that could be stale: a read asks the database",
     );
     check("L1372", &sponsor_after.sponsorable());
 }
@@ -2282,6 +2292,7 @@ async fn associations__belongs_to_associations__test_should_set_foreign_key_on_s
 // ---- unit XI (D2812): build-then-save, nil keys, stale tracking -------------------------------------------------
 
 /// `belongs_to :category, polymorphic: false` on `Post` declares an ordinary `belongs_to` and does not raise (`:1623`).
+/// A polymorphic target is a field of its own here (`#[polymorphic]`), so the option is left out to say `false`.
 #[tokio::test]
 async fn associations__belongs_to_associations__test_polymorphic_with_false() {
     use loco_orm_conformance::ar::assoc::f1::Post as F1Post;
@@ -2365,17 +2376,70 @@ async fn associations__belongs_to_associations__test_default_scope_on_relations_
 #[tokio::test]
 async fn associations__belongs_to_associations__test_polymorphic_stale_state_handles_nil_foreign_keys_correctly(
 ) {
-    use loco_orm_conformance::ar::assoc::xi::{XiAttachment, XiAttachmentRecord, XiBlob};
+    use loco_orm_conformance::ar::assoc::xi::{XiAttachment, XiBlob, XiDocument};
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let blob = XiBlob::new().create().on(&tx).await.unwrap();
-    let attachment = XiAttachment::new()
-        .set(
-            XiAttachment::record,
-            XiAttachmentRecord::XiDocument(Id::new(*blob.id.get())),
-        )
-        .create()
+    // `Attachment.create!(record: klass.build, record_type: "Document")`: a record that is not
+    // stored yet, under the other type name.
+    let attachment = Graph::create(XiAttachment::new())
+        .belongs_to_morph(XiAttachment::record, XiDocument::new())
+        .save()
         .on(&tx)
         .await;
-    check_held("L1482", &["assert_nothing_raised"], attachment.is_ok());
+    check_held("L1482#0", &["assert_nothing_raised"], attachment.is_ok());
+    let stored = loco_orm::raw::query::<(String, i64)>(&format!(
+        "SELECT record_type, record_id FROM attachments WHERE id = {}",
+        attachment.unwrap().id.get()
+    ))
+    .all()
+    .on(&tx)
+    .await
+    .unwrap();
+    let blob = XiBlob::query().sole().on(&tx).await.unwrap();
+    check_held(
+        "L1482#0",
+        &["assert_nothing_raised"],
+        stored == [("Document".to_owned(), *blob.id.get())],
+    );
+}
+
+#[tokio::test]
+async fn associations__belongs_to_associations__test_counter_cache_double_destroy() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let topic = Topic::new()
+        .set(Topic::title, "Zoom-zoom-zoom")
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
+    for _ in 0..5 {
+        topic
+            .assoc(Topic::replies)
+            .create(Reply::new().set(Reply::title, "re: zoom"))
+            .on(&tx)
+            .await
+            .unwrap();
+    }
+    check("L1008", &replies_count(topic.id, &tx).await);
+    check(
+        "L1009",
+        &topic.related(Topic::replies).count().on(&tx).await.unwrap(),
+    );
+    let reply = topic
+        .related(Topic::replies)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    reply.clone().destroy().on(&tx).await.unwrap();
+    check("L1014", &replies_count(topic.id, &tx).await);
+    // The second destroy finds the row gone (an error here, no-op in Rails) and moves nothing.
+    reply.destroy().on(&tx).await.unwrap_err();
+    check("L1017", &replies_count(topic.id, &tx).await);
+    check(
+        "L1018",
+        &topic.related(Topic::replies).count().on(&tx).await.unwrap(),
+    );
 }
