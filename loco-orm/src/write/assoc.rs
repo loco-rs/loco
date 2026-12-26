@@ -782,6 +782,28 @@ fn owner_counter<R: Relation>() -> Option<&'static str> {
     (!moved).then(|| column.name())
 }
 
+/// How many children the owner's counter says it has (Rails `has_active_cached_counter?` and
+/// `owner.read_attribute(counter_cache_column).to_i`): NULL is 0. `None` when the relation declares
+/// no active `counter_cache`, or the owner was read without the column.
+fn cached_count<R: Relation>(owner: &R::Source) -> Option<i64> {
+    let column = R::COUNTER_CACHE.filter(|_| R::COUNTER_ACTIVE)?;
+    match crate::model::bind_of(owner, column.name())? {
+        Bind::Null(_) => Some(0),
+        Bind::I16(n) => Some(i64::from(n)),
+        Bind::I32(n) => Some(i64::from(n)),
+        Bind::I64(n) => Some(n),
+        _ => None,
+    }
+}
+
+/// A counter is not above the relation's own `limit` (Rails `[limit_value, count].compact.min`).
+fn within_limit<R: Relation>(count: i64, key: &R::Key) -> i64 {
+    let limit = related_query::<R>(key).limit_value();
+    limit
+        .and_then(|limit| i64::try_from(limit).ok())
+        .map_or(count, |limit| count.min(limit))
+}
+
 /// Move the owner's counter of a `has_many` by `by` rows (see [`owner_counter`]).
 async fn move_owner_counter<R, E>(owner: &R::Source, by: i64, db: &E) -> Result<()>
 where
@@ -3215,11 +3237,15 @@ impl<T: Model> Entry<T> {
 
 /// A collection read into memory on purpose: `post.assoc(Post::comments).load().await?`.
 /// It is a plain value, not a hidden proxy state: nothing loads it behind your back, and
-/// `size` answers from the rows only when they are loaded. `reset` forgets the rows;
-/// `reload` reads them again (Rails `reset`, `reload`, `loaded?`, `size`).
+/// `size` answers from the rows when they are loaded, and from the owner's `counter_cache` when
+/// the relation declares one. `reset` forgets the rows; `reload` reads them again (Rails `reset`,
+/// `reload`, `loaded?`, `size`).
 pub struct Collection<R: Relation> {
     key: R::Key,
     rows: Option<Vec<R::Target>>,
+    /// The owner's count of its children when this value was made, moved by `append` and `remove`;
+    /// `None` without an active `counter_cache`.
+    counter: Option<i64>,
     /// Shapes built through `build` and not saved yet: Rails' new records in the target.
     built: Vec<Built<R::Target>>,
 }
@@ -3230,36 +3256,36 @@ where
     R: Relation,
     R::Target: Keyed,
 {
-    const fn new(key: R::Key, rows: Vec<R::Target>) -> Self {
+    fn new(owner: &R::Source, key: R::Key, rows: Option<Vec<R::Target>>) -> Self {
         Self {
             key,
-            rows: Some(rows),
-            built: Vec::new(),
-        }
-    }
-
-    const fn unloaded(key: R::Key) -> Self {
-        Self {
-            key,
-            rows: None,
+            rows,
+            counter: cached_count::<R>(owner),
             built: Vec::new(),
         }
     }
 
     /// Add a row you have just written to the rows in memory (Rails keeps its target in step
-    /// with `<<` and `create`). Nothing is added when the collection is not loaded.
+    /// with `<<` and `create`), and to the count of a `counter_cache`. No row is added when the
+    /// collection is not loaded.
     pub fn append(&mut self, child: R::Target) {
+        self.counter = self.counter.map(|n| n.saturating_add(1));
         if let Some(rows) = &mut self.rows {
             rows.push(child);
         }
     }
 
-    /// Drop the row with `child`'s key from the rows in memory (after `delete`).
+    /// Drop the row with `child`'s key from the rows in memory (after `delete`), and from the
+    /// count of a `counter_cache`.
     pub fn remove(&mut self, child: &R::Target) {
         let key = child.key();
+        let mut held = true;
         if let Some(rows) = &mut self.rows {
+            let before = rows.len();
             rows.retain(|c| c.key() != key);
+            held = rows.len() < before;
         }
+        self.counter = self.counter.map(|n| n.saturating_sub(i64::from(held)));
     }
 
     /// Rails' in-memory `replace` (`car.bulbs = [..]` on a loaded target whose rows are the
@@ -3277,6 +3303,7 @@ where
             }
         }
         out.extend(rest);
+        self.counter = self.counter.and(i64::try_from(out.len()).ok());
         self.rows = Some(out);
     }
 
@@ -3409,13 +3436,16 @@ where
         Ok(out)
     }
 
-    /// How many children there are (Rails `size`): the rows in memory when loaded, else a
-    /// `COUNT`.
+    /// How many children there are (Rails `size`), new records in the target included: the rows in
+    /// memory when loaded, else the owner's counter when the relation has an active
+    /// `counter_cache` (no statement), else a `COUNT`. The counter is the one the owner held when
+    /// this value was made, moved by [`append`](Self::append) and [`remove`](Self::remove).
     #[allow(clippy::cast_possible_truncation, reason = "bounded by prior checks")]
     pub async fn size<E: Executor>(&self, db: &E) -> Result<usize> {
-        let stored = match &self.rows {
-            Some(rows) => rows.len(),
-            None => related_query::<R>(&self.key)
+        let stored = match (&self.rows, self.counter) {
+            (Some(rows), _) => rows.len(),
+            (None, Some(n)) => within_limit::<R>(n.max(0), &self.key).unsigned_abs() as usize,
+            (None, None) => related_query::<R>(&self.key)
                 .__in_count(db)
                 .await?
                 .unsigned_abs() as usize,
@@ -3424,9 +3454,26 @@ where
         Ok(stored + self.built.len())
     }
 
-    /// Rails `empty?`: no stored rows and no new records in the target.
+    /// Rails `empty?`: no stored row and no new record in the target. Without rows in memory, new
+    /// records or a `counter_cache` (see [`size`](Self::size)) it is one `SELECT 1 .. LIMIT 1`.
     pub async fn empty<E: Executor>(&self, db: &E) -> Result<bool> {
-        Ok(self.__in_size(db).await? == 0)
+        if !self.built.is_empty() {
+            return Ok(false);
+        }
+        if self.rows.is_some() || self.counter.is_some() {
+            return Ok(self.__in_size(db).await? == 0);
+        }
+        Ok(!related_query::<R>(&self.key).__in_exists(db).await?)
+    }
+
+    /// Rails `any?`: the opposite of [`empty`](Self::empty).
+    pub async fn any<E: Executor>(&self, db: &E) -> Result<bool> {
+        Ok(!self.__in_empty(db).await?)
+    }
+
+    /// Rails `none?`: [`empty`](Self::empty) under its other name.
+    pub async fn has_none<E: Executor>(&self, db: &E) -> Result<bool> {
+        self.__in_empty(db).await
     }
 
     /// The new records in the target, in the order they were built (Rails `target.select(&:new_record?)`).
@@ -3660,7 +3707,7 @@ macro_rules! collection_reads {
             pub async fn load<E: Executor>(&self, db: &E) -> Result<Collection<R>> {
                 let key = self.owner_key();
                 let rows = related_query::<R>(&key).__in_all(db).await?;
-                Ok(Collection::new(key, rows))
+                Ok(Collection::new(self.owner, key, Some(rows)))
             }
 
             /// Whether `child` is in the collection (`include?`): one `SELECT` by key within
@@ -3676,7 +3723,36 @@ macro_rules! collection_reads {
             /// [`Collection`] with no rows in memory. `size` counts, `load` reads.
             #[must_use]
             pub fn collection(&self) -> Collection<R> {
-                Collection::unloaded(self.owner_key())
+                Collection::new(self.owner, self.owner_key(), None)
+            }
+
+            /// `collection.size`: the owner's counter column when the relation has an active
+            /// `counter_cache`, without a statement (NULL is 0); otherwise a `COUNT`. The counter
+            /// is the one this owner value holds: `reload` the owner after a write.
+            pub async fn size<E: Executor>(&self, db: &E) -> Result<i64> {
+                match cached_count::<R>(self.owner) {
+                    Some(count) => Ok(within_limit::<R>(count, &self.owner_key())),
+                    None => self.related().__in_count(db).await,
+                }
+            }
+
+            /// `collection.empty?`: from the owner's counter as [`size`](Self::size) reads it,
+            /// without a statement; otherwise one `SELECT 1 .. LIMIT 1`.
+            pub async fn is_empty<E: Executor>(&self, db: &E) -> Result<bool> {
+                match cached_count::<R>(self.owner) {
+                    Some(count) => Ok(within_limit::<R>(count, &self.owner_key()) == 0),
+                    None => Ok(!self.related().__in_exists(db).await?),
+                }
+            }
+
+            /// `collection.any?`: the opposite of [`is_empty`](Self::is_empty).
+            pub async fn any<E: Executor>(&self, db: &E) -> Result<bool> {
+                Ok(!self.__in_is_empty(db).await?)
+            }
+
+            /// `collection.none?`: [`is_empty`](Self::is_empty) under its other name.
+            pub async fn has_none<E: Executor>(&self, db: &E) -> Result<bool> {
+                self.__in_is_empty(db).await
             }
 
             /// The keys of the children (`comment_ids`).
@@ -3690,26 +3766,6 @@ macro_rules! collection_reads {
 
 collection_reads!(HasManyOf);
 collection_reads!(ThroughManyOf);
-
-#[loco_orm_macros::terminals]
-impl<R> HasManyOf<'_, R>
-where
-    R: Relation,
-    R::Target: Keyed,
-{
-    /// `collection.size`: the owner's counter column when the relation declares
-    /// `counter_cache = col` and the column holds a number, without reading the children;
-    /// otherwise a `COUNT` (any `has_many`, as Rails' `size` of a collection that is not loaded).
-    pub async fn size<E: Executor>(&self, db: &E) -> Result<i64> {
-        let counter = R::COUNTER_CACHE.filter(|_| R::COUNTER_ACTIVE);
-        match counter.and_then(|c| crate::model::bind_of(self.owner, c.name())) {
-            Some(Bind::I16(n)) => Ok(i64::from(n)),
-            Some(Bind::I32(n)) => Ok(i64::from(n)),
-            Some(Bind::I64(n)) => Ok(n),
-            _ => self.related().__in_count(db).await,
-        }
-    }
-}
 
 #[loco_orm_macros::terminals]
 impl<R> HasManyOf<'_, R>

@@ -34,6 +34,7 @@ mod carried_callbacks;
 mod connect_errors;
 mod current_db;
 mod db_error_classes;
+mod counter_reads;
 mod default_values;
 mod features_pool_config;
 mod gone_record;
