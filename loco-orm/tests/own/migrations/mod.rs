@@ -13,6 +13,7 @@
 #[path = "../support.rs"]
 mod support;
 
+mod arrays;
 mod builders;
 mod calls;
 mod compat;

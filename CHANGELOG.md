@@ -380,6 +380,8 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - When a filtered value is too long to look for (more than 2 MB of them in one body, or 64 KB in one multipart field), or its body is too broken to read, the text of an error is left out of the log, of error reports and of the development error page. It could quote the value.
 - Jobs queued in one batch, or in the same millisecond on SQLite, run in the order they were queued. They ran in random order.
 - A model's `inspect_override` and `inspect_attribute` also hold for a new, a changed and a partly read record, and for `{:?}`. A value the model hides was shown in clear there. `filter_attributes` now also covers the `{:?}` of new records and of changes.
+- PostgreSQL: a migration and the schema dump keep the length and the precision of an array's elements: `varchar(10)[]`, `char(3)[]`, `timestamp(3)[]`, `time(2)[]`. They were dropped, so a database loaded from `schema.rs` had other types. Dump the schema again. Another option on the element (`null`, `default`, `index`), which was ignored, is refused: write it after `array(..)`.
+- PostgreSQL: `change_column` follows the migration's `datetime_type`, and a dump keeps a `time` column without a precision, and one with a time zone, as they are.
 
 ### Changed
 

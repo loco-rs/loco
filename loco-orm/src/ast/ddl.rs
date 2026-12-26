@@ -79,7 +79,25 @@ pub enum ColType {
     Raw(String),
 }
 
-/// Fractional-second digits of a `timestamp` / `datetime` / `time` column.
+impl ColType {
+    /// The type of an array's elements; any other type itself.
+    pub fn element(&self) -> &Self {
+        match self {
+            Self::Array(inner) => inner.element(),
+            other => other,
+        }
+    }
+
+    /// [`element`](Self::element), to change it.
+    pub fn element_mut(&mut self) -> &mut Self {
+        match self {
+            Self::Array(inner) => inner.element_mut(),
+            other => other,
+        }
+    }
+}
+
+/// Fractional-second digits of a `timestamp` / `datetime` / `time` column, or of an array of them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Precision {
     /// Six digits for timestamps (Rails' default); the database's own for `time`.

@@ -462,11 +462,27 @@ impl ColumnBuilder {
         self.set_type(ColType::Pg(PgKind::Composite(type_name)))
     }
 
-    /// A PostgreSQL array of the element type set in `element`.
+    /// A PostgreSQL array of the element type set in `element`, with its length or digits:
+    /// `c.array(|e| { e.string().limit(10); })` is `varchar(10)[]`. The column's own options
+    /// (`null()`, `default(..)`, `collation(..)`) follow the call; given to the element they are
+    /// refused.
     pub fn array(&mut self, element: impl FnOnce(&mut Self)) -> &mut Self {
         let mut inner = Self::untyped("element");
         element(&mut inner);
+        let mut bare = ColumnDef::new(&inner.def.name, inner.def.ty.clone());
+        (bare.precision, bare.limit) = (inner.def.precision, inner.def.limit);
+        if inner.def != bare || inner.null_given || inner.default_given || inner.index {
+            self.errors.push(format!(
+                "column {}: an array's element takes a type, a length and a precision; the column's other options come after `array(..)`",
+                self.def.name
+            ));
+        }
         self.errors.extend(inner.errors);
+        if inner.def.precision != Precision::Default {
+            self.def.precision = inner.def.precision;
+        }
+        self.def.limit = inner.def.limit;
+        self.datetime_alias = inner.datetime_alias;
         self.set_type(ColType::Array(Box::new(inner.def.ty)))
     }
 
@@ -609,7 +625,7 @@ impl ColumnBuilder {
         }
         if self.def.precision != Precision::Default
             && !matches!(
-                self.def.ty,
+                self.def.ty.element(),
                 ColType::Timestamp
                     | ColType::DateTime
                     | ColType::Time
@@ -1580,15 +1596,16 @@ impl ColumnBuilder {
         }
         // `Migration[6.1]` and older on PostgreSQL: `:datetime` was `:timestamp`, whatever
         // `datetime_type` says (`PostgreSQLCompat.compatible_timestamp_type`).
+        let ty = self.def.ty.element_mut();
         if self.datetime_alias {
-            self.def.ty = if compat <= Compat::V6_1 {
+            *ty = if compat <= Compat::V6_1 {
                 ColType::DateTime
             } else {
                 datetime_col_for(setting)
             };
         }
         if compat <= Compat::V6_1
-            && matches!(self.def.ty, ColType::DateTime | ColType::Timestamp)
+            && matches!(ty, ColType::DateTime | ColType::Timestamp)
             && self.def.precision == Precision::Default
         {
             self.def.precision = Precision::Unset;
@@ -2047,13 +2064,17 @@ impl TableBuilder {
         self.push_column(name, ColType::Text).enum_native(type_name)
     }
 
-    /// A PostgreSQL array: `t.array("tags", |e| { e.text(); })`.
+    /// A PostgreSQL array: `t.array("tags", |e| { e.text(); })`; see [`ColumnBuilder::array`].
     pub fn array(
         &mut self,
         name: &str,
         element: impl FnOnce(&mut ColumnBuilder),
     ) -> &mut ColumnBuilder {
-        self.push_column(name, ColType::Text).array(element)
+        let (compat, setting) = (self.compat, self.datetime_type);
+        let column = self.push_column(name, ColType::Text);
+        column.array(element);
+        column.legacy_precision(compat, setting);
+        column
     }
 
     /// A reference column `name` to `table(id)`, with an index and a foreign key.
@@ -2282,8 +2303,12 @@ impl TableBuilder {
         f: impl FnOnce(&mut ColumnBuilder),
     ) -> &mut ChangeColumnBuilder {
         let at = self.changes.len();
-        self.changes
-            .push(ChangeColumnBuilder::new(&self.name, name, self.compat, f));
+        self.changes.push(ChangeColumnBuilder::new(
+            &self.name,
+            name,
+            (self.compat, self.datetime_type),
+            f,
+        ));
         self.items.push(TableItem::Change(at));
         &mut self.changes[at]
     }
@@ -3227,6 +3252,7 @@ fn change_default_op(
 pub struct ChangeColumnBuilder {
     table: String,
     compat: Compat,
+    datetime_type: Option<DatetimeType>,
     to: ColumnBuilder,
     from: Option<ColumnBuilder>,
     using: Option<String>,
@@ -3234,12 +3260,18 @@ pub struct ChangeColumnBuilder {
 }
 
 impl ChangeColumnBuilder {
-    fn new(table: &str, name: &str, compat: Compat, f: impl FnOnce(&mut ColumnBuilder)) -> Self {
+    fn new(
+        table: &str,
+        name: &str,
+        (compat, datetime_type): (Compat, Option<DatetimeType>),
+        f: impl FnOnce(&mut ColumnBuilder),
+    ) -> Self {
         let mut to = ColumnBuilder::untyped(name);
         f(&mut to);
-        to.legacy_precision(compat, None);
+        to.legacy_precision(compat, datetime_type);
         Self {
             compat,
+            datetime_type,
             table: table.to_owned(),
             to,
             from: None,
@@ -3275,6 +3307,7 @@ impl ChangeColumnBuilder {
     pub fn from(&mut self, f: impl FnOnce(&mut ColumnBuilder)) -> &mut Self {
         let mut old = ColumnBuilder::untyped(&self.to.def.name);
         f(&mut old);
+        old.legacy_precision(self.compat, self.datetime_type);
         self.from = Some(old);
         self
     }
@@ -4120,8 +4153,12 @@ impl Schema {
         f: impl FnOnce(&mut ColumnBuilder),
     ) -> &mut ChangeColumnBuilder {
         let at = self.changes.len();
-        self.changes
-            .push(ChangeColumnBuilder::new(table, name, self.compat, f));
+        self.changes.push(ChangeColumnBuilder::new(
+            table,
+            name,
+            (self.compat, self.datetime_type),
+            f,
+        ));
         self.items.push(Item::Change(at));
         &mut self.changes[at]
     }

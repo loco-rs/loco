@@ -3697,7 +3697,7 @@ SQLite config and structure dump (guide §175-176): `structure::{dump,load,purge
 Database tasks (guide §177): create/drop return acted-or-not, Postgres create options, `database_exists`, `charset()`/`collation()` verified on both dialects.
 hstore keys and edits: `has_all_keys`, `has_any_key`, `merge`, `without_key` on hstore columns, `Hstore` helpers; update_all edits keys in place (PG only, SQLite `Unsupported`).
 SQLite connection settings: shared cache, read uncommitted and strict strings are supported; `tests/suite_f/grp_d1838_dy/d970_sqlite_config.rs` checks them with encoding and `lock_timeout`.
-PostgreSQL type reflection: `DbColumn::pg_kind() -> Option<PgKind>` names each PG-only type (point .. daterange, bit, citext, hstore); `array` flags arrays.
+PostgreSQL type reflection: `DbColumn::pg_kind() -> Option<PgKind>` names each PG-only type (point .. daterange, bit, citext, hstore); `array` flags arrays. An array column keeps the length and the precision of its element (`varchar(10)[]`, `timestamp(3)[]`) in migrations and in the schema dump (D4552).
 tsvector, domains and advisory locks (guide §183): `Tsvector` (`t.tsvector`, text form, positions/weights kept), `create_domain`/`drop_domain` migration ops (PG only), tests for the existing `Connection::advisory_lock`/`release_advisory_lock`; loco-orm-level tests `d1151_tsvector`, `d1152_pg_domain`, `d1153_advisory_lock`.
 Encrypted ignore_case: `IgnoreCase<Folded, Original>::{pair, query, queries, read}` ties the downcased queryable column to its `original_*` sibling.
 Encryption row tests: `tests/suite_e/grp_correlated_d176/crypto_messages.rs` (16) and `tests/suite_f/grp_d1838_dy/d973_unencrypted.rs` (2) cover message, properties, serializer and `support_unencrypted_data` rows.

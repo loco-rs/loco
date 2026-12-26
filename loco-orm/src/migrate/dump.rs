@@ -531,8 +531,7 @@ fn pg_type(text: &str, enums: &[String]) -> DumpType {
     if let Some(inner) = text.strip_suffix("[]") {
         // An array of a type the DSL has no element for stays the type it is.
         return match pg_type(inner, enums) {
-            DumpType::Char(_)
-            | DumpType::Enum(_)
+            DumpType::Enum(_)
             | DumpType::Pg(_)
             | DumpType::Bits(..)
             | DumpType::Other(_)
@@ -564,7 +563,8 @@ fn pg_type(text: &str, enums: &[String]) -> DumpType {
                 DumpType::DateTime(frac)
             }
         }
-        t if t.starts_with("time") => DumpType::Time(digits),
+        // `time with time zone` has no column of its own.
+        t if t.starts_with("time") && !zone => DumpType::Time(digits),
         t if enums.contains(&unquote(t)) => DumpType::Enum(unquote(t)),
         _ => DumpType::Other(text.to_owned()),
     }
@@ -1219,10 +1219,12 @@ impl DumpColumn {
             | DumpType::Double
             | DumpType::Decimal(_) => self.number_call(n),
             DumpType::Date | DumpType::Time(_) | DumpType::Timestamp(_) | DumpType::DateTime(_) => {
-                self.temporal_call(n, timestamptz, tail)
+                let (method, digits) = temporal(&self.ty, dialect, timestamptz);
+                tail.push_str(&digits);
+                format!("t.{method}({n})")
             }
             DumpType::Pg(_) | DumpType::Bits(..) | DumpType::Enum(_) | DumpType::Array(_) => {
-                self.pg_call(n)
+                self.pg_call(n, dialect, timestamptz)
             }
             DumpType::Other(_) => return None,
             _ => self.text_call(n, tail),
@@ -1301,45 +1303,8 @@ impl DumpColumn {
         }
     }
 
-    /// The call of a `Date`, `Time`, `Timestamp` or `DateTime` column.
-    fn temporal_call(&self, n: &str, timestamptz: bool, tail: &mut String) -> String {
-        match &self.ty {
-            DumpType::Date => format!("t.date({n})"),
-            DumpType::Time(p) => {
-                if let Some(p) = p {
-                    let _ = write!(tail, ".precision({p})");
-                }
-                format!("t.time({n})")
-            }
-            DumpType::Timestamp(p) => {
-                if let Some(t) = p.tail() {
-                    tail.push_str(&t);
-                }
-                // `datetime_type = :timestamptz`: `t.datetime` is the zoned column (Rails dumps it
-                // as `datetime`).
-                if timestamptz {
-                    format!("t.datetime({n})")
-                } else {
-                    format!("t.timestamp({n})")
-                }
-            }
-            DumpType::DateTime(p) => {
-                if let Some(t) = p.tail() {
-                    tail.push_str(&t);
-                }
-                // ... and a column without a zone is the explicit `timestamp_naive` (Rails: `timestamp`).
-                if timestamptz {
-                    format!("t.timestamp_naive({n})")
-                } else {
-                    format!("t.datetime({n})")
-                }
-            }
-            _ => String::new(),
-        }
-    }
-
     /// The call of a PostgreSQL value, bit string, enum or array column.
-    fn pg_call(&self, n: &str) -> String {
+    fn pg_call(&self, n: &str, dialect: Dialect, timestamptz: bool) -> String {
         match &self.ty {
             DumpType::Pg(method) => format!("t.{method}({n})"),
             DumpType::Bits(varying, limit) => match (varying, limit) {
@@ -1350,12 +1315,8 @@ impl DumpColumn {
             },
             DumpType::Enum(name) => format!("t.enum_native({n}, {})", rust_str(name)),
             DumpType::Array(inner) => {
-                let element = array_element(inner);
-                if let DumpType::Decimal(Some((p, sc))) = &**inner {
-                    format!("t.array({n}, |e| {{ e.decimal({p}, {sc}); }})")
-                } else {
-                    format!("t.array({n}, |e| {{ e.{element}(); }})")
-                }
+                let element = array_element(inner, dialect, timestamptz);
+                format!("t.array({n}, |e| {{ e.{element}; }})")
             }
             _ => String::new(),
         }
@@ -1410,9 +1371,48 @@ fn collation_name(collation: &str) -> String {
     }
 }
 
-/// The DSL method of an array's element type (`text` for one it has no element for).
-const fn array_element(inner: &DumpType) -> &'static str {
+/// The method and the `.precision(..)` of a `Date`, `Time`, `Timestamp` or `DateTime` type.
+fn temporal(ty: &DumpType, dialect: Dialect, timestamptz: bool) -> (&'static str, String) {
+    match ty {
+        DumpType::Time(None) if dialect == Dialect::Postgres => {
+            // `t.time(..)` is `time(6)` there.
+            ("time", ".precision(None)".to_owned())
+        }
+        DumpType::Time(p) => (
+            "time",
+            p.map_or_else(String::new, |p| format!(".precision({p})")),
+        ),
+        // `datetime_type = :timestamptz`: `t.datetime` is the zoned column (Rails dumps it as
+        // `datetime`), and a column without a zone is `timestamp_naive` (Rails: `timestamp`).
+        DumpType::Timestamp(p) => (
+            if timestamptz { "datetime" } else { "timestamp" },
+            p.tail().unwrap_or_default(),
+        ),
+        DumpType::DateTime(p) => (
+            if timestamptz {
+                "timestamp_naive"
+            } else {
+                "datetime"
+            },
+            p.tail().unwrap_or_default(),
+        ),
+        _ => ("date", String::new()),
+    }
+}
+
+/// The DSL call of an array's element type (`text()` for one it has no element for).
+fn array_element(inner: &DumpType, dialect: Dialect, timestamptz: bool) -> String {
     match inner {
+        DumpType::Varchar(Some(limit)) => return format!("string().limit({limit})"),
+        DumpType::Char(length) => return format!("char({length})"),
+        DumpType::Decimal(Some((p, sc))) => return format!("decimal({p}, {sc})"),
+        DumpType::Date | DumpType::Time(_) | DumpType::Timestamp(_) | DumpType::DateTime(_) => {
+            let (method, digits) = temporal(inner, dialect, timestamptz);
+            return format!("{method}(){digits}");
+        }
+        _ => {}
+    }
+    let method = match inner {
         DumpType::Boolean => "boolean",
         DumpType::SmallInt => "small_integer",
         DumpType::Integer(_) => "integer",
@@ -1421,24 +1421,14 @@ const fn array_element(inner: &DumpType) -> &'static str {
         DumpType::Real => "float",
         DumpType::Float | DumpType::Double => "double",
         DumpType::Decimal(_) => "decimal_unbounded",
-        _ => array_text_element(inner),
-    }
-}
-
-/// The DSL method of a non-numeric array element type (`text` for one it has no element for).
-const fn array_text_element(inner: &DumpType) -> &'static str {
-    match inner {
         DumpType::Varchar(_) => "string",
         DumpType::Binary => "binary",
-        DumpType::Date => "date",
-        DumpType::Time(_) => "time",
-        DumpType::Timestamp(_) => "timestamp",
-        DumpType::DateTime(_) => "datetime",
         DumpType::Uuid => "uuid",
         DumpType::Json => "json",
         DumpType::Jsonb => "jsonb",
         _ => "text",
-    }
+    };
+    format!("{method}()")
 }
 
 fn render_index(i: &DbIndex) -> String {
