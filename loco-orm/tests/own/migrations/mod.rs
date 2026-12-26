@@ -30,6 +30,7 @@ mod rebuilt;
 mod runs;
 mod spelling;
 mod stopped;
+mod tasks;
 
 use loco_orm::migrate::prelude::*;
 use loco_orm::migrate::Applied;

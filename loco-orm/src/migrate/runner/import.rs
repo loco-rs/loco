@@ -334,6 +334,7 @@ impl Session {
             Ok(())
         } else {
             Err(Error::UnimportedMigrations {
+                ledger: self.table.clone(),
                 count: sources.len(),
             })
         }

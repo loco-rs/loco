@@ -303,3 +303,49 @@ async fn the_tasks_of_a_configuration_take_the_names_from_it() {
         }
     }
 }
+
+/// What a refusal tells to repair is the table this database has.
+#[tokio::test]
+async fn a_refusal_names_the_ledger() {
+    for db in dbs("own_mg_ledger_refusal").await {
+        run(&db, "CREATE TABLE strangers (id integer)").await;
+        for named in ALL {
+            let ledger = named.tables().0;
+            let refused = named.migrator(&db).prepare(None, &[]).await.unwrap_err();
+            assert!(
+                matches!(refused, Error::UnrecordedDatabase { .. }),
+                "{refused:?}"
+            );
+            let said = refused.to_string().replace(ledger, "THE LEDGER");
+            assert_eq!(said.matches("THE LEDGER").count(), 2, "{said}");
+            assert!(!said.contains("schema_migrations"), "{said}");
+        }
+        run(&db, "CREATE TABLE seaql_migrations (version varchar NOT NULL PRIMARY KEY, applied_at bigint NOT NULL)").await;
+        run(&db, "INSERT INTO seaql_migrations VALUES ('m1_one', 1)").await;
+        for named in ALL {
+            let refused = named.migrator(&db).up().await.unwrap_err();
+            assert!(
+                matches!(refused, Error::UnimportedMigrations { .. }),
+                "{refused:?}"
+            );
+            let said = refused.to_string();
+            assert!(said.contains(&format!("`{}`", named.tables().0)), "{said}");
+        }
+    }
+}
+
+/// Rails' migrator knows the environment of its connection: every run stores it.
+#[tokio::test]
+async fn the_environment_of_the_database_is_stored_by_a_run() {
+    for options in targets("own_mg_ledger_env").await {
+        let db = Db::connect_with(options.environment("staging"))
+            .await
+            .unwrap();
+        Migrator::new(&db, users()).up().await.unwrap();
+        let stored = async || environment(&db, "ar_internal_metadata").await;
+        assert_eq!(stored().await.as_deref(), Some("staging"));
+        let migrator = Migrator::new(&db, users()).environment("test");
+        migrator.up().await.unwrap();
+        assert_eq!(stored().await.as_deref(), Some("test"));
+    }
+}

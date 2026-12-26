@@ -84,7 +84,7 @@ async fn refuses_a_database_without_versions(db: Db) {
         run(&db, sql).await;
         for schema in [Some(schema as fn(&mut Schema)), None] {
             let error = migrator.prepare(schema, &[]).await.unwrap_err();
-            let Error::UnrecordedDatabase { tables } = &error else {
+            let Error::UnrecordedDatabase { tables, .. } = &error else {
                 panic!("{error:?}");
             };
             assert_eq!(tables, &["pr_authors", "pr_books"]);

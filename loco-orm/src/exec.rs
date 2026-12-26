@@ -197,6 +197,7 @@ pub struct ConnectOptions {
     advisory_locks: bool,
     ledger_table: Option<String>,
     internal_metadata: Option<crate::migrate::InternalMetadata>,
+    environment: Option<String>,
     foreign_keys: bool,
     schema_cache_path: Option<std::path::PathBuf>,
     check_schema_cache_dump_version: bool,
@@ -285,6 +286,7 @@ impl ConnectOptions {
             advisory_locks: true,
             ledger_table: None,
             internal_metadata: None,
+            environment: None,
             foreign_keys: true,
             schema_cache_path: None,
             check_schema_cache_dump_version: true,
@@ -468,6 +470,15 @@ impl ConnectOptions {
     #[must_use]
     pub fn ledger_table(mut self, name: impl Into<String>) -> Self {
         self.ledger_table = Some(name.into());
+        self
+    }
+
+    /// The environment this database is for (Rails `env_name`), which every
+    /// [`Migrator`](crate::migrate::Migrator) on it stores in the internal metadata when it runs.
+    /// [`DatabaseTasks`](crate::migrate::DatabaseTasks) reads it back before it destroys a database.
+    #[must_use]
+    pub fn environment(mut self, name: impl Into<String>) -> Self {
+        self.environment = Some(name.into());
         self
     }
 
@@ -1412,7 +1423,7 @@ impl Suits<MultiStatement> for Current {}
 impl Suits<MultiStatement> for Cached<'_, Db> {}
 
 /// `%40` is `@`: a database name in a URL path.
-fn percent_decode(text: &str) -> String {
+pub(crate) fn percent_decode(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
@@ -2062,7 +2073,7 @@ impl fmt::Debug for Db {
 
 /// The part of a SQLite URL that names the file (`sqlite://x.db?mode=rwc` → `x.db`);
 /// `None` for an in-memory database.
-fn sqlite_file(url: &str) -> Option<&str> {
+pub(crate) fn sqlite_file(url: &str) -> Option<&str> {
     if driver::is_in_memory(url) {
         return None;
     }
@@ -2442,7 +2453,7 @@ impl Db {
                     return Ok(false);
                 };
                 let mut existed = false;
-                for suffix in ["", "-wal", "-shm"] {
+                for suffix in ["", "-wal", "-shm", "-journal"] {
                     match std::fs::remove_file(format!("{path}{suffix}")) {
                         Ok(()) => existed |= suffix.is_empty(),
                         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -2558,6 +2569,7 @@ impl Db {
         let hooks = Arc::new(Hooks::new(crate::migrate::OwnTables::new(
             options.ledger_table,
             options.internal_metadata,
+            options.environment,
         )));
         hooks.set_prepared_capacity(config.statement_cache_capacity);
         hooks.set_dialect(dialect);

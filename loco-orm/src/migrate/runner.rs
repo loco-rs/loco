@@ -771,7 +771,7 @@ impl<'a> Migrator<'a> {
             messages: Arc::new(std::sync::Mutex::new(Vec::new())),
             timestamped: true,
             validate_timestamps: true,
-            environment: None,
+            environment: own.environment().cloned(),
             metadata: db.internal_metadata(),
             ledger: db.ledger_table_name().to_owned(),
             ledger_given: own.configured_ledger().is_some(),
@@ -846,7 +846,8 @@ impl<'a> Migrator<'a> {
         &self.ledger
     }
 
-    /// The environment this database is for (Rails `env_name`): each run stores it in
+    /// The environment this database is for (Rails `env_name`), when it is not the one
+    /// `ConnectOptions::environment` gave: each run stores it in
     /// `ar_internal_metadata` (key `environment`) before any migration runs, so it is there
     /// even when a migration fails. Without it nothing is stored.
     #[must_use]
@@ -1312,7 +1313,7 @@ impl<'a> Migrator<'a> {
     ///
     /// # Errors
     ///
-    /// [`Error::UnrecordedDatabase`] when the database has tables but `schema_migrations` is
+    /// [`Error::UnrecordedDatabase`] when the database has tables but the ledger is
     /// missing or empty: nothing tells what ran on it. `own_tables` are tables that do not
     /// count (a queue that keeps its table in the same database). Nothing is changed then,
     /// nor when `schema` does not say which migrations it holds ([`Schema::versions`]).
@@ -1336,7 +1337,10 @@ impl<'a> Migrator<'a> {
             let mut from_schema = false;
             if first {
                 if !tables.is_empty() {
-                    return Err(Error::UnrecordedDatabase { tables });
+                    return Err(Error::UnrecordedDatabase {
+                        ledger: self.ledger.clone(),
+                        tables,
+                    });
                 }
                 if let Some((loader, named)) = &loader {
                     if !named {

@@ -17,15 +17,21 @@ pub(crate) const LEDGER: &str = "schema_migrations";
 pub(crate) struct OwnTables {
     ledger: Option<String>,
     metadata: Option<InternalMetadata>,
+    environment: Option<String>,
     /// Each pair a migrator worked with, oldest first. Only migrators and tasks lock it.
     used: Mutex<Vec<(String, InternalMetadata)>>,
 }
 
 impl OwnTables {
-    pub(crate) fn new(ledger: Option<String>, metadata: Option<InternalMetadata>) -> Self {
+    pub(crate) fn new(
+        ledger: Option<String>,
+        metadata: Option<InternalMetadata>,
+        environment: Option<String>,
+    ) -> Self {
         Self {
             ledger,
             metadata,
+            environment,
             used: Mutex::default(),
         }
     }
@@ -36,6 +42,10 @@ impl OwnTables {
 
     pub(super) const fn configured_metadata(&self) -> Option<&InternalMetadata> {
         self.metadata.as_ref()
+    }
+
+    pub(super) const fn environment(&self) -> Option<&String> {
+        self.environment.as_ref()
     }
 
     /// A migrator works with these.

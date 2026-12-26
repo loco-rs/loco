@@ -556,3 +556,144 @@ async fn status_fails_after_a_migration_that_stopped_half_way() {
     })
     .await;
 }
+
+/// The database at `url`, migrated by the app in `environment`.
+async fn migrated_in(environment: &Environment, url: &str) {
+    let mut config = test_config().database;
+    config.uri = url.to_string();
+    let clock = crate::clock::Clock::system();
+    let db = super::open_for(Some(environment), &config, &clock)
+        .await
+        .unwrap();
+    up(&db, two()).await.unwrap();
+    db.close().await;
+}
+
+/// Run `test` on the URL of a SQLite file and of a PostgreSQL database.
+async fn on_both_urls(test: impl AsyncFn(&str)) {
+    let dir = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
+    let file = dir.root.join("app.sqlite");
+    test(&format!("sqlite://{}?mode=rwc", file.display())).await;
+    let (url, _postgres) = setup_postgres_database().await;
+    test(&url).await;
+}
+
+/// Rails' `db:drop` runs `db:check_protected_environments` first: the environment is the one the database was
+/// migrated in, not only the one the command runs in.
+#[tokio::test]
+async fn a_database_of_another_environment_is_not_dropped() {
+    on_both_urls(async |url| {
+        let mut config = test_config();
+        config.queue = None;
+        config.database.uri = url.to_string();
+        for stored in [Environment::Production, Environment::Development] {
+            migrated_in(&stored, url).await;
+            for refused in [
+                super::drop(url, &Environment::Test).await.map(|_| ()),
+                super::drop_all(&config, &Environment::Test)
+                    .await
+                    .map(|_| ()),
+            ] {
+                let refused = refused.unwrap_err().to_string();
+                assert!(refused.contains(&stored.to_string()), "{refused}");
+            }
+            assert!(Db::database_exists(url).await.unwrap(), "{url}");
+        }
+        migrated_in(&Environment::Test, url).await;
+        super::drop_all(&config, &Environment::Test).await.unwrap();
+        assert!(!Db::database_exists(url).await.unwrap(), "{url}");
+    })
+    .await;
+}
+
+/// A database that was migrated without the environment is not one to guess about.
+#[tokio::test]
+async fn a_database_without_an_environment_is_not_dropped() {
+    on_both_urls(async |url| {
+        let db = Db::connect(url).await.unwrap();
+        up(&db, two()).await.unwrap();
+        db.close().await;
+        let refused = super::drop(url, &Environment::Test).await.unwrap_err();
+        assert!(
+            refused.to_string().contains("cargo loco db migrate"),
+            "{refused}"
+        );
+        // As the message says.
+        migrated_in(&Environment::Test, url).await;
+        super::drop(url, &Environment::Test).await.unwrap();
+    })
+    .await;
+}
+
+/// The queue's database is looked at too, before the app's goes.
+#[tokio::test]
+async fn neither_database_goes_when_the_queues_is_another_environments() {
+    let dir = tree_fs::TreeBuilder::default().drop(true).create().unwrap();
+    let uri = |name: &str| format!("sqlite://{}?mode=rwc", dir.root.join(name).display());
+    let mut config = test_config();
+    config.database.uri = uri("app.sqlite");
+    let queue = format!("{{ kind: Sqlite, uri: '{}' }}", uri("queue.sqlite"));
+    config.queue = Some(serde_yaml::from_str(&queue).unwrap());
+    migrated_in(&Environment::Test, &uri("app.sqlite")).await;
+    migrated_in(&Environment::Production, &uri("queue.sqlite")).await;
+    super::drop_all(&config, &Environment::Test)
+        .await
+        .unwrap_err();
+    assert!(dir.root.join("app.sqlite").exists());
+    assert!(dir.root.join("queue.sqlite").exists());
+}
+
+/// `db reset`, `db truncate`, `db seed --reset` and `db schema load` empty a database as `db drop` does; the
+/// switches of the config do it at boot.
+#[tokio::test]
+async fn a_database_of_another_environment_is_not_emptied() {
+    use crate::boot::{run_db, RunDbCommand};
+    on_both_urls(async |url| {
+        migrated_in(&Environment::Production, url).await;
+        let mut config = test_config();
+        config.queue = None;
+        config.database.uri = url.to_string();
+        let test = Environment::Test;
+        let ctx = crate::boot::create_context::<App>(&test, config.clone())
+            .await
+            .unwrap();
+        sql(&ctx.db, "INSERT INTO posts (title) VALUES ('kept')").await;
+        let commands = [
+            RunDbCommand::Reset,
+            RunDbCommand::MigrateReset,
+            RunDbCommand::Truncate,
+        ];
+        for command in commands {
+            let refused = run_db::<App>(&ctx, command).await.unwrap_err();
+            assert!(refused.to_string().contains("production"), "{refused}");
+        }
+        for (recreate, truncate) in [(true, false), (false, true)] {
+            let mut database = config.database.clone();
+            database.auto_migrate = true;
+            database.dangerously_recreate = recreate;
+            database.dangerously_truncate = truncate;
+            let refused = converge::<App>(&ctx, &database).await.unwrap_err();
+            assert!(refused.to_string().contains("production"), "{refused}");
+        }
+        let kept: Vec<(i64,)> = raw::query("SELECT id FROM posts")
+            .all()
+            .on(&ctx.db)
+            .await
+            .unwrap();
+        assert_eq!(kept.len(), 1, "{url}");
+        ctx.db.close().await;
+
+        migrated_in(&test, url).await;
+        let ctx = crate::boot::create_context::<App>(&test, config.clone())
+            .await
+            .unwrap();
+        run_db::<App>(&ctx, RunDbCommand::MigrateReset)
+            .await
+            .unwrap();
+        let mut database = config.database.clone();
+        database.dangerously_recreate = true;
+        converge::<App>(&ctx, &database).await.unwrap();
+        ctx.db.close().await;
+    })
+    .await;
+}

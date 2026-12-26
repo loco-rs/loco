@@ -106,7 +106,7 @@ async fn a_refused_run_keeps_the_connection() {
         .await;
         let refused = up(&db, 1, |_| {}).await.unwrap_err();
         assert!(
-            matches!(refused, Error::UnimportedMigrations { count: 1 }),
+            matches!(refused, Error::UnimportedMigrations { count: 1, .. }),
             "{refused}"
         );
         assert_eq!(number(&db, "SELECT count(*) FROM kept").await, 0);
@@ -244,7 +244,7 @@ async fn preparing_a_database_with_foreign_tables_is_refused() {
         let migrator = Migrator::new(&db, Migrations::new().add(1, "one", F(|_| {})));
         let refused = migrator.prepare(None, &["known"]).await.unwrap_err();
         assert!(
-            matches!(&refused, Error::UnrecordedDatabase { tables } if tables == &["strangers"]),
+            matches!(&refused, Error::UnrecordedDatabase { tables, .. } if tables == &["strangers"]),
             "{refused:?}"
         );
         migrator

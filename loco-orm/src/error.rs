@@ -1149,17 +1149,21 @@ pub enum Error {
         /// The versions that are not applied, in the order they would run.
         versions: Vec<i64>,
     },
-    /// `SeaORM` migrated this database (Loco 1.x) and `schema_migrations` records none of the
+    /// `SeaORM` migrated this database (Loco 1.x) and the ledger records none of the
     /// migrations it applied, so they would run again. Nothing was changed;
     /// [`Migrator::import`](crate::migrate::Migrator::import) records them.
     UnimportedMigrations {
+        /// The table that records the migrations: `schema_migrations` unless it was named otherwise.
+        ledger: String,
         /// How many migrations `seaql_migrations` lists.
         count: usize,
     },
-    /// The database has tables but `schema_migrations` records no migration, so
+    /// The database has tables but the ledger records no migration, so
     /// [`Migrator::prepare`](crate::migrate::Migrator::prepare) cannot tell what ran on it.
     /// Nothing was changed.
     UnrecordedDatabase {
+        /// The table that records the migrations: `schema_migrations` unless it was named otherwise.
+        ledger: String,
         /// The tables and views found.
         tables: Vec<String>,
     },
@@ -1182,6 +1186,8 @@ pub struct KeyLookup {
     pub ids: Vec<String>,
     /// How many rows the lookup found.
     pub found: usize,
+    /// The ids that have no row, when the lookup says which (the ids given to an association, `set_ids`).
+    pub missing: Vec<String>,
     /// The relation's own conditions as Rails prints them after the ids,
     /// `[WHERE "books"."pages" BETWEEN ? AND ?]` (none when the relation has no `WHERE`).
     pub conditions: Option<String>,
@@ -1245,6 +1251,7 @@ impl Error {
                     columns: Vec::new(),
                     ids: Vec::new(),
                     found: 0,
+                    missing: Vec::new(),
                     conditions: Some(conditions),
                 })),
             },
@@ -1448,7 +1455,7 @@ impl fmt::Display for Error {
             Self::NotFound { model, lookup: None } => write!(f, "Couldn't find {model}"),
             // Rails' `RecordNotFound#message` of `find`.
             Self::NotFound { model, lookup: Some(lookup) } => {
-                let KeyLookup { columns, ids, found, conditions } = &**lookup;
+                let KeyLookup { columns, ids, found, missing, conditions } = &**lookup;
                 let after = conditions.as_ref().map_or_else(String::new, |c| format!(" {c}"));
                 let column = match columns.as_slice() {
                     [one] => (*one).to_owned(),
@@ -1464,13 +1471,26 @@ impl fmt::Display for Error {
                         None => write!(f, "Couldn't find {model}"),
                     },
                     [id] => write!(f, "Couldn't find {model} with '{column}'={id}{after}"),
-                    many => write!(
-                        f,
-                        "Couldn't find all {} with '{column}': ({}){after} (found {found} results, but was looking for {}).",
-                        pluralize(model),
-                        many.join(", "),
-                        many.len()
-                    ),
+                    many => {
+                        write!(
+                            f,
+                            "Couldn't find all {} with '{column}': ({}){after} (found {found} results, but was looking for {}).",
+                            pluralize(model),
+                            many.join(", "),
+                            many.len()
+                        )?;
+                        match missing.as_slice() {
+                            [] => Ok(()),
+                            [one] => write!(f, " Couldn't find {model} with {column} {one}."),
+                            some => write!(
+                                f,
+                                " Couldn't find {} with {} {}.",
+                                pluralize(model),
+                                pluralize(&column),
+                                some.join(", ")
+                            ),
+                        }
+                    }
                 }
             }
             Self::MultipleRows { model } => write!(f, "Wanted only one {model}"),
@@ -1662,10 +1682,14 @@ impl fmt::Display for Error {
             ),
             Self::EnvironmentMismatch { current, stored } => write!(
                 f,
-                "You are attempting to modify a database that was last run in `{stored}` environment; you are running in `{current}`"
+                "You are attempting to modify a database that was last run in `{stored}` environment. \
+                 You are running in `{current}` environment. If this is the right database, run the \
+                 migrations in `{current}` first (`cargo loco db migrate`)"
             ),
             Self::NoEnvironmentInSchema => f.write_str(
-                "Environment data not found in the schema; store the environment with `InternalMetadata::record_environment`",
+                "Environment data not found in the schema. To store it, run the migrations again \
+                 (`cargo loco db migrate`), with `Migrator::environment` or \
+                 `ConnectOptions::environment` outside a Loco app",
             ),
             Self::MigrationDirty {
                 version,
@@ -1695,14 +1719,14 @@ impl fmt::Display for Error {
                 }
                 Ok(())
             }
-            Self::UnimportedMigrations { count } => write!(
+            Self::UnimportedMigrations { ledger, count } => write!(
                 f,
                 "this database was migrated by Loco 1.x: `seaql_migrations` lists {count} applied \
-                 migration{} and `schema_migrations` records none of them. Nothing was changed. \
+                 migration{} and `{ledger}` records none of them. Nothing was changed. \
                  Run `cargo loco db migrations import` to carry the records over",
                 if *count == 1 { "" } else { "s" }
             ),
-            Self::UnrecordedDatabase { tables } => {
+            Self::UnrecordedDatabase { ledger, tables } => {
                 let shown = tables.iter().take(5).cloned().collect::<Vec<_>>().join(", ");
                 let more = match tables.len().saturating_sub(5) {
                     0 => String::new(),
@@ -1710,10 +1734,10 @@ impl fmt::Display for Error {
                 };
                 write!(
                     f,
-                    "the database has tables ({shown}{more}) but `schema_migrations` records no \
+                    "the database has tables ({shown}{more}) but `{ledger}` records no \
                      migration, so there is no telling which ones ran on it. Nothing was changed. \
                      If this is the wrong database, correct the connection URL. If migrations \
-                     built these tables, restore the rows of `schema_migrations` (one per \
+                     built these tables, restore the rows of `{ledger}` (one per \
                      migration that ran). If they did not, run `cargo loco db migrate` to apply \
                      every migration beside them, or `cargo loco db reset` to drop everything \
                      and start again"
