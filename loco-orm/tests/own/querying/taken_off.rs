@@ -91,6 +91,9 @@ async fn an_aggregate_over_nothing_is_sent() {
         assert!(grouped.unwrap().is_empty());
         let plain = none().select(raw_expr::<i64>("rank")).all().on(&db).await;
         assert!(plain.unwrap().is_empty());
+        let length = raw_expr::<i64>("LENGTH(name)");
+        let mixed = none().select((Shop::rank, length)).all().on(&db).await;
+        assert!(mixed.unwrap().is_empty());
         assert_eq!(sent.count("SELECT"), 0, "{:?}", sent.all());
     }
 }

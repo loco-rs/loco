@@ -1307,13 +1307,17 @@ impl SelectAst {
 
     /// True when the statement returns no row, so it need not be sent: the filter lets none
     /// through and the select list holds no aggregate. One has a row whatever the filter
-    /// (`SELECT COUNT(*) .. WHERE 1=0` is `0`), and SQL text with a `(` may be one (Rails
-    /// `possible_aggregation?`).
+    /// (`SELECT COUNT(*) .. WHERE 1=0` is `0`), and SQL text with a `(` may be one. A plain column
+    /// beside it says there is none (Rails `possible_aggregation?`).
     pub fn answers_nothing(&self) -> bool {
         let one_row = !self.none
             && self.limit != Some(0)
             && self.group_by.is_empty()
-            && self.columns.iter().any(Node::may_aggregate);
+            && self.columns.iter().any(Node::may_aggregate)
+            && self
+                .columns
+                .iter()
+                .all(|c| c.may_aggregate() || !c.reads_the_row());
         self.is_empty_set() && !one_row
     }
 

@@ -333,6 +333,9 @@ with the operators of [section 3.3](#33-and-or-not) and nothing else. A list is 
 `Cond::any_of(list)` (OR; an empty list is `Cond::never()`, so the query matches
 nothing and sends no statement).
 
+A chain of `&` or `|` may be of any length. Conditions nested more than 1000 levels deep (`((a | b) & c) | d ..`) are
+`Error::Configuration` when the query runs.
+
 Conditions on the same model keep its type through `&` and `|`, so a named
 condition is an ordinary function returning `Cond<Book>`:
 
