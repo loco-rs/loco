@@ -144,31 +144,52 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wi
         .on(&tx)
         .await
         .unwrap();
-    check("L40#1", &authors.len());
-    check("L41#1", &authors[0].comments().len());
+    let (size, sql) = capture(async { authors.len() }).await;
+    check("L40#0", &sql.statements.len());
+    check("L40#1", &size);
+    let (size, sql) = capture(async { authors[0].comments().len() }).await;
+    check("L41#0", &sql.statements.len());
+    check("L41#1", &size);
+}
+
+/// `Category` with its `posts` (habtm), `categorizations` and `authors`.
+#[model(table_name = "categories")]
+#[has_and_belongs_to_many(posts: F1Post, join_table = "categories_posts",
+    foreign_key = "category_id", association_foreign_key = "post_id")]
+#[has_many(categorizations: PostedCategorization, foreign_key = category_id)]
+#[has_many(authors: F1Author, through = categorizations, source = author)]
+pub struct PostedCategory {
+    pub id: Id<PostedCategory>,
+    pub name: String,
+}
+
+#[model(table_name = "categorizations")]
+#[belongs_to(author: F1Author)]
+pub struct PostedCategorization {
+    pub id: Id<PostedCategorization>,
+    pub category_id: Option<Id<PostedCategory>>,
+    pub author_id: Option<Id<F1Author>>,
 }
 
 #[tokio::test]
 async fn associations__cascaded_eager_loading__test_cascaded_eager_association_loading_with_join_for_count(
 ) {
-    // `includes([{ posts: :comments }, :authors])` does not change a count; the `posts` side
-    // is a habtm (GAPS-PP `relation-habtm`), so only the join and the `authors` preload run.
-    let cx = Cx::new(FIXTURES).await;
+    let cx = Cx::new(&[FIXTURES, &["categories_posts"]].concat()).await;
     let tx = cx.tx().await;
-    let categories = || Category::query().joins(Category::categorizations);
+    let categories = || {
+        PostedCategory::query()
+            .joins(PostedCategory::categorizations)
+            .includes(PostedCategory::posts.includes(F1Post::comments))
+            .includes(PostedCategory::authors)
+    };
     check("L51", &categories().count().on(&tx).await.unwrap());
-    let loaded = categories()
-        .includes(Category::authors)
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
+    let loaded = categories().all().on(&tx).await.unwrap();
     check("L52", &loaded.len());
     check(
         "L53",
         &categories().distinct().count().on(&tx).await.unwrap(),
     );
-    let mut ids: Vec<i64> = loaded.iter().map(|c| c.id.into_inner()).collect();
+    let mut ids: Vec<i64> = loaded.iter().map(|c| *c.id.get()).collect();
     ids.sort_unstable();
     ids.dedup();
     check("L54", &ids.len());
@@ -260,6 +281,16 @@ async fn associations__cascaded_eager_loading__test_eager_association_loading_wh
         .unwrap();
     let plain: Vec<&ij::Author> = authors.iter().map(|a| &**a).collect();
     check("L168", &plain);
+    let (first, sql) = capture(async {
+        authors[2]
+            .post_about_thinking()
+            .and_then(|post| post.comments().first())
+    })
+    .await;
+    check("L169", &sql.statements.len());
+    if first.is_none() {
+        panic!("the thinking post of david has a comment");
+    }
 }
 
 #[tokio::test]
@@ -274,9 +305,10 @@ async fn associations__cascaded_eager_loading__test_preload_through_missing_reco
         .await
         .unwrap()
         .expect("first!");
-    // `assert_queries_count(0) { assert_nil post.author }`: the loaded accessor reads memory
-    // (D178: the zero-statement capture is not ported); the value is `nil`.
-    let author: Option<&F1Author> = post.author().map(|a| &**a);
+    // `assert_queries_count(0) { assert_nil post.author }`
+    let (author, sql) = capture(async { post.author().map(|a| &**a) }).await;
+    let author: Option<&F1Author> = author;
+    check("L176/3:assert_equal", &sql.statements.len());
     check("L176/0:assert_nil", &author);
 }
 
@@ -381,6 +413,20 @@ async fn associations__cascaded_eager_loading__test_preloaded_records_are_not_du
         .await
         .unwrap()
         .unwrap();
+    // `Post.where(author: author).includes(author: :first_posts)`
+    let expected = ij::Post::query()
+        .filter(ij::Post::author.is(&author).unwrap())
+        .includes(ij::Post::author.includes(ij::Author::first_posts))
+        .order(ij::Post::id)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
+    let expected: Vec<usize> = expected
+        .iter()
+        .map(|p| p.author().map_or(0, |a| a.first_posts().len()))
+        .collect();
+    check("L212#0", &expected);
     let posts = author
         .related(ij::Author::posts)
         .includes(ij::Post::author.includes(ij::Author::first_posts))
@@ -393,7 +439,7 @@ async fn associations__cascaded_eager_loading__test_preloaded_records_are_not_du
         .iter()
         .map(|p| p.author().map_or(0, |a| a.first_posts().len()))
         .collect();
-    check("L212", &sizes);
+    check("L212#0", &sizes);
 }
 
 /// `author.preload(recent_post: :comments)` over a `has_one` ordered by `id DESC`: only the comments of the post the `has_one` picked are instantiated.
@@ -621,15 +667,22 @@ mod sti {
         let tx = cx.tx().await;
         let replies = Reply::query()
             .includes(Reply::topic)
-            .order(Reply::parent_id)
+            .order(Reply::id)
             .all()
             .on(&tx)
             .await
             .unwrap();
         let plain: Vec<&Reply> = replies.iter().map(|r| &**r).collect();
         check("L143", &plain);
-        let (_, sql) = capture(async { replies[0].topic().is_some() }).await;
+        // `topics(:first)` is no `Reply`: the list has no row with its id.
+        check_held(
+            "L144",
+            &["refute_includes"],
+            replies.iter().all(|r| r.id.into_inner() != 1),
+        );
+        let (topic, sql) = capture(async { replies[0].topic() }).await;
         check("L145", &sql.statements.len());
+        check("L145#1", &topic.unwrap());
     }
 
     /// `includes: { posts: [:special_comments, :very_special_comment] }` for `posts.id = 4`.
@@ -639,23 +692,19 @@ mod sti {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let author = Author::query()
-            .includes(
+            .eager_load(
                 Author::posts
                     .includes(Post::special_comments)
                     .includes(Post::very_special_comment),
             )
-            .filter(Author::id.eq(Id::<Author>::new(1)))
+            .filter(Post::id.eq(Id::<Post>::new(4)))
             .first()
             .on(&tx)
             .await
             .unwrap()
             .unwrap();
         check("L150", &*author);
-        let post = author
-            .posts()
-            .iter()
-            .find(|p| p.id.into_inner() == 4)
-            .unwrap();
+        let post = &author.posts()[0];
         let (_, sql) = capture(async {
             (
                 post.special_comments().len(),
@@ -672,7 +721,7 @@ mod sti {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let authors = Author::query()
-            .includes(
+            .eager_load(
                 Author::posts.includes(
                     Post::special_comments.includes(
                         SpecialComment::post
@@ -681,18 +730,14 @@ mod sti {
                     ),
                 ),
             )
-            .filter(Author::id.eq(Id::<Author>::new(1)))
+            .filter(Post::id.eq(Id::<Post>::new(4)))
             .all()
             .on(&tx)
             .await
             .unwrap();
         let plain: Vec<&Author> = authors.iter().map(|a| &**a).collect();
         check("L159", &plain);
-        let post = authors[0]
-            .posts()
-            .iter()
-            .find(|p| p.id.into_inner() == 4)
-            .unwrap();
+        let post = &authors[0].posts()[0];
         let (_, sql) = capture(async {
             let back = post.special_comments()[0].post();
             (
@@ -711,13 +756,14 @@ async fn associations__cascaded_eager_loading__test_cascaded_eager_association_l
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `includes(:categorizations).includes(categorizations: :author)` where `categorizations.id is not
-    // null`: both includes name the categorizations, one join tree reads them with their authors.
+    // null`: both includes name the categorizations, one join reads them.
     let categories = || {
         ij_cat::Category::query()
+            .eager_load(ij_cat::Category::categorizations)
             .eager_load(
                 ij_cat::Category::categorizations.eager_load(ij_cat::Categorization::author),
             )
-            .filter(ij_cat::Categorization::id.is_not_null())
+            .filter(loco_orm::raw::condition("categorizations.id is not null"))
     };
     check(
         "L59/0:assert_equal",
@@ -739,10 +785,9 @@ async fn associations__cascaded_eager_loading__test_cascaded_eager_association_l
     let categories = || {
         ij_cat::Category::query()
             .eager_load(
-                ij_cat::Category::categorizations
-                    .eager_load(ij_cat::Categorization::author)
-                    .eager_load(ij_cat::Categorization::post),
+                ij_cat::Category::categorizations.eager_load(ij_cat::Categorization::author),
             )
+            .eager_load(ij_cat::Category::categorizations.eager_load(ij_cat::Categorization::post))
             .filter(ij_cat::Post::id.is_not_null())
     };
     check(

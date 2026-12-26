@@ -7,7 +7,7 @@
 use loco_orm::model::Model;
 use loco_orm::prelude::*;
 use loco_orm::reflect::Reflect;
-use loco_orm_conformance::ar::assoc::bm_a::BmDeveloper;
+use loco_orm_conformance::ar::assoc::bm_a::{BmDeveloper, NonExistentTable};
 use loco_orm_conformance::prelude::*;
 
 /// `Developer` with `ignored_columns = [:name]` only (`base_test.rb:1885`).
@@ -81,19 +81,23 @@ async fn base__test_when_assigning_new_ignored_columns_it_invalidates_cache_for_
 #[tokio::test]
 async fn base__test_attribute_names_on_table_not_exists() {
     let cx = Cx::new(&[]).await;
-    // `NonExistentTable.attribute_names` is `[]`: a model over a table that is not there has no attributes
+    // `NonExistentTable.attribute_names` is `[]`: none of the declared attributes has a live column
     // (Rails reads columns only for a table that exists; `connection.columns` itself raises on SQLite).
     let schema = cx.db().schema();
-    let names: Vec<String> = if schema.table_exists("no_such_table").await.unwrap() {
-        schema
-            .columns("no_such_table")
+    let mut names: Vec<&str> = Vec::new();
+    for name in NonExistentTable::ATTRIBUTES {
+        if schema
+            .column_exists(NonExistentTable::TABLE, name)
             .await
             .unwrap()
-            .into_iter()
-            .map(|c| c.name)
-            .collect()
-    } else {
-        Vec::new()
-    };
+        {
+            names.push(name);
+        }
+    }
+    // Reading the columns of the missing table is an error, not an empty list.
+    let columns = schema.columns_of::<NonExistentTable>().await;
+    if !matches!(columns, Err(loco_orm::Error::Database(_))) {
+        names.push("columns were read");
+    }
     check("L1643", &names);
 }

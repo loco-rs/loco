@@ -1,16 +1,16 @@
 warning: unused import: `loco_orm::prelude::*`
- --> tests/ui/am__attribute_assignment__test_assign_private_attribute.rs:4:5
+ --> tests/ui/am__attribute_assignment__test_assign_private_attribute.rs:2:5
   |
-4 | use loco_orm::prelude::*;
+2 | use loco_orm::prelude::*;
   |     ^^^^^^^^^^^^^^^^^^^^
   |
   = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
 
-error[E0451]: field `metadata` of struct `models::Model` is private
-  --> tests/ui/am__attribute_assignment__test_assign_private_attribute.rs:21:9
+error[E0624]: associated constant `metadata` is private
+  --> tests/ui/am__attribute_assignment__test_assign_private_attribute.rs:15:69
    |
-19 |     let _ = Model {
-   |             ----- in this type
-20 |         name: None,
-21 |         metadata: Some("a".to_owned()),
-   |         ^^^^^^^^ private field
+ 7 |     #[model(primary_key = none)]
+   |     ---------------------------- private associated constant defined here
+...
+15 |     let _ = private_writer::Model::new().set(private_writer::Model::metadata, "a");
+   |                                                                     ^^^^^^^^ private associated constant

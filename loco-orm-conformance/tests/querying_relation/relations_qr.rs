@@ -35,6 +35,7 @@ async fn relations__test_dynamic_find_by_attributes() {
         .await
         .unwrap()
         .unwrap();
+    // `taggings(:welcome_general, :thinking_general)` are 1 and 2.
     // `assert_no_queries { author.taggings.uniq.sort_by(&:id) }`: preloaded.
     let (ids, reads) = capture(async {
         let mut ids: Vec<_> = found.taggings().iter().map(|t| t.id).collect();
@@ -45,7 +46,7 @@ async fn relations__test_dynamic_find_by_attributes() {
     .await;
     check(
         "L796",
-        &silent(reads.statements.is_empty() && ids.len() == 2),
+        &silent(reads.statements.is_empty() && ids.iter().map(|id| *id.get()).eq([1, 2])),
     );
     let both = || async {
         Author::query()
@@ -89,6 +90,8 @@ async fn relations__test_find_by_id_with_list_of_ar() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let author = Author::query().first().on(&tx).await.unwrap().unwrap();
-    let found = Author::find_by(Author::id.eq(author.id)).on(&tx).await;
+    let found = Author::find_by(Author::id.in_list([author.id]))
+        .on(&tx)
+        .await;
     check("L882", &found);
 }

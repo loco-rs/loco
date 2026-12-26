@@ -1,0 +1,5 @@
+# Rails error class to loco-orm error, group associations_eager. See PORTING.md.
+
+[exceptions]
+# D4450
+"ActiveRecord::StrictLoadingViolationError" = "Error::StrictLoading"

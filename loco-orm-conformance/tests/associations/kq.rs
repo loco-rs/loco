@@ -12,7 +12,11 @@ use loco_orm_conformance::ar::kq::{
     KqBlogPostWithRevision, KqBook, KqBookWithOrderAgreements, KqComment, KqNonCpkBook,
     KqNonCpkOrder, KqNullifyingOrder, KqOrder,
 };
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
+
+/// Why `new_record?` of an unsaved order is not asked.
+const SHAPE: &str = "a create shape is another type than a stored row, so it is always new";
 
 /// `fixtures :sharded_blogs, :sharded_blog_posts, :sharded_comments, ..` (`associations_test.rb:47`).
 const SHARDED: &[&str] = &["sharded_blogs", "sharded_blog_posts", "sharded_comments"];
@@ -49,7 +53,16 @@ async fn associations__test_has_many_association_from_a_model_with_query_constra
         r#"WHERE .*"sharded_comments"\."blog_id" ="#,
     );
     check_unordered("L264", &comments);
-    check("L265", &comments);
+    // `Sharded::Comment.where(blog_id: .., blog_post_id: ..)`
+    let expected = KqComment::filter(KqComment::blog_id.eq(blog_post.blog_id))
+        .filter(KqComment::blog_post_id.eq(blog_post.id))
+        .order(KqComment::id)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L265#0", &expected);
+    check("L265#0", &comments);
 }
 
 #[tokio::test]
@@ -58,24 +71,25 @@ async fn associations__belongs_to_associations__test_association_with_query_cons
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `Cpk::NonCpkBook.create!(id: 1, author_id: 2, non_cpk_order: Cpk::NonCpkOrder.new)`
-    let order = KqNonCpkOrder::new().create().on(&tx).await.unwrap();
-    let book = KqNonCpkBook::new()
-        .set(KqNonCpkBook::author_id, 2)
-        .set(KqNonCpkBook::id, 1)
-        .set(KqNonCpkBook::order_id, Some(order.id))
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
+    let book = Graph::create(
+        KqNonCpkBook::new()
+            .set(KqNonCpkBook::author_id, 2)
+            .set(KqNonCpkBook::id, 1),
+    )
+    .belongs_to(KqNonCpkBook::non_cpk_order, KqNonCpkOrder::new())
+    .save()
+    .on(&tx)
+    .await
+    .unwrap();
     let other_order = KqNonCpkOrder::new().create().on(&tx).await.unwrap();
-    // `book.non_cpk_order = other_order`
-    let book = book
-        .assoc(KqNonCpkBook::non_cpk_order)
-        .set(&other_order)
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L1917", &book.order_id);
+    // `book.non_cpk_order = other_order`, read before any save.
+    let assigned: loco_orm::write::Changes<KqNonCpkBook, _> = book
+        .change()
+        .set(KqNonCpkBook::order_id, Some(other_order.id))
+        .into();
+    let book = assigned.unsaved().unwrap();
+    check("L1917#0", &other_order.id);
+    check("L1917#0", &book.order_id);
 }
 
 #[tokio::test]
@@ -185,6 +199,7 @@ async fn associations__has_many_associations__test_collection_for_new_record_own
         .await
         .unwrap();
     // `new_book = Cpk::Book.new(id: [1, 10])`: the draft reads the chapters by the key it holds.
+    // `assert_predicate new_book, :new_record?` holds by type: a draft is not a stored book.
     let held = CrBook::new()
         .set(CrBook::author_id, Id::new(1))
         .set(CrBook::id, 10)
@@ -221,6 +236,7 @@ async fn associations__has_one_associations__test_has_one_for_new_record_owner_w
         .await
         .unwrap();
     // `Cpk::Order.new(id: [1, 10]).book`
+    unchecked("L191", &["assert_predicate"], SHAPE);
     let found = CrOrder::new()
         .set(CrOrder::shop_id, 1)
         .set(CrOrder::id, 10)
@@ -256,8 +272,10 @@ async fn associations__has_one_associations__test_has_one_for_new_record_owner_w
         .await
         .unwrap();
     // `Cpk::Order.new(shop_id: 1).book`: no `id`, so no row.
-    let found = CrOrder::new()
-        .set(CrOrder::shop_id, 1)
+    let new_order = CrOrder::new().set(CrOrder::shop_id, 1);
+    unchecked("L201", &["assert_predicate"], SHAPE);
+    check("L202", &new_order.present(CrOrder::id));
+    let found = new_order
         .related(CrOrder::book)
         .first()
         .on(&tx)

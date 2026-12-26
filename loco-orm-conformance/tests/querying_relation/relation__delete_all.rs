@@ -1,9 +1,10 @@
 //! `relation/delete_all_test.rb` (unit RQ, D196): `delete_all` over a relation that groups, joins
 //! or limits (`DELETE .. WHERE key IN (SELECT key ..)`), and over a composite key.
 
+use loco_orm_conformance::ar::cr::{CrOrder, CrOrderAgreement};
 use loco_orm_conformance::ar::rq::*;
 use loco_orm_conformance::fixtures;
-use loco_orm_conformance::oracle::{check_err, check_match};
+use loco_orm_conformance::oracle::{check_err, check_match, unchecked};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &[
@@ -16,6 +17,10 @@ const FIXTURES: &[&str] = &[
     "cpk_orders",
     "cpk_order_agreements",
 ];
+
+/// Why `loaded?` is not asked.
+const NO_ROWS: &str =
+    "a `Query` holds no rows to have loaded; the loaded form is the separate `Loaded` type";
 
 fn n(v: impl TryInto<i64>) -> i64 {
     v.try_into().ok().unwrap()
@@ -87,11 +92,8 @@ async fn relation__delete_all__test_destroy_all() {
     // handle on (D60), each `all` is its own read.
     check("L20", &davids().order(RqAuthor::id).all().on(&tx).await);
     let before = authors(&tx).await.unwrap();
-    // `davids.destroy_all` loads the rows and destroys each through its own `delete`.
-    let destroyed = davids().order(RqAuthor::id).all().on(&tx).await.unwrap();
-    for author in destroyed.clone() {
-        author.destroy().on(&tx).await.unwrap();
-    }
+    // `destroyed.first.frozen?` (L26): the destroyed rows are plain values, with no such state.
+    let destroyed = davids().destroy_all().on(&tx).await.unwrap();
     let after = authors(&tx).await.unwrap();
     check("L23/0:assert_equal", &destroyed);
     check("L23", &(after - before));
@@ -108,6 +110,7 @@ async fn relation__delete_all__test_delete_all() {
     let after = authors(&tx).await.unwrap();
     check("L36/0:assert_equal", &deleted.map(n));
     check("L36", &(after - before));
+    unchecked("L39", &["refute_predicate"], NO_ROWS);
     // The rows left are every author but David.
     let david = vec![fixtures::authors::DAVID];
     expect_survivors(&author_ids(&tx).await, &ids_before, &david);
@@ -156,8 +159,7 @@ async fn relation__delete_all__test_delete_all_with_group_by_and_having() {
         .joins(RqPost::comments)
         .group(RqPost::id)
         .having(count_of(RqComment::id).ge(2))
-        .select(RqPost::id)
-        .order(RqPost::id.asc())
+        .records()
         .all()
         .on(&tx)
         .await
@@ -169,12 +171,12 @@ async fn relation__delete_all__test_delete_all_with_group_by_and_having() {
     let after = posts(&tx).await.unwrap();
     expect_eq("deleted", &deleted.unwrap(), &(to_delete.len() as u64));
     check("L74", &(after - before));
-    let gone: Vec<i64> = to_delete.iter().map(|id| *id.get()).collect();
+    let gone: Vec<i64> = to_delete.iter().map(|post| *post.id.get()).collect();
     expect_survivors(&post_ids(&tx).await, &ids_before, &gone);
     // `deleted_post.reload` raises `RecordNotFound` for each of the three.
-    check_err("L79#0", &RqPost::find(to_delete[0]).on(&tx).await);
-    check_err("L79#1", &RqPost::find(to_delete[1]).on(&tx).await);
-    check_err("L79#2", &RqPost::find(to_delete[2]).on(&tx).await);
+    for deleted_post in &to_delete {
+        check_err("L79", &deleted_post.reload().on(&tx).await);
+    }
 }
 
 #[tokio::test]
@@ -397,19 +399,19 @@ async fn relation__delete_all__test_delete_all_with_order_and_limit_and_offset_d
 async fn relation__delete_all__test_delete_all_composite_model_with_join_subquery() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let agreement = RqOrderAgreement::find(Id::new(
+    let agreement = CrOrderAgreement::find(Id::new(
         fixtures::cpk_order_agreements::ORDER_AGREEMENT_THREE,
     ))
     .on(&tx)
     .await
     .unwrap();
     // `Cpk::Order.joins(:order_agreements).where(order_agreements: { signature: .. })`.
-    let join_scope = RqCpkOrder::query()
-        .join_on::<RqOrderAgreement, _, _>(RqOrderAgreement::order_id.eq(RqCpkOrder::id))
-        .filter(RqOrderAgreement::signature.eq(agreement.signature.clone().unwrap()));
+    let join_scope = CrOrder::query()
+        .joins(CrOrder::order_agreements)
+        .filter(CrOrderAgreement::signature.eq(agreement.signature.clone().unwrap()));
     let keys = || async {
-        let rows = RqCpkOrder::query()
-            .order((RqCpkOrder::shop_id.asc(), RqCpkOrder::id.asc()))
+        let rows = CrOrder::query()
+            .order((CrOrder::shop_id.asc(), CrOrder::id.asc()))
             .all()
             .on(&tx)
             .await
@@ -431,6 +433,12 @@ async fn relation__delete_all__test_delete_all_composite_model_with_join_subquer
     expect_survivors(&keys().await, &keys_before, &gone);
 }
 
+/// The common table `limited` of `Author.with(limited: Author.limit(2))`.
+#[model(table_name = "limited", primary_key = none)]
+pub struct Limited {
+    pub id: Id<RqAuthor>,
+}
+
 #[tokio::test]
 async fn relation__delete_all__test_delete_all_with_unpermitted_relation_raises_error() {
     let cx = Cx::new(FIXTURES).await;
@@ -439,10 +447,10 @@ async fn relation__delete_all__test_delete_all_with_unpermitted_relation_raises_
     let before = authors(&tx).await.unwrap();
     let distinct = RqAuthor::query().distinct().delete_all().on(&tx).await;
     check_err("L100", &distinct);
-    // `Author.with(limited: Author.limit(2)).delete_all` ("delete_all doesn't support with"):
-    // the common table is a posts one here, the test models of this area have no authors one.
-    let with = RqPost::query()
-        .with_cte(&RqPost::with_tags_cte())
+    // `Author.with(limited: Author.limit(2)).delete_all` ("delete_all doesn't support with").
+    let limited = Query::<Limited>::cte(RqAuthor::query().limit(2).select(RqAuthor::id));
+    let with = RqAuthor::query()
+        .with_cte(&limited)
         .delete_all()
         .on(&tx)
         .await;

@@ -121,7 +121,8 @@ area = "associations"
 ruby = "test_non_existent_columns_return_null_object"
 class = "ReflectionTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+decision = "D4106"
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(null-column-object)"]
 
 [[test]]
@@ -131,7 +132,8 @@ area = "associations"
 ruby = "test_non_existent_types_are_identity_types"
 class = "ReflectionTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+decision = "D4106"
 tags = ["was:na(R10)", "s2:was:deferred(schema-reflection)", "s2:was:known_gap(null-column-object)"]
 
 [[test]]
@@ -153,7 +155,7 @@ ruby = "test_irregular_reflection_class_name"
 class = "ReflectionTest"
 kind = "def"
 status = "compile-fail"
-decision = "D2538"
+decision = "D4106"
 tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:typed-target"]
 
 [[test]]
@@ -295,8 +297,8 @@ area = "associations"
 ruby = "test_association_reflection_in_modules"
 class = "ReflectionTest"
 kind = "def"
-status = "na(R17)"
-decision = "D3020"
+status = "port"
+decision = "D4106"
 tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:typed-target"]
 
 [[test]]
@@ -316,7 +318,8 @@ area = "associations"
 ruby = "test_reflections_should_return_keys_as_strings"
 class = "ReflectionTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+decision = "D4106"
 tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:relation-marker"]
 
 [[test]]
@@ -575,6 +578,7 @@ ruby = "test_class_for_source_type"
 class = "ReflectionTest"
 kind = "def"
 status = "compile-fail"
+decision = "D4106"
 tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:typed-target"]
 
 [[test]]
@@ -658,7 +662,8 @@ area = "associations"
 ruby = "test_reflect_on_association_accepts_strings"
 class = "ReflectionTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+decision = "D4106"
 tags = ["was:na(R10)", "hb:was:deferred(association-reflection)", "spec:type-guaranteed:relation-marker"]
 
 [[test]]

@@ -1,14 +1,17 @@
 //! `encryptor_test.rb` (a failing provider, a custom compressor), `configurable_test.rb`, `scheme_test.rb`.
 use loco_orm::crypto::*;
 use loco_orm::encryption::{OneOrMany, Previous};
-use loco_orm::encryption_context::{self, EncryptionContext};
-use loco_orm::key_provider::{encrypt_with, KeyProvider};
+use loco_orm::encryption_context::{with_encryption_context_sync, EncryptionContext};
+use loco_orm::key_provider::{
+    decrypt_with, encrypt_with, DerivedSecretKeyProvider, DeterministicKeyProvider, KeyProvider,
+};
 use loco_orm::{Encrypted, EncryptionConfig, Encryptor, Scheme};
 use loco_orm_conformance::prelude::*;
 use std::any::TypeId;
 use std::sync::OnceLock;
 
 use super::common::*;
+use super::models::Plain;
 
 const ENCRYPTION: &str = "ActiveRecord::Encryption::Errors::Encryption";
 
@@ -35,7 +38,7 @@ async fn encryption__encryptor__test_if_an_encryption_error_happens_when_encrypt
     );
 }
 
-/// `MyCompressor` of `encryptor_test.rb:91`: `deflate` prefixes, `inflate` strips.
+/// `compressor` of `encryptor_test.rb:92`: `deflate` prefixes, `inflate` strips.
 struct Prefixing;
 impl Compressor for Prefixing {
     fn deflate(data: &[u8]) -> Vec<u8> {
@@ -61,16 +64,42 @@ async fn encryption__encryptor__test_accept_a_custom_compressor() {
 #[tokio::test]
 async fn encryption__configurable__test_can_access_context_properties_with_top_level_getters() {
     let _cx = Cx::new(&[]).await;
-    // `ActiveRecord::Encryption.key_provider` is the context's: the top-level getter answers the current context.
+    // `ActiveRecord::Encryption.key_provider` answers the context's. The context does not hand its provider out, so
+    // each side is the provider at work: the configured one outside every scope, the scope's own inside.
+    let content = ContentEncryptor::<Zlib>::new(true);
+    let configured =
+        DerivedSecretKeyProvider::with_digest(&["test master key"], SALT, Digest::Sha1);
+    let own = DerivedSecretKeyProvider::new(&["another key"], SALT);
+    let opens = |provider: &DerivedSecretKeyProvider, stored: &str| {
+        decrypt_with(&content, provider, stored).is_ok_and(|clear| clear == b"text")
+    };
+    let write = || Encrypted::<Plain>::ciphertext_for("text").unwrap();
+    let outside = write();
+    let inside =
+        with_encryption_context_sync(EncryptionContext::new().key_provider(own.clone()), write);
     check_held(
         "L9",
         &["assert_equal"],
-        encryption_context::current().current_mode()
-            == encryption_context::current().current_mode(),
+        opens(&configured, &outside)
+            && !opens(&own, &outside)
+            && opens(&own, &inside)
+            && !opens(&configured, &inside),
     );
 }
 
-fn old() -> &'static Encryptor {
+/// `previous: [{ key_provider: DerivedSecretKeyProvider.new("some secret") }]`.
+fn previous_key_provider() -> DerivedSecretKeyProvider {
+    DerivedSecretKeyProvider::with_digest(&["some secret"], SALT, Digest::Sha1)
+}
+fn previous_scheme() -> &'static Encryptor {
+    static E: OnceLock<Encryptor> = OnceLock::new();
+    E.get_or_init(|| {
+        let deterministic = DeterministicKeyProvider::new(&["unused"], SALT).unwrap();
+        Encryptor::with_providers(previous_key_provider(), deterministic, false, true)
+    })
+}
+
+fn configured() -> &'static Encryptor {
     static E: OnceLock<Encryptor> = OnceLock::new();
     E.get_or_init(|| Encryptor::new(&cfg()).unwrap())
 }
@@ -86,13 +115,13 @@ struct WithPrevious;
 impl Scheme for WithPrevious {
     fn previous() -> &'static [Previous] {
         &[Previous {
-            encryptor: old,
+            encryptor: previous_scheme,
             deterministic: false,
             downcase: false,
         }]
     }
     fn encryptor() -> &'static Encryptor {
-        old()
+        configured()
     }
 }
 
@@ -107,11 +136,15 @@ async fn encryption__configurable__test_configure_configures_initial_config_prop
     check("L23", &text(&config.primary_key));
     check("L24", &text(&config.deterministic_key));
     check("L25", &config.key_derivation_salt);
-    // `config.previous_schemes.first.key_provider`: the previous scheme the configuration declared is the one a read tries.
+    // `config.previous_schemes.first.key_provider`: what that provider encrypted is read, by the only previous scheme.
+    let content = ContentEncryptor::<Zlib>::new(true);
+    let old = encrypt_with(&content, &previous_key_provider(), b"text", false).unwrap();
     check_held(
         "L26",
         &["assert_equal"],
-        Encrypted::<WithPrevious>::previous_scheme_count() == 1,
+        Encrypted::<WithPrevious>::previous_scheme_count() == 1
+            && Encrypted::<WithPrevious>::decrypt_text(&old).is_ok_and(|clear| clear == "text")
+            && configured().decrypt(&old, false).is_err(),
     );
 }
 
@@ -154,4 +187,54 @@ async fn encryption__scheme__test_should_create_a_encryptor_well_when_compressor
 async fn encryption__scheme__test_should_create_a_encryptor_well_when_compress_is_false() {
     let _cx = Cx::new(&[]).await;
     check("L37", &<NotCompressing as Scheme>::encryptor().compress());
+}
+
+/// `example_of_valid_values` of `properties_test.rb` as far as a header can hold them: there is no
+/// header for a float (`123.5`) or for `nil`.
+fn valid_headers() -> Vec<Header> {
+    vec![
+        "a string".into(),
+        123.into(),
+        true.into(),
+        false.into(),
+        "a_symbol".into(),
+        Header::Message(Box::new(Message::new(None))),
+    ]
+}
+
+fn no_float_or_null_header() -> bool {
+    use loco_orm_conformance::oracle::{known_gap, Dialect};
+    known_gap(Dialect::Sqlite, "header-float-null")
+        || known_gap(Dialect::Postgres, "header-float-null")
+}
+
+/// `Properties.new(some_value: value)` for each valid value. The forbidden class (L46) is the
+/// compile-fail probe of the same name.
+#[tokio::test]
+async fn encryption__properties__test_validate_allowed_types_on_creation() {
+    if no_float_or_null_header() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    for value in valid_headers() {
+        Properties::new()
+            .add("some_value", value)
+            .expect("a valid header");
+    }
+}
+
+/// `properties["some_value_0"] = value` for each valid value. The forbidden class (L56) is the
+/// compile-fail probe of the same name.
+#[tokio::test]
+async fn encryption__properties__test_validate_allowed_types_setting_headers() {
+    if no_float_or_null_header() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let mut properties = Properties::new();
+    for (index, value) in valid_headers().into_iter().enumerate() {
+        properties
+            .add(&format!("some_value_{index}"), value)
+            .expect("a valid header");
+    }
 }

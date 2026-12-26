@@ -31,8 +31,7 @@ area = "misc"
 ruby = "test_associations_spanning_cross_modules"
 class = "ModulesTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3631"
+status = "port"
 
 [[test]]
 id = "modules__test_find_account_and_include_company"

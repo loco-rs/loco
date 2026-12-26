@@ -11,8 +11,10 @@
 //! Rails' `@first.approved?` after a rollback reads the in-memory object, which has no
 //! counterpart because a row never changes under its owner.
 
+use loco_orm::migrate::{Change, Migrations, Migrator, Schema};
 use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::models::Topic;
+use loco_orm_conformance::oracle::{check_held, unchecked};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::b::Book;
 
@@ -264,8 +266,7 @@ async fn transactions__test_using_named_savepoints() {
     block.unwrap();
 }
 
-/// `ActiveRecord.after_all_transactions_commit` with nothing open is just a call: there is
-/// no ambient connection to ask whether a transaction is open.
+/// `{ called += 1 }`.
 fn called_by(
     counter: &std::sync::Arc<std::sync::atomic::AtomicUsize>,
 ) -> impl FnOnce() + Send + 'static {
@@ -279,16 +280,14 @@ fn seen(counter: &std::sync::atomic::AtomicUsize) -> usize {
     counter.load(std::sync::atomic::Ordering::SeqCst)
 }
 
-/// The no-transaction calls (`L41`, `L44`) and the commit, nested and rollback blocks;
-/// `invalidate!` on the internal transaction (`L75`, `L77`) has no counterpart.
 #[tokio::test]
 async fn transactions__test_after_all_transactions_commit() {
     use std::sync::{atomic::AtomicUsize, Arc};
     let cx = Cx::isolated(FIXTURES).await;
     let called = Arc::new(AtomicUsize::new(0));
-    called_by(&called)();
+    cx.db().after_commit(called_by(&called));
     check("L41", &seen(&called));
-    called_by(&called)();
+    cx.db().after_commit(called_by(&called));
     check("L44", &seen(&called));
 
     called.store(0, std::sync::atomic::Ordering::SeqCst);
@@ -334,6 +333,13 @@ async fn transactions__test_after_all_transactions_commit() {
         .unwrap();
     check("L66", &inside);
     check("L69", &seen(&called));
+    for key in ["L75", "L77"] {
+        unchecked(
+            key,
+            &["assert_equal"],
+            "invalidate! of the internal transaction: a port cannot invalidate an open one",
+        );
+    }
 }
 
 #[tokio::test]
@@ -486,9 +492,11 @@ async fn transactions__test_transaction_after_commit_callback() {
     check("L129", &inside_topic);
     check("L131", &after_inner);
     check("L133", &seen(&called));
-    // L139 (`assert_raises ActiveRecordError, /Cannot register callbacks on a finalized
-    // transaction/`) has no statement to write: `commit` consumes the handle, so a callback
-    // cannot be registered on a finished transaction (type-guaranteed, D61/D192).
+    unchecked(
+        "L139",
+        &["assert_raises"],
+        "commit consumes the transaction: no callback can be registered on a finished one",
+    );
 }
 
 #[tokio::test]
@@ -598,9 +606,9 @@ async fn transactions__test_releasing_named_savepoints() {
 async fn transactions__test_rollback_when_thread_killed() {
     let cx = Cx::isolated(FIXTURES).await;
     let db = cx.db().clone();
-    let (sent, mut received) = tokio::sync::mpsc::channel::<(TxTopic, TxTopic)>(1);
-    // `Thread.new { Topic.transaction { save both; queue.push; sleep } }`, killed while the
-    // block sleeps: the task is aborted with the transaction open, which rolls it back.
+    let (sent, mut received) = tokio::sync::mpsc::channel::<(TxTopic, Option<bool>)>(1);
+    // `Thread.new { Topic.transaction { save the first; queue.push; sleep; save the second } }`,
+    // killed while the block sleeps: the task is aborted with the transaction open, which rolls it back.
     let task = tokio::spawn(async move {
         let tx = db.begin().await.unwrap();
         let first = hooked_first(&tx)
@@ -616,20 +624,18 @@ async fn transactions__test_rollback_when_thread_killed() {
             .await
             .unwrap()
             .change()
-            .set(TxTopic::approved, false)
-            .update()
-            .on(&tx)
-            .await
-            .unwrap();
-        sent.send((first, second)).await.unwrap();
+            .set(TxTopic::approved, false);
+        let approved = second.attribute(TxTopic::approved);
+        sent.send((first, approved)).await.unwrap();
         std::future::pending::<()>().await;
+        second.update().on(&tx).await.unwrap();
         tx.commit().await.unwrap();
     });
     let (first, second) = received.recv().await.unwrap();
     task.abort();
     drop(task.await);
     check("L1089", &(first.approved == Some(true)));
-    check("L1090", &(second.approved == Some(true)));
+    check("L1090", &(second == Some(true)));
     check("L1092", &approved(cx.db(), topics::FIRST).await);
     check("L1093", &approved(cx.db(), topics::SECOND).await);
 }
@@ -661,6 +667,32 @@ async fn transactions__test_rollback_on_composite_key_model() {
     check_err("L1208", &block);
 }
 
+/// `connection.add_column("topics", "stuff", :string)`, in a transaction (`true`) or outside one.
+struct AddStuff(bool);
+
+impl Change for AddStuff {
+    fn change(&self, s: &mut Schema) {
+        s.add_column("topics", "stuff", |c| {
+            c.string().null();
+        });
+    }
+    fn transactional(&self) -> bool {
+        self.0
+    }
+}
+
+/// `connection.remove_column("topics", "stuff")`, outside a transaction.
+struct RemoveStuff;
+
+impl Change for RemoveStuff {
+    fn change(&self, s: &mut Schema) {
+        s.remove_column("topics", "stuff");
+    }
+    fn transactional(&self) -> bool {
+        false
+    }
+}
+
 #[tokio::test]
 async fn transactions__test_sqlite_add_column_in_transaction() {
     if rails_skipped() {
@@ -669,41 +701,34 @@ async fn transactions__test_sqlite_add_column_in_transaction() {
     let cx = Cx::isolated(FIXTURES).await;
     let db = cx.db();
     let columns = async || {
-        loco_orm::raw::query::<(String,)>("SELECT name FROM pragma_table_info('topics')")
-            .all()
-            .on(db)
-            .await
-            .unwrap()
-            .into_iter()
-            .map(|(name,)| name)
-            .collect::<Vec<String>>()
+        let columns = db.schema().columns("topics").await.unwrap();
+        columns.into_iter().map(|c| c.name).collect::<Vec<_>>()
     };
-    loco_orm::raw::execute("ALTER TABLE topics ADD COLUMN stuff varchar")
+    // The fixture schema holds Rails' own table of this name; the migrator makes its own.
+    loco_orm::raw::execute("DROP TABLE IF EXISTS schema_migrations")
         .run()
         .on(db)
         .await
         .unwrap();
-    let with_stuff = columns().await;
-    loco_orm::raw::execute("ALTER TABLE topics DROP COLUMN stuff")
-        .run()
-        .on(db)
-        .await
-        .unwrap();
-    let without_stuff = columns().await;
-    check("L1335/0:assert_operator", &with_stuff);
-    check("L1335/3:refute_operator", &without_stuff);
+    let steps = |n: usize| {
+        let mut all = Migrations::new();
+        all = all.add(1, "add_stuff", AddStuff(false));
+        if n > 1 {
+            all = all.add(2, "remove_stuff", RemoveStuff);
+        }
+        if n > 2 {
+            all = all.add(3, "add_stuff", AddStuff(true));
+        }
+        Migrator::new(db, all)
+    };
+    steps(1).up().await.unwrap();
+    check("L1335/0:assert_operator", &columns().await);
+    steps(2).up().await.unwrap();
+    check("L1335/3:refute_operator", &columns().await);
     // SQLite supports DDL transactions: the column is added inside a block.
-    let block = db
-        .transaction::<_, _, Error>(async |tx| {
-            loco_orm::raw::execute("ALTER TABLE topics ADD COLUMN stuff varchar")
-                .run()
-                .on(tx)
-                .await?;
-            Ok(())
-        })
-        .await;
+    let added = steps(3).up().await;
     // `assert_nothing_raised` records the block's value, `[]`: an empty list when it did not raise.
-    check("L1346", &block.map(|()| Vec::<String>::new()));
+    check("L1346", &added.map(|_| Vec::<String>::new()));
 }
 
 #[tokio::test]
@@ -714,10 +739,7 @@ async fn transactions__test_sqlite_default_transaction_mode_is_immediate() {
     let cx = Cx::new(FIXTURES).await;
     let seen = record_statements(cx.db());
     cx.db()
-        .transaction::<_, _, Error>(async |tx| {
-            approved(tx, topics::FIRST).await?;
-            Ok(())
-        })
+        .transaction::<_, _, Error>(async |tx| tx.materialize().await)
         .await
         .unwrap();
     check("L1365", &matched(&seen, &["BEGIN IMMEDIATE"]));
@@ -725,11 +747,22 @@ async fn transactions__test_sqlite_default_transaction_mode_is_immediate() {
 
 /// The Rails class is keyless and declares an empty `after_commit { }` "to trigger the
 /// `has_transactional_callbacks` branch"; a Loco model with callbacks needs a key (`Keyed`), so the
-/// class is written without the callback: what the row asserts is that a keyless row created
-/// in a block that rolls back is not kept. The empty hook has no effect to check (D404).
+/// class cannot be written as Rails has it (D404), and the row is a gap: the body
+/// only shows that a keyless row created in a block that rolls back is not kept.
 #[tokio::test]
 async fn transactions__test_transaction_rollback_with_primarykeyless_tables() {
     use loco_orm_conformance::ar::be::BeKeyless;
+    // The model has no `after_commit` here, as Rails' has: it cannot be written without a key. The
+    // rollback below passes, so add the callback when the gap is built.
+    if known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "keyless-callbacks",
+    ) || known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "keyless-callbacks",
+    ) {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let db = cx.db();
     loco_orm::raw::execute("DROP TABLE IF EXISTS transaction_without_primary_keys")
@@ -766,7 +799,10 @@ async fn transactions__test_unprepared_statement_materializes_transaction() {
     cx.db()
         .transaction::<_, _, Error>(async |tx| {
             // `Topic.where("1=1").first`
-            Topic::query().order(Topic::id).first().on(tx).await?;
+            Topic::filter(loco_orm::raw::condition("1=1"))
+                .first()
+                .on(tx)
+                .await?;
             Ok(())
         })
         .await
@@ -879,6 +915,11 @@ async fn transactions__test_transaction_isolation_read_committed() {
         results.push(worker.await.unwrap());
     }
     let watched = observer.await.unwrap();
+    check_held(
+        "L1698",
+        &["assert_nothing_raised"],
+        results.iter().all(Result::is_ok) && watched.iter().all(Result::is_ok),
+    );
     for result in results {
         let (first, temporary, back) = result.unwrap();
         check("L1704", &first);
@@ -908,8 +949,8 @@ async fn transactions__test_cancellation_from_before_destroy_rollbacks_in_destro
         .await
         .unwrap();
     let before = book_count(&tx).await;
-    let status = first.clone().destroy().on(&tx).await.is_ok();
-    check("L677", &status);
+    let status = first.clone().destroy().on(&tx).await;
+    check("L677", &!matches!(status, Err(Error::NotDestroyed { .. })));
     BeDestroyTopic::find(Id::new(topics::FIRST))
         .on(&tx)
         .await
@@ -935,15 +976,38 @@ async fn transactions__test_cancellation_from_before_filters_rollbacks_in_filter
         )
         .update()
         .on(&tx)
-        .await
-        .is_ok();
-    check("L689", &status);
+        .await;
+    check("L689", &!matches!(status, Err(Error::Aborted { .. })));
     let reloaded = BeSaveTopic::find(Id::new(topics::FIRST))
         .on(&tx)
         .await
         .unwrap();
     check("L690", &reloaded.author_name);
-    check("L691", &(book_count(&tx).await - before));
+    let made = book_count(&tx).await - before;
+    let validation = cancelled_before_validation(&tx).await;
+    check("L691", &validation.then_some(made));
+}
+
+/// The `validation` pass of the two tests that loop over `%w(validation save)`: a
+/// `before_validation` that aborts fails the write and changes no row.
+async fn cancelled_before_validation(tx: &impl Transact) -> bool {
+    use loco_orm_conformance::ar::be::BeValidationTopic;
+    let id = Id::new(topics::FIRST);
+    let first = BeValidationTopic::find(id).on(tx).await.unwrap();
+    let kept = first.author_name.clone();
+    let status = first
+        .change()
+        .set(
+            BeValidationTopic::author_name,
+            Some("David_this_should_not_end_up_in_the_db".to_owned()),
+        )
+        .update()
+        .on(tx)
+        .await;
+    let reloaded = BeValidationTopic::find(id).on(tx).await.unwrap();
+    // `RecordInvalid`, with no error in it.
+    let halted = matches!(status, Err(Error::Validation(ref errors)) if errors.is_empty());
+    halted && reloaded.author_name == kept
 }
 
 #[tokio::test]
@@ -967,13 +1031,15 @@ async fn transactions__test_cancellation_from_before_filters_rollbacks_in_filter
         .update()
         .on(&tx)
         .await;
-    raised.expect_err("a before callback that aborts fails the write");
+    let raised = matches!(raised, Err(Error::Aborted { .. }));
     let reloaded = BeSaveTopic::find(Id::new(topics::FIRST))
         .on(&tx)
         .await
         .unwrap();
-    check("L705", &reloaded.author_name);
-    check("L706", &(book_count(&tx).await - before));
+    check("L705", &reloaded.author_name.filter(|_| raised));
+    let made = book_count(&tx).await - before;
+    let validation = cancelled_before_validation(&tx).await;
+    check("L706", &validation.then_some(made));
 }
 
 // ---- unit TO (D216): lazy transactions, after_rollback, joinable blocks ------------------
@@ -1010,6 +1076,7 @@ async fn transactions__test_transaction_after_rollback_callback() {
     cx.db()
         .transaction::<_, _, Error>(async |tx| {
             tx.after_rollback(called_by(&called));
+            check("L152", &seen(&called));
             Ok(())
         })
         .await
@@ -1017,17 +1084,15 @@ async fn transactions__test_transaction_after_rollback_callback() {
     check("L154", &seen(&called));
 
     reset();
-    let mut inside = 0;
     cx.db()
         .transaction::<_, _, Error>(async |tx| {
             tx.after_rollback(called_by(&called));
-            inside = seen(&called);
+            check("L159", &seen(&called));
             tx.set_rollback_only();
             Ok(())
         })
         .await
         .unwrap();
-    check("L152", &inside);
     check("L162", &seen(&called));
 
     // A savepoint that rolls back does not run the callback of the transaction around it.
@@ -1065,8 +1130,11 @@ async fn transactions__test_transaction_after_rollback_callback() {
     check("L175", &value);
     check("L181", &after_block);
     check("L183", &seen(&called));
-    // L189 (`assert_raises ActiveRecordError` on `after_rollback` of a committed transaction)
-    // has no statement to write: `commit` consumes the handle (type-guaranteed, D61/D192).
+    unchecked(
+        "L189",
+        &["assert_raises"],
+        "commit consumes the transaction: no callback can be registered on a finished one",
+    );
 }
 
 #[tokio::test]
@@ -1356,5 +1424,10 @@ async fn transactions__test_deprecation_on_ruby_timeout_outside_inner_transactio
         })
         .await;
     block.unwrap();
+    unchecked(
+        "L483",
+        &["assert"],
+        "assert_not_deprecated: leaving a block early has no deprecated form here",
+    );
     check("L496", &approved(&tx, topics::FIRST).await);
 }

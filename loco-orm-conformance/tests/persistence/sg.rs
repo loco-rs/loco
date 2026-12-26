@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
+use loco_orm::raw::condition;
 use loco_orm::{MessageVerifier, MessageVerifiers, Signing};
 use loco_orm_conformance::ar::cr::CrOrder;
 use loco_orm_conformance::ar::sg::{
@@ -15,6 +16,7 @@ use loco_orm_conformance::ar::sg::{
 };
 use loco_orm_conformance::ar::Account;
 use loco_orm_conformance::models::{Company, CpkBook, Toy};
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["accounts", "toys", "companies", "cpk_orders"];
@@ -54,11 +56,13 @@ async fn signed_id__test_find_signed_record_on_relation() {
             let tx = cx.tx().await;
             let account = account(&tx).await;
             let token = account.signed_id().unwrap();
-            // `Account.where("1=1")`: a relation with no condition; `where("1=0")` is `none`.
-            let everything = Account::query().find_signed(&token).on(&tx).await.unwrap();
+            let everything = Account::filter(condition("1=1"))
+                .find_signed(&token)
+                .on(&tx)
+                .await
+                .unwrap();
             check("L42", &everything.as_ref().map(Padded));
-            let nothing = Account::query()
-                .none()
+            let nothing = Account::filter(condition("1=0"))
                 .find_signed(&token)
                 .on(&tx)
                 .await
@@ -104,9 +108,15 @@ async fn signed_id__test_find_signed_record_on_relation_with_composite_primary_k
             let tx = cx.tx().await;
             let order = CrOrder::query().first().on(&tx).await.unwrap().unwrap();
             let token = order.signed_id().unwrap();
-            let everything = CrOrder::query().find_signed(&token).on(&tx).await;
+            let everything = CrOrder::filter(condition("1=1"))
+                .find_signed(&token)
+                .on(&tx)
+                .await;
             check("L56", &everything.unwrap());
-            let nothing = CrOrder::query().none().find_signed(&token).on(&tx).await;
+            let nothing = CrOrder::filter(condition("1=0"))
+                .find_signed(&token)
+                .on(&tx)
+                .await;
             check("L58", &nothing.unwrap());
         })
         .await;
@@ -151,10 +161,12 @@ async fn signed_id__test_find_signed_record_with_a_bang_on_relation() {
             let tx = cx.tx().await;
             let account = account(&tx).await;
             let token = account.signed_id().unwrap();
-            let everything = Account::query().find_signed_or_fail(&token).on(&tx).await;
+            let everything = Account::filter(condition("1=1"))
+                .find_signed_or_fail(&token)
+                .on(&tx)
+                .await;
             check("L77", &Padded(&everything.unwrap()));
-            let nothing = Account::query()
-                .none()
+            let nothing = Account::filter(condition("1=0"))
                 .find_signed_or_fail(&token)
                 .on(&tx)
                 .await;
@@ -460,7 +472,16 @@ async fn signed_id__test_signed_id_raises_when_activerecord_message_verifiers_ha
             let tx = cx.tx().await;
             let account = account(&tx).await;
             cx.db().set_message_verifiers(MessageVerifiers::none());
-            check_err("L211", &account.signed_id());
+            let refused = account.signed_id();
+            // `assert_raises(match: /to use signed IDs/)`: the class, then the message.
+            check_held(
+                "L211#0",
+                &["assert_raises"],
+                refused
+                    .as_ref()
+                    .is_err_and(|e| e.to_string().contains("to use signed IDs")),
+            );
+            check_err("L211#0", &refused);
         })
         .await;
 }
@@ -844,13 +865,12 @@ async fn token_for__test_finds_record_through_relation() {
         .scope(async {
             let tx = cx.tx().await;
             let w = world(&tx).await;
-            let found = SgUser::query()
+            let found = SgUser::filter(condition("1=1"))
                 .find_by_token_for::<Lookup>(&w.lookup_token)
                 .on(&tx)
                 .await;
             check("L114", &found.unwrap());
-            let none = SgUser::query()
-                .none()
+            let none = SgUser::filter(condition("1=0"))
                 .find_by_token_for::<Lookup>(&w.lookup_token)
                 .on(&tx)
                 .await;
@@ -939,7 +959,10 @@ async fn signed_id__test_when_signed_id_verifier_secret_is_set_signed_id_verifie
             // `model_class.signed_id_verifier_secret = "secret"` (deprecated): the model's verifier signs
             // with that secret. Loco has one token format, the legacy verifier `MessageVerifier.new("secret",
             // digest: "SHA256", serializer: JSON, url_safe: true)` is a second verifier over the same secret.
-            let model = MessageVerifier::new("secret").unwrap();
+            let verifiers = MessageVerifiers::new("another secret")
+                .unwrap()
+                .for_model::<Account>(MessageVerifier::new("secret").unwrap());
+            let model = verifiers.signed_id_for::<Account>().unwrap();
             let legacy = MessageVerifier::new("secret").unwrap();
             let now = tx.now();
             let from_model = model.generate("message", None, None).unwrap();
@@ -1036,7 +1059,12 @@ async fn token_for__test_finds_record_through_subclass() {
                 .unwrap();
             // `assert_instance_of subclass, subclassed_user`: a `Reply` came back
             loco_orm_conformance::oracle::check_passes("L122", found.is_some());
-            check("L123", &found.map(|f| *f.id.get()));
+            // Rails recorded the id as volatile, so the port compares its own two.
+            loco_orm_conformance::oracle::check_held(
+                "L123",
+                &["assert_equal"],
+                found.is_some_and(|f| f.id.get() == firm.id.get()),
+            );
         })
         .await;
 }

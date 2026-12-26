@@ -8,36 +8,30 @@ const FIXTURES: &[&str] = &["companies", "accounts"];
 
 /// `Account.where("companies.name != 'Summit'").references(:companies).includes(:firm)`: a
 /// left join, because the condition reads the included table.
-fn not_summit() -> Query<Account, (Account, loco_orm::scope::Opt<Company>)> {
-    Account::query()
-        .left_joins(Account::firm)
-        .filter(Company::name.ne("Summit"))
+macro_rules! not_summit {
+    () => {
+        Account::query()
+            .eager_load(Account::firm)
+            .filter(Company::name.ne("Summit"))
+    };
 }
 
 #[tokio::test]
 async fn calculations__test_should_get_maximum_of_field_with_include() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let max = not_summit()
-        .select(max(Account::credit_limit))
-        .one()
-        .on(&tx)
-        .await;
-    check("L148", &max);
-    // `assert_async_equal` records the async flag, then the value; the value is the same call.
-    check("L149#1", &max);
+    let greatest = not_summit!().maximum(Account::credit_limit).on(&tx).await;
+    check("L148", &greatest);
+    let promise = not_summit!().maximum_async(Account::credit_limit).on(&tx);
+    check_async("L149", promise.await).await;
 }
 
 #[tokio::test]
 async fn calculations__test_should_get_maximum_of_arel_attribute_with_include() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let max = not_summit()
-        .select(max(Account::credit_limit))
-        .one()
-        .on(&tx)
-        .await;
-    check("L153", &max);
+    let greatest = not_summit!().maximum(Account::credit_limit).on(&tx).await;
+    check("L153", &greatest);
 }
 
 /// `Company.create!(name: "test", contracts: [Contract.new(developer_id: 7)])`.
@@ -57,21 +51,17 @@ async fn company_with_contract(tx: &Transaction<'_>) {
         .unwrap();
 }
 
-fn with_contracts() -> Query<CompanyN, (CompanyN, loco_orm::scope::Opt<ContractN>)> {
-    CompanyN::query().left_joins(CompanyN::contracts)
-}
-
 #[tokio::test]
 async fn calculations__test_maximum_with_not_auto_table_name_prefix_if_column_included() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     company_with_contract(&tx).await;
-    let max = with_contracts()
-        .select(max(ContractN::developer_id))
-        .one()
+    let greatest = CompanyN::query()
+        .eager_load(CompanyN::contracts)
+        .maximum(ContractN::developer_id)
         .on(&tx)
         .await;
-    check("L868", &max);
+    check("L868", &greatest);
 }
 
 #[tokio::test]
@@ -79,12 +69,12 @@ async fn calculations__test_minimum_with_not_auto_table_name_prefix_if_column_in
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     company_with_contract(&tx).await;
-    let min = with_contracts()
-        .select(min(ContractN::developer_id))
-        .one()
+    let least = CompanyN::query()
+        .eager_load(CompanyN::contracts)
+        .minimum(ContractN::developer_id)
         .on(&tx)
         .await;
-    check("L874", &min);
+    check("L874", &least);
 }
 
 #[tokio::test]
@@ -92,9 +82,9 @@ async fn calculations__test_sum_with_not_auto_table_name_prefix_if_column_includ
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     company_with_contract(&tx).await;
-    let total = with_contracts()
-        .select(sum(ContractN::developer_id))
-        .one()
+    let total = CompanyN::query()
+        .eager_load(CompanyN::contracts)
+        .sum(ContractN::developer_id)
         .on(&tx)
         .await;
     check("L880", &total);
@@ -133,8 +123,8 @@ async fn calculations__test_should_count_scoped_select() {
         .await
         .unwrap();
     let n = Account::query()
-        .select(count_of(Account::credit_limit))
-        .one()
+        .select(Account::credit_limit)
+        .count_values()
         .on(&tx)
         .await;
     check("L657", &n);

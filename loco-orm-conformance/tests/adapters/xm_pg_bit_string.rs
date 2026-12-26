@@ -4,8 +4,9 @@
 use loco_orm::migrate::reflect::{DbColumn, DbColumnType, PgKind};
 use loco_orm::pg::BitString;
 use loco_orm::raw;
+use loco_orm::NewRow;
 use loco_orm_conformance::mig::Sym;
-use loco_orm_conformance::oracle::{check_held, rails_skipped};
+use loco_orm_conformance::oracle::{check_held, rails_skipped, Dialect};
 use loco_orm_conformance::prelude::*;
 
 #[model(table_name = "postgresql_bit_strings")]
@@ -92,19 +93,20 @@ async fn adapters__postgresql__bit_string__test_default() {
     // `column_defaults[..]` is the default as the database stores it.
     let a = column(&cx, "a_bit").await;
     check("L49", &a.default_text().map(str::to_owned));
-    let made = PostgresqlBitString::new()
-        .create()
-        .on(cx.db())
-        .await
-        .unwrap();
-    let made = PostgresqlBitString::find(made.id)
-        .on(cx.db())
-        .await
-        .unwrap();
-    check("L50", &made.a_bit.map(|b| b.to_string()));
+    // `PostgresqlBitString.new`: the unsaved record holds the defaults.
+    let made = PostgresqlBitString::new().unsaved(cx.db()).await.unwrap();
+    check(
+        "L50",
+        &made.get(PostgresqlBitString::a_bit).map(|b| b.to_string()),
+    );
     let v = column(&cx, "a_bit_varying").await;
     check("L52", &v.default_text().map(str::to_owned));
-    check("L53", &made.a_bit_varying.map(|b| b.to_string()));
+    check(
+        "L53",
+        &made
+            .get(PostgresqlBitString::a_bit_varying)
+            .map(|b| b.to_string()),
+    );
 }
 
 #[tokio::test]

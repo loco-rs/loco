@@ -99,8 +99,8 @@ area = "associations"
 ruby = "test_a_model_should_respond_to_underscore_destroy_and_return_if_it_is_marked_for_destruction"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "compile-fail"
-decision = "D2533"
+status = "port"
+decision = "D4301"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -154,8 +154,8 @@ area = "associations"
 ruby = "test_reuse_already_built_new_record"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "na(R09)"
-decision = "D124"
+status = "port"
+decision = "D4302"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -241,8 +241,8 @@ area = "associations"
 ruby = "test_allows_class_to_override_setter_and_call_super"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "compile-fail"
-decision = "D2533"
+status = "port"
+decision = "D4300"
 tags = ["was:na(R18)"]
 
 [[test]]
@@ -252,8 +252,8 @@ area = "associations"
 ruby = "test_accepts_nested_attributes_for_can_be_overridden_in_subclasses"
 class = "TestNestedAttributesInGeneral"
 kind = "def"
-status = "compile-fail"
-decision = "D2533"
+status = "port"
+decision = "D4300"
 tags = ["was:na(R18)"]
 
 [[test]]

@@ -3,12 +3,13 @@
 //!
 //! `Preloader.new(records:, associations:, available_records:)` is `Preloader::on(rows)
 //! .with(Relation.available(pool))`: the pool is per relation (guide §109). Rails' object identity
-//! (`assert_same`) is the value of the loaded row, and `loaded?` marks are not asserted: a loaded
-//! row is a different type (`post::With<..>`). An `assert_no_queries` block that holds the
+//! (`assert_same`) is the value of the loaded row, and `loaded?` is what the loaded row
+//! (`post::With<..>`) carries, read without a statement; a plain row has no such accessor. An `assert_no_queries` block that holds the
 //! preload is the statements the preload sent; one that reads loaded accessors holds no value of
 //! ours (D178).
 use loco_orm_conformance::ar::assoc::j1::{Post, Tagging};
 use loco_orm_conformance::ar::pl::*;
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 
 /// `PreloaderTest`'s fixtures (`associations_test.rb:827`) the rows read.
@@ -46,7 +47,7 @@ async fn associations__test_preload_groups_queries_with_same_scope() {
     let book = PlBook::find(1).on(&tx).await.unwrap();
     let welcome = post(WELCOME, &tx).await;
     // One statement reads the authors of a book and of a post.
-    let (_, sql) = Box::pin(capture(async {
+    let ((books, posts), sql) = Box::pin(capture(async {
         Preloader::on(vec![book])
             .includes(PlBook::author)
             .also(Preloader::on(vec![welcome]).includes(PlPost::author))
@@ -58,7 +59,12 @@ async fn associations__test_preload_groups_queries_with_same_scope() {
     .await;
     check("L888", &sql.statements.len());
     check("L888/1:assert_equal", &sql.statements.len());
-    // `assert_no_queries { book.author; post.author }` reads loaded accessors: no value of ours.
+    let (authors, reads) =
+        capture(async { (books[0].author().is_some(), posts[0].author().is_some()) }).await;
+    if authors != (true, true) {
+        panic!("L893: the book and the post carry their authors: {authors:?}");
+    }
+    check("L893", &reads.statements.len());
 }
 
 #[tokio::test]
@@ -86,16 +92,25 @@ async fn associations__test_preload_with_available_records() {
 async fn associations__test_preload_with_available_records_sti() {
     let cx = Cx::new(PRELOAD_FIXTURES).await;
     let tx = cx.tx().await;
-    // `book.essay = EssaySpecial.create!`: the essay is a row of `essays` keyed to the book.
     let book = PlBook::new().create().on(&tx).await.unwrap();
-    let essay_special = PlEssay::new()
-        .set(PlEssay::type_, "EssaySpecial".to_string())
-        .set(PlEssay::book_id, book.id)
-        .create()
+    // `book.essay = EssaySpecial.create!`: a record of the subclass, which `book.essay` takes as an `Essay`.
+    let essay_special = PlEssaySpecial::new().create().on(&tx).await.unwrap();
+    let essay_special = PlEssay::find(*essay_special.id.get())
+        .on(&tx)
+        .await
+        .unwrap();
+    let essay_special = book
+        .assoc(PlBook::essay)
+        .set(&essay_special)
         .on(&tx)
         .await
         .unwrap();
     let book = PlBook::find(book.id).on(&tx).await.unwrap();
+    unchecked(
+        "L1307",
+        &["refute_predicate"],
+        "a plain row has no accessor for the association, loaded or not: what is loaded is in its type",
+    );
     let (loaded, sql) = capture(async {
         Preloader::on(vec![book])
             .includes(PlBook::essay.available([essay_special.clone()]))
@@ -107,7 +122,9 @@ async fn associations__test_preload_with_available_records_sti() {
     .await;
     check("L1309", &sql.statements.len());
     check("L1309/1:assert_equal", &sql.statements.len());
-    check("L1314", &loaded[0].essay());
+    let (essay, reads) = capture(async { loaded[0].essay().cloned() }).await;
+    check("L1313", &reads.statements.is_empty());
+    check("L1314", &essay);
 }
 
 #[tokio::test]
@@ -128,8 +145,11 @@ async fn associations__test_preload_with_only_some_records_available() {
     .await;
     check("L1323", &sql.statements.len());
     check("L1323/1:assert_equal", &sql.statements.len());
-    check("L1327/0:assert_same", &loaded[0].author());
-    check("L1327/2:assert_equal", &loaded[1].author());
+    let ((bob, mary), reads) =
+        capture(async { (loaded[0].author().cloned(), loaded[1].author().cloned()) }).await;
+    check("L1327", &reads.statements.len());
+    check("L1327/0:assert_same", &bob);
+    check("L1327/2:assert_equal", &mary);
 }
 
 #[tokio::test]
@@ -166,9 +186,11 @@ async fn associations__test_preload_with_available_records_queries_when_scoped()
     let cx = Cx::new(PRELOAD_FIXTURES).await;
     let tx = cx.tx().await;
     let welcome = post(WELCOME, &tx).await;
-    let david = author(DAVID, &tx).await;
+    // The row in the pool differs from the stored one, so the row that was read can be told from it.
+    let mut david = author(DAVID, &tx).await;
+    david.name = "not read".to_owned();
     // A scope on the preload reads the author: the pool is not used.
-    let (_, sql) = capture(async {
+    let (loaded, sql) = capture(async {
         Preloader::on(vec![welcome])
             .includes(
                 PlPost::author
@@ -183,6 +205,10 @@ async fn associations__test_preload_with_available_records_queries_when_scoped()
     .await;
     check("L1403", &sql.statements.len());
     check("L1403/1:assert_equal", &sql.statements.len());
+    let (read, reads) = capture(async { loaded[0].author().cloned() }).await;
+    check("L1407", &reads.statements.is_empty());
+    // `assert_not_equal david.object_id, post.author.object_id`
+    check_held("L1408", &["refute_equal"], read.unwrap().name == "David");
 }
 
 #[tokio::test]
@@ -191,7 +217,7 @@ async fn associations__test_preload_with_available_records_queries_when_collecti
     let tx = cx.tx().await;
     let welcome = post(WELCOME, &tx).await;
     // A `has_many` has no pool (`PlPost::comments.available(..)` does not compile): it is read.
-    let (_, sql) = capture(async {
+    let (loaded, sql) = capture(async {
         Preloader::on(vec![welcome])
             .includes(PlPost::comments)
             .run()
@@ -202,6 +228,16 @@ async fn associations__test_preload_with_available_records_queries_when_collecti
     .await;
     check("L1415", &sql.statements.len());
     check("L1415/1:assert_equal", &sql.statements.len());
+    let (comments, reads) = capture(async { loaded[0].comments().to_vec() }).await;
+    check("L1419", &reads.statements.is_empty());
+    // `assert_empty post.comments.to_a - Comment.all`
+    let all = PlComment::query().all().on(&tx).await.unwrap();
+    let left: Vec<_> = comments.iter().filter(|c| !all.contains(c)).collect();
+    check_held(
+        "L1420",
+        &["assert_empty"],
+        left.is_empty() && comments.len() == 2,
+    );
 }
 
 #[tokio::test]
@@ -222,7 +258,9 @@ async fn associations__test_preload_with_available_records_queries_when_incomple
     .await;
     check("L1428", &sql.statements.len());
     check("L1428/1:assert_equal", &sql.statements.len());
-    check("L1432/2:assert_equal", &loaded[0].author());
+    let (david, reads) = capture(async { loaded[0].author().cloned() }).await;
+    check("L1432", &reads.statements.len());
+    check("L1432/2:assert_equal", &david);
 }
 
 // ---- an optional polymorphic reference ------------------------------------------------
@@ -269,7 +307,7 @@ async fn associations__join_model__test_delete_polymorphic_has_many_with_nullify
     stored
         .change()
         .set(Tagging::taggable_type, "PostWithHasManyNullify".to_string())
-        .update()
+        .update_columns()
         .on(&tx)
         .await
         .unwrap();
@@ -307,7 +345,7 @@ async fn associations__join_model__test_delete_polymorphic_has_one_with_nullify(
     stored
         .change()
         .set(Tagging::taggable_type, "PostWithHasOneNullify".to_string())
-        .update()
+        .update_columns()
         .on(&tx)
         .await
         .unwrap();
@@ -363,10 +401,10 @@ async fn associations__eager__test_finding_with_includes_on_null_belongs_to_poly
     .await;
     check("L358", &sql.statements.len());
     check("L358/1:assert_equal", &sql.statements.len());
-    check(
-        "L359/0:assert_nil",
-        &found.sponsorable().map(|record| format!("{record:?}")),
-    );
+    let (sponsorable, sql) =
+        capture(async { found.sponsorable().map(|record| format!("{record:?}")) }).await;
+    check("L359/0:assert_nil", &sponsorable);
+    check("L359/3:assert_equal", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -397,10 +435,10 @@ async fn associations__eager__test_finding_with_includes_on_empty_polymorphic_ty
     .await;
     check("L367", &sql.statements.len());
     check("L367/2:assert_equal", &sql.statements.len());
-    check(
-        "L370/0:assert_nil",
-        &found.sponsorable().map(|record| format!("{record:?}")),
-    );
+    let (sponsorable, sql) =
+        capture(async { found.sponsorable().map(|record| format!("{record:?}")) }).await;
+    check("L370/0:assert_nil", &sponsorable);
+    check("L370/3:assert_equal", &sql.statements.len());
 }
 
 #[tokio::test]
@@ -513,17 +551,14 @@ async fn associations__has_many_associations__test_depends_and_nullify_on_polymo
         .on(&tx)
         .await
         .unwrap();
-    let plain = PlCommentPlain::find(comment.id.into_inner())
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L1974", &plain.author_id);
-    check("L1975", &plain.author_type);
+    let attribute = |comment: &PlComment, name: &str| {
+        loco_orm_conformance::ser::record(comment)["attributes"][name].clone()
+    };
+    check("L1974#0", &attribute(&comment, "author_id"));
+    check("L1974#0", &author.id);
+    check("L1975", &attribute(&comment, "author_type"));
     author.destroy().on(&tx).await.unwrap();
-    let plain = PlCommentPlain::find(comment.id.into_inner())
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L1980", &plain.author_id);
-    check("L1981", &plain.author_type);
+    let comment = comment.reload().on(&tx).await.unwrap();
+    check("L1980", &attribute(&comment, "author_id"));
+    check("L1981", &attribute(&comment, "author_type"));
 }

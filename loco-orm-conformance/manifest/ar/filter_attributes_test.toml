@@ -82,7 +82,7 @@ ruby = "test_filter_attributes_should_not_filter_nil_value"
 class = "FilterAttributesTest"
 kind = "test"
 status = "port"
-decision = "D254"
+decision = "D4157"
 
 [[test]]
 id = "filter_attributes__test_filter_attributes_should_handle_filtered_value_properly"
@@ -92,7 +92,7 @@ ruby = "test_filter_attributes_should_handle_[FILTERED]_value_properly"
 class = "FilterAttributesTest"
 kind = "test"
 status = "port"
-decision = "D254"
+decision = "D4157"
 
 [[test]]
 id = "filter_attributes__test_filter_attributes_on_pretty_print"
@@ -112,7 +112,7 @@ ruby = "test_filter_attributes_on_pretty_print_should_not_filter_nil_value"
 class = "FilterAttributesTest"
 kind = "test"
 status = "port"
-decision = "D254"
+decision = "D4157"
 
 [[test]]
 id = "filter_attributes__test_filter_attributes_on_pretty_print_should_handle_filtered_value_properly"
@@ -122,4 +122,4 @@ ruby = "test_filter_attributes_on_pretty_print_should_handle_[FILTERED]_value_pr
 class = "FilterAttributesTest"
 kind = "test"
 status = "port"
-decision = "D254"
+decision = "D4157"

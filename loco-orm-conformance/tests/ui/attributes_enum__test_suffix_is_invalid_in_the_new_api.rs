@@ -1,17 +1,20 @@
-// enum_test.rb:873 `enum :status, [..], _suffix = true` raises `ArgumentError` ("invalid option(s):
-// :_suffix"). `#[db_enum]` has no such option, so no suffixed accessor exists: `BStatus::proposed_status` is the missing item.
+// enum_test.rb:873 `enum :status, [:proposed, :written, :published], _suffix: ..` raises `ArgumentError` ("invalid option(s):
+// :_suffix"). `on(..)` names the options it takes and refuses `_suffix`.
 
 use loco_orm::prelude::*;
 
-#[db_enum(int)]
+#[db_enum(int, on(Book::status, _suffix = true))]
 pub enum BStatus {
     Proposed = 0,
     Written = 1,
     Published = 2,
 }
 
-fn main() {
-    let _ = BStatus::proposed_status;
+#[model(table_name = "books")]
+pub struct Book {
+    pub id: Id<Book, i32>,
+    #[column(default)]
+    pub status: Option<BStatus>,
 }
 
-// probe-expects: E0599
+fn main() {}

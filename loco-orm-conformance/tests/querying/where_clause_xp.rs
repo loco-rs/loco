@@ -21,7 +21,7 @@ pub struct WcDev {
 }
 
 /// The `WHERE` text of `q` the way Rails prints `where_clause.ast`: empty without one.
-fn clause<M: loco_orm::__private::Model>(q: &Query<M>, cx: &Cx) -> Value {
+fn clause<M: loco_orm::__private::Model, S>(q: &Query<M, S>, cx: &Cx) -> Value {
     let (sql, _) = q.to_sql_with_binds(cx.db().dialect()).unwrap();
     let text = sql
         .split_once(" WHERE ")
@@ -94,7 +94,7 @@ pub struct WcTable {
 }
 
 /// As [`clause`], with every value written in place (the rows where Rails inlined its literals).
-fn inline_clause<M: loco_orm::__private::Model>(q: &Query<M>, cx: &Cx) -> Value {
+fn inline_clause<M: loco_orm::__private::Model, S>(q: &Query<M, S>, cx: &Cx) -> Value {
     let sql = q.to_sql_inline(cx.db().dialect()).unwrap();
     let text = sql
         .split_once(" WHERE ")
@@ -103,11 +103,28 @@ fn inline_clause<M: loco_orm::__private::Model>(q: &Query<M>, cx: &Cx) -> Value 
     json!({ "__where_clause": rails_spelling(&text) })
 }
 
+/// The values bound by `q`'s conditions, which the recording leaves out (`?`): `text` is the clause with the
+/// values the Rails test gives, written in place.
+#[track_caller]
+fn check_values<M: loco_orm::__private::Model, S>(key: &str, q: &Query<M, S>, cx: &Cx, text: &str) {
+    loco_orm_conformance::oracle::check_held(
+        key,
+        &["assert_equal", "refute_equal"],
+        inline_clause(q, cx) == json!({ "__where_clause": text }),
+    );
+}
+
 #[tokio::test]
 async fn relation__where_clause__test_combines_two_where_clauses() {
     let cx = Cx::new(&[]).await;
     let q = WcTable::filter(WcTable::id.eq(Id::new(1))).filter(WcTable::name.eq("Sean"));
     check("L14", &clause(&q, &cx));
+    check_values(
+        "L14#0",
+        &q,
+        &cx,
+        r#""table"."id" = 1 AND "table"."name" = 'Sean'"#,
+    );
 }
 
 #[tokio::test]
@@ -115,6 +132,7 @@ async fn relation__where_clause__test_an_empty_where_clause_is_the_identity_valu
     let cx = Cx::new(&[]).await;
     let q = WcTable::filter(WcTable::id.eq(Id::new(1))).merge(WcTable::query());
     check("L29", &clause(&q, &cx));
+    check_values("L29#0", &q, &cx, r#""table"."id" = 1"#);
 }
 
 #[tokio::test]
@@ -141,7 +159,14 @@ async fn relation__where_clause__test_merge_removes_bind_parameters_matching_ove
     let a = WcTable::filter(WcTable::id.eq(Id::new(1))).filter(WcTable::name.eq("Sean"));
     let b = WcTable::filter(WcTable::name.eq("Jim"));
     // Two placeholders: the merge dropped `name = ?` of the left side.
-    check("L59", &clause(&a.merge(b), &cx));
+    let merged = a.merge(b);
+    check("L59", &clause(&merged, &cx));
+    check_values(
+        "L59#0",
+        &merged,
+        &cx,
+        r#""table"."id" = 1 AND "table"."name" = 'Jim'"#,
+    );
 }
 
 #[tokio::test]
@@ -188,9 +213,10 @@ async fn relation__where_clause__test_is_associative_but_not_commutative() {
     let cx = Cx::new(&[]).await;
     let (a, b, c) = (lit("a"), lit("b"), lit("c"));
     // `a + (b + c)` and `(a + b) + c`: clauses join left to right, so both are the one chain.
-    let _right = lit("a").merge(lit("b").merge(lit("c")));
+    let right = lit("a").merge(lit("b").merge(lit("c")));
     let left = a.merge(b).merge(c);
     check("L22", &clause(&left, &cx));
+    check("L22#0", &clause(&right, &cx));
     check_held(
         "L23",
         &["refute_equal"],
@@ -235,7 +261,9 @@ async fn relation__where_clause__test_except_removes_binary_predicates_referenci
     let q = WcWide::filter(WcWide::id.in_list([Id::new(1), Id::new(2), Id::new(3)]))
         .filter(WcWide::name.eq("Sean"))
         .filter(WcWide::age.ge(30_i64));
-    check("L160", &clause(&q.unscope((WcWide::id, WcWide::name)), &cx));
+    let rest = q.unscope((WcWide::id, WcWide::name));
+    check("L160", &clause(&rest, &cx));
+    check_values("L160#0", &rest, &cx, r#""table"."age" >= 30"#);
 }
 
 #[tokio::test]
@@ -265,6 +293,12 @@ async fn relation__where_clause__test_except_jumps_over_unhandled_binds_like_wit
         .unscope((WcWide::id1, WcWide::id2, WcWide::id4))
         .unscope((WcWide::id7, WcWide::id8));
     check("L173", &clause(&actual, &cx));
+    check_values(
+        "L173#0",
+        &actual,
+        &cx,
+        r#""table"."id0" = 0 AND ("table"."id2" = 2 OR "table"."id3" = 3) AND "table"."id5" = 5 AND ("table"."id6" = 6 OR "table"."id7" = 7) AND "table"."id9" = 9"#,
+    );
 }
 
 #[tokio::test]
@@ -277,6 +311,12 @@ async fn relation__where_clause__test_or_joins_the_two_clauses_using_or() {
         .unwrap_or_default()
         .to_owned();
     check("L218", &text);
+    check_values(
+        "L218#0",
+        &q,
+        &cx,
+        r#"("table"."id" = 1 OR "table"."name" = 'Sean')"#,
+    );
 }
 
 #[tokio::test]
@@ -292,7 +332,14 @@ async fn relation__where_clause__test_or_places_common_conditions_before_the_or(
     let cx = Cx::new(&[]).await;
     let a = WcWide::filter(WcWide::id.eq(Id::new(1))).filter(WcWide::name.eq("Sean"));
     let b = WcWide::filter(WcWide::id.eq(Id::new(1))).filter(WcWide::hair_color.eq("black"));
-    check("L243", &clause(&a.or(b), &cx));
+    let q = a.or(b);
+    check("L243", &clause(&q, &cx));
+    check_values(
+        "L243#0",
+        &q,
+        &cx,
+        r#""table"."id" = 1 AND ("table"."name" = 'Sean' OR "table"."hair_color" = 'black')"#,
+    );
 }
 
 #[tokio::test]
@@ -303,7 +350,14 @@ async fn relation__where_clause__test_or_can_detect_identical_or_as_being_a_comm
     };
     let a = common_or().filter(WcWide::id.eq(Id::new(1)));
     let b = common_or().filter(WcWide::foo.eq("bar"));
-    check("L256", &clause(&a.or(b), &cx));
+    let q = a.or(b);
+    check("L256", &clause(&q, &cx));
+    check_values(
+        "L256#0",
+        &q,
+        &cx,
+        r#"("table"."name" = 'Sean' OR "table"."hair_color" = 'black') AND ("table"."id" = 1 OR "table"."foo" = 'bar')"#,
+    );
 }
 
 #[tokio::test]
@@ -315,6 +369,64 @@ async fn relation__where_clause__test_or_will_use_only_common_conditions_if_one_
     let extra = || only_common().filter(WcWide::extra.eq("pluto"));
     check("L271", &clause(&only_common().or(extra()), &cx));
     check("L272", &clause(&extra().or(only_common()), &cx));
+    check_values(
+        "L272#0",
+        &only_common().or(extra()),
+        &cx,
+        r#""table"."id" = 1 AND (foo = bar)"#,
+    );
+    check_values(
+        "L272#0",
+        &extra().or(only_common()),
+        &cx,
+        r#""table"."id" = 1 AND (foo = bar)"#,
+    );
+}
+
+/// `table` with rows of another table that has an `id` too.
+#[model(table_name = "table")]
+#[has_many(seconds: WcTable2, foreign_key = table_id)]
+pub struct WcJoined {
+    pub id: Id<WcJoined>,
+}
+
+#[model(table_name = "table2")]
+pub struct WcTable2 {
+    pub id: Id<WcTable2>,
+    pub table_id: Option<Id<WcJoined>>,
+}
+
+#[tokio::test]
+async fn relation__where_clause__test_merge_allows_for_columns_with_the_same_name_from_different_tables(
+) {
+    let cx = Cx::new(&[]).await;
+    // A condition on `table2` needs the table in the query, so it is joined; the join is not in the clause.
+    let a = WcJoined::query()
+        .joins(WcJoined::seconds)
+        .filter(WcJoined::id.eq(Id::new(1)))
+        .filter(WcTable2::id.eq(Id::new(2)));
+    let merged = a.merge(WcJoined::filter(WcJoined::id.eq(Id::new(3))));
+    check("L74", &clause(&merged, &cx));
+    check_values(
+        "L74#0",
+        &merged,
+        &cx,
+        r#""table2"."id" = 2 AND "table"."id" = 3"#,
+    );
+}
+
+#[tokio::test]
+async fn relation__where_clause__test_ast_wraps_any_sql_literals_in_parenthesis() {
+    let cx = Cx::new(&[]).await;
+    let ids = WcWide::filter(WcWide::id.in_list([Id::new(1), Id::new(2), Id::new(3)]));
+    let q = ids.filter(loco_orm::raw::condition("foo = bar"));
+    // Rails' third predicate, `Object.new`, is no condition here (it does not compile), and with it the recorded
+    // node has no SQL to compare.
+    check_held(
+        "L200",
+        &["assert_equal"],
+        inline_text(&q, &cx) == r#""table"."id" IN (1, 2, 3) AND (foo = bar)"#,
+    );
 }
 
 /// A node as XK records it: its class, its SQL and its children's.
@@ -381,15 +493,14 @@ pub struct WcNamedPost {
 async fn relation__test_merging_a_hash_into_a_relation() {
     let _cx = Cx::new(&[]).await;
     // `relation.merge(where: { name: :lol }, readonly: true)`: the hash is a query with the same condition.
-    let merged = WcNamedPost::query().merge(WcNamedPost::filter(WcNamedPost::name.eq("lol")));
+    let merged =
+        WcNamedPost::query().merge(WcNamedPost::filter(WcNamedPost::name.eq("lol")).readonly());
+    let readonly = merged.readonly_value();
     // `where_clause.to_h`. Rails keeps the Symbol it was given; the value here is the bound text.
-    let name = merged.where_values_hash().get(WcNamedPost::name).unwrap();
+    let hash = merged.writable().where_values_hash();
+    let name = hash.get(WcNamedPost::name).unwrap();
     check("L175", &json!({ "name": { "__sym": name } }));
-    let readonly = WcNamedPost::filter(WcNamedPost::name.eq("lol")).readonly();
-    check(
-        "L176",
-        &WcNamedPost::query().merge(readonly).readonly_value(),
-    );
+    check("L176", &readonly);
 }
 
 #[tokio::test]
@@ -412,4 +523,17 @@ async fn relation__test_merging_a_hash_interpolates_conditions() {
     let text = sql.split_once(" WHERE ").unwrap().1;
     let bound = binds == [loco_orm::Value::Text("bar".into())];
     check("L226", &bound.then(|| json!({ "__where_clause": text })));
+}
+
+/// `relation.values` is a copy: changing it leaves the query as it is.
+#[tokio::test]
+async fn relation__test_values_returns_a_dup_of_the_values() {
+    let cx = Cx::new(&[]).await;
+    let q = WcNamedPost::filter(WcNamedPost::name.eq("foo"));
+    let before = clause(&q, &cx);
+    let mut values = q.values();
+    values.none = true;
+    values.limit = Some(3);
+    let unchanged = q.values().limit.is_none() && !q.values().none && clause(&q, &cx) == before;
+    check("L208", &unchanged.then_some(before));
 }

@@ -218,7 +218,28 @@ pub struct TxReply {
 }
 crate::ser_model!(TxReply);
 
+thread_local! {
+    /// `save_on_after_create`: armed or not, and how often the hook has saved.
+    static RESAVE: std::cell::Cell<(bool, usize)> = const { std::cell::Cell::new((false, 0)) };
+}
+
+/// Rails `reply.save_on_after_create = on`, for the replies of this thread; answers how often the
+/// hook saved since it was last set.
+pub fn save_replies_on_create(on: bool) -> usize {
+    RESAVE.replace((on, 0)).1
+}
+
 impl Callbacks for TxReply {
+    /// `after_create { save! if save_on_after_create }`.
+    async fn after_write<E: Executor>(&self, op: Op, db: &E) -> Result<()> {
+        let (armed, saves) = RESAVE.get();
+        if armed && op == Op::Create {
+            self.clone().change().update_in_hook().on(db).await?;
+            RESAVE.set((armed, saves + 1));
+        }
+        Ok(())
+    }
+
     fn after_commit(&self, op: Op) {
         if op == Op::Create {
             EVENTS.with(|e| e.borrow_mut().push("commit_on_create"));

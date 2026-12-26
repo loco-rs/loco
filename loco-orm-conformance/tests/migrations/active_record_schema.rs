@@ -152,7 +152,7 @@ async fn active_record_schema__test_timestamps_with_implicit_default_on_change_t
         s.create_table("has_timestamps", |t| {
             t.id();
         });
-        s.change_table("has_timestamps", |t| {
+        s.change_table_bulk("has_timestamps", |t| {
             t.timestamps();
         });
     })

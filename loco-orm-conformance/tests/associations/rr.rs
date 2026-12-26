@@ -86,7 +86,7 @@ async fn associations__belongs_to_associations__test_cant_save_readonly_associat
     let cx = Cx::new(EAGER).await;
     let tx = cx.tx().await;
     // `companies(:first_client).readonly_firm`: a write through it does not compile
-    // (`tests/ui/rr_readonly_relation.rs`); the row it reads is readonly.
+    // (`loco-orm/tests/ui/rr_readonly_relation.rs`); the row it reads is readonly.
     let client = RrClient::query()
         .filter(RrClient::id.eq(Id::new(companies::FIRST_CLIENT)))
         .includes(RrClient::readonly_firm)
@@ -95,6 +95,11 @@ async fn associations__belongs_to_associations__test_cant_save_readonly_associat
         .await
         .unwrap()
         .unwrap();
+    loco_orm_conformance::oracle::unchecked(
+        "L1090",
+        &["assert_raises"],
+        "a readonly relation answers a `Readonly` row, which has no write method",
+    );
     check(
         "L1091",
         &client.readonly_firm().is_some_and(ReadonlyP::readonly_p),
@@ -105,6 +110,11 @@ async fn associations__belongs_to_associations__test_cant_save_readonly_associat
 async fn associations__has_one_associations__test_cant_save_readonly_association() {
     let cx = Cx::new(EAGER).await;
     let tx = cx.tx().await;
+    loco_orm_conformance::oracle::unchecked(
+        "L536",
+        &["assert_raises"],
+        "a save of the row of a readonly relation does not compile (`loco-orm/tests/ui/rr_readonly_change.rs`)",
+    );
     let firm = RrFirm::query()
         .filter(RrFirm::id.eq(Id::new(companies::FIRST_FIRM)))
         .includes(RrFirm::readonly_account)
@@ -119,21 +129,36 @@ async fn associations__has_one_associations__test_cant_save_readonly_association
     );
 }
 
+loco_orm::alias!(
+    /// The second read of `accounts` beside `Firm#accounts`.
+    pub ReadonlyAccountsCompanies = loco_orm_conformance::ar::assoc::Account as "readonly_accounts_companies"
+);
+
 #[tokio::test]
 async fn associations__eager__test_loading_associations_dont_leak_instance_state() {
     let cx = Cx::new(EAGER).await;
     let tx = cx.tx().await;
-    // `Firm.preload(..).first` and `Firm.eager_load(..).first`: both are `includes` here.
-    for at in 0..2 {
-        let firm = RrFirm::query()
-            .includes(RrFirm::readonly_account)
-            .includes(RrFirm::accounts)
-            .first()
-            .on(&tx)
-            .await
-            .unwrap()
-            .unwrap();
+
+    let preloaded = RrFirm::query()
+        .includes(RrFirm::readonly_account)
+        .includes(RrFirm::accounts)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let eager = RrFirm::query()
+        .eager_load_as::<ReadonlyAccountsCompanies, _, _>(RrFirm::readonly_account)
+        .eager_load(RrFirm::accounts)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    for (at, firm) in [(0, preloaded), (1, eager)] {
         check(&format!("L171#{at}"), &*firm);
+        check(&format!("L173#{at}"), &firm.readonly_account().is_some());
+        check(&format!("L174#{at}"), &!firm.accounts().is_empty());
         check(
             &format!("L176#{at}"),
             &firm.readonly_account().map(|account| wide(account.ser())),
@@ -148,6 +173,10 @@ async fn associations__eager__test_loading_associations_dont_leak_instance_state
         check(
             &format!("L179#{at}"),
             &firm.readonly_account().is_some_and(ReadonlyP::readonly_p),
+        );
+        check(
+            &format!("L180#{at}"),
+            &!firm.accounts().iter().any(ReadonlyP::readonly_p),
         );
     }
 }
@@ -209,7 +238,7 @@ async fn associations__eager__test_eager_loading_readonly_association() {
     let tx = cx.tx().await;
     let firm = RrFirm::query()
         .filter(RrFirm::id.eq(Id::new(1)))
-        .includes(RrFirm::readonly_account)
+        .eager_load(RrFirm::readonly_account)
         .first()
         .on(&tx)
         .await
@@ -221,7 +250,7 @@ async fn associations__eager__test_eager_loading_readonly_association() {
     );
     let project = RrProject::query()
         .filter(RrProject::id.eq(Id::new(2)))
-        .includes(RrProject::readonly_developers)
+        .eager_load(RrProject::readonly_developers)
         .first()
         .on(&tx)
         .await
@@ -236,7 +265,7 @@ async fn associations__eager__test_eager_loading_readonly_association() {
     );
     let david = RrAuthor::query()
         .filter(RrAuthor::id.eq(Id::new(1)))
-        .includes(RrAuthor::readonly_comments)
+        .eager_load(RrAuthor::readonly_comments)
         .first()
         .on(&tx)
         .await
@@ -251,7 +280,7 @@ async fn associations__eager__test_eager_loading_readonly_association() {
     );
     let post = RrPost::query()
         .filter(RrPost::id.eq(Id::new(1)))
-        .includes(RrPost::readonly_author)
+        .eager_load(RrPost::readonly_author)
         .first()
         .on(&tx)
         .await
@@ -290,7 +319,10 @@ async fn associations__eager__test_eager_loading_non_readonly_association() {
         .await
         .unwrap()
         .unwrap();
-    check("L1580", &!firm.account().is_some_and(ReadonlyP::readonly_p));
+    check(
+        "L1580",
+        &!firm.account().expect("it is loaded").readonly_p(),
+    );
     let project = RrProject::query()
         .filter(RrProject::id.eq(Id::new(2)))
         .eager_load(RrProject::developers)
@@ -304,7 +336,8 @@ async fn associations__eager__test_eager_loading_non_readonly_association() {
         &!project
             .developers()
             .first()
-            .is_some_and(ReadonlyP::readonly_p),
+            .expect("it is loaded")
+            .readonly_p(),
     );
     let david = RrAuthor::query()
         .filter(RrAuthor::id.eq(Id::new(1)))
@@ -316,7 +349,7 @@ async fn associations__eager__test_eager_loading_non_readonly_association() {
         .unwrap();
     check(
         "L1588",
-        &!david.comments().first().is_some_and(ReadonlyP::readonly_p),
+        &!david.comments().first().expect("it is loaded").readonly_p(),
     );
     let post = RrPost::query()
         .filter(RrPost::id.eq(Id::new(1)))
@@ -326,5 +359,5 @@ async fn associations__eager__test_eager_loading_non_readonly_association() {
         .await
         .unwrap()
         .unwrap();
-    check("L1592", &!post.author().is_some_and(ReadonlyP::readonly_p));
+    check("L1592", &!post.author().expect("it is loaded").readonly_p());
 }

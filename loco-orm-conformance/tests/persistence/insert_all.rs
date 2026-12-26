@@ -11,8 +11,9 @@
 
 use chrono::{Datelike, Timelike};
 use loco_orm_conformance::ar::assoc::p1::{StampedBook, StampedShip};
+use loco_orm_conformance::int_enums::BookStatus;
 use loco_orm_conformance::models::Book;
-use loco_orm_conformance::oracle::{check_err, check_match};
+use loco_orm_conformance::oracle::{check_err, check_match, check_pair_equal, unchecked};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["books"];
@@ -32,13 +33,11 @@ async fn insert_all__test_insert_2() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let before = book_count(&tx).await.unwrap();
-    let inserted = Book::new()
-        .set(Book::name, "Rework")
-        .set(Book::author_id, 1)
-        .create()
+    Book::insert_all([book("Rework")])
+        .run()
         .on(&tx)
-        .await;
-    inserted.unwrap();
+        .await
+        .unwrap();
     let after = book_count(&tx).await.unwrap();
     check("L45", &(after - before));
 }
@@ -66,9 +65,17 @@ async fn insert_all__test_insert_all() {
     check("L62", &(after - before));
 }
 
-/// The name of a column, as the result's `columns` lists it.
-const fn column_name<C: Column>(_column: C) -> &'static str {
-    C::NAME
+/// `result.columns`: the columns the statement's `RETURNING` lists; none without the clause.
+pub fn returned_columns(sql: &Sql) -> Vec<String> {
+    let Some((_, list)) = sql.only().rsplit_once(" RETURNING ") else {
+        return Vec::new();
+    };
+    list.split(',')
+        .map(|column| {
+            let name = column.rsplit('.').next().unwrap_or(column);
+            name.trim().trim_matches('"').to_owned()
+        })
+        .collect()
 }
 
 #[tokio::test]
@@ -76,28 +83,19 @@ async fn insert_all__test_insert_all_returns_primary_key_if_returning_is_support
     // `insert_all!` answers the key by default; `returning_keys` is that answer.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let keys = Book::insert_all([book("Rework")])
-        .returning_keys()
-        .on(&tx)
-        .await;
-    let columns = keys.map(|keys| {
-        vec![column_name(Book::id); keys.len().min(1)]
-            .into_iter()
-            .map(std::string::ToString::to_string)
-            .collect::<Vec<_>>()
-    });
-    check("L105", &columns);
+    let (keys, sql) = capture(Book::insert_all([book("Rework")]).returning_keys().on(&tx)).await;
+    keys.unwrap();
+    check("L105", &returned_columns(&sql));
 }
 
 #[tokio::test]
 async fn insert_all__test_insert_all_returns_nothing_if_returning_is_false() {
-    // `run` selects nothing back: no `RETURNING`, only the count.
+    // `returning: false`: `run` lists no column.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let inserted = Book::insert_all([book("Rework")]).run().on(&tx).await;
-    // One row went in and nothing came back: no column is listed.
-    let columns = inserted.map(|count| vec![String::from("unexpected"); usize::from(count != 1)]);
-    check("L119", &columns);
+    let (inserted, sql) = capture(Book::insert_all([book("Rework")]).run().on(&tx)).await;
+    inserted.unwrap();
+    check("L119", &returned_columns(&sql));
 }
 
 #[tokio::test]
@@ -452,6 +450,7 @@ async fn insert_all__test_insert_all_implicitly_sets_primary_keys_when_nil() {
     let before = book_count(&tx).await.unwrap();
     // `{ id: nil, .. }` is a row with no key: the database numbers it.
     Book::insert_all([Book::new().set(Book::name, "New edition")])
+        .on_conflict_ignore()
         .run()
         .on(&tx)
         .await
@@ -460,38 +459,39 @@ async fn insert_all__test_insert_all_implicitly_sets_primary_keys_when_nil() {
     check("L457", &(after - before));
 }
 
+/// `Book` with `enum :status, [:proposed, :written, :published]`.
+#[model(table_name = "books")]
+struct EnumBook {
+    id: Id<EnumBook, i32>,
+    author_id: Option<i64>,
+    name: Option<String>,
+    isbn: Option<String>,
+    status: Option<BookStatus>,
+}
+
 #[tokio::test]
 async fn insert_all__test_insert_all_with_enum_values() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // The enum is a name in Rails and its index in the column.
     let rows = [
-        Book::new()
-            .set(Book::status, 2)
-            .set(Book::isbn, "1234566")
-            .set(Book::name, "Rework")
-            .set(Book::author_id, 1),
-        Book::new()
-            .set(Book::status, 0)
-            .set(Book::isbn, "1234567")
-            .set(Book::name, "Remote")
-            .set(Book::author_id, 2),
-    ];
-    Book::insert_all(rows).run().on(&tx).await.unwrap();
-    let found = Book::filter(Book::isbn.in_list(["1234566", "1234567"]))
-        .order(Book::id.asc())
+        (BookStatus::Published, "1234566", "Rework", 1),
+        (BookStatus::Proposed, "1234567", "Remote", 2),
+    ]
+    .map(|(status, isbn, name, author)| {
+        EnumBook::new()
+            .set(EnumBook::status, status)
+            .set(EnumBook::isbn, isbn)
+            .set(EnumBook::name, name)
+            .set(EnumBook::author_id, author)
+    });
+    EnumBook::insert_all(rows).run().on(&tx).await.unwrap();
+    let found = EnumBook::filter(EnumBook::isbn.in_list(["1234566", "1234567"]))
+        .order(EnumBook::id)
+        .select(EnumBook::status)
         .all()
         .on(&tx)
         .await;
-    check(
-        "L784",
-        &found.map(|books| {
-            books
-                .iter()
-                .map(|b| status_name(b.status))
-                .collect::<Vec<_>>()
-        }),
-    );
+    check("L784", &found);
 }
 
 #[tokio::test]
@@ -638,6 +638,7 @@ async fn insert_all__test_upsert_all_touches_updated_at_and_updated_on_when_valu
     StampedBook::insert_all([first_edition!()
         .set(StampedBook::updated_at, long_ago)
         .set(StampedBook::updated_on, long_ago.date())])
+    .on_conflict_ignore()
     .run()
     .on(&tx)
     .await
@@ -648,8 +649,10 @@ async fn insert_all__test_upsert_all_touches_updated_at_and_updated_on_when_valu
         .set(StampedBook::published_on, published(8));
     upsert_book(revised, &tx).await.unwrap();
     let found = StampedBook::find(Id::new(101)).on(&tx).await.unwrap();
-    check("L568", &found.updated_at.map(|t| t.year()));
-    check("L569", &found.updated_on.map(|d| d.year()));
+    // `Time.now.utc.year` is recorded volatile.
+    let year = Some(chrono::Utc::now().year());
+    check_pair_equal("L568", &year, &found.updated_at.map(|t| t.year()));
+    check_pair_equal("L569", &year, &found.updated_on.map(|d| d.year()));
 }
 
 #[tokio::test]
@@ -704,9 +707,10 @@ async fn insert_all__test_upsert_all_uses_given_updated_at_over_implicit_updated
 async fn insert_all__test_upsert_all_uses_given_updated_on_over_implicit_updated_on() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Time.now.utc.to_date - 30`, on the day Rails recorded the trace (2026-12-02).
-    let updated_on = chrono::NaiveDate::from_ymd_opt(2026, 11, 2).unwrap();
+    // `Time.now.utc.to_date - 30`
+    let updated_on = chrono::Utc::now().date_naive() - chrono::Duration::days(30);
     StampedBook::insert_all([first_edition!().set(StampedBook::updated_on, years_ago(5).date())])
+        .on_conflict_ignore()
         .run()
         .on(&tx)
         .await
@@ -718,7 +722,7 @@ async fn insert_all__test_upsert_all_uses_given_updated_on_over_implicit_updated
         .set(StampedBook::updated_on, updated_on);
     upsert_book(revised, &tx).await.unwrap();
     let found = StampedBook::find(Id::new(101)).on(&tx).await.unwrap();
-    check("L603", &found.updated_on);
+    check_pair_equal("L603", &Some(updated_on), &found.updated_on);
 }
 
 /// `Ship.upsert_all [{ id: 101, name: }]`.
@@ -742,10 +746,13 @@ async fn insert_all__test_upsert_all_implicitly_sets_timestamps_on_create_when_m
     let tx = cx.tx().await;
     upsert_ship("RSS Boaty McBoatface", &tx).await.unwrap();
     let ship = StampedShip::find(Id::new(101)).on(&tx).await.unwrap();
-    check("L613", &ship.created_at.map(|t| t.year()));
-    check("L614", &ship.created_on.map(|t| t.year()));
-    check("L615", &ship.updated_at.map(|t| t.year()));
-    check("L616", &ship.updated_on.map(|t| t.year()));
+    // `Time.new.utc.year` is recorded volatile.
+    let now = Some(chrono::Utc::now().year());
+    let year = |stamp: Option<NaiveDateTime>| stamp.map(|t| t.year());
+    check_pair_equal("L613", &now, &year(ship.created_at));
+    check_pair_equal("L614", &now, &year(ship.created_on));
+    check_pair_equal("L615", &now, &year(ship.updated_at));
+    check_pair_equal("L616", &now, &year(ship.updated_on));
 }
 
 #[tokio::test]
@@ -771,33 +778,34 @@ async fn insert_all__test_upsert_all_respects_created_at_precision_when_touched_
 #[tokio::test]
 async fn insert_all__test_upsert_all_implicitly_sets_timestamps_on_update_when_model_record_timestamps_is_true(
 ) {
-    let cx = Cx::new(FIXTURES).await;
+    let cx = Cx::travelling(FIXTURES).await;
     let tx = cx.tx().await;
-    // `travel_to(Date.new(2016, 4, 17)) { Ship.create! .. }`: the clock is a fixed
-    // connection option, so the 2016 instant is given to the four stamps instead.
+    // `travel_to(Date.new(2016, 4, 17)) { Ship.create! .. }`, then back to the present.
     let then = chrono::NaiveDate::from_ymd_opt(2016, 4, 17)
         .unwrap()
         .and_hms_opt(0, 0, 0)
         .unwrap();
+    let back = chrono::Utc::now().naive_utc() - then;
+    cx.travel(-back);
     StampedShip::new()
         .set(StampedShip::id, Id::new(101))
         .set(StampedShip::name, "RSS Boaty McBoatface")
-        .set(StampedShip::created_at, then)
-        .set(StampedShip::created_on, then)
-        .set(StampedShip::updated_at, then)
-        .set(StampedShip::updated_on, then)
         .create()
         .on(&tx)
         .await
         .unwrap();
+    cx.travel(back);
     upsert_ship("RSS Sir David Attenborough", &tx)
         .await
         .unwrap();
     let ship = StampedShip::find(Id::new(101)).on(&tx).await.unwrap();
-    check("L683", &ship.created_at.map(|t| t.year()));
-    check("L684", &ship.created_on.map(|t| t.year()));
-    check("L685", &ship.updated_at.map(|t| t.year()));
-    check("L686", &ship.updated_on.map(|t| t.year()));
+    let year = |stamp: Option<NaiveDateTime>| stamp.map(|t| t.year());
+    check("L683", &year(ship.created_at));
+    check("L684", &year(ship.created_on));
+    // `Time.now.utc.year` is recorded volatile.
+    let now = Some(chrono::Utc::now().year());
+    check_pair_equal("L685", &now, &year(ship.updated_at));
+    check_pair_equal("L686", &now, &year(ship.updated_on));
 }
 
 // ---- STI row (unit T3, D126) -------------------------------------------------------------------
@@ -926,7 +934,19 @@ async fn insert_all__test_insert_all_and_upsert_all_with_expression_index() {
 async fn insert_all__test_insert_all_and_upsert_all_raises_when_index_is_missing() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `unique_by: :cats` names no column: it does not compile (occurrence 0 of each check).
+    // `unique_by: :cats`: `Book` has no such column to name.
+    for (key, kind) in [
+        ("L252#0", "assert_raises"),
+        ("L255#0", "assert_match"),
+        ("L257#0", "assert_raises"),
+        ("L260#0", "assert_match"),
+    ] {
+        unchecked(
+            key,
+            &[kind],
+            "a conflict target is a column of the model: `Book::cats` does not compile",
+        );
+    }
     // `[:author_id, :isbn]` and `:author_id` are columns with no unique index of their own.
     let by_pair = Book::upsert_all([book("Rework")])
         .on_conflict((Book::author_id, Book::isbn))

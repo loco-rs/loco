@@ -3,7 +3,7 @@
 
 use loco_orm_conformance::ar::assoc::{Author, Comment, Post};
 use loco_orm_conformance::ar::kq::{KqBook, KqOrder};
-use loco_orm_conformance::models::CpkBook;
+use loco_orm_conformance::models::{Binary, CpkBook};
 use loco_orm_conformance::oracle::rails_skipped;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::sql::Sql;
@@ -34,7 +34,9 @@ async fn relation__where__test_belongs_to_shallow_where() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `author.id = 1; Post.where(author: author)`: the author's key on `author_id`.
-    let q = Post::filter(Post::author_id.eq(Id::new(1)));
+    use loco_orm_conformance::ar::assoc::t3;
+    let author = t3::Author::find(Id::new(1)).on(&tx).await.unwrap();
+    let q = t3::Post::filter(t3::Post::author.is(&author).unwrap());
     check("L185", &q.to_sql_inline(tx.dialect()));
 }
 
@@ -66,12 +68,14 @@ async fn relation__where__test_belongs_to_nested_relation_where() {
 
 #[tokio::test]
 async fn relation__where__test_belongs_to_nested_where() {
+    use loco_orm_conformance::ar::assoc::r4::{R4Comment, R4Post};
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Post.where(comments: { parent: parent }).joins(:comments)`, `parent.id = 1`.
-    let q = Post::query()
-        .joins(Post::comments)
-        .filter(Comment::parent_id.eq(1));
+    let parent = R4Comment::find(Id::new(1)).on(&tx).await.unwrap();
+    let q = R4Post::query()
+        .joins(R4Post::comments)
+        .filter(R4Comment::parent.is(&parent).unwrap());
     check("L210", &q.to_sql_inline(tx.dialect()));
 }
 
@@ -333,9 +337,11 @@ mod rows {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let david = loco_orm_conformance::fixtures::authors::DAVID;
+        let author = R4Author::find(Id::new(david)).on(&tx).await.unwrap();
         // `author.posts.where("posts.id != 1")`, then `Post.where(id: posts)`.
-        let posts =
-            R4Post::filter(R4Post::author_id.eq(Id::new(david)) & R4Post::id.ne(Id::new(1)));
+        let posts = author
+            .related(R4Author::posts)
+            .filter(R4Post::id.ne(Id::new(1)));
         let joined = R4Post::filter(R4Post::id.in_query(posts.select(R4Post::id)))
             .order(R4Post::id.asc())
             .all()
@@ -344,11 +350,8 @@ mod rows {
             .unwrap();
         check("L56", &i64::try_from(joined.len()).unwrap());
         for post in &joined {
-            let author = R4Author::find(post.author_id.unwrap())
-                .on(&tx)
-                .await
-                .unwrap();
-            check("L59", &author);
+            let author = post.related(R4Post::author).first().on(&tx).await;
+            check("L59", &author.unwrap());
             check("L60", &post.id.get());
         }
     }
@@ -358,8 +361,12 @@ mod rows {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let david = loco_orm_conformance::fixtures::authors::DAVID;
-        let posts =
-            || R4Post::filter(!R4Post::id.eq(Id::new(1)) & R4Post::author_id.eq(Id::new(david)));
+        let author = R4Author::find(Id::new(david)).on(&tx).await.unwrap();
+        let posts = || {
+            author
+                .related(R4Author::posts)
+                .filter(!R4Post::id.eq(Id::new(1)))
+        };
         let first = posts()
             .order(R4Post::id.asc())
             .first()
@@ -433,8 +440,10 @@ mod rows {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let david = loco_orm_conformance::fixtures::authors::DAVID;
-        let posts =
-            R4Post::filter(R4Post::author_id.eq(Id::new(david)) & !R4Post::id.eq(Id::new(1)));
+        let author = R4Author::find(Id::new(david)).on(&tx).await.unwrap();
+        let posts = author
+            .related(R4Author::posts)
+            .filter(!R4Post::id.eq(Id::new(1)));
         let first = posts
             .invert_where()
             .order(R4Post::id.asc())
@@ -442,6 +451,23 @@ mod rows {
             .on(&tx)
             .await;
         check("L526", &first.map(|p| p.map(|p| *p.id.get())));
+    }
+
+    /// `enum :label, [:default, :child]` (`comment.rb`).
+    #[db_enum(int)]
+    pub enum Label {
+        Default = 0,
+        Child = 1,
+    }
+
+    #[model(table_name = "comments")]
+    #[belongs_to(post: R4Post, counter_cache = legacy_comments_count)]
+    pub struct LabelledComment {
+        pub id: Id<LabelledComment>,
+        pub post_id: Id<R4Post>,
+        pub body: String,
+        #[column(default)]
+        pub label: Option<Label>,
     }
 
     #[tokio::test]
@@ -455,18 +481,20 @@ mod rows {
             .await
             .unwrap()
             .unwrap();
-        // `enum :label, [:default, ...]`: `label: :default` is 0.
-        R4Comment::new()
-            .set(R4Comment::label, 0)
-            .set(R4Comment::post_id, post.id)
-            .set(R4Comment::body, "Nice weather today")
+        LabelledComment::new()
+            .set(LabelledComment::label, Label::Default)
+            .set(LabelledComment::post_id, post.id)
+            .set(LabelledComment::body, "Nice weather today")
             .create()
             .on(&tx)
             .await
             .unwrap();
         let rows = R4Post::query()
-            .joins(R4Post::comments)
-            .filter(R4Comment::label.eq(0) & R4Comment::body.eq("Nice weather today"))
+            .join_on::<LabelledComment, _, _>(LabelledComment::post_id.eq(R4Post::id))
+            .filter(
+                LabelledComment::label.eq(Label::Default)
+                    & LabelledComment::body.eq("Nice weather today"),
+            )
             .all()
             .on(&tx)
             .await;
@@ -821,4 +849,22 @@ async fn relation__where__test_rewhere_on_root() {
         .await
         .unwrap();
     check("L92", &first);
+}
+
+#[tokio::test]
+async fn relation__where__test_where_with_emoji_for_binary_column() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    Binary::new()
+        .set(Binary::data, "🥦".as_bytes().to_vec())
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
+    let sql =
+        Binary::filter(Binary::data.in_list(["🥦", "🍦"].map(|text| text.as_bytes().to_vec())))
+            .to_sql_inline(tx.dialect())
+            .unwrap();
+    check("L439", &sql.to_lowercase().contains("f09fa5a6"));
+    check("L440", &sql.to_lowercase().contains("f09f8da6"));
 }

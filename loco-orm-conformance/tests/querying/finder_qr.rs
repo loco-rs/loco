@@ -4,6 +4,7 @@
 //! constant, so a missing column or a bad method name is a compile error, not a `NoMethodError`.
 
 use loco_orm_conformance::ar::assoc::q3::AliasedAccount as Account;
+use loco_orm_conformance::ar::assoc::q3::AliasedTopic;
 use loco_orm_conformance::ar::assoc::t3::Topic;
 use loco_orm_conformance::models::Dog;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
@@ -57,6 +58,8 @@ async fn finder__test_find_by_one_attribute_bang() {
         .await
         .required();
     check_err("L1673", &missing);
+    let message = missing.unwrap_err().to_string();
+    check("L1673/1:assert", &message.contains("Couldn't find Topic"));
 }
 
 #[tokio::test]
@@ -80,18 +83,18 @@ async fn finder__test_find_by_one_attribute_that_is_an_alias() {
     // `alias_attribute :heading, :title`: the alias is a second constant for the column.
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
-    check(
-        "L1686",
-        &Topic::find_by(Topic::title.eq("The First Topic"))
-            .on(&tx)
-            .await,
-    );
-    check(
-        "L1687",
-        &Topic::find_by(Topic::title.eq("The First Topic!"))
-            .on(&tx)
-            .await,
-    );
+    // `AliasedTopic` has the aliased column only: the whole record is read by the id it found.
+    let found = AliasedTopic::find_by(AliasedTopic::heading.eq("The First Topic"))
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let id = Id::new(found.id.into_inner());
+    check("L1686", &Topic::find(id).on(&tx).await);
+    let missing = AliasedTopic::find_by(AliasedTopic::heading.eq("The First Topic!"))
+        .on(&tx)
+        .await;
+    check("L1687", &missing);
 }
 
 #[tokio::test]

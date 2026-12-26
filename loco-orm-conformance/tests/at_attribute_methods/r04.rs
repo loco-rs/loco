@@ -1,19 +1,57 @@
 //! `attribute_methods_test.rb`, the rows that were `na(R04)` "runtime coercion" (unit XN, D3302):
 //! Rails casts what an attribute is assigned; loco-orm's setters are typed, so the cast is the
-//! step before: `loco_orm::types::cast` (text to integer / boolean / date / time, Rails' rules),
-//! `Casted` (the text kept as `x_before_type_cast`, `x_came_from_user?`) and `rails_time::Zone`.
-use loco_orm::rails_time::Zone;
-use loco_orm::types::cast::{self, Casted};
+//! step before: `loco_orm::types::cast` (text to integer / boolean / date / time, Rails' rules).
+//! The value as it was given (`x_before_type_cast`, `x_came_from_user?`) is kept by an
+//! `AttributeSet`: attributes declared by name and type, assigned and read by name.
+use loco_orm::attributes::{AttributeRegistration, AttributeSet, Typed, ValueType};
+use loco_orm::types::cast::{self, Casted, DateAttr, ExactDecimalAttr};
+use loco_orm::types::{Attr, AttributeInput, IntegerAttr, StringAttr};
+use loco_orm::zone::{with_zone, TimeWithZone, TimeZone, ZonedAttr, ZonedTimeAttr};
 use loco_orm::Attribute;
-use loco_orm_conformance::oracle::rails_skipped;
+use loco_orm_conformance::oracle::{check_passes, rails_skipped};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::a::AutoIdTest;
+use loco_orm_conformance::schema::c::Category;
 use loco_orm_conformance::schema::d::Developer;
 use loco_orm_conformance::schema::k::Keyboard;
 
 use crate::models::AtTopic;
+use crate::zone::ZoneTopic;
 
 const FIXTURES: &[&str] = &["topics", "developers", "companies"];
+
+/// `Time.zone` of the `in_time_zone` rows.
+fn pacific() -> TimeZone {
+    TimeZone::named("Pacific Time (US & Canada)").unwrap()
+}
+
+/// A new record's attributes: `types` declared on the model, none assigned yet.
+fn attributes(types: AttributeRegistration) -> AttributeSet {
+    types.default_attributes()
+}
+
+/// One declared attribute.
+fn declared(name: &str, ty: impl ValueType) -> AttributeRegistration {
+    let types = AttributeRegistration::new();
+    types.attribute(name, ty);
+    types
+}
+
+/// `record.read_attribute_before_type_cast(name)`: nil for a name the record does not have.
+fn before_type_cast(record: &AttributeSet, name: &str) -> Option<serde_json::Value> {
+    match record.attribute(name).value_before_type_cast() {
+        AttributeInput::Nil => None,
+        AttributeInput::Text(text) => Some(text.clone().into()),
+        other => panic!("{name}: {other:?}"),
+    }
+}
+
+/// `record[name]` of a zone-aware attribute.
+fn moment(record: &AttributeSet, name: &str) -> Option<TimeWithZone> {
+    Attr::<ZonedAttr>::cast(record.fetch_value(name).unwrap().clone())
+        .unwrap()
+        .map(|value| value.0)
+}
 
 fn small(v: Option<i64>) -> Option<i32> {
     v.and_then(|n| i32::try_from(n).ok())
@@ -38,55 +76,71 @@ async fn attribute_methods__test_integers_as_nil() {
 async fn attribute_methods__test_id_before_type_cast_with_a_custom_primary_key() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let keyboard = Keyboard::new().create().on(&tx).await.unwrap();
-    // `keyboard.key_number = "10"`: the text is kept with its cast value.
-    let key_number = Casted::from_user("10", cast::integer);
-    // `id_before_type_cast` is the primary key's (`key_number`'s) text.
-    check("L263", &key_number.before_type_cast());
-    // `read_attribute_before_type_cast("id")`: there is no `id` column; the model has none.
-    check(
-        "L264",
-        &Keyboard::COLUMNS
-            .iter()
-            .find(|c| c.name == "id")
-            .map(|c| c.name),
-    );
-    check("L265", &key_number.before_type_cast());
-    check("L266", &key_number.before_type_cast());
-    let _ = keyboard;
+    let stored = Keyboard::new().create().on(&tx).await.unwrap();
+    let mut keyboard = attributes(declared("key_number", Typed::<IntegerAttr<i64>>::new()));
+    keyboard
+        .write_from_database("key_number", stored.key_number)
+        .unwrap();
+    // `keyboard.key_number = "10"`: the text is kept beside its cast value.
+    keyboard.write_from_user("key_number", "10").unwrap();
+    // `id_before_type_cast` reads the primary key, whatever its name.
+    let key = <Keyboard as loco_orm::__private::Model>::SINGLE_KEY.unwrap();
+    check("L263", &before_type_cast(&keyboard, key));
+    check("L264", &before_type_cast(&keyboard, "id"));
+    check("L265", &before_type_cast(&keyboard, "key_number"));
+    // The same attribute, by symbol in Rails.
+    check("L266", &before_type_cast(&keyboard, "key_number"));
 }
 
 #[tokio::test]
 async fn attribute_methods__test_read_attributes_before_type_cast() {
     let _cx = Cx::new(FIXTURES).await;
-    // `Category.new(name: "Test category", type: nil)`: the attributes as assigned, nil for the rest.
-    let name = Casted::<String>::from_user("Test category", |t| Some(t.to_owned()));
-    let attrs = serde_json::json!({
-        "name": name.before_type_cast(),
-        "id": serde_json::Value::Null,
-        "type": serde_json::Value::Null,
-        "categorizations_count": serde_json::Value::Null,
-    });
-    check("L287", &attrs);
+    // `Category.new(name: "Test category", type: nil)`: every column, as given or nil.
+    let types = AttributeRegistration::new();
+    for name in Category::ATTRIBUTES {
+        types.attribute(name, Typed::<StringAttr<{ usize::MAX }>>::new());
+    }
+    let mut category = attributes(types);
+    category
+        .assign([
+            ("name", AttributeInput::from("Test category")),
+            ("type", AttributeInput::Nil),
+        ])
+        .unwrap();
+    let given: serde_json::Map<_, _> = category
+        .values_before_type_cast()
+        .into_iter()
+        .map(|(name, _)| {
+            let value = before_type_cast(&category, &name);
+            (name, value.into())
+        })
+        .collect();
+    check("L287", &serde_json::Value::Object(given));
 }
 
 #[tokio::test]
 async fn attribute_methods__test_read_attributes_before_type_cast_on_a_datetime() {
     let _cx = Cx::new(FIXTURES).await;
-    let zone = Zone::named("America/Los_Angeles").unwrap();
-    // `record.written_on = "345643456"`: not a time, so nil, with the text kept.
-    let bad = Casted::from_user("345643456", |t| zone.parse(t).ok());
-    check("L302", &bad.before_type_cast());
-    check("L303", &bad.value().map(|t| t.to_rfc3339()));
-    let good = Casted::from_user("2009-10-11 12:13:14", |t| zone.parse(t).ok());
-    check("L306", &good.before_type_cast());
-    check(
-        "L307",
-        &good
-            .value()
-            .map(|t| t.format("%Y-%m-%dT%H:%M:%S%.6fZ").to_string()),
-    );
-    check("L308", &zone.name());
+    with_zone(pacific(), async {
+        let mut record = attributes(declared("written_on", Typed::<ZonedAttr>::new()));
+        // Not a time: nil, with the text kept.
+        record.write_from_user("written_on", "345643456").unwrap();
+        check("L302", &before_type_cast(&record, "written_on"));
+        check("L303", &moment(&record, "written_on").map(|t| t.utc()));
+        record
+            .write_from_user("written_on", "2009-10-11 12:13:14")
+            .unwrap();
+        check("L306", &before_type_cast(&record, "written_on"));
+        let written = moment(&record, "written_on");
+        check("L307", &written.map(|t| t.utc()));
+        check_passes(
+            "L308",
+            written.is_some_and(|t| {
+                t.time_zone() == TimeZone::named("Pacific Time (US & Canada)").unwrap()
+            }),
+        );
+    })
+    .await;
 }
 
 fn approved_after(values: &[&str]) -> Vec<bool> {
@@ -188,54 +242,102 @@ async fn attribute_methods__test_converted_values_are_returned_after_assignment(
     check("L774", &saved.name);
 }
 
+/// `topics` with its `last_read` date assigned as Rails assigns it.
+#[model(table_name = "topics")]
+pub struct ReadTopic {
+    pub id: Id<ReadTopic>,
+    pub last_read: Option<Attr<DateAttr>>,
+}
+
 #[tokio::test]
 async fn attribute_methods__test_write_time_to_date_attribute() {
     let _cx = Cx::new(FIXTURES).await;
-    // `record.last_read = Time.utc(2010, 1, 1, 10)`: a date attribute keeps the date of the time.
-    let at = chrono::NaiveDate::from_ymd_opt(2010, 1, 1)
-        .unwrap()
-        .and_hms_opt(10, 0, 0)
-        .unwrap();
-    let _t = AtTopic::new().set(AtTopic::last_read, at.date());
-    check("L789", &at.date().to_string());
+    with_zone(pacific(), async {
+        // `record.last_read = Time.utc(2010, 1, 1, 10)`: the attribute keeps the day of the time.
+        let at = chrono::NaiveDate::from_ymd_opt(2010, 1, 1)
+            .unwrap()
+            .and_hms_opt(10, 0, 0)
+            .unwrap();
+        let record = ReadTopic::new().set(ReadTopic::last_read, Attr::cast(at).unwrap());
+        check(
+            "L789",
+            &record
+                .attribute(ReadTopic::last_read)
+                .map(|d| d.0.to_string()),
+        );
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn attribute_methods__test_setting_a_time_zone_aware_attribute_to_a_blank_string_returns_nil()
 {
     let _cx = Cx::new(FIXTURES).await;
-    let zone = Zone::named("America/Los_Angeles").unwrap();
-    // `record.written_on = " "`: nil, read as the attribute and as `record[:written_on]`.
-    let value = Casted::from_user(" ", |t| zone.parse(t).ok());
-    check("L867", &value.value().map(|t| t.to_rfc3339()));
-    check("L868", &value.value().map(|t| t.to_rfc3339()));
+    with_zone(pacific(), async {
+        // `record.written_on = " "`: nil, read as the attribute and as `record[:written_on]`.
+        let typed = ZoneTopic::new().set(ZoneTopic::written_on, Attr::cast(" ").unwrap());
+        check(
+            "L867",
+            &typed.attribute(ZoneTopic::written_on).map(|t| t.0.utc()),
+        );
+        let mut named = attributes(declared("written_on", Typed::<ZonedAttr>::new()));
+        named.write_from_user("written_on", " ").unwrap();
+        check("L868", &moment(&named, "written_on").map(|t| t.utc()));
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn attribute_methods__test_setting_invalid_string_to_a_zone_aware_time_attribute() {
     let _cx = Cx::new(FIXTURES).await;
-    let zone = Zone::named("America/Los_Angeles").unwrap();
-    let value = Casted::from_user("ABC", |t| zone.parse(t).ok());
-    check("L944", &value.value().map(|t| t.to_rfc3339()));
+    with_zone(pacific(), async {
+        // `record.bonus_time = "ABC"` on the time-of-day attribute.
+        let mut record = attributes(declared("bonus_time", Typed::<ZonedTimeAttr>::new()));
+        record.write_from_user("bonus_time", "ABC").unwrap();
+        check("L944", &moment(&record, "bonus_time").map(|t| t.utc()));
+    })
+    .await;
 }
 
 #[tokio::test]
 async fn attribute_methods__test_came_from_user() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // A record read from the database: its values are the database's.
-    let model = AtTopic::first().on(&tx).await.unwrap().unwrap();
-    let from_db = Casted::from_database(model.id.to_string(), Some(model.id.to_string()));
-    check("L1363", &!from_db.came_from_user());
-    // `model.id = "omg"`: text a user typed.
-    let typed = Casted::from_user("omg", cast::integer);
-    check("L1365", &typed.came_from_user());
+    let first = AtTopic::first().on(&tx).await.unwrap().unwrap();
+    let mut model = attributes(declared("id", Typed::<IntegerAttr<i64>>::new()));
+    model.write_from_database("id", *first.id.get()).unwrap();
+    check("L1363", &!model.attribute("id").came_from_user());
+    model.write_from_user("id", "omg").unwrap();
+    check("L1365", &model.attribute("id").came_from_user());
+}
+
+/// `NumericData`, `alias_attribute :new_bank_balance, :bank_balance`.
+#[model(
+    table_name = "numeric_data",
+    alias_attribute(new_bank_balance = "bank_balance")
+)]
+pub struct AliasedNumericData {
+    pub id: Id<AliasedNumericData>,
+    #[column(decimal(10, 2))]
+    pub bank_balance: Option<Decimal>,
 }
 
 #[tokio::test]
 async fn attribute_methods__test_read_attribute_before_type_cast_with_aliased_attribute() {
     let _cx = Cx::new(FIXTURES).await;
-    // `NumericData.new(new_bank_balance: "abcd")`: the alias writes `bank_balance`, text kept.
-    let typed = Casted::from_user("abcd", cast::decimal);
-    check("L1385", &typed.before_type_cast());
+    // `NumericData.new(new_bank_balance: "abcd")`: the alias writes and reads the column's attribute.
+    let column = |name: &str| {
+        <AliasedNumericData as loco_orm::__private::Model>::ALIASES
+            .iter()
+            .find_map(|(alias, column)| (*alias == name).then_some(*column))
+            .unwrap()
+    };
+    let mut model = attributes(declared("bank_balance", Typed::<ExactDecimalAttr>::new()));
+    model
+        .write_from_user(column("new_bank_balance"), "abcd")
+        .unwrap();
+    check(
+        "L1385",
+        &before_type_cast(&model, column("new_bank_balance")),
+    );
 }

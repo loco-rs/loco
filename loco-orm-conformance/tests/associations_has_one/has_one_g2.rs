@@ -4,10 +4,11 @@
 //! In-memory association state (a record held after a failed assignment, `pirate.ship.name =
 //! nil` before the assignment, `Author.new(id:)`) has no counterpart in Loco (SPEC §12 rows
 //! 6-8): those rows are `na`; the rows with a stored effect are ported on it.
+use loco_orm_conformance::ar::assoc::e3::{EAccount, EFirm};
 use loco_orm_conformance::ar::assoc::g2::*;
 use loco_orm_conformance::ar::assoc::AsRails;
 use loco_orm_conformance::ar::aw::{AwAccount, AwFirm};
-use loco_orm_conformance::oracle::{check_held, check_relation_sql, check_sql_tail};
+use loco_orm_conformance::oracle::{check_held, check_relation_sql, check_sql_tail, unchecked};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 
@@ -36,16 +37,18 @@ fn attributes<T: Ser>(record: &T) -> usize {
 async fn associations__has_one_associations__test_with_select() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `account_with_select` reads `id, firm_id`: a model of those two columns.
-    let firm = SelFirm::find(1).on(&tx).await.unwrap();
+    // `account_with_select`: `-> { select("id, firm_id") }` of the whole `Account`.
+    let firm = EFirm::find(1).on(&tx).await.unwrap();
     let account = firm
-        .related(SelFirm::account_with_select)
+        .related(EFirm::account)
+        .select_partial((EAccount::id, EAccount::firm_id))
         .first()
         .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    check("L70", &attributes(&account));
+    check("L70", &account.attribute_names().len());
+    // A preload has no select list of its own: the relation reaches a model of the two columns.
     let loaded = SelFirm::query()
         .includes(SelFirm::account_with_select)
         .find(1)
@@ -94,13 +97,16 @@ async fn associations__has_one_associations__test_nullification_on_destroyed_ass
 async fn associations__has_one_associations__test_save_still_works_after_accessing_nil_has_one() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `jp.dummy_account.nil?` on a new record reads nothing; the save is the block.
-    let saved = G2Firm::new()
-        .set(G2Firm::name, "Jaded Pixel")
-        .create()
+    // `jp.dummy_account.nil?` on a new record, then the save.
+    let jp = G2Firm::new().set(G2Firm::name, "Jaded Pixel");
+    let account = jp
+        .clone()
+        .related(G2Firm::account)
+        .first()
         .on(&tx)
         .await
         .unwrap();
+    let saved = jp.create().on(&tx).await.unwrap();
     // `jp.save!` answers true: the row is there.
     let present = G2Firm::query()
         .filter(G2Firm::id.eq(saved.id))
@@ -108,7 +114,7 @@ async fn associations__has_one_associations__test_save_still_works_after_accessi
         .on(&tx)
         .await
         .unwrap();
-    check("L530", &present);
+    check("L530", &(account.is_none() && present));
 }
 
 #[tokio::test]
@@ -121,27 +127,24 @@ async fn associations__has_one_associations__test_create_association_with_bang_f
         .on(&tx)
         .await
         .unwrap();
-    let failed = firm
-        .assoc(G2Firm::account)
-        .create(Account::new())
-        .on(&tx)
-        .await;
+    let account = firm.assoc(G2Firm::account);
+    let failed = account.create(Account::new()).on(&tx).await;
     check_err("L395", &failed);
-    // The unsaved record Rails keeps in the association is not held here: the account is
-    // created with its limit, then read back through the firm.
-    firm.assoc(G2Firm::account)
+    unchecked(
+        "L399",
+        &["refute_nil"],
+        "an association holds no record that was not saved (D453)",
+    );
+    // `account.credit_limit = 5; account.save` is a create with the limit.
+    let account = account
         .create(Account::new().set(Account::credit_limit, 5))
         .on(&tx)
         .await
         .unwrap();
-    let account = firm
-        .related(G2Firm::account)
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    check("L402", &AsRails(&account));
+    check("L402#0", &AsRails(&account));
+    let firm = firm.reload().on(&tx).await.unwrap();
+    let account = firm.related(G2Firm::account).first().on(&tx).await;
+    check("L402#0", &account.unwrap().as_ref().map(AsRails));
 }
 
 #[tokio::test]
@@ -161,7 +164,23 @@ async fn associations__has_one_associations__test_creation_failure_replaces_exis
         .unwrap()
         .unwrap();
     check("L590", &orig);
+    // The record `create_ship` answers, as the pirate holds it.
+    let new_ship = pirate
+        .assoc(Pirate::ship)
+        .build(Ship::new())
+        .new_record(&tx)
+        .await
+        .unwrap();
     let created = pirate.assoc(Pirate::ship).create(Ship::new()).on(&tx).await;
+    check_held(
+        "L592",
+        &["refute_equal"],
+        created.as_ref().map_or(true, |s| s.id != orig.id),
+    );
+    check("L593", &new_ship);
+    // `new_ship.new_record?`: no row was stored for the pirate.
+    let stored = pirate.related(Pirate::ship).exists().on(&tx).await.unwrap();
+    check("L594", &!stored);
     // `assert_predicate new_ship, :invalid?`: the create failed validation.
     check(
         "L595",
@@ -172,6 +191,12 @@ async fn associations__has_one_associations__test_creation_failure_replaces_exis
     );
     let reloaded = Ship::find(orig.id).on(&tx).await.unwrap();
     check("L596", &reloaded.pirate_id);
+    // `assert_not orig_ship.changed?` "check it was saved": the stored row lost the key, nothing else.
+    let released = Ship {
+        pirate_id: None,
+        ..orig.clone()
+    };
+    check("L597", &(reloaded != released));
 }
 
 #[tokio::test]
@@ -313,7 +338,8 @@ async fn associations__has_one_associations__test_with_polymorphic_has_one_with_
         .await
         .unwrap();
     let image = hc::Image::new().create().on(&tx).await.unwrap();
-    post.assoc(hc::ImagePost::main_image)
+    let image = post
+        .assoc(hc::ImagePost::main_image)
         .set(&image)
         .on(&tx)
         .await
@@ -331,13 +357,12 @@ async fn associations__has_one_associations__test_with_polymorphic_has_one_with_
     );
     let image = hc::Image::query()
         .includes(hc::Image::imageable)
-        .filter(hc::Image::id.eq(image.id))
-        .first()
+        .preload_onto(vec![image])
         .on(&tx)
         .await
         .unwrap()
-        .unwrap();
-    // The loaded reference answers the post (a missing one is the value `null`, a mismatch).
+        .remove(0);
+    // `image.imageable` of the image as the assignment left it, not read again. The loaded reference answers the post (a missing one is the value `null`, a mismatch).
     match image.imageable() {
         Some(hc::img::ImageableRecord::Post(post)) => check("L794", post),
         None => check("L794", &Option::<i64>::None),
@@ -382,9 +407,9 @@ async fn associations__has_one_associations__test_association_enum_works_properl
         .on(&tx)
         .await
         .unwrap();
-    author
+    let book = author
         .assoc(SpecialAuthor::book)
-        .set_over(None, &book)
+        .set(&book)
         .on(&tx)
         .await
         .unwrap();

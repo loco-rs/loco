@@ -130,8 +130,8 @@ area = "associations"
 ruby = "test_has_one_and_belongs_to_automatic_inverse_shares_objects"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "compile-fail"
-decision = "D110"
+status = "port"
+decision = "D4312"
 tags = ["was:na(R01)", "xi:was:na(R17)"]
 
 [[test]]
@@ -141,8 +141,8 @@ area = "associations"
 ruby = "test_has_many_and_belongs_to_automatic_inverse_shares_objects_on_rating"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "compile-fail"
-decision = "D110"
+status = "port"
+decision = "D4312"
 tags = ["was:na(R01)", "xi:was:na(R17)"]
 
 [[test]]
@@ -152,8 +152,8 @@ area = "associations"
 ruby = "test_has_many_and_belongs_to_automatic_inverse_shares_objects_on_comment"
 class = "AutomaticInverseFindingTests"
 kind = "def"
-status = "compile-fail"
-decision = "D110"
+status = "port"
+decision = "D4312"
 tags = ["was:na(R01)", "xi:was:na(R17)"]
 
 [[test]]
@@ -304,8 +304,8 @@ area = "associations"
 ruby = "test_parent_instance_should_be_shared_with_newly_built_child"
 class = "InverseHasOneTests"
 kind = "def"
-status = "compile-fail"
-decision = "D110"
+status = "port"
+decision = "D4312"
 tags = ["was:na(R01)", "xi:was:na(R17)"]
 
 [[test]]
@@ -315,8 +315,8 @@ area = "associations"
 ruby = "test_parent_instance_should_be_shared_with_newly_created_child"
 class = "InverseHasOneTests"
 kind = "def"
-status = "compile-fail"
-decision = "D110"
+status = "port"
+decision = "D4312"
 tags = ["was:na(R01)", "xi:was:na(R17)"]
 
 [[test]]
@@ -326,8 +326,8 @@ area = "associations"
 ruby = "test_parent_instance_should_be_shared_with_newly_created_child_via_bang_method"
 class = "InverseHasOneTests"
 kind = "def"
-status = "compile-fail"
-decision = "D110"
+status = "port"
+decision = "D4312"
 tags = ["was:na(R01)", "xi:was:na(R17)"]
 
 [[test]]
@@ -337,8 +337,8 @@ area = "associations"
 ruby = "test_parent_instance_should_be_shared_with_replaced_via_accessor_child"
 class = "InverseHasOneTests"
 kind = "def"
-status = "compile-fail"
-decision = "D110"
+status = "port"
+decision = "D4312"
 tags = ["was:na(R01)", "xi:was:na(R17)"]
 
 [[test]]
@@ -348,8 +348,8 @@ area = "associations"
 ruby = "test_child_instance_should_be_shared_with_replaced_via_accessor_parent"
 class = "InverseHasOneTests"
 kind = "def"
-status = "compile-fail"
-decision = "D110"
+status = "port"
+decision = "D4312"
 tags = ["was:na(R01)", "xi:was:na(R17)"]
 
 [[test]]
@@ -409,8 +409,8 @@ area = "associations"
 ruby = "test_parent_instance_should_be_shared_with_newly_block_style_built_child"
 class = "InverseHasManyTests"
 kind = "def"
-status = "compile-fail"
-decision = "D110"
+status = "port"
+decision = "D4312"
 tags = ["was:na(R01)", "xi:was:na(R17)"]
 
 [[test]]
@@ -420,8 +420,8 @@ area = "associations"
 ruby = "test_parent_instance_should_be_shared_with_newly_created_via_bang_method_child"
 class = "InverseHasManyTests"
 kind = "def"
-status = "compile-fail"
-decision = "D110"
+status = "port"
+decision = "D4312"
 tags = ["was:na(R01)", "xi:was:na(R17)"]
 
 [[test]]
@@ -431,8 +431,8 @@ area = "associations"
 ruby = "test_parent_instance_should_be_shared_with_newly_block_style_created_child"
 class = "InverseHasManyTests"
 kind = "def"
-status = "compile-fail"
-decision = "D110"
+status = "port"
+decision = "D4312"
 tags = ["was:na(R01)", "xi:was:na(R17)"]
 
 [[test]]
@@ -464,8 +464,8 @@ area = "associations"
 ruby = "test_parent_instance_should_be_shared_with_poked_in_child"
 class = "InverseHasManyTests"
 kind = "def"
-status = "compile-fail"
-decision = "D110"
+status = "port"
+decision = "D4312"
 tags = ["was:na(R01)", "xi:was:na(R17)"]
 
 [[test]]
@@ -475,8 +475,8 @@ area = "associations"
 ruby = "test_parent_instance_should_be_shared_with_replaced_via_accessor_children"
 class = "InverseHasManyTests"
 kind = "def"
-status = "compile-fail"
-decision = "D110"
+status = "port"
+decision = "D4312"
 tags = ["was:na(R01)", "xi:was:na(R17)"]
 
 [[test]]
@@ -516,8 +516,8 @@ area = "associations"
 ruby = "test_parent_instance_should_find_child_instance_using_child_instance_id_when_created"
 class = "InverseHasManyTests"
 kind = "def"
-status = "compile-fail"
-decision = "D110"
+status = "port"
+decision = "D4312"
 tags = ["was:na(R01)", "xi:was:na(R17)"]
 
 [[test]]
@@ -599,8 +599,8 @@ area = "associations"
 ruby = "test_child_instance_should_point_to_parent_without_saving"
 class = "InverseHasManyTests"
 kind = "def"
-status = "compile-fail"
-decision = "D110"
+status = "port"
+decision = "D4312"
 tags = ["was:na(R01)", "xi:was:na(R17)"]
 
 [[test]]
@@ -674,8 +674,8 @@ area = "associations"
 ruby = "test_child_instance_should_be_shared_with_newly_built_parent"
 class = "InverseBelongsToTests"
 kind = "def"
-status = "compile-fail"
-decision = "D110"
+status = "port"
+decision = "D4312"
 tags = ["was:na(R01)", "xi:was:na(R17)"]
 
 [[test]]
@@ -685,8 +685,8 @@ area = "associations"
 ruby = "test_child_instance_should_be_shared_with_newly_created_parent"
 class = "InverseBelongsToTests"
 kind = "def"
-status = "compile-fail"
-decision = "D110"
+status = "port"
+decision = "D4312"
 tags = ["was:na(R01)", "xi:was:na(R17)"]
 
 [[test]]
@@ -707,8 +707,8 @@ area = "associations"
 ruby = "test_with_has_many_inversing_should_try_to_set_inverse_instances_when_the_inverse_is_a_has_many"
 class = "InverseBelongsToTests"
 kind = "def"
-status = "compile-fail"
-decision = "D110"
+status = "port"
+decision = "D4312"
 tags = ["was:na(R01)", "xi:was:na(R17)"]
 
 [[test]]
@@ -795,7 +795,7 @@ ruby = "test_unscope_does_not_set_inverse_when_incorrect"
 class = "InverseBelongsToTests"
 kind = "def"
 status = "port"
-decision = "D689"
+decision = "D4314"
 tags = ["was:na(R17)"]
 
 [[test]]
@@ -806,7 +806,7 @@ ruby = "test_or_does_not_set_inverse_when_incorrect"
 class = "InverseBelongsToTests"
 kind = "def"
 status = "port"
-decision = "D689"
+decision = "D4314"
 tags = ["was:na(R17)"]
 
 [[test]]
@@ -816,8 +816,8 @@ area = "associations"
 ruby = "test_child_instance_should_be_shared_with_replaced_via_accessor_parent"
 class = "InverseBelongsToTests"
 kind = "def"
-status = "compile-fail"
-decision = "D110"
+status = "port"
+decision = "D4312"
 tags = ["was:na(R01)", "xi:was:na(R17)"]
 
 [[test]]
@@ -878,8 +878,8 @@ area = "associations"
 ruby = "test_child_instance_should_be_shared_with_replaced_via_accessor_parent"
 class = "InversePolymorphicBelongsToTests"
 kind = "def"
-status = "compile-fail"
-decision = "D110"
+status = "port"
+decision = "D4312"
 tags = ["was:na(R01)", "spec:5.1:inverse-aliasing", "xi:was:na(R17)"]
 
 [[test]]
@@ -933,8 +933,8 @@ area = "associations"
 ruby = "test_with_has_many_inversing_should_try_to_set_inverse_instances_when_the_inverse_is_a_has_many"
 class = "InversePolymorphicBelongsToTests"
 kind = "def"
-status = "compile-fail"
-decision = "D110"
+status = "port"
+decision = "D4312"
 tags = ["was:na(R01)", "spec:5.1:has-many-inversing", "xi:was:na(R17)"]
 
 [[test]]

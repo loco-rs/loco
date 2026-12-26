@@ -1,6 +1,7 @@
 //! Rows of unit HB (D218) that need something loco-orm does not build: the port stops on both
 //! dialects and the report records the gap (`research/orm-eval/state/GAPS-PP.md`).
 #![allow(non_snake_case)]
+use loco_orm_conformance::oracle::{check_held, check_relation_sql, known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -24,8 +25,15 @@ async fn associations__belongs_to_associations__test_should_reload_association_o
         .on(&tx)
         .await
         .unwrap();
-    // `comment.blog_post` (nothing yet), then `comment.blog_post_id = blog_post.id`: the
-    // association follows the foreign key.
+    let nothing = comment
+        .related(CkComment::blog_post)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap();
+    // The comment has no post yet.
+    check_held("L434#0", &["assert_equal"], nothing.is_none());
+    // `comment.blog_post_id = blog_post.id`: the association follows the foreign key.
     let comment = comment
         .change()
         .set(CkComment::blog_post_id, Some(blog_post.id))
@@ -39,7 +47,7 @@ async fn associations__belongs_to_associations__test_should_reload_association_o
         .on(&tx)
         .await
         .unwrap();
-    check("L434", &found);
+    check("L434#0", &found);
 }
 
 #[tokio::test]
@@ -139,8 +147,9 @@ async fn associations__eager__test_preconfigured_includes_with_has_many_and_habt
 #[tokio::test]
 async fn associations__eager__test_including_associations_with_extensions_and_an_instance_dependent_scope_is_supported(
 ) {
-    // Rails L1555: `Author.includes(:posts_with_extension_and_instance)`, a scope that takes the owner.
-    use loco_orm_conformance::ar::inc::InAuthor;
+    // Rails L1555: `Author.includes(:posts_with_extension_and_instance)`, a scope that takes the owner,
+    // `order(:title)`, and a block with `extension_method`.
+    use loco_orm_conformance::ar::inc::{InAuthor, InPostByTitle, PostsExtension};
     let cx = Cx::new(&["authors", "posts"]).await;
     let tx = cx.tx().await;
     let authors = InAuthor::query()
@@ -149,16 +158,31 @@ async fn associations__eager__test_including_associations_with_extensions_and_an
         .on(&tx)
         .await
         .unwrap();
+    let posts = InPostByTitle::query()
+        .order(InPostByTitle::title)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L1557/0:assert", &!authors.is_empty());
     for author in &authors {
-        // `assert_predicate author.posts_with_extension_and_instance, :loaded?`: the accessor reads
-        // the preloaded rows (a relation never loaded has none), so each author answers `true` twice.
-        let loaded = author
+        author
+            .related(InAuthor::posts_with_extension_and_instance)
+            .extension_method();
+        // `assert_predicate author.posts_with_extension_and_instance, :loaded?`: the accessor exists
+        // only when preloaded; it holds every post of the author, by title.
+        let own: Vec<_> = posts
+            .iter()
+            .filter(|post| post.author_id == Some(author.id))
+            .map(|post| post.title.as_str())
+            .collect();
+        let loaded: Vec<_> = author
             .posts_with_extension_and_instance()
             .iter()
-            .all(|post| post.author_id.as_ref().map(loco_orm::Id::get) == Some(author.id.get()));
-        check("L1559/0:assert", &loaded);
-        check("L1559/1:assert", &loaded);
+            .map(|post| post.title.as_str())
+            .collect();
+        check("L1559/0:assert", &(loaded == own));
+        check("L1559/1:assert", &(loaded == own));
     }
 }
 
@@ -287,7 +311,18 @@ async fn associations__join_model__test_set_polymorphic_has_one() {
         .unwrap();
     check("L140", &tagging.ser()["attributes"]["taggable_type"]);
     check("L141", &tagging.ser()["attributes"]["taggable_id"]);
-    // `assert_equal posts(:thinking), tagging.taggable`: the held, counted owner.
+    // `assert_equal posts(:thinking), tagging.taggable`: the stored tagging loads its target.
+    let stored = AhOptTagging::query()
+        .includes(AhOptTagging::taggable)
+        .find(tagging.id)
+        .on(&tx)
+        .await
+        .unwrap();
+    // Rails' `taggable` is the held post, counted in memory: the loaded one has to be the same row.
+    let loaded = stored.taggable().unwrap().ser();
+    if loaded["attributes"]["id"] != held.ser()["attributes"]["id"] {
+        panic!("the tagging loads {loaded}, not the held post");
+    }
     check("L142", &held.ser());
 }
 
@@ -422,16 +457,13 @@ async fn associations__join_model__test_deleting_by_integer_id_from_has_many_thr
     let tx = cx.tx().await;
     let post = Post::find(2).on(&tx).await.unwrap();
     let before = post.related(Post::tags).count().on(&tx).await.unwrap();
-    // `post.tags.delete(1)`: the id is resolved to the tag of the collection, then removed.
-    let tag = post
-        .related(Post::tags)
-        .filter(Tag::id.eq(Id::<Tag>::new(1)))
-        .first()
+    // `post.tags.delete(1)`
+    let removed = post
+        .assoc(Post::tags)
+        .delete_ids([Id::<Tag>::new(1)])
         .on(&tx)
         .await
-        .unwrap()
         .unwrap();
-    let removed = post.assoc(Post::tags).delete(&tag).on(&tx).await.unwrap();
     if removed != 1 {
         panic!("`tags.delete(1)` removed {removed} rows");
     }

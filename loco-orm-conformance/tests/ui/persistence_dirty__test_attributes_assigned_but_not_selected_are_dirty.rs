@@ -1,6 +1,6 @@
 // dirty_test.rb:821 `Person.select(:id).first.first_name = "Sean"` marks an attribute that was not
-// selected as changed. A partial select is typed: it yields the selected columns only, so the
-// record has no `first_name` to assign.
+// selected as changed, so a save writes it. A row read with `select_partial` takes the value but
+// has no changes and no save (E0599): a write names its columns itself.
 
 use loco_orm::prelude::*;
 
@@ -11,9 +11,11 @@ pub struct Person {
 }
 
 async fn partial(db: &Db) -> Result<()> {
-    let mut ids: Vec<Id<Person>> = Person::query().select(Person::id).all().on(db).await?;
-    ids[0].first_name = Some("Sean".to_owned());
+    let mut people = Person::query().select_partial(Person::id).all().on(db).await?;
+    people[0].set(Person::first_name, "Sean".to_owned());
+    people.remove(0).change().update().on(db).await?;
     Ok(())
 }
 
 fn main() {}
+// probe-expects: E0599

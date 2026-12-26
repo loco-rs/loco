@@ -1,0 +1,624 @@
+id	verdict	status	note
+am__validations__comparison_validation__test_validates_comparison_of_incomparables	ok	compile-fail	the recorded reason holds: compile-fail D3902
+am__validations__comparison_validation__test_validates_comparison_of_no_options	ok	compile-fail	the recorded reason holds: compile-fail D3902
+am__validations__length_validation__test_validates_length_of_nasty_params	ok	compile-fail	the recorded reason holds: compile-fail D3902
+adapter__test_type_map_is_ractor_shareable	ok	na(R09)	the recorded reason holds: na(R09) D3610
+adapter__test_update_prepared_statement	ok	port	the port asserts the recorded lines L35, L38
+adapter__test_create_record_with_pk_as_zero	ok	port	the port asserts the recorded lines L44, L45
+adapter__test_valid_column	weaker	port	the port asserted less than Rails; rewritten
+adapter__test_invalid_column	ok	port	the port asserts the recorded lines L56, L57
+adapter__test_tables	ok	port	the port asserts the recorded lines L62, L63, L64, L65
+adapter__test_table_exists	weaker	port	the port asserted less than Rails; rewritten
+adapter__test_data_sources	ok	port	the port asserts the recorded lines L78, L79, L80, L81
+adapter__test_data_source_exists	weaker	port	the port asserted less than Rails; rewritten
+adapter__test_indexes	ok	port	the port asserts the recorded lines L96, L100, L101, L102, L103
+adapter__test_returns_empty_indexes_for_non_existing_table	weaker	port	the port asserted less than Rails; rewritten
+adapter__test_remove_index_when_name_and_wrong_column_name_specified	ok	port	the port asserts the recorded lines L116
+adapter__test_remove_index_when_name_and_wrong_column_name_specified_positional_argument	ok	port	the port asserts the recorded lines L127
+adapter__test_current_database	ok	port	the port asserts the recorded lines L136
+adapter__test_exec_query_queries_with_no_result_set_return_an_empty_activerecord_result	ok	port	the port asserts the recorded lines L144, L145, L146
+adapter__test_exec_query_queries_with_an_empty_result_set_still_return_the_columns	ok	port	the port asserts the recorded lines L151, L152, L153
+adapter__test_exec_query_queries_return_an_activerecord_result_with_affected_rows	ok	port	the port asserts the recorded lines L158, L161, L164, L167, L170
+adapter__test_charset	ok	na(R15)	the recorded reason holds: na(R15) 
+adapter__test_collation	ok	na(R15)	the recorded reason holds: na(R15) 
+adapter__test_show_nonexistent_variable_returns_nil	ok	na(R15)	the recorded reason holds: na(R15) 
+adapter__test_not_specifying_database_name_for_cross_database_selects	ok	na(R15)	the recorded reason holds: na(R15) 
+adapter__test_disable_prepared_statements	ok	port	the port asserts the recorded lines L212, L216
+adapter__test_table_alias	ok	port	the port asserts the recorded lines L230, L231, L232
+adapter__test_uniqueness_violations_are_translated_to_specific_exception	ok	port	the port asserts the recorded lines L242, L246
+adapter__test_not_null_violations_are_translated_to_specific_exception	weaker	port	the port asserted less than Rails; rewritten
+adapter__test_value_limit_violations_are_translated_to_specific_exception	ok	port	the port asserts the recorded lines L259, L263
+adapter__test_numeric_value_out_of_ranges_are_translated_to_specific_exception	ok	port	the port asserts the recorded lines L267, L271
+adapter__test_exceptions_from_notifications_are_not_translated	ok	port	the port asserts the recorded lines L278, L281
+adapter__test_database_related_exceptions_are_translated_to_statement_invalid	weaker	port	the port asserted less than Rails; rewritten
+adapter__test_select_all_always_return_activerecord_result	ok	port	the port asserts the recorded lines L298
+adapter__test_select_all_insert_update_delete_with_casted_binds	ok	port	the port asserts the recorded lines L307, L310, L313, L316, L319
+adapter__test_select_all_insert_update_delete_with_binds	ok	port	the port asserts the recorded lines L327, L330, L333, L336, L339
+adapter__test_select_methods_passing_a_association_relation	weaker	port	the port asserted less than Rails; rewritten
+adapter__test_select_methods_passing_a_relation	weaker	port	the port asserted less than Rails; rewritten
+adapter__test_type_to_sql_returns_a_string_for_unmapped_types	ok	port	the port asserts the recorded lines L363
+adapter__test_inspect_does_not_show_secrets	ok	port	the port asserts the recorded lines L369
+adapter__test_foreign_key_violations_are_translated_to_specific_exception_with_validate_false	weaker	port	the record was created with its validations; now with `skip_validation()`, as `save(validate: false)`
+adapter__test_foreign_key_violations_on_insert_are_translated_to_specific_exception	ok	port	the port asserts the recorded lines L404, L408
+adapter__test_foreign_key_violations_on_delete_are_translated_to_specific_exception	ok	port	the port asserts the recorded lines L414, L418
+adapter__test_disable_referential_integrity	ok	port	the port asserts the recorded lines L422
+adapter__test_truncate	ok	port	the port asserts the recorded lines L467, L471
+adapter__test_truncate_with_query_cache	ok	port	the port asserts the recorded lines L479, L483
+adapter__test_truncate_tables	ok	port	the port asserts the recorded lines L490, L491, L492, L496, L497, L498
+adapter__test_truncate_tables_with_query_cache	ok	port	the port asserts the recorded lines L506, L507, L508, L512, L513, L514
+adapter__test_reset_empty_table_with_custom_pk	weaker	port	the sequence had not moved, so a reset that does nothing passed; a row is created first
+adapter__test_reset_table_with_non_integer_pk	ok	port	the port asserts the recorded lines L536
+adapter__test_reconnect_after_a_disconnect	weaker	port	the port asserted less than Rails; rewritten
+adapter__test_materialized_transaction_state_is_reset_after_a_reconnect	weaker	port	the port asserted less than Rails; rewritten
+adapter__test_materialized_transaction_state_can_be_restored_after_a_reconnect	weaker	port	the port asserted less than Rails; rewritten
+adapter__test_materialized_transaction_state_is_reset_after_a_disconnect	weaker	port	the port asserted less than Rails; rewritten
+adapter__test_unmaterialized_transaction_state_is_reset_after_a_reconnect	weaker	port	the port asserted less than Rails; rewritten
+adapter__test_unmaterialized_transaction_state_can_be_restored_after_a_reconnect	weaker	port	the port asserted less than Rails; rewritten
+adapter__test_unmaterialized_transaction_state_is_reset_after_a_disconnect	weaker	port	the port asserted less than Rails; rewritten
+adapter__test_active_detects_remote_disconnection	weaker	port	the port asserted less than Rails; rewritten
+adapter__test_verify_restores_after_remote_disconnection	weaker	port	the port asserted less than Rails; rewritten
+adapter__test_reconnect_restores_after_remote_disconnection	weaker	port	the port asserted less than Rails; rewritten
+adapter__test_querying_after_a_failed_non_retryable_query_restores_and_succeeds	weaker	port	the port asserted less than Rails; rewritten
+adapter__test_idempotent_select_queries_allow_retries	weaker	port	the port asserted less than Rails; rewritten
+adapter__test_query_cacheable_idempotent_select_queries_allow_retries	weaker	port	the port asserted less than Rails; rewritten
+adapter__test_queries_containing_sql_fragments_do_not_allow_retries	weaker	port	the port asserted less than Rails; rewritten
+adapter__test_queries_containing_sql_functions_do_not_allow_retries	weaker	port	the port asserted less than Rails; rewritten
+adapter__test_transaction_restores_after_remote_disconnection	weaker	port	the port asserted less than Rails; rewritten
+adapter__test_active_transaction_is_restored_after_remote_disconnection	weaker	port	the port asserted less than Rails; rewritten
+adapter__test_dirty_transaction_cannot_be_restored_after_remote_disconnection	weaker	port	the port asserted less than Rails; rewritten
+adapter__test_can_reconnect_and_retry_queries_under_limit_when_retry_deadline_is_set	weaker	port	the port asserted less than Rails; rewritten
+adapter__test_does_not_reconnect_and_retry_queries_when_retries_are_disabled	weaker	port	the port asserted less than Rails; rewritten
+adapter__test_does_not_reconnect_and_retry_queries_that_exceed_retry_deadline	weaker	port	the port asserted less than Rails; rewritten
+adapter__test_execute_is_retryable	weaker	port	the port asserted less than Rails; rewritten
+adapter__test_disconnect_and_recover_on_configure_connection_failure	missing	port	known gap, see ported_rows_9.md
+adapter__test_disconnect_and_recover_on_configure_connection_timeout	missing	port	known gap, see ported_rows_9.md
+adapter__test_active_is_synchronized	ok	port	the port asserts the recorded lines L974
+adapter__test_verify_is_synchronized	ok	port	the port asserts the recorded lines L982
+adapter__test_advisory_locks_enabled	ok	port	the port asserts the recorded lines L1009, L1016, L1022
+adapter__test_invalidates_transaction_on_rollback_error	ok	na(R15)	the recorded reason holds: na(R15) D3762
+adapters__abstract_mysql_adapter__bind_parameter__test_update_question_marks	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__bind_parameter__test_create_question_marks	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__bind_parameter__test_update_null_bytes	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__bind_parameter__test_create_null_bytes	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__bind_parameter__test_where_with_string_for_string_column_using_bind_parameters	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__bind_parameter__test_where_with_integer_for_string_column_using_bind_parameters	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__bind_parameter__test_where_with_float_for_string_column_using_bind_parameters	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__bind_parameter__test_where_with_boolean_for_string_column_using_bind_parameters	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__bind_parameter__test_where_with_decimal_for_string_column_using_bind_parameters	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__bind_parameter__test_where_with_rational_for_string_column_using_bind_parameters	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__connection__test_bad_connection	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__connection__test_no_automatic_reconnection_after_timeout	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__connection__test_successful_reconnection_after_timeout_with_manual_reconnect	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__connection__test_successful_reconnection_after_timeout_with_verify	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__connection__test_execute_after_disconnect_reconnects	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__connection__test_quote_after_disconnect_reconnects	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__connection__test_active_after_disconnect	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__connection__test_wait_timeout_as_string	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__connection__test_wait_timeout_as_url	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__connection__test_character_set_connection_is_configured	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__connection__test_collation_connection_is_configured	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__connection__test_mysql_default_in_strict_mode	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__connection__test_mysql_strict_mode_disabled	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__connection__test_mysql_strict_mode_specified_default	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__connection__test_mysql_sql_mode_variable_overrides_strict_mode	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__connection__test_passing_arbitrary_flags_to_adapter	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__connection__test_passing_flags_by_array_to_adapter	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__connection__test_mysql_set_session_variable	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__connection__test_mysql_set_session_variable_to_default	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__connection__test_logs_name_show_variable	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__connection__test_logs_name_rename_column_for_alter	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__connection__test_get_and_release_advisory_lock	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__connection__test_release_non_existent_advisory_lock	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__connection__test_version_string	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__connection__test_version_string_with_mariadb	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__connection__test_version_string_invalid	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__abstract_mysql_adapter__connection__test_lock_free	ok	na(R15)	the recorded reason holds: na(R15) 
+adapters__postgresql__citext__test_citext_enabled	ok	port	extension_enabled("citext") is asserted true.
+adapters__postgresql__citext__test_column	ok	port	Reflected kind (pg_kind Citext), sql_type and not-array are checked.
+adapters__postgresql__citext__test_change_table_supports_json	ok	port	change_table adds a citext column by the DSL and the reflected kind is checked.
+adapters__postgresql__citext__test_write	ok	port	Create, update and reload return the text in the written case.
+adapters__postgresql__citext__test_select_case_insensitive	ok	port	Filter with another case finds the row; L71 compares the stored text.
+adapters__postgresql__citext__test_case_insensitiveness	weaker	port	postgresql_citext.rs:240 L77: Rails calls case_insensitive_comparison(attr, nil) (no LOWER on citext); the port renders CitextRow::cival.is_null(), which never could add LOWER; go through the case-insensitive path instead (a case-insensitive unique validation on a citext column, statement captured).
+adapters__postgresql__citext__test_schema_dump_with_shorthand	ok	port	dump_schema output matches the t.citext("cival") line.
+adapters__postgresql__full_text__test_tsvector_column	weaker	port	xm_pg_types.rs:162 L23: column.type is checked with Sym::new(&c.sql_type), the same value as L24; use c.rails_type().
+adapters__postgresql__full_text__test_update_tsvector	ok	port	A tsvector value is written, reloaded, updated and reloaded; both texts are checked.
+adapters__postgresql__full_text__test_schema_dump_with_shorthand	ok	port	dump_schema output matches the t.tsvector line.
+adapters__postgresql__hstore__test_hstore_included_in_extensions	ok	port	Extension list contains hstore, read with db.schema().extensions() and checked against the recorded assert.
+adapters__postgresql__hstore__test_disable_enable_hstore	weaker	port	pg_hstore_rows.rs:405 L45/L47: disable/enable are raw `DROP EXTENSION .. CASCADE` / `CREATE EXTENSION`, not the migration verbs; use s.disable_extension_cascade("hstore") and s.enable_extension("hstore").
+adapters__postgresql__hstore__test_column	ok	port	Column type hstore, sql_type and not-array are read from the reflected column (L54-L58).
+adapters__postgresql__hstore__test_default	missing	port	pg_hstore_rows.rs:355 L65/L66: column added by raw ALTER TABLE and `Hstore.new.permissions` answered by a raw INSERT .. RETURNING; new_record()/unsaved() would read None because Unsaved::parse (src/write/unsaved.rs:310) has no hstore arm. [was: weaker]
+adapters__postgresql__hstore__test_change_table_supports_hstore	ok	port	change_table adds the hstore column through the schema DSL and the reflected type is checked.
+adapters__postgresql__hstore__test_hstore_migration	weaker	port	pg_hstore_rows.rs:492: the Rails `:down` reverses `change`; the port writes a second forward step t.remove("keys"); use Mig::revert_last().
+adapters__postgresql__hstore__test_cast_value_on_write	weaker	port	xq_hstore_coder.rs:116 L105/L106: L105 compares the port's own literal and the port stringifies values itself; build with Hstore::from_iter over typed values and read the draft with .attribute(PlainHstore::tags).
+adapters__postgresql__hstore__test_type_cast_hstore	ok	port	Every recorded text form is decoded with Hstore::from_text and compared with the recorded hash.
+adapters__postgresql__hstore__test_with_store_accessors	weaker	port	pg_hstore_rows.rs:558 L133: the update writes the whole literal lang_tz("de","GMT"), so "timezone kept" is the port's own value, and the accessor is a local helper; use Key::hstore and settings.with("language","de").
+adapters__postgresql__hstore__test_duplication_with_store_accessors	weaker	port	pg_hstore_rows.rs:587: `let y = x;` is a move, no copy is made; use x.clone() or HstoreRow::new_from(&record).
+adapters__postgresql__hstore__test_yaml_round_trip_with_store_accessors	reachable	port	na(R09) but Hstore is serde Serialize/Deserialize and the native test ea_pg_hstore.rs yaml_round_trip_with_store_accessors already does the round trip.
+adapters__postgresql__hstore__test_changes_with_store_accessors	weaker	port	pg_hstore_rows.rs:601: key changes are compared by a port helper, and L164 (unchanged after save) checks attribute_was(..).is_some(), which does not say unchanged; use will_save_change_to_key / attribute_change_key / attribute_was_key with Key::hstore.
+adapters__postgresql__hstore__test_changes_in_place	weaker	port	pg_hstore_rows.rs:638: assigns a whole new literal store instead of editing the loaded one; use Tracked::new(row) and edit settings in place, then changed().
+adapters__postgresql__hstore__test_dirty_from_user_equal	ok	port	Setting an equal store leaves the changeset unchanged; checked with changed().
+adapters__postgresql__hstore__test_hstore_dirty_from_database_equal	ok	port	A store written and reloaded, then set to an equal value, is not changed.
+adapters__postgresql__hstore__test_spaces	ok	port	cycle_test! makes a real oracle-counted test in pg_hstore_rows.rs with the same data as Rails: create+reload and empty+update+reload are compared with the trace (L371/L378); the native test of D706 asserts it too.
+adapters__postgresql__hstore__test_commas	ok	port	cycle_test! makes a real oracle-counted test in pg_hstore_rows.rs with the same data as Rails: create+reload and empty+update+reload are compared with the trace (L371/L378); the native test of D706 asserts it too.
+adapters__postgresql__hstore__test_signs	ok	port	cycle_test! makes a real oracle-counted test in pg_hstore_rows.rs with the same data as Rails: create+reload and empty+update+reload are compared with the trace (L371/L378); the native test of D706 asserts it too.
+adapters__postgresql__hstore__test_various_null	ok	port	cycle_test! makes a real oracle-counted test in pg_hstore_rows.rs with the same data as Rails: create+reload and empty+update+reload are compared with the trace (L371/L378); the native test of D706 asserts it too.
+adapters__postgresql__hstore__test_equal_signs	ok	port	cycle_test! makes a real oracle-counted test in pg_hstore_rows.rs with the same data as Rails: create+reload and empty+update+reload are compared with the trace (L371/L378); the native test of D706 asserts it too.
+adapters__postgresql__hstore__test_parse5	ok	port	cycle_test! makes a real oracle-counted test in pg_hstore_rows.rs with the same data as Rails: create+reload and empty+update+reload are compared with the trace (L371/L378); the native test of D706 asserts it too.
+adapters__postgresql__hstore__test_parse6	ok	port	cycle_test! makes a real oracle-counted test in pg_hstore_rows.rs with the same data as Rails: create+reload and empty+update+reload are compared with the trace (L371/L378); the native test of D706 asserts it too.
+adapters__postgresql__hstore__test_parse7	ok	port	cycle_test! makes a real oracle-counted test in pg_hstore_rows.rs with the same data as Rails: create+reload and empty+update+reload are compared with the trace (L371/L378); the native test of D706 asserts it too.
+adapters__postgresql__hstore__test_rewrite	ok	port	A new store is assigned to a stored row, saved, and the update is accepted.
+adapters__postgresql__hstore__test_select	ok	port	Row selected by the store with -> through the typed operator.
+adapters__postgresql__hstore__test_array_cycle	ok	port	array_cycle_test! makes a real oracle-counted test in pg_hstore_rows.rs with the same data as Rails: create+reload and empty+update+reload are compared with the trace (L357/L364); the native test of D706 asserts it too.
+adapters__postgresql__hstore__test_array_strings_with_quotes	ok	port	array_cycle_test! makes a real oracle-counted test in pg_hstore_rows.rs with the same data as Rails: create+reload and empty+update+reload are compared with the trace (L357/L364); the native test of D706 asserts it too.
+adapters__postgresql__hstore__test_array_strings_with_commas	ok	port	array_cycle_test! makes a real oracle-counted test in pg_hstore_rows.rs with the same data as Rails: create+reload and empty+update+reload are compared with the trace (L357/L364); the native test of D706 asserts it too.
+adapters__postgresql__hstore__test_array_strings_with_array_delimiters	ok	port	array_cycle_test! makes a real oracle-counted test in pg_hstore_rows.rs with the same data as Rails: create+reload and empty+update+reload are compared with the trace (L357/L364); the native test of D706 asserts it too.
+adapters__postgresql__hstore__test_array_strings_with_null_strings	ok	port	array_cycle_test! makes a real oracle-counted test in pg_hstore_rows.rs with the same data as Rails: create+reload and empty+update+reload are compared with the trace (L357/L364); the native test of D706 asserts it too.
+adapters__postgresql__hstore__test_contains_nils	ok	port	array_cycle_test! makes a real oracle-counted test in pg_hstore_rows.rs with the same data as Rails: create+reload and empty+update+reload are compared with the trace (L357/L364); the native test of D706 asserts it too.
+adapters__postgresql__hstore__test_select_multikey	ok	port	Row selected by several keys through the typed operator.
+adapters__postgresql__hstore__test_create	ok	port	cycle_test! makes a real oracle-counted test in pg_hstore_rows.rs with the same data as Rails: create+reload and empty+update+reload are compared with the trace (L371/L378); the native test of D706 asserts it too.
+adapters__postgresql__hstore__test_nil	ok	port	cycle_test! makes a real oracle-counted test in pg_hstore_rows.rs with the same data as Rails: create+reload and empty+update+reload are compared with the trace (L371/L378); the native test of D706 asserts it too.
+adapters__postgresql__hstore__test_quotes	ok	port	cycle_test! makes a real oracle-counted test in pg_hstore_rows.rs with the same data as Rails: create+reload and empty+update+reload are compared with the trace (L371/L378); the native test of D706 asserts it too.
+adapters__postgresql__hstore__test_whitespace	ok	port	cycle_test! makes a real oracle-counted test in pg_hstore_rows.rs with the same data as Rails: create+reload and empty+update+reload are compared with the trace (L371/L378); the native test of D706 asserts it too.
+adapters__postgresql__hstore__test_backslash	ok	port	cycle_test! makes a real oracle-counted test in pg_hstore_rows.rs with the same data as Rails: create+reload and empty+update+reload are compared with the trace (L371/L378); the native test of D706 asserts it too.
+adapters__postgresql__hstore__test_comma	ok	port	cycle_test! makes a real oracle-counted test in pg_hstore_rows.rs with the same data as Rails: create+reload and empty+update+reload are compared with the trace (L371/L378); the native test of D706 asserts it too.
+adapters__postgresql__hstore__test_arrow	ok	port	cycle_test! makes a real oracle-counted test in pg_hstore_rows.rs with the same data as Rails: create+reload and empty+update+reload are compared with the trace (L371/L378); the native test of D706 asserts it too.
+adapters__postgresql__hstore__test_quoting_special_characters	ok	port	cycle_test! makes a real oracle-counted test in pg_hstore_rows.rs with the same data as Rails: create+reload and empty+update+reload are compared with the trace (L371/L378); the native test of D706 asserts it too.
+adapters__postgresql__hstore__test_multiline	ok	port	cycle_test! makes a real oracle-counted test in pg_hstore_rows.rs with the same data as Rails: create+reload and empty+update+reload are compared with the trace (L371/L378); the native test of D706 asserts it too.
+adapters__postgresql__hstore__test_hstore_with_serialized_attributes	ok	port	A coded hstore column is created, read and updated through the coder type; both values are checked.
+adapters__postgresql__hstore__test_clone_hstore_with_serialized_attributes	reachable	port	na(R09) but HstoreWithSerialize::new_from(&record) (Rails dup) or record.clone() copies the coded value; ea_pg_hstore.rs already asserts it.
+adapters__postgresql__hstore__test_schema_dump_with_shorthand	ok	port	dump_schema output matches the t.hstore("tags") line.
+adapters__postgresql__hstore__test_supports_to_unsafe_h_values	ok	port	A params-like map becomes the stored store and its value is compared.
+adapters__postgresql__json__test_default	missing	port	serialization.rs:1122 L25/L26: raw ALTER TABLE instead of add_column with a default; the port parses the catalog text itself and gives that one value for both column_defaults and klass.new.permissions, no new record is made; new_record() would read NULL because Unsaved::parse (src/write/unsaved.rs:310) has no JSON arm. [was: weaker]
+adapters__postgresql__json__test_default_before_type_cast	missing	port	serialization.rs:1167 L30: the unsaved record's default is answered by raw INSERT DEFAULT VALUES plus raw SELECT CAST; Rails reads it from klass.new, which here is NULL for JSON (Unsaved::parse, src/write/unsaved.rs:310). [was: weaker]
+adapters__postgresql__json__test_deserialize_with_array	weaker	port	serialization.rs:1290 L35 checks the port's local `before`, not the draft; use draft.attribute(BmcJsonArrayData::objects). L37 and L39 are right.
+adapters__postgresql__json__test_noname_columns_of_different_types	weaker	port	serialization.rs:1270 L44: Rails plucks two SQL fragments on the model; the port sends the whole SELECT with raw::query; use BmcJsonDataType::query().select((raw_expr("payload->'a'"), raw_expr("payload->>'b'"))).
+adapters__postgresql__numbers__test_data_type	ok	port	rails_type() of REAL and DOUBLE PRECISION columns is checked as :float.
+adapters__postgresql__numbers__test_values	ok	port	Stored values including NaN and infinity are read back and compared (three finds for find(1,2,3)).
+adapters__postgresql__numbers__test_update	ok	port	Both columns are updated, reloaded and compared; the string inputs are floats in Rust.
+adapters__postgresql__numbers__test_reassigning_infinity_does_not_mark_record_as_changed	ok	port	Setting the same infinity leaves the changeset unchanged.
+adapters__postgresql__numbers__test_reassigning_nan_does_not_mark_record_as_changed	ok	port	Setting NaN over NaN leaves the changeset unchanged.
+adapters__postgresql__partitions__test_partitions_table_exists	ok	port	A table made with t.options("partition by range ..") is found by table_exists.
+associations__has_and_belongs_to_many_associations__test_marshal_dump	ok	na(R09)	exemption holds: Marshal of a record; loco-orm has no deserialization of loaded rows
+associations__has_and_belongs_to_many_associations__test_should_property_quote_string_primary_keys	ok	port	port read against the Rails body: each assertion is checked with the same call or its typed equivalent
+associations__has_and_belongs_to_many_associations__test_proper_usage_of_primary_keys_and_join_table	ok	port	port read against the Rails body: each assertion is checked with the same call or its typed equivalent
+associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:147: L174 and L178 refute_empty and L180 assert_includes are left out; use check_held with !is_empty() and active_record.assoc(Project::developers).contains(&david)
+associations__has_and_belongs_to_many_associations__test_adding_single	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:176: L192 (size of the already loaded target) is answered by the same COUNT as L193; hold a loaded Collection, append and size(), then reload()
+associations__has_and_belongs_to_many_associations__test_adding_type_mismatch	weaker	compile-fail	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs: the compile-fail probe covers only `<< 1`; L199 `<< nil` has no probe; add .push(&None)
+associations__has_and_belongs_to_many_associations__test_adding_from_the_project	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:237: L213 (loaded target) runs the same query as L214; use a loaded Collection with append and size()
+associations__has_and_belongs_to_many_associations__test_adding_from_the_project_fixed_timestamp	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:298: L227 is wholly volatile, so check() skips it, and a .or(updated_at) fallback hides a missing value; use check_held("L227", &["assert_equal"], jamis_now.legacy_updated_at == updated_at); L229 is the same query as L230
+associations__has_and_belongs_to_many_associations__test_adding_multiple	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:364: `push(a, b)` is a loop of push, not push_all(&[a, b]); L238 is the same query as L239
+associations__has_and_belongs_to_many_associations__test_adding_a_collection	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:403: `concat([a, b])` is a loop of push, not push_all(&[a, b]); the loaded size is the same query as the reloaded one
+associations__has_and_belongs_to_many_associations__test_habtm_adding_before_save	ok	port	port read against the Rails body: each assertion is checked with the same call or its typed equivalent
+associations__has_and_belongs_to_many_associations__test_habtm_saving_multiple_relationships	missing	port	tests/associations_habtm/habtm_xn.rs:319: the second ids writer is replaced by .habtm(Project::non_unique_developers, ..), which hides that two set_ids over one join table undo each other (loco-orm/src/write/assoc.rs replace_in); fix the engine, then use two Graph::set_ids [was: weaker]
+associations__has_and_belongs_to_many_associations__test_habtm_distinct_order_preserved	ok	port	port read against the Rails body: each assertion is checked with the same call or its typed equivalent
+associations__has_and_belongs_to_many_associations__test_habtm_collection_size_from_build	ok	port	port read against the Rails body: each assertion is checked with the same call or its typed equivalent
+associations__has_and_belongs_to_many_associations__test_habtm_collection_size_from_params	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:2229: `projects_attributes: {"0" => {}}` is replaced by .habtm(..); declare the relation nested(..) and use Graph::nested(Developer::projects, ..)
+associations__has_and_belongs_to_many_associations__test_build	weaker	port	tests/associations_habtm/habtm_xn.rs:81: L308 and L309 are never checked, the collection checked for loaded is not the built one, save is create + push, L314 is the same query as L315; use Collection::build, last_entry, loaded, save_built
+associations__has_and_belongs_to_many_associations__test_new_aliased_to_build	weaker	port	tests/associations_habtm/habtm_xn.rs:81: L324 and L325 are never checked, the collection checked for loaded is not the built one, save is create + push; use Collection::build, last_entry, loaded, save_built
+associations__has_and_belongs_to_many_associations__test_build_by_new_record	weaker	port	tests/associations_habtm/habtm_xn.rs:237: L338, L339 and L342 are not checked; read them from Graph::targets(Developer::projects)
+associations__has_and_belongs_to_many_associations__test_create	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:1411: L350 and L353 `loaded?` ask a fresh .collection(), which is never loaded; hold one collection over the create
+associations__has_and_belongs_to_many_associations__test_creation_respects_hash_condition	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:1599: build then save (L363, L364) is replaced by a second create, so build under the relation's where is untested; use Collection::build + save_built
+associations__has_and_belongs_to_many_associations__test_distinct_after_the_fact	weaker	port	L378 counted the listed rows; `projects.size` is now the collection's own size, and the two must agree
+associations__has_and_belongs_to_many_associations__test_distinct_before_the_fact	weaker	port	L385 counted the listed rows; now `size`, a distinct count
+associations__has_and_belongs_to_many_associations__test_distinct_option_prevents_duplicate_push	weaker	port	L392, L396 counted the listed rows; now `size`, a distinct count
+associations__has_and_belongs_to_many_associations__test_distinct_when_association_already_loaded	ok	port	port read against the Rails body: each assertion is checked with the same call or its typed equivalent
+associations__has_and_belongs_to_many_associations__test_deleting	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:640: L414 (loaded size) is the same query as L415; use a loaded Collection with remove() and size()
+associations__has_and_belongs_to_many_associations__test_deleting_array	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:701: a loop of delete replaces delete_all_of(&projects); L423 is the same query as L424
+associations__has_and_belongs_to_many_associations__test_deleting_all	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:734: `projects.clear` is replaced by a loop of delete; call .clear()
+associations__has_and_belongs_to_many_associations__test_removing_associations_on_destroy	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:774: L437 and L439 are not checked and the before_destroy raise is dropped with a stale reason (a hook has no connection); use Callbacks::before_destroy_in(&self, &db)
+associations__has_and_belongs_to_many_associations__test_destroying	ok	port	every assertion checked; delete is the documented habtm destroy
+associations__has_and_belongs_to_many_associations__test_destroying_many	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:845: a loop of delete replaces the array form; use delete_all_of(&projects)
+associations__has_and_belongs_to_many_associations__test_destroy_all	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:887: L480 is not checked and a loop replaces the bulk call; use .clear() and check_held for the empty collection
+associations__has_and_belongs_to_many_associations__test_destroy_associations_destroys_multiple_associations	weaker	port	L498 was a plain panic; both differences and counts are checked against the record
+associations__has_and_belongs_to_many_associations__test_associations_with_conditions	missing	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:985: L522 `developers_named_david.clear` is replaced by a loop of Project::developers delete; the real .clear() ignores the scope and deletes every join row, so L523 would be 0 and not 2 (loco-orm/src/write/assoc.rs habtm clear); also find(id) is filter + first [was: weaker]
+associations__has_and_belongs_to_many_associations__test_find_in_association	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:1022: L533 (Ruby find on the loaded collection) is the same query again and find(id) is filter + first; use .related(Project::developers).find(david.id) and an in-memory find on the loaded rows
+associations__has_and_belongs_to_many_associations__test_include_uses_array_include_after_loaded	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:1493: the results of loaded? and assert_includes are discarded; use check_held on collection.loaded() and collection.contains(&developer)
+associations__has_and_belongs_to_many_associations__test_include_checks_if_record_exists_if_target_not_loaded	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:1472: the contains result is discarded and L553/L557 ask a fresh, always unloaded collection; hold one collection and check_held both
+associations__has_and_belongs_to_many_associations__test_include_returns_false_for_non_matching_record_to_verify_scoping	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:1051: L564 is not ported and include? is written as filter + exists; use project.assoc(Project::developers).contains(&developer) and a held collection's loaded()
+associations__has_and_belongs_to_many_associations__test_find_with_merged_options	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:1075: L571 limited_developers.limit(nil) is answered by another relation (non_unique_developers); use the limited relation with .unscope(Clause::Limit).all()
+associations__has_and_belongs_to_many_associations__test_dynamic_find_should_respect_association_order	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:1349: create through the association is replaced by create + push; use project.assoc(Project::developers).create(..)
+associations__has_and_belongs_to_many_associations__test_find_should_append_to_association_order	ok	port	port read against the Rails body: each assertion is checked with the same call or its typed equivalent
+associations__has_and_belongs_to_many_associations__test_dynamic_find_all_should_respect_readonly_access	weaker	compile-fail	tests/ui probe takes a hand-written Readonly<Developer>, so nothing shows that the readonly relation yields it; take the rows from project.related(RrProject::readonly_developers).all() and call .change() on one
+associations__has_and_belongs_to_many_associations__test_new_with_values_in_collection	weaker	port	tests/associations_habtm/habtm_xn.rs:400: the after_create hook that adds David is replaced by a second .habtm(..); the reason (hooks hold no connection) is stale: Callbacks::after_write(&self, op, db) can push on db
+associations__has_and_belongs_to_many_associations__test_find_in_association_with_options	ok	port	port read against the Rails body: each assertion is checked with the same call or its typed equivalent
+associations__has_and_belongs_to_many_associations__test_association_with_extend_option	ok	port	port read against the Rails body: each assertion is checked with the same call or its typed equivalent
+associations__has_and_belongs_to_many_associations__test_replace_with_less	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:1763: L619 `assert david.save` is not checked; add check_held("L619", &["assert"], replaced.is_ok())
+associations__has_and_belongs_to_many_associations__test_replace_with_new	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:1784: L628 refute_includes is left out with an untrue comment; add check_held("L628", &["refute_includes"], projects.iter().all(|p| p.id != active_record.id))
+associations__has_and_belongs_to_many_associations__test_replace_on_new_object	ok	port	port read against the Rails body: each assertion is checked with the same call or its typed equivalent
+associations__has_and_belongs_to_many_associations__test_consider_type	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:1696: Rails pushes through special_projects, the port through projects; use assoc(JsDeveloper::special_projects).push(&special_project)
+associations__has_and_belongs_to_many_associations__test_update_columns_after_push_without_duplicate_join_table_rows	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:1122: update() is used where Rails calls update_columns; loco-orm has update_columns()
+associations__has_and_belongs_to_many_associations__test_updating_attributes_on_non_rich_associations	ok	port	port read against the Rails body: each assertion is checked with the same call or its typed equivalent
+associations__has_and_belongs_to_many_associations__test_habtm_selects_all_columns_by_default	ok	port	port read against the Rails body: each assertion is checked with the same call or its typed equivalent
+associations__has_and_belongs_to_many_associations__test_habtm_respects_select_query_method	ok	port	port read against the Rails body: each assertion is checked with the same call or its typed equivalent
+associations__has_and_belongs_to_many_associations__test_join_middle_table_alias	ok	port	port read against the Rails body: each assertion is checked with the same call or its typed equivalent
+associations__has_and_belongs_to_many_associations__test_join_table_alias	ok	port	port read against the Rails body: each assertion is checked with the same call or its typed equivalent
+associations__has_and_belongs_to_many_associations__test_join_with_group	ok	port	port read against the Rails body: each assertion is checked with the same call or its typed equivalent
+associations__has_and_belongs_to_many_associations__test_find_grouped	weaker	port	the grouped query selected the group column; now `count(posts.id)`, as Rails
+associations__has_and_belongs_to_many_associations__test_get_ids	ok	port	port read against the Rails body: each assertion is checked with the same call or its typed equivalent
+associations__has_and_belongs_to_many_associations__test_get_ids_for_loaded_associations	ok	port	port read against the Rails body: each assertion is checked with the same call or its typed equivalent
+associations__has_and_belongs_to_many_associations__test_get_ids_for_unloaded_associations_does_not_load_them	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:1451: L752 and L754 `loaded?` ask a fresh, never loaded collection; hold one collection across ids()
+associations__has_and_belongs_to_many_associations__test_assign_ids	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:1814: ids assigned to a new unsaved record are replaced by create then set_ids; use Graph::create(..).set_ids(Developer::projects, [..]).save()
+associations__has_and_belongs_to_many_associations__test_assign_ids_ignoring_blanks	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:1847: a copy of the previous row, no blank ever appears; add a compile-fail probe for set_ids([Some(id), None]) or run text ids through parse_blank_as_none
+associations__has_and_belongs_to_many_associations__test_singular_ids_are_reloaded_after_collection_concat	ok	port	port read against the Rails body: each assertion is checked with the same call or its typed equivalent
+associations__has_and_belongs_to_many_associations__test_has_many_through_polymorphic_has_manys_works	ok	port	port read against the Rails body: each assertion is checked with the same call or its typed equivalent
+associations__has_and_belongs_to_many_associations__test_symbols_as_keys	weaker	port	tests/associations_habtm/habtm_xn.rs:156: L805 and L806 (the first record from both sides) are not checked; add check on developer.related(SymDeveloper::projects).first() and on the reverse side
+associations__has_and_belongs_to_many_associations__test_dynamic_find_should_respect_association_include	ok	port	port read against the Rails body: each assertion is checked with the same call or its typed equivalent
+associations__has_and_belongs_to_many_associations__test_count	ok	port	port read against the Rails body: each assertion is checked with the same call or its typed equivalent
+associations__has_and_belongs_to_many_associations__test_association_proxy_transaction_method_starts_transaction_in_association_class	ok	na(R09)	exemption holds: the test stubs the proxy's transaction
+associations__has_and_belongs_to_many_associations__test_attributes_are_being_set_when_initialized_from_habtm_association_with_where_clause	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:1570: `.build` is replaced by scope_for_create(); use .related(..).filter(..).build(Developer::new()) and read the Built
+associations__has_and_belongs_to_many_associations__test_attributes_are_being_set_when_initialized_from_habtm_association_with_multiple_where_clauses	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:1584: `.build` is replaced by scope_for_create(); use .related(..).filter(..).filter(..).build(Developer::new()) and read the Built
+associations__has_and_belongs_to_many_associations__test_include_method_in_has_and_belongs_to_many_association_should_return_true_for_instance_added_with_build	ok	port	port read against the Rails body: each assertion is checked with the same call or its typed equivalent
+associations__has_and_belongs_to_many_associations__test_destruction_does_not_error_without_primary_key	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:1295: L850 destroys a record found again, not the one loaded with includes, and where(parrot: ..) is dropped; add the filter and destroy the found record
+associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_associations_on_new_records_use_null_relations	weaker	port	tests/associations_habtm/habtm_xn.rs:378: L859 where(title: ..) and L860 pluck are not run; add .filter(Project::name.eq("omg")).all() and .select(Project::name).all() inside the captured block
+associations__has_and_belongs_to_many_associations__test_association_with_validate_false_does_not_run_associated_validation_callbacks_on_create	ok	port	port read against the Rails body: each assertion is checked with the same call or its typed equivalent
+associations__has_and_belongs_to_many_associations__test_association_with_validate_false_does_not_run_associated_validation_callbacks_on_update	weaker	port	tests/associations/associations_au_gaps.rs:189: L886 checks an immutable local that cannot differ; read graph.targets(AuTreasure::rich_people)[0].get(AuRichPerson::first_name)
+associations__has_and_belongs_to_many_associations__test_custom_join_table	ok	port	port read against the Rails body: each assertion is checked with the same call or its typed equivalent
+associations__has_and_belongs_to_many_associations__test_redefine_habtm	weaker	port	tests/associations_habtm/habtm_xn.rs:197: uses the plain Developer::special_projects, while Rails' SubDeveloper redefines it with foreign_key project_id and association_foreign_key developer_id (swapped); declare a SubDeveloper with those keys
+associations__has_and_belongs_to_many_associations__test_with_symbol_class_name	ok	na(R17)	exemption holds (R17)
+associations__has_and_belongs_to_many_associations__test_alternate_database	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:1962: both tables sit in the one test database (D208), so no second database is involved, and L936 is not checked; use a second pool with .on(&other)
+associations__has_and_belongs_to_many_associations__test_habtm_scope_can_unscope	ok	port	port read against the Rails body: each assertion is checked with the same call or its typed equivalent
+associations__has_and_belongs_to_many_associations__test_preloaded_associations_size	weaker	port	tests/associations_habtm/associations__has_and_belongs_to_many_associations.rs:1506: L955 checks only one side, L958 is answered by preload and not by includes + references (use .eager_load(Project::salaried_developers)), L969 checks that projects is not empty and not that the association is loaded
+associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_is_usable_with_belongs_to_required_by_default	ok	port	port read against the Rails body: each assertion is checked with the same call or its typed equivalent
+associations__has_and_belongs_to_many_associations__test_association_name_is_the_same_as_join_table_name	ok	port	port read against the Rails body: each assertion is checked with the same call or its typed equivalent
+associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_while_partial_inserts_false	missing	port	tests/associations_habtm/xf_habtm.rs:6: loco-orm has no partial_inserts setting, the port is a plain graph save, so the row passes without its subject; mark it exempt with that reason
+associations__has_and_belongs_to_many_associations__test_has_and_belongs_to_many_with_belongs_to	ok	port	port read against the Rails body: each assertion is checked with the same call or its typed equivalent
+associations__has_and_belongs_to_many_associations__test_association	weaker	port	tests/associations_belongs/deprecated_z1.rs:1353: L1017 compares only len() and drops order(:id); compare the ids with .order(Post::id)
+associations__has_and_belongs_to_many_associations__test_association_2	weaker	port	tests/associations_belongs/deprecated_z1.rs:927: the L1031 result is discarded; add check_held("L1031", &["assert_equal"], ids == [post.id])
+associations__has_and_belongs_to_many_associations__test_singular_association_ids	weaker	port	L1040 compared the port's two lists only; the recorded list is checked too
+associations__has_and_belongs_to_many_associations__test_singular_association_ids_2	weaker	port	tests/associations_belongs/deprecated_z1.rs:978: the L1054 result is discarded; add check_held("L1054", &["assert_equal"], ids == vec![post.id])
+associations__test_eager_loading_should_not_change_count_of_children	ok	port	nested eager_load plus is_not_null on the joined id gives the same count as Rails (L59)
+associations__test_allocated_record_can_see_assocations	ok	na(R09)	rightly exempt: `Ship.allocate` is an object whose initializer did not run; a Rust value has no such state
+associations__test_loading_the_association_target_should_load_most_recent_attributes_for_child_records_marked_for_destruction	weaker	port	tests/associations/associations_a6.rs:266 leaves out `part.mark_for_destruction` (Rails L83) and re-reads with `related().all()`, so the merge of a held marked child with the fresh row (L85 "Deck") is not exercised; `Graph::of(&ship).has_many(.., Destroy(part)).load_target(..)` does that merge
+associations__test_loading_cpk_association_when_persisted_and_in_memory_differ	ok	port	the composite-key association read after the in-memory change is compared with Rails (L95)
+associations__test_include_with_order_works	ok	port	both `order: "id"` and `order: :id` are the typed order, with the firm included, and the account is compared (L99, L100)
+associations__test_bad_collection_keys	ok	compile-fail	an unknown association option is a macro error; the stderr is for the bad key
+associations__test_should_construct_new_finder_sql_after_create	weaker	port	tests/associations/associations_a6.rs:64 does not assert L111 (`Person.new.readers.to_a == []`); its comment (unsaved owner has no typed form, D128) is stale: `Person::new().set(..).related(Person::readers).all()` works (D1350)
+associations__test_force_reload	ok	port	empty?/size of a held Collection before the insert, stale after it, and after reload are each compared (L121, L122, L127, L128, L132, L133)
+associations__test_using_limitable_reflections_helper	weaker	port	tests/associations/associations.rs:371 defines its own `limitable()` and that helper gives the answer for L141/L142/L143; loco-orm only supplies `RelationInfo.collection`; its own decision (plain limit or parent keys first in `eager_load(..).limit(n)`) is not checked
+associations__test_association_with_references	ok	port	the references of the relation scope are read back through `references_values` (L148)
+associations__test_belongs_to_a_model_with_composite_primary_key_sets_inverse_of	weaker	port	tests/associations/associations_a6_gaps.rs:266 checks only `book.order` for L163; the other side of the assert_same, `book.order.books.first.order`, is never walked although `Query::with_owner` carries the inverse
+associations__test_belongs_to_a_model_with_composite_association_primary_key_sets_inverse_of	weaker	port	tests/associations/associations_a6_gaps.rs:293 checks only `book.non_cpk_order` for L175; `associated_order.books_with_composite_primary_key` ... `.non_cpk_order` (the inverse) is not read although the relation declares inverse_of and `with_owner`/`includes` fill it
+associations__test_query_constraints_over_three_without_defining_explicit_foreign_key_query_constraints_raises	ok	compile-fail	the macro refuses the ambiguous three-part key; the stderr is for that
+associations__test_belongs_to_association_does_not_use_parent_query_constraints_if_not_configured_to	ok	port	the child is read by the plain foreign key and compared, with the SQL (L299, L300)
+associations__test_append_composite_foreign_key_has_many_association	ok	port	the push writes both key parts and membership is compared through the recorded relation (L324, L324/1:assert, L324/2:assert, L325, L326)
+associations__test_nullify_composite_foreign_key_has_many_association	ok	port	both key parts are read back after the removal (L333, L333/1:refute, L337, L338, L340, L341, L341/1:assert)
+associations__test_assign_persisted_composite_foreign_key_belongs_to_association	ok	port	both key parts and the parent are compared after the assignment and after reload (L347, L353, L354, L355, L356)
+associations__test_nullify_composite_foreign_key_belongs_to_association	ok	port	both key parts and the parent are nil after clear, in memory and after reload (L361, L364, L365, L368, L369)
+associations__test_query_constraints_that_dont_include_the_primary_key_raise_with_a_single_column	ok	compile-fail	the macro refuses query constraints without the primary key (one column); stderr is for that
+associations__test_query_constraints_that_dont_include_the_primary_key_raise_with_multiple_columns	ok	compile-fail	the macro refuses query constraints without the primary key (several columns); stderr is for that
+associations__test_assign_belongs_to_cpk_model_by_id_attribute	weaker	port	tests/associations_join_model/associations_h3_gaps.rs:371 sets `order_id = Some(order.id)` by hand instead of assigning the order, so the writer picking `id` out of the composite key (L422-L427) is not exercised; `agreement.assoc(CrOrderAgreement::order).set(&order)` does it
+associations__test_append_composite_foreign_key_has_many_association_with_autosave	ok	port	an unsaved child created through the association is stored with both key parts (L435, L436, L436/1:assert, L436/2:assert, L437, L438)
+associations__test_assign_composite_foreign_key_belongs_to_association_with_autosave	ok	port	an unsaved parent is stored by the save and its key parts are read back (L444, L450, L451, L452, L453, L454)
+associations__test_append_composite_has_many_through_association	ok	port	the through push writes the join row and the membership is compared (L464, L464/1:assert, L464/2:assert, L465)
+associations__test_append_composite_has_many_through_association_with_autosave	ok	port	an unsaved target is stored together with its join row and compared (L474, L474/1:assert, L474/2:assert, L475)
+associations__test_nullify_composite_has_many_through_association	ok	port	the join row is gone after the removal and the target list is compared (L480, L480/1:refute, L484, L485, L485/1:assert, L486)
+associations__test_using_query_constraints_warns_about_changing_behavior	ok	compile-fail	the deprecated option does not compile and the stderr holds both messages
+associations__test_push_does_not_load_target	weaker	port	tests/associations/associations.rs:84 L519 asks a NEW `posts.collection()` whether it is loaded, which is always false; L520 is asserted outside the oracle and the push statements are not captured
+associations__test_push_has_many_through_does_not_load_target	weaker	port	tests/associations/associations.rs:110 L527 asks a NEW `categories.collection()` whether it is loaded, which is always false; L528 is asserted outside the oracle
+associations__test_push_followed_by_save_does_not_load_target	weaker	port	tests/associations/associations.rs:136 L535 and L537 ask NEW collections whether they are loaded (always false), `david.save` is not run, L538 is asserted outside the oracle
+associations__test_push_does_not_lose_additions_to_new_record	ok	port	the additions to an unsaved owner are counted before and after the save (the full port is in associations__sx_unsaved.rs) (L544, L545)
+associations__test_append_behaves_like_push	ok	port	the appended records of an unsaved owner are counted before and after the save (the full port is in associations__sx_unsaved.rs) (L551, L552)
+associations__test_prepend_is_not_defined	ok	compile-fail	prepend does not exist on the proxy (E0599)
+associations__test_save_on_parent_does_not_load_target	weaker	port	tests/associations/associations.rs:175 L563 and L565 ask NEW collections whether they are loaded (always false), so the parent save between them proves nothing; the save statements are not checked either
+associations__test_load_does_load_target	ok	port	a held Collection is unloaded, then loaded after `load` (L571, L573)
+associations__test_inspect_does_not_reload_a_not_yet_loaded_target	ok	na(R09)	rightly exempt: `inspect` of a lazy proxy that loads itself; Collection has no Debug and reads nothing on its own
+associations__test_pretty_print_does_not_reload_a_not_yet_loaded_target	ok	na(R09)	rightly exempt: PP.pp of a lazy proxy that loads itself; Collection has no Debug and reads nothing on its own
+associations__test_save_on_parent_saves_children	ok	port	the child of the created parent is stored and its count compared (L594)
+associations__test_reload_returns_association	weaker	port	tests/associations/associations.rs:346 L611 checks only that two reloads are Ok; the inner L612 `assert_equal david.projects, david.projects.reload.reload` is not compared although `Collection::reload` returns the rows
+associations__test_proxy_association_accessor	reachable	port	na(R09) says proxy_association is Ruby object protocol, but `HasManyOf::proxy_association` and its `PartialEq` exist (loco-orm/src/write/assoc.rs:828,877) and the sibling extension row is ported with it (tests/associations_reflection/associations_hb.rs:943); `ThroughManyOf`, the type of Developer#projects, lacks both
+associations__test_scoped_allows_conditions	ok	port	the raw condition appears in the SQL of the narrowed relation (L622)
+associations__test_getting_a_scope_from_an_association	ok	port	the relation behind the association is a query and its rows are compared (L628, L629)
+associations__test_proxy_object_is_cached	ok	na(R09)	rightly exempt: assert_same on the cached Ruby proxy object
+associations__test_proxy_object_can_be_stubbed	ok	na(R09)	rightly exempt: define_singleton_method on one Ruby object
+associations__test_inverses_get_set_of_subsets_of_the_association	weaker	port	tests/associations/associations_a6.rs:327 preloads all interests with `preload_onto` instead of reading a filtered subset: `where("1=1").first` (Rails L651) is dropped, which is the subject of the test; `related(..).filter(condition("1=1")).with_owner(AInterest::human, &human).first()` does it
+associations__test_first_works_on_loaded_associations	weaker	port	tests/associations/associations_a6.rs:215 only the unloaded read is compared for L657; the reloaded side, L658 `loaded?` and L659 no-queries are left out, although `assoc(..).load()` returns a `Collection` with `loaded()` and `first()`
+associations__test_pluck_uses_loaded_target	weaker	port	tests/associations/associations_a6.rs:232 L664 compares only a database pluck; pluck on the loaded target, L665 `loaded?` and L666 no-queries are left out, although `Collection::loaded()` and `iter()` exist
+associations__test_pick_uses_loaded_target	weaker	port	tests/associations/associations_a6.rs:249 L671 compares only a database pick; pick on the loaded target, L672 `loaded?` and L673 no-queries are left out, although `Collection::loaded()` and `first()` exist
+associations__test_reset_unloads_target	ok	port	loaded, then not loaded after reset, on one held Collection (L680, L681, L683, L684)
+associations__test_habtm_association_redefinition_callbacks_should_differ_and_not_inherited	ok	port	before_add callback lists of the two habtm declarations are compared (L754, L756)
+associations__test_has_many_association_redefinition_callbacks_should_differ_and_not_inherited	ok	port	before_add callback lists of the two has_many declarations are compared (L762, L764)
+associations__test_habtm_association_redefinition_reflections_should_differ_and_not_inherited	ok	port	the reflections of the two habtm declarations differ in owner and target (L768)
+associations__test_has_many_association_redefinition_reflections_should_differ_and_not_inherited	ok	port	the reflections of the two has_many declarations differ in owner and target (L775)
+associations__test_belongs_to_association_redefinition_reflections_should_differ_and_not_inherited	ok	port	the reflections of the two belongs_to declarations differ in owner and target (L782)
+associations__test_has_one_association_redefinition_reflections_should_differ_and_not_inherited	ok	port	the reflections of the two has_one declarations differ in owner and target (L789)
+associations__test_requires_symbol_argument	ok	compile-fail	a string where the relation name belongs is a macro error; stderr is for that
+associations__test_associations_raise_with_name_error_if_associated_to_classes_that_do_not_exist	weaker	compile-fail	the compile-fail probe declares only a `belongs_to` to a missing class; Rails asserts NameError for has_one, belongs_to and has_many, so two of three declarations are not probed
+associations__test_preload_with_scope	weaker	port	L838 (loaded?) was left out silently
+associations__test_preload_does_not_concatenate_duplicate_records	weaker	port	L868 compares the length with `comments.count`, which was not asked
+associations__test_preload_groups_queries_with_same_scope	weaker	port	the `assert_no_queries` of L893 was left out
+associations__test_preload_grouped_queries_with_already_loaded_records	ok	port	the statement count over partly loaded records is compared (L904/1:assert_equal)
+associations__test_preload_grouped_queries_of_through_records	ok	port	the statement count of the grouped through reads is compared (L925, L925/1:assert_equal)
+associations__test_preload_through_records_with_already_loaded_middle_record	ok	port	the middle record in hand is not read again: count and rows compared (L936/1:assert_equal, L940/0:assert_equal, L940/3:assert_equal)
+associations__test_preload_with_instance_dependent_scope	ok	port	the instance-dependent scope is preloaded per owner: count and rows compared (L960/1:assert_equal, L965, L966, L967, L969, L970, L971)
+associations__test_preload_with_instance_dependent_through_scope	ok	port	the instance-dependent through scope: count and rows compared (L981/1:assert_equal, L986, L987, L988, L990, L991, L992)
+associations__test_preload_with_through_instance_dependent_scope	ok	port	the scope on the through association: count and each owner's rows compared (L1018/1:assert_equal, L1023, L1024, L1025, L1027, L1028, L1029)
+associations__test_some_already_loaded_associations	weaker	port	tests/associations_join_model/associations_h3_gaps.rs:910 the "already loaded" rows are loaded with `discount` too (Rails loads only up to discount_applications), so the 3 statements of L1072 do not include the shared `discounts IN (1, 2)` read Rails records
+associations__test_preload_groups_queries_with_same_scope_at_second_level	ok	port	both second-level reads share a statement: count compared for both queries (L1110, L1117)
+associations__test_preload_groups_queries_with_same_sql_at_second_level	ok	port	the reads with the same SQL are shared at the second level: count compared (L1131, L1138)
+associations__test_preload_with_grouping_sets_inverse_association	weaker	port	the row Rails creates at L1148 was not created
+associations__test_preload_can_group_separate_levels	ok	port	three statements with the shared posts read is compared (L1168, L1173)
+associations__test_multi_database_polymorphic_preload_with_same_table_name	ok	port	the polymorphic preload over two databases with one table name is compared (L1282)
+associations__test_preload_with_available_records	ok	port	no statement with the author in hand, and the author value is compared (L1292, L1292/2:assert_same, L1292/5:assert_equal)
+associations__test_preload_with_available_records_sti	weaker	port	tests/associations_preload/associations_pl.rs:86 the available row is a plain `PlEssay` with the text "EssaySpecial" in `type_`; no STI subclass takes part, though a subclass row in the pool is the subject; `sti(..)` models and `becomes` exist; L1307/L1313 are left out
+associations__test_preload_with_only_some_records_available	weaker	port	the `assert_no_queries` of L1327 was not checked
+associations__test_preload_with_some_records_already_loaded	weaker	port	L1340 was left out silently; now `unchecked` with its reason (a plain row has no accessor)
+associations__test_preload_with_available_records_with_through_association	weaker	port	L1361 was left out silently
+associations__test_preload_with_only_some_records_available_with_through_associations	weaker	port	the `assert_no_queries` of L1378 was not checked
+associations__test_preload_with_available_records_with_multiple_classes	ok	port	two pools for two relations: no statement, both values compared (L1389, L1389/9:assert_equal, L1389/4:assert_same, L1389/6:assert_same)
+associations__test_preload_with_available_records_queries_when_scoped	weaker	port	tests/associations_preload/associations_pl.rs:165 the loaded rows are bound to `_`: L1407 (`loaded?`) and L1408 (the author is a fresh row, not the pool row) are not asserted, only the count
+associations__test_preload_with_available_records_queries_when_collection	weaker	port	tests/associations_preload/associations_pl.rs:189 the loaded rows are bound to `_`: L1419 (comments loaded) and L1420 (not the pool rows) are not asserted, only the count; the type claim itself has a probe (loco-orm/tests/ui/pl_available_collection.rs)
+associations__test_preload_with_available_records_queries_when_incomplete	weaker	port	the `assert_no_queries` of L1432 was not checked
+associations__test_preload_with_unpersisted_records_no_ops	weaker	port	tests/associations/associations.rs:320 and tests/associations/associations__sx_unsaved.rs:316 never run a preload: L1444/2 in the first is a literal `None`, and the zero statements are of in-memory `targets()`; `Graph::load_target` is the preload over an unsaved owner and the composite-key sibling uses it (tests/associations/xb_target.rs:307)
+associations__test_preload_wont_set_the_wrong_target	weaker	compile-fail	the probe covers the typed pool (L1477, E0271) but not L1472, `some_other_record.association(:author)` raises: `Category::author` does not exist and is not probed, nor is the omission written down
+associations__test_association_methods_override_attribute_methods_of_same_name	reachable	port	na(R09), but the same shape is already modelled and read: `BComputer` (src/ar/assoc/b2.rs:114) has `belongs_to(developer)` over the column "developer" and tests/associations_belongs/b2.rs:206 reads it; L1645, L1648 and L1649 are plain recorded values
+associations__test_model_method_overrides_association_method	ok	na(R09)	rightly exempt: a Ruby method redefined over the generated association reader
+associations__test_included_module_overwrites_association_methods	ok	na(R09)	rightly exempt: Ruby module lookup order over the generated association reader
+associations__test_belongs_to_with_annotation_includes_a_query_comment	ok	port	no comment without annotation and the comment with it are compared (belongs_to) (L1676, L1681, L1682, L1684)
+associations__test_has_and_belongs_to_many_with_annotation_includes_a_query_comment	ok	port	no comment without annotation and the comment with it are compared (habtm) (L1691, L1696, L1697, L1699)
+associations__test_has_one_with_annotation_includes_a_query_comment	ok	port	no comment without annotation and the comment with it are compared (has_one) (L1706, L1711, L1712, L1714)
+associations__test_has_many_with_annotation_includes_a_query_comment	ok	port	no comment without annotation and the comment with it are compared (has_many) (L1721, L1726, L1727, L1729)
+associations__test_has_many_through_with_annotation_includes_a_query_comment	ok	port	no comment without annotation and the comment with it are compared (has_many through) (L1736, L1741, L1742, L1744)
+associations__test_has_many_through_with_annotation_includes_a_query_comment_when_eager_loading	ok	port	the comment is in the eager-loading statements and absent without annotation (L1751, L1756, L1757, L1759)
+comment__test_default_primary_key_comment	weaker	port	the port asserted less than Rails; rewritten
+comment__test_column_created_in_block	ok	port	the port asserts the recorded lines L62, L63
+comment__test_blank_columns_created_in_block	ok	port	the port asserts the recorded lines L69, L70
+comment__test_blank_indexes_created_in_block	weaker	port	the port asserted less than Rails; rewritten
+comment__test_add_column_with_comment_later	ok	port	the port asserts the recorded lines L85, L86
+comment__test_rename_column_preserves_comment	ok	port	the port asserts the recorded lines L122, L123
+comment__test_schema_dump_with_comments	ok	port	the port asserts the recorded lines L136, L137, L138, L139, L140, L141, L142
+comment__test_schema_dump_omits_blank_comments	ok	port	the port asserts the recorded lines L148, L149, L151, L152, L154, L155, L157, L158, L160, L161
+comment__test_schema_dump_with_primary_key_comment	ok	port	the port asserts the recorded lines L198
+connection_adapters__statement_pool__test_delete_doesn_t_call_dealloc_if_the_statement_didn_t_exist	reason	na(R14)	recorded reason corrected (D4403)
+connection_adapters__type_lookup__test_boolean_types	ok	port	the port asserts the recorded lines L102
+connection_adapters__type_lookup__test_string_types	ok	port	the port asserts the recorded lines L102
+connection_adapters__type_lookup__test_binary_types	ok	port	the port asserts the recorded lines L102
+connection_adapters__type_lookup__test_text_types	ok	port	the port asserts the recorded lines L102
+connection_adapters__type_lookup__test_date_types	ok	port	the port asserts the recorded lines L102
+connection_adapters__type_lookup__test_time_types	ok	port	the port asserts the recorded lines L102
+connection_adapters__type_lookup__test_datetime_types	ok	port	the port asserts the recorded lines L102
+connection_adapters__type_lookup__test_decimal_types	ok	port	the port asserts the recorded lines L102
+connection_adapters__type_lookup__test_float_types	ok	port	the port asserts the recorded lines L102
+connection_adapters__type_lookup__test_integer_types	ok	port	the port asserts the recorded lines L102
+connection_adapters__type_lookup__test_bigint_limit	ok	port	the port asserts the recorded lines L87
+connection_adapters__type_lookup__test_decimal_without_scale	ok	port	the port asserts the recorded lines L94, L95
+connection_handling__test_with_connection_lease_the_connection_for_the_duration_of_the_block	weaker	port	`check` skipped the opaque L24 (`active_connection?` returns the connection); now `check_held`
+connection_handling__test_lease_connection_makes_the_lease_permanent_even_inside_with_connection	weaker	port	an `assert_same` of two connections went through `check`, which skips an opaque value: a port with two different connections passed. Now `check_held`
+connection_handling__test_lease_connection_makes_the_lease_permanent_even_inside_with_connection_prevent_permanent_checkout_true	weaker	port	an `assert_same` of two connections went through `check`, which skips an opaque value: a port with two different connections passed. Now `check_held`
+connection_handling__test_with_connection_prevent_permanent_checkout_true_won_t_clear_sticky_lease_set_before_by_lease_connection	weaker	port	an `assert_same` of two connections went through `check`, which skips an opaque value: a port with two different connections passed. Now `check_held`
+connection_handling__test_with_connection_use_the_already_leased_connection_if_available	ok	port	the port asserts the recorded lines L82, L85, L86, L89, L90
+connection_handling__test_with_connection_is_reentrant	ok	port	the port asserts the recorded lines L95, L98, L99, L102, L103, L107, L108
+connection_handling__test_connection_is_a_soft_deprecated_alias_to_lease_connection	weaker	port	an `assert_same` of two connections went through `check`, which skips an opaque value: a port with two different connections passed. Now `check_held`
+connection_handling__test_connection_emits_a_deprecation_warning_if_activerecord_permanent_connection_checkout_deprecated	ok	port	the port asserts the recorded lines L137, L141, L147, L154
+connection_handling__test_connection_raises_an_error_if_activerecord_permanent_connection_checkout_disallowed	weaker	port	L177: the recorded value is opaque, so `check` skipped it; now `check_held`
+connection_handling__test_connection_doesn_t_make_the_lease_permanent_if_inside_with_connection_prevent_permanent_checkout_true	weaker	port	an `assert_same` of two connections went through `check`, which skips an opaque value: a port with two different connections passed. Now `check_held`
+connection_handling__test_common_apis_don_t_permanently_hold_a_connection_when_permanent_checkout_is_deprecated_or_disallowed	ok	port	the port asserts the recorded lines L197, L200, L203, L206
+core__test_inspect_class	weaker	port	tests/misc/xq_inspect.rs:49 leaves out L15 ("ActiveRecord::Base") and L16 ("LoosePerson(abstract)"); its "no Rust value" comment is stale because loco_orm::model::Base and trait AbstractModel (NAME; LoosePerson in src/ar/assoc/xi.rs:825) exist; they need an inspect_class.
+core__test_inspect_instance	weaker	port	tests/misc/xm_inspect.rs:13 L22 masks content ("Have a nice day") with the timestamps; a Topic with content: Coded<Yaml<serde_json::Value>> (as xq::YamlTopic, src/ar/assoc/xq.rs:143) lets the decoded value be compared, masking only created_at/updated_at.
+core__test_inspect_includes_attributes_from_attributes_for_inspect	ok	port	The listed attributes of attributes_for_inspect, and their values, are compared with Rails' text from the library's inspect.
+core__test_inspect_instance_with_lambda_date_formatter	ok	port	The date formatter given as a function shapes the date in inspect; the text comes from the library and is compared whole.
+core__test_inspect_new_instance	ok	port	inspect of a record not saved yet prints id: nil as Rails does; the text comes from Unsaved::inspect.
+core__test_inspect_singleton_instance	ok	na(R09)	A per-object singleton class has no Rust value; the text itself is that of a plain instance, which other rows check.
+core__test_inspect_limited_select_instance	ok	port	inspect of a record read with a limited select shows only the selected columns; both select texts are compared.
+core__test_inspect_instance_with_non_primary_key_id_attribute	ok	port	A model whose key is not id still shows its id column in inspect; the text is compared.
+core__test_inspect_class_without_table	ok	port	inspect of a class with no table reads the live schema and prints Rails' "Table doesn't exist" text.
+core__test_inspect_with_attributes_for_inspect_all_lists_all_attributes	weaker	port	tests/misc/xm_inspect.rs:22 L74 masks content like inspect_instance and never sets attributes_for_inspect to all; use Topic::set_attributes_for_inspect_all() and compare content.
+core__test_inspect_relation_with_virtual_field	ok	port	A virtual select field shows in the relation's inspect; the text is compared.
+core__test_inspect_with_overridden_attribute_for_inspect	ok	port	An overridden attribute_for_inspect changes the text of that attribute; the override runs in the library's inspect.
+core__test_full_inspect_lists_all_attributes	weaker	port	tests/misc/xm_inspect.rs:32 L104 masks the content value; same fix as inspect_instance (typed YAML column, mask only the timestamps).
+core__test_pretty_print_new	ok	port	pretty_print of a record not saved yet is compared line by line with Rails' text.
+core__test_pretty_print_persisted	weaker	port	tests/misc/xq_inspect.rs:191 L165 leaves the content value open (content: [^\n]+) where Rails shows "Have a nice day"; read content as decoded YAML and match it.
+core__test_pretty_print_full	weaker	port	tests/misc/xq_inspect.rs:200 L195 leaves the content value open (content: [^\n]+); same fix as pretty_print_persisted.
+core__test_pretty_print_uninitialized	ok	compile-fail	Rails' allocate gives an object with no attributes; a struct literal with fields missing is E0063, the matching refusal.
+core__test_pretty_print_overridden_by_inspect	missing	port	WRONG RESULT: Rails (L216) prints an unsaved record whose inspect is overridden; tests/misc/xq_inspect.rs:165 uses a stored find(1) instead, because Unsaved::inspect/full_inspect/pretty_print (loco-orm/src/write/unsaved.rs:94,129,140) never ask the model's inspect override, so it is ignored without a word on a new record.
+core__test_pretty_print_with_non_primary_key_id_attribute	ok	port	pretty_print shows the id column of a model keyed by another column; the text is compared.
+core__test_pretty_print_with_overridden_attribute_for_inspect	ok	port	An overridden attribute_for_inspect shows in pretty_print; the text comes from the library.
+core__test_find_by_cache_does_not_duplicate_entries	reachable	port	na(R09) but the count of prepared statements after find and find_by is visible: Db::prepared_statements() (loco-orm/src/exec.rs:3501) and Db::clear_statement_cache(), used for the same purpose in tests/querying/bind_parameter.rs:120-170; D3611 does not name this row.
+core__test_composite_pk_models_added_to_a_set	ok	port	Records with the same composite key collapse in a HashSet; the library's Eq/Hash decide.
+core__test_composite_pk_models_equality	ok	port	Records with a composite key compare equal by the whole key and unequal otherwise.
+core__test_composite_pk_models_hash	ok	port	The hash of a composite-key record follows the key values; equal and different cases are both checked.
+database_selector__test_empty_session	ok	port	the port asserts the recorded lines L19
+database_selector__test_writing_the_session_timestamps	ok	port	the port asserts the recorded lines L23, L26
+database_selector__test_writing_session_time_changes	ok	port	the port asserts the recorded lines L30, L35, L36
+database_selector__test_read_from_replicas	ok	port	the port asserts the recorded lines L47, L49
+database_selector__test_can_write_while_reading_from_replicas_if_explicit	ok	port	the port asserts the recorded lines L64, L65, L68, L69, L72, L73, L75
+database_selector__test_read_from_primary	ok	port	the port asserts the recorded lines L87, L89
+database_selector__test_write_to_primary	weaker	port	the port asserted less than Rails; rewritten
+database_selector__test_write_to_primary_and_update_custom_context	weaker	port	L136: the stored write time went through `check`, which skips a volatile value: a port that stored none passed. Now `check_held`
+database_selector__test_write_to_primary_with_exception	weaker	port	L158: the stored write time went through `check`, which skips a volatile value: a port that stored none passed. Now `check_held`
+database_selector__test_read_from_primary_with_options	weaker	port	L175: the stored write time went through `check`, which skips a volatile value: a port that stored none passed. Now `check_held`
+database_selector__test_preventing_writes_turns_off_for_primary_write	weaker	port	the port asserted less than Rails; rewritten
+database_selector__test_preventing_writes_works_in_a_threaded_environment	weaker	port	the port asserted less than Rails; rewritten
+database_selector__test_read_from_replica_with_no_delay	weaker	port	the port asserted less than Rails; rewritten
+database_selector__test_the_middleware_chooses_writing_role_with_post_request	missing	port	known gap, see ported_rows_9.md
+database_selector__test_the_middleware_chooses_reading_role_with_get_request	missing	port	known gap, see ported_rows_9.md
+database_selector__test_the_middleware_chooses_reading_role_with_post_request_if_resolver_tells_it_to	ok	port	the port asserts the recorded lines L309, L315
+database_statements__test_exec_insert	ok	port	the port asserts the recorded lines L12
+database_statements__test_insert_should_return_the_inserted_id	ok	port	the port asserts the recorded lines L16
+database_statements__test_create_should_return_the_inserted_id	ok	port	the port asserts the recorded lines L20
+database_statements__test_extract_table_ref_from_insert_sql_with_hyphen_in_table_name	ok	port	the port asserts the recorded lines L25
+date__test_date_with_time_value	weaker	port	the port asserted less than Rails; rewritten
+date__test_date_with_string_value	ok	port	the port asserts the recorded lines L16
+date__test_assign_valid_dates	weaker	port	the port asserted less than Rails; rewritten
+encryption__encryptor__test_trying_to_decrypt_something_else_than_a_string_will_raise_a_decryption_error	ok	compile-fail	the recorded reason holds: compile-fail D1822
+encryption__encryptor__test_trying_to_encrypt_custom_classes_raises_a_forbiddenclass_exception	ok	compile-fail	the recorded reason holds: compile-fail D1822
+errors__test_can_be_instantiated_with_no_args	ok	na(R09)	the recorded reason holds: na(R09) D3611
+fixtures__test_clean_fixtures	ok	port	Each of the 12 FIXTURES sets loads, belongs to its table, and every key of every row is compared with the recorded one, from Fixtures::table_rows.
+fixtures__test_bulk_insert	ok	port	Loading bulbs sends one INSERT; the count is taken from the captured statements and compared.
+fixtures__test_bulk_insert_multiple_table_with_a_multi_statement_query	ok	port	Three tables load as one multi-statement query with the INSERTs in order; count and pattern are both checked.
+fixtures__test_bulk_insert_with_a_multi_statement_query_raises_an_exception_when_any_insert_fails	missing	port	tests/misc/xf_fixtures_bulk.rs:49 opens a savepoint and rolls it back itself, so "no row stays" (L124) holds whatever the loader does; Fixtures::load and insert_fixtures_set (loco-orm/src/fixtures.rs:1049, 2333) open no transaction of their own, where Rails' insert_fixtures_set always does. [was: weaker]
+fixtures__test_bulk_insert_with_a_multi_statement_query_in_a_nested_transaction	weaker	port	tests/misc/xf_fixtures_bulk.rs:77 checks only the row count; that the load inside the open transaction leaves it at one level (L141, L143 open_transactions == 1) is left out without a note; capture the statements and check that no BEGIN/SAVEPOINT is sent.
+fixtures__test_bulk_insert_with_multi_statements_enabled	ok	na(R15)	A connection flag of the MySQL drivers; no recorded run on SQLite or PostgreSQL.
+fixtures__test_bulk_insert_with_multi_statements_disabled	ok	na(R15)	A connection flag of the MySQL drivers; no recorded run on SQLite or PostgreSQL.
+fixtures__test_insert_fixtures_set_raises_an_error_when_max_allowed_packet_is_smaller_than_fixtures_set_size	ok	na(R15)	MySQL's max_allowed_packet, stubbed on a MySQL connection; no recorded run on our databases.
+fixtures__test_insert_fixture_set_when_max_allowed_packet_is_bigger_than_fixtures_set_size	ok	na(R15)	MySQL's max_allowed_packet, stubbed on a MySQL connection; no recorded run on our databases.
+fixtures__test_insert_fixtures_set_split_the_total_sql_into_two_chunks_smaller_than_max_allowed_packet	ok	na(R15)	MySQL's max_allowed_packet; loco-orm's Chunking limits one INSERT, not the packet, and there is no recorded value to compare.
+fixtures__test_insert_fixtures_set_concat_total_sql_into_a_single_packet_smaller_than_max_allowed_packet	ok	na(R15)	MySQL's max_allowed_packet; no recorded run on our databases.
+fixtures__test_auto_value_on_primary_key	ok	port	insert_fixtures_set writes two rows with no key and the table gives the ids; the rows read back in id order are compared.
+fixtures__test_multiple_clean_fixtures	weaker	port	tests/misc/xp_fixtures.rs:156 loads the 12 sets one by one, as clean_fixtures does; the point of the row, one create_fixtures(*FIXTURES) call with all names, is not made, though table_named chains on one Fixtures (as in xf_fixtures_bulk.rs:19).
+fixtures__test_nil_raises	weaker	compile-fail	The probe defines its own fn topics(_label: &str) and never names loco-orm, so it fails whatever Fixtures::get accepts; call fx.get::<Topic>(None::<&str>). The message "No fixture named '' found for fixture set 'topics'" (L403) can be checked at run time with get("").
+fixtures__test_inserts	ok	port	The title and the missing e-mail of two rows of topics.yml are read back after the load and compared.
+fixtures__test_inserts_with_pre_and_suffix	ok	port	The set loads into prefix_other_topics_suffix through the model's prefix and suffix; rows and both table names are compared.
+fixtures__test_insert_with_default_function	ok	port	The row that leaves manufactured_at out gets the column's CURRENT_TIMESTAMP, checked within 1.1 s of now.
+fixtures__test_logger_level_invariant	ok	port	The tracing level is read before and after the load and must not differ; the recorded 0 stands for that equality.
+fixtures__test_yml_file_in_subdirectory	ok	port	A row of categories/special_categories.yml is loaded; its name and the class its type column names are compared.
+fixtures__test_subsubdir_file_with_arbitrary_name	ok	port	A row of a file two directories down is loaded; its name and stored class name are compared.
+fixtures__test_binary_in_fixtures	ok	port	Both the ERB binary() value and the !binary literal come back as the bytes of flowers.jpg.
+fixtures__test_serialized_fixtures	ok	port	The YAML list of traffic_lights comes back as the list ["Green", "Red", "Orange"].
+fixtures__test_fixtures_are_set_up_with_database_env_variable	weaker	port	tests/misc/xn_fixtures.rs:26 finds the fixture row with raw SQL (L612) and not with the accessor fx.get::<Account>("signals37"), and L618 only looks at the resolved name ":memory:"; nothing is loaded on the connection the URL gives, so the two halves are not joined.
+fixtures__test_fixture_method_does_not_clash_with_a_test_case_method	ok	na(R14)	A private method named fixture on a Minitest class; a Rust test has no class whose methods the loader could meet.
+fixtures__test_has_many_through_with_join_table_name_changed_to_match_habtm_table_name	ok	port	The join rows of the has_many :through equal those of the habtm and the recorded ones, from table_rows.
+fixtures__test_has_many_through_with_default_table_name_on_join_table	ok	port	The join rows land under parrot_treasures and equal the habtm's rows and the recorded ones.
+fixtures__test_has_and_belongs_to_many_order	ok	port	The table order parrots, parrots_treasures is read from table_rows and compared.
+fixtures__test_resets_to_min_pk_with_specified_pk_and_sequence	missing	port	tests/misc/fixtures_loader.rs:225 calls the same helper as the default-key row (schema().reset_pk_sequence(table)), so giving the key column and the sequence name (L722) is not tested; SchemaHandle::reset_pk_sequence (loco-orm/src/migrate/reflect.rs:1673) takes a table only. [was: weaker]
+fixtures__test_resets_to_min_pk_with_default_pk_and_sequence	ok	port	After delete_all and reset_pk_sequence(table) the next record of three tables gets id 1.
+fixtures__test_create_fixtures_resets_sequences_when_not_cached	weaker	port	tests/misc/fixtures_loader.rs:249 has the harness write accounts and companies with raw SQL and rewind their sequences itself (RESET_SEQUENCES, src/db.rs:155,578), so two of the three L749 values do not come from Fixtures::load; only courses does.
+fixtures__test_without_complete_instantiation	ok	na(R14)	Asks whether instance variables are defined on the test object; nothing is put into a Rust test.
+fixtures__test_fixtures_from_root_yml_without_instantiation	ok	na(R14)	Asks whether @unknown is defined on the test object; nothing is put into a Rust test.
+fixtures__test_visibility_of_accessor_method	ok	na(R14)	Asks respond_to? with and without private methods; visibility is no run-time value in Rust.
+fixtures__test_reloading_fixtures_through_accessor_methods	ok	port	The accessor reads the row again: a change made since shows and one SELECT is sent; title and count are compared.
+fixtures__test_without_instance_instantiation	ok	na(R14)	Asks whether @first is defined on the test object; nothing is put into a Rust test.
+fixtures__test_nothing	ok	na(R14)	The body is pass; it only shows that Minitest's setup ran.
+fixtures__test_subclassing_should_preserve_setups	ok	na(R14)	Two setup methods of Minitest classes with super; no database behaviour.
+fixtures__test_raises_fk_violations	ok	port	A label no row has fails the load; error, message and table name are all checked on both databases.
+fixtures__test_fixture_methods_can_be_overridden	ok	na(R14)	A test class redefines topics and calls super; Rust has no redefinition of a library method, only a function of one's own.
+fixtures__test_transaction_created_on_connection_notification	ok	na(R14)	Mock pool and connection objects receive pin_connection! from a notification; no real database behaviour is reached.
+fixtures__test_notification_established_transactions_are_rolled_back	ok	na(R14)	A mock connection must receive rollback_transaction at Minitest teardown; no real database behaviour is reached.
+fixtures__test_transaction_created_on_connection_notification_for_shard	ok	na(R14)	As the row without a shard: a mock pool receives pin_connection! for shard_two.
+fixtures__test_raises_error	ok	compile-fail	A set with no class cannot give a record; Fixtures::get without the model type is E0283, the matching refusal.
+fixtures__test_this_should_run_cleanly	ok	port	developers_projects loads with only its join model; the load's success is checked.
+fixtures__test_no_rollback_in_teardown_unless_transaction_active	weaker	port	tests/misc/xn_fixtures.rs:192 fails while reading the YAML template, before any database call, and asks a fresh pool connection each time, so 0 open transactions is certain; L1248 repeats the same read; make a load fail in the database (a duplicate key) and ask the same connection.
+fixtures__test_preserves_existing_fixture_data	ok	port	The created_on and updated_on given in the YAML stay; both dates are compared.
+fixtures__test_preserves_existing_primary_key	ok	port	The id given in the YAML stays 2; the id is compared.
+fixtures__test_resolves_enums_in_sti_subclasses	weaker	port	tests/misc/xo_foxy.rs:754 reads parrots into one plain model with the enum on it (src/ar/assoc/xo.rs:35, no sti), so the point, an enum declared only on the subclass LiveParrot while the set's class is Parrot, is not tested; loco-orm has sti(column = .., kinds = ..) models.
+fixtures__test_namespaced_models	ok	port	admin/accounts and admin/users load with their label reference; the member, the count and the relation's SQL are checked.
+fixtures__test_fixture_class_names_returns_nil_for_unregistered_identifier	ok	port	A set with no table for the model answers None; the value is compared.
+fixtures__test_fixtures_are_properly_loaded	ok	port	dogs and other_dogs load into two databases and each label is read back from its own; the class labels follow from the types.
+fixtures__test_uses_writing_connection_for_fixtures	ok	port	Inside a reading route a write route creates the Dog; the record is compared (SQLite only, as in Rails).
+fixtures__test_writing_and_reading_connections_are_the_same	ok	port	Pool identity is equal without a replica and different with one, the form D2935 chose.
+fixtures__test_writing_and_reading_connections_are_the_same_for_non_default_shards	ok	port	The same comparison of pool identity for shard two, the form D2935 chose.
+fixtures__test_only_existing_connections_are_replaced	ok	port	A shard with a writing role only gives ConnectionNotDefined for reading; class and message are compared.
+fixtures__test_only_existing_connections_are_restored	ok	port	With only a writing connection the reading role gives ConnectionNotDefined; class and message are compared.
+fixtures__test_supports_inline_habtm_2	ok	port	all four tag assertions are checked; the label lookup of a text composite key is by hand (no get_composite for it)
+marshal_serialization__test_deserializing_rails_6_1_marshal_basic	ok	na(R09)	the recorded reason holds: na(R09) D3611
+marshal_serialization__test_deserializing_rails_6_1_marshal_with_loaded_association_cache	ok	na(R09)	the recorded reason holds: na(R09) D3611
+marshal_serialization__test_deserializing_rails_7_1_marshal_basic	ok	na(R09)	the recorded reason holds: na(R09) D3611
+marshal_serialization__test_deserializing_rails_7_1_marshal_with_loaded_association_cache	ok	na(R09)	the recorded reason holds: na(R09) D3611
+marshal_serialization__test_rails_6_1_rountrip	ok	na(R09)	the recorded reason holds: na(R09) D3611
+marshal_serialization__test_rails_7_1_rountrip	ok	na(R09)	the recorded reason holds: na(R09) D3611
+migration__columns__test_mysql_rename_column_preserves_auto_increment	ok	na(R15)	the recorded reason holds: na(R15) MySQL-only (rename keeps `AUTO_INCREMENT`); Rails records no test on SQLite or PostgreSQL (D3105)
+migration__columns__test_change_column_null_with_non_boolean_arguments_raises	ok	compile-fail	the recorded reason holds: compile-fail 
+migration__columns__test_change_column_null_does_not_change_default_functions	ok	na(R15)	the recorded reason holds: na(R15) guarded by an adapter feature (default functions on change_column_null) that Rails skips on SQLite and PostgreSQL: the recorded test makes no assertion (D3105)
+migration__columns__test_remove_column_no_second_parameter_raises_exception	ok	compile-fail	the recorded reason holds: compile-fail 
+migration__columns__test_column_with_disabled_index	ok	na(R15)	the recorded reason holds: na(R15) disabled indexes exist on MySQL only; Rails records no test on SQLite or PostgreSQL (D3105)
+migration__columns__test_add_column_without_column_name	ok	compile-fail	the recorded reason holds: compile-fail 
+migration__columns__test_remove_columns_single_statement	weaker	port	the port asserted less than Rails; rewritten
+migration__columns__test_add_timestamps_single_statement	weaker	port	the port asserted less than Rails; rewritten
+normalized_attribute__test_normalizes_json_attribute_changed_in_place_after_loading_from_database	weaker	port	the port asserted less than Rails; rewritten
+quoting__test_quoted_true	weaker	port	tests/misc/quoting_ansi.rs:10 always passes Dialect::Postgres, so on the SQLite run the SQLite text is never asked; use quoting::quote(&Bind::Bool(true), cx.db().dialect()).
+quoting__test_quoted_false	weaker	port	tests/misc/quoting_ansi.rs:10 always passes Dialect::Postgres, so SQLite's FALSE is never checked; pass cx.db().dialect().
+quoting__test_quote_column_name	ok	na(R09)	The abstract module raises NotImplementedError here; loco-orm has no adapter-less dialect to raise from.
+quoting__test_quote_table_name	ok	na(R09)	The abstract module raises NotImplementedError here; loco-orm has no adapter-less dialect to raise from.
+quoting__test_quote_table_name_calls_quote_column_name	ok	na(R09)	Rails redefines quote_column_name on one object and sees quote_table_name use it; there is no method to redefine on a Rust value.
+quoting__test_quote_string	ok	port	Quote and backslash doubling of the abstract quoter is compared through the public raw::quoting::abstract_quote_string.
+quoting__test_quoted_date	weaker	port	tests/misc/quoting.rs L56 cuts the literal to 10 characters (unquoted(.., 10)), so a time appended to the date would not be seen; ddl::literal writes exactly %Y-%m-%d, so the whole text can be compared.
+quoting__test_quoted_timestamp_utc	weaker	port	tests/misc/quoting.rs L62 cuts to 19 characters and hides that PostgreSQL writes "YYYY-mm-dd HH:MM:SS.000000+00" (loco-orm/src/render/ddl.rs:251) where Rails' quoted_date has neither fraction nor offset; compare whole and record the difference.
+quoting__test_quoted_timestamp_local	ok	port	tests/misc/quoting.rs:965 quotes with DefaultTimezone::Local; the process zone is UTC as in Rails' recorded run, and quoted_time_dst_local covers a real zone.
+quoting__test_quoted_time_utc	weaker	port	tests/misc/quoting.rs L80 takes 8 characters of the time of day and hides PostgreSQL's ".000000" (loco-orm/src/render/ddl.rs:256); raw::quoting::quote(&Bind::Time(..)) can be compared whole.
+quoting__test_quoted_time_local	weaker	port	tests/misc/quoting.rs:978 L91 puts the time on 2000-01-01 itself and quotes a timestamp, so quoted_time is not asked; there is no public quoted_time for an instant.
+quoting__test_quoted_time_dst_utc	weaker	port	tests/misc/quoting.rs:132 L103 quotes a full timestamp of 2000-07-01 and cuts out the time of day; quoted_time is not asked and the America/New_York zone of the Rails test is not set.
+quoting__test_quoted_time_dst_local	missing	port	tests/misc/quoting.rs:993 L116 builds the 2000-01-01 instant by hand, which is the step (change(year: 2000, month: 1, day: 1)) the Rails test protects; needs a public quoted_time(instant, zone). [was: weaker]
+quoting__test_quoted_datetime_utc	weaker	port	tests/misc/quoting.rs L124 cuts to 19 characters although the NaiveDateTime literal is already exact, so an added fraction or offset would pass; compare the whole literal.
+quoting__test_quoted_datetime_local	weaker	port	tests/misc/quoting.rs L133 never sets a local zone, so "local does not shift a DateTime" is not tested; call raw::quoting::quote_with_timezone(.., DefaultTimezone::Local) inside Cx::in_zone(&[], "America/New_York") and drop the 19-character cut.
+quoting__test_quote_nil	ok	port	NULL text of a nil value is compared from the library's literal.
+quoting__test_quote_true	weaker	port	tests/misc/quoting_ansi.rs:11 always passes Dialect::Postgres; the SQLite half of the row checks the PostgreSQL text; pass cx.db().dialect().
+quoting__test_quote_false	weaker	port	tests/misc/quoting_ansi.rs:12 always passes Dialect::Postgres; the SQLite half of the row checks the PostgreSQL text; pass cx.db().dialect().
+quoting__test_quote_float	ok	port	The float text is compared from the library's literal.
+quoting__test_quote_integer	ok	port	The integer text is compared from the library's literal.
+quoting__test_quote_bignum	ok	port	The text of an integer beyond i64 is compared from the library's literal.
+quoting__test_quote_bigdecimal	ok	port	read again: the port asserts the same
+quoting__test_dates_and_times	ok	na(R09)	Ruby defines quoted_date on an object of the test's own; there is no quoter object to override.
+quoting__test_quoting_classes	ok	compile-fail	quote(Class) raises/gives the class name in Ruby; a type is not a value in Rust and the probe fails for that reason.
+quoting__test_quote_object_instance	ok	compile-fail	Quoting an arbitrary object raises TypeError; the probe fails because the type has no SQL conversion.
+quoting__test_quote_string_no_column	ok	port	The quoted text with surrounding quotes is compared through the public raw::quoting::abstract_quote_text.
+quoting__test_quote_as_mb_chars_no_column	ok	na(R09)	ActiveSupport::Multibyte::Chars has no counterpart; a str is already character safe.
+quoting__test_quote_duration	weaker	compile-fail	The probe hands std::time::Duration to the String column Topic::title, so it fails because the column is a String and would still fail if durations were SQL values; probe loco_orm::sql::val(duration) instead.
+quoting__test_type_cast_symbol	ok	port	A symbol becomes its text as a bind; the text is compared.
+quoting__test_type_cast_date	weaker	port	tests/misc/quoting.rs L221 uses the inlined literal cut to 10 characters, not raw::quoting::type_cast, which returns Bind::Date unchanged where Rails gives the text; cut hides anything after the date.
+quoting__test_type_cast_time	weaker	port	tests/misc/quoting.rs L231 cuts to 26 characters, which hides PostgreSQL's "+00", and uses the quoted literal, not raw::quoting::type_cast.
+quoting__test_type_cast_numeric	ok	port	Integer and float pass through unchanged; both are compared.
+quoting__test_type_cast_nil	ok	port	nil stays nil; the value is compared.
+quoting__test_type_cast_unknown_should_raise_error	ok	compile-fail	TypeError for an unknown object; the probe fails because the type has no bind conversion.
+quoting__test_type_cast_duration_should_raise_error	weaker	compile-fail	The probe hands std::time::Duration to the String column Topic::title; the failure says nothing about durations, while chrono::Duration does convert (loco-orm/src/pg_value.rs:1072); probe loco_orm::sql::val(duration).
+quoting__test_quote_returns_frozen_string	ok	na(R09)	The quoted text is given as a value nobody else can change; the text is compared.
+quoting__test_type_cast_returns_frozen_value	ok	na(R09)	The cast value cannot be changed by others in Rust; the value is compared.
+relation__select__test_select_with_nil_argument	ok	compile-fail	select(nil) is ignored in Rails; select(None) does not compile (E0277) and select(Post::title) is covered elsewhere.
+relation__select__test_select_with_non_field_values	reachable	port	The probe says Post::bar does not exist, but Rails succeeds here and asserts to_sql ("SELECT 1, foo(), \"bar\" FROM .."); writable as Post::query().select((raw_expr::<i32>("1"), raw_expr::<String>("foo()"), raw_expr::<String>("\"bar\""))).to_sql_inline(dialect).
+relation__select__test_select_with_non_field_hash_values	reachable	port	Same as select_with_non_field_values with aliases: Rails succeeds and asserts the SQL; raw_expr(..).as_(Shape::column) (trait Alias, loco-orm/src/expr.rs:1586) writes each "expr AS name".
+relation__select__test_select_with_not_exists_field	ok	compile-fail	StatementInvalid for an unknown column becomes E0599 on the missing column constant.
+relation__select__test_select_with_hash_with_not_exists_field	ok	compile-fail	StatementInvalid for an unknown column in the hash form becomes E0599 on the missing column constant.
+relation__select__test_select_with_hash_array_value_with_not_exists_field	ok	compile-fail	StatementInvalid for an unknown column in the array form becomes E0599 on the missing column constant.
+relation__select__test_select_with_invalid_nested_field	ok	compile-fail	A nested value that is no field is refused: a &str is not a projection (E0277).
+relation__select__test_select_with_hash_argument_without_aliases	ok	port	tests/querying_relation/relation_xp.rs:50 reads both values of a hash select back and compares them.
+relation__select__test_reselect	ok	port	The SQL after reselect is compared with Rails' SQL.
+relation__select__test_reselect_with_default_scope_select	ok	port	reselect drops the default scope's select; the SQL is compared.
+relation__select__test_reselect_with_hash_argument	ok	port	The table-keyed hash with an alias is Post::title.as_(TitleAs::post_title); the SQL is compared.
+relation__select__test_reselect_with_one_level_hash_argument	ok	port	The one-level hash with an alias names the same column; the SQL is compared.
+relation__select__test_non_select_columns_wont_be_loaded	weaker	port	The probe covers only the missing body (L152); L151, title == "WELCOME TO THE WEBLOG" from UPPER(title) with first, preload and eager_load, is never checked; add a runtime port with select(Post::title.upper()).
+relation__select__test_aliased_select_using_as_with_joins_and_includes	weaker	port	tests/querying_relation/relation_xp.rs:73 takes the keys from the constant FieldAlias::ATTRIBUTE_NAMES, leaves out includes(:comments) and does not read field_alias from the row, so the statement's effect is not tested.
+relation__select__test_aliased_select_not_using_as_with_joins_and_includes	weaker	port	tests/querying_relation/relation_xp.rs:73-105 runs the same query as the "using AS" row, so the alias written without AS (L183) is not exercised; includes is dropped and the keys come from a constant.
+relation__select__test_star_select_with_joins_and_includes	weaker	port	tests/querying_relation/relation_xp.rs:108 takes the keys from the COLUMNS constant and leaves out includes(:comments); the loaded row is not looked at.
+relation__select__test_select_without_any_arguments	ok	compile-fail	ArgumentError for no argument becomes E0061.
+relation__select__test_select_with_block_without_any_arguments	ok	compile-fail	ArgumentError for a block together with arguments missing becomes E0061.
+test_case__test_check_connection_leaks_does_not_report_connections_held_for_reaper_maintenance	ok	na(R09)	the recorded reason holds: na(R09) D3632
+test_case__test_check_connection_leaks_does_not_report_connections_held_for_async_reaper_maintenance	ok	na(R09)	the recorded reason holds: na(R09) D3632
+timestamp__test_touching_a_record_updates_its_timestamp	ok	port	the port asserts the recorded lines L43, L44, L45, L46, L47, L48, L49, L52
+timestamp__test_touching_a_record_with_default_scope_that_excludes_it_updates_its_timestamp	weaker	port	the port asserted less than Rails; rewritten
+timestamp__test_saving_a_new_record_belonging_to_invalid_parent_with_touch_should_not_raise_exception	ok	port	the port asserts the recorded lines L337
+timestamp__test_timestamp_attributes_for_create_in_model	ok	port	the port asserts the recorded lines L561
+timestamp__test_timestamp_attributes_for_update_in_model	ok	port	the port asserts the recorded lines L566
+timestamp__test_all_timestamp_attributes_in_model	ok	port	the port asserts the recorded lines L571
+timestamp__test_index_is_created_for_both_timestamps	ok	port	the port asserts the recorded lines L660
+type_caster__connection__test_type_for_attribute_is_not_aware_of_custom_types	ok	port	the port asserts the recorded lines L14, L15
+validations__i18n_validation__test_validates_uniqueness_of_on_generated_message_name	weaker	port	the port asserted less than Rails; rewritten
+validations__i18n_validation__test_validates_associated_on_generated_message_name	weaker	port	the port asserted less than Rails; rewritten
+validations__i18n_validation__test_validates_associated_finds_custom_model_key_translation	ok	port	the port asserts the recorded lines L77
+validations__i18n_validation__test_validates_associated_finds_global_default_translation	ok	port	the port asserts the recorded lines L85
+validations__uniqueness_validation__test_validate_uniqueness_with_singleton_class	ok	na(R09)	A validation added to one object's singleton class has no Rust counterpart; rules belong to the type.
+validations__uniqueness_validation__test_validate_uniqueness_with_scope_invalid_syntax	ok	compile-fail	ArgumentError for a scope that is no column name; the probe fails on the scope option for that reason.
+validations__uniqueness_validation__test_validate_uniqueness_with_composed_attribute_scope	ok	port	The scope is the column behind the composed attribute; the valid and invalid creates are both checked.
+validations__uniqueness_validation__test_validate_uniqueness_scoped_to_defining_class	missing	port	`uniqueness-of-a-kind-sees-siblings`, see ported_rows_9.md; the recorded assertions L261, L264, L269 are checked before the gap
+validations__uniqueness_validation__test_validate_straight_inheritance_uniqueness	weaker	port	tests/validations/validations__uniqueness_validation.rs:945 uses one hand-written MiWizard with type_ set by hand for all three classes, so a rule inherited down the class tree is not tested, only its outcome values.
+validations__uniqueness_validation__test_validate_uniqueness_with_non_callable_conditions_is_not_supported	ok	compile-fail	ArgumentError for conditions that cannot be called becomes E0618 on the non-function value.
+validations__uniqueness_validation__test_validate_uniqueness_of_custom_primary_key	reachable	port	The probe says a record's key cannot be changed, but ChangeSetOne::rekey (loco-orm/src/write/changeset.rs:211) does it; key2.change().rekey(10).validate_with().on(&tx) with #[validate(uniqueness)] on the key can check the taken error.
+validations__uniqueness_validation__test_validate_uniqueness_without_primary_key	weaker	port	The probe covers only L597 (no change() on a keyless model); L592 (a new name is valid) and L593 (a taken name is not) are writable with Dashboard::new().set(..).validate_with() and are not checked.
+validations__uniqueness_validation__test_validate_uniqueness_ignores_itself_when_primary_key_changed	reachable	port	The probe says the key cannot be changed, but t.change().rekey(Id::new(id + 1)) does it (loco-orm/src/write.rs:4197, used in tests/persistence/dy.rs:30); unique_taken leaves out the stored key, so valid and update can be checked.
+validations__uniqueness_validation__test_new_record	ok	port	With a covering unique index a new record is still checked; the query count is compared with Rails' argument.
+validations__uniqueness_validation__test_changing_non_unique_attribute	ok	port	An update of another column of a record under a covering index runs no uniqueness query; the count is compared.
+validations__uniqueness_validation__test_changing_unique_attribute	ok	port	An update of the unique column runs the uniqueness query; the count is compared.
+validations__uniqueness_validation__test_changing_non_unique_attribute_and_unique_attribute_is_nil	ok	port	With a NULL unique column the check still runs because an index lets NULLs repeat; the count is compared.
+validations__uniqueness_validation__test_conditions	ok	port	With a conditions option the check always runs; the count is compared.
+validations__uniqueness_validation__test_case_sensitive	ok	port	With a case_sensitive option the check always runs; the count is compared.
+validations__uniqueness_validation__test_partial_index	ok	port	A partial index does not cover the rule, so the check runs; the count is compared.
+validations__uniqueness_validation__test_non_unique_index	ok	port	A plain index does not cover the rule, so the check runs; the count is compared.
+validations__uniqueness_validation__test_scope	ok	port	An index over the column and its scope covers a scoped rule; the counts per changed column are compared.
+validations__uniqueness_validation__test_uniqueness_on_relation	ok	port	The rule on a belongs_to key is covered by its unique index; the count is compared.
+validations__uniqueness_validation__test_index_of_sublist_of_columns	ok	port	An index over fewer columns than the rule names covers it; the count is compared.
+validations__uniqueness_validation__test_index_of_columns_list_and_extra_columns	ok	port	An index with an extra column does not cover the rule, so the check runs; the count is compared.
+validations__uniqueness_validation__test_expression_index	ok	port	An expression index does not cover the rule (PostgreSQL only, as in Rails); the count is compared.
+arel__attributes__test_responds_to_lower	weaker	port	the port asserted less than Rails; rewritten
+arel__attributes__test_equality_is_equal_with_equal_ivars	ok	port	the port asserts the recorded lines 
+arel__attributes__test_equality_is_not_equal_with_different_ivars	ok	port	the port asserts the recorded lines 
+arel__nodes__case__test_case_initialize_sets_case_expression_from_first_argument	reachable	port	exempt but writable; ported (D4401)
+arel__nodes__case__test_case_initialize_sets_default_case_from_second_argument	reachable	port	exempt but writable; ported (D4401)
+arel__nodes__case__test_case_clone_clones_case_conditions_and_default	ok	na(R09)	the recorded reason holds: na(R09) D2226
+arel__nodes__case__test_case_equality_is_equal_with_equal_ivars	ok	port	the port asserts the recorded lines 
+arel__nodes__case__test_case_equality_is_not_equal_with_different_ivars	ok	port	the port asserts the recorded lines 
+arel__nodes__case__test_case_as_allows_aliasing	ok	na(R12)	the recorded reason holds: na(R12) 
+arel__nodes__node__test_includes_factory_methods	ok	na(R09)	the recorded reason holds: na(R09) D2226
+arel__nodes__node__test_all_nodes_are_nodes	ok	na(R09)	the recorded reason holds: na(R09) D2226
+arel__nodes__select_statement__test_clone_clones_cores	ok	na(R09)	the recorded reason holds: na(R09) D2226
+arel__visitors__postgres__test_should_escape_limit	ok	compile-fail	the recorded reason holds: compile-fail 
+arel__visitors__postgres__test_should_support_distinct_on	ok	port	the port asserts the recorded lines 
+arel__visitors__postgres__test_should_support_distinct	ok	port	the port asserts the recorded lines 
+arel__visitors__postgres__test_nodes_infixoperation_should_handle_contains	reason	port	recorded reason corrected (D4402)
+arel__visitors__postgres__test_nodes_infixoperation_should_handle_overlaps	reason	port	recorded reason corrected (D4402)

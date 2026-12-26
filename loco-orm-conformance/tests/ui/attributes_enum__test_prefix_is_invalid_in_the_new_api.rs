@@ -1,17 +1,20 @@
-// enum_test.rb:862 `enum :status, [..], _prefix = true` raises `ArgumentError` ("invalid option(s):
-// :_prefix"). `#[db_enum]` has no such option, so no prefixed accessor exists: `BStatus::status_proposed` is the missing item.
+// enum_test.rb:862 `enum :status, [:proposed, :written, :published], _prefix: ..` raises `ArgumentError` ("invalid option(s):
+// :_prefix"). `on(..)` names the options it takes and refuses `_prefix`.
 
 use loco_orm::prelude::*;
 
-#[db_enum(int)]
+#[db_enum(int, on(Book::status, _prefix = true))]
 pub enum BStatus {
     Proposed = 0,
     Written = 1,
     Published = 2,
 }
 
-fn main() {
-    let _ = BStatus::status_proposed;
+#[model(table_name = "books")]
+pub struct Book {
+    pub id: Id<Book, i32>,
+    #[column(default)]
+    pub status: Option<BStatus>,
 }
 
-// probe-expects: E0599
+fn main() {}

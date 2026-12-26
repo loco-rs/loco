@@ -445,32 +445,43 @@ pub fn begin(id: &str, dialect: Dialect) {
     clippy::too_long_first_doc_paragraph,
     reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
 )]
+pub fn use_class(class_part: &str) {
+    use_trace(&format!("a class containing {class_part:?}"), |t| {
+        t["class"].as_str().is_some_and(|c| c.contains(class_part))
+    });
+}
+
+/// Serve the rest of this test from the trace of the Rails test called `name`: a loop around
+/// `define_method("test_#{x}_..")` defines several tests on the row's line, and the first one
+/// recorded serves the row by default. Later `check` calls read from occurrence 0.
+///
+/// # Panics
+/// When no test on the row's line is recorded under that name.
+pub fn use_test(name: &str) {
+    use_trace(&format!("a test called {name:?}"), |t| {
+        t["name"].as_str() == Some(name)
+    });
+}
+
+/// Serve the rest of this test from the first trace on the row's line that is `wanted`.
 #[allow(
     clippy::significant_drop_tightening,
     reason = "the guard is held for the whole test step on purpose"
 )]
-pub fn use_class(class_part: &str) {
+fn use_trace(what: &str, wanted: impl Fn(&Value) -> bool) {
     let mut guard = lock(&STATE);
     let st = guard
         .as_mut()
-        .unwrap_or_else(|| panic!("oracle: use_class({class_part:?}) outside a test"));
+        .unwrap_or_else(|| panic!("oracle: {what} was asked for outside a test"));
     let line = row(&st.id).line;
     let doc = trace_file(&st.file);
     let picked = doc["tests"]
         .as_array()
         .map_or(&[][..], Vec::as_slice)
         .iter()
-        .find(|t| {
-            t["line"].as_u64() == Some(line)
-                && t["class"].as_str().is_some_and(|c| c.contains(class_part))
-        })
+        .find(|t| t["line"].as_u64() == Some(line) && wanted(t))
         .cloned()
-        .unwrap_or_else(|| {
-            panic!(
-                "oracle: `{}`: no trace test on line {line} in a class containing {class_part:?}",
-                st.id
-            )
-        });
+        .unwrap_or_else(|| panic!("oracle: `{}`: no trace on line {line} of {what}", st.id));
     st.trace = picked;
     st.seen.clear();
 }
@@ -2338,6 +2349,17 @@ pub fn check_sequence_ids<T: Ser + ?Sized>(key: &str, value: &T, id_attr: &str) 
 #[track_caller]
 pub fn check_unordered<T: Ser + ?Sized>(key: &str, value: &T) {
     verify_as(key, &value.ser(), "value", true);
+}
+
+/// Rails' `assert_async_equal expected, promise`: it records two assertions on its line, that the call answered an
+/// `ActiveRecord::Promise`, then the value. `started` is what the `*_async` call returned.
+///
+/// # Panics
+/// When the query did not start in the background, or on a mismatch, with both values.
+pub async fn check_async<T: Ser>(key: &str, started: loco_orm::Result<loco_orm::Loading<'_, T>>) {
+    let promise = started.unwrap_or_else(|e| panic!("oracle: {key}: the call failed: {e}"));
+    check(key, &promise.is_async());
+    check(key, &promise.wait().await);
 }
 
 /// `result` is the failure of a `loco_orm::query_assertions::check_*` call: Rails' `assert_raises(Minitest::Assertion)`

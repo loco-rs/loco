@@ -226,8 +226,9 @@ area = "misc"
 ruby = "test_find_by_cache_does_not_duplicate_entries"
 class = "CoreTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3611"
+status = "port"
+decision = "D4408"
+tags = ["d4408:was:na(R09)"]
 
 [[test]]
 id = "core__test_composite_pk_models_added_to_a_set"

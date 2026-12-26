@@ -2,7 +2,7 @@
 //! `my_house_population` as `:big_integer` over `decimal(.., 0)` columns: here they are
 //! `Decimal(p, 0)`, and `assert_kind_of Integer` is a decimal with no fractional digits.
 //! `test_numeric_fields_with_scale` assigns 1586.43122334 to a `decimal(10, 2)`: Rails rounds
-//! on assignment, loco-orm never does (SPEC 9.2; R04). The NaN row reads `PgNumeric` (a `numeric` that may be NaN).
+//! on assignment, as `#[column(decimal(10, 2))]` does. The NaN row reads `PgNumeric` (a `numeric` that may be NaN).
 use loco_orm_conformance::models::NumericData;
 use loco_orm_conformance::prelude::*;
 use rust_decimal::prelude::ToPrimitive;
@@ -56,9 +56,8 @@ async fn numeric_data__test_big_decimal_conditions() {
             == 1
             && saved.world_population == Some(Decimal::from(6_000_000_000_i64))),
     );
-    // `where("bank_balance > ?", 2000.0).count`: a raw fragment in Rails, a typed
-    // comparison here, so only the value is compared.
-    let n = NumericData::filter(NumericData::bank_balance.gt(Decimal::from(2000)))
+    // `NumericData.where("bank_balance > ?", 2000.0).count`
+    let n = NumericData::filter(loco_orm::raw::condition("bank_balance > ?").bind(2000.0_f64))
         .count()
         .on(&tx)
         .await;
@@ -115,22 +114,13 @@ async fn numeric_data__test_numeric_fields() {
 }
 
 // A row that was `na(R04)` (unit XN, D3302): the float and the long decimal are cast by the
-// column's precision and scale (`DecimalAttr`) as they are assigned.
+// column's precision and scale as they are assigned.
 #[tokio::test]
 async fn numeric_data__test_numeric_fields_with_scale() {
-    use loco_orm::types::cast::DecimalAttr;
-    use loco_orm::types::{AttributeInput, AttributeType};
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let bank = DecimalAttr::<10, 2>::cast(AttributeInput::Float(1_586.431_223_340))
-        .unwrap()
-        .unwrap();
-    let big = DecimalAttr::<15, 2>::cast(AttributeInput::Decimal(Decimal::new(
-        234_000_567_952_344,
-        6,
-    )))
-    .unwrap()
-    .unwrap();
+    let bank = Decimal::new(158_643_122_334, 8);
+    let big = Decimal::new(234_000_567_952_344, 6);
     let saved = NumericData::new()
         .set(NumericData::bank_balance, bank)
         .set(NumericData::big_bank_balance, big)

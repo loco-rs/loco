@@ -1,6 +1,7 @@
 //! `cipher_test.rb`, `encryptor_test.rb`, `null_encryptor_test.rb`, `encrypting_only_encryptor_test.rb`,
 //! `read_only_null_encryptor_test.rb`.
 use loco_orm::crypto::*;
+use loco_orm::key_provider::{decrypt_with, encrypt_with, DerivedSecretKeyProvider, KeyProvider};
 use loco_orm_conformance::prelude::*;
 
 use super::common::*;
@@ -177,7 +178,11 @@ async fn encryption__encryptor__test_decrypt_an_encrypted_text_with_an_invalid_k
     raises(
         "L28",
         DECRYPTION,
-        TextEncryptor::decrypt(&enc(), &encrypted, &[key("some invalid key")]),
+        decrypt_with(
+            &enc(),
+            &DerivedSecretKeyProvider::new(&["some invalid key"], SALT),
+            &encrypted,
+        ),
     );
 }
 
@@ -202,16 +207,33 @@ async fn encryption__encryptor__test_content_is_not_compressed_when_disabled() {
     check("L57", &(cipher_text.len() > content.len()));
 }
 
+/// `key_provider.stub :decryption_keys, ->(message) { [key] }`: the provider reads the tag the message carries.
+struct ByTag(Key);
+impl KeyProvider for ByTag {
+    fn encryption_key(&self) -> Res<Key> {
+        Ok(self.0.clone())
+    }
+    fn decryption_keys(&self, message: &Message) -> Res<Vec<Key>> {
+        let known = message.headers.get("key") == self.0.public_tags.get("key");
+        Ok(if known {
+            vec![self.0.clone()]
+        } else {
+            Vec::new()
+        })
+    }
+}
+
 #[tokio::test]
 async fn encryption__encryptor__test_store_custom_metadata_with_the_encrypted_data_accessible_by_the_key_provider(
 ) {
     let _cx = Cx::new(&[]).await;
-    let mut k = key("This is my secret 256 bits key!!");
+    let mut k = Key::new(b"This is my secret 256 bits key!!".to_vec());
     k.public_tags.add("key", "my tag").unwrap();
-    let encrypted = TextEncryptor::encrypt(&enc(), b"some text", &k, false).unwrap();
+    let provider = ByTag(k);
+    let encrypted = encrypt_with(&enc(), &provider, b"some text", false).unwrap();
     check(
         "L74",
-        &string(TextEncryptor::decrypt(&enc(), &encrypted, &[k]).unwrap()),
+        &string(decrypt_with(&enc(), &provider, &encrypted).unwrap()),
     );
 }
 

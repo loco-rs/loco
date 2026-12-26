@@ -103,7 +103,7 @@ ruby = "test_time_zone_aware_attribute"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
 status = "port"
-decision = "D2406"
+decision = "D4201"
 
 [[test]]
 id = "attributes__test_nonexistent_attribute"
@@ -153,7 +153,7 @@ ruby = "test_children_inherit_custom_properties"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
 status = "port"
-decision = "D2405"
+decision = "D4201"
 
 [[test]]
 id = "attributes__test_children_can_override_parents"
@@ -242,8 +242,8 @@ area = "attributes"
 ruby = "test_array_types_can_be_specified"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "na(R09)"
-decision = "D3611"
+status = "port"
+decision = "D4201"
 dialects = ["postgres"]
 
 [[test]]
@@ -253,8 +253,8 @@ area = "attributes"
 ruby = "test_range_types_can_be_specified"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "na(R09)"
-decision = "D3611"
+status = "port"
+decision = "D4201"
 dialects = ["postgres"]
 
 [[test]]
@@ -336,8 +336,8 @@ area = "attributes"
 ruby = "test_attributes_do_not_require_a_type"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "compile-fail"
-decision = "D3539"
+status = "port"
+decision = "D4201"
 
 [[test]]
 id = "attributes__test_attributes_do_not_require_a_connection_is_established"
@@ -346,8 +346,7 @@ area = "attributes"
 ruby = "test_attributes_do_not_require_a_connection_is_established"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "na(R09)"
-decision = "D3611"
+status = "port"
 
 [[test]]
 id = "attributes__test_unknown_type_error_is_raised"
@@ -356,8 +355,8 @@ area = "attributes"
 ruby = "test_unknown_type_error_is_raised"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "compile-fail"
-decision = "D2406"
+status = "port"
+decision = "D4205"
 
 [[test]]
 id = "attributes__test_immutable_strings_by_default_changes_schema_inference_for_string_columns"
@@ -366,8 +365,8 @@ area = "attributes"
 ruby = "test_immutable_strings_by_default_changes_schema_inference_for_string_columns"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "na(R09)"
-decision = "D3611"
+status = "na(R17)"
+decision = "D4202"
 
 [[test]]
 id = "attributes__test_immutable_strings_by_default_retains_limit_information"
@@ -377,7 +376,7 @@ ruby = "test_immutable_strings_by_default_retains_limit_information"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
 status = "port"
-decision = "D254"
+decision = "D4202"
 tags = ["at:was:na(R09)"]
 
 [[test]]
@@ -387,8 +386,8 @@ area = "attributes"
 ruby = "test_immutable_strings_by_default_does_not_affect_`attribute_:foo,_:string`"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "na(R09)"
-decision = "D3611"
+status = "na(R17)"
+decision = "D4202"
 
 [[test]]
 id = "attributes__test_serialize_boolean_for_both_string_types"

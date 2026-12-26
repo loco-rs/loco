@@ -750,6 +750,63 @@ impl Node {
         }
     }
 
+    /// Whether a condition can tell one row from another: false for one every row passes
+    /// (`Cond::always()`, an absent `Option`, `all_of([])`, `!never()`, and an `AND` / `OR` of such
+    /// parts) and for one that reads no row at all (`1 = 1`). A condition no row passes does.
+    pub(crate) fn narrows(&self) -> bool {
+        self.narrows_when(true)
+    }
+
+    /// [`narrows`](Self::narrows) of the condition itself, or of its `NOT` when `holds` is false.
+    fn narrows_when(&self, holds: bool) -> bool {
+        match self {
+            Self::NoRows => holds,
+            Self::Flat(inner) => inner.narrows_when(holds),
+            Self::Not(inner) => inner.narrows_when(!holds),
+            Self::Binary(a, op @ (BinOp::And | BinOp::Or), b) => {
+                let (a, b) = (a.narrows_when(holds), b.narrows_when(holds));
+                // `NOT (a AND b)` is `NOT a OR NOT b`.
+                if matches!(op, BinOp::And) == holds {
+                    a || b
+                } else {
+                    a && b
+                }
+            }
+            _ => self
+                .truth()
+                .map_or_else(|| self.reads_the_row(), |truth| truth != holds),
+        }
+    }
+
+    /// Whether the value of an expression may differ from row to row. Anything but a constant, a
+    /// bound value and what is computed from them alone counts, raw text included.
+    fn reads_the_row(&self) -> bool {
+        match self {
+            Self::Const(_) | Self::NoRows | Self::Bind(_) => false,
+            Self::Binary(a, _, b) => a.reads_the_row() || b.reads_the_row(),
+            Self::Distinct { left, right, .. } => left.reads_the_row() || right.reads_the_row(),
+            Self::Not(a)
+            | Self::BitNot(a)
+            | Self::IsNull(a)
+            | Self::IsNotNull(a)
+            | Self::Flat(a)
+            | Self::Cast(a, _)
+            | Self::StartsWith { expr: a, .. }
+            | Self::EndsWith { expr: a, .. }
+            | Self::Contains { expr: a, .. } => a.reads_the_row(),
+            Self::Like { expr, pattern, .. } | Self::Regexp { expr, pattern, .. } => {
+                expr.reads_the_row() || pattern.reads_the_row()
+            }
+            Self::In { expr, list, .. } => {
+                expr.reads_the_row() || list.iter().any(Self::reads_the_row)
+            }
+            Self::Between { expr, low, high } => {
+                expr.reads_the_row() || low.reads_the_row() || high.reads_the_row()
+            }
+            _ => true,
+        }
+    }
+
     /// A binary comparison or arithmetic node.
     #[must_use]
     pub fn binary(self, op: BinOp, other: Self) -> Self {
@@ -970,6 +1027,8 @@ pub struct SelectAst {
     /// last are read one statement each when the query runs, and the last becomes this
     /// query's `WHERE <key> IN (<ids>)`.
     pub disabled: Option<Box<DisabledJoins>>,
+    /// What a row created through this query needs besides its own columns.
+    pub create_via: crate::write::CreateVia,
 }
 
 /// One link of a `disable_joins` chain: the rows of `table` whose `key_cols` are among the ids
@@ -1103,6 +1162,7 @@ impl SelectAst {
             unscoped: Vec::new(),
             unscoped_columns: Vec::new(),
             disabled: None,
+            create_via: crate::write::CreateVia::Values,
             pending: None,
             irreversible: None,
             irreversible_text: None,

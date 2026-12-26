@@ -1,4 +1,4 @@
-// attribute_methods_test.rb:960 `record = model.new(bonus_time: [])`: an array assigned to a time attribute is kept as given.
+// attribute_methods_test.rb:960 `record = model.new(bonus_time: [])`, then an integer: what is no time is kept as given.
 // A time column holds a time: an array or an integer cannot be assigned to it.
 
 use loco_orm::prelude::*;
@@ -6,12 +6,12 @@ use loco_orm::prelude::*;
 #[model(table_name = "topics")]
 pub struct Topic {
     pub id: Id<Topic>,
-    pub title: Option<String>,
+    pub bonus_time: Option<Time>,
 }
 
-fn probe(topic: Topic) {
-    topic.assign_bonus_time(vec![1_u8]);
+fn probe() {
+    let _ = Topic::new().set(Topic::bonus_time, Vec::<i64>::new());
+    let _ = Topic::new().set(Topic::bonus_time, 1_798_019_348_i64);
 }
 
 fn main() {}
-// probe-expects: E0599

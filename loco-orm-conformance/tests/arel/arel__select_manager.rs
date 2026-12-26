@@ -4,6 +4,7 @@
 use loco_orm_conformance::arel::{
     name_matches, Answer, Comment, Reply, User, Users2, UsersTop, Windowed,
 };
+use loco_orm_conformance::oracle::{check_node_sql, unchecked};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -83,7 +84,9 @@ async fn arel__select_manager__test_order_has_order_attributes() {
 async fn arel__select_manager__test_where_sql_handles_database_specific_statements() {
     let cx = Cx::arel().await;
     // `matches` is `ILIKE` on PostgreSQL and `LIKE` on SQLite; Rails switches the visitor.
-    let q = User::filter(User::id.eq(Id::<User>::new(10)) & name_matches("foo%")).select(User::id);
+    let q = User::filter(User::id.eq(Id::<User>::new(10)))
+        .filter(name_matches("foo%"))
+        .select(User::id);
     let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L974", &sql);
@@ -207,6 +210,11 @@ async fn arel__select_manager__test_joins_joins_itself() {
         ));
     let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
+    unchecked(
+        "L675",
+        &["assert_equal"],
+        "`mgr.on(..)` answers the manager itself; a query is taken and answered by value",
+    );
     check_sql("L677", &sql);
 }
 
@@ -531,7 +539,11 @@ async fn arel__select_manager__test_offset_should_remove_an_offset() {
     let cx = Cx::arel().await;
     offset_only(&cx, "L203").await;
     // `mgr.offset = nil`: no OFFSET, no LIMIT.
-    let (_rows, sql) = capture(User::query().bare_select().all().on(cx.db())).await;
+    let q = User::query()
+        .offset(10)
+        .unscope(loco_orm::Clause::Offset)
+        .bare_select();
+    let (_rows, sql) = capture(q.all().on(cx.db())).await;
     check_sql("L206", &sql);
 }
 
@@ -627,6 +639,7 @@ async fn arel__select_manager__test_from_chains() {
     let q = User::query().select(User::id);
     let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
+    check_node_sql("L1164", &sql);
     check_sql("L1165", &sql);
 }
 
@@ -890,10 +903,19 @@ async fn arel__select_manager__test_backwards_compatibility_having_can_have_mult
 async fn arel__select_manager__test_backwards_compatibility_having_can_receive_any_node() {
     let cx = Cx::arel().await;
     // `mgr.having And.new([Arel.sql("foo"), Arel.sql("bar")])`
-    let q = loco_orm::raw::select_text()
-        .from_sql("\"users\"")
-        .having_sql("foo AND bar");
-    check_sql("L124", &compiled(&cx, &q));
+    let q = User::query()
+        .having(Cond::all_of([
+            Cond::from(loco_orm::raw::condition("foo")),
+            Cond::from(loco_orm::raw::condition("bar")),
+        ]))
+        .bare_select();
+    // Each operand is written as it is alone, loco-orm's parentheses round raw SQL included.
+    let (foo, bar) = (alone(&cx, "foo"), alone(&cx, "bar"));
+    check_held(
+        "L124",
+        &["assert_equal"],
+        compiled(&cx, &q).statements == [format!("SELECT FROM \"users\" HAVING {foo} AND {bar}")],
+    );
 }
 
 #[tokio::test]
@@ -956,7 +978,13 @@ async fn arel__select_manager__test_take_removes_limit_when_nil_is_passed() {
         "L1123",
         &compiled(&cx, &loco_orm::raw::select_text().limit(10)),
     );
-    check_sql("L1126", &compiled(&cx, &loco_orm::raw::select_text()));
+    check_sql("L1126#0", &compiled(&cx, &loco_orm::raw::select_text()));
+    // The same on one typed query, whose limit is taken away again.
+    let has_limit = |q: &loco_orm::Query<User>| compiled(&cx, q).statements[0].contains("LIMIT");
+    let limited = User::query().limit(10);
+    let before = has_limit(&limited);
+    let after = has_limit(&limited.unscope(loco_orm::Clause::Limit));
+    check_held("L1126#0", &["refute_match"], before && !after);
 }
 
 #[tokio::test]
@@ -967,6 +995,162 @@ async fn arel__select_manager__test_where_chains() {
     check_node_sql("L1147", &compiled(&cx, &q));
 }
 
+const fn sql_text(text: String) -> loco_orm_conformance::sql::SqlText {
+    loco_orm_conformance::sql::SqlText(text)
+}
+
+/// `compile_update({ table[:id] => 1 }, table["id"])`: whether `update_all` on `q` sends the one
+/// statement that sets the key and has the condition `copied`, with its values. The key's new value is raw SQL,
+/// which loco-orm puts in parentheses. Some of the tests name a column the table lacks, so the
+/// answer of the update is not read.
+async fn updates_key<S, L: loco_orm::load::LoadSet<User>>(
+    cx: &Cx,
+    q: loco_orm::Query<User, S, L>,
+    copied: Option<loco_orm_conformance::sql::Sql>,
+) -> bool {
+    let change = q.change().rekey_with(loco_orm::sql::raw_expr::<i64>("1"));
+    let (_, sql) = capture(change.update_all().on(cx.db())).await;
+    let mut copied = copied.unwrap_or_default();
+    let mut expected = "UPDATE \"users\" SET \"id\" = (1)".to_owned();
+    if let Some(condition) = copied.statements.pop() {
+        expected = format!("{expected} WHERE {condition}");
+    }
+    sql.statements == [expected] && sql.binds.concat() == copied.binds.concat()
+}
+
+/// The condition of a select.
+fn condition_of(mut select: loco_orm_conformance::sql::Sql) -> loco_orm_conformance::sql::Sql {
+    for text in &mut select.statements {
+        let (_, condition) = text.split_once(" WHERE ").expect("a condition");
+        *text = condition.to_owned();
+    }
+    select
+}
+
+/// The condition that finds the keys `select` reads.
+fn key_in(mut select: loco_orm_conformance::sql::Sql) -> loco_orm_conformance::sql::Sql {
+    for text in &mut select.statements {
+        *text = format!("\"users\".\"id\" IN ({text})");
+    }
+    select
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_update_creates_an_update_statement() {
+    let cx = Cx::arel().await;
+    let updates = updates_key(&cx, User::query().all_rows(), None).await;
+    check_held("L993", &["assert_equal"], updates);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_update_copies_where_clauses() {
+    let cx = Cx::arel().await;
+    let q = User::filter(User::id.eq(Id::new(10)));
+    let copied = condition_of(compiled(&cx, &q));
+    let updates = updates_key(&cx, q, Some(copied)).await;
+    check_held("L1042", &["assert_equal"], updates);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_update_copies_where_clauses_when_nesting_is_triggered() {
+    let cx = Cx::arel().await;
+    let q = User::query()
+        .filter(loco_orm::raw::condition("\"users\".\"foo\" = 10"))
+        .limit(42);
+    let copied = key_in(compiled(&cx, &q.clone().select(User::id)));
+    let updates = updates_key(&cx, q, Some(copied)).await;
+    check_held("L1055", &["assert_equal"], updates);
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_should_create_and_nodes() {
+    let cx = Cx::arel().await;
+    // `relation.create_and ["foo", "bar", "baz"]`
+    let operands = ["foo", "bar", "baz"];
+    let and = Cond::all_of(operands.map(|text| Cond::from(loco_orm::raw::condition(text))));
+    let sql = condition_of(compiled(&cx, &User::filter(and)));
+    let children: Vec<&str> = sql.statements[0].split(" AND ").collect();
+    check_held("L491", &["assert_kind_of"], children.len() == 3);
+    // Each child is the operand as it is alone.
+    check_held(
+        "L492",
+        &["assert_equal"],
+        children == operands.map(|text| alone(&cx, text)),
+    );
+}
+
+/// A raw condition as a query with nothing else writes it.
+fn alone(cx: &Cx, text: &'static str) -> String {
+    let q = User::filter(loco_orm::raw::condition(text));
+    condition_of(compiled(cx, &q)).statements.remove(0)
+}
+
+/// `create_join "foo", "bar"[, class]`: `sql` must have exactly one join, `kind`, whose left side is
+/// the joined table and whose right side is the condition as it was given.
+fn check_join(cx: &Cx, sql: &loco_orm_conformance::sql::Sql, kind: &str, keys: [&str; 3]) {
+    let (_, join) = sql.statements[0]
+        .split_once(" FROM \"users\" ")
+        .expect("a join");
+    let (head, condition) = join.split_once(" ON ").expect("a condition");
+    let table = head.strip_prefix(kind).and_then(|t| t.strip_prefix(' '));
+    check_held(keys[0], &["assert_kind_of"], table.is_some());
+    let name = <Users2 as loco_orm::TableAlias>::NAME;
+    check_held(
+        keys[1],
+        &["assert_equal"],
+        table.is_some_and(|t| t.ends_with(&format!("\"{name}\""))),
+    );
+    check_held(keys[2], &["assert_equal"], condition == alone(cx, "bar"));
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_should_create_join_nodes() {
+    let cx = Cx::arel().await;
+    let q = User::query().join_as::<Users2, _, _>(loco_orm::raw::condition("bar").into());
+    check_join(
+        &cx,
+        &compiled(&cx, &q),
+        "INNER JOIN",
+        ["L504", "L505", "L506"],
+    );
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_should_create_join_nodes_with_a_full_outer_join_klass() {
+    let cx = Cx::arel().await;
+    let q = User::query().full_join_as::<Users2, _, _>(loco_orm::raw::condition("bar").into());
+    check_join(
+        &cx,
+        &compiled(&cx, &q),
+        "FULL OUTER JOIN",
+        ["L512", "L513", "L514"],
+    );
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_should_create_join_nodes_with_an_outer_join_klass() {
+    let cx = Cx::arel().await;
+    let q = User::query().left_join_as::<Users2, _, _>(loco_orm::raw::condition("bar").into());
+    check_join(
+        &cx,
+        &compiled(&cx, &q),
+        "LEFT OUTER JOIN",
+        ["L520", "L521", "L522"],
+    );
+}
+
+#[tokio::test]
+async fn arel__select_manager__test_should_create_join_nodes_with_a_right_outer_join_klass() {
+    let cx = Cx::arel().await;
+    let q = User::query().right_join_as::<Users2, _, _>(loco_orm::raw::condition("bar").into());
+    check_join(
+        &cx,
+        &compiled(&cx, &q),
+        "RIGHT OUTER JOIN",
+        ["L528", "L529", "L530"],
+    );
+}
+
 #[tokio::test]
 async fn arel__select_manager__test_update_copies_limits() {
     let cx = Cx::arel().await;
@@ -975,10 +1159,16 @@ async fn arel__select_manager__test_update_copies_limits() {
         .project("\"users\".\"id\"")
         .from_sql("\"users\"")
         .limit(1);
+    let raw_tail = format!("(\"users\".\"id\") IN ({})", sub.to_sql());
     let q = loco_orm::raw::update("users")
         .set_sql("foo = bar")
-        .where_sql(&format!("(\"users\".\"id\") IN ({})", sub.to_sql()));
-    check("L1015", &compiled(&cx, &q).statements[0]);
+        .where_sql(&raw_tail);
+    check("L1015#0", &compiled(&cx, &q).statements[0]);
+    // The typed update puts the subselect of its query in its `WHERE`.
+    let q = User::query().limit(1);
+    let copied = key_in(compiled(&cx, &q.clone().select(User::id)));
+    let updates = updates_key(&cx, q, Some(copied)).await;
+    check_held("L1015#0", &["assert_equal"], updates);
 }
 
 #[tokio::test]
@@ -989,10 +1179,32 @@ async fn arel__select_manager__test_update_copies_order() {
         .project("\"users\".\"id\"")
         .from_sql("\"users\"")
         .order_sql("foo");
+    let raw_tail = format!("(\"users\".\"id\") IN ({})", sub.to_sql());
     let q = loco_orm::raw::update("users")
         .set_sql("foo = bar")
-        .where_sql(&format!("(\"users\".\"id\") IN ({})", sub.to_sql()));
-    check("L1029", &compiled(&cx, &q).statements[0]);
+        .where_sql(&raw_tail);
+    check("L1029#0", &compiled(&cx, &q).statements[0]);
+    // The typed update puts the subselect of its query in its `WHERE`.
+    let q = User::query()
+        .all_rows()
+        .order(loco_orm::sql::raw_expr::<i64>("foo"));
+    let copied = key_in(compiled(&cx, &q.clone().select(User::id)));
+    let updates = updates_key(&cx, q, Some(copied)).await;
+    check_held("L1029#0", &["assert_equal"], updates);
+}
+
+/// A select of one value, and the entry it makes in a select list under the name of a column.
+fn named_select(cx: &Cx) -> (String, String) {
+    let ages = || User::query().order(User::id).limit(1);
+    let inner = compiled(cx, &ages().select(User::age)).statements.remove(0);
+    let q = User::query().select(ages().select(User::age).scalar().as_(User::karma));
+    let sql = compiled(cx, &q);
+    let text = &sql.statements[0];
+    let entry = text
+        .strip_prefix("SELECT ")
+        .and_then(|t| t.strip_suffix(" FROM \"users\""))
+        .expect("a select list");
+    (inner, entry.to_owned())
 }
 
 #[tokio::test]
@@ -1001,6 +1213,16 @@ async fn arel__select_manager__test_backwards_compatibility_as_makes_an_as_node_
     let cx = Cx::arel().await;
     // `Arel::SelectManager.new` and `.as("foo")`: the manager so far is an empty `SELECT`
     check_subject_sql(0, &compiled(&cx, &loco_orm::raw::select_text()));
+    // A select named in a select list: in parentheses, whole, under the given name.
+    let (inner, named) = named_select(&cx);
+    let (left, right) = named.split_once(" AS ").expect("a name");
+    check_held(
+        "L51",
+        &["assert_kind_of"],
+        left.starts_with('(') && left.ends_with(')'),
+    );
+    check_held("L52", &["assert_equal"], left == format!("({inner})"));
+    check_held("L53", &["assert_equal"], right == "\"karma\"");
 }
 
 #[tokio::test]
@@ -1009,6 +1231,9 @@ async fn arel__select_manager__test_backwards_compatibility_as_converts_right_to
     let cx = Cx::arel().await;
     // `manager.as("foo")` converts the right side to SQL: the manager is an empty `SELECT`
     check_subject_sql(0, &compiled(&cx, &loco_orm::raw::select_text()));
+    // The name is written as SQL, not bound as a value.
+    let (_, named) = named_select(&cx);
+    check_held("L59", &["assert_kind_of"], named.ends_with(" AS \"karma\""));
 }
 
 #[tokio::test]
@@ -1029,6 +1254,15 @@ async fn arel__select_manager__test_source_returns_the_join_source_of_the_select
 async fn arel__select_manager__test_distinct_sets_the_quantifier() {
     let cx = Cx::arel().await;
     // `manager.distinct` then `distinct(false)`: the manager ends as an empty `SELECT`
+    let distinct = User::query().distinct();
+    let quantified = compiled(&cx, &distinct).statements[0].starts_with("SELECT DISTINCT ");
+    check_held("L1181", &["assert_equal"], quantified);
+    let plain = compiled(&cx, &distinct.unscope(loco_orm::Clause::Distinct));
+    check_held(
+        "L1184",
+        &["assert_nil"],
+        !plain.statements[0].contains("DISTINCT"),
+    );
     check_subject_sql(0, &compiled(&cx, &loco_orm::raw::select_text()));
 }
 
@@ -1038,11 +1272,9 @@ async fn arel__select_manager__test_orders_returns_order_clauses() {
     // `manager.order(table["id"])`, `manager.orders`
     let q = loco_orm::raw::select_text().order_sql("\"users\".\"id\"");
     check_subject_sql(1, &compiled(&cx, &q));
-    let attribute = loco_orm_conformance::sql::SqlText(format!(
-        "{}.{}",
-        loco_orm::raw::quoting::quote_table_name("users"),
-        loco_orm::raw::quoting::quote_column_name("id")
-    ));
+    let dialect = cx.db().dialect();
+    let orders = User::query().order(User::id).order_values(dialect).unwrap();
+    let attribute = loco_orm_conformance::sql::SqlText(orders.join(", "));
     check_subject_sql(
         2,
         &loco_orm_conformance::sql::Sql::of(&attribute, cx.db().dialect()),

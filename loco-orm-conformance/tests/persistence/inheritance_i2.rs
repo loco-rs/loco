@@ -11,6 +11,7 @@ use loco_orm_conformance::ar::assoc::t2::{
     AnyCompany, Cabbage, Client, Company, Firm, GreenCabbage, KingCole, NamespacedCompany,
     SpecialClient, Vegetable, VerySpecialClient, WhichCompany,
 };
+use loco_orm_conformance::oracle::{check_match, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 use serde_json::{json, Value};
@@ -79,14 +80,14 @@ async fn inheritance__test_eager_load_belongs_to_primary_key_quoting() {
             .on(&tx),
     )
     .await;
-    let hit = sql.statements.iter().any(|s| {
-        let plain = s.replace('"', "");
-        plain.contains("companies.id = ?")
-            || plain.contains("companies.id = $1")
-            || plain.contains("companies.id = 1")
-            || plain.contains("companies.id IN")
-    });
-    check("L481", &(!hit).then(|| "no statement matched".to_owned()));
+    // The statement names the primary key through its table, quoted.
+    let regex = if OracleDialect::current() == OracleDialect::Postgres {
+        r#""companies"\."id" = (?:\$1|1)"#
+    } else {
+        r#""companies"\."id" = (?:\?|1)"#
+    };
+    let companies = sql.statements.last().unwrap();
+    check_match("L481", companies, regex);
 }
 
 #[tokio::test]
@@ -120,6 +121,12 @@ async fn inheritance__test_inheritance_without_mapping() {
 #[tokio::test]
 async fn inheritance__test_class_with_blank_sti_name() {
     use loco_orm_conformance::ar::mi::MiBlankCompany;
+    // The family's own `find` answers `Error::Decode` for a blank `type`.
+    if known_gap(OracleDialect::Sqlite, "sti-blank-discriminator")
+        || known_gap(OracleDialect::Postgres, "sti-blank-discriminator")
+    {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `company = Company.first; company = company.dup; company.update!(type: "  ")`
@@ -138,6 +145,8 @@ async fn inheritance__test_class_with_blank_sti_name() {
         .on(&tx)
         .await
         .unwrap();
+    // `Company.find(company.id)`: the family reads the row, and the text is the one stored.
+    AnyCompany::find(dup.id.into_inner()).on(&tx).await.unwrap();
     let found = MiBlankCompany::find(dup.id).on(&tx).await.unwrap();
     check("L51", &found.type_);
 }

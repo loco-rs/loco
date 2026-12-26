@@ -21,6 +21,11 @@ pub struct Post {
     pub author_id: Id<Author>,
 }
 
+/// `some_other_record.association(:author)` raises: a category has no author.
+fn no_association(other: &Category) {
+    let _ = other.assoc(Category::author);
+}
+
 async fn probe(db: &Db, post: Post, other: Category) -> Result<()> {
     Preloader::on(vec![post]).includes(Post::author.available([other])).run().on(db).await?;
     Ok(())

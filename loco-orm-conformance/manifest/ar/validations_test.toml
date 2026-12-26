@@ -170,7 +170,8 @@ area = "validations"
 ruby = "test_numericality_validation_with_mutation"
 class = "ValidationsTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+decision = "D4101"
 tags = ["was:na(R11)", "r17:mutable Ruby string / overridden getter has no typed equivalent"]
 
 [[test]]

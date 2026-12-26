@@ -2,7 +2,9 @@
 //! Each owner's log (`post_log`, `developers_log`, `log`) is the process-wide `take_cb_log`.
 #![allow(non_snake_case)]
 use crate::common::relation;
+use loco_orm::{Member, Owner};
 use loco_orm_conformance::ar::au::*;
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts, :authors, :author_addresses, :projects, :developers`.
@@ -192,7 +194,7 @@ async fn associations__callbacks__test_has_many_callbacks_halt_execution_when_ab
     }
     let (rows, sql) = capture(author.related(CbAuthor::posts_with_callbacks).all().on(&tx)).await;
     check_relation_sql("L70", &sql);
-    rows.expect("posts");
+    loco_orm_conformance::oracle::check_passes("L70#0", rows.expect("posts").is_empty());
 }
 
 #[tokio::test]
@@ -380,26 +382,61 @@ async fn associations__callbacks__test_has_and_belongs_to_many_add_callback() {
     check("L120", &log);
 }
 
+/// The test's own project class: `before_add` keeps the record it is told about (`dev`) and whether it was new.
+#[model(table_name = "projects")]
+#[has_and_belongs_to_many(
+    developers_with_callbacks: CbDeveloper,
+    join_table = "developers_projects",
+    foreign_key = "project_id",
+    association_foreign_key = "developer_id",
+    before_add = hear_developer
+)]
+pub struct HearingProject {
+    pub id: Id<HearingProject>,
+}
+
+static HEARD: std::sync::Mutex<Vec<(bool, Option<String>)>> = std::sync::Mutex::new(Vec::new());
+
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "the callback shape this fn is registered as"
+)]
+fn hear_developer(_: Owner<'_, HearingProject>, dev: Member<'_, CbDeveloper>) -> Result<()> {
+    HEARD.lock().unwrap().push(match dev {
+        Member::New(values) => (true, values.get(CbDeveloper::name)),
+        Member::Stored(row) => (false, row.name.clone()),
+    });
+    Ok(())
+}
+
 #[tokio::test]
 async fn associations__callbacks__test_has_and_belongs_to_many_before_add_called_before_save() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let project = CbProject::new().create().on(&tx).await.expect("create!");
+    let project = HearingProject::new()
+        .create()
+        .on(&tx)
+        .await
+        .expect("create!");
     let alice = CbDeveloper::new().set(CbDeveloper::name, "alice");
     // `rec.developers_with_callbacks << alice`: `before_add` hears a record with no id yet.
     let alice = project
-        .assoc(CbProject::developers_with_callbacks)
+        .assoc(HearingProject::developers_with_callbacks)
         .create(alice)
         .on(&tx)
         .await
         .expect("<<");
-    let log = take_cb_log();
-    check("L140", &!log.is_empty());
-    check(
-        "L141",
-        &log.first()
-            .is_some_and(|entry| entry == "before_adding<new>"),
+    let heard = std::mem::take(&mut *HEARD.lock().unwrap());
+    // `assert_equal alice, dev`: the record compared by its id, which it got after the callback; the callback
+    // reads the name it was built with.
+    check_held(
+        "L139",
+        &["assert_equal"],
+        heard.len() == 1 && heard[0].1 == alice.name && alice.name.as_deref() == Some("alice"),
     );
+    let new_dev = heard.first().map(|(new, _)| *new);
+    check("L140", &new_dev);
+    check("L141", &new_dev.unwrap_or(false));
     // the pushed record is stored now: it has an id (`assert_not_predicate alice, :new_record?`)
     check("L142", &(*alice.id.get() > 0));
 }

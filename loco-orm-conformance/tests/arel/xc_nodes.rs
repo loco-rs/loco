@@ -6,6 +6,24 @@ use loco_orm_conformance::arel::{Named, User, UserClock};
 use loco_orm_conformance::oracle::check_node_sql;
 use loco_orm_conformance::prelude::*;
 
+use super::xc_nodes2::{alias_name, text};
+
+/// `BindParam.new(value)` as the condition of a statement.
+fn bind_param<T: loco_orm::types::SqlType>(value: T) -> Sql {
+    let bind = loco_orm::raw::condition("?").bind(value);
+    Sql::of(&User::filter(bind).select(User::id), pg())
+}
+
+/// Two nodes are equal when they compile to the same text with the same values.
+fn same(a: &Sql, b: &Sql) -> bool {
+    a.only() == b.only() && format!("{:?}", a.binds) == format!("{:?}", b.binds)
+}
+
+/// Rails' `wont_equal`.
+fn check_differs(key: &str, a: &Sql, b: &Sql) {
+    loco_orm_conformance::oracle::check_held(key, &["refute_equal"], !same(a, b));
+}
+
 /// A held comparison against an `assert`-family record (D2119): `check_held` with every kind these rows use.
 fn check_holds(key: &str, held: bool) {
     loco_orm_conformance::oracle::check_held(
@@ -30,42 +48,31 @@ const fn pg() -> loco_orm::Dialect {
 #[tokio::test]
 async fn arel__nodes__as__test_as_makes_an_as_node() {
     let _cx = Cx::arel().await;
-    let sql = Sql::of(&User::query().select(User::id.raw().as_(Named::foo)), pg());
-    check_node_sql("L12", &Sql::of(&User::query().select(User::id), pg()));
-    let text = sql.only();
-    check(
-        "L13",
-        &text
-            .rsplit(" AS ")
-            .next()
-            .unwrap_or("")
-            .split(" FROM ")
-            .next()
-            .unwrap_or("")
-            .trim_matches('"'),
+    let node = User::id.raw().as_(Named::foo);
+    let dot = node.to_dot();
+    let sql = Sql::of(&User::query().select(node), pg());
+    let (left, _) = sql.only().rsplit_once(" AS ").expect("an alias");
+    check_node_sql(
+        "L12",
+        &text(left.strip_prefix("SELECT ").expect("a select")),
     );
+    check("L13", &alias_name(&dot));
 }
 
-/// `attr.as("foo")`: the right side is literal SQL, an alias name written as it is.
+/// `attr.as("foo")`: the right side is literal SQL, which the graph of the node names.
 #[tokio::test]
 async fn arel__nodes__as__test_as_converts_right_to_sqlliteral_if_a_string() {
     let _cx = Cx::arel().await;
-    let sql = Sql::of(&User::query().select(User::id.raw().as_(Named::foo)), pg());
-    check_holds(
-        "L19",
-        sql.only().contains(" AS foo") || sql.only().contains(" AS \"foo\""),
-    );
+    let named = User::id.raw().as_(Named::foo);
+    check_holds("L19", alias_name(&named.to_dot()) == "foo");
 }
 
 /// `attr.as(:foo)`: a symbol is turned into the same literal.
 #[tokio::test]
 async fn arel__nodes__as__test_as_converts_right_to_sqlliteral_if_a_symbol() {
     let _cx = Cx::arel().await;
-    let sql = Sql::of(&User::query().select(User::id.raw().as_(Named::foo)), pg());
-    check_holds(
-        "L25",
-        sql.only().contains(" AS foo") || sql.only().contains(" AS \"foo\""),
-    );
+    let named = User::id.raw().as_(Named::foo);
+    check_holds("L25", alias_name(&named.to_dot()) == "foo");
 }
 
 /// The expression of the only `ORDER BY` term of `text`, without its direction.
@@ -108,44 +115,43 @@ async fn arel__nodes__descending__test_reverse() {
 #[tokio::test]
 async fn arel__nodes__bind_param__test_is_equal_to_other_bind_params_with_the_same_value() {
     let _cx = Cx::arel().await;
-    let one = Sql::of(
-        &User::filter(User::id.eq(Id::new(1))).select(User::id),
-        pg(),
-    );
-    let other = Sql::of(
-        &User::filter(User::id.eq(Id::new(1))).select(User::id),
-        pg(),
-    );
-    check_node_sql("L9", &one);
-    check_node_sql("L10", &other);
+    check_node_sql("L9", &bind_param(1_i64));
+    check_holds("L9#0", same(&bind_param(1_i64), &bind_param(1_i64)));
+    let foo = || bind_param("foo".to_owned());
+    check_node_sql("L10", &foo());
+    check_holds("L10#0", same(&foo(), &foo()));
 }
 
 #[tokio::test]
 async fn arel__nodes__bind_param__test_is_not_equal_to_other_nodes() {
     let _cx = Cx::arel().await;
-    let sql = Sql::of(
-        &User::filter(User::id.eq(Id::new(1))).select(User::id),
-        pg(),
-    );
-    check_node_sql("L14", &sql);
+    let none = loco_orm::raw::condition("?").bind_null();
+    let none = Sql::of(&User::filter(none).select(User::id), pg());
+    check_node_sql("L14", &none);
+    let other = User::filter(loco_orm::raw::condition("NULL")).select(User::id);
+    check_differs("L14#0", &none, &Sql::of(&other, pg()));
 }
 
 #[tokio::test]
 async fn arel__nodes__bind_param__test_is_not_equal_to_bind_params_with_different_values() {
     let _cx = Cx::arel().await;
-    let sql = Sql::of(
-        &User::filter(User::id.eq(Id::new(1))).select(User::id),
-        pg(),
-    );
-    check_node_sql("L18", &sql);
+    check_node_sql("L18", &bind_param(1_i64));
+    check_differs("L18#0", &bind_param(1_i64), &bind_param(2_i64));
 }
 
 /// `table[:timestamp].extract("date")` then `.as("foo")` leaves the extract as it was.
 #[tokio::test]
 async fn arel__nodes__extract__test_as_should_not_mutate_the_extract() {
     let _cx = Cx::arel().await;
-    let q = UserClock::query().select(extract(DatePart::Date, UserClock::timestamp));
-    check_node_sql("L26", &Sql::of(&q, pg()));
+    let field = extract(DatePart::Date, UserClock::timestamp);
+    let before = Sql::of(&UserClock::query().select(field.clone()), pg());
+    let aliased = Sql::of(
+        &UserClock::query().select(field.clone().as_(Named::foo)),
+        pg(),
+    );
+    let after = Sql::of(&UserClock::query().select(field), pg());
+    check_node_sql("L26", &after);
+    check_holds("L26#0", same(&after, &before) && !same(&after, &aliased));
 }
 
 fn distinct(texts: &[String]) -> usize {

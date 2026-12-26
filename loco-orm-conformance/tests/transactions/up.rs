@@ -9,6 +9,7 @@
 
 use loco_orm_conformance::ar::tx::{self, CreateRaise, Plan, TxTopic};
 use loco_orm_conformance::models::Topic;
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["topics"];
@@ -60,6 +61,11 @@ async fn transactions__test_callback_rollback_in_create() {
         check("L735", &!stored(&tx, "A new topic").await);
         // `new_topic.id` is still nil: a failed create has no record to carry an id.
         check("L737", &created.as_ref().ok().map(|t| *t.id.get()));
+        unchecked(
+            "L741",
+            &["assert_equal"],
+            "has_attribute?(id): the columns of a draft are those of its type",
+        );
     }
 }
 

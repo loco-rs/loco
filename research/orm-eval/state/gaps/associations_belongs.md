@@ -1,0 +1,6 @@
+# Gaps of the `associations_belongs` tests
+
+| area | row id | missing capability | suggested API | SPEC |
+|---|---|---|---|---|
+| associations | `counter-cache-predicates`: counter_cache__test_active_counter_cache | with an active counter cache `size` is read from the owner's column, but `related(..).is_empty()`, `.exists()` and `.has_none()` still send a statement; Rails answers `empty?`, `any?` and `none?` from the counter too. The answers are right, one statement each too many | the three predicates on the association proxy (`owner.assoc(R)`), next to `size` | n/a |
+| associations | `counter-cache-in-memory` (replaces the "resolved" row in `GAPS-PP.md`): counter_cache__test_counters_are_updated_both_in_memory_and_in_the_database_on_create, counter_cache__test_counter_caches_are_updated_in_memory_when_the_default_value_is_nil, counter_cache__test_inactive_counter_cache | `Graph::create(car).has_many(Car::engines, ..).save()` writes the engines and moves the stored counter to 2, but the `Car` it returns still holds the counter it was created with (0 or `None`), without an error; Rails adds each saved child to the owner in memory | the graph writer adds the children it inserted to the counter field of the owner it returns | 6.6 |

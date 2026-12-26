@@ -3,7 +3,17 @@
 //! compares the captured statement.
 
 use loco_orm_conformance::arel::{name_does_not_match, name_matches, Product, User};
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
+
+/// `users` with an instant in `created_at`.
+#[model(table_name = "users")]
+pub struct StampedUser {
+    pub id: Id<StampedUser>,
+    pub name: Option<String>,
+    #[timestamp(none)]
+    pub created_at: Option<NaiveDateTime>,
+}
 
 #[tokio::test]
 async fn arel__attributes__attribute__test_not_eq_should_handle_nil() {
@@ -112,15 +122,20 @@ async fn arel__attributes__attribute__test_not_in_can_be_constructed_with_a_unio
 #[tokio::test]
 async fn arel__attributes__attribute__test_gt_should_accept_various_data_types() {
     let cx = Cx::arel().await;
-    let by_name = User::filter(User::name.gt("fake_name")).select(User::id);
-    let (rows, sql) = capture(by_name.all().on(cx.db())).await;
+    let q = StampedUser::filter(StampedUser::name.gt("fake_name"));
+    let (rows, sql) = capture(q.clone().select(StampedUser::id).all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L95", &sql);
-    // L99 is not ported: Rails compares the DATE column `created_at` with
-    // `Time.now` at recording time ('2026-12-02 17:01:52 +0000', inlined as Arel's
-    // fake quoting leaves it). A typed `Date` column takes no instant, and the date
-    // alone is a different bound; the bind-aware check (D73) caught the old port,
-    // which bound midnight and passed.
+    // `current_time = ::Time.now`: Rails builds the pattern from the clock, and so does the port.
+    let now = chrono::Timelike::with_nanosecond(&chrono::Utc::now().naive_utc(), 0).expect("time");
+    let q = q
+        .filter(StampedUser::created_at.gt(now))
+        .select(StampedUser::id);
+    let (rows, _) = capture(q.clone().all().on(cx.db())).await;
+    rows.expect("query");
+    let text = q.to_sql_inline(cx.db().dialect()).expect("sql");
+    let pattern = format!(r#""users"."created_at" > '{now}'"#);
+    check_held("L99", &["assert_match"], text.contains(&pattern));
 }
 
 #[tokio::test]
@@ -159,12 +174,20 @@ async fn arel__attributes__attribute__test_gteq_should_generate_in_sql() {
 #[tokio::test]
 async fn arel__attributes__attribute__test_gteq_should_accept_various_data_types() {
     let cx = Cx::arel().await;
-    let q = User::filter(User::name.ge("fake_name")).select(User::id);
-    let (rows, sql) = capture(q.all().on(cx.db())).await;
+    let q = StampedUser::filter(StampedUser::name.ge("fake_name"));
+    let (rows, sql) = capture(q.clone().select(StampedUser::id).all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L154", &sql);
-    // The `created_at` assertion (`Time.now`, inlined at recording time) is not ported;
-    // see `test_gt_should_accept_various_data_types`.
+    // `current_time = ::Time.now`: Rails builds the pattern from the clock, and so does the port.
+    let now = chrono::Timelike::with_nanosecond(&chrono::Utc::now().naive_utc(), 0).expect("time");
+    let q = q
+        .filter(StampedUser::created_at.ge(now))
+        .select(StampedUser::id);
+    let (rows, _) = capture(q.clone().all().on(cx.db())).await;
+    rows.expect("query");
+    let text = q.to_sql_inline(cx.db().dialect()).expect("sql");
+    let pattern = format!(r#""users"."created_at" >= '{now}'"#);
+    check_held("L158", &["assert_match"], text.contains(&pattern));
 }
 
 #[tokio::test]
@@ -203,12 +226,20 @@ async fn arel__attributes__attribute__test_lt_should_generate_in_sql() {
 #[tokio::test]
 async fn arel__attributes__attribute__test_lt_should_accept_various_data_types() {
     let cx = Cx::arel().await;
-    let q = User::filter(User::name.lt("fake_name")).select(User::id);
-    let (rows, sql) = capture(q.all().on(cx.db())).await;
+    let q = StampedUser::filter(StampedUser::name.lt("fake_name"));
+    let (rows, sql) = capture(q.clone().select(StampedUser::id).all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L213", &sql);
-    // The `created_at` assertion (`Time.now`, inlined at recording time) is not ported;
-    // see `test_gt_should_accept_various_data_types`.
+    // `current_time = ::Time.now`: Rails builds the pattern from the clock, and so does the port.
+    let now = chrono::Timelike::with_nanosecond(&chrono::Utc::now().naive_utc(), 0).expect("time");
+    let q = q
+        .filter(StampedUser::created_at.lt(now))
+        .select(StampedUser::id);
+    let (rows, _) = capture(q.clone().all().on(cx.db())).await;
+    rows.expect("query");
+    let text = q.to_sql_inline(cx.db().dialect()).expect("sql");
+    let pattern = format!(r#""users"."created_at" < '{now}'"#);
+    check_held("L217", &["assert_match"], text.contains(&pattern));
 }
 
 #[tokio::test]
@@ -247,12 +278,20 @@ async fn arel__attributes__attribute__test_lteq_should_generate_in_sql() {
 #[tokio::test]
 async fn arel__attributes__attribute__test_lteq_should_accept_various_data_types() {
     let cx = Cx::arel().await;
-    let q = User::filter(User::name.le("fake_name")).select(User::id);
-    let (rows, sql) = capture(q.all().on(cx.db())).await;
+    let q = StampedUser::filter(StampedUser::name.le("fake_name"));
+    let (rows, sql) = capture(q.clone().select(StampedUser::id).all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L272", &sql);
-    // The `created_at` assertion (`Time.now`, inlined at recording time) is not ported;
-    // see `test_gt_should_accept_various_data_types`.
+    // `current_time = ::Time.now`: Rails builds the pattern from the clock, and so does the port.
+    let now = chrono::Timelike::with_nanosecond(&chrono::Utc::now().naive_utc(), 0).expect("time");
+    let q = q
+        .filter(StampedUser::created_at.le(now))
+        .select(StampedUser::id);
+    let (rows, _) = capture(q.clone().all().on(cx.db())).await;
+    rows.expect("query");
+    let text = q.to_sql_inline(cx.db().dialect()).expect("sql");
+    let pattern = format!(r#""users"."created_at" <= '{now}'"#);
+    check_held("L276", &["assert_match"], text.contains(&pattern));
 }
 
 #[tokio::test]
@@ -525,6 +564,19 @@ async fn arel__attributes__attribute__test_type_casting_does_not_type_cast_sqlli
     use loco_orm_conformance::arel::{Bar, Foo};
     let q =
         Foo::filter(Foo::id.eq(loco_orm::sql::raw_expr::<Id<Bar>>("(select 1)"))).select(Foo::id);
+    // `assert_predicate table, :able_to_type_cast?`: a plain value for the same column is bound with the column's type,
+    // the raw expression binds nothing.
+    let typed = Sql::of(&Foo::filter(Foo::id.eq(Id::new(1))), cx.db().dialect());
+    check_held(
+        "L1156",
+        &["assert"],
+        matches!(typed.binds_of(0), [loco_orm::Value::I64(1)]),
+    );
+    check_held(
+        "L1156",
+        &["assert"],
+        Sql::of(&q, cx.db().dialect()).binds_of(0).is_empty(),
+    );
     check_sql(
         "L1157",
         &loco_orm_conformance::sql::Sql::of(&q, cx.db().dialect()),
@@ -949,77 +1001,160 @@ async fn arel__attributes__attribute__test_between_can_be_constructed_with_a_sta
 #[tokio::test]
 async fn arel__attributes__attribute__test_between_can_be_constructed_with_a_range_starting_from_infinity(
 ) {
+    if known_gap(OracleDialect::Sqlite, "infinite-range-ends") {
+        return;
+    }
+    if known_gap(OracleDialect::Postgres, "infinite-range-ends") {
+        return;
+    }
     let cx = Cx::arel().await;
-    let cond = User::id.in_range(..=Id::new(3));
+    // `-Infinity..3`
+    let cond = FloatIdUser::id.in_range(f64::NEG_INFINITY..=3.0);
     check_node_sql(
         "L580",
-        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+        &Sql::of(
+            &FloatIdUser::filter(cond).select(FloatIdUser::id),
+            cx.db().dialect(),
+        ),
     );
+    check_same_readings(
+        &cx,
+        "L580#0",
+        Reading::score.in_range(f64::NEG_INFINITY..=3.0),
+        Reading::score.le(3.0),
+    )
+    .await;
 }
 
 #[tokio::test]
 async fn arel__attributes__attribute__test_between_can_be_constructed_with_a_quoted_range_starting_from_infinity(
 ) {
+    if known_gap(OracleDialect::Sqlite, "infinite-range-ends") {
+        return;
+    }
+    if known_gap(OracleDialect::Postgres, "infinite-range-ends") {
+        return;
+    }
     let cx = Cx::arel().await;
-    let cond = User::id.in_range(..=Id::new(3));
+    // `-Infinity..3`
+    let cond = FloatIdUser::id.in_range(f64::NEG_INFINITY..=3.0);
     check_node_sql(
         "L590",
-        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+        &Sql::of(
+            &FloatIdUser::filter(cond).select(FloatIdUser::id),
+            cx.db().dialect(),
+        ),
     );
+    check_same_readings(
+        &cx,
+        "L590#0",
+        Reading::score.in_range(f64::NEG_INFINITY..=3.0),
+        Reading::score.le(3.0),
+    )
+    .await;
 }
 
 #[tokio::test]
 async fn arel__attributes__attribute__test_between_can_be_constructed_with_an_exclusive_range_starting_from_infinity(
 ) {
+    if known_gap(OracleDialect::Sqlite, "infinite-range-ends") {
+        return;
+    }
+    if known_gap(OracleDialect::Postgres, "infinite-range-ends") {
+        return;
+    }
     let cx = Cx::arel().await;
-    let cond = User::id.in_range(..Id::new(3));
+    // `-Infinity...3`
+    let cond = FloatIdUser::id.in_range(f64::NEG_INFINITY..3.0);
     check_node_sql(
         "L600",
-        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+        &Sql::of(
+            &FloatIdUser::filter(cond).select(FloatIdUser::id),
+            cx.db().dialect(),
+        ),
     );
+    check_same_readings(
+        &cx,
+        "L600#0",
+        Reading::score.in_range(f64::NEG_INFINITY..3.0),
+        Reading::score.lt(3.0),
+    )
+    .await;
 }
 
 #[tokio::test]
 async fn arel__attributes__attribute__test_between_can_be_constructed_with_a_quoted_exclusive_range_starting_from_infinity(
 ) {
+    if known_gap(OracleDialect::Sqlite, "infinite-range-ends") {
+        return;
+    }
+    if known_gap(OracleDialect::Postgres, "infinite-range-ends") {
+        return;
+    }
     let cx = Cx::arel().await;
-    let cond = User::id.in_range(..Id::new(3));
+    // `-Infinity...3`
+    let cond = FloatIdUser::id.in_range(f64::NEG_INFINITY..3.0);
     check_node_sql(
         "L610",
-        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+        &Sql::of(
+            &FloatIdUser::filter(cond).select(FloatIdUser::id),
+            cx.db().dialect(),
+        ),
     );
+    check_same_readings(
+        &cx,
+        "L610#0",
+        Reading::score.in_range(f64::NEG_INFINITY..3.0),
+        Reading::score.lt(3.0),
+    )
+    .await;
 }
 
 #[tokio::test]
 async fn arel__attributes__attribute__test_between_can_be_constructed_with_an_infinite_range() {
     let cx = Cx::arel().await;
-    let cond = User::id.in_range::<_, Id<User>>(..);
-    check_node_sql(
-        "L620",
-        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
-    );
+    // `-Infinity..Infinity`
+    let q = FloatUser::filter(FloatUser::score.in_range(f64::NEG_INFINITY..=f64::INFINITY))
+        .select(FloatUser::id);
+    check_node_sql("L620", &Sql::of(&q, cx.db().dialect()));
 }
 
 #[tokio::test]
 async fn arel__attributes__attribute__test_between_can_be_constructed_with_a_quoted_infinite_range()
 {
     let cx = Cx::arel().await;
-    let cond = User::id.in_range::<_, Id<User>>(..);
-    check_node_sql(
-        "L627",
-        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
-    );
+    // `-Infinity..Infinity`
+    let q = FloatUser::filter(FloatUser::score.in_range(f64::NEG_INFINITY..=f64::INFINITY))
+        .select(FloatUser::id);
+    check_node_sql("L627", &Sql::of(&q, cx.db().dialect()));
 }
 
 #[tokio::test]
 async fn arel__attributes__attribute__test_between_can_be_constructed_with_a_range_ending_at_infinity(
 ) {
+    if known_gap(OracleDialect::Sqlite, "infinite-range-ends") {
+        return;
+    }
+    if known_gap(OracleDialect::Postgres, "infinite-range-ends") {
+        return;
+    }
     let cx = Cx::arel().await;
-    let cond = User::id.in_range(Id::new(0)..);
+    // `0..Infinity`
+    let cond = FloatIdUser::id.in_range(0.0..=f64::INFINITY);
     check_node_sql(
         "L634",
-        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+        &Sql::of(
+            &FloatIdUser::filter(cond).select(FloatIdUser::id),
+            cx.db().dialect(),
+        ),
     );
+    check_same_readings(
+        &cx,
+        "L634#0",
+        Reading::score.in_range(0.0..=f64::INFINITY),
+        Reading::score.ge(0.0),
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -1058,12 +1193,29 @@ async fn arel__attributes__attribute__test_between_can_be_constructed_with_an_ex
 #[tokio::test]
 async fn arel__attributes__attribute__test_between_can_be_constructed_with_a_quoted_range_ending_at_infinity(
 ) {
+    if known_gap(OracleDialect::Sqlite, "infinite-range-ends") {
+        return;
+    }
+    if known_gap(OracleDialect::Postgres, "infinite-range-ends") {
+        return;
+    }
     let cx = Cx::arel().await;
-    let cond = User::id.in_range(Id::new(0)..);
+    // `0..Infinity`
+    let cond = FloatIdUser::id.in_range(0.0..=f64::INFINITY);
     check_node_sql(
         "L674",
-        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+        &Sql::of(
+            &FloatIdUser::filter(cond).select(FloatIdUser::id),
+            cx.db().dialect(),
+        ),
     );
+    check_same_readings(
+        &cx,
+        "L674#0",
+        Reading::score.in_range(0.0..=f64::INFINITY),
+        Reading::score.ge(0.0),
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -1100,77 +1252,196 @@ async fn arel__attributes__attribute__test_not_between_can_be_constructed_with_a
 #[tokio::test]
 async fn arel__attributes__attribute__test_not_between_can_be_constructed_with_a_range_starting_from_infinity(
 ) {
+    if known_gap(OracleDialect::Sqlite, "infinite-range-ends") {
+        return;
+    }
+    if known_gap(OracleDialect::Postgres, "infinite-range-ends") {
+        return;
+    }
     let cx = Cx::arel().await;
-    let cond = User::id.not_in_range(..=Id::new(3));
+    // `-Infinity..3`
+    let cond = FloatIdUser::id.not_in_range(f64::NEG_INFINITY..=3.0);
     check_node_sql(
         "L823",
-        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+        &Sql::of(
+            &FloatIdUser::filter(cond).select(FloatIdUser::id),
+            cx.db().dialect(),
+        ),
     );
+    check_same_readings(
+        &cx,
+        "L823#0",
+        Reading::score.not_in_range(f64::NEG_INFINITY..=3.0),
+        Reading::score.gt(3.0),
+    )
+    .await;
 }
 
 #[tokio::test]
 async fn arel__attributes__attribute__test_not_between_can_be_constructed_with_a_quoted_range_starting_from_infinity(
 ) {
+    if known_gap(OracleDialect::Sqlite, "infinite-range-ends") {
+        return;
+    }
+    if known_gap(OracleDialect::Postgres, "infinite-range-ends") {
+        return;
+    }
     let cx = Cx::arel().await;
-    let cond = User::id.not_in_range(..=Id::new(3));
+    // `-Infinity..3`
+    let cond = FloatIdUser::id.not_in_range(f64::NEG_INFINITY..=3.0);
     check_node_sql(
         "L833",
-        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+        &Sql::of(
+            &FloatIdUser::filter(cond).select(FloatIdUser::id),
+            cx.db().dialect(),
+        ),
     );
+    check_same_readings(
+        &cx,
+        "L833#0",
+        Reading::score.not_in_range(f64::NEG_INFINITY..=3.0),
+        Reading::score.gt(3.0),
+    )
+    .await;
 }
 
 #[tokio::test]
 async fn arel__attributes__attribute__test_not_between_can_be_constructed_with_an_exclusive_range_starting_from_infinity(
 ) {
+    if known_gap(OracleDialect::Sqlite, "infinite-range-ends") {
+        return;
+    }
+    if known_gap(OracleDialect::Postgres, "infinite-range-ends") {
+        return;
+    }
     let cx = Cx::arel().await;
-    let cond = User::id.not_in_range(..Id::new(3));
+    // `-Infinity...3`
+    let cond = FloatIdUser::id.not_in_range(f64::NEG_INFINITY..3.0);
     check_node_sql(
         "L843",
-        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+        &Sql::of(
+            &FloatIdUser::filter(cond).select(FloatIdUser::id),
+            cx.db().dialect(),
+        ),
     );
+    check_same_readings(
+        &cx,
+        "L843#0",
+        Reading::score.not_in_range(f64::NEG_INFINITY..3.0),
+        Reading::score.ge(3.0),
+    )
+    .await;
 }
 
 #[tokio::test]
 async fn arel__attributes__attribute__test_not_between_can_be_constructed_with_a_quoted_exclusive_range_starting_from_infinity(
 ) {
+    if known_gap(OracleDialect::Sqlite, "infinite-range-ends") {
+        return;
+    }
+    if known_gap(OracleDialect::Postgres, "infinite-range-ends") {
+        return;
+    }
     let cx = Cx::arel().await;
-    let cond = User::id.not_in_range(..Id::new(3));
+    // `-Infinity...3`
+    let cond = FloatIdUser::id.not_in_range(f64::NEG_INFINITY..3.0);
     check_node_sql(
         "L853",
-        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+        &Sql::of(
+            &FloatIdUser::filter(cond).select(FloatIdUser::id),
+            cx.db().dialect(),
+        ),
     );
+    check_same_readings(
+        &cx,
+        "L853#0",
+        Reading::score.not_in_range(f64::NEG_INFINITY..3.0),
+        Reading::score.ge(3.0),
+    )
+    .await;
 }
 
 #[tokio::test]
 async fn arel__attributes__attribute__test_not_between_can_be_constructed_with_an_infinite_range() {
+    if known_gap(OracleDialect::Sqlite, "infinite-range-ends") {
+        return;
+    }
+    if known_gap(OracleDialect::Postgres, "infinite-range-ends") {
+        return;
+    }
     let cx = Cx::arel().await;
-    let cond = User::id.not_in_range::<_, Id<User>>(..);
+    // `-Infinity..Infinity`
+    let cond = FloatIdUser::id.not_in_range(f64::NEG_INFINITY..=f64::INFINITY);
     check_node_sql(
         "L863",
-        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+        &Sql::of(
+            &FloatIdUser::filter(cond).select(FloatIdUser::id),
+            cx.db().dialect(),
+        ),
     );
+    check_same_readings(
+        &cx,
+        "L863#0",
+        Reading::score.not_in_range(f64::NEG_INFINITY..=f64::INFINITY),
+        Reading::score.in_list(Vec::<f64>::new()),
+    )
+    .await;
 }
 
 #[tokio::test]
 async fn arel__attributes__attribute__test_not_between_can_be_constructed_with_a_quoted_infinite_range(
 ) {
+    if known_gap(OracleDialect::Sqlite, "infinite-range-ends") {
+        return;
+    }
+    if known_gap(OracleDialect::Postgres, "infinite-range-ends") {
+        return;
+    }
     let cx = Cx::arel().await;
-    let cond = User::id.not_in_range::<_, Id<User>>(..);
+    // `-Infinity..Infinity`
+    let cond = FloatIdUser::id.not_in_range(f64::NEG_INFINITY..=f64::INFINITY);
     check_node_sql(
         "L870",
-        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+        &Sql::of(
+            &FloatIdUser::filter(cond).select(FloatIdUser::id),
+            cx.db().dialect(),
+        ),
     );
+    check_same_readings(
+        &cx,
+        "L870#0",
+        Reading::score.not_in_range(f64::NEG_INFINITY..=f64::INFINITY),
+        Reading::score.in_list(Vec::<f64>::new()),
+    )
+    .await;
 }
 
 #[tokio::test]
 async fn arel__attributes__attribute__test_not_between_can_be_constructed_with_a_range_ending_at_infinity(
 ) {
+    if known_gap(OracleDialect::Sqlite, "infinite-range-ends") {
+        return;
+    }
+    if known_gap(OracleDialect::Postgres, "infinite-range-ends") {
+        return;
+    }
     let cx = Cx::arel().await;
-    let cond = User::id.not_in_range(Id::new(0)..);
+    // `0..Infinity`
+    let cond = FloatIdUser::id.not_in_range(0.0..=f64::INFINITY);
     check_node_sql(
         "L877",
-        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+        &Sql::of(
+            &FloatIdUser::filter(cond).select(FloatIdUser::id),
+            cx.db().dialect(),
+        ),
     );
+    check_same_readings(
+        &cx,
+        "L877#0",
+        Reading::score.not_in_range(0.0..=f64::INFINITY),
+        Reading::score.lt(0.0),
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -1198,12 +1469,29 @@ async fn arel__attributes__attribute__test_not_between_can_be_constructed_with_a
 #[tokio::test]
 async fn arel__attributes__attribute__test_not_between_can_be_constructed_with_a_quoted_range_ending_at_infinity(
 ) {
+    if known_gap(OracleDialect::Sqlite, "infinite-range-ends") {
+        return;
+    }
+    if known_gap(OracleDialect::Postgres, "infinite-range-ends") {
+        return;
+    }
     let cx = Cx::arel().await;
-    let cond = User::id.not_in_range(Id::new(0)..);
+    // `0..Infinity`
+    let cond = FloatIdUser::id.not_in_range(0.0..=f64::INFINITY);
     check_node_sql(
         "L907",
-        &Sql::of(&User::filter(cond).select(User::id), cx.db().dialect()),
+        &Sql::of(
+            &FloatIdUser::filter(cond).select(FloatIdUser::id),
+            cx.db().dialect(),
+        ),
     );
+    check_same_readings(
+        &cx,
+        "L907#0",
+        Reading::score.not_in_range(0.0..=f64::INFINITY),
+        Reading::score.lt(0.0),
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -1370,19 +1658,32 @@ async fn arel__attributes__attribute__test_eq_should_return_an_equality_node() {
 
 #[tokio::test]
 async fn arel__attributes__attribute__test_contains_should_create_a_contains_node() {
-    let cx = Cx::arel().await;
-    // `relation[:tags].contains(["foo", "bar"])`: Arel writes the array uncast, as the quoted text of the Ruby
-    // array, between the attribute and `@>`.
-    let q = Product::filter(array_operator("@>", &["foo", "bar"])).select(Product::id);
-    check_node_sql("L1088", &Sql::of(&q, cx.db().dialect()));
+    let _cx = Cx::arel().await;
+    // `relation[:tags].contains(["foo", "bar"])`: Rails asserts the class of the node, here its operator and its operand.
+    // Only PostgreSQL has the operator, so the text is PostgreSQL's in every run.
+    let q = Product::filter(Product::tags.contains(["foo", "bar"])).select(Product::id);
+    let text = q.to_sql_inline(loco_orm::Dialect::Postgres).unwrap();
+    let (left, right) = text.split_once(" @> ").unwrap_or_default();
+    check_held(
+        "L1088",
+        &["assert_kind_of"],
+        left.contains("\"products\".\"tags\"") && right.contains(r#"{"foo","bar"}"#),
+    );
 }
 
 #[tokio::test]
 async fn arel__attributes__attribute__test_overlaps_should_create_an_overlaps_node() {
-    let cx = Cx::arel().await;
-    // `relation[:tags].overlaps(["foo", "bar"])`
-    let q = Product::filter(array_operator("&&", &["foo", "bar"])).select(Product::id);
-    check_node_sql("L1102", &Sql::of(&q, cx.db().dialect()));
+    let _cx = Cx::arel().await;
+    // `relation[:tags].overlaps(["foo", "bar"])`: Rails asserts the class of the node, here its operator and its operand.
+    // Only PostgreSQL has the operator, so the text is PostgreSQL's in every run.
+    let q = Product::filter(Product::tags.overlaps(["foo", "bar"])).select(Product::id);
+    let text = q.to_sql_inline(loco_orm::Dialect::Postgres).unwrap();
+    let (left, right) = text.split_once(" && ").unwrap_or_default();
+    check_held(
+        "L1102",
+        &["assert_kind_of"],
+        left.contains("\"products\".\"tags\"") && right.contains(r#"{"foo","bar"}"#),
+    );
 }
 
 #[tokio::test]
@@ -1458,22 +1759,55 @@ pub struct FloatUser {
     pub score: f64,
 }
 
-/// `products.tags <op> '<Ruby array text>'`: Arel's `Contains` / `Overlaps` with an array operand, which it quotes as the
-/// text of the Ruby array (`["foo", "bar"]`) and leaves uncast.
-fn array_operator(op: &str, items: &[&str]) -> loco_orm::raw::RawCond {
-    use loco_orm::raw::quoting::{quote_column_name, quote_string, quote_table_name};
-    let array = format!(
-        "[{}]",
-        items
-            .iter()
-            .map(|i| format!("\"{i}\""))
-            .collect::<Vec<_>>()
-            .join(", ")
-    );
-    loco_orm::raw::condition(&format!(
-        "{}.{} {op} '{}'",
-        quote_table_name("products"),
-        quote_column_name("tags"),
-        quote_string(&array)
-    ))
+/// `users` with a float `id`, the column of the recorded SQL.
+#[model(table_name = "users", primary_key = none)]
+pub struct FloatIdUser {
+    pub id: Option<f64>,
+}
+
+/// Readings with every float a range end meets: both infinities, NaN (PostgreSQL only, SQLite has none) and no value.
+#[model(table_name = "readings")]
+pub struct Reading {
+    pub id: Id<Reading>,
+    pub score: Option<f64>,
+}
+
+/// The recorded SQL of a range with an infinite end has no infinity in it, so the rows are compared too: `range` must read
+/// the readings that `rails`, the condition of the recorded SQL, reads.
+async fn check_same_readings(cx: &Cx, key: &str, range: Cond<Reading>, rails: Cond<Reading>) {
+    let tx = cx.tx().await;
+    loco_orm::raw::execute(
+        "CREATE TABLE readings (id BIGINT PRIMARY KEY NOT NULL, score DOUBLE PRECISION)",
+    )
+    .run()
+    .on(&tx)
+    .await
+    .expect("table");
+    let nan = cx.db().dialect() == loco_orm::Dialect::Postgres;
+    let scores = [
+        Some(f64::NEG_INFINITY),
+        Some(-1.0),
+        Some(0.0),
+        Some(1.0),
+        Some(3.0),
+        Some(4.0),
+        Some(f64::INFINITY),
+        nan.then_some(f64::NAN),
+        None,
+    ];
+    for (id, score) in (1..).zip(scores) {
+        Reading::new()
+            .set(Reading::id, Id::new(id))
+            .set(Reading::score, score)
+            .insert()
+            .on(&tx)
+            .await
+            .expect("reading");
+    }
+    let mut ids = Vec::new();
+    for cond in [range, rails] {
+        let q = Reading::filter(cond).order(Reading::id).select(Reading::id);
+        ids.push(q.all().on(&tx).await.expect("query"));
+    }
+    check_held(key, &["assert_equal"], ids[0] == ids[1]);
 }

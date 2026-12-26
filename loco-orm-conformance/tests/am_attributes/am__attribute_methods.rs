@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 
 use loco_orm::write::tracked::AttributeMethods;
-use loco_orm_conformance::oracle::check_held;
+use loco_orm_conformance::oracle::{check_held, known_gap, Dialect};
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Map, Value};
 
@@ -108,7 +108,7 @@ async fn am__attribute_methods__test_unrelated_classes_should_not_share_attribut
 async fn am__attribute_methods__test_define_attribute_method_generates_attribute_method() {
     let _cx = Cx::active_model().await;
     check("L116", &responds_to::<ModelWithAttributes>("foo"));
-    check("L117", &ModelWithAttributes::build().foo);
+    check("L117", &send(&ModelWithAttributes::build(), "foo"));
 }
 
 /// A method of the host's own that has the name of an attribute.
@@ -182,15 +182,15 @@ async fn am__attribute_methods__test_define_attribute_method_generates_attribute
 async fn am__attribute_methods__test_define_attribute_methods_works_passing_multiple_arguments() {
     let _cx = Cx::active_model().await;
     let record = ModelWithAttributes::build();
-    check("L185", &record.foo);
-    check("L186", &record.baz);
+    check("L185", &send(&record, "foo"));
+    check("L186", &send(&record, "baz"));
 }
 
 #[tokio::test]
 async fn am__attribute_methods__test_define_attribute_methods_generates_attribute_methods() {
     let _cx = Cx::active_model().await;
     check("L194", &responds_to::<ModelWithAttributes>("foo"));
-    check("L195", &ModelWithAttributes::build().foo);
+    check("L195", &send(&ModelWithAttributes::build(), "foo"));
 }
 
 /// `alias_attribute :bar, :foo`.
@@ -372,4 +372,41 @@ async fn am__attribute_methods__test_alias_attribute_respects_user_defined_metho
     let instance = Named::build("George");
     check("L423", &instance.name);
     check("L424", &send(&instance, "nickname"));
+}
+
+/// `class ModelWithAttributes2` with its private and protected method, which are attributes here.
+mod private_attributes {
+    use super::*;
+
+    #[model(primary_key = none)]
+    pub struct ModelWithPrivate {
+        pub foo: Option<String>,
+        private_method: Option<String>,
+        pub(super) protected_method: Option<String>,
+    }
+}
+
+#[tokio::test]
+async fn am__attribute_methods__test_should_not_interfere_with_respond_to_if_the_attribute_has_a_private_protected_method(
+) {
+    use private_attributes::ModelWithPrivate;
+    if known_gap(Dialect::Sqlite, "private-field-constant")
+        || known_gap(Dialect::Postgres, "private-field-constant")
+    {
+        return;
+    }
+    let _cx = Cx::active_model().await;
+    check(
+        "L331/0:refute",
+        &responds_to::<ModelWithPrivate>("private_method"),
+    );
+    // `respond_to?(name, true)` counts the private ones too: the attribute is there.
+    let has = |name| {
+        <ModelWithPrivate as Model>::COLUMNS
+            .iter()
+            .any(|c| c.name == name)
+    };
+    check("L332", &has("private_method"));
+    check("L338", &responds_to::<ModelWithPrivate>("protected_method"));
+    check("L339", &has("protected_method"));
 }

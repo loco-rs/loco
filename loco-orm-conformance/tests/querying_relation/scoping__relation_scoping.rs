@@ -8,9 +8,8 @@
 //! (`where("name = 'David'")`) are the typed `Developer::name.eq(..)`.
 //!
 //! Not ported (D131): the rows that read `Model.current_scope` or call a class method inside the
-//! block (`current_scope_does_not_pollute_sibling_subclasses`, `scoping_is_correctly_restored`,
-//! `scoping_respects_current_class`, `scoping_with_klass_method..`, `scoping_with_query_method..`)
-//! are the ambient state itself (R17); `merge_options` asserts the text of a string condition (R03).
+//! block (`current_scope_does_not_pollute_sibling_subclasses`, `scoping_is_correctly_restored`) are the
+//! ambient state itself. A class method forwarded through a relation is a trait on `Query<M>` (D4105).
 //! The string spellings (`order("id DESC")`, `joins("JOIN ..")`) are `raw_expr` / `joins_sql` (unit XC, D2223).
 use loco_orm::sql::{abs, raw_expr};
 use loco_orm::{Clause, Scoped};
@@ -20,6 +19,7 @@ use loco_orm_conformance::ar::assoc::z1::{
 };
 use loco_orm_conformance::ar::sc::{CommentRelation, PostsComments};
 use loco_orm_conformance::models::Developer;
+use loco_orm_conformance::oracle::check_pair_equal;
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &[
@@ -82,18 +82,13 @@ async fn scoping__relation_scoping__test_reverse_order_with_arel_attribute_as_ha
     reversed("L50", Developer::query().order(Developer::id.desc()), &tx).await;
 }
 
-/// `node = Developer.arel_table[:id] + 0` is an expression node over the key (a key column has no
-/// `+ 0`; `abs` orders the same over positive keys), ordered descending.
+/// `node = Developer.arel_table[:id] + 0` is an expression node over the key, ordered descending.
 #[tokio::test]
 async fn scoping__relation_scoping__test_reverse_order_with_arel_node_as_hash() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    reversed(
-        "L55",
-        Developer::query().order(abs(Developer::id).desc()),
-        &tx,
-    )
-    .await;
+    let node = Developer::id.raw() + 0_i64;
+    reversed("L55", Developer::query().order(node.desc()), &tx).await;
 }
 
 #[tokio::test]
@@ -190,39 +185,57 @@ async fn scoping__relation_scoping__test_scoped_find_all() {
 
 #[tokio::test]
 async fn scoping__relation_scoping__test_scoped_find_select() {
-    // `Developer.select("id, name").scoping { Developer.where(name: "David").first }`: the select
-    // list rides the query (a `select` ends a `Query`, so an ambient scope cannot hold one, and the
-    // block form is the explicit chain). `select_partial` reads the row as a `Partial`.
+    // `Developer.select("id, name").scoping { Developer.where(name: "David").first }`: the scope
+    // carries the select list. A narrowed query reads no whole record, so the name is asked for,
+    // and the statement says which attributes the row has.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let developer = Developer::filter(Developer::name.eq("David"))
-        .select_partial((Developer::id, Developer::name))
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    check("L130", &developer.get(Developer::name).unwrap());
-    check("L131", &developer.has(Developer::salary));
+    let scope = Developer::query()
+        .narrow_select((Developer::id, Developer::name))
+        .scoping();
+    let (name, read) = first_of(
+        scope
+            .all()
+            .filter(Developer::name.eq("David"))
+            .select(Developer::name),
+        &tx,
+    )
+    .await;
+    check("L130", &name);
+    check("L131", &read.contains(r#""salary""#));
+}
+
+/// The first row of `select`, and the select list it was read with.
+async fn first_of<T: Send + 'static>(
+    select: loco_orm::query::Select<Developer, T>,
+    tx: &Transaction<'_>,
+) -> (T, String) {
+    let (row, sql) = loco_orm_conformance::sql::capture(select.first().on(tx)).await;
+    let list = sql.statements[0].split(" FROM ").next().unwrap().to_owned();
+    (row.unwrap().unwrap(), list)
 }
 
 #[tokio::test]
 async fn scoping__relation_scoping__test_scope_select_concatenates() {
-    // `Developer.select("id, name").scoping { Developer.select("salary").where(..).first }`: Rails
-    // concatenates the two select lists; the explicit chain names all three columns.
+    // `Developer.select("id, name").scoping { Developer.select("salary").where(..).first }`: the
+    // select list of the scope, then the query's own.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let developer = Developer::filter(Developer::name.eq("David"))
-        .select_partial((Developer::id, Developer::name, Developer::salary))
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    check("L138", &developer.get(Developer::salary).unwrap());
-    check("L139", &developer.has(Developer::id));
-    check("L140", &developer.has(Developer::name));
-    check("L141", &developer.has(Developer::salary));
+    let scope = Developer::query()
+        .narrow_select((Developer::id, Developer::name))
+        .scoping();
+    let (salary, read) = first_of(
+        scope
+            .all()
+            .filter(Developer::name.eq("David"))
+            .select(Developer::salary),
+        &tx,
+    )
+    .await;
+    check("L138", &salary);
+    check("L139", &read.contains(r#""developers"."id""#));
+    check("L140", &read.contains(r#""name""#));
+    check("L141", &read.contains(r#""salary""#));
 }
 
 #[tokio::test]
@@ -348,17 +361,17 @@ async fn scoping__relation_scoping__test_nested_exclusive_scope_for_create() {
 }
 
 /// Rails' `@welcome.comments` ignores `Comment.where("1=0").scoping` (the association has its own
-/// scope), and so does `related`: nothing reads an ambient scope. The class method
-/// `what_are_you` of the `L542` / `L547` assertions is a Ruby singleton method with no typed
-/// counterpart; only the counts are ported.
-async fn welcome_comments_count(tx: &Transaction<'_>) -> i64 {
+/// scope), and so does `related`: nothing reads an ambient scope. The count, and the class method
+/// `what_are_you` asked of the relation.
+async fn welcome_comments(tx: &Transaction<'_>) -> (i64, &'static str) {
     let welcome = ZPost::find(Id::new(1)).on(tx).await.unwrap();
-    welcome
+    let count = welcome
         .related(ZPost::comments)
         .count()
         .on(tx)
         .await
-        .unwrap()
+        .unwrap();
+    (count, welcome.related(ZPost::comments).what_are_you())
 }
 
 #[tokio::test]
@@ -367,9 +380,13 @@ async fn scoping__relation_scoping__test_nested_scope_finder() {
     let cx = Cx::new(&["comments", "posts", "people", "references"]).await;
     let tx = cx.tx().await;
     let _closed = Comment::query().none().scoping();
-    check("L541", &welcome_comments_count(&tx).await);
+    let (count, what) = welcome_comments(&tx).await;
+    check("L541", &count);
+    check("L542", &what);
     let _open = Comment::query().scoping();
-    check("L546", &welcome_comments_count(&tx).await);
+    let (count, what) = welcome_comments(&tx).await;
+    check("L546", &count);
+    check("L547", &what);
 }
 
 #[tokio::test]
@@ -378,19 +395,24 @@ async fn scoping__relation_scoping__test_none_scoping() {
     let cx = Cx::new(&["comments", "posts", "people", "references"]).await;
     let tx = cx.tx().await;
     let _none = Comment::query().none().scoping();
-    check("L553", &welcome_comments_count(&tx).await);
+    let (count, what) = welcome_comments(&tx).await;
+    check("L553", &count);
+    check("L554", &what);
     let _open = Comment::query().scoping();
-    check("L558", &welcome_comments_count(&tx).await);
+    let (count, what) = welcome_comments(&tx).await;
+    check("L558", &count);
+    check("L559", &what);
 }
 
-async fn welcome_categories_count(tx: &Transaction<'_>) -> i64 {
+async fn welcome_categories(tx: &Transaction<'_>) -> (i64, &'static str) {
     let welcome = ZPost::find(Id::new(1)).on(tx).await.unwrap();
-    welcome
+    let count = welcome
         .related(ZPost::categories)
         .count()
         .on(tx)
         .await
-        .unwrap()
+        .unwrap();
+    (count, welcome.related(ZPost::categories).what_are_you())
 }
 
 #[tokio::test]
@@ -398,9 +420,13 @@ async fn scoping__relation_scoping__test_nested_scope_finder_2() {
     let cx = Cx::new(&["posts", "categories", "categories_posts"]).await;
     let tx = cx.tx().await;
     let _closed = ZCategory::query().none().scoping();
-    check("L609", &welcome_categories_count(&tx).await);
+    let (count, what) = welcome_categories(&tx).await;
+    check("L609", &count);
+    check("L610", &what);
     let _open = ZCategory::query().scoping();
-    check("L614", &welcome_categories_count(&tx).await);
+    let (count, what) = welcome_categories(&tx).await;
+    check("L614", &count);
+    check("L615", &what);
 }
 
 #[tokio::test]
@@ -408,9 +434,13 @@ async fn scoping__relation_scoping__test_none_scoping_2() {
     let cx = Cx::new(&["posts", "categories", "categories_posts"]).await;
     let tx = cx.tx().await;
     let _none = ZCategory::query().none().scoping();
-    check("L621", &welcome_categories_count(&tx).await);
+    let (count, what) = welcome_categories(&tx).await;
+    check("L621", &count);
+    check("L622", &what);
     let _open = ZCategory::query().scoping();
-    check("L626", &welcome_categories_count(&tx).await);
+    let (count, what) = welcome_categories(&tx).await;
+    check("L626", &count);
+    check("L627", &what);
 }
 
 // ---- rows that wait for a capability (GAPS-PP) ------------------------------------------
@@ -486,76 +516,121 @@ async fn scoping__relation_scoping__test_find_with_annotation_unscope() {
 
 /// `Post.joins(comments: :post)`: the posts table is joined a second time, as
 /// `posts_comments`. `Post.first(10)` inside `scoping` reads through the scope value.
-async fn circular(key: &str, left: bool, tx: &Transaction<'_>) {
-    let rows = if left {
-        Post::query()
-            .left_joins(Post::comments)
-            .left_join_alias::<PostsComments, _, _>(Comment::post)
-            .order(Post::id.asc())
-            .limit(10)
-            .all()
-            .on(tx)
-            .await
-            .unwrap()
-    } else {
-        Post::query()
-            .joins(Post::comments)
-            .join_alias::<PostsComments, _, _>(Comment::post)
-            .order(Post::id.asc())
-            .limit(10)
-            .all()
-            .on(tx)
-            .await
-            .unwrap()
-    };
-    check(key, &rows);
+macro_rules! circular {
+    ($key:literal, $joined:expr, $tx:expr) => {{
+        let joined = $joined;
+        let scope = joined.clone().scoping();
+        let inside = scope.all().order(Post::id.asc()).limit(10).all().on($tx);
+        let rows = inside.await.unwrap();
+        check($key, &rows);
+        let direct = joined.order(Post::id.asc()).limit(10).all().on($tx);
+        check_pair_equal(concat!($key, "#0"), &rows, &direct.await.unwrap());
+    }};
 }
 
 #[tokio::test]
 async fn scoping__relation_scoping__test_circular_joins_with_scoping_does_not_crash() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    circular("L352", false, &tx).await;
+    let joined = Post::query()
+        .joins(Post::comments)
+        .join_alias::<PostsComments, _, _>(Comment::post);
+    circular!("L352", joined, &tx);
 }
 
 #[tokio::test]
 async fn scoping__relation_scoping__test_circular_left_joins_with_scoping_does_not_crash() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    circular("L359", true, &tx).await;
+    let joined = Post::query()
+        .left_joins(Post::comments)
+        .left_join_alias::<PostsComments, _, _>(Comment::post);
+    circular!("L359", joined, &tx);
 }
 
 // ---- class methods forwarded through a relation ------------------------------------------------
+
+/// `def self.what_are_you`, which each model answers for itself.
+trait WhatAreYou {
+    fn what_are_you() -> &'static str;
+}
+
+impl WhatAreYou for ZComment {
+    fn what_are_you() -> &'static str {
+        "a comment..."
+    }
+}
+
+impl WhatAreYou for ZCategory {
+    fn what_are_you() -> &'static str {
+        "a category..."
+    }
+}
+
+/// The class method asked of a relation: the model of the relation answers.
+trait Forwarded {
+    fn what_are_you(self) -> &'static str;
+}
+
+impl<M: Model + WhatAreYou> Forwarded for Query<M> {
+    fn what_are_you(self) -> &'static str {
+        M::what_are_you()
+    }
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_forwarding_of_static_methods() {
+    let cx = Cx::new(&["comments", "posts", "people", "references"]).await;
+    let tx = cx.tx().await;
+    check("L530", &ZComment::what_are_you());
+    check("L531", &welcome_comments(&tx).await.1);
+}
+
+#[tokio::test]
+async fn scoping__relation_scoping__test_forwarding_of_static_methods_2() {
+    let cx = Cx::new(&["posts", "categories", "categories_posts"]).await;
+    let tx = cx.tx().await;
+    check("L603", &ZCategory::what_are_you());
+    check("L604", &welcome_categories(&tx).await.1);
+}
 
 #[tokio::test]
 async fn scoping__relation_scoping__test_forwarding_to_scoped() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let welcome = ZPost::find(Id::new(1)).on(&tx).await.unwrap();
-    check(
-        "L535",
-        &ZComment::search_by_type("Comment")
-            .count()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
-    check(
-        "L536",
-        &welcome
-            .related(ZPost::comments)
-            .search_by_type("Comment")
-            .count()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
+    let every = ZComment::search_by_type("Comment");
+    check("L535", &every.size().on(&tx).await.unwrap());
+    let own = welcome.related(ZPost::comments).search_by_type("Comment");
+    check("L536", &own.size().on(&tx).await.unwrap());
 }
 
 // ---- STI row (unit T3, D126) -------------------------------------------------------------------
 mod sti {
+    use super::{Forwarded, WhatAreYou};
     use loco_orm_conformance::ar::assoc::t3::{Comment, SpecialComment};
     use loco_orm_conformance::prelude::*;
+
+    impl WhatAreYou for Comment {
+        fn what_are_you() -> &'static str {
+            "a comment..."
+        }
+    }
+
+    impl WhatAreYou for SpecialComment {
+        fn what_are_you() -> &'static str {
+            "a special comment..."
+        }
+    }
+
+    /// Each relation is answered by its own class, the subtype by the subtype's.
+    #[tokio::test]
+    async fn scoping__relation_scoping__test_scoping_respects_current_class() {
+        let _cx = Cx::new(super::FIXTURES).await;
+        let scope = Comment::unscoped().scoping();
+        check("L326", &scope.all().what_are_you());
+        check("L327", &SpecialComment::query().what_are_you());
+    }
 
     /// `Comment.unscoped { .. }` is a query that is not scoped; a subtype's `type IN (..)` stays
     /// on it (D116), so `SpecialComment.find(1)` of a plain comment is `RecordNotFound`.

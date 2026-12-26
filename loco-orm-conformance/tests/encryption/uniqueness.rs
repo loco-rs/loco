@@ -31,22 +31,31 @@ scheme!(
     OptOut,
     lenient(),
     const DETERMINISTIC: bool = true;
-    const DOWNCASE: bool = true;
     const SUPPORT_UNENCRYPTED: Option<bool> = Some(false);
 );
-// `deterministic: true, support_unencrypted_data: true` while the configuration refuses it.
+// `deterministic: true, support_unencrypted_data: true`.
 #[rustfmt::skip]
 scheme!(
     OptIn,
+    lenient(),
+    const DETERMINISTIC: bool = true;
+    const SUPPORT_UNENCRYPTED: Option<bool> = Some(true);
+);
+
+// `deterministic: true` and `deterministic: true, downcase: true` without support for clear text (the default).
+#[rustfmt::skip]
+scheme!(Plain, strict(), const DETERMINISTIC: bool = true;);
+#[rustfmt::skip]
+scheme!(
+    DownStrict,
     strict(),
     const DETERMINISTIC: bool = true;
     const DOWNCASE: bool = true;
-    const SUPPORT_UNENCRYPTED: Option<bool> = Some(true);
 );
 
 fn old_previous() -> &'static [Previous] {
     static P: [Previous; 1] = [Previous {
-        encryptor: lenient,
+        encryptor: strict,
         deterministic: true,
         downcase: true,
     }];
@@ -56,7 +65,7 @@ fn old_previous() -> &'static [Previous] {
 #[rustfmt::skip]
 scheme!(
     Old,
-    lenient(),
+    strict(),
     const DETERMINISTIC: bool = true;
     fn previous() -> &'static [Previous] {
         old_previous()
@@ -68,6 +77,20 @@ pub struct DownBook {
     pub id: Id<DownBook, i32>,
     #[validate(uniqueness)]
     pub name: Option<Encrypted<Down>>,
+}
+/// `EncryptedBookWithDowncaseName`, clear text refused.
+#[model(table_name = "encrypted_books")]
+pub struct DownStrictBook {
+    pub id: Id<DownStrictBook, i32>,
+    #[validate(uniqueness)]
+    pub name: Option<Encrypted<DownStrict>>,
+}
+/// `EncryptedBookWithUniquenessValidation`.
+#[model(table_name = "encrypted_books")]
+pub struct UniqueBook {
+    pub id: Id<UniqueBook, i32>,
+    #[validate(uniqueness)]
+    pub name: Option<Encrypted<Plain>>,
 }
 #[model(table_name = "encrypted_books")]
 pub struct OptOutBook {
@@ -101,14 +124,14 @@ async fn plain(tx: &Transaction<'_>, name: &str) {
 async fn encryption__uniqueness_validations__test_uniqueness_validations_work() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    DownBook::new()
-        .set(DownBook::name, Some(Encrypted::new("dune")))
+    DownStrictBook::new()
+        .set(DownStrictBook::name, Some(Encrypted::new("dune")))
         .create()
         .on(&tx)
         .await
         .unwrap();
-    let again = DownBook::new()
-        .set(DownBook::name, Some(Encrypted::new("dune")))
+    let again = DownStrictBook::new()
+        .set(DownStrictBook::name, Some(Encrypted::new("dune")))
         .create()
         .on(&tx)
         .await;
@@ -181,14 +204,14 @@ async fn encryption__uniqueness_validations__test_uniqueness_validation_does_not
 ) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    DownBook::new()
-        .set(DownBook::name, Some(Encrypted::new("dune")))
+    UniqueBook::new()
+        .set(UniqueBook::name, Some(Encrypted::new("dune")))
         .create()
         .on(&tx)
         .await
         .unwrap();
-    let again = DownBook::new()
-        .set(DownBook::name, Some(Encrypted::new("dune")))
+    let again = UniqueBook::new()
+        .set(UniqueBook::name, Some(Encrypted::new("dune")))
         .create()
         .on(&tx)
         .await;

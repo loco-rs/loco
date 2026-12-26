@@ -1,4 +1,5 @@
-// readonly_test.rb:17 `dev.readonly!` then `dev.save!` raises ReadOnlyRecord: a `Readonly<Developer>` has no `change()`, so there is nothing to save.
+// readonly_test.rb:17 `dev.readonly!` then `dev.save!` and `dev.destroy` raise ReadOnlyRecord: a `Readonly<Developer>` has no `change()`, so
+// there is nothing to save, and no `destroy`.
 
 use loco_orm::prelude::*;
 
@@ -23,6 +24,7 @@ pub struct Post {
 async fn write(db: &Db) {
     let dev = Developer::find(Id::new(1)).on(db).await.unwrap().readonly();
     let _ = dev.change();
+    let _ = dev.destroy().on(db).await;
 }
 
 fn main() {}

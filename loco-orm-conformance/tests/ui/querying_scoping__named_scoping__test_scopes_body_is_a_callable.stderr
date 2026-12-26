@@ -3,3 +3,9 @@ error: `default_scope` takes the path of a `fn(Query<Self>) -> Query<Self>` or a
   |
 5 | #[model(table_name = "posts", default_scope = Post::filter(Post::id.eq(Id::new(1))))]
   |                                               ^^^^
+
+error: `#[scopes]` found no `#[scope]` function in this block
+  --> tests/ui/querying_scoping__named_scoping__test_scopes_body_is_a_callable.rs:16:1
+   |
+16 | impl Scoped {
+   | ^^^^

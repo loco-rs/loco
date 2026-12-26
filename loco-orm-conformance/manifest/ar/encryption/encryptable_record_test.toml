@@ -390,8 +390,8 @@ area = "encryption"
 ruby = "test_can_dump_and_load_records_that_use_encryption"
 class = "ActiveRecord::Encryption::EncryptableRecordTest"
 kind = "test"
-status = "na(R17)"
-decision = "D2148"
+status = "port"
+decision = "D4355"
 tags = ["d1815:was:deferred(encryption)"]
 
 [[test]]

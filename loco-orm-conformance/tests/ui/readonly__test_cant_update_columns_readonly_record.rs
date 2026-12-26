@@ -1,4 +1,5 @@
-// readonly_test.rb:69 `dev.update_columns(..)` on a readonly record raises ReadOnlyRecord: `Readonly` has no `update_columns`.
+// readonly_test.rb:69 `dev.update_columns(..)` on a readonly record raises ReadOnlyRecord. The write is
+// `dev.change().set(..).update_columns(..)`, and a `Readonly<Developer>` has no `change()`.
 
 use loco_orm::prelude::*;
 
@@ -22,7 +23,7 @@ pub struct Post {
 
 async fn write(db: &Db) {
     let dev = Developer::find(Id::new(1)).on(db).await.unwrap().readonly();
-    let _ = dev.update_columns(db).await;
+    let _ = dev.change().set(Developer::name, "New name").update_columns().on(db).await;
 }
 
 fn main() {}

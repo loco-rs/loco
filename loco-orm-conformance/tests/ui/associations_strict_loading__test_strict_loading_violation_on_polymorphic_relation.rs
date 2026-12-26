@@ -1,5 +1,6 @@
 // strict_loading_test.rb:703 `treasure.looter` on a `strict_loading!` record raises `StrictLoadingViolationError`. A polymorphic relation is read only from a record loaded with it: `looter` on a record whose
-// query did not ask for it with `.includes(..)` does not compile ("relation ... is not loaded").
+// query did not ask for it with `.includes(..)` does not compile ("relation ... is not loaded"), and the lazy `related(..)`
+// takes no polymorphic reference.
 
 use loco_orm::prelude::*;
 
@@ -25,6 +26,7 @@ pub struct Treasure {
 async fn lazy(db: &Db) -> Result<()> {
     let treasure = Treasure::query().includes(Treasure::chest).first().on(db).await?.unwrap();
     let _ = treasure.looter();
+    let _ = treasure.related(Treasure::looter).first().on(db).await?;
     Ok(())
 }
 

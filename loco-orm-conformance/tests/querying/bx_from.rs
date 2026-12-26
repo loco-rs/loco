@@ -26,21 +26,23 @@ async fn bind_parameter__test_bind_from_join_in_subquery() {
     check("L134", &count.unwrap());
 }
 
-/// `klass.select(:description).from(klass.all)` and the `reselect` spelling: the column is
-/// quoted (`desc` is a keyword) inside and outside the derived table.
+/// `klass.select(:description).from(klass.all)` and the `reselect` spelling: `description` is
+/// `alias_attribute :description, :desc`, and the column is quoted (`desc` is a keyword) inside and
+/// outside the derived table.
 #[tokio::test]
 async fn relation__test_selecting_aliased_attribute_quotes_column_name_when_from_is_used() {
     let cx = Cx::new(&["posts"]).await;
     let tx = cx.tx().await;
+    let description = TestWithKeywordColumnName::desc;
     TestWithKeywordColumnName::new()
-        .set(TestWithKeywordColumnName::desc, "foo")
+        .set(description, "foo")
         .create()
         .on(&tx)
         .await
         .unwrap();
     let selected = TestWithKeywordColumnName::query()
         .from_query(TestWithKeywordColumnName::query())
-        .select(TestWithKeywordColumnName::desc)
+        .select(description)
         .all()
         .on(&tx)
         .await
@@ -48,8 +50,7 @@ async fn relation__test_selecting_aliased_attribute_quotes_column_name_when_from
     check("L325", &selected);
     let reselected = TestWithKeywordColumnName::query()
         .from_query(TestWithKeywordColumnName::query())
-        .select(TestWithKeywordColumnName::id)
-        .reselect(TestWithKeywordColumnName::desc)
+        .reselect(description)
         .all()
         .on(&tx)
         .await

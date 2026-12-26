@@ -235,8 +235,8 @@ pub struct Project {
 crate::ser_model!(Project);
 
 /// `Developer` with the associations `strict_loading_test.rb` loads: `mentor`, `ship`,
-/// `audit_logs` and `projects`. Rails' `strict_loading: true` association option has no
-/// counterpart: an association that was not asked for with `includes` has no accessor.
+/// `audit_logs` and `projects`. The rows that read lazily use `ar::assoc::sl`,
+/// which carries the `strict_loading` options.
 #[allow(
     clippy::too_long_first_doc_paragraph,
     reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"

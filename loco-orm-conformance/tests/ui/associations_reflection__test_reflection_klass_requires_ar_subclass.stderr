@@ -1,19 +1,22 @@
-error[E0277]: the trait bound `AccountInvalid: Model` is not satisfied
-  --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:7:28
+error[E0277]: the trait bound `InfoInvalid: Model` is not satisfied
+  --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:13:28
    |
- 7 | #[has_one(account_invalid: AccountInvalid)]
-   |                            ^^^^^^^^^^^^^^ unsatisfied trait bound
+13 | #[belongs_to(info_invalid: InfoInvalid, foreign_key = info_invalid_id)]
+   |                            ^^^^^^^^^^^ unsatisfied trait bound
    |
-help: the trait `Model` is not implemented for `AccountInvalid`
+help: the trait `Model` is not implemented for `InfoInvalid`
+  --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:10:1
+   |
+10 | pub struct InfoInvalid;
+   | ^^^^^^^^^^^^^^^^^^^^^^
+help: the following other types implement trait `Model`
   --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:12:1
    |
-12 | pub struct AccountInvalid {
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^
-help: the trait `Model` is implemented for `User`
-  --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:6:1
-   |
- 6 | #[model(table_name = "users")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+12 | #[model(table_name = "user_infos")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `UserInfoInvalid`
+...
+20 | #[model(table_name = "users")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `User`
 note: required by a bound in `loco_orm::Relation::Target`
   --> $WORKSPACE/loco-orm/src/load.rs
    |
@@ -21,29 +24,152 @@ note: required by a bound in `loco_orm::Relation::Target`
    |                  ^^^^^ required by this bound in `Relation::Target`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
-error[E0277]: the trait bound `AccountInvalid: Model` is not satisfied
-  --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:7:28
+error[E0277]: the trait bound `InfoInvalid: Keyed` is not satisfied
+  --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:12:1
    |
- 7 | #[has_one(account_invalid: AccountInvalid)]
+12 | #[model(table_name = "user_infos")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `Keyed` is not implemented for `InfoInvalid`
+  --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:10:1
+   |
+10 | pub struct InfoInvalid;
+   | ^^^^^^^^^^^^^^^^^^^^^^
+help: the following other types implement trait `Keyed`
+  --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:12:1
+   |
+12 | #[model(table_name = "user_infos")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `UserInfoInvalid`
+...
+20 | #[model(table_name = "users")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `User`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `AccountInvalid: Model` is not satisfied
+  --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:21:28
+   |
+21 | #[has_one(account_invalid: AccountInvalid, foreign_key = user_id)]
    |                            ^^^^^^^^^^^^^^ unsatisfied trait bound
    |
 help: the trait `Model` is not implemented for `AccountInvalid`
+  --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:8:1
+   |
+ 8 | pub struct AccountInvalid;
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^
+help: the following other types implement trait `Model`
   --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:12:1
    |
-12 | pub struct AccountInvalid {
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^
-help: the trait `Model` is implemented for `User`
-  --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:6:1
+12 | #[model(table_name = "user_infos")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `UserInfoInvalid`
+...
+20 | #[model(table_name = "users")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `User`
+note: required by a bound in `loco_orm::Relation::Target`
+  --> $WORKSPACE/loco-orm/src/load.rs
    |
- 6 | #[model(table_name = "users")]
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |     type Target: Model;
+   |                  ^^^^^ required by this bound in `Relation::Target`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `InfoInvalid: Model` is not satisfied
+  --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:23:27
+   |
+23 | #[has_many(info_invalids: InfoInvalid, through = user_info_invalid, source = info_invalid)]
+   |                           ^^^^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `Model` is not implemented for `InfoInvalid`
+  --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:10:1
+   |
+10 | pub struct InfoInvalid;
+   | ^^^^^^^^^^^^^^^^^^^^^^
+help: the following other types implement trait `Model`
+  --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:12:1
+   |
+12 | #[model(table_name = "user_infos")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `UserInfoInvalid`
+...
+20 | #[model(table_name = "users")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `User`
+note: required by a bound in `loco_orm::Relation::Target`
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   |     type Target: Model;
+   |                  ^^^^^ required by this bound in `Relation::Target`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `InfoInvalid: Keyed` is not satisfied
+  --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:13:28
+   |
+13 | #[belongs_to(info_invalid: InfoInvalid, foreign_key = info_invalid_id)]
+   |                            ^^^^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `Keyed` is not implemented for `InfoInvalid`
+  --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:10:1
+   |
+10 | pub struct InfoInvalid;
+   | ^^^^^^^^^^^^^^^^^^^^^^
+help: the following other types implement trait `Keyed`
+  --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:12:1
+   |
+12 | #[model(table_name = "user_infos")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `UserInfoInvalid`
+...
+20 | #[model(table_name = "users")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `User`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error[E0277]: the trait bound `AccountInvalid: Model` is not satisfied
+  --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:21:28
+   |
+21 | #[has_one(account_invalid: AccountInvalid, foreign_key = user_id)]
+   |                            ^^^^^^^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `Model` is not implemented for `AccountInvalid`
+  --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:8:1
+   |
+ 8 | pub struct AccountInvalid;
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^
+help: the following other types implement trait `Model`
+  --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:12:1
+   |
+12 | #[model(table_name = "user_infos")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `UserInfoInvalid`
+...
+20 | #[model(table_name = "users")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `User`
    = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0599]: no associated function or constant named `user_id` found for struct `AccountInvalid` in the current scope
-  --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:8:12
+  --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:21:58
    |
- 8 | pub struct User {
-   |            ^^^^ associated function or constant not found in `AccountInvalid`
-...
-12 | pub struct AccountInvalid {
+ 8 | pub struct AccountInvalid;
    | ------------------------- associated function or constant `user_id` not found for this struct
+...
+21 | #[has_one(account_invalid: AccountInvalid, foreign_key = user_id)]
+   |                                                          ^^^^^^^ associated function or constant not found in `AccountInvalid`
+
+error[E0277]: the trait bound `InfoInvalid: Model` is not satisfied
+  --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:23:27
+   |
+23 | #[has_many(info_invalids: InfoInvalid, through = user_info_invalid, source = info_invalid)]
+   |                           ^^^^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `Model` is not implemented for `InfoInvalid`
+  --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:10:1
+   |
+10 | pub struct InfoInvalid;
+   | ^^^^^^^^^^^^^^^^^^^^^^
+help: the following other types implement trait `Model`
+  --> tests/ui/associations_reflection__test_reflection_klass_requires_ar_subclass.rs:12:1
+   |
+12 | #[model(table_name = "user_infos")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `UserInfoInvalid`
+...
+20 | #[model(table_name = "users")]
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `User`
+note: required by a bound in `loco_orm::load::link_scope_merge`
+  --> $WORKSPACE/loco-orm/src/load.rs
+   |
+   | pub const fn link_scope_merge<R: Relation, T: Model>() -> Option<LinkMerge<R, T>> {
+   |                                               ^^^^^ required by this bound in `link_scope_merge`
+   = note: this error originates in the attribute macro `model` (in Nightly builds, run with -Z macro-backtrace for more info)

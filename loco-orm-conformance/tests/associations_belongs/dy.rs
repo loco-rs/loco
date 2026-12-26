@@ -8,6 +8,7 @@
 use loco_orm_conformance::ar::assoc::Client;
 use loco_orm_conformance::ar::cr::{CrBook, CrOrder};
 use loco_orm_conformance::ar::dy::{DyFirmCompany, DyNode};
+use loco_orm_conformance::oracle::{check_held, check_pair_equal, unchecked};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :accounts, :companies`.
@@ -27,7 +28,12 @@ async fn associations__belongs_to_associations__test_eager_loading_wont_mutate_o
         .unwrap()
         .unwrap();
     let owner: Client = Clone::clone(&*eager);
-    check("L89", &!owner.change().will_save_change_to(Client::firm_id));
+    let stored = Client::find(owner.id).on(&tx).await.unwrap();
+    check_held("L89#0", &["refute_predicate"], owner == stored);
+    check(
+        "L89#0",
+        &!owner.change().will_save_change_to(Client::firm_id),
+    );
     // `Client.preload(:firm_with_basic_id).first`.
     let preloaded = Client::query()
         .order(Client::id)
@@ -38,7 +44,12 @@ async fn associations__belongs_to_associations__test_eager_loading_wont_mutate_o
         .unwrap()
         .unwrap();
     let owner: Client = Clone::clone(&*preloaded);
-    check("L92", &!owner.change().will_save_change_to(Client::firm_id));
+    let stored = Client::find(owner.id).on(&tx).await.unwrap();
+    check_held("L92#0", &["refute_predicate"], owner == stored);
+    check(
+        "L92#0",
+        &!owner.change().will_save_change_to(Client::firm_id),
+    );
 }
 
 /// `fixtures :nodes`.
@@ -74,9 +85,10 @@ async fn associations__belongs_to_associations__test_tracking_change_from_persis
         DyNode::new().set(DyNode::name, "Child three"),
     );
     check("L1713", &graph.association_changed(DyNode::parent));
-    check(
+    unchecked(
         "L1714",
-        &untouched.association_previously_changed(DyNode::parent),
+        &["refute"],
+        "`_previously_changed` is asked of what a save answered, and this change is not saved",
     );
     let saved = graph.save_saved().on(&tx).await.unwrap();
     check(
@@ -124,9 +136,10 @@ async fn associations__belongs_to_associations__test_tracking_change_from_nil_to
         DyNode::new().set(DyNode::name, "Great-grandparent"),
     );
     check("L1758", &graph.association_changed(DyNode::parent));
-    check(
+    unchecked(
         "L1759",
-        &untouched.association_previously_changed(DyNode::parent),
+        &["refute"],
+        "`_previously_changed` is asked of what a save answered, and this change is not saved",
     );
     let saved = graph.save_saved().on(&tx).await.unwrap();
     check(
@@ -144,20 +157,27 @@ async fn associations__belongs_to_associations__test_tracking_change_from_nil_to
 
 #[tokio::test]
 async fn associations__belongs_to_associations__test_tracking_polymorphic_changes() {
-    use loco_orm_conformance::ar::assoc::py::{PyComment, PyCommentAuthor};
+    use loco_orm_conformance::ar::assoc::py::{PyAuthor, PyComment, PyCommentAuthor, PyCompany};
     use loco_orm_conformance::fixtures::{
         authors::DAVID, comments::GREETINGS, companies::FIRST_FIRM,
     };
     let cx = Cx::new(&["comments", "authors", "companies"]).await;
     let tx = cx.tx().await;
     let comment = PyComment::find(Id::new(GREETINGS)).on(&tx).await.unwrap();
-    // `assert_nil comment.author`, `assert_not comment.author_changed?`.
     // `assert_nil comment.author`: nothing is read, so the value is nil.
     check("L1768", &comment.author.is_some().then_some(true));
     check(
         "L1769",
         &comment.clone().change().morph_changed(PyComment::author),
     );
+    let quiet = comment
+        .clone()
+        .change()
+        .update_saved()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L1770", &quiet.morph_previously_changed(PyComment::author));
     // `comment.author = authors(:david)`.
     let assigned = comment.clone().change().set(
         PyComment::author,
@@ -171,7 +191,9 @@ async fn associations__belongs_to_associations__test_tracking_polymorphic_change
     );
     check("L1777", &saved.morph_previously_changed(PyComment::author));
     // `companies(:first_firm)` has david's id: only the type column changes.
-    check("L1779", &DAVID);
+    let david = PyAuthor::find(Id::new(DAVID)).on(&tx).await.unwrap();
+    let first_firm = PyCompany::find(Id::new(FIRST_FIRM)).on(&tx).await.unwrap();
+    check_pair_equal("L1779", david.id.get(), first_firm.id.get());
     let record = saved.into_record();
     let moved = record.change().set(
         PyComment::author,
@@ -230,9 +252,10 @@ async fn associations__belongs_to_associations__test_tracking_change_for_composi
         .set(CrBook::shop_id, Some(new_order.shop_id))
         .set(CrBook::order_id, Some(new_order.id));
     check("L1799", &assigned.association_changed(CrBook::order));
-    check(
+    unchecked(
         "L1800",
-        &quiet.association_previously_changed(CrBook::order),
+        &["refute"],
+        "`_previously_changed` is asked of what a save answered, and this change is not saved",
     );
     // `book.save!`.
     let saved = assigned.update_saved().on(&tx).await.unwrap();

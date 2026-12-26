@@ -1,14 +1,15 @@
 //! The `where.associated(..)` / `where.missing(..)` rows of `relation/where_chain_test.rb`
 //! that merge a scope of the association (D118).
 //!
-//! `where.associated(:author)` is `join(Post::author)` and `Author::id.is_not_null()`;
-//! `where.missing(:author)` is `left_joins(Post::author)` and `Author::id.is_null()`. Rails
-//! dedups `joins(:author)` with the join `associated` adds; the typed query has one join.
+//! `where.associated(:author)` is `filter(Post::author.exists())` and `where.missing(:author)` is
+//! `filter(Post::author.missing())`: a join and an `IS [NOT] NULL` test, as in Rails. `merge_joined`
+//! needs the joined table in the query's type, so the join is named again; the statement holds it once.
 //! `merge_joined(Author::filter(Author::id.eq(1)))` then replaces the `IS [NOT] NULL` test
 //! on `authors.id` (the later condition on a column wins).
 
 use loco_orm::Clause;
 use loco_orm_conformance::ar::assoc::{Author, Post};
+use loco_orm_conformance::oracle::{check_relation_sql, check_sql_tail};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :posts, :authors, :author_addresses, :comments` (`where_chain_test.rb:9`).
@@ -21,8 +22,8 @@ macro_rules! associated {
             let cx = Cx::new(FIXTURES).await;
             let tx = cx.tx().await;
             let merged = $post
+                .filter(Post::author.exists())
                 .joins(Post::author)
-                .filter(Author::id.is_not_null())
                 .merge_joined(Author::filter(Author::id.eq(Id::new(1))));
             let n = merged.count().on(&tx).await.unwrap();
             check($line, &n);
@@ -31,14 +32,14 @@ macro_rules! associated {
 }
 
 macro_rules! missing {
-    ($name:ident, $line:literal, $post:expr, $join:ident) => {
+    ($name:ident, $line:literal, $post:expr) => {
         #[tokio::test]
         async fn $name() {
             let cx = Cx::new(FIXTURES).await;
             let tx = cx.tx().await;
             let merged = $post
-                .$join(Post::author)
-                .filter(Author::id.is_null())
+                .filter(Post::author.missing())
+                .left_joins(Post::author)
                 .merge_joined(Author::filter(Author::id.eq(Id::new(1))));
             let n = merged.count().on(&tx).await.unwrap();
             check($line, &n);
@@ -54,7 +55,7 @@ macro_rules! associated_after_join {
             let cx = Cx::new(FIXTURES).await;
             let tx = cx.tx().await;
             let merged = $post
-                .filter(Author::id.is_not_null())
+                .filter(Post::author.exists())
                 .merge_joined(Author::filter(Author::id.eq(Id::new(1))));
             let n = merged.count().on(&tx).await.unwrap();
             check($line, &n);
@@ -69,7 +70,7 @@ macro_rules! missing_after_join {
             let cx = Cx::new(FIXTURES).await;
             let tx = cx.tx().await;
             let merged = $post
-                .filter(Author::id.is_null())
+                .filter(Post::author.missing())
                 .merge_joined(Author::filter(Author::id.eq(Id::new(1))));
             let n = merged.count().on(&tx).await.unwrap();
             check($line, &n);
@@ -107,8 +108,7 @@ associated_after_join!(
 missing!(
     relation__where_chain__test_missing_merged_with_scope_on_association,
     "L152",
-    Post::query(),
-    left_joins
+    Post::query()
 );
 missing_after_join!(
     relation__where_chain__test_missing_unscoped_merged_with_scope_on_association,
@@ -118,14 +118,12 @@ missing_after_join!(
 missing!(
     relation__where_chain__test_missing_unscoped_merged_joined_with_scope_on_association,
     "L160",
-    Post::query().unscope(Clause::Where),
-    left_joins
+    Post::query().unscope(Clause::Where)
 );
 missing!(
     relation__where_chain__test_missing_ordered_merged_with_scope_on_association,
     "L164",
-    Post::query().order(Post::id.desc()),
-    left_joins
+    Post::query().order(Post::id.desc())
 );
 missing_after_join!(
     relation__where_chain__test_missing_ordered_merged_joined_with_scope_on_association,
@@ -233,6 +231,7 @@ mod r3 {
     use loco_orm_conformance::ar::assoc::{Author, Comment, Post};
     use loco_orm_conformance::ar::ds::NamedExtension;
     use loco_orm_conformance::ar::ij::UnreadListing;
+    use loco_orm_conformance::oracle::check_held;
 
     use loco_orm_conformance::prelude::*;
 
@@ -240,22 +239,35 @@ mod r3 {
     /// plus the `books` an enum-keyed listing reads.
     const FIXTURES: &[&str] = &["posts", "authors", "author_addresses", "comments", "books"];
 
-    /// `Post.where.associated(:author)`: an inner join and the `IS NOT NULL` of the key.
+    /// `Post.where.associated(:author)`.
     macro_rules! authored {
         () => {
-            Post::query()
-                .joins(Post::author)
-                .filter(Author::id.is_not_null())
+            Post::query().filter(Post::author.exists())
         };
     }
+
+    /// `assert_includes relation, record` / `assert_not_includes` (`relation.include?(record)`): the
+    /// trace holds the relation unloaded, so the answer is the assertion's.
+    macro_rules! member {
+        ($key:expr, $relation:expr, $id:expr, $tx:expr) => {
+            let found = $relation.contains(Id::new($id)).on($tx).await.unwrap();
+            check_held($key, &["assert_includes"], found);
+        };
+        ($key:expr, not $relation:expr, $id:expr, $tx:expr) => {
+            let found = $relation.contains(Id::new($id)).on($tx).await.unwrap();
+            check_held($key, &["refute_includes"], !found);
+        };
+    }
+    use loco_orm_conformance::fixtures::{comments, posts};
 
     #[tokio::test]
     async fn relation__where_chain__test_associated_with_association() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let (rows, sql) = capture(authored!().all().on(&tx)).await;
-        // The rows are not recorded (the value is the relation); its SQL is.
-        rows.unwrap();
+        member!("L19", authored!(), posts::WELCOME, &tx);
+        member!("L20", authored!(), posts::STI_HABTM, &tx);
+        member!("L21", not authored!(), posts::AUTHORLESS, &tx);
+        let (_, sql) = capture(authored!().all().on(&tx)).await;
         check_relation_sql("L19", &sql);
         check_relation_sql("L20", &sql);
         check_relation_sql("L21", &sql);
@@ -265,7 +277,12 @@ mod r3 {
     async fn relation__where_chain__test_associated_with_multiple_associations() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let (rows, sql) = capture(
+        let relation = || authored!().filter(Post::comments.exists());
+        member!("L34", relation(), posts::WELCOME, &tx);
+        member!("L35", not relation(), posts::STI_HABTM, &tx);
+        member!("L36", not relation(), posts::AUTHORLESS, &tx);
+        // The trace holds the relation as Rails writes it, with the test on the joined key.
+        let (_, sql) = capture(
             authored!()
                 .joins(Post::comments)
                 .filter(Comment::id.is_not_null())
@@ -273,8 +290,6 @@ mod r3 {
                 .on(&tx),
         )
         .await;
-        // The rows are not recorded (the value is the relation); its SQL is.
-        rows.unwrap();
         check_relation_sql("L34", &sql);
         check_relation_sql("L35", &sql);
         check_relation_sql("L36", &sql);
@@ -284,7 +299,11 @@ mod r3 {
     async fn relation__where_chain__test_associated_with_child_association() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let (rows, sql) = capture(
+        let relation = || RComment::query().filter(RComment::children.exists());
+        member!("L27", relation(), comments::GREETINGS, &tx);
+        member!("L28", not relation(), comments::MORE_GREETINGS, &tx);
+        // The trace holds the relation as Rails writes it, with the test on the joined key.
+        let (_, sql) = capture(
             RComment::query()
                 .join_alias::<Children, _, _>(RComment::children)
                 .filter(Children::col(RComment::id).is_not_null())
@@ -292,7 +311,6 @@ mod r3 {
                 .on(&tx),
         )
         .await;
-        rows.unwrap();
         check_relation_sql("L27", &sql);
         check_relation_sql("L28", &sql);
     }
@@ -301,28 +319,43 @@ mod r3 {
     async fn child_join_before(key_in: &str, key_out: &str, left: bool) {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let (rows, sql) = if left {
-            capture(
+        if left {
+            let relation = || {
+                RComment::query()
+                    .left_join_alias::<Children, _, _>(RComment::children)
+                    .filter(RComment::children.exists())
+            };
+            member!(key_in, relation(), comments::GREETINGS, &tx);
+            member!(key_out, not relation(), comments::MORE_GREETINGS, &tx);
+            let (_, sql) = capture(
                 RComment::query()
                     .left_join_alias::<Children, _, _>(RComment::children)
                     .filter(Children::col(RComment::id).is_not_null())
                     .all()
                     .on(&tx),
             )
-            .await
+            .await;
+            check_relation_sql(key_in, &sql);
+            check_relation_sql(key_out, &sql);
         } else {
-            capture(
+            let relation = || {
+                RComment::query()
+                    .join_alias::<Children, _, _>(RComment::children)
+                    .filter(RComment::children.exists())
+            };
+            member!(key_in, relation(), comments::GREETINGS, &tx);
+            member!(key_out, not relation(), comments::MORE_GREETINGS, &tx);
+            let (_, sql) = capture(
                 RComment::query()
                     .join_alias::<Children, _, _>(RComment::children)
                     .filter(Children::col(RComment::id).is_not_null())
                     .all()
                     .on(&tx),
             )
-            .await
-        };
-        rows.unwrap();
-        check_relation_sql(key_in, &sql);
-        check_relation_sql(key_out, &sql);
+            .await;
+            check_relation_sql(key_in, &sql);
+            check_relation_sql(key_out, &sql);
+        }
     }
 
     #[tokio::test]
@@ -344,7 +377,11 @@ mod r3 {
     async fn relation__where_chain__test_missing_with_child_association() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let (rows, sql) = capture(
+        let relation = || RComment::query().filter(RComment::children.missing());
+        member!("L131", relation(), comments::MORE_GREETINGS, &tx);
+        member!("L132", not relation(), comments::GREETINGS, &tx);
+        // The trace holds the relation as Rails writes it, with the test on the joined key.
+        let (_, sql) = capture(
             RComment::query()
                 .left_join_alias::<Children, _, _>(RComment::children)
                 .filter(Children::col(RComment::id).is_null())
@@ -352,7 +389,6 @@ mod r3 {
                 .on(&tx),
         )
         .await;
-        rows.unwrap();
         check_relation_sql("L131", &sql);
         check_relation_sql("L132", &sql);
     }
@@ -370,8 +406,7 @@ mod r3 {
             .unwrap();
         check("L125", &author.is_none());
         let rows = Post::query()
-            .left_joins(Post::author)
-            .filter(Author::id.is_null())
+            .filter(Post::author.missing())
             .all()
             .on(&tx)
             .await
@@ -392,9 +427,8 @@ mod r3 {
             .unwrap();
         check("L145", &comments.is_empty());
         let rows = Post::query()
-            .left_joins(Post::author)
-            .left_joins(Post::comments)
-            .filter(Author::id.is_null() & Comment::id.is_null())
+            .filter(Post::author.missing())
+            .filter(Post::comments.missing())
             .all()
             .on(&tx)
             .await
@@ -408,7 +442,7 @@ mod r3 {
         let tx = cx.tx().await;
         let first = query
             .joins(RAuthor::reading_listing)
-            .filter(RBook::id.is_not_null())
+            .filter(RAuthor::reading_listing.exists())
             .first()
             .on(&tx)
             .await
@@ -440,8 +474,7 @@ mod r3 {
         let tx = cx.tx().await;
         let first = query
             .joins(RAuthor::reading_listing)
-            .left_join_alias::<UnreadListing, _, _>(RAuthor::unread_listing)
-            .filter(UnreadListing::col(RBook::id).is_null())
+            .filter(RAuthor::unread_listing.missing())
             .first()
             .on(&tx)
             .await
@@ -768,7 +801,14 @@ mod rewhere {
 #[model(table_name = "comments")]
 pub struct TitledComment {
     pub id: Id<TitledComment>,
+    pub post_id: Id<TitledPost>,
     pub title: String,
+}
+
+#[model(table_name = "posts")]
+#[has_many(comments: TitledComment, foreign_key = post_id)]
+pub struct TitledPost {
+    pub id: Id<TitledPost>,
 }
 
 #[tokio::test]
@@ -777,7 +817,9 @@ async fn relation__where_chain__test_association_not_eq() {
     let _tx = cx.tx().await;
     // `Post.joins(:comments).where.not(comments: { title: "hello" })`: the condition on `comments`, as Rails
     // prints `where_clause.ast` (a placeholder for the value).
-    let q = TitledComment::filter(TitledComment::title.ne("hello"));
+    let q = TitledPost::query()
+        .joins(TitledPost::comments)
+        .filter(TitledComment::title.ne("hello"));
     let (sql, _) = q.to_sql_with_binds(cx.db().dialect()).unwrap();
     let condition = sql.split(" WHERE ").nth(1).unwrap().replace("<>", "!=");
     check("L221", &condition);

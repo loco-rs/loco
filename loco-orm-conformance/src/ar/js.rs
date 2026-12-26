@@ -150,6 +150,7 @@ pub struct JsFirm {
 /// `Client < Company`: the rows `Firm#clients` reads (`firm_id` is the key).
 #[model(
     table_name = "companies",
+    alias_attribute(new_name = "name"),
     sti(column = type_, kinds = [WhichCompany::Client, WhichCompany::VerySpecialClient])
 )]
 pub struct JsClient {

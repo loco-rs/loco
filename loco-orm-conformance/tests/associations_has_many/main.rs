@@ -36,4 +36,5 @@ mod associations__has_many_hm;
 mod associations__has_many_xp;
 #[path = "../associations/common.rs"]
 mod common;
+mod company;
 mod xd_has_many2;

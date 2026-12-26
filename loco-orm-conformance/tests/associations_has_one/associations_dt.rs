@@ -55,7 +55,7 @@ async fn associations__belongs_to_associations__test_polymorphic_with_custom_nam
 #[tokio::test]
 async fn associations__belongs_to_associations__test_polymorphic_with_custom_foreign_type() {
     use loco_orm_conformance::ar::assoc::ag::{
-        AgSponsor, AgSponsorableRecord, AgThing, AgThingRecord,
+        AgSponsor, AgSponsorable, AgSponsorableRecord, AgThing, AgThingRecord,
     };
     use loco_orm_conformance::ar::assoc::ah::AhMember;
     let cx = Cx::new(&["sponsors", "members"]).await;
@@ -104,4 +104,19 @@ async fn associations__belongs_to_associations__test_polymorphic_with_custom_for
     let (sponsorable, thing) = read!(sponsor);
     check("L1421", &sponsorable);
     check("L1422", &thing);
+    // `sponsor.sponsorable = groucho`: and the other way round
+    AgSponsor::filter(AgSponsor::id.eq(sponsor.id))
+        .change()
+        .set(
+            AgSponsor::sponsorable,
+            AgSponsorable::AhMember(Id::new(members::GROUCHO)),
+        )
+        .update_all()
+        .on(&tx)
+        .await
+        .unwrap();
+    let sponsor = load(&tx).await;
+    let (sponsorable, thing) = read!(sponsor);
+    check("L1426", &sponsorable);
+    check("L1427", &thing);
 }

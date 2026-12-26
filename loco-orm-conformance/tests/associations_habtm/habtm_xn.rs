@@ -1,8 +1,9 @@
 //! `associations/has_and_belongs_to_many_associations_test.rb` rows taken over in the sprint (unit XN, D1970): a new record's
 //! collection (`Graph` with `habtm`), and `build` on a collection (`Collection::build`, `save_built`).
+use loco_orm::write::Entry;
 use loco_orm::Graph;
 use loco_orm_conformance::ar::assoc::h1::{Developer, Project};
-use loco_orm_conformance::oracle::{check_held, check_holds};
+use loco_orm_conformance::oracle::{check_held, known_gap, Dialect as TestDialect};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::sql::capture;
 
@@ -85,56 +86,75 @@ macro_rules! build_row {
             let cx = Cx::new(FIXTURES).await;
             let tx = cx.tx().await;
             let devel = Developer::find(1).on(&tx).await.unwrap();
-            let projects = devel.assoc(Developer::projects).collection();
-            let before = Project::query().count().on(&tx).await.unwrap();
-            let (built, sql) = capture(async {
-                devel
-                    .assoc(Developer::projects)
-                    .build_added(Project::new().set(Project::name, "Projekt"))
-                    .unwrap()
+            let mut projects = devel.assoc(Developer::projects).collection();
+            let stored_before = Project::query().count().on(&tx).await.unwrap();
+            let k: [&str; 8] = $keys;
+            let (proj, sql) = capture(async {
+                projects
+                    .build(Project::new().set(Project::name, "Projekt"))
+                    .clone()
             })
             .await;
-            let k: [&str; 7] = $keys;
-            check_held(k[0], &["assert_queries_count"], sql.statements.is_empty());
-            check_held(k[1], &["refute_predicate"], !projects.loaded());
-            // The shape is not a stored row.
+            check(k[0], &sql.statements.len());
+            check(k[1], &!projects.loaded());
+
+            // `last` is the new project: the only one built, unsaved, with its name.
+            let last = projects.last_entry().on(&tx).await.unwrap().unwrap();
+            let Entry::Built(last) = last else {
+                panic!("the last project of the collection is a stored row")
+            };
             check_held(
-                k[3],
-                &["refute_predicate"],
-                Project::query().count().on(&tx).await.unwrap() == before,
+                k[2],
+                &["assert_equal"],
+                last.get(Project::name) == proj.get(Project::name)
+                    && proj.get(Project::name) == Some("Projekt".to_owned()),
             );
-            let project = built.create().on(&tx).await.unwrap();
-            devel
-                .assoc(Developer::projects)
-                .push(&project)
-                .on(&tx)
-                .await
-                .unwrap();
-            check_held(
+            check(k[3], &projects.loaded());
+            // `refute_predicate proj, :persisted?`: it waits in the collection and no row was written.
+            check(
                 k[4],
-                &["assert_predicate"],
-                Project::query().count().on(&tx).await.unwrap() == before + 1,
+                &(projects.built().len() == 1
+                    && Project::query().count().on(&tx).await.unwrap() == stored_before),
             );
-            let stored = devel
+
+            // `devel.save` saves the new records of the collection.
+            projects.save_built().on(&tx).await.unwrap();
+            check(
+                k[5],
+                &(projects.built().is_empty()
+                    && Project::query().count().on(&tx).await.unwrap() == stored_before + 1),
+            );
+            check(
+                k[6],
+                &projects
+                    .last_entry()
+                    .on(&tx)
+                    .await
+                    .unwrap()
+                    .unwrap()
+                    .stored(),
+            );
+            // `Developer.find(1).projects.sort_by(&:id).last`.
+            let found = Developer::find(1).on(&tx).await.unwrap();
+            let mut all = found
                 .related(Developer::projects)
-                .order(Project::id)
                 .all()
                 .on(&tx)
                 .await
                 .unwrap();
-            check(k[5], &stored.last());
-            check(k[6], &stored.last());
+            all.sort_by_key(|project| project.id);
+            check(k[7], &all.last());
         }
     };
 }
 
 build_row!(
     associations__has_and_belongs_to_many_associations__test_build,
-    ["L305", "L306", "L308", "L311", "L313", "L314", "L315"]
+    ["L305", "L306", "L308", "L309", "L311", "L313", "L314", "L315"]
 );
 build_row!(
     associations__has_and_belongs_to_many_associations__test_new_aliased_to_build,
-    ["L321", "L322", "L324", "L327", "L329", "L330", "L331"]
+    ["L321", "L322", "L324", "L325", "L327", "L329", "L330", "L331"]
 );
 
 // ---- `DeveloperWithSymbolsForKeys` / `ProjectWithSymbolsForKeys` (keys given as symbols are typed columns here) ----
@@ -167,31 +187,47 @@ async fn associations__has_and_belongs_to_many_associations__test_symbols_as_key
         .on(&tx)
         .await
         .unwrap();
-    check(
-        "L803",
-        &project
-            .related(SymProject::developers)
-            .count()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
-    let developer = project
-        .related(SymProject::developers)
+    let newest = SymDeveloper::query()
+        .order(SymDeveloper::id.desc())
         .first()
         .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    check(
-        "L804",
-        &developer
-            .related(SymDeveloper::projects)
-            .count()
-            .on(&tx)
-            .await
-            .unwrap(),
+    let developers = project
+        .related(SymProject::developers)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L803", &developers.len());
+    let projects = newest
+        .related(SymDeveloper::projects)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L804", &projects.len());
+    // The developer the save created, and the project that was saved.
+    check_held(
+        "L805",
+        &["assert_equal"],
+        developers[0].id == newest.id && developers[0].name.as_deref() == Some("David"),
     );
+    check_held(
+        "L806",
+        &["assert_equal"],
+        projects[0].id == project.id && projects[0].name.as_deref() == Some("Rails Testing"),
+    );
+}
+
+/// `SubDeveloper` (`developer.rb`): `special_projects` again, with the two keys of the join table the other way round.
+#[model(table_name = "developers")]
+#[has_and_belongs_to_many(special_projects: loco_orm_conformance::ar::assoc::h1::SpecialProject, join_table = "developers_projects",
+    foreign_key = "project_id", association_foreign_key = "developer_id")]
+pub struct SubDeveloper {
+    pub id: Id<SubDeveloper>,
+    pub name: Option<String>,
 }
 
 #[tokio::test]
@@ -200,15 +236,34 @@ async fn associations__has_and_belongs_to_many_associations__test_redefine_habtm
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `child = SubDeveloper.new(name: "Aredridel"); child.special_projects << SpecialProject.new(..); child.save`
-    let saved = Graph::create(Developer::new().set(Developer::name, "Aredridel"))
+    let saved = Graph::create(SubDeveloper::new().set(SubDeveloper::name, "Aredridel"))
         .habtm(
-            Developer::special_projects,
+            SubDeveloper::special_projects,
             SpecialProject::new().set(SpecialProject::name, "Special Project"),
         )
         .save()
         .on(&tx)
         .await;
-    check_held("L914", &["assert"], saved.is_ok());
+    check("L914", &saved.is_ok());
+    // The redefined keys are the ones written: the child's id is in `project_id`.
+    let child = saved.unwrap();
+    let written = loco_orm::raw::query::<(i64,)>(&format!(
+        "SELECT count(*) FROM developers_projects WHERE project_id = {}",
+        child.id.get()
+    ))
+    .one()
+    .on(&tx)
+    .await
+    .unwrap();
+    let project = child
+        .related(SubDeveloper::special_projects)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap();
+    if written.0 != 1 || project.and_then(|p| p.name).as_deref() != Some("Special Project") {
+        panic!("the join row was not written with the redefined keys");
+    }
 }
 
 /// `Project` with `has_and_belongs_to_many :developers, -> { order "developers.name desc, developers.id desc" }`: one text.
@@ -239,49 +294,64 @@ async fn associations__has_and_belongs_to_many_associations__test_build_by_new_r
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Developer.new(name: "Marcel", salary: 75000)` with two projects built on it, then saved.
-    let marcel = Graph::create(
+    let marcel = || {
         Developer::new()
             .set(Developer::name, "Marcel")
-            .set(Developer::salary, 75000),
-    )
-    .habtm(
-        Developer::projects,
-        Project::new().set(Project::name, "Make bed"),
-    )
-    .habtm(
-        Developer::projects,
-        Project::new().set(Project::name, "Lie in it"),
-    )
-    .save()
-    .on(&tx)
-    .await
-    .unwrap();
-    let projects = marcel
-        .related(Developer::projects)
-        .order(Project::id)
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    check_held("L341", &["assert_predicate"], !projects.is_empty());
-    check("L343", &projects.last());
+            .set(Developer::salary, 75000)
+    };
+    let devel = Graph::create(marcel())
+        .habtm(
+            Developer::projects,
+            Project::new().set(Project::name, "Make bed"),
+        )
+        .habtm(
+            Developer::projects,
+            Project::new().set(Project::name, "Lie in it"),
+        );
+    let stored_before = Project::query().count().on(&tx).await.unwrap();
+    {
+        let targets = devel.targets(Developer::projects);
+        let last = targets.last().unwrap();
+        check_held(
+            "L338",
+            &["assert_equal"],
+            targets.len() == 2 && last.get(Project::name) == Some("Lie in it".to_owned()),
+        );
+        check("L339", &last.new_record());
+    }
+    let marcel = devel.save().on(&tx).await.unwrap();
+    // `persisted?`: both are rows now.
     let found = Developer::filter(Developer::name.eq("Marcel"))
         .first()
         .on(&tx)
         .await
-        .unwrap()
         .unwrap();
     check(
-        "L344",
-        &found
-            .related(Developer::projects)
-            .order(Project::id)
-            .all()
-            .on(&tx)
-            .await
-            .unwrap()
-            .last(),
+        "L341",
+        &found.as_ref().is_some_and(|found| found.id == marcel.id),
     );
+    let found = found.unwrap();
+    let mut projects = marcel
+        .related(Developer::projects)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
+    projects.sort_by_key(|project| project.id);
+    check(
+        "L342",
+        &(Project::query().count().on(&tx).await.unwrap() == stored_before + 2
+            && projects.last().and_then(|p| p.name.as_deref()) == Some("Lie in it")),
+    );
+    check("L343", &projects.last());
+    let mut projects = found
+        .related(Developer::projects)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
+    projects.sort_by_key(|project| project.id);
+    check("L344", &projects.last());
 }
 
 #[tokio::test]
@@ -322,7 +392,8 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_saving_m
     use crate::common::relation;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // Four developers, created last to first; two of them go through `developer_ids=`, two through the second relation's ids.
+    // Four developers, created last to first; two go through `developer_ids=`, two through the ids of a second
+    // relation over the same join table (`developers_with_callback_ids=`).
     let mut developers = Vec::new();
     for i in (0..4).rev() {
         developers.push(
@@ -336,26 +407,21 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_saving_m
     }
     let new_project = Graph::create(Project::new().set(Project::name, "Grimetime"))
         .set_ids(Project::developers, [developers[0].id, developers[1].id])
-        .habtm(Project::non_unique_developers, Graph::of(&developers[2]))
-        .habtm(Project::non_unique_developers, Graph::of(&developers[3]));
+        .set_ids(
+            Project::non_unique_developers,
+            [developers[2].id, developers[3].id],
+        );
     let saved = new_project.save().on(&tx).await;
-    check_held("L273", &["assert"], saved.is_ok());
-    let project = saved.unwrap();
-    check(
-        "L276",
-        &project
-            .related(Project::developers)
-            .count()
-            .on(&tx)
-            .await
-            .unwrap(),
-    );
+    check("L273", &saved.is_ok());
+    let project = saved.unwrap().reload().on(&tx).await.unwrap();
+    // The second list deletes the join rows the first one wrote: two developers are left of four.
     let listed = project
         .related(Project::developers)
         .all()
         .on(&tx)
         .await
         .unwrap();
+    check("L276", &listed.len());
     check("L277", &relation("Developer", &Ok(listed)));
 }
 
@@ -381,20 +447,64 @@ async fn associations__has_and_belongs_to_many_associations__test_has_and_belong
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Developer.new.projects`: a relation of a record that is not stored reads nothing and sends no query.
-    let (rows, sql) = Box::pin(capture(async {
-        let projects = Developer::new().related(Developer::projects);
-        let all = projects.all().on(&tx).await.unwrap();
-        let count = Developer::new()
-            .related(Developer::projects)
-            .count()
+    // Rails asks for a `title`, which `projects` does not have: nothing is sent, so nothing notices.
+    let projects = || Developer::new().related(Developer::projects);
+    let (held, sql) = Box::pin(capture(async {
+        let all = projects().all().on(&tx).await.unwrap();
+        let named = projects()
+            .filter(Project::name.eq("omg"))
+            .all()
             .on(&tx)
             .await
             .unwrap();
-        (all.len(), count)
+        let names: Vec<Option<String>> = projects().pluck(Project::name).on(&tx).await.unwrap();
+        let count = projects().count().on(&tx).await.unwrap();
+        (all.is_empty(), named.is_empty(), names, count)
     }))
     .await;
-    let sent = sql.statements.len();
-    check("L857", &(rows == (0, 0)).then_some(sent));
+    check("L857", &sql.statements.len());
+    let (all, named, names, count) = held;
+    check_held("L857/0:assert_equal", &["assert_equal"], all);
+    check_held("L857/2:assert_equal", &["assert_equal"], named);
+    check("L857/4:assert_equal", &names);
+    check("L857/6:assert_equal", &count);
+}
+
+/// `ProjectWithAfterCreateHook` (`has_and_belongs_to_many_associations_test.rb`): `after_create :add_david`, which is
+/// `david = DeveloperForProjectWithAfterCreateHook.find_by_name("David"); david.projects << self`.
+#[model(table_name = "projects", callbacks)]
+#[has_and_belongs_to_many(developers: Developer, join_table = "developers_projects", foreign_key = "project_id",
+    association_foreign_key = "developer_id")]
+pub struct ProjectWithAfterCreateHook {
+    pub id: Id<ProjectWithAfterCreateHook>,
+    pub name: Option<String>,
+}
+
+/// `DeveloperForProjectWithAfterCreateHook`.
+#[model(table_name = "developers")]
+#[has_and_belongs_to_many(projects: ProjectWithAfterCreateHook, join_table = "developers_projects",
+    foreign_key = "developer_id", association_foreign_key = "project_id")]
+pub struct DeveloperForProjectWithAfterCreateHook {
+    pub id: Id<DeveloperForProjectWithAfterCreateHook>,
+    pub name: Option<String>,
+}
+
+impl Callbacks for ProjectWithAfterCreateHook {
+    async fn after_write_in<E: Primary + loco_orm::Lockable>(&self, op: Op, _db: &E) -> Result<()> {
+        if op == Op::Create {
+            let david = DeveloperForProjectWithAfterCreateHook::filter(
+                DeveloperForProjectWithAfterCreateHook::name.eq("David"),
+            )
+            .first()
+            .await?
+            .unwrap();
+            david
+                .assoc(DeveloperForProjectWithAfterCreateHook::projects)
+                .push(self)
+                .await?;
+        }
+        Ok(())
+    }
 }
 
 #[tokio::test]
@@ -413,25 +523,27 @@ async fn associations__has_and_belongs_to_many_associations__test_new_with_value
         .await
         .unwrap()
         .unwrap();
-    // `project.developers << jamis; project.save!`, and the project's `after_create` adds David. A model's hooks hold no
-    // connection here, so the second link is written with the first, in the one save.
-    let project = Graph::create(Project::new().set(Project::name, "Cooking with Bertie"))
-        .habtm(Project::developers, Graph::of(&jamis))
-        .habtm(Project::developers, Graph::of(&david))
-        .save()
+    // `project.developers << jamis; project.save!`: the hook adds David while the project is saved. The hook's own
+    // statements run on the database in scope, here the test's transaction.
+    let project = tx
+        .scope(async {
+            Graph::create(
+                ProjectWithAfterCreateHook::new()
+                    .set(ProjectWithAfterCreateHook::name, "Cooking with Bertie"),
+            )
+            .habtm(ProjectWithAfterCreateHook::developers, Graph::of(&jamis))
+            .save()
+            .await
+        })
+        .await
+        .unwrap();
+    let project = project.reload().on(&tx).await.unwrap();
+    let developers = project
+        .assoc(ProjectWithAfterCreateHook::developers)
+        .load()
         .on(&tx)
         .await
         .unwrap();
-    let members = project
-        .related(Project::developers)
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    let members: Vec<_> = members
-        .iter()
-        .map(loco_orm_conformance::ser::record)
-        .collect();
-    loco_orm_conformance::oracle::check_member("L600", &members);
-    loco_orm_conformance::oracle::check_member("L601", &members);
+    check_held("L600", &["assert_includes"], developers.contains(&jamis));
+    check_held("L601", &["assert_includes"], developers.contains(&david));
 }

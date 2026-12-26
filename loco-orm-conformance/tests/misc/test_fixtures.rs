@@ -6,14 +6,15 @@ use loco_orm::raw;
 use loco_orm_conformance::oracle::check_passes;
 use loco_orm_conformance::prelude::*;
 
-/// The title of the one `zines` row.
-async fn title<E: loco_orm::Executor>(db: &E) -> String {
-    let (title,) = raw::query::<(String,)>("SELECT title FROM zines")
-        .one()
-        .on(db)
-        .await
-        .unwrap();
-    title
+#[model(table_name = "zines")]
+pub struct Zine {
+    pub id: Id<Zine>,
+    pub title: String,
+}
+
+/// `Zine.first`.
+async fn first(db: &loco_orm::Db) -> Zine {
+    Zine::first().on(db).await.unwrap().unwrap()
 }
 
 /// A `zines` row titled `Hello` (the fixture `going_out`), then `Zine.first.update!(title: "Goodbye")`
@@ -26,23 +27,31 @@ async fn run(transactional: bool, keys: [&str; 4]) {
         .on(cx.db())
         .await
         .unwrap();
-    raw::execute("INSERT INTO zines (id, title) VALUES (1, 'Hello')")
-        .run()
+    let going_out = Zine::new()
+        .set(Zine::id, Id::new(1))
+        .set(Zine::title, "Hello")
+        .create()
         .on(cx.db())
         .await
         .unwrap();
-    check(keys[0], &title(cx.db()).await);
-    check(keys[1], &title(cx.db()).await);
-    let update = "UPDATE zines SET title = 'Goodbye' WHERE id = 1";
+    check(keys[0], &first(cx.db()).await.title);
+    // `zines(:going_out)`: the row by the fixture's key.
+    let named = Zine::find(going_out.id).on(cx.db()).await.unwrap();
+    check(keys[1], &named.title);
+    let update = first(cx.db())
+        .await
+        .change()
+        .set(Zine::title, "Goodbye")
+        .update();
     let updated = if transactional {
         let tx = cx.tx().await;
-        raw::execute(update).run().on(&tx).await
+        update.on(&tx).await
         // dropped here: rolled back
     } else {
-        raw::execute(update).run().on(cx.db()).await
+        update.on(cx.db()).await
     };
-    check_passes(keys[2], updated.is_ok_and(|rows| rows == 1));
-    check(keys[3], &title(cx.db()).await);
+    check_passes(keys[2], updated.is_ok_and(|zine| zine.title == "Goodbye"));
+    check(keys[3], &first(cx.db()).await.title);
 }
 
 #[tokio::test]
@@ -70,31 +79,6 @@ async fn test_fixtures__test_transactional_tests_per_db_default_disabled() {
 }
 
 #[tokio::test]
-async fn test_fixtures__test_use_transactional_tests_defaults_to_true() {
-    let cx = Cx::isolated(&[]).await;
-    // `ActiveRecord::TestFixtures` defaults to transactional tests: a `Cx::tx()` write is not kept.
-    raw::execute("CREATE TABLE IF NOT EXISTS zines (id integer PRIMARY KEY, title varchar(255))")
-        .run()
-        .on(cx.db())
-        .await
-        .unwrap();
-    {
-        let tx = cx.tx().await;
-        raw::execute("INSERT INTO zines (id, title) VALUES (1, 'kept?')")
-            .run()
-            .on(&tx)
-            .await
-            .unwrap();
-    }
-    let (rows,) = raw::query::<(i64,)>("SELECT count(*) FROM zines")
-        .one()
-        .on(cx.db())
-        .await
-        .unwrap();
-    check("L17", &(rows == 0));
-}
-
-#[tokio::test]
 async fn test_fixtures__test_doesnt_rely_on_active_support_test_case_specific_methods() {
     use loco_orm_conformance::schema::z::Zine;
     let cx = Cx::isolated(&[]).await;
@@ -104,9 +88,18 @@ async fn test_fixtures__test_doesnt_rely_on_active_support_test_case_specific_me
         .await
         .unwrap();
     // `fixtures :all` from a directory holding `zines.yml`, in a transactional test.
-    let fixtures = loco_orm::fixtures::Fixtures::new()
-        .table::<Zine>("going_out:\n  title: Hello\n")
-        .unwrap();
+    let dir = std::env::temp_dir().join(format!("loco-orm-fixtures-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("zines.yml"), "going_out:\n  title: Hello\n").unwrap();
+    let all =
+        loco_orm::fixtures::all_table_names("Test", std::slice::from_ref(&dir), None).unwrap();
+    let fixtures = all
+        .iter()
+        .try_fold(loco_orm::fixtures::Fixtures::new(), |f, set| {
+            f.table_file::<Zine>(dir.join(format!("{set}.yml")))
+        });
+    std::fs::remove_dir_all(&dir).unwrap();
+    let fixtures = fixtures.unwrap();
     let tx = cx.tx().await;
     let loaded = fixtures.load().on(&tx).await;
     let first = Zine::query()

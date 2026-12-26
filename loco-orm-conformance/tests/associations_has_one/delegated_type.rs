@@ -13,7 +13,7 @@ use loco_orm_conformance::ar::dt::{
     Message, Recipient,
 };
 use loco_orm_conformance::models::{Comment, Post};
-use loco_orm_conformance::oracle::{check_instants, rails_skipped, Instants};
+use loco_orm_conformance::oracle::{check_held, check_instants, rails_skipped, Instants};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::u::{UuidComment, UuidMessage};
 
@@ -199,7 +199,11 @@ async fn delegated_type__test_association_id() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let s = setup(&tx).await;
-    check("L82", &s.with_message.message_id());
+    check_held(
+        "L82",
+        &["assert_equal"],
+        s.with_message.message_id() == Some(s.message.id),
+    );
     check("L83", &s.with_message.comment_id());
     check("L85", &s.with_comment.comment_id());
     check("L86", &s.with_comment.message_id());
@@ -248,9 +252,17 @@ async fn delegated_type__test_association_uuid() {
         .on(&tx)
         .await
         .unwrap();
-    check("L92", &with_message.uuid_message_id());
+    check_held(
+        "L92",
+        &["assert_equal"],
+        with_message.uuid_message_id() == Some(message.uuid),
+    );
     check("L93", &with_message.uuid_comment_id());
-    check("L95", &with_comment.uuid_comment_id());
+    check_held(
+        "L95",
+        &["assert_equal"],
+        with_comment.uuid_comment_id() == Some(comment.uuid),
+    );
     check("L96", &with_comment.uuid_message_id());
 }
 

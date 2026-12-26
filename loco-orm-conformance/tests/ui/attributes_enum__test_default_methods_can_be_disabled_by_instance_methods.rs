@@ -19,6 +19,7 @@ pub struct Book {
 
 fn probe(book: &Book) {
     let _ = book.is_proposed();
+    let _ = book.set_proposed();
 }
 
 fn main() {}

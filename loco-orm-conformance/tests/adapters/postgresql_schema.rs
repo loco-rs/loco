@@ -10,7 +10,9 @@ use loco_orm::reflect::{DbColumn, DbDefault, Reflect};
 use loco_orm::ConnectOptions;
 use loco_orm::NewRow;
 use loco_orm_conformance::mig::Mig;
-use loco_orm_conformance::oracle::{check_holds, check_match, check_raised, rails_skipped};
+use loco_orm_conformance::oracle::{
+    check_held, check_holds, check_match, check_raised, rails_skipped,
+};
 use loco_orm_conformance::prelude::*;
 
 /// `@connection.schema_names`, one per line.
@@ -157,6 +159,13 @@ async fn adapters__postgresql__schema__test_create_schema_raises_if_both_force_a
         .apply(|s| s.create_schema_with("test_schema3", true, true))
         .await;
     check_err("L160", &r);
+    // `match:`: Rails writes the options as `:force` and `:if_not_exists`.
+    let message = r.unwrap_err().to_string();
+    check_held(
+        "L160#0",
+        &["assert_raises"],
+        message.contains("options `force` and `if_not_exists` cannot be used simultaneously"),
+    );
 }
 
 #[tokio::test]
@@ -370,21 +379,15 @@ async fn with_path(path: &[&str]) -> Db {
         .unwrap_or_else(|e| panic!("connect: {e}"))
 }
 
-fn is_columns(got: &Result<Vec<String>>) -> bool {
-    got.as_ref()
-        .is_ok_and(|g| g.iter().map(String::as_str).eq(COLUMNS))
-}
-
 #[tokio::test]
 async fn adapters__postgresql__schema__test_with_schema_prefixed_table_name() {
     if rails_skipped() {
         return;
     }
     let m = setup().await;
-    check_holds(
-        "L299",
-        is_columns(&columns(m.db(), "test_schema.things").await),
-    );
+    let columns = columns(m.db(), "test_schema.things").await;
+    check_holds("L299", columns.is_ok());
+    check("L299/0:assert_equal", &columns.unwrap());
     teardown(&m).await;
 }
 
@@ -394,10 +397,9 @@ async fn adapters__postgresql__schema__test_with_schema_prefixed_capitalized_tab
         return;
     }
     let m = setup().await;
-    check_holds(
-        "L305",
-        is_columns(&columns(m.db(), "test_schema.Things").await),
-    );
+    let columns = columns(m.db(), "test_schema.Things").await;
+    check_holds("L305", columns.is_ok());
+    check("L305/0:assert_equal", &columns.unwrap());
     teardown(&m).await;
 }
 
@@ -408,7 +410,9 @@ async fn adapters__postgresql__schema__test_with_schema_search_path() {
     }
     let m = setup().await;
     let db = with_path(&["test_schema"]).await;
-    check_holds("L311", is_columns(&columns(&db, "things").await));
+    let columns = columns(&db, "things").await;
+    check_holds("L311", columns.is_ok());
+    check("L311/0:assert_equal", &columns.unwrap());
     teardown(&m).await;
 }
 
@@ -563,20 +567,33 @@ async fn adapters__postgresql__schema__test_prepared_statements_with_multiple_sc
         return;
     }
     let m = setup().await;
+    // One connection, whose search path changes: its prepared statements are used in both schemas.
+    let url = std::env::var("ORM_PG_URL").unwrap_or_default();
+    let db = Db::connect_with(ConnectOptions::new(&url).max_connections(1))
+        .await
+        .unwrap_or_else(|e| panic!("connect: {e}"));
+    let db = &db;
+    let search_path = |schema: &'static str| async move {
+        raw::execute(&format!("SET search_path TO {schema}"))
+            .run()
+            .on(db)
+            .await
+            .unwrap_or_else(|e| panic!("search_path: {e}"));
+    };
     for schema in ["test_schema", "test_schema2"] {
-        let db = with_path(&[schema]).await;
+        search_path(schema).await;
         Thing5::new()
             .set(Thing5::id, 1)
-            .set(Thing5::name, Some(format!("thing inside {schema}")))
+            .set(Thing5::name, Some("thing inside test_schema".to_owned()))
             .set(Thing5::email, Some("thing1@localhost".to_owned()))
             .create()
-            .on(&db)
+            .on(db)
             .await
             .unwrap_or_else(|e| panic!("create: {e}"));
     }
     for schema in ["test_schema", "test_schema2"] {
-        let db = with_path(&[schema]).await;
-        check("L522", &Thing5::query().count().on(&db).await.unwrap_or(-1));
+        search_path(schema).await;
+        check("L522", &Thing5::query().count().on(db).await.unwrap_or(-1));
     }
     teardown(&m).await;
 }
@@ -940,10 +957,12 @@ async fn adapters__postgresql__schema__test_rename_table() {
     drop_all(&m, &["\"my.schema\""]).await;
     m.apply(|s| {
         s.create_schema("my.schema");
-        s.create_table("\"my.schema\".posts", |t| {
+        s.set_schema_search_path(&["my.schema"]);
+        s.create_table("posts", |t| {
             t.id();
         });
-        s.rename_table("\"my.schema\".posts", "\"my.schema\".articles");
+        s.rename_table("posts", "articles");
+        off_path(s);
     })
     .await
     .unwrap_or_else(|e| panic!("rename_table: {e}"));
@@ -1044,7 +1063,7 @@ async fn adapters__postgresql__schema__test_habtm_table_name_with_schema() {
         .await
         .unwrap_or_else(|e| panic!("song.albums.create: {e}"));
     let found = Song::query()
-        .joins(Song::albums)
+        .eager_load(Song::albums)
         .filter(Album::id.eq(album.id))
         .first()
         .on(db)
@@ -1410,7 +1429,19 @@ async fn adapters__postgresql__schema__test_pk_and_sequence_for_with_schema_spec
     }
     let m = setup().await;
     unmatched_pk(&m).await;
-    // `pk, seq = pk_and_sequence_for(given)`; the sequence's `Name` is a Rails object (opaque).
+    // `pk, seq = pk_and_sequence_for(given)`; `PostgreSQL::Name.new(schema, sequence)` is recorded by its state.
+    let name = |p: &Option<loco_orm::migrate::reflect::PkSequence>| {
+        p.as_ref().map(|p| {
+            serde_json::json!({
+                "__object": "ActiveRecord::ConnectionAdapters::PostgreSQL::Name",
+                "ivars": {
+                    "@schema": p.schema,
+                    "@identifier": p.name,
+                    "@parts": [p.schema, p.name],
+                },
+            })
+        })
+    };
     let first = m
         .db()
         .schema()
@@ -1421,6 +1452,7 @@ async fn adapters__postgresql__schema__test_pk_and_sequence_for_with_schema_spec
         "L496",
         &first.as_ref().map(|p| p.column.clone()).unwrap_or_default(),
     );
+    check("L497", &name(&first));
     let second = m
         .db()
         .schema()
@@ -1434,6 +1466,7 @@ async fn adapters__postgresql__schema__test_pk_and_sequence_for_with_schema_spec
             .map(|p| p.column.clone())
             .unwrap_or_default(),
     );
+    check("L498", &name(&second));
     teardown(&m).await;
 }
 
@@ -1926,7 +1959,7 @@ async fn adapters__postgresql__schema__test_schema_dump_with_dump_schemas_schema
         return;
     }
     let m = dump_schemas_setup().await;
-    let db = with_path(&["test_schema2", "test_schema"]).await;
+    let db = with_path(&["$user", "test_schema2", "test_schema"]).await;
     let output = dump_with(&db, DumpSchemas::SearchPath).await;
     check_match("L1080", &output, r#"create_schema\("test_schema"\)"#);
     check_match("L1081", &output, r#"create_schema\("test_schema2"\)"#);
@@ -1985,26 +2018,33 @@ async fn adapters__postgresql__schema__test_dump_foreign_key_targeting_different
     if rails_skipped() {
         return;
     }
-    let m = Mig::new().await;
-    for sql in [
-        "DROP SCHEMA IF EXISTS my_schema CASCADE",
-        "DROP TABLE IF EXISTS wagons",
-        "CREATE SCHEMA my_schema",
-        "CREATE TABLE my_schema.trains (id bigserial PRIMARY KEY, name varchar)",
-        "CREATE TABLE wagons (id bigserial PRIMARY KEY, train_id integer, FOREIGN KEY (train_id) REFERENCES my_schema.trains (id))",
-    ] {
-        m.execute(sql).await.unwrap_or_else(|e| panic!("{sql}: {e}"));
-    }
+    let mut m = Mig::new().await;
+    drop_all(&m, &["my_schema"]).await;
+    m.apply(|s| {
+        s.create_schema("my_schema");
+        s.create_table("my_schema.trains", |t| {
+            t.id();
+            t.string("name").null();
+        });
+        s.create_table("wagons", |t| {
+            t.id();
+            t.integer("train_id").null();
+        });
+        s.add_foreign_key("wagons", "my_schema.trains");
+    })
+    .await
+    .unwrap_or_else(|e| panic!("setup: {e}"));
     let output = m
         .db()
         .dump_schema(&DumpOptions::new().only(&["wagons"]))
         .await
         .unwrap_or_else(|e| panic!("dump: {e}"))
         .render();
+    // loco-orm always writes the column; no other option follows.
     check_match(
         "L642",
         &output,
-        r#"add_foreign_key\("wagons", "my_schema\.trains""#,
+        r#"\s+s\.add_foreign_key\("wagons", "my_schema\.trains"\)\.column\("train_id"\);$"#,
     );
     m.execute("DROP TABLE IF EXISTS wagons").await.unwrap();
     m.execute("DROP SCHEMA IF EXISTS my_schema CASCADE")
@@ -2029,9 +2069,22 @@ async fn adapters__postgresql__schema__test_opclass_class_parsing_from_another_s
             .await
             .unwrap_or_else(|e| panic!("{sql}: {e}"));
     }
+    // `with_dump_schemas(:schema_search_path) { with_schema_search_path("public,test_schema") { .. } }`: the scratch
+    // schema stands for `public`.
+    let scratch = format!("mig_p{}", std::process::id());
+    let db = with_path(&[&scratch, "test_schema"]).await;
+    let output = db
+        .dump_schema(
+            &DumpOptions::new()
+                .only(&["trains"])
+                .schemas(DumpSchemas::SearchPath),
+        )
+        .await
+        .unwrap_or_else(|e| panic!("dump: {e}"))
+        .render();
     check_match(
         "L723",
-        &dump_trains(&m).await,
+        &output,
         r#"\.opclass\("position", "gin_trgm_ops"\)"#,
     );
     drop_trains(&m).await;

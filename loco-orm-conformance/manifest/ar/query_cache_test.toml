@@ -121,8 +121,8 @@ area = "querying"
 ruby = "test_query_cache_with_forked_processes"
 class = "QueryCacheTest"
 kind = "def"
-status = "na(R07)"
-decision = "D119"
+status = "na(R09)"
+decision = "D4324"
 tags = ["t1f:was:na(R07)"]
 
 [[test]]

@@ -105,9 +105,24 @@ async fn attribute_methods__test_setting_time_zone_aware_read_attribute() {
     if rails_skipped() {
         return;
     }
-    let _cx = Cx::new(&[]).await;
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let cst = TimeZone::named("Central Time (US & Canada)")
+        .unwrap()
+        .show(utc_time().and_utc());
     with_zone(pacific(), async {
-        let t = written(utc_time()).unwrap();
+        // `create(written_on: cst_time).reload`, then `record[:written_on]`.
+        let record = ZoneTopic::new()
+            .set(ZoneTopic::written_on, Attr::cast(cst).unwrap())
+            .create()
+            .on(&tx)
+            .await
+            .unwrap()
+            .reload()
+            .on(&tx)
+            .await
+            .unwrap();
+        let t = record.written_on.unwrap().0;
         shows("L833", "L834", "L835", &t, pacific(), utc_time());
     })
     .await;

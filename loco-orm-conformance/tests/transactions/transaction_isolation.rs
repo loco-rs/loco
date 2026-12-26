@@ -165,7 +165,7 @@ async fn transaction_isolation__test_with_transaction_isolation_level_explicit_t
     let tag_pool = tag_pool
         .with_default_isolation(Isolation::ReadCommitted)
         .unwrap();
-    let dog_pool = dog_pool
+    let scoped_dog = dog_pool
         .with_default_isolation(Isolation::ReadCommitted)
         .unwrap();
     check("L133", &tag_pool.default_isolation());
@@ -174,15 +174,15 @@ async fn transaction_isolation__test_with_transaction_isolation_level_explicit_t
             check("L135", &tx.isolation());
             Tag::new().set(Tag::name, "jon").create().on(tx).await?;
             // `Dog.create!` on the other pool: its implicit transaction takes that pool's default.
-            check("L136", &dog_pool.default_isolation());
-            Dog::new().create().on(&dog_pool).await?;
+            check("L136", &scoped_dog.default_isolation());
+            Dog::new().create().on(&scoped_dog).await?;
             Ok(())
         })
         .await
         .unwrap();
     // Leaving the block puts the pools back: the plain handles never had one.
     check("L144", &cx.db().default_isolation());
-    check("L145", &cx.db().default_isolation());
+    check("L145", &dog_pool.default_isolation());
     // Rails' notifications see both pools.
     check(
         "L298",
@@ -197,13 +197,14 @@ async fn transaction_isolation__test_with_transaction_isolation_level_implicit_t
     }
     let cx = Cx::isolated(NONE).await;
     check("L150", &cx.db().default_isolation());
+    let dog_pool = cx.second_pool().await;
     let events = record(cx.db());
+    let dog_events = record(&dog_pool);
     let tag_pool = cx
         .db()
         .with_default_isolation(Isolation::ReadCommitted)
         .unwrap();
-    let dog_pool = cx
-        .db()
+    let dog_pool = dog_pool
         .with_default_isolation(Isolation::ReadCommitted)
         .unwrap();
     check("L158", &tag_pool.default_isolation());
@@ -216,7 +217,10 @@ async fn transaction_isolation__test_with_transaction_isolation_level_implicit_t
         .await
         .unwrap();
     Dog::new().create().on(&dog_pool).await.unwrap();
-    check("L298", &begins_with(&events, "READ COMMITTED"));
+    check(
+        "L298",
+        &(begins_with(&events, "READ COMMITTED") + begins_with(&dog_events, "READ COMMITTED")),
+    );
 }
 
 // The two `..cannot_be_set_within_open_transaction` / `..cannot_be_changed_within_the_block`

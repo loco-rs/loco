@@ -2,13 +2,15 @@
 //! (D2703): an allowlist by message and by SQLSTATE, a notice-level message that is never a warning, a handler that
 //! reads the message and level, and a warning that is handled once for the statement that raised it.
 //!
-//! The three `SQLWarning` rows (D1956 maps it to `Error::Warning`) are here too. Not ported: `_ignores_` reads libpq's
-//! stderr, `_logs_` reads a mocked logger, and `error.connection_pool` (L736) is a Rails object with no counterpart.
+//! The three `SQLWarning` rows (D1956 maps it to `Error::Warning`) are here too.
 use std::sync::{Arc, Mutex, PoisonError};
 
 use loco_orm::raw;
 use loco_orm::warnings::{WarningAction, WarningPolicy};
-use loco_orm_conformance::oracle::{check_err, check_match, rails_skipped};
+use loco_orm_conformance::oracle::{
+    check_err, check_held, check_match, known_gap, rails_skipped, unchecked,
+    Dialect as OracleDialect,
+};
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
@@ -177,6 +179,10 @@ async fn adapters__postgresql__postgresql_adapter__test_raises_warnings_when_beh
     if rails_skipped() {
         return;
     }
+    // L736: `error.connection_pool`, which loco-orm keeps for `Error::Database` only.
+    if known_gap(OracleDialect::Postgres, "error-connection-pool") {
+        return;
+    }
     let cx = Cx::new(&[]).await;
     let db = cx.db();
     let r = with_policy(db, WarningPolicy::new(WarningAction::Raise), async {
@@ -184,6 +190,12 @@ async fn adapters__postgresql__postgresql_adapter__test_raises_warnings_when_beh
     })
     .await;
     check_err("L733", &r);
+    check_held(
+        "L736",
+        &["assert_equal"],
+        r.as_ref().err().and_then(loco_orm::Error::connection_pool)
+            == Some(db.pool_id(loco_orm::Role::Writing)),
+    );
 }
 
 #[tokio::test]
@@ -280,14 +292,18 @@ async fn adapters__postgresql__postgresql_adapter__test_reports_when_behavior_re
     })
     .await;
     drop(guard);
-    // `warning_event, * = subscriber.events.first`; its message (L752). The `SQLWarning` class
-    // of the event (L751) is the `Error::Warning` the `Raise` action returns, not a logged object.
+    // `warning_event, * = subscriber.events.first`: the event names its class, `loco_orm::Warning`, and its message.
     let first = events
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .first()
         .cloned()
         .unwrap_or_default();
+    check_held(
+        "L751",
+        &["assert_kind_of"],
+        first.starts_with("[loco_orm::Warning] "),
+    );
     let message = first
         .trim_start_matches("[loco_orm::Warning] ")
         .split(" (")
@@ -376,9 +392,7 @@ async fn adapters__postgresql__postgresql_adapter__test_logs_warnings_when_behav
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .clone();
-    let called = logged.len() == 1
-        && logged[0].contains("PostgreSQL SQL warning")
-        && logged[0].contains("(01000)");
+    let called = logged == ["[loco_orm::Warning] PostgreSQL SQL warning (01000)"];
     loco_orm_conformance::oracle::check_held("L725", &["assert"], called);
 }
 
@@ -391,15 +405,18 @@ async fn adapters__postgresql__postgresql_adapter__test_ignores_warnings_when_be
     let db = cx.db();
     let events: Arc<Mutex<Vec<String>>> = Arc::default();
     let guard = tracing::subscriber::set_default(Reports(Arc::clone(&events)));
-    // `result.to_a` of a `DO` block: no rows (L715); the warning goes to libpq's stderr in Rails (L717, not ported).
     let rows = with_policy(db, WarningPolicy::new(WarningAction::Ignore), async {
-        raw::execute("do $$ BEGIN RAISE WARNING 'foo'; END; $$")
+        raw::select_all("do $$ BEGIN RAISE WARNING 'foo'; END; $$")
             .run()
             .on(db)
             .await
-            .map(|_| Vec::<String>::new())
+            .map(|rows| rows.to_a())
     })
     .await;
     drop(guard);
-    check("L715", &rows.unwrap());
+    let events = events.lock().unwrap_or_else(PoisonError::into_inner);
+    // An ignored warning is reported nowhere: `rows` is not the answer when it was.
+    check("L715", &events.is_empty().then(|| rows.unwrap()));
+    let why = "libpq prints the warning on stderr, from C; loco-orm does not use libpq";
+    unchecked("L717", &["assert_match"], why);
 }

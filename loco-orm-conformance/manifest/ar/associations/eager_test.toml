@@ -1313,8 +1313,7 @@ area = "associations"
 ruby = "test_dont_create_temporary_active_record_instances"
 class = "EagerAssociationTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3611"
+status = "port"
 
 [[test]]
 id = "associations__eager__test_order_on_join_table_with_include_and_limit"
@@ -1683,8 +1682,7 @@ area = "associations"
 ruby = "test_including_association_based_on_sql_condition_and_no_database_column"
 class = "EagerAssociationTest"
 kind = "test"
-status = "na(R03)"
-decision = "D843"
+status = "port"
 tags = ["t1e:was:port"]
 
 [[test]]

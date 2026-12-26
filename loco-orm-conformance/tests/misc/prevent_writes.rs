@@ -330,7 +330,11 @@ async fn adapters__sqlite3__sqlite3_adapter_prevent_writes__test_doesnt_error_wh
     let cx = Cx::new(&[]).await;
     let _serial = SERIAL.lock().await;
     seed(cx.db()).await;
-    let n = rows_through_guard(cx.db(), "\t\r\n /*action:index*/\n SELECT subscribers.nick FROM subscribers WHERE nick = '138853948594'").await;
+    let n = rows_through_guard(
+        cx.db(),
+        "/*action:index*/  SELECT subscribers.nick FROM subscribers WHERE nick = '138853948594'",
+    )
+    .await;
     check("L78", &n);
 }
 
@@ -345,9 +349,12 @@ async fn base_prevent_writes__test_creating_a_record_raises_if_preventing_writes
     let _serial = SERIAL.lock().await;
     let g = cx.db().preventing_writes();
     let out = Bird::new().set(Bird::name, "Bluejay").create().on(&g).await;
-    // L14 matches the message's SQL: Rails' `RETURNING "id"` is every column here, so only the
-    // error is checked.
     check_err("L10", &out);
+    check_match(
+        "L14",
+        &out.err().map(|e| e.to_string()).unwrap_or_default(),
+        r"\AWrite query attempted while in readonly mode: INSERT ",
+    );
 }
 
 #[tokio::test]
@@ -366,8 +373,12 @@ async fn base_prevent_writes__test_updating_a_record_raises_if_preventing_writes
         .unwrap();
     let g = cx.db().preventing_writes();
     let out = bird.change().set(Bird::name, "Robin").update().on(&g).await;
-    // L26 matches the UPDATE text; only the error is checked here.
     check_err("L22", &out);
+    check_match(
+        "L26",
+        &out.err().map(|e| e.to_string()).unwrap_or_default(),
+        r"\AWrite query attempted while in readonly mode: UPDATE ",
+    );
 }
 
 #[tokio::test]
@@ -413,15 +424,45 @@ async fn base_prevent_writes__test_selecting_a_record_does_not_raise_if_preventi
     check("L46", &found);
 }
 
+/// `Professor < ARUnit2Model`: `establish_connection :arunit2`.
+#[model(table_name = "professors", database = "arunit2")]
+pub struct SecondProfessor {
+    pub id: Id<SecondProfessor>,
+    pub name: String,
+}
+
 #[tokio::test]
 async fn base_prevent_writes__test_preventing_writes_applies_to_all_connections_in_block() {
     if rails_skipped() {
         return;
     }
-    let cx = Cx::new(&[]).await;
+    let cx = Cx::with_second(&[]).await;
     let _serial = SERIAL.lock().await;
-    let g = cx.db().preventing_writes();
-    let first = Bird::new().set(Bird::name, "Bluejay").create().on(&g).await;
+    let (primary, second) = (Base("ActiveRecord::Base"), Base("arunit2"));
+    let registry = Registry::new()
+        .connect(primary, ShardKey::DEFAULT, cx.db().clone())
+        .connect(second, ShardKey::DEFAULT, cx.db2().clone());
+    // One scope for the connections of both databases.
+    let scope = Scope::new().preventing_writes(true);
+    let base = registry.route(primary, &scope).unwrap().pool_id();
+    let unit2 = registry.route(second, &scope).unwrap().pool_id();
+    let bird = Bird::routed(&registry, &scope).unwrap();
+    let professor = SecondProfessor::routed(&registry, &scope).unwrap();
+    check_held(
+        "L70/0:assert_equal",
+        &["assert_equal"],
+        base == bird.pool_id(),
+    );
+    check_held(
+        "L70/2:refute_equal",
+        &["refute_equal"],
+        unit2 != bird.pool_id(),
+    );
+    let first = Bird::new()
+        .set(Bird::name, "Bluejay")
+        .create()
+        .on(&bird)
+        .await;
     // `assert_raises ActiveRecord::ReadOnlyError` (an exception recorded as opaque), then the message's start.
     check_held(
         "L70",
@@ -437,13 +478,20 @@ async fn base_prevent_writes__test_preventing_writes_applies_to_all_connections_
             .unwrap_or_default(),
         r"\AWrite query attempted while in readonly mode: INSERT ",
     );
-    let second = loco_orm_conformance::models::Professor::new()
-        .set(
-            loco_orm_conformance::models::Professor::name,
-            "Professor Bluejay",
-        )
+    check_held(
+        "L80/0:refute_equal",
+        &["refute_equal"],
+        base != professor.pool_id(),
+    );
+    check_held(
+        "L80/3:assert_equal",
+        &["assert_equal"],
+        unit2 == professor.pool_id(),
+    );
+    let second = SecondProfessor::new()
+        .set(SecondProfessor::name, "Professor Bluejay")
         .create()
-        .on(&g)
+        .on(&professor)
         .await;
     check_held(
         "L80",
@@ -499,10 +547,9 @@ async fn connection_adapters__connection_swapping_nested__test_prevent_writes_ca
         return;
     }
     let _cx = Cx::new(&[]).await;
-    let r = registry(&[PRIMARY, SECONDARY]).await;
+    let r = registry(&[Base::ROOT, PRIMARY, SECONDARY]).await;
     let writing = Scope::new().role(Role::Writing);
-    // `ActiveRecord::Base.lease_connection` is the writing default (primary) pool.
-    check("L440", &!prevented(&r, PRIMARY, &writing));
+    check("L440", &!prevented(&r, Base::ROOT, &writing));
     check("L441", &!prevented(&r, PRIMARY, &writing));
     check("L442", &!prevented(&r, SECONDARY, &writing));
     let p_read = writing.on(&[PRIMARY]).role(Role::Reading);
@@ -532,20 +579,22 @@ async fn connection_adapters__connection_swapping_nested__test_application_recor
         return;
     }
     let _cx = Cx::new(&[]).await;
-    let r = registry(&[PRIMARY]).await;
+    // `ApplicationRecord` is a primary class: it connects under the name of `ActiveRecord::Base`.
+    let app_record = Base::APPLICATION_RECORD;
+    let r = registry(&[app_record]).await;
     let app = Scope::new().role(Role::Writing);
-    check("L496", &!prevented(&r, PRIMARY, &app));
-    check("L497", &!prevented(&r, PRIMARY, &app));
+    check("L496", &!prevented(&r, Base::ROOT, &app));
+    check("L497", &!prevented(&r, app_record, &app));
     check(
         "L500",
-        &prevented(&r, PRIMARY, &app.on(&[PRIMARY]).role(Role::Reading)),
+        &prevented(&r, app_record, &app.on(&[app_record]).role(Role::Reading)),
     );
     check(
         "L506",
         &prevented(
             &r,
-            PRIMARY,
-            &app.on(&[PRIMARY]).role_preventing(Role::Writing, true),
+            app_record,
+            &app.on(&[app_record]).role_preventing(Role::Writing, true),
         ),
     );
 }
@@ -587,13 +636,17 @@ async fn base_prevent_writes__test_an_empty_transaction_does_not_raise_if_preven
     }
     let cx = Cx::new(&[]).await;
     let _serial = SERIAL.lock().await;
+    // The transaction itself runs on an executor that prevents writes.
+    let primary = Base("ActiveRecord::Base");
+    let prevented = Registry::new()
+        .connect(primary, ShardKey::DEFAULT, cx.db().clone())
+        .route(primary, &Scope::new().preventing_writes(true))
+        .unwrap();
+    // `materialize_transactions` in the block: the `BEGIN` goes out although no statement follows.
+    let _ = cx.db().raw_connection();
     let (out, queries) = loco_orm::query_assertions::capture_queries(async {
-        cx.db()
-            .transaction(async |tx| {
-                let _g = tx.preventing_writes();
-                tx.materialize().await?;
-                Ok::<_, loco_orm::Error>(())
-            })
+        prevented
+            .transaction(async |_| Ok::<_, loco_orm::Error>(()))
             .await
     })
     .on(cx.db())

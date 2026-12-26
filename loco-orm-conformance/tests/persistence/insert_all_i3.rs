@@ -10,15 +10,27 @@
 
 use chrono::Datelike;
 use loco_orm::sql::greatest;
+use loco_orm::warnings::{WarningAction, WarningPolicy};
+use loco_orm::{AsText, Json};
 use loco_orm_conformance::ar::assoc::h1::select_all;
 use loco_orm_conformance::ar::assoc::i3::{
     AuthorI3, BookI3, JsonBook, ReadonlyNameBook, ShipOff, StampedDeveloper,
 };
 use loco_orm_conformance::ar::assoc::p1::StampedShip;
 use loco_orm_conformance::models::Book;
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["books"];
+
+/// `Book` with `alias_attribute :title, :name` (`book.rb`).
+#[model(table_name = "books", alias_attribute(title = "name"))]
+pub struct TitledBook {
+    pub id: Id<TitledBook>,
+    pub author_id: Option<i64>,
+    pub name: Option<String>,
+    pub isbn: Option<String>,
+}
 
 /// `Book.count`.
 async fn book_count(tx: &Transaction<'_>) -> Result<i64> {
@@ -42,28 +54,36 @@ fn result_of(rows: &[Book]) -> serde_json::Value {
     select_all(&columns, &cells)
 }
 
+/// `Book` whose `name` takes a list, stored as its JSON text.
+#[model(table_name = "books")]
+struct ListBook {
+    id: Id<ListBook, i32>,
+    name: Option<AsText<Json<Vec<String>>>>,
+}
+
 #[tokio::test]
 async fn insert_all__test_insert_with_type_casting_and_serialize_is_consistent() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let name = || serde_json::to_string(&vec!["Array"]).unwrap();
-    let created = JsonBook::new()
-        .set(JsonBook::name, name())
+    let name = || AsText(Json(vec!["Array".to_owned()]));
+    let created = ListBook::new()
+        .set(ListBook::name, name())
         .create()
         .on(&tx)
         .await
         .unwrap();
-    let inserted = JsonBook::insert_all([JsonBook::new().set(JsonBook::name, name())])
+    let inserted = ListBook::insert_all([ListBook::new().set(ListBook::name, name())])
         .returning_keys()
         .on(&tx)
         .await
         .unwrap();
-    let created = JsonBook::find(created.id).on(&tx).await.unwrap();
-    let inserted = JsonBook::find(inserted[0]).on(&tx).await.unwrap();
-    let text = |b: &JsonBook| b.name.clone();
-    // Rails' `assert_equal created.name, inserted.name`: both names are the recorded text.
-    check("L58#0", &text(&created));
-    check("L58#0", &text(&inserted));
+    // `assert_equal created.name, inserted.name`: the text each path stored is the recorded one.
+    for id in [created.id, inserted[0]] {
+        let stored = JsonBook::find(Id::<JsonBook, i32>::new(id.into_inner()))
+            .on(&tx)
+            .await;
+        check("L58#0", &stored.map(|b| b.name));
+    }
 }
 
 #[tokio::test]
@@ -189,38 +209,43 @@ async fn insert_all__test_insert_all_and_upsert_all_with_aliased_attributes() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let before = book_count(&tx).await.unwrap();
-    // `title` is `name` (`alias_attribute`); `returning:` is the whole stored row here.
-    Book::insert_all([Book::new()
-        .set(Book::name, "Remote")
-        .set(Book::author_id, 1)])
-    .returning()
+    // `returning: :title`: the alias is the value that comes back.
+    let returned = TitledBook::insert_all([TitledBook::new()
+        .set(TitledBook::title, "Remote")
+        .set(TitledBook::author_id, 1)])
+    .returning_with(TitledBook::title)
     .on(&tx)
     .await
     .unwrap();
+    check_held(
+        "L357/0:assert_operator",
+        &["assert_operator"],
+        returned == [Some("Remote".to_owned())],
+    );
     let after = book_count(&tx).await.unwrap();
     check("L357", &(after - before));
-    Book::upsert(
-        Book::new()
-            .set(Book::id, Id::new(101))
-            .set(Book::name, "Perelandra")
-            .set(Book::author_id, 7)
-            .set(Book::isbn, "1974522598"),
+    TitledBook::upsert(
+        TitledBook::new()
+            .set(TitledBook::id, Id::new(101))
+            .set(TitledBook::title, "Perelandra")
+            .set(TitledBook::author_id, 7)
+            .set(TitledBook::isbn, "1974522598"),
     )
-    .on_conflict(Book::id)
+    .on_conflict(TitledBook::id)
     .update_all_columns()
     .run()
     .on(&tx)
     .await
     .unwrap();
-    Book::upsert(
-        Book::new()
-            .set(Book::id, Id::new(101))
-            .set(Book::name, "Perelandra 2")
-            .set(Book::author_id, 6)
-            .set(Book::isbn, "111111"),
+    TitledBook::upsert(
+        TitledBook::new()
+            .set(TitledBook::id, Id::new(101))
+            .set(TitledBook::title, "Perelandra 2")
+            .set(TitledBook::author_id, 6)
+            .set(TitledBook::isbn, "111111"),
     )
-    .on_conflict(Book::id)
-    .update((Book::name, Book::isbn))
+    .on_conflict(TitledBook::id)
+    .update((TitledBook::title, TitledBook::isbn))
     .run()
     .on(&tx)
     .await
@@ -234,6 +259,9 @@ async fn insert_all__test_insert_all_and_upsert_all_with_aliased_attributes() {
 #[tokio::test]
 async fn insert_all__test_upsert_and_db_warnings() {
     let cx = Cx::new(FIXTURES).await;
+    // `with_db_warnings_action(:raise)`: a warning of the upsert would be its error.
+    let db = cx.db();
+    let old = db.warnings(WarningPolicy::new(WarningAction::Raise));
     let tx = cx.tx().await;
     let stored = Book::upsert(
         Book::new()
@@ -252,6 +280,8 @@ async fn insert_all__test_upsert_and_db_warnings() {
         "L407",
         &serde_json::json!({ "__result": { "columns": ["id"], "rows": [rows.iter().map(|b| b.id.ser()).collect::<Vec<_>>()] } }),
     );
+    drop(tx);
+    db.warnings(old);
 }
 
 #[tokio::test]

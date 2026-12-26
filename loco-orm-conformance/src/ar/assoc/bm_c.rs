@@ -48,12 +48,12 @@ pub struct BmcPost {
     pub deleted_at: Option<NaiveDateTime>,
 }
 
-/// `SerializedPost` (`serialized_posts`): `serialize :title` is a Ruby coder; the title is text here.
+/// `SerializedPost` (`serialized_posts`): `serialize :title`, a coded document in a text column.
 #[model(table_name = "serialized_posts")]
 pub struct BmcSerializedPost {
     pub id: Id<BmcSerializedPost>,
     pub author_id: Option<i64>,
-    pub title: String,
+    pub title: AsText<Json<String>>,
 }
 
 /// `Contact` (`models/contact.rb`): a table-less Rails model built from `column` calls. loco-orm has
@@ -63,20 +63,45 @@ pub struct BmcSerializedPost {
     clippy::too_long_first_doc_paragraph,
     reason = "the doc comment is a single sentence quoting the Rails construct this item ports; splitting it would break the quotation"
 )]
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, serde::Deserialize)]
 #[model(table_name = "contacts")]
 pub struct BmcContact {
+    #[serde(default = "no_id")]
     pub id: Id<BmcContact>,
     pub name: Option<String>,
     pub age: Option<i32>,
     pub avatar: Option<Vec<u8>>,
     #[timestamp(none)]
-    #[serde(serialize_with = "loco_orm::rails_time::serialize_opt")]
+    #[serde(
+        serialize_with = "loco_orm::rails_time::serialize_opt",
+        deserialize_with = "de_time",
+        default
+    )]
     pub created_at: Option<NaiveDateTime>,
     pub awesome: Option<bool>,
-    #[serde(serialize_with = "ser_json")]
+    #[serde(serialize_with = "ser_json", deserialize_with = "de_json", default)]
     pub preferences: Option<Json<serde_json::Value>>,
     pub alternative_id: Option<i64>,
+}
+
+/// The id of a contact whose JSON names none.
+const fn no_id() -> Id<BmcContact> {
+    Id::new(0)
+}
+
+/// The text `rails_time` writes, read by the attribute cast.
+fn de_time<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<NaiveDateTime>, D::Error> {
+    let text: Option<String> = serde::Deserialize::deserialize(d)?;
+    Ok(text
+        .and_then(|t| loco_orm::types::cast::datetime(&t))
+        .map(|t| t.naive_utc()))
+}
+
+fn de_json<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<Json<serde_json::Value>>, D::Error> {
+    let value: Option<serde_json::Value> = serde::Deserialize::deserialize(d)?;
+    Ok(value.map(Json))
 }
 
 /// `Json<T>` has no `Serialize` of its own; the document is written as the value it holds.

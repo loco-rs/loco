@@ -1,9 +1,7 @@
-// attribute_assignment_test.rb:102 assigning an attribute with a private writer raises UnknownAttributeError.
-// A private field is not assigned outside its module, here in `Model { metadata: .. }`.
-
+//! `model.assign_attributes(metadata: { a: 1 })` from outside the class: `metadata=` is private.
 use loco_orm::prelude::*;
 
-mod models {
+mod private_writer {
     use loco_orm::prelude::*;
 
     #[model(primary_key = none)]
@@ -13,14 +11,6 @@ mod models {
     }
 }
 
-use models::Model;
-
-fn probe() {
-    let _ = Model {
-        name: None,
-        metadata: Some("a".to_owned()),
-    };
+fn main() {
+    let _ = private_writer::Model::new().set(private_writer::Model::metadata, "a");
 }
-
-fn main() {}
-// probe-expects: E0451

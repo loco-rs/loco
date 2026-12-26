@@ -233,13 +233,14 @@ async fn adapters__sqlite3__sqlite3_adapter__test_exec_insert_with_returning_dis
         .on(m.db())
         .await
         .unwrap();
-    let _max = raw::query::<(i64,)>("select max(id) from ex")
+    let max = raw::query::<(i64,)>("select max(id) from ex")
         .one()
         .on(m.db())
         .await
         .unwrap()
         .0;
-    check("L541", &id.unwrap_or_default());
+    check_pair_equal("L541#0", &id, &Some(max));
+    check("L541#0", &id.unwrap_or_default());
 }
 
 #[tokio::test]
@@ -256,13 +257,14 @@ async fn adapters__sqlite3__sqlite3_adapter__test_exec_insert_default_values_wit
         .on(m.db())
         .await
         .unwrap();
-    let _max = raw::query::<(i64,)>("select max(id) from ex")
+    let max = raw::query::<(i64,)>("select max(id) from ex")
         .one()
         .on(m.db())
         .await
         .unwrap()
         .0;
-    check("L556", &id.unwrap_or_default());
+    check_pair_equal("L556#0", &id, &Some(max));
+    check("L556#0", &id.unwrap_or_default());
 }
 
 #[tokio::test]
@@ -326,7 +328,7 @@ async fn adapters__sqlite3__sqlite3_adapter__test_transaction() {
 // ---- DDL: add_column / remove_column / change_table / primary keys ----------------------------------------------
 
 use loco_orm_conformance::mig::Sym;
-use loco_orm_conformance::oracle::check_holds;
+use loco_orm_conformance::oracle::{check_holds, check_pair_equal};
 
 async fn col(m: &Mig, table: &str, name: &str) -> loco_orm::migrate::reflect::DbColumn {
     m.db()

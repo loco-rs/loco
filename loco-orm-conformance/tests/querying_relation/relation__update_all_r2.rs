@@ -1,5 +1,8 @@
 //! `relation/update_all_test.rb` (unit R2, D171).
 
+use loco_orm_conformance::ar::assoc::t3;
+use loco_orm_conformance::ar::ht::HtAuthor;
+use loco_orm_conformance::fixtures;
 use loco_orm_conformance::models::{Comment, Post, WarehouseThing};
 use loco_orm_conformance::oracle::{check_instants, Instants};
 use loco_orm_conformance::prelude::*;
@@ -32,6 +35,11 @@ async fn relation__update_all__test_update_all_with_blank_argument() {
         .on(&tx)
         .await;
     check_err("L51", &r);
+    let message = match &r {
+        Err(loco_orm::Error::Configuration(message)) => message.clone(),
+        other => format!("{other:?}"),
+    };
+    check("L53", &message);
 }
 
 #[tokio::test]
@@ -39,11 +47,11 @@ async fn relation__update_all__test_update_all_with_order_and_limit_updates_subs
     let cx = Cx::new(&["authors", "author_addresses", "posts"]).await;
     let tx = cx.tx().await;
     // `author.posts_sorted_by_id_limited`: `has_many :posts, -> { order("posts.id").limit(1) }`.
-    let limited = || {
-        Post::filter(Post::author_id.eq(1))
-            .order(Post::id.asc())
-            .limit(1)
-    };
+    let author = HtAuthor::find(Id::new(fixtures::authors::DAVID))
+        .on(&tx)
+        .await
+        .unwrap();
+    let limited = || author.related(HtAuthor::posts_sorted_by_id_limited);
     check(
         "L511",
         &limited()
@@ -63,7 +71,7 @@ async fn relation__update_all__test_update_all_with_order_and_limit_updates_subs
     );
     let n = limited()
         .change()
-        .set(Post::body, "bulk update!")
+        .set(t3::Post::body, "bulk update!")
         .update_all()
         .on(&tx)
         .await;
@@ -164,16 +172,23 @@ async fn relation__update_all__test_touch_all_with_custom_timestamp() {
     );
 }
 
-/// `Developer.attribute_aliases.key?("updated_at")` (L297) is Rails reflection; the alias is
-/// the managed `legacy_updated_at` column, which `touch_all` writes.
+/// `Developer.where(name: "David").touch_all(:updated_at)`: `updated_at` is an alias of the
+/// `legacy_updated_at` column.
 #[tokio::test]
 async fn relation__update_all__test_touch_all_with_aliased_for_update_timestamp() {
     let cx = Cx::at(DEVELOPERS, now()).await;
     let tx = cx.tx().await;
+    check_held(
+        "L297",
+        &["assert"],
+        <TouchDeveloper as Model>::ALIASES
+            .iter()
+            .any(|(alias, column)| *alias == "updated_at" && *column == "legacy_updated_at"),
+    );
     let before = david().first().on(&tx).await.unwrap().unwrap();
     david()
         .change()
-        .touch_all_columns(TouchDeveloper::legacy_updated_at, None)
+        .touch_all_columns(TouchDeveloper::updated_at, None)
         .on(&tx)
         .await
         .unwrap();

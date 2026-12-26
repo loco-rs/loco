@@ -3,6 +3,7 @@
 //! Rails stubs `save` on one child to run `super` and then raise "Oh noes!". The same failure here is
 //! a child whose `after_write` callback fails when its name is "Oh noes!": the write of the child has
 //! happened, then the error propagates, and every change of the graph must be taken back.
+use crate::habtm::each_habtm_class;
 use loco_orm::error::ErrorKind;
 use loco_orm::prelude::*;
 use loco_orm::{Graph, Relation};
@@ -341,6 +342,34 @@ async fn autosave_association__test_should_rollback_any_changes_if_an_exception_
     let mut names = vec![after.0];
     names.extend(after.1);
     check("L2153", &unchanged.then_some(names));
+    // The two habtm classes.
+    macro_rules! habtm {
+        ($Pirate:ty, $Parrot:ty, $rel:expr) => {{
+            let (pirate, parrots) = <$Pirate>::with_parrots(&tx).await;
+            let graph = Graph::update(pirate.clone().change().set(<$Pirate>::catchphrase, "Arr"))
+                .habtm_loaded(
+                    $rel,
+                    Graph::update(parrots[0].clone().change().set(<$Parrot>::name, OH_NOES)),
+                )
+                .habtm_loaded(
+                    $rel,
+                    Graph::update(
+                        parrots[1]
+                            .clone()
+                            .change()
+                            .set(<$Parrot>::name, "Privateers Greed"),
+                    ),
+                );
+            let outcome = graph.save().on(&tx).await;
+            check_held("L2152#0", &["assert_raises"], is_oh_noes(&outcome));
+            check_err("L2152#0", &outcome.map(|_| ()));
+            let (catchphrase, stored) = pirate.stored(&tx).await;
+            let mut names = vec![catchphrase];
+            names.extend(stored.into_iter().filter_map(|p| p.name));
+            check("L2153", &names);
+        }};
+    }
+    each_habtm_class!(habtm);
 }
 
 /// `ShipWithoutNestedAttributes`: `has_many :prisoners, inverse_of: :ship`; `validates :name, presence: true`

@@ -41,6 +41,31 @@ impl Change for AddEnumValues {
     }
 }
 
+/// Rails `rename_enum :mood, :feeling` and `rename_enum :mood, to: :feeling`: one call here.
+struct RenameEnum;
+impl Change for RenameEnum {
+    fn up(&self, s: &mut Schema) {
+        s.rename_enum("mood", "feeling");
+    }
+}
+
+struct RenameEnumValue;
+impl Change for RenameEnumValue {
+    fn up(&self, s: &mut Schema) {
+        s.rename_enum_value("mood", "ok", "okay");
+    }
+}
+
+/// `@connection.<op>`, as a migration writes it.
+async fn migrate(cx: &Cx, change: impl Change + 'static) {
+    Migrator::new(cx.db(), Migrations::new().add(1, "change_enum", change))
+        // The fixture schema has Rails' own `schema_migrations`, of one column.
+        .ledger_table("enum_migrations")
+        .up()
+        .await
+        .unwrap();
+}
+
 /// `dump_table_schema "postgresql_enums"`.
 async fn dump(cx: &Cx) -> String {
     cx.db()
@@ -77,7 +102,7 @@ async fn adapters__postgresql__enum__test_schema_dump() {
     check_match(
         "L111",
         &out,
-        r#"t\.enum_native\("good_mood", "mood"\)\.default_sql\("'happy'"\)"#,
+        r#"t\.enum_native\("good_mood", "mood"\)\.default_sql\("'happy'"\);"#,
     );
 }
 
@@ -88,7 +113,7 @@ async fn adapters__postgresql__enum__test_schema_dump_renamed_enum() {
     }
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
-    run(&cx, "ALTER TYPE mood RENAME TO feeling").await;
+    migrate(&cx, RenameEnum).await;
     let out = dump(&cx).await;
     check_match(
         "L119",
@@ -109,7 +134,7 @@ async fn adapters__postgresql__enum__test_schema_dump_renamed_enum_with_to_optio
     }
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
-    run(&cx, "ALTER TYPE mood RENAME TO feeling").await;
+    migrate(&cx, RenameEnum).await;
     let out = dump(&cx).await;
     check_match(
         "L129",
@@ -130,16 +155,7 @@ async fn adapters__postgresql__enum__test_schema_dump_added_enum_value() {
     }
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
-    // `@connection.add_enum_value`, as a migration writes it.
-    Migrator::new(
-        cx.db(),
-        Migrations::new().add(1, "add_enum_values", AddEnumValues),
-    )
-    // The fixture schema has Rails' own `schema_migrations`, of one column.
-    .ledger_table("enum_migrations")
-    .up()
-    .await
-    .unwrap();
+    migrate(&cx, AddEnumValues).await;
     let out = dump(&cx).await;
     check_match(
         "L148",
@@ -155,7 +171,7 @@ async fn adapters__postgresql__enum__test_schema_dump_renamed_enum_value() {
     }
     let cx = Cx::isolated(&[]).await;
     setup(&cx).await;
-    run(&cx, "ALTER TYPE mood RENAME VALUE 'ok' TO 'okay'").await;
+    migrate(&cx, RenameEnumValue).await;
     let out = dump(&cx).await;
     check_match(
         "L158",

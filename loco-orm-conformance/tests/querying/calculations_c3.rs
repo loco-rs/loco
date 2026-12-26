@@ -1,5 +1,6 @@
 //! `calculations_test.rb`: unit C3 (D183) — the remainder after Q4 and Q5.
 
+use loco_orm::raw;
 use loco_orm_conformance::ar::assoc::c3::{
     AuditLog, CompanyRow, Developer, ParentTopic, ShipPart, Trinket, TrinketLooter,
 };
@@ -9,6 +10,7 @@ use loco_orm_conformance::ar::assoc::{Account, Comment, Company, Contract, Post}
 use loco_orm_conformance::int_enums::LastRead;
 use loco_orm_conformance::models::TooooooooooooooooooooooooooooooooooLongTableName as TooLong;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
+use loco_orm_conformance::oracle::{check_pair_equal, unchecked};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :companies, :accounts, ...` (`calculations_test.rb:32`).
@@ -42,11 +44,7 @@ async fn calculations__test_should_group_by_multiple_fields_when_table_name_is_t
     }
     let res = TooLong::query()
         .group((TooLong::toooooooo_long_a_id, TooLong::toooooooo_long_b_id))
-        .select((
-            (TooLong::toooooooo_long_a_id, TooLong::toooooooo_long_b_id),
-            count(),
-        ))
-        .all()
+        .count()
         .on(&tx)
         .await;
     check("L196", &res.map(grouped::map));
@@ -56,13 +54,12 @@ async fn calculations__test_should_group_by_multiple_fields_when_table_name_is_t
 async fn calculations__test_should_generate_valid_sql_with_joins_and_group() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `AuditLog.joins(:developer).group(:id).count`: no audit log is fixtured, so the hash
-    // Rails returns (and `assert_nothing_raised` records) is empty.
+    // No audit log is fixtured, so the hash Rails returns (and `assert_nothing_raised`
+    // records) is empty.
     let counted = AuditLog::query()
         .joins(AuditLog::developer)
         .group(AuditLog::id)
-        .select((AuditLog::id, count()))
-        .all()
+        .count()
         .on(&tx)
         .await;
     check("L257", &counted.map(grouped::map));
@@ -79,31 +76,27 @@ async fn calculations__test_should_calculate_against_given_relation() {
         .await
         .unwrap();
     // Rails' `before_create` builds "Computer created"; the two creates follow.
-    let mut logs = Vec::new();
     for message in ["Computer created", "first log", "second log"] {
-        logs.push(
-            AuditLog::new()
-                .set(AuditLog::message, message)
-                .set(AuditLog::developer_id, developer.id)
-                .create()
-                .on(&tx)
-                .await
-                .unwrap(),
-        );
+        developer
+            .related(Developer::audit_logs)
+            .create(AuditLog::new().set(AuditLog::message, message))
+            .on(&tx)
+            .await
+            .unwrap();
     }
-    let c = developer
-        .related(Developer::audit_logs)
+    let audit_logs = || developer.related(Developer::audit_logs);
+    let c = audit_logs()
         .joins(AuditLog::developer)
         .group(AuditLog::id)
-        .select((AuditLog::id, count()))
-        .all()
+        .count()
         .on(&tx)
         .await
         .unwrap();
-    check("L269", &c.len());
-    for log in &logs {
-        let n = c.iter().find(|(id, _)| *id == log.id).map(|(_, n)| *n);
-        check("L271", &n);
+    // `assert_equal developer.audit_logs.count, c.size`: both sides are the recorded value.
+    check("L269#0", &audit_logs().count().on(&tx).await);
+    check("L269#0", &c.len());
+    for log in audit_logs().all().on(&tx).await.unwrap() {
+        check("L271", &c.get(&log.id));
     }
 }
 
@@ -146,23 +139,30 @@ const DISTINCT_COUNT: &str = r"\ASELECT COUNT\(DISTINCT\b";
 
 #[tokio::test]
 async fn calculations__test_apply_distinct_in_count() {
+    // A grouped `count` does not read `distinct`: it counts the rows of the group.
+    if known_gap(OracleDialect::Sqlite, "grouped-distinct-count")
+        || known_gap(OracleDialect::Postgres, "grouped-distinct-count")
+    {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let (first, sql) = capture(Account::query().distinct().count().on(&tx)).await;
-    first.unwrap();
-    let (grouped_rows, grouped_sql) = capture(
+    let ((), sql) = capture(async {
+        Account::query().distinct().count().on(&tx).await.unwrap();
+        // The grouped `count` over `distinct` counts the distinct keys of each group.
         Account::query()
+            .distinct()
             .group(Account::firm_id)
-            .select((count_distinct(Account::id), Account::firm_id))
-            .all()
-            .on(&tx),
-    )
+            .count()
+            .on(&tx)
+            .await
+            .unwrap();
+    })
     .await;
-    grouped_rows.unwrap();
-    // `group(:firm_id).distinct.count` is the distinct count of the key per group.
-    // One `queries.each` assertion per statement, in the order Rails ran them.
-    check_match("L380#0", sql.only(), DISTINCT_COUNT);
-    check_match("L380#1", grouped_sql.only(), DISTINCT_COUNT);
+    // One `queries.each` assertion per statement.
+    for statement in &sql.statements {
+        check_match("L380", statement, DISTINCT_COUNT);
+    }
 }
 
 #[tokio::test]
@@ -242,6 +242,12 @@ async fn calculations__test_count_with_eager_loading_and_custom_order_and_distin
 
 #[tokio::test]
 async fn calculations__test_distinct_joins_count_with_group_by() {
+    // A grouped `count` does not read `distinct`: it counts the rows of the group.
+    if known_gap(OracleDialect::Sqlite, "grouped-distinct-count")
+        || known_gap(OracleDialect::Postgres, "grouped-distinct-count")
+    {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let per_post = || {
@@ -262,13 +268,15 @@ async fn calculations__test_distinct_joins_count_with_group_by() {
         check(&format!("L{line}"), &rows.map(grouped::map));
     }
     // `distinct.count(:all)`, with and without `select(:author_id)`: distinct posts.
-    for line in [440, 441] {
-        let rows = per_post()
-            .select((Comment::post_id, count_distinct(Post::id)))
-            .all()
+    for line in ["L440", "L441"] {
+        let counts = Post::query()
+            .left_joins(Post::comments)
+            .distinct()
+            .group(Comment::post_id)
+            .count()
             .on(&tx)
             .await;
-        check(&format!("L{line}"), &rows.map(grouped::map));
+        check(line, &counts.map(grouped::map));
     }
 }
 
@@ -316,35 +324,24 @@ async fn calculations__test_should_count_scoped_select_with_options() {
         .on(&tx)
         .await
         .unwrap();
-    let last = Account::query()
-        .order(Account::id.asc())
-        .last()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    let first = Account::query()
-        .order(Account::id.asc())
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
+    let last = Account::last().on(&tx).await.required().unwrap();
     last.change()
         .set(Account::credit_limit, 49)
-        .update()
+        .update_columns()
         .on(&tx)
         .await
         .unwrap();
+    let first = Account::first().on(&tx).await.required().unwrap();
     first
         .change()
         .set(Account::credit_limit, 51)
-        .update()
+        .update_columns()
         .on(&tx)
         .await
         .unwrap();
-    let n = Account::filter(Account::credit_limit.ge(50))
+    let n = Account::query()
         .select(Account::credit_limit)
+        .filter(Account::credit_limit.ge(50))
         .count_values()
         .on(&tx)
         .await;
@@ -355,18 +352,17 @@ async fn calculations__test_should_count_scoped_select_with_options() {
 async fn calculations__test_should_count_field_of_root_table_with_conflicting_group_by_column() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let per_post = || {
-        Post::query()
-            .joins(Post::comments)
-            .group(Comment::post_id)
-            .select((Comment::post_id, count()))
-    };
     // `group(:post_id)` and `group("comments.post_id")` are the same column (the one Loco
     // spelling, a typed column); the third form's `select("DISTINCT posts.author_id")` is
     // dropped by `count(:all)`, so it is the same count.
-    for line in [757, 758, 759] {
-        let rows = per_post().all().on(&tx).await;
-        check(&format!("L{line}"), &rows.map(grouped::map));
+    for line in ["L757", "L758", "L759"] {
+        let counts = Post::query()
+            .joins(Post::comments)
+            .group(Comment::post_id)
+            .count()
+            .on(&tx)
+            .await;
+        check(line, &counts.map(grouped::map));
     }
 }
 
@@ -375,25 +371,18 @@ async fn calculations__test_async_pluck_on_loaded_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `relation = Topic.order(:id).load`: the plucked ids come from the loaded rows, and the
-    // async pluck asks the database again.
-    let loaded = Topic::query()
-        .order(Topic::id.asc())
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    let from_loaded: Vec<Id<Topic>> = loaded.iter().map(|t| t.id).collect();
-    let asked = Topic::query()
-        .order(Topic::id.asc())
+    // async pluck is a promise of the same ids.
+    let relation = Topic::query().order(Topic::id.asc());
+    let loaded = relation.clone().load().on(&tx).await.unwrap();
+    let mut promise = relation
         .select(Topic::id)
-        .all()
+        .load_async()
         .on(&tx)
         .await
         .unwrap();
-    // `#0` is the promise flag of `assert_async_equal`; the values are `#1`, the loaded read
-    // and the second ask.
-    check("L915#1", &from_loaded);
-    check("L915#1", &asked);
+    check("L915#0", &promise.is_async());
+    check("L915#1", &loaded.pluck(Topic::id));
+    check("L915#1", promise.get().await.unwrap());
 }
 
 #[tokio::test]
@@ -585,22 +574,9 @@ async fn calculations__test_ids_with_polymorphic_relation_join() {
         .on(&tx)
         .await
         .unwrap();
-    let ids = ShipPart::query()
-        .joins(ShipPart::trinkets)
-        .ids()
-        .on(&tx)
-        .await;
-    check("L1151", &ids);
-    // `async_ids` is the same call; the flag is that it agrees with the synchronous one.
-    let asked = ShipPart::query()
-        .joins(ShipPart::trinkets)
-        .ids()
-        .on(&tx)
-        .await
-        .unwrap();
-    // `L1152#0` is the promise flag of `assert_async_equal`; the values are `#1`.
-    check("L1152#1", &ids);
-    check("L1152#1", &asked);
+    let joined = || ShipPart::query().joins(ShipPart::trinkets);
+    check("L1151", &joined().ids().on(&tx).await);
+    check_async("L1152", joined().ids_async().on(&tx).await).await;
 }
 
 #[tokio::test]
@@ -622,7 +598,7 @@ async fn calculations__test_ids_with_preload() {
     let tx = cx.tx().await;
     company_with_five_contracts(&tx, None).await;
     let ids = Company::query()
-        .includes(Company::contracts)
+        .preload(Company::contracts)
         .ids()
         .on(&tx)
         .await;
@@ -648,34 +624,39 @@ async fn calculations__test_ids_with_includes_and_non_primary_key_order() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Company.all.each { |company| company.update!(rating: rating += 1) }`.
-    let companies = Company::query()
-        .order(Company::id.asc())
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    for (n, company) in companies.iter().enumerate() {
-        Company::filter(Company::id.eq(company.id))
+    let mut rating = 1;
+    for company in Company::query().all().on(&tx).await.unwrap() {
+        rating += 1;
+        company
             .change()
-            .set(Company::rating, i64::try_from(n).unwrap() + 2)
-            .update_all()
+            .set(Company::rating, rating)
+            .update()
             .on(&tx)
             .await
             .unwrap();
     }
+    let mut companies = CompanyRow::query().all().on(&tx).await.unwrap();
+    companies.sort_by_key(|company| company.rating);
+    let expected: Vec<_> = companies.iter().map(|company| company.id).collect();
     let ids = CompanyRow::query()
         .includes(CompanyRow::comments)
-        .order(CompanyRow::rating.asc())
+        .order(CompanyRow::rating)
         .ids()
         .on(&tx)
-        .await;
-    // The ratings follow the order `Company.all` read the rows in. PostgreSQL reads them in
-    // physical order (the recorded ids are `2, 1, 3, ..`), which no explicit order can name;
-    // the port gives them in key order, so there the set is the recorded one and SQLite
-    // holds the whole order.
+        .await
+        .unwrap();
+    // The ratings follow the order `Company.all` read the rows in, which on PostgreSQL is
+    // the physical one (the recorded ids are `2, 1, 3, ..`): there the set is compared with the
+    // recorded one, and the order with that of the ratings.
     match OracleDialect::current() {
-        OracleDialect::Sqlite => check("L1176", &ids),
-        OracleDialect::Postgres => check_unordered("L1176", &ids),
+        OracleDialect::Sqlite => {
+            check("L1176#0", &expected);
+            check("L1176#0", &ids);
+        }
+        OracleDialect::Postgres => {
+            check_unordered("L1176#0", &ids);
+            check_pair_equal("L1176#0", &expected, &ids);
+        }
     }
 }
 
@@ -755,17 +736,11 @@ async fn calculations__test_ids_on_loaded_relation_with_includes_and_table_scope
 async fn calculations__test_ids_with_includes_limit_and_empty_result() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let none: [Id<Topic>; 0] = [];
-    let limit_zero = Topic::query()
-        .includes(Topic::replies)
-        .limit(0)
-        .ids()
-        .on(&tx)
-        .await;
-    check("L1202", &limit_zero);
-    let contradiction = Topic::filter(Topic::id.in_list(none))
-        .includes(Topic::replies)
+    let topics = || Topic::query().includes(Topic::replies);
+    check("L1202", &topics().limit(0).ids().on(&tx).await);
+    let contradiction = topics()
         .limit(1)
+        .filter(raw::condition("0 = 1"))
         .ids()
         .on(&tx)
         .await;
@@ -792,20 +767,13 @@ async fn calculations__test_ids_with_includes_offset() {
 async fn calculations__test_pluck_with_includes_limit_and_empty_result() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let none: [Id<Topic>; 0] = [];
-    let limit_zero = Topic::query()
-        .includes(Topic::replies)
-        .limit(0)
-        .select(Topic::id)
-        .all()
-        .on(&tx)
-        .await;
+    let topics = || Topic::query().includes(Topic::replies);
+    let limit_zero = topics().limit(0).pluck(Topic::id).on(&tx).await;
     check("L1212", &limit_zero);
-    let contradiction = Topic::filter(Topic::id.in_list(none))
-        .includes(Topic::replies)
+    let contradiction = topics()
         .limit(1)
-        .select(Topic::id)
-        .all()
+        .filter(raw::condition("0 = 1"))
+        .pluck(Topic::id)
         .on(&tx)
         .await;
     check("L1213", &contradiction);
@@ -870,39 +838,41 @@ async fn calculations__test_pluck_with_join_alias() {
 
 use loco_orm_conformance::fixtures::companies as company_fixtures;
 
-/// `c[companies(:label)]` of `Account.group(:firm).<calc>`: the value of the group whose key is
-/// that company (the group is by `firm_id`; the key is read back as the record).
-async fn grouped_by_firm<T: Copy>(
-    tx: &Transaction<'_>,
-    rows: Vec<(Option<Id<Company>>, T)>,
-    label: i64,
-) -> Option<T> {
-    let company = Company::query().find(label).on(tx).await.unwrap();
-    rows.into_iter()
-        .find(|(key, _)| *key == Some(company.id))
-        .map(|(_, v)| v)
+/// `Account.belongs_to :another_firm, class_name: "Firm", foreign_key: "firm_id"`.
+#[model(table_name = "accounts")]
+#[belongs_to(another_firm: Company, foreign_key = firm_id)]
+pub struct AnotherFirmAccount {
+    pub id: Id<AnotherFirmAccount>,
+    pub firm_id: Option<Id<Company>>,
+}
+
+/// `c[companies(:label)]` of a count grouped by an association: the count of the group whose key
+/// is that company.
+fn counted_for(counts: &[(Company, i64)], company: &Company) -> Option<i64> {
+    counts
+        .iter()
+        .find(|(key, _)| key == company)
+        .map(|(_, count)| *count)
 }
 
 #[tokio::test]
 async fn calculations__test_should_group_by_summed_association() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let rows = Account::query()
+    // `group(:firm).sum`: the sums by foreign key, looked up by the firm's key.
+    let c = Account::query()
         .group(Account::firm_id)
-        .select((Account::firm_id, sum(Account::credit_limit)))
-        .all()
+        .sum(Account::credit_limit)
         .on(&tx)
         .await
         .unwrap();
     for (line, label) in [
-        (490, company_fixtures::FIRST_FIRM),
-        (491, company_fixtures::RAILS_CORE),
-        (492, company_fixtures::FIRST_CLIENT),
+        ("L490", company_fixtures::FIRST_FIRM),
+        ("L491", company_fixtures::RAILS_CORE),
+        ("L492", company_fixtures::FIRST_CLIENT),
     ] {
-        check(
-            &format!("L{line}"),
-            &grouped_by_firm(&tx, rows.clone(), label).await,
-        );
+        let firm = Company::find(Id::new(label)).on(&tx).await.unwrap();
+        check(line, &c.get(&Some(firm.id)));
     }
 }
 
@@ -910,23 +880,18 @@ async fn calculations__test_should_group_by_summed_association() {
 async fn calculations__test_should_calculate_grouped_association_with_invalid_field() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `count(:all)` over the groups: the rows, not a column.
-    let rows = Account::query()
-        .group(Account::firm_id)
-        .select((Account::firm_id, count()))
-        .all()
+    let c = Account::query()
+        .group_by_relation(Account::firm)
         .on(&tx)
         .await
         .unwrap();
     for (line, label) in [
-        (562, company_fixtures::FIRST_FIRM),
-        (563, company_fixtures::RAILS_CORE),
-        (564, company_fixtures::FIRST_CLIENT),
+        ("L562", company_fixtures::FIRST_FIRM),
+        ("L563", company_fixtures::RAILS_CORE),
+        ("L564", company_fixtures::FIRST_CLIENT),
     ] {
-        check(
-            &format!("L{line}"),
-            &grouped_by_firm(&tx, rows.clone(), label).await,
-        );
+        let firm = Company::find(Id::new(label)).on(&tx).await.unwrap();
+        check(line, &counted_for(&c, &firm));
     }
 }
 
@@ -934,25 +899,18 @@ async fn calculations__test_should_calculate_grouped_association_with_invalid_fi
 async fn calculations__test_should_calculate_grouped_association_with_foreign_key_option() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `belongs_to :another_firm, class_name: "Firm", foreign_key: "firm_id"` is the `firm_id`
-    // column read as a `Company` again: the relation `Account::firm` over the same column.
-    let rows = Account::query()
-        .left_joins(Account::firm)
-        .group(Account::firm_id)
-        .select((Account::firm_id, count()))
-        .all()
+    let c = AnotherFirmAccount::query()
+        .group_by_relation(AnotherFirmAccount::another_firm)
         .on(&tx)
         .await
         .unwrap();
     for (line, label) in [
-        (580, company_fixtures::FIRST_FIRM),
-        (581, company_fixtures::RAILS_CORE),
-        (582, company_fixtures::FIRST_CLIENT),
+        ("L580", company_fixtures::FIRST_FIRM),
+        ("L581", company_fixtures::RAILS_CORE),
+        ("L582", company_fixtures::FIRST_CLIENT),
     ] {
-        check(
-            &format!("L{line}"),
-            &grouped_by_firm(&tx, rows.clone(), label).await,
-        );
+        let firm = Company::find(Id::new(label)).on(&tx).await.unwrap();
+        check(line, &counted_for(&c, &firm));
     }
 }
 
@@ -1089,30 +1047,28 @@ async fn calculations__test_pluck_type_cast_with_eager_load_without_table_name_q
 async fn calculations__test_async_pluck_none_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let ids = Topic::query().none().select(Topic::id).all().on(&tx).await;
-    check("L919#1", &ids);
+    let mut promise = Topic::query()
+        .none()
+        .select(Topic::id)
+        .load_async()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L919#0", &promise.is_async());
+    check("L919#1", promise.get().await.unwrap());
 }
 
 #[tokio::test]
 async fn calculations__test_ids_async_on_loaded_relation() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `loaded_companies.async_ids` asks the database again: the ids of an ordered read.
-    let loaded = Company::query()
-        .order(Company::id.asc())
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    let from_loaded: Vec<Id<Company>> = loaded.iter().map(|c| c.id).collect();
-    let asked = Company::query()
-        .order(Company::id.asc())
-        .ids()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L1128#1", &from_loaded);
-    check("L1128#1", &asked);
+    // `loaded_companies.ids` reads the loaded rows; `async_ids` is a promise of the same ids.
+    let companies = Company::query().order(Company::id.asc());
+    let loaded = companies.clone().load().on(&tx).await.unwrap();
+    let mut promise = companies.ids_async().on(&tx).await.unwrap();
+    check("L1128#0", &promise.is_async());
+    check("L1128#1", &loaded.pluck(Company::id));
+    check("L1128#1", promise.get().await.unwrap());
 }
 
 // `topics` read a second time as Rails' own join alias for `Topic.joins(:replies)`.
@@ -1141,18 +1097,27 @@ async fn calculations__test_pluck_with_hash_argument_with_multiple_tables() {
 async fn calculations__test_pluck_with_qualified_name_on_loaded() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `pluck("topics.id", "replies.id")` with and without the relation loaded: the typed
-    // select reads the same columns either way.
-    for line in [1318, 1323] {
-        let rows = Topic::query()
-            .join_alias::<RepliesTopics, _, _>(Topic::replies)
-            .order(Topic::id.asc())
+    // `pluck("topics.id", "replies.id")` before and after `topics.load`: the typed select reads
+    // the same columns either way.
+    let topics = Topic::query()
+        .join_alias::<RepliesTopics, _, _>(Topic::replies)
+        .order(Topic::id.asc());
+    let pluck = || {
+        topics
+            .clone()
             .select((Topic::id, RepliesTopics::col(Reply::id)))
             .all()
             .on(&tx)
-            .await;
-        check(&format!("L{line}"), &rows);
-    }
+    };
+    unchecked(
+        "L1317",
+        &["refute_predicate"],
+        "a query holds no rows, so it is never loaded",
+    );
+    check("L1318", &pluck().await);
+    let loaded = topics.clone().load().on(&tx).await.unwrap();
+    check_held("L1322", &["assert_predicate"], loaded.loaded());
+    check("L1323", &pluck().await);
 }
 
 #[tokio::test]

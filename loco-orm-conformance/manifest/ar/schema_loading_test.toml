@@ -12,7 +12,7 @@ ruby = "test_basic_model_is_loaded_once"
 class = "SchemaLoadingTest"
 kind = "def"
 status = "na(R10)"
-decision = "D3105"
+decision = "D4354"
 tags = ["spec:12.92", "was:known_gap"]
 
 [[test]]
@@ -23,7 +23,7 @@ ruby = "test_model_with_custom_lock_is_loaded_once"
 class = "SchemaLoadingTest"
 kind = "def"
 status = "na(R10)"
-decision = "D3105"
+decision = "D4354"
 tags = ["spec:12.92", "was:known_gap"]
 
 [[test]]
@@ -34,7 +34,7 @@ ruby = "test_model_with_changed_custom_lock_is_loaded_twice"
 class = "SchemaLoadingTest"
 kind = "def"
 status = "na(R10)"
-decision = "D3105"
+decision = "D4354"
 tags = ["spec:12.92", "was:known_gap"]
 
 [[test]]
@@ -44,6 +44,6 @@ area = "migrations"
 ruby = "test_schema_loading_doesnt_query_when_schema_cache_is_loaded"
 class = "SchemaLoadingTest"
 kind = "def"
-status = "na(R10)"
-decision = "D3105"
+status = "port"
+decision = "D4354"
 tags = ["spec:12.92", "was:known_gap"]

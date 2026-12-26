@@ -168,8 +168,20 @@ async fn dup__test_dup_topics_are_independent() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = first_topic(&tx).await;
+    // `topic.author_name = "Aaron"`, then `topic.dup`.
+    let edited = topic.change().set(Topic::author_name, "Aaron");
+    let topic = Topic {
+        author_name: Some("Aaron".to_owned()),
+        ..topic.clone()
+    };
     let draft = Topic::new_from(&topic).set(Topic::author_name, "meow");
-    check("L90", &topic_changes(&draft.changes()));
+    let duped = topic_changes(&draft.changes());
+    // `assert_not_equal topic.changes, duped.changes`: neither write reaches the other side.
+    let own = topic_changes(&edited.changes());
+    if own != serde_json::json!({ "author_name": ["David", "Aaron"] }) || own == duped {
+        panic!("the copy's write reached the original: {own}");
+    }
+    check("L90", &duped);
 }
 
 /// `car.touch; car.dup.lock_version == 0`: a copy starts at the default lock version (D741).
