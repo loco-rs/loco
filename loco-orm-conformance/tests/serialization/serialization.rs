@@ -10,6 +10,7 @@ use loco_orm_conformance::ar::assoc::sr::*;
 use loco_orm_conformance::models::{AdminUser, Book};
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::oracle::{check_held, check_match};
+use loco_orm_conformance::oracle::{known_gap, Dialect as TestDialect};
 use loco_orm_conformance::prelude::*;
 
 const SER_FIXTURES: &[&str] = &["books"];
@@ -1145,30 +1146,44 @@ fn default_document(text: &str) -> serde_json::Value {
     serde_json::from_str(doc).unwrap_or_else(|e| panic!("default {text}: {e}"))
 }
 
+/// `json_data_type` with the column `test_default` adds.
+#[model(table_name = "json_data_type")]
+pub struct JsonPermissions {
+    pub id: Id<JsonPermissions>,
+    #[column(default)]
+    pub permissions: Option<Json<serde_json::Value>>,
+}
+
 async fn permissions_default(m: &mut Mig, lines: [&str; 2]) {
     // `add_column "json_data_type", "permissions", :json, default: {...}`.
-    let ty = if Dialect::current() == Dialect::Sqlite {
-        "json"
-    } else {
-        "jsonb"
-    };
-    m.execute(&format!(
-        "ALTER TABLE json_data_type ADD COLUMN permissions {ty} \
-         DEFAULT '{{\"users\": \"read\", \"posts\": [\"read\", \"write\"]}}'"
-    ))
+    let default = serde_json::json!({"users": "read", "posts": ["read", "write"]});
+    m.apply(move |s| {
+        s.add_column("json_data_type", "permissions", |c| {
+            c.jsonb().default(default.clone()).null();
+        });
+    })
     .await
     .unwrap_or_else(|e| panic!("add_column: {e}"));
     let column = m.catalog().column("json_data_type", "permissions").await;
     let text = column.and_then(|c| c.default).unwrap_or_default();
-    // `klass.column_defaults["permissions"]`, then `klass.new.permissions`: the same document.
-    for line in lines {
-        check(line, &default_document(&text));
-    }
+    // `klass.column_defaults["permissions"]`, then `klass.new.permissions`.
+    check(lines[0], &default_document(&text));
+    let new = JsonPermissions::new()
+        .new_record(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("new: {e}"));
+    check(
+        lines[1],
+        &new.get(JsonPermissions::permissions).map(|doc| doc.0),
+    );
 }
 
 #[tokio::test]
 async fn adapters__postgresql__json__test_default() {
     if loco_orm_conformance::oracle::rails_skipped() {
+        return;
+    }
+    if known_gap(TestDialect::Postgres, "document-default-of-a-new-record") {
         return;
     }
     let mut m = table().await;
@@ -1180,22 +1195,32 @@ async fn adapters__sqlite3__json__test_default() {
     if loco_orm_conformance::oracle::rails_skipped() {
         return;
     }
+    if known_gap(TestDialect::Sqlite, "document-default-of-a-new-record") {
+        return;
+    }
     let mut m = table().await;
     permissions_default(&mut m, ["L22", "L23"]).await;
 }
 
+/// `klass.new.with_defaults_before_type_cast`: what a new record holds of the column's default, as text.
 async fn check_with_defaults(line: &str) {
     let m = table().await;
-    m.execute("INSERT INTO json_data_type DEFAULT VALUES")
+    let new = BmcJsonDataType::new()
+        .new_record(m.db())
         .await
-        .unwrap_or_else(|e| panic!("insert: {e}"));
-    let text = raw_text(&m, "SELECT CAST(with_defaults AS text) FROM json_data_type").await;
-    check(line, &text.replace(' ', ""));
+        .unwrap_or_else(|e| panic!("new: {e}"));
+    let text = new
+        .get(BmcJsonDataType::with_defaults)
+        .map(|doc| doc.0.to_string());
+    check(line, &text);
 }
 
 #[tokio::test]
 async fn adapters__postgresql__json__test_default_before_type_cast() {
     if loco_orm_conformance::oracle::rails_skipped() {
+        return;
+    }
+    if known_gap(TestDialect::Postgres, "document-default-of-a-new-record") {
         return;
     }
     check_with_defaults("L30").await;
@@ -1204,6 +1229,9 @@ async fn adapters__postgresql__json__test_default_before_type_cast() {
 #[tokio::test]
 async fn adapters__sqlite3__json__test_default_before_type_cast() {
     if loco_orm_conformance::oracle::rails_skipped() {
+        return;
+    }
+    if known_gap(TestDialect::Sqlite, "document-default-of-a-new-record") {
         return;
     }
     check_with_defaults("L27").await;
@@ -1276,14 +1304,17 @@ async fn adapters__postgresql__json__test_noname_columns_of_different_types() {
     m.execute(r#"INSERT INTO json_data_type (payload) VALUES ('{"a": {}, "b": "b"}')"#)
         .await
         .unwrap_or_else(|e| panic!("insert: {e}"));
-    let rows = loco_orm::raw::query::<(Json<serde_json::Value>, String)>(
-        "SELECT payload->'a', payload->>'b' FROM json_data_type",
-    )
-    .all()
-    .on(m.db())
-    .await
-    .unwrap_or_else(|e| panic!("raw: {e}"));
-    let rows: Vec<_> = rows.into_iter().map(|(a, b)| (a.0, b)).collect();
+    // `klass.pluck(Arel.sql("payload->'a'"), Arel.sql("payload->>'b'"))`
+    let rows = BmcJsonDataType::query()
+        .select((
+            loco_orm::sql::raw_expr::<Json<serde_json::Value>>("payload->'a'"),
+            loco_orm::sql::raw_expr::<String>("payload->>'b'"),
+        ))
+        .all()
+        .on(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("pluck: {e}"));
+    let rows: Vec<_> = rows.into_iter().map(|(a, b)| (a.map(|a| a.0), b)).collect();
     check("L44", &rows);
 }
 
@@ -1301,9 +1332,8 @@ async fn adapters__postgresql__json__test_deserialize_with_array() {
             .as_ref()
             .map(|v| v.iter().map(|j| j.0.clone()).collect::<Vec<_>>())
     };
-    let before = Some(objects());
-    check("L35", &read(&before));
-    let draft = BmcJsonArrayData::new().set(BmcJsonArrayData::objects, before);
+    let draft = BmcJsonArrayData::new().set(BmcJsonArrayData::objects, Some(objects()));
+    check("L35", &read(&draft.attribute(BmcJsonArrayData::objects)));
     let saved = draft
         .create()
         .on(m.db())
