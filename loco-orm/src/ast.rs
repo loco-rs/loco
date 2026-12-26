@@ -1249,6 +1249,10 @@ impl SelectAst {
     /// True when the filter is the constant false: the statement can return nothing,
     /// so it is not sent.
     pub fn is_empty_set(&self) -> bool {
+        // A read that strict loading refuses is refused, though it would find nothing.
+        if self.none && self.strict_violation.is_some() {
+            return false;
+        }
         self.none
             || self.limit == Some(0)
             || (self.set_ops.is_empty() && self.filter.as_ref().is_some_and(Node::matches_nothing))

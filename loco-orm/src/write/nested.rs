@@ -924,14 +924,11 @@ where
         if R::KIND == "belongs_to" || (R::SIZE_MIN.is_none() && R::SIZE_MAX.is_none()) {
             return Ok(());
         }
-        let Some(key) = R::source_key(owner) else {
+        let Some(total) = super::stored_children::<R, E>(owner, db).await? else {
             return Ok(());
         };
-        let total = crate::query::related_query::<R>(&key)
-            .__in_count(db)
-            .await?;
         let named = self.drafts.iter().filter(|d| d.key.is_some()).count();
-        out.push((R::NAME, usize::try_from(total).unwrap_or(0), named));
+        out.push((R::NAME, total, named));
         Ok(())
     }
 

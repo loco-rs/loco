@@ -398,6 +398,15 @@ impl Generator<'_> {
             if nullable {
                 seeded = quote!(::core::option::Option::Some(#seeded));
             }
+            let held = target.primary_key.as_ref().map_or_else(
+                || quote!(*__id == #p::Keyed::key(__owner)),
+                |column| quote!(*__id == __owner.#column),
+            );
+            let named = if nullable {
+                quote!(::core::option::Option::Some(#key_enum::#variant(__id)))
+            } else {
+                quote!(#key_enum::#variant(__id))
+            };
             quote! {
                 impl #p::MorphTo<#ty> for #ident {
                     const STORED: &'static str = <#ty as #target_trait>::STORED;
@@ -408,6 +417,11 @@ impl Generator<'_> {
                     #[inline]
                     fn seed(__owner: &#ty) -> #value {
                         #seeded
+                    }
+                    const FIELD: Self = Self;
+                    #[inline]
+                    fn names(__row: &#model, __owner: &#ty) -> bool {
+                        ::core::matches!(&__row.#ident, #named if #held)
                     }
                 }
             }

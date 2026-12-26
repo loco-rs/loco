@@ -202,10 +202,56 @@ impl<M: Model> PartialRow<M> for Built<M> {
 #[doc(hidden)]
 pub trait Assoc: Relation {
     /// The proxy of this kind of relation.
-    type Proxy<'a>: Sized;
+    type Proxy<'a>: Strictly;
     /// Make the proxy for `owner`.
     #[doc(hidden)]
     fn __proxy(owner: &Self::Source) -> Self::Proxy<'_>;
+}
+
+/// A proxy that knows whether its owner is strict-loading (Rails `owner.strict_loading?`): what loads the
+/// target of a strict owner is refused, as `record.related(..)` is.
+#[doc(hidden)]
+pub trait Strictly: Sized {
+    /// The proxy of an owner that is `strict` or not.
+    #[must_use]
+    fn strictly(self, strict: bool) -> Self;
+}
+
+macro_rules! strictly {
+    ($proxy:ident) => {
+        impl<R: Relation> Strictly for $proxy<'_, R> {
+            fn strictly(mut self, strict: bool) -> Self {
+                self.strict = strict;
+                self
+            }
+        }
+
+        impl<R: Relation> $proxy<'_, R> {
+            /// `Error::StrictLoading` when the target may not be loaded (Rails `find_target`).
+            #[allow(dead_code, reason = "not every proxy loads")]
+            #[allow(
+                clippy::trivially_copy_pass_by_ref,
+                reason = "the same for every proxy"
+            )]
+            fn may_load<E: Executor>(&self, db: &E) -> Result<()> {
+                refuse_lazy::<R, E>(crate::model::refuses_lazy::<R>(self.strict), db)
+            }
+        }
+    };
+}
+
+/// The error of a read of `R` that strict loading refuses, or the report of it when violations are only logged.
+fn refuse_lazy<R: Relation, E: Executor>(refused: bool, db: &E) -> Result<()> {
+    if !refused {
+        return Ok(());
+    }
+    let mut ast = SelectAst::new(<R::Target as Model>::TABLE, Vec::new());
+    ast.strict_violation = Some((
+        <R::Source as Model>::NAME,
+        R::NAME,
+        <R::Target as Model>::NAME,
+    ));
+    crate::render::select(&crate::exec::strict_checked(&ast, db), db.dialect()).map(drop)
 }
 
 /// A `has_one` / `has_many` over one link, with its `dependent` option.
@@ -813,7 +859,11 @@ pub enum TargetMember<'a, M: Model> {
 /// What `record.assoc(Rel)` answers for a `has_many` over one link.
 pub struct HasManyOf<'a, R: Relation> {
     owner: &'a R::Source,
+    /// Whether the owner is strict-loading.
+    strict: bool,
 }
+
+strictly!(HasManyOf);
 
 #[allow(clippy::expl_impl_clone_on_copy, reason = "avoids a derive's M: Clone")]
 impl<R: Relation> Clone for HasManyOf<'_, R> {
@@ -882,7 +932,10 @@ impl<R: Relation> HasManyOf<'_, R> {
 impl<'a, R: Relation> HasManyOf<'a, R> {
     #[doc(hidden)]
     pub const fn __new(owner: &'a R::Source) -> Self {
-        Self { owner }
+        Self {
+            owner,
+            strict: false,
+        }
     }
 
     /// Rails `proxy_association.owner`: the record this collection belongs to, for an extension
@@ -1113,6 +1166,7 @@ where
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
+        self.may_load(db)?;
         self.take(db, None, Some(Dependent::Delete)).await
     }
 
@@ -1430,12 +1484,19 @@ where
 /// What `record.assoc(Rel)` answers for a `has_one` over one link.
 pub struct HasOneOf<'a, R: Relation> {
     owner: &'a R::Source,
+    /// Whether the owner is strict-loading.
+    strict: bool,
 }
+
+strictly!(HasOneOf);
 
 impl<'a, R: Relation> HasOneOf<'a, R> {
     #[doc(hidden)]
     pub const fn __new(owner: &'a R::Source) -> Self {
-        Self { owner }
+        Self {
+            owner,
+            strict: false,
+        }
     }
 }
 
@@ -1452,6 +1513,7 @@ where
 
     /// `firm.reload_account`: the owner's current target, read again (`None` when it has none).
     pub async fn reload<E: Executor>(&self, db: &E) -> Result<Option<R::Target>> {
+        self.may_load(db)?;
         report_method::<R, E>(db, crate::ast::MethodKind::Reload)?;
         crate::query::related_query::<R>(&self.key())
             .__in_first(db)
@@ -1500,6 +1562,7 @@ where
         E: Executor + Suits<<R::Target as Model>::Write>,
         N: PartialRow<R::Target>,
     {
+        self.may_load(db)?;
         report_method::<R, E>(db, crate::ast::MethodKind::Build)?;
         let built = self.build(new);
         let old: Vec<R::Target> = members::<R, E>(&self.key(), None, db).await?;
@@ -1516,6 +1579,7 @@ where
         E: Executor + Suits<<R::Target as Model>::Write>,
         N: PartialRow<R::Target>,
     {
+        self.may_load(db)?;
         report_method::<R, E>(db, crate::ast::MethodKind::Create)?;
         let values = settled::<R::Target, _>(self.build(new).into_values()).await?;
         #[allow(clippy::items_after_statements, reason = "helper by its single use")]
@@ -1563,6 +1627,7 @@ where
         E: Executor + Suits<<R::Target as Model>::Write>,
         N: PartialRow<R::Target>,
     {
+        self.may_load(db)?;
         report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
         let values = settled::<R::Target, _>(self.build(new).into_values()).await?;
         #[allow(clippy::items_after_statements, reason = "helper by its single use")]
@@ -1615,6 +1680,7 @@ where
         R::Target: Model + Clone,
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
+        self.may_load(db)?;
         report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
         let links = link_values::<R>(&one_hop::<R>(), &self.key());
         let already = links.iter().all(|(column, bind)| {
@@ -1693,6 +1759,7 @@ where
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
+        self.may_load(db)?;
         report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
         #[allow(clippy::items_after_statements, reason = "helper by its single use")]
         async fn run<R, E>(key: &R::Key, target: &R::Target, db: &E) -> Result<(R::Target, bool)>
@@ -1761,6 +1828,7 @@ where
     where
         E: Executor + Suits<<R::Target as Model>::Write>,
     {
+        self.may_load(db)?;
         async fn run<R, E>(key: &R::Key, db: &E) -> Result<bool>
         where
             R: Owns,
@@ -1869,12 +1937,19 @@ where
 /// What `record.assoc(Rel)` answers for a `belongs_to`.
 pub struct BelongsToOf<'a, R: Relation> {
     owner: &'a R::Source,
+    /// Whether the owner is strict-loading.
+    strict: bool,
 }
+
+strictly!(BelongsToOf);
 
 impl<'a, R: Relation> BelongsToOf<'a, R> {
     #[doc(hidden)]
     pub const fn __new(owner: &'a R::Source) -> Self {
-        Self { owner }
+        Self {
+            owner,
+            strict: false,
+        }
     }
 }
 
@@ -1912,7 +1987,10 @@ where
     pub async fn reload<E: Executor>(&self, db: &E) -> Result<Option<R::Target>> {
         report_method::<R, E>(db, crate::ast::MethodKind::Reload)?;
         match R::source_key(self.owner) {
-            Some(key) => crate::query::related_query::<R>(&key).__in_first(db).await,
+            Some(key) => {
+                self.may_load(db)?;
+                crate::query::related_query::<R>(&key).__in_first(db).await
+            }
             None => Ok(None),
         }
     }
@@ -2415,12 +2493,19 @@ async fn remove_keyed_rows<J: Keyed + Writable, E: Executor>(
 /// What `record.assoc(Rel)` answers for a `has_many … through` over one plain link.
 pub struct ThroughManyOf<'a, R: Relation> {
     owner: &'a R::Source,
+    /// Whether the owner is strict-loading.
+    strict: bool,
 }
+
+strictly!(ThroughManyOf);
 
 impl<'a, R: Relation> ThroughManyOf<'a, R> {
     #[doc(hidden)]
     pub const fn __new(owner: &'a R::Source) -> Self {
-        Self { owner }
+        Self {
+            owner,
+            strict: false,
+        }
     }
 }
 
@@ -3058,12 +3143,19 @@ where
 /// What `record.assoc(Rel)` answers for a `has_one … through` over one plain link.
 pub struct ThroughOneOf<'a, R: Relation> {
     owner: &'a R::Source,
+    /// Whether the owner is strict-loading.
+    strict: bool,
 }
+
+strictly!(ThroughOneOf);
 
 impl<'a, R: Relation> ThroughOneOf<'a, R> {
     #[doc(hidden)]
     pub const fn __new(owner: &'a R::Source) -> Self {
-        Self { owner }
+        Self {
+            owner,
+            strict: false,
+        }
     }
 }
 
@@ -3080,6 +3172,7 @@ where
 
     /// `member.reload_club`: the owner's current target through its join row, read again.
     pub async fn reload<E: Executor>(&self, db: &E) -> Result<Option<R::Target>> {
+        self.may_load(db)?;
         crate::query::related_query::<R>(&self.key())
             .__in_first(db)
             .await
@@ -3093,6 +3186,12 @@ where
     R::Via: ThroughSource,
     R::Target: Keyed + Writable,
 {
+    /// Rails `HasOneThroughAssociation#create_through_record` loads the join row, so that is what a strict
+    /// owner refuses.
+    fn may_link<E: Executor>(&self, db: &E) -> Result<()> {
+        refuse_lazy::<R::JoinRel, E>(crate::model::refuses_lazy::<R::JoinRel>(self.strict), db)
+    }
+
     #[allow(clippy::expect_used, reason = "a loaded record carries its key")]
     fn writer_key(&self) -> R::Key {
         R::source_key(self.owner).expect("an owner has a key") // reason: an owner reaches a proxy only once loaded, and a loaded record carries its key
@@ -3105,6 +3204,7 @@ where
     where
         E: Executor + Suits<<R::Join as Model>::Write>,
     {
+        self.may_link(db)?;
         report_method::<R, E>(db, crate::ast::MethodKind::Assign)?;
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
         #[allow(clippy::items_after_statements, reason = "helper by its single use")]
@@ -3146,6 +3246,7 @@ where
         E: Executor + Suits<<R::Target as Model>::Write> + Suits<<R::Join as Model>::Write>,
         N: NewRow<R::Target>,
     {
+        self.may_link(db)?;
         report_method::<R, E>(db, crate::ast::MethodKind::Create)?;
         let target = super::insert::<R::Target, E>(new.__values(), db).await?;
         self.__in_set(&target, db).await?;
@@ -3157,6 +3258,7 @@ where
     where
         E: Executor + Suits<<R::Join as Model>::Write>,
     {
+        self.may_link(db)?;
         let (to_join, to_target) = through_hops::<R>(db.dialect())?;
         #[allow(clippy::items_after_statements, reason = "helper by its single use")]
         async fn run<R, E>(hops: &(Hop, Hop), owner: &R::Key, db: &E) -> Result<bool>
@@ -3206,6 +3308,8 @@ pub struct Collection<R: Relation> {
     rows: Option<Vec<R::Target>>,
     /// Shapes built through `build` and not saved yet: Rails' new records in the target.
     built: Vec<Built<R::Target>>,
+    /// Whether the owner is strict-loading.
+    strict: bool,
 }
 
 #[loco_orm_macros::terminals]
@@ -3214,19 +3318,21 @@ where
     R: Relation,
     R::Target: Keyed,
 {
-    const fn new(key: R::Key, rows: Vec<R::Target>) -> Self {
+    const fn new(key: R::Key, rows: Vec<R::Target>, strict: bool) -> Self {
         Self {
             key,
             rows: Some(rows),
             built: Vec::new(),
+            strict,
         }
     }
 
-    const fn unloaded(key: R::Key) -> Self {
+    const fn unloaded(key: R::Key, strict: bool) -> Self {
         Self {
             key,
             rows: None,
             built: Vec::new(),
+            strict,
         }
     }
 
@@ -3336,6 +3442,10 @@ where
         self.rows = None;
     }
 
+    fn may_load<E: Executor>(&self, db: &E) -> Result<()> {
+        refuse_lazy::<R, E>(crate::model::refuses_lazy::<R>(self.strict), db)
+    }
+
     /// Read the rows if they are not in memory yet (Rails `load_target`).
     pub async fn load<E: Executor>(&mut self, db: &E) -> Result<&[R::Target]> {
         if self.rows.is_none() {
@@ -3346,6 +3456,7 @@ where
 
     /// Read the rows again, whether loaded or not (Rails `reload`).
     pub async fn reload<E: Executor>(&mut self, db: &E) -> Result<&[R::Target]> {
+        self.may_load(db)?;
         self.rows = Some(related_query::<R>(&self.key).__in_all(db).await?);
         Ok(self.as_slice())
     }
@@ -3386,6 +3497,7 @@ where
         let stored: Vec<R::Target> = if self.rows.is_some() || !self.built.is_empty() {
             self.__in_load(db).await?.to_vec()
         } else {
+            self.may_load(db)?;
             related_query::<R>(&self.key).__in_all(db).await?
         };
         let mut out: Vec<Entry<R::Target>> = stored.into_iter().map(Entry::Stored).collect();
@@ -3585,6 +3697,7 @@ macro_rules! or_create {
             E: $($bound)+,
             N: $new<R::Target>,
         {
+            self.may_load(db)?;
             match self.related().__in_first(db).await? {
                 Some(found) => Ok((found, false)),
                 None => Ok((self.__in_create(new, db).await?, true)),
@@ -3637,14 +3750,23 @@ macro_rules! collection_reads {
             /// (Rails' `has_many :x, extend: Mod`): `self.query().order(..).last().on(&db)`.
             #[must_use]
             pub fn query(&self) -> Query<R::Target> {
-                self.related()
+                if crate::model::refuses_lazy::<R>(self.strict) {
+                    self.related().strict_violation(
+                        <R::Source as Model>::NAME,
+                        R::NAME,
+                        <R::Target as Model>::NAME,
+                    )
+                } else {
+                    self.related()
+                }
             }
 
             /// Read the collection into a [`Collection`] value (`post.comments.load`).
             pub async fn load<E: Executor>(&self, db: &E) -> Result<Collection<R>> {
+                self.may_load(db)?;
                 let key = self.owner_key();
                 let rows = related_query::<R>(&key).__in_all(db).await?;
-                Ok(Collection::new(key, rows))
+                Ok(Collection::new(key, rows, self.strict))
             }
 
             /// Whether `child` is in the collection (`include?`): one `SELECT` by key within
@@ -3660,7 +3782,7 @@ macro_rules! collection_reads {
             /// [`Collection`] with no rows in memory. `size` counts, `load` reads.
             #[must_use]
             pub fn collection(&self) -> Collection<R> {
-                Collection::unloaded(self.owner_key())
+                Collection::unloaded(self.owner_key(), self.strict)
             }
 
             /// The keys of the children (`comment_ids`).
@@ -3804,12 +3926,19 @@ or_create!(ThroughManyOf { R: ThroughJoin, R::Via: ThroughSource, R::Source: Key
 /// table has no model, so its rows are written by column.
 pub struct HabtmOf<'a, R: Relation> {
     owner: &'a R::Source,
+    /// Whether the owner is strict-loading.
+    strict: bool,
 }
+
+strictly!(HabtmOf);
 
 impl<'a, R: Relation> HabtmOf<'a, R> {
     #[doc(hidden)]
     pub const fn __new(owner: &'a R::Source) -> Self {
-        Self { owner }
+        Self {
+            owner,
+            strict: false,
+        }
     }
 }
 

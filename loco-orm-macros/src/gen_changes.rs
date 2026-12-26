@@ -534,6 +534,19 @@ impl Generator<'_> {
                     #p::related_of::<<L as #p::LoadSet<#model>>::Mode, _, _>(&self.model, relation, <L as #p::LoadSet<#model>>::strict_in(&self.values))
                 }
 
+                /// The writer proxy of an association (`Record::assoc`). On a strict-loading record
+                /// what would load the target is `Error::StrictLoading`.
+                #[inline]
+                pub fn assoc<R>(&self, _relation: R) -> R::Proxy<'_>
+                where
+                    R: #p::Assoc<Source = #model>,
+                {
+                    #p::Strictly::strictly(
+                        R::__proxy(&self.model),
+                        <L as #p::LoadSet<#model>>::strict_in(&self.values),
+                    )
+                }
+
                 /// [`Self::related`] without the target's default scope.
                 #[inline]
                 pub fn related_unscoped<R>(&self, relation: R) -> <<L as #p::LoadSet<#model>>::Mode as #p::StrictMode>::Rows<R>

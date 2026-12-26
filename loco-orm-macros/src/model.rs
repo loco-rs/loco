@@ -871,7 +871,7 @@ impl<'a> Generator<'a> {
             || self
                 .relations
                 .iter()
-                .any(|r| r.required.is_some() || r.presence || r.required_one)
+                .any(|r| r.required.is_some() || r.presence || r.required_one || r.size.is_some())
             || self
                 .fields
                 .iter()

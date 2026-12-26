@@ -24,9 +24,10 @@ async fn schema_version(db: &Erased<'_>) -> Result<i64> {
         let first = rows.first().map(|row| row.get_i64(0)).transpose()?;
         Ok(first.flatten().unwrap_or(0))
     }
-    let ledgers = db
-        .__hooks()
-        .map_or_else(|| vec![LEDGER.to_owned()], |hooks| hooks.own_tables.ledgers());
+    let ledgers = db.__hooks().map_or_else(
+        || vec![LEDGER.to_owned()],
+        |hooks| hooks.own_tables.ledgers(),
+    );
     let postgres = db.dialect() == crate::error::Dialect::Postgres;
     for ledger in ledgers {
         let (name, table) = (

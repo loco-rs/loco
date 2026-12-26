@@ -27,6 +27,7 @@ pub(crate) struct Facts {
     /// The relations a new record must have ([`Model::PRESENT_RELATIONS`], [`Model::REQUIRED_RELATIONS`]).
     pub(crate) present_relations: &'static [&'static str],
     pub(crate) required_relations: &'static [&'static str],
+    pub(crate) sized_relations: &'static [crate::write::Size],
     pub(crate) static_sql: fn() -> Option<&'static StaticSql>,
     pub(crate) type_id: TypeId,
 }
@@ -50,6 +51,7 @@ impl Facts {
             required_as: M::REQUIRED_AS,
             present_relations: M::PRESENT_RELATIONS,
             required_relations: M::REQUIRED_RELATIONS,
+            sized_relations: M::SIZED_RELATIONS,
             static_sql: M::__static_sql,
             type_id: TypeId::of::<M>(),
         }

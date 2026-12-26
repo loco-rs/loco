@@ -292,12 +292,9 @@ impl Generator<'_> {
                                         }
                                         ::core::option::Option::None
                                     }
-                                    // An empty kind with no key is no reference either (Rails reads
+                                    // An empty kind is no reference, whatever the key says (Rails reads
                                     // `sponsorable_type: ""` as nil).
-                                    ::core::option::Option::Some(stored)
-                                        if stored.is_empty()
-                                            && #probe.is_ok_and(|id| id.is_none()) =>
-                                    {
+                                    ::core::option::Option::Some(stored) if stored.is_empty() => {
                                         ::core::option::Option::None
                                     }
                                     ::core::option::Option::Some(stored) => {
@@ -715,7 +712,7 @@ impl Generator<'_> {
                 fn __touch_parents<E: #p::Executor>(
                     &self,
                     __old: ::core::option::Option<&Self>,
-                    __counted: bool,
+                    __counted: ::core::option::Option<bool>,
                     db: &E,
                 ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
                     async move {
@@ -998,6 +995,19 @@ impl Generator<'_> {
                     quote! { #column => <#ty as #p::SqlType>::set_field(&mut self.#ident, __bind), }
                 }
             });
+            let references: Vec<Tokens> = self
+                .fields
+                .iter()
+                .filter_map(|f| self.set_reference(f))
+                .collect();
+            let references = (!references.is_empty()).then(|| {
+                quote! {
+                    #[inline]
+                    fn __set_references(&mut self, __sets: &[(&'static str, #p::Bind)]) {
+                        #(#references)*
+                    }
+                }
+            });
             quote! {
                 #[inline]
                 fn __set_bind(&mut self, __name: &str, __bind: &#p::Bind) {
@@ -1006,6 +1016,7 @@ impl Generator<'_> {
                         _ => {}
                     }
                 }
+                #references
             }
         };
         let model = self.model;

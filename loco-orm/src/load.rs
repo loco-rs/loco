@@ -356,6 +356,12 @@ pub trait Cardinality: Send + Sync + 'static {
         items: Vec<T>,
         model: &'static str,
     ) -> Result<Self::Wrap<T>>;
+    /// `of` on each item.
+    #[doc(hidden)]
+    fn map<A, B>(wrapped: Self::Wrap<A>, of: impl FnMut(A) -> B) -> Self::Wrap<B>
+    where
+        A: Clone + Debug + Send + Sync + 'static,
+        B: Clone + Debug + Send + Sync + 'static;
     /// What `record.related(rel)` answers: a [`Query`], or a [`ReadonlyQuery`](crate::ReadonlyQuery)
     /// for a relation declared `readonly`.
     #[doc(hidden)]
@@ -486,6 +492,13 @@ impl Cardinality for One {
     ) -> (I::Target, N::Values) {
         (owner.clone(), nested)
     }
+    fn map<A, B>(wrapped: Self::Wrap<A>, mut of: impl FnMut(A) -> B) -> Self::Wrap<B>
+    where
+        A: Clone + Debug + Send + Sync + 'static,
+        B: Clone + Debug + Send + Sync + 'static,
+    {
+        of(wrapped)
+    }
     fn collect<T: Clone + Debug + Send + Sync>(items: Vec<T>, model: &'static str) -> Result<T> {
         items
             .into_iter()
@@ -506,6 +519,13 @@ impl Cardinality for OptionalOne {
         nested: N::Values,
     ) -> (Option<I::Target>, N::Values) {
         (Some(owner.clone()), nested)
+    }
+    fn map<A, B>(wrapped: Self::Wrap<A>, of: impl FnMut(A) -> B) -> Self::Wrap<B>
+    where
+        A: Clone + Debug + Send + Sync + 'static,
+        B: Clone + Debug + Send + Sync + 'static,
+    {
+        wrapped.map(of)
     }
     fn collect<T: Clone + Debug + Send + Sync>(
         items: Vec<T>,
@@ -560,6 +580,15 @@ impl<C: Cardinality> Cardinality for Frozen<C> {
         nested: N::Values,
     ) -> N::Values {
         nested
+    }
+    fn map<A, B>(wrapped: Self::Wrap<A>, mut of: impl FnMut(A) -> B) -> Self::Wrap<B>
+    where
+        A: Clone + Debug + Send + Sync + 'static,
+        B: Clone + Debug + Send + Sync + 'static,
+    {
+        C::map(wrapped, |row| {
+            crate::query::Readonly::new(of(row.into_writable()))
+        })
     }
     fn collect<T: Clone + Debug + Send + Sync>(
         items: Vec<T>,
@@ -619,6 +648,13 @@ impl Cardinality for Many {
         nested: N::Values,
     ) -> N::Values {
         nested
+    }
+    fn map<A, B>(wrapped: Self::Wrap<A>, of: impl FnMut(A) -> B) -> Self::Wrap<B>
+    where
+        A: Clone + Debug + Send + Sync + 'static,
+        B: Clone + Debug + Send + Sync + 'static,
+    {
+        wrapped.into_iter().map(of).collect()
     }
     fn collect<T: Clone + Debug + Send + Sync>(
         items: Vec<T>,
@@ -2300,19 +2336,24 @@ impl<R: Relation> Inverse<R> for PolymorphicInverse {
 /// read through its owner `S` (`has_many :notes, as: :subject`). `#[model]` writes one per
 /// `#[polymorphic(..)]` target.
 #[doc(hidden)]
-pub trait MorphSeed<S: Model>: Copy + 'static {
+pub trait MorphSeed<S: Model>: Load<Self::Target, Value = Self::Record> + Copy {
     /// The model that holds the reference.
     type Target: Model;
     /// What the reference reads as (the record enum, or its `Option` for a nullable field).
     type Record: Clone + Debug + Send + Sync + 'static;
+    /// The field, which loads the reference of a row.
+    const FIELD: Self;
     /// The reference to `owner`.
     fn seed(owner: &S) -> Self::Record;
+    /// Whether the reference of `row` names `owner`.
+    fn names(row: &Self::Target, owner: &S) -> bool;
 }
 
 /// The slot of a loaded row that holds its polymorphic reference, filled from the owner the row was
-/// read through (the inverse of an `as =` relation, Rails `inverse_of: :subject`).
+/// read through (the inverse of an `as =` relation, Rails `inverse_of: :subject`). A row that names another
+/// record gets that one.
 #[doc(hidden)]
-pub struct SeededMorph<P: MorphSeed<S>, S: Model>(Option<P::Record>, PhantomData<fn() -> (P, S)>);
+pub struct SeededMorph<P: MorphSeed<S>, S: Model>(Option<S>, PhantomData<fn() -> P>);
 
 impl<P: MorphSeed<S>, S: Model> Clone for SeededMorph<P, S> {
     fn clone(&self) -> Self {
@@ -2328,17 +2369,31 @@ impl<P: MorphSeed<S>, S: Model> Load<P::Target> for SeededMorph<P, S> {
         parents: &[P::Target],
         db: &E,
     ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
-        let dialect = db.dialect();
-        let value = self.0.clone();
-        let count = parents.len();
         async move {
-            match value {
-                Some(value) => Ok(vec![value; count]),
-                None => Err(Error::Unsupported {
-                    feature: "an inverse slot is filled by the relation that loads it",
-                    dialect,
-                }),
+            let Some(owner) = &self.0 else {
+                return Err(no_owner(db.dialect()));
+            };
+            let others: Vec<P::Target> = parents
+                .iter()
+                .filter(|row| !P::names(row, owner))
+                .cloned()
+                .collect();
+            let mut theirs = if others.is_empty() {
+                Vec::new()
+            } else {
+                Box::pin(P::FIELD.load(&others, db)).await?
             }
+            .into_iter();
+            Ok(parents
+                .iter()
+                .filter_map(|row| {
+                    if P::names(row, owner) {
+                        Some(P::seed(owner))
+                    } else {
+                        theirs.next()
+                    }
+                })
+                .collect())
         }
     }
 }
@@ -2362,7 +2417,7 @@ where
     }
     type Lazy<L: LoadSet<R::Target>> = (SeededMorph<P, R::Source>, L);
     fn lazy<L: LoadSet<R::Target>>(owner: Option<&R::Source>, loads: L) -> Self::Lazy<L> {
-        (SeededMorph(owner.map(P::seed), PhantomData), loads)
+        (SeededMorph(owner.cloned(), PhantomData), loads)
     }
     type Eager = ();
     fn eager() -> Self::Eager {}
@@ -2525,38 +2580,37 @@ pub type LazyLoads<R> =
 
 /// The slot of a loaded row that holds the row it was loaded through (the inverse of the
 /// relation it was loaded by). A loader fills it; a query of `related` fills it from the record
-/// in hand with `Query::with_owner`.
+/// in hand with `Query::with_owner`, for the rows whose key names that record (Rails
+/// `BelongsToAssociation#inversable?`). The other rows of the read get their own, in one more read.
 #[doc(hidden)]
-pub struct Seeded<I: Relation>(
-    Option<<I::Card as Cardinality>::Wrap<I::Target>>,
-    Option<std::sync::Arc<dyn Fn(&I::Source) + Send + Sync>>,
-);
+pub struct Seeded<I: Relation>(Option<I::Target>);
 
 impl<I: Relation> Clone for Seeded<I> {
     fn clone(&self) -> Self {
-        Self(self.0.clone(), self.1.clone())
+        Self(self.0.clone())
     }
 }
 
 impl<I: Relation> Seeded<I> {
-    /// The slot of a read whose owner is in hand.
-    pub(crate) fn of(slot: <I::Card as Cardinality>::Wrap<I::Target>, owner: &I::Target) -> Self {
-        Self(Some(slot), Some(found_hook::<I>(owner)))
-    }
-    /// The slot of a lazy read: `None` when no owner is in hand.
-    fn lazy(owner: Option<&I::Target>) -> Self {
-        match owner {
-            Some(o) => Self::of(<I::Card as Cardinality>::single(o.clone()), o),
-            None => Self(None, None),
-        }
+    /// The slot of a read: `None` when no owner is in hand.
+    pub(crate) fn lazy(owner: Option<&I::Target>) -> Self {
+        Self(owner.cloned())
     }
 }
 
-/// What runs for each row of a read once the slot holds `owner`: the `after_find_with` /
-/// `after_initialize_with` callbacks registered for relation `I`.
-fn found_hook<I: Relation>(owner: &I::Target) -> std::sync::Arc<dyn Fn(&I::Source) + Send + Sync> {
-    let owner = owner.clone();
-    std::sync::Arc::new(move |row| found_through::<I>(row, &owner))
+/// The value `row` holds in the columns that `I` finds it by.
+fn linked_value<I: Relation>(row: &I::Target) -> Option<Bind> {
+    let hop = I::hops().into_iter().next()?;
+    let mut binds = hop
+        .to_cols()
+        .into_iter()
+        .map(|column| crate::model::bind_of(row, column))
+        .collect::<Option<Vec<_>>>()?;
+    if binds.len() == 1 {
+        binds.pop()
+    } else {
+        Some(Bind::Row(binds))
+    }
 }
 
 /// Run the callbacks of `row`, a row loaded through `owner` (the inverse of `I` was set first).
@@ -2576,23 +2630,48 @@ impl<I: Relation> Load<I::Source> for Seeded<I> {
         parents: &[I::Source],
         db: &E,
     ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
-        let dialect = db.dialect();
-        let value = self.0.clone();
-        let count = parents.len();
-        if let Some(hook) = &self.1 {
-            for parent in parents {
-                hook(parent);
-            }
-        }
         async move {
-            match value {
-                Some(value) => Ok(vec![value; count]),
-                None => Err(Error::Unsupported {
-                    feature: "an inverse slot is filled by the relation that loads it",
-                    dialect,
-                }),
+            let Some(owner) = &self.0 else {
+                return Err(no_owner(db.dialect()));
+            };
+            let key = linked_value::<I>(owner);
+            let owned = |row: &I::Source| {
+                key.is_some() && I::source_key(row).map(|key| key.to_bind()) == key
+            };
+            let others: Vec<I::Source> =
+                parents.iter().filter(|row| !owned(row)).cloned().collect();
+            let mut theirs = if others.is_empty() {
+                Vec::new()
+            } else {
+                Box::pin(Include::<I, ()>::new().load(&others, db)).await?
             }
+            .into_iter();
+            let mut out = Vec::with_capacity(parents.len());
+            for row in parents {
+                if owned(row) {
+                    found_through::<I>(row, owner);
+                    out.push(<I::Card as Cardinality>::single(owner.clone()));
+                } else if let Some(theirs) = theirs.next() {
+                    out.push(<I::Card as Cardinality>::map(theirs, |reached| {
+                        let (target, _) =
+                            <<I::Inv as Inverse<I>>::Set<()> as LoadSet<I::Target>>::unwrap(
+                                reached,
+                            );
+                        found_through::<I>(row, &target);
+                        target
+                    }));
+                }
+            }
+            Ok(out)
         }
+    }
+}
+
+/// The error of an inverse slot in a read that no owner started.
+const fn no_owner(dialect: crate::error::Dialect) -> Error {
+    Error::Unsupported {
+        feature: "an inverse slot is filled by the relation that loads it",
+        dialect,
     }
 }
 

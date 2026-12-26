@@ -89,7 +89,7 @@ async fn fleet(name: &str) -> Vec<Db> {
 /// The read is refused, naming the model and the association.
 macro_rules! refused {
     ($read:expr, $model:literal, $association:literal) => {{
-        let error = $read.await.unwrap_err();
+        let error = $read.await.err().unwrap();
         assert!(
             matches!(
                 &error,
@@ -304,6 +304,86 @@ async fn a_strict_row_may_read_a_parent_it_does_not_have() {
             .await
             .unwrap()
             .is_empty());
+    }
+}
+
+/// Rails overrides `find_target?` for `belongs_to` alone: a `has_one` without a key to follow is refused.
+#[tokio::test]
+async fn a_strict_row_may_not_read_a_has_one_through_a_missing_parent() {
+    for db in fleet("own_st_null_one").await {
+        let db = &db;
+        let crew = Crew::find(2).on(db).await.unwrap();
+        assert!(crew
+            .related(Crew::yard)
+            .first()
+            .on(db)
+            .await
+            .unwrap()
+            .is_none());
+        let crew = crew.strict_loading();
+        refused!(crew.related(Crew::yard).first().on(db), "Crew", "yard");
+    }
+}
+
+/// The reads of `assoc(..)` are lazy reads as `related(..)`'s are; what Rails writes without loading the target
+/// is allowed.
+#[tokio::test]
+async fn an_association_of_a_strict_row_is_not_read() {
+    for db in fleet("own_st_assoc").await {
+        let db = &db;
+        let ship = Ship::find(1).on(db).await.unwrap();
+        assert_eq!(
+            ship.assoc(Ship::parts).load().on(db).await.unwrap().len(),
+            2
+        );
+        let ship = ship.strict_loading();
+        let parts = ship.assoc(Ship::parts);
+        refused!(parts.query().all().on(db), "Ship", "parts");
+        refused!(parts.load().on(db), "Ship", "parts");
+        refused!(parts.collection().reload().on(db), "Ship", "parts");
+        refused!(parts.collection().nth(0).on(db), "Ship", "parts");
+        refused!(parts.collection().take(1).on(db), "Ship", "parts");
+        refused!(parts.collection().last_entry().on(db), "Ship", "parts");
+        refused!(parts.destroy_all().on(db), "Ship", "parts");
+        let tools = ship.assoc(Ship::tools);
+        refused!(tools.load().on(db), "Ship", "tools");
+        let keel = ship.assoc(Ship::keel);
+        refused!(keel.reload().on(db), "Ship", "keel");
+        let new = || {
+            Part::new()
+                .set(Part::ship_id, Id::new(1))
+                .set(Part::name, "New")
+        };
+        refused!(keel.create(new()).on(db), "Ship", "keel");
+        refused!(keel.set_new(new()).on(db), "Ship", "keel");
+        refused!(keel.clear().on(db), "Ship", "keel");
+        let part = Part::find(1).on(db).await.unwrap();
+        refused!(keel.set(&part).on(db), "Ship", "keel");
+        refused!(ship.assoc(Ship::yard).reload().on(db), "Ship", "yard");
+        assert_eq!(Part::query().count().on(db).await.unwrap(), 2);
+
+        // Rails counts, asks and adds without loading, and lets a replacement load.
+        assert_eq!(parts.size().on(db).await.unwrap(), 2);
+        assert_eq!(parts.ids().on(db).await.unwrap().len(), 2);
+        assert!(parts.contains(&part).on(db).await.unwrap());
+        parts.create(new()).on(db).await.unwrap();
+        let all = Part::query().all().on(db).await.unwrap();
+        let kept = parts.replace(&all).on(db).await.unwrap();
+        assert_eq!(kept.len(), 3);
+        let yard = Yard::find(1).on(db).await.unwrap();
+        ship.assoc(Ship::yard).set(&yard).on(db).await.unwrap();
+
+        // The mark of the row decides, as for `related`.
+        let loose = ship.strict_loading_off();
+        assert_eq!(
+            loose.assoc(Ship::parts).load().on(db).await.unwrap().len(),
+            3
+        );
+        let ship = loose.into_model().strict_loading_n_plus_one();
+        assert_eq!(
+            ship.assoc(Ship::parts).load().on(db).await.unwrap().len(),
+            3
+        );
     }
 }
 

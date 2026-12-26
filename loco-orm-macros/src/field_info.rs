@@ -682,6 +682,8 @@ pub fn parse_validate(
                 // `conditions = f`: `f: fn(&Draft<Self>) -> Cond<Self>` limits the rows
                 // that count (Rails `conditions: -> { where(approved: true) }`).
                 let mut conditions: Option<syn::Path> = None;
+                // `within = Base`: the rule is the base's, so the whole family counts.
+                let mut within: Option<syn::Path> = None;
                 if let Meta::List(list) = &meta {
                     let pairs =
                         list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated)?;
@@ -699,6 +701,12 @@ pub fn parse_validate(
                                 conditions = Some(path_value(
                                     &pair.value,
                                     "`conditions` takes the path of a `fn(&Draft<Self>) -> Cond<Self>`",
+                                )?);
+                            }
+                            Meta::NameValue(pair) if pair.path.is_ident("within") => {
+                                within = Some(path_value(
+                                    &pair.value,
+                                    "`within` takes the base model the rule belongs to",
                                 )?);
                             }
                             Meta::NameValue(pair) if pair.path.is_ident("scope") => {
@@ -724,7 +732,7 @@ pub fn parse_validate(
                                 return Err(Error::new(
                                     pair.span(),
                                     "expected `scope = column`, `scope = (a, b)`, \
-                                     `case_insensitive`, `case_sensitive`, `allow_null`, `conditions = f` or `message = \"..\"`",
+                                     `case_insensitive`, `case_sensitive`, `allow_null`, `conditions = f`, `within = Base` or `message = \"..\"`",
                                 ));
                             }
                         }
@@ -751,6 +759,7 @@ pub fn parse_validate(
                         __e.with_last_value(__v);
                     }
                 };
+                let base = within.map_or_else(|| quote!(Self), |base| quote!(#base));
                 quote! {
                     let __spec = #p::validate::UniqueSpec {
                         column: #column,
@@ -762,7 +771,7 @@ pub fn parse_validate(
                     };
                     // One `taken` per query that finds a row: a deterministic column with previous schemes is
                     // checked once per key, as Rails' uniqueness validator does.
-                    for _ in 0..#p::__private::unique_taken::<Self, _>(__d, __db, &__spec).await? {
+                    for _ in 0..#p::__private::unique_taken::<Self, #base, _>(__d, __db, &__spec).await? {
                         #add
                     }
                 }

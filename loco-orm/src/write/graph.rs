@@ -1079,15 +1079,20 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
                 .map(|(_, _, named)| *named)
                 .sum();
             let len = attached + stored.saturating_sub(named);
-            if let Some(count) = min.filter(|c| len < *c) {
-                // `presence`: an empty association is `blank` (Rails validates_presence_of), not `too_short`.
-                if *presence && len == 0 {
-                    errors.push_named(name, ErrorKind::Blank);
-                } else {
-                    errors.push_named(name, ErrorKind::TooShort { count });
+            super::Size {
+                name,
+                min: *min,
+                max: *max,
+                presence: *presence,
+            }
+            .check(len, &mut errors);
+        }
+        // A new owner has none of what is not attached; `presence` is checked beside this.
+        if matches!(self.root, Root::New(_)) {
+            for size in M::SIZED_RELATIONS {
+                if !size.presence && !done.contains(&size.name) {
+                    size.check(0, &mut errors);
                 }
-            } else if let Some(count) = max.filter(|c| len > *c) {
-                errors.push_named(name, ErrorKind::TooLong { count });
             }
         }
         errors
@@ -1098,9 +1103,23 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
         if !matches!(self.root, Root::Existing(_)) {
             return false;
         }
-        let mut sizes = Vec::new();
-        self.kids.__sizes(&mut sizes);
-        !sizes.is_empty()
+        !M::SIZED_RELATIONS.is_empty()
+    }
+
+    /// The `size(..)` failures of a stored owner: what is attached with what the table holds.
+    async fn stored_failures<E: Executor>(
+        &mut self,
+        owner: &M,
+        errors: &mut ValidationErrors,
+        db: &E,
+    ) -> Result<()> {
+        let mut rest = Vec::new();
+        self.kids.__rest(owner, db, &mut rest).await?;
+        errors.nest_flat(&self.size_failures(&rest));
+        let mut attached = Vec::new();
+        self.kids.__sizes(&mut attached);
+        let attached: Vec<&'static str> = attached.iter().map(|size| size.0).collect();
+        owner.__stored_sizes(db, &attached, errors).await
     }
 
     /// Take back a record that was attached as a create shape and not saved yet (Rails
@@ -1502,9 +1521,7 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
             Root::New(_) => (None, true),
         };
         if let (true, Some(record)) = (deferred, current.as_ref()) {
-            let mut rest = Vec::new();
-            self.kids.__rest(record, db, &mut rest).await?;
-            errors.nest_flat(&self.size_failures(&rest));
+            self.stored_failures(record, &mut errors, db).await?;
         }
         self.kids
             .__resolve(current.as_ref(), fresh, &mut errors, db)
@@ -1582,7 +1599,10 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
                 if skip {
                     changes = changes.skip_validation();
                 }
-                let (record, changed) = changes.update_in_with(db, &mut hook, true).await?;
+                let (record, changed) = changes
+                    .attached()
+                    .update_in_with(db, &mut hook, true)
+                    .await?;
                 Saved::new(record, changed)
             }
         };
@@ -1644,9 +1664,7 @@ where
             Root::New(_) => (None, true),
         };
         if let (true, Some(record)) = (self.sizes_deferred(), current.as_ref()) {
-            let mut rest = Vec::new();
-            self.kids.__rest(record, db, &mut rest).await?;
-            errors.nest_flat(&self.size_failures(&rest));
+            self.stored_failures(record, errors, db).await?;
         }
         self.kids
             .__resolve(current.as_ref(), fresh, errors, db)
@@ -2347,14 +2365,11 @@ where
         if R::SIZE_MIN.is_none() && R::SIZE_MAX.is_none() {
             return Ok(());
         }
-        let Some(key) = R::source_key(owner) else {
+        let Some(total) = super::stored_children::<R, E>(owner, db).await? else {
             return Ok(());
         };
-        let total = crate::query::related_query::<R>(&key)
-            .__in_count(db)
-            .await?;
         let named = usize::from(self.child.as_ref().is_some_and(|c| c.__stored().is_some()));
-        out.push((R::NAME, usize::try_from(total).unwrap_or(0), named));
+        out.push((R::NAME, total, named));
         Ok(())
     }
     fn __reads(&self) -> bool {
@@ -2680,7 +2695,7 @@ where
             && let Some(kept) = &self.kept
             && let Some(parent) = kept.downcast_ref::<R::Target>()
         {
-            super::touch_inner::<R::Target, E>(parent, Vec::new(), None, db).await?;
+            super::touch_inner::<R::Target, E>(parent, Vec::new(), None, None, db).await?;
         }
         match self.destroy_after.take() {
             Some(parent) => parent

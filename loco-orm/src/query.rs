@@ -1668,6 +1668,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// Match nothing; the query then sends no SQL.
     pub fn none(mut self) -> Self {
         self.ast.refined();
+        self.ast.strict_violation = None;
         self.ast.match_nothing();
         self
     }
@@ -2161,7 +2162,8 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// Hand the rows the record they were read through, for the `inverse_of` that names it: the
     /// `human.interests.find(id)` of Rails, whose child answers `child.human` without a statement
     /// (`human.related(Human::interests).with_owner(Interest::human, &human)`). The relation
-    /// is the inverse side, `Interest::human`, and it must reach one row.
+    /// is the inverse side, `Interest::human`, and it must reach one row. A row whose key names
+    /// another record gets that one, in one more read.
     pub fn with_owner<I>(
         self,
         _inverse: I,
@@ -2171,13 +2173,9 @@ impl<M: Model, S, L> Query<M, S, L> {
         I: Relation<Source = M>,
         I::Card: crate::load::SingleCard,
     {
-        use crate::load::Cardinality;
         Query {
             ast: self.ast,
-            loads: (
-                crate::load::Seeded::of(<I::Card as Cardinality>::single(owner.clone()), owner),
-                self.loads,
-            ),
+            loads: (crate::load::Seeded::lazy(Some(owner)), self.loads),
             create_with: self.create_with,
             _marker: PhantomData,
         }

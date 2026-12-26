@@ -18,13 +18,17 @@ mod blank;
 mod catalog;
 mod counted;
 mod events;
+mod family;
 mod functions;
 mod infinite;
+mod inverse;
 mod keyed;
 mod listed;
+mod moved;
 mod retry;
 mod scoped;
 mod select;
+mod sized;
 mod strict;
 mod text;
 

@@ -468,6 +468,22 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const REQUIRED_RELATIONS: &'static [&'static str] = &[];
 
+    /// The `has_many` relations with `size(..)` or `presence`.
+    #[doc(hidden)]
+    const SIZED_RELATIONS: &'static [crate::write::Size] = &[];
+
+    /// The `size(..)` and `presence` rules of this stored record, over the children the table holds, but for the
+    /// relations named in `_but`.
+    #[doc(hidden)]
+    fn __stored_sizes<E: Executor>(
+        &self,
+        _db: &E,
+        _but: &[&'static str],
+        _errors: &mut crate::error::ValidationErrors,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
+
     /// The `#[validate(..)]` rules over what a write sets.
     #[doc(hidden)]
     fn __validate(_draft: &Draft<'_, Self>, _errors: &mut crate::error::ValidationErrors) {}
@@ -558,8 +574,12 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         for (name, bind) in sets {
             row.__set_bind(name, bind);
         }
+        row.__set_references(sets);
         row
     }
+    /// Set the polymorphic references of this row whose columns are among `sets`, in memory only.
+    #[doc(hidden)]
+    fn __set_references(&mut self, _sets: &[(&'static str, Bind)]) {}
     /// Set one column of this row to `bind`, in memory only.
     #[doc(hidden)]
     fn __set_bind(&mut self, _name: &str, _bind: &Bind) {}
@@ -723,14 +743,14 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     const TOUCHES: bool = false;
 
     /// Touch the parents of the `touch` relations: this record's, and `old`'s when it
-    /// pointed elsewhere before an update. `counted`: a `__count_parents` call follows for this
-    /// write (create or delete), and it carries the stamp of a relation with both `touch` and
-    /// `counter_cache` (one `UPDATE`).
+    /// pointed elsewhere before an update. `counted`: `Some(true)` when a `__count_parents` call
+    /// follows for this write (create or delete), and it carries the stamp of a relation with both
+    /// `touch` and `counter_cache` (one `UPDATE`); `None` for a touch, which moves no counter.
     #[doc(hidden)]
     fn __touch_parents<E: Executor>(
         &self,
         _old: Option<&Self>,
-        _counted: bool,
+        _counted: Option<bool>,
         _db: &E,
     ) -> impl Future<Output = Result<()>> + Send {
         async { Ok(()) }
@@ -1640,6 +1660,13 @@ impl<'a> DraftCore<'a> {
     /// Whether a graph attached the children (so `has_many .. presence` is not a plain create's failure).
     pub(crate) const fn attached(&self) -> bool {
         self.attached
+    }
+
+    /// Whether a check of this write counts the children of a stored record: a graph counts them with those it
+    /// attached.
+    #[must_use]
+    pub const fn counts_children(&self) -> bool {
+        self.stored.is_some() && !self.attached
     }
 
     /// Whether a rule that runs in `rule` (a set of contexts; 0 for every context)
@@ -2799,7 +2826,11 @@ pub trait Record: Keyed {
     where
         Self: Sized,
     {
-        R::__proxy(self)
+        crate::write::Strictly::strictly(
+            R::__proxy(self),
+            crate::load::strict_by_default::<Self>()
+                && !<Self::StrictMode as crate::load::StrictMode>::N_PLUS_ONE,
+        )
     }
 
     /// Whether the stored record passes every rule (Rails `valid?` on a loaded record: all
@@ -2832,7 +2863,12 @@ pub trait Record: Keyed {
         Self: Writable,
     {
         let mut errors = self.valid_without_queries().err().unwrap_or_default();
-        errors.children(children);
+        errors.children_in(
+            children,
+            Some(crate::validate::ValidationContext::context_name(
+                crate::validate::Context::Update,
+            )),
+        );
         if errors.is_empty() {
             Ok(())
         } else {
@@ -3098,7 +3134,8 @@ pub trait Record: Keyed {
         async move {
             crate::write::delete_record::<Self, E>(&self, db).await?;
             if R::COUNTER_TOUCH {
-                crate::write::touch_inner::<R::Target, E>(parent, Vec::new(), None, db).await?;
+                crate::write::touch_inner::<R::Target, E>(parent, Vec::new(), None, None, db)
+                    .await?;
             }
             Ok(())
         }
@@ -3175,14 +3212,7 @@ pub trait Record: Keyed {
     {
         async move {
             let stored = crate::write::touch_record::<Self, E>(self, Vec::new(), db).await?;
-            let changes = crate::write::dirty::diff::<Self>(
-                &self.__binds(),
-                Self::COLUMNS
-                    .iter()
-                    .map(|c| c.name)
-                    .zip(stored.__binds().into_iter().map(Some)),
-            );
-            Ok(crate::write::dirty::Saved::new(stored, changes))
+            Ok(crate::write::touched(self, stored))
         }
     }
 
@@ -3471,6 +3501,28 @@ where
     }
 }
 
+/// Whether a lazy read of `R` is refused for a record that is `strict` or not (Rails
+/// `Association#violates_strict_loading?`).
+pub(crate) fn refuses_lazy<R: Relation>(strict: bool) -> bool {
+    use crate::load::Inverse;
+    let strict = strict || <R::Inv as Inverse<R>>::strict_lazy();
+    (strict && !R::STRICT_LAZY_OFF) || R::STRICT_LAZY
+}
+
+/// Whether Rails answers a read of `R` through a NULL key before it looks at strict loading: a
+/// `belongs_to` (`BelongsToAssociation#find_target?`), and a `has_many` through one
+/// (`HasManyThroughAssociation#find_target`). A `has_one` is refused, through a `belongs_to` too.
+fn reads_nothing<R: Relation>() -> bool {
+    if R::THROUGH {
+        !<R::Card as crate::load::Cardinality>::SINGLE
+            && R::chain()
+                .last()
+                .is_some_and(|link| link.kind == "belongs_to")
+    } else {
+        R::KIND == "belongs_to"
+    }
+}
+
 /// The lazy read of `R` from `model`, a record in the mode `X`, its query shaped by `shape` (the
 /// default scope kept or lifted).
 fn related_scoped<X, M, R>(
@@ -3483,15 +3535,16 @@ where
     M: Model,
     R: Relation<Source = M>,
 {
-    use crate::load::Inverse;
-    let strict = strict || <R::Inv as Inverse<R>>::strict_lazy();
+    let mut refused = refuses_lazy::<R>(strict);
     let query = match R::source_key(model) {
         Some(key) => shape(crate::query::related_query_of::<R>(model, &key)),
-        // Without a key nothing is read, and so nothing refused (Rails `BelongsToAssociation#find_target?`).
-        None => Query::<R::Target>::new().none(),
+        None => {
+            refused = refused && !reads_nothing::<R>();
+            Query::<R::Target>::new().none()
+        }
     };
     X::rows::<R>(
-        if (strict && !R::STRICT_LAZY_OFF) || R::STRICT_LAZY {
+        if refused {
             query.strict_violation(M::NAME, R::NAME, <R::Target as Model>::NAME)
         } else {
             query
@@ -3559,6 +3612,24 @@ pub trait SoftDelete: Record {
     {
         async move { crate::write::force_delete_record::<Self, E>(&self, db).await }
     }
+}
+
+/// What `sets` makes of the polymorphic reference kept in `kind` and `id`: the two binds, a column not
+/// among them as `row` holds it. `None` when neither is.
+#[doc(hidden)]
+pub fn reference_set<M: Model>(
+    row: &M,
+    sets: &[(&'static str, Bind)],
+    kind: &str,
+    id: &str,
+) -> Option<(Bind, Bind)> {
+    let given = |name: &str| sets.iter().rev().find(|(set, _)| *set == name);
+    if given(kind).is_none() && given(id).is_none() {
+        return None;
+    }
+    let of =
+        |name: &str| given(name).map_or_else(|| bind_of(row, name), |(_, bind)| Some(bind.clone()));
+    Some((of(kind)?, of(id)?))
 }
 
 /// The stored value of the column named `name` in a record (`None` for an unknown name).
