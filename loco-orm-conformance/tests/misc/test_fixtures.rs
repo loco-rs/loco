@@ -88,9 +88,18 @@ async fn test_fixtures__test_doesnt_rely_on_active_support_test_case_specific_me
         .await
         .unwrap();
     // `fixtures :all` from a directory holding `zines.yml`, in a transactional test.
-    let fixtures = loco_orm::fixtures::Fixtures::new()
-        .table::<Zine>("going_out:\n  title: Hello\n")
-        .unwrap();
+    let dir = std::env::temp_dir().join(format!("loco-orm-fixtures-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("zines.yml"), "going_out:\n  title: Hello\n").unwrap();
+    let all =
+        loco_orm::fixtures::all_table_names("Test", std::slice::from_ref(&dir), None).unwrap();
+    let fixtures = all
+        .iter()
+        .try_fold(loco_orm::fixtures::Fixtures::new(), |f, set| {
+            f.table_file::<Zine>(dir.join(format!("{set}.yml")))
+        });
+    std::fs::remove_dir_all(&dir).unwrap();
+    let fixtures = fixtures.unwrap();
     let tx = cx.tx().await;
     let loaded = fixtures.load().on(&tx).await;
     let first = Zine::query()

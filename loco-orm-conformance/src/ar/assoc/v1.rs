@@ -39,23 +39,57 @@ pub struct UniqEmailTopic {
     pub author_email_address: Option<String>,
 }
 
+/// `Topic` as the owner of the replies below: `has_many :replies, foreign_key: "parent_id"`.
+#[model(table_name = "topics")]
+#[has_many(replies: UniqReply, foreign_key = parent_id)]
+#[has_many(aliased_replies: UniqReplyAliased, foreign_key = parent_id)]
+#[has_many(topic_replies: UniqReplyTopic, foreign_key = parent_id)]
+#[has_many(scoped_replies: UniqReplyScoped, foreign_key = parent_id)]
+pub struct RepliedTopic {
+    pub id: Id<RepliedTopic>,
+    pub title: Option<String>,
+}
+
 /// `Reply.validates_uniqueness_of(:content, scope: "parent_id")` (also `scope: :topic`).
 #[model(table_name = "topics")]
+#[belongs_to(topic: RepliedTopic, foreign_key = parent_id)]
 pub struct UniqReply {
     pub id: Id<UniqReply>,
     pub title: Option<String>,
     #[validate(uniqueness(scope = parent_id))]
     pub content: Option<String>,
-    pub parent_id: Option<i32>,
+    pub parent_id: Option<Id<RepliedTopic>>,
+}
+
+/// `Reply.validates_uniqueness_of(:new_content, scope: :new_parent_id)`: the rule is on the columns
+/// the aliases name.
+#[model(table_name = "topics", alias_attribute(new_content = "content", new_parent_id = "parent_id"))]
+#[belongs_to(topic: RepliedTopic, foreign_key = parent_id)]
+pub struct UniqReplyAliased {
+    pub id: Id<UniqReplyAliased>,
+    pub title: Option<String>,
+    #[validate(uniqueness(scope = parent_id))]
+    pub content: Option<String>,
+    pub parent_id: Option<Id<RepliedTopic>>,
+}
+
+/// `Topic.alias_attribute :new_title, :title; Topic.validates_uniqueness_of(:new_title)`.
+#[model(table_name = "topics", alias_attribute(new_title = "title"))]
+pub struct UniqAliasedTopic {
+    pub id: Id<UniqAliasedTopic>,
+    #[validate(uniqueness)]
+    pub title: Option<String>,
 }
 
 /// `Reply.validates_uniqueness_of(:topic)`: the foreign key `parent_id`.
 #[model(table_name = "topics")]
+#[belongs_to(topic: RepliedTopic, foreign_key = parent_id)]
 pub struct UniqReplyTopic {
     pub id: Id<UniqReplyTopic>,
     pub title: Option<String>,
+    pub content: Option<String>,
     #[validate(uniqueness)]
-    pub parent_id: Option<i32>,
+    pub parent_id: Option<Id<RepliedTopic>>,
 }
 
 /// `Reply.validates_uniqueness_of(:author_name, scope: [:author_email_address, :parent_id])`.
@@ -67,28 +101,38 @@ pub struct UniqReplyScoped {
     #[validate(uniqueness(scope = (author_email_address, parent_id)))]
     pub author_name: Option<String>,
     pub author_email_address: Option<String>,
-    pub parent_id: Option<i32>,
+    pub parent_id: Option<Id<RepliedTopic>>,
 }
 
-/// `TopicWithUniqEvent` (`validates :event, uniqueness: true`): the `parent_id` key, in
-/// the STI `type` scope Rails adds.
-#[model(table_name = "topics")]
+/// The kinds of `topics` the rows below store.
+#[db_enum]
+pub enum UniqTopicKind {
+    #[stored("TopicWithUniqEvent")]
+    TopicWithUniqEvent,
+    #[stored("CoolTopic")]
+    CoolTopic,
+}
+
+/// `TopicWithUniqEvent < Topic`: `belongs_to :event, foreign_key: :parent_id`, `validates :event,
+/// uniqueness: true`, which checks the key.
+#[model(table_name = "topics", sti(column = type_, kinds = [UniqTopicKind::TopicWithUniqEvent]))]
+#[belongs_to(event: UniqEvent, foreign_key = parent_id)]
 pub struct UniqEventTopic {
     pub id: Id<UniqEventTopic>,
-    #[validate(uniqueness(scope = type_))]
-    pub parent_id: Option<i32>,
+    #[validate(uniqueness)]
+    pub parent_id: Option<Id<UniqEvent>>,
     #[column(name = "type")]
-    pub type_: Option<String>,
+    pub type_: UniqTopicKind,
 }
 
-/// `CoolTopic` (`validates_uniqueness_of :id`), in the STI `type` scope.
-#[model(table_name = "topics")]
+/// `CoolTopic < Topic` (`validates_uniqueness_of :id`).
+#[model(table_name = "topics", sti(column = type_, kinds = [UniqTopicKind::CoolTopic]))]
 pub struct CoolTopic {
-    #[validate(uniqueness(scope = type_))]
+    #[validate(uniqueness)]
     pub id: Id<CoolTopic>,
     pub title: Option<String>,
     #[column(name = "type")]
-    pub type_: Option<String>,
+    pub type_: UniqTopicKind,
 }
 
 /// `TopicWithAfterCreate` (`validates_uniqueness_of :title`; `after_create` saves again,
@@ -102,11 +146,14 @@ pub struct UniqAfterCreateTopic {
 }
 
 impl Callbacks for UniqAfterCreateTopic {
-    fn before_create(new: &mut Draft<'_, Self>) -> Result<()> {
-        // Rails' `after_create` saves the author named after the title; the row is
-        // written once here, so the stored value is the same.
-        let title = new.get(Self::title).unwrap_or_default();
-        new.set(Self::author_name, format!("{title} by author"));
+    async fn after_write<E: Executor>(&self, op: Op, db: &E) -> Result<()> {
+        // `after_create :set_author`: `update!(author_name: "#{title} #{id}")`.
+        if op == Op::Create {
+            let title = self.title.as_deref().unwrap_or_default();
+            let author = format!("{title} {}", self.id.get());
+            let named = self.clone().change().set(Self::author_name, author);
+            named.update_in_hook().on(db).await?;
+        }
         Ok(())
     }
 }
@@ -202,6 +249,14 @@ pub struct LessonKeyboard {
 pub struct UuidValidatingItem {
     #[primary_key]
     #[validate(uniqueness)]
+    pub uuid: Uuid,
+    pub title: Option<String>,
+}
+
+/// `UuidItem`, without a rule.
+#[model(table_name = "uuid_items")]
+pub struct UuidItem {
+    #[primary_key]
     pub uuid: Uuid,
     pub title: Option<String>,
 }

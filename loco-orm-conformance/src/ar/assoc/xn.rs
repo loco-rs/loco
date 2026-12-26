@@ -11,30 +11,12 @@ pub struct XnFoo {
 }
 crate::ser_model!(XnFoo);
 
-fn d(unscaled: i64, scale: u32) -> Decimal {
-    Decimal::new(unscaled, scale)
-}
-fn above_ten(v: &Decimal) -> std::result::Result<(), String> {
-    if *v > Decimal::TEN {
-        Ok(())
-    } else {
-        Err("must be greater than 10".into())
-    }
-}
-fn above_zero(v: &Decimal) -> std::result::Result<(), String> {
-    if *v > Decimal::ZERO {
-        Ok(())
-    } else {
-        Err("must be greater than 0".into())
-    }
-}
-
 /// `unscaled_bank_balance` (precision 10), `equal_to: 10_000_000.12`.
 #[model(table_name = "numeric_data")]
 pub struct XnPrecision10 {
     pub id: Id<XnPrecision10>,
     #[transient(decimal(precision = 10))]
-    #[validate(range(min = d(1_000_000_012, 2), max = d(1_000_000_012, 2), digits = 10))]
+    #[validate(numericality(equal_to = 10_000_000.12))]
     pub unscaled_bank_balance: Decimal,
 }
 
@@ -43,7 +25,7 @@ pub struct XnPrecision10 {
 pub struct XnPrecision20 {
     pub id: Id<XnPrecision20>,
     #[transient(decimal(precision = 20))]
-    #[validate(range(min = d(100_000_003, 1), max = d(100_000_003, 1), digits = 20))]
+    #[validate(numericality(equal_to = 10_000_000.3))]
     pub decimal_number_big_precision: Decimal,
 }
 
@@ -52,8 +34,14 @@ pub struct XnPrecision20 {
 pub struct XnScale2 {
     pub id: Id<XnScale2>,
     #[transient(decimal(precision = 10, scale = 2))]
-    #[validate(custom = above_ten)]
+    #[validate(numericality(greater_than = 10))]
     pub bank_balance: Decimal,
+}
+
+/// `1_000_000_000.123454`. The raw value is a float, which Rails reads at 15 significant digits;
+/// `digits = 15` is that rounding for a `Decimal` field.
+fn bound() -> Decimal {
+    Decimal::new(1_000_000_000_123_454, 6)
 }
 
 /// `decimal_number` (no precision), `equal_to: 1_000_000_000.123454`.
@@ -61,7 +49,7 @@ pub struct XnScale2 {
 pub struct XnNoPrecision {
     pub id: Id<XnNoPrecision>,
     #[transient(decimal)]
-    #[validate(range(min = d(1_000_000_000_123_454, 6), max = d(1_000_000_000_123_454, 6), digits = 15))]
+    #[validate(range(min = bound(), max = bound(), digits = 15))]
     pub decimal_number: Decimal,
 }
 
@@ -70,16 +58,8 @@ pub struct XnNoPrecision {
 pub struct XnAllowNil {
     pub id: Id<XnAllowNil>,
     #[column(decimal(10, 2))]
-    #[validate(custom = above_zero)]
+    #[validate(numericality(greater_than = 0, allow_nil))]
     pub bank_balance: Option<Decimal>,
-}
-
-fn at_least_97_18(v: &Decimal) -> std::result::Result<(), String> {
-    if *v >= Decimal::new(9718, 2) {
-        Ok(())
-    } else {
-        Err("must be greater than or equal to 97.18".into())
-    }
 }
 
 /// `attribute :wibble, :decimal, scale: 2, precision: 9`, `greater_than_or_equal_to: 97.18`
@@ -88,7 +68,7 @@ fn at_least_97_18(v: &Decimal) -> std::result::Result<(), String> {
 pub struct XnWibble {
     pub id: Id<XnWibble>,
     #[transient(decimal(precision = 9, scale = 2))]
-    #[validate(custom = at_least_97_18)]
+    #[validate(numericality(greater_than_or_equal_to = Decimal::new(9718, 2)))]
     pub wibble: Decimal,
 }
 

@@ -1,8 +1,8 @@
 //! `relations_test.rb`: rows once ruled n/a(R03) whose order string is incidental (unit SX,
-//! D575). `order("id ASC")` is the typed `Topic::id.asc()`; the rows read back through the
-//! same oracle keys.
+//! D575). `order("id ASC")` is the typed `Topic::id.asc()`, except where the test is about the text itself
+//! (`Arel.sql`, `reverse_order` of a text); the rows read back through the same oracle keys.
 
-use loco_orm::expr::{length, lower};
+use loco_orm::sql::raw_expr;
 use loco_orm_conformance::models::{Author, Entrant, Post, Topic};
 use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
@@ -105,7 +105,7 @@ async fn relations__test_ordering_with_extra_spaces() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let last = Author::query()
-        .order((Author::id.desc(), Author::name.desc()))
+        .order(raw_expr::<i64>("id DESC , name DESC"))
         .last()
         .on(&tx)
         .await
@@ -117,14 +117,21 @@ async fn relations__test_ordering_with_extra_spaces() {
 async fn relations__test_order_by_relation_attribute() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Post.order(Post.arel_table[:title]).to_a` is the row set `Post.order("title").to_a` reads.
+    // `Post.order(Post.arel_table[:title]).to_a` and `Post.order("title").to_a`.
     let by_arel = Post::query()
         .order(Post::title)
         .all()
         .on(&tx)
         .await
         .unwrap();
-    check("L1808", &by_arel);
+    check("L1808#0", &by_arel);
+    let by_text = Post::query()
+        .order(raw_expr::<String>("title"))
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L1808#0", &by_text);
 }
 
 fn titles(topics: &[Topic]) -> Vec<String> {
@@ -155,20 +162,18 @@ async fn relations__test_finding_with_order() {
 async fn relations__test_finding_with_arel_assoc_order() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    size_and_first(&tx, "L293", "L294", Topic::query().order(Topic::id.desc())).await;
+    let topics = Topic::query().order(raw_expr::<i64>("id").desc());
+    size_and_first(&tx, "L293", "L294", topics).await;
 }
 
 #[tokio::test]
 async fn relations__test_finding_with_reversed_arel_assoc_order() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    size_and_first(
-        &tx,
-        "L305",
-        "L306",
-        Topic::query().order(Topic::id.asc()).reverse_order(),
-    )
-    .await;
+    let topics = Topic::query()
+        .order(raw_expr::<i64>("id").asc())
+        .reverse_order();
+    size_and_first(&tx, "L305", "L306", topics).await;
 }
 
 #[tokio::test]
@@ -176,7 +181,7 @@ async fn relations__test_reverse_order_with_function() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let first = Topic::query()
-        .order(lower(Topic::title))
+        .order(raw_expr::<String>("lower(title)"))
         .reverse_order()
         .first()
         .on(&tx)
@@ -191,7 +196,7 @@ async fn relations__test_reverse_arel_assoc_order_with_function() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let first = Topic::query()
-        .order(lower(Topic::title).asc())
+        .order(raw_expr::<String>("lower(title)").asc())
         .reverse_order()
         .first()
         .on(&tx)
@@ -206,7 +211,7 @@ async fn relations__test_reverse_order_with_function_other_predicates() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let first = Topic::query()
-        .order((Topic::author_name, length(Topic::title), Topic::id))
+        .order(raw_expr::<String>("author_name, length(title), id"))
         .reverse_order()
         .first()
         .on(&tx)
@@ -215,7 +220,7 @@ async fn relations__test_reverse_order_with_function_other_predicates() {
         .unwrap();
     check("L326", &first.title);
     let first = Topic::query()
-        .order((length(Topic::author_name), Topic::id, length(Topic::title)))
+        .order(raw_expr::<String>("length(author_name), id, length(title)"))
         .reverse_order()
         .first()
         .on(&tx)
