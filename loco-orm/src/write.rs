@@ -18,11 +18,13 @@ mod nested;
 pub(crate) mod probe;
 mod shapes;
 mod unsaved;
+pub(crate) use assoc::create_via;
 pub use assoc::{
     Assoc, BelongsToOf, Built, Collection, CollectionIds, Entry, HabtmOf, HasManyOf, HasOneOf,
     HookedRows, JoinHooks, JoinRows, Joined, KeyedRows, MorphVia, Owns, PartialRow, RelOf,
     ScopedMany, TargetMember, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource, UnkeyedRows,
 };
+pub use assoc::{CreateVia, LinkFn, LinkHabtm, LinkOf, NoLink};
 pub(crate) use graph::validates as validates_children;
 
 pub use graph::{
@@ -563,6 +565,15 @@ pub(crate) async fn insert_given<M, E>(given: Vec<(&'static str, Bind)>, db: &E)
 where
     M: Model,
     E: Executor + Suits<M::Write>,
+{
+    insert_given_in::<M, E>(given, db).await
+}
+
+/// [`insert_given`] on an executor whose caller settled that it may write.
+pub(crate) async fn insert_given_in<M, E>(given: Vec<(&'static str, Bind)>, db: &E) -> Result<M>
+where
+    M: Model,
+    E: Executor,
 {
     insert_boxed(New::of::<M>(), false, given, Erased::new(db))
         .await?
@@ -3312,7 +3323,21 @@ pub struct InsertMany<M> {
     ignore_conflicts: bool,
     record_timestamps: Option<bool>,
     single: bool,
+    /// The rows are for a many-to-many, or for an owner that is not saved: see [`refuse_bulk`].
+    refused: bool,
     _model: PhantomData<fn() -> M>,
+}
+
+/// A bulk write runs no callbacks and links nothing, so its rows would belong to no one (Rails
+/// raises `ArgumentError` for a `has_many through`).
+pub(crate) fn refuse_bulk(refused: bool) -> Result<()> {
+    if refused {
+        return Err(Error::Configuration(
+            "Bulk insert or upsert is currently not supported for has_many through association"
+                .into(),
+        ));
+    }
+    Ok(())
 }
 
 impl<M> InsertMany<M> {
@@ -3345,6 +3370,7 @@ impl<M: Writable> InsertMany<M> {
             ignore_conflicts: false,
             record_timestamps: None,
             single: false,
+            refused: false,
             _model: PhantomData,
         }
     }
@@ -3379,8 +3405,16 @@ impl<M: Writable> InsertMany<M> {
         self
     }
 
+    #[doc(hidden)]
+    #[must_use]
+    pub(crate) const fn __refused(mut self, refused: bool) -> Self {
+        self.refused = refused;
+        self
+    }
+
     /// Hash the passwords of the rows, before a transaction holds a connection.
     async fn hashed(mut self) -> Result<Self> {
+        refuse_bulk(self.refused)?;
         self.rows = crate::password::settled_rows::<M, _>(self.rows).await?;
         Ok(self)
     }
@@ -3917,6 +3951,23 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
     where
         E: Executor + Suits<M::Write>,
     {
+        self.write_columns_only(None, db).await
+    }
+
+    /// [`update_columns`](Self::update_columns) that also writes timestamps (Rails
+    /// `update_columns(title: "x", touch: true)`): `updated_at`, and the columns `stamps` names. A
+    /// column that is set here keeps the value it was given.
+    pub async fn update_columns_touching<E>(self, stamps: Stamps<M>, db: &E) -> Result<M>
+    where
+        E: Executor + Suits<M::Write>,
+    {
+        self.write_columns_only(Some(stamps), db).await
+    }
+
+    async fn write_columns_only<E>(self, stamps: Option<Stamps<M>>, db: &E) -> Result<M>
+    where
+        E: Executor + Suits<M::Write>,
+    {
         let Self {
             sets,
             hashed,
@@ -3939,11 +3990,20 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
                 other => (name, other),
             })
             .collect();
+        crate::facts::facts::<M>().writable(sets.iter().map(|(name, _)| *name))?;
+        crate::ast::narrow(&mut sets, M::COLUMNS);
+        if let Some(Stamps { time, columns, .. }) = stamps {
+            let now = time.unwrap_or_else(|| db.now());
+            for column in M::UPDATED_AT.iter().copied().chain(columns) {
+                if !sets.iter().any(|(name, _)| *name == column) {
+                    let bind = stamp_bind(crate::facts::facts::<M>(), column, now);
+                    sets.push((column, Node::Bind(bind)));
+                }
+            }
+        }
         if sets.is_empty() {
             return Ok(record);
         }
-        crate::facts::facts::<M>().writable(sets.iter().map(|(name, _)| *name))?;
-        crate::ast::narrow(&mut sets, M::COLUMNS);
         sets.sort_by_key(|(name, _)| {
             crate::model::column_index(M::COLUMNS, name).unwrap_or(usize::MAX)
         });
@@ -5426,6 +5486,45 @@ pub trait StampColumns<M: Model> {
     /// The column names.
     #[doc(hidden)]
     fn __names(&self) -> Vec<&'static str>;
+}
+
+/// The timestamps [`update_columns_touching`](ChangeSetOne::update_columns_touching) writes: Rails'
+/// `touch:` option.
+#[derive(Clone, Debug)]
+pub struct Stamps<M> {
+    time: Option<Timestamp>,
+    columns: Vec<&'static str>,
+    _model: PhantomData<fn() -> M>,
+}
+
+impl<M: Model> Stamps<M> {
+    /// `touch: true`: the clock's time in every `updated_at` column.
+    #[must_use]
+    pub const fn now() -> Self {
+        Self {
+            time: None,
+            columns: Vec::new(),
+            _model: PhantomData,
+        }
+    }
+
+    /// `touch: { time: .. }`: this time instead of the clock's.
+    #[must_use]
+    pub const fn at(time: Timestamp) -> Self {
+        Self {
+            time: Some(time),
+            columns: Vec::new(),
+            _model: PhantomData,
+        }
+    }
+
+    /// `touch: :written_on`: these timestamp columns as well.
+    #[must_use]
+    #[allow(clippy::needless_pass_by_value)] // reason: columns are passed as a tuple value
+    pub fn and<C: StampColumns<M>>(mut self, columns: C) -> Self {
+        self.columns.extend(columns.__names());
+        self
+    }
 }
 
 /// A column a write may set: not the key, the lock version or a `#[column(readonly)]` one. The

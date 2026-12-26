@@ -1027,6 +1027,8 @@ pub struct SelectAst {
     /// last are read one statement each when the query runs, and the last becomes this
     /// query's `WHERE <key> IN (<ids>)`.
     pub disabled: Option<Box<DisabledJoins>>,
+    /// What a row created through this query needs besides its own columns.
+    pub create_via: Option<crate::write::CreateVia>,
 }
 
 /// One link of a `disable_joins` chain: the rows of `table` whose `key_cols` are among the ids
@@ -1160,6 +1162,7 @@ impl SelectAst {
             unscoped: Vec::new(),
             unscoped_columns: Vec::new(),
             disabled: None,
+            create_via: None,
             pending: None,
             irreversible: None,
             irreversible_text: None,

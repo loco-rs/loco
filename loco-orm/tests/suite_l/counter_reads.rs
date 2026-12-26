@@ -57,7 +57,10 @@ async fn dbs(name: &str) -> Vec<(Db, Log)> {
                 "comments_count INTEGER, tags_count BIGINT NOT NULL DEFAULT 0",
             ),
             ("cq_comments", "post_id BIGINT"),
-            ("cq_taggings", "post_id BIGINT NOT NULL, tag_id BIGINT NOT NULL"),
+            (
+                "cq_taggings",
+                "post_id BIGINT NOT NULL, tag_id BIGINT NOT NULL",
+            ),
             ("cq_tags", ""),
         ] {
             let id = match db.dialect() {
@@ -127,7 +130,10 @@ async fn the_proxy_reads_the_counter() {
         // NULL is `nil.to_i`
         let null = post(db, None, 0).await;
         assert_eq!(sent!((db, log), null.assoc(Post::comments).size()), (0, 0));
-        assert_eq!(sent!((db, log), null.assoc(Post::comments).is_empty()), (true, 0));
+        assert_eq!(
+            sent!((db, log), null.assoc(Post::comments).is_empty()),
+            (true, 0)
+        );
         assert_eq!(sent!((db, log), null.assoc(Post::tags).any()), (false, 0));
     }
 }
@@ -142,8 +148,14 @@ async fn without_an_active_counter_the_rows_are_asked() {
                 assert_eq!(sent!((db, log), post.assoc($rel).is_empty()), (true, 1));
                 assert_eq!(sent!((db, log), post.assoc($rel).any()), (false, 1));
                 assert_eq!(sent!((db, log), post.assoc($rel).has_none()), (true, 1));
-                assert_eq!(sent!((db, log), post.assoc($rel).collection().size()), (0, 1));
-                assert_eq!(sent!((db, log), post.assoc($rel).collection().empty()), (true, 1));
+                assert_eq!(
+                    sent!((db, log), post.assoc($rel).collection().size()),
+                    (0, 1)
+                );
+                assert_eq!(
+                    sent!((db, log), post.assoc($rel).collection().empty()),
+                    (true, 1)
+                );
             };
         }
         check!(Post::plain);
@@ -154,7 +166,12 @@ async fn without_an_active_counter_the_rows_are_asked() {
         let plain = post.assoc(Post::plain).collection();
         assert_eq!(sent!((db, log), plain.empty()), (true, 1));
         let sql = log.lock().unwrap().join(";");
-        assert!(sql.contains("LIMIT 1"), "{sql}");
+        // the limit is a bound value
+        assert!(
+            sql.starts_with("SELECT 1 AS one ") && sql.contains(" LIMIT "),
+            "{sql}"
+        );
+        assert!(!sql.contains("COUNT"), "{sql}");
 
         // a new record in the target answers `empty?` without a statement
         let mut built = post.assoc(Post::plain).collection();
@@ -196,5 +213,100 @@ async fn an_unloaded_collection_reads_the_counter_and_keeps_it_in_step() {
         comments.remove(&one);
         comments.reset();
         assert_eq!(sent!((db, log), comments.size()), (0, 0));
+    }
+}
+
+/// Once something was written through a proxy the owner's column is old, so the rows are counted.
+/// The column says 3 throughout and there are no rows, so each answer shows its source.
+#[tokio::test]
+async fn a_proxy_that_wrote_counts_the_rows() {
+    for (db, log) in &dbs("cq_wrote").await {
+        let post = post(db, Some(3), 2).await;
+        let loose = Comment::new().create().on(db).await.unwrap();
+        macro_rules! counts {
+            ($comments:ident, $write:expr, $rows:expr) => {{
+                let $comments = post.assoc(Post::comments);
+                assert_eq!(sent!((db, log), $comments.size()), (3, 0));
+                $write;
+                assert_eq!(
+                    sent!((db, log), $comments.size()),
+                    ($rows, 1),
+                    stringify!($write)
+                );
+                assert_eq!(
+                    sent!((db, log), $comments.clone().is_empty()),
+                    ($rows == 0, 1)
+                );
+                assert_eq!(
+                    sent!((db, log), $comments.collection().size()),
+                    ($rows as usize, 1)
+                );
+            }};
+        }
+        counts!(c, c.create(Comment::new()).on(db).await.unwrap(), 1);
+        counts!(c, c.create_all([Comment::new()]).on(db).await.unwrap(), 2);
+        counts!(c, c.build(Comment::new()).create().on(db).await.unwrap(), 3);
+        counts!(c, c.push(&loose).on(db).await.unwrap(), 4);
+        counts!(
+            c,
+            c.insert_all([Comment::new()]).run().on(db).await.unwrap(),
+            5
+        );
+        counts!(c, c.delete(&loose).on(db).await.unwrap(), 4);
+        counts!(c, c.replace(&[loose.clone()]).on(db).await.unwrap(), 1);
+        counts!(c, c.set_ids([loose.id]).on(db).await.unwrap(), 1);
+        counts!(c, c.destroy(&loose).on(db).await.unwrap(), 0);
+        counts!(
+            c,
+            c.first_or_create(Comment::new()).on(db).await.unwrap(),
+            1
+        );
+        counts!(c, c.clear().on(db).await.unwrap(), 0);
+        counts!(c, c.destroy_all().on(db).await.unwrap(), 0);
+
+        let tags = post.assoc(Post::tags);
+        assert_eq!(sent!((db, log), tags.size()), (2, 0));
+        let tag = tags.create(Tag::new()).on(db).await.unwrap();
+        assert_eq!(sent!((db, log), tags.size()), (1, 1));
+        tags.delete(&tag).on(db).await.unwrap();
+        assert_eq!(sent!((db, log), tags.is_empty()), (true, 1));
+
+        // the relation's own limit, from the column and from the rows
+        let two = post.assoc(Post::first_two);
+        assert_eq!(sent!((db, log), two.size()), (2, 0));
+        for _ in 0..3 {
+            two.create(Comment::new()).on(db).await.unwrap();
+        }
+        assert_eq!(sent!((db, log), two.size()), (2, 1));
+        assert_eq!(two.load().on(db).await.unwrap().len(), 2);
+    }
+}
+
+/// A collection follows the writes it is told of, and counts the rows after any other.
+#[tokio::test]
+async fn a_collection_that_missed_a_write_counts_the_rows() {
+    for (db, log) in &dbs("cq_missed").await {
+        let post = post(db, Some(0), 0).await;
+        let proxy = post.assoc(Post::comments);
+        let mut comments = proxy.collection();
+        let one = proxy.create(Comment::new()).on(db).await.unwrap();
+        proxy.create(Comment::new()).on(db).await.unwrap();
+        comments.append(one);
+        assert_eq!(sent!((db, log), comments.size()), (2, 1));
+
+        // a bulk write forgets the rows, and the count with them
+        let mut comments = post
+            .reload()
+            .on(db)
+            .await
+            .unwrap()
+            .assoc(Post::comments)
+            .collection();
+        comments.load().on(db).await.unwrap();
+        let more = comments.insert_all([Comment::new(), Comment::new()]);
+        comments.write(more, db).await.unwrap();
+        assert!(!comments.loaded());
+        assert_eq!(sent!((db, log), comments.size()), (4, 1));
+        assert_eq!(sent!((db, log), comments.any()), (true, 1));
     }
 }

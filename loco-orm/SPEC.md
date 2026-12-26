@@ -2512,7 +2512,8 @@ writes still empty the cache (`uncached(dirties: true)`); `uncached_clean` leave
 (`dirties: false`); `cached` inside turns caching back on. `Query::skip_query_cache()` bypasses
 the cache for that query and for the relations it preloads. The cache lives in the `Cached`
 value and its views, never in a thread or task: a statement sent on the inner executor or
-another connection neither reads nor empties it (call `clear`). `Cached<Db>` has no
+another connection neither reads nor empties it (call `clear`). A write through a `Cached` empties the
+others over its pool, and those of the blocks the task is in over any pool; a `reload` empties it too. `Cached<Db>` has no
 multi-statement writes; open `cache.transaction(..)` for them. Rails: `ActiveRecord::Base.cache
 { }`, `uncached`, `skip_query_cache!`; the middleware, thread-local and per-pool parts are
 the ambient connection and have no counterpart.

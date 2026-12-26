@@ -845,7 +845,16 @@ Rails' other rules that are typed here:
 
 - **A new owner saves the stored records attached to it.** `firm.clients = [stored, Client.new]` on a
   new firm links and saves the stored client even without `autosave`; under a stored owner a
-  stored child is left alone unless the relation says `autosave`.
+  stored child it already has is left alone unless the relation says `autosave`.
+- **A stored record that is not the owner's yet joins it**, its changes included, as
+  `firm.clients << client` and `firm.account = account` do on a saved firm.
+- **A new `has_one` replaces the old one.** `Graph::of(&firm).has_one(Firm::account, Account::new())`
+  takes the account the firm has out as `dependent` says (Rails `firm.build_account`), and of two
+  attached under one relation the last counts. `set_ids` replaces what was attached before it, too.
+- **A nested entry assigns to the record that was built**: `.has_one(Pirate::ship, shape)` and
+  `.nested(Pirate::ship, params)` save one ship.
+- **The saved owner has the new counts.** Each child that joins or leaves moves the `counter_cache`
+  column of the record `save` answers, and of `saved.parent(..)`.
 - **An invalid new record the relation does not validate is left unsaved**, not an error: a
   `belongs_to` parent without `autosave`, a `has_many` with `validate = false`.
 - **`full_messages` humanizes a nested key**: `ship.name` reads `Ship name can't be blank`.
@@ -992,6 +1001,48 @@ to itself needs an alias (`eager_load` has none), and an order on a joined colum
 `limit` over a `has_many` is refused by Postgres (use `includes`). `tests/suite_h/grp_e3_filter/e4_features.rs` runs this page
 on SQLite and Postgres (`guide_eager_load_page`), with the statement as sent snapshotted.
 
+### Sizes from the counter cache
+
+On a `has_many` with an active `counter_cache`, `size`, `is_empty`, `any` and `has_none` of
+`post.assoc(Post::comments)` read the owner's column and send nothing, as in Rails; `related(..).count()`
+always asks the database. A record is a value, so its column does not move when a comment is written.
+A proxy that wrote something therefore counts the rows from then on:
+
+```rust
+use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table_name = "posts")]
+# #[has_many(comments: Comment, counter_cache = comments_count)]
+# pub struct Post { pub id: Id<Post>, #[column(default)] pub comments_count: i32 }
+# #[model(table_name = "comments")]
+# #[belongs_to(post: Post, counter_cache = comments_count)]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post> }
+# async fn run(db: &Db, post: Post) -> Result<()> {
+// in hand: `post`: Post
+let comments = post.assoc(Post::comments);
+comments.size().on(db).await?;                   // post.comments_count, no statement
+comments.create(Comment::new()).on(db).await?;
+comments.size().on(db).await?;                   // SELECT COUNT(*)
+let post = post.reload().on(db).await?;          // the column again
+post.assoc(Post::comments).size().on(db).await?; // no statement
+# Ok(()) }
+```
+
+Keep the proxy, or `reload` the owner: a second `post.assoc(..)` over the old `post` reads the old
+column. A `Collection` keeps its count in step with `append` and `remove`, and counts the rows after a
+write it was not told of (`Collection::write` included). `tests/suite_l/counter_reads.rs` covers this
+on SQLite and Postgres.
+
+### Rows created through `related`
+
+`post.related(Post::tags).create(..)` links what it creates, as `post.tags.create` does in Rails: on a
+`through` or a `has_and_belongs_to_many` the join row is written in the same transaction, and the add
+callbacks run. So do `create_all`, `first_or_create` and `find_or_create_by`. What cannot be linked is
+an error and writes nothing: a nested `through` or one over a `has_many` source
+(`Error::Unsupported`), `insert_all` and `upsert_all` on a many-to-many, and any create through an owner
+that is not saved (`Post::new().related(Post::comments).create(..)` is `Error::OwnerNotSaved`, Rails'
+`You cannot call create unless the parent is saved`).
+
 ## 80. `destroy` on a has_many collection
 
 Rails' `firm.clients.destroy(client)`, `.destroy([a, b])` and `.destroy_all` are `destroy`, `destroy_many`
@@ -999,6 +1050,9 @@ and `destroy_all` on the has_many accessor. Each child is deleted through its ow
 callbacks run, whatever the relation's `dependent` says; `delete` keeps following `dependent` (nothing
 set clears the key). `destroy`, `destroy_many` and `destroy_all` answer the records they destroyed, by
 value (Rails' `frozen?` has no counterpart: the record has no write path left). The records handed in are destroyed as they are, with no read and no owner check (Rails `delete_records(.., :destroy)` is `records.each(&:destroy!)`), and `destroy_all` reads and destroys inside one transaction.
+`delete_ids([1, 2])` takes keys where Rails' `collection.delete(1, 2)` does. On a `through` and a
+`has_and_belongs_to_many` it deletes the join rows without reading the targets, unless the relation has
+remove callbacks. A key that is not in the collection is left alone (Rails raises `RecordNotFound`).
 `replace(&[..], db)` (Rails `collection = [..]`) answers the collection as it now is, in the order given: `let now: Vec<Client> = clients.replace(&[a, b]).on(&tx).await?;`.
 
 ```rust
@@ -2193,8 +2247,8 @@ The STI `type IN (...)` condition and the soft-delete term stay; only the target
 A `has_many` with `counter_cache = col` now moves the owner's counter on `create` (+1), `delete` /
 `destroy` (-n), `clear` and `delete_all(Dependent::DeleteAll)` (-n; with no child hook that needs the
 rows this is one `DELETE` and one `UPDATE`). When the child's own `belongs_to` or `polymorphic` already keeps the same
-column, only that side moves it (Rails `inverse_updates_counter_cache?`). `push` of a stored child is
-not wired yet. Inside a transaction, writes to one record (same model, same key) from separate instances run their
+column, only that side moves it (Rails `inverse_updates_counter_cache?`). `push` of a stored child, `replace`
+and a `Graph` move it as well. Inside a transaction, writes to one record (same model, same key) from separate instances run their
 `after_commit` / `before_commit` callbacks once, for the last instance: a create followed by an
 update is one `Create` hearing the final state, and a delete wins over any other op.
 
@@ -2227,7 +2281,7 @@ let shop = graph.save().on(db).await?;
 # Ok(()) }
 ```
 
-A draft that Rails would `mark_for_destruction` is `Graph::create(shape).mark_for_destruction()` (a stored record is `Destroy(record)`): it is not validated, does not count and is never written. `graph.validate_presence_of(Boy::face)` and `validate_absence_of(Boy::interests)` are `validates_presence_of` / `validates_absence_of` over what is attached, marked ones left out.
+A draft that Rails would `mark_for_destruction` is `Graph::create(shape).mark_for_destruction()` (a stored record is `Destroy(record)`): under a relation with `autosave` it is not validated and never written, and it counts for no rule. Without `autosave` Rails does not look at the mark, and the record is validated and saved. `graph.validate_presence_of(Boy::face)` and `validate_absence_of(Boy::interests)` are `validates_presence_of` / `validates_absence_of` over what is attached, marked ones left out.
 
 ## 147. `dependent = restrict_with_error`
 

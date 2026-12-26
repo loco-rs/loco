@@ -831,6 +831,15 @@ pub enum Error {
         /// `true` when the record that could not be released is the existing target; `false` when the new record could not be saved.
         existing: bool,
     },
+    /// A row was to be created through a relation of an owner that is not saved, so there is no key
+    /// to link it to (Rails `RecordNotSaved`, `You cannot call create unless the parent is saved`).
+    /// No statement was sent. Labelled `aborted`.
+    OwnerNotSaved {
+        /// The owner's model.
+        model: &'static str,
+        /// The association.
+        association: &'static str,
+    },
     /// Replacing a collection could not destroy a member that leaves it: its `before_destroy`
     /// hook stopped it (Rails `RecordNotDestroyed`). The replacement is undone. Labelled `aborted`.
     NotDestroyed {
@@ -1347,6 +1356,7 @@ impl Error {
             Self::Aborted { .. }
             | Self::ReplaceNotSaved { .. }
             | Self::HasOneNotSaved { .. }
+            | Self::OwnerNotSaved { .. }
             | Self::NotDestroyed { .. } => "aborted",
             Self::Validation(_) => "validation",
             Self::StrictValidation { .. } => "strict_validation",
@@ -1508,6 +1518,10 @@ impl fmt::Display for Error {
             } => write!(
                 f,
                 "Failed to remove the existing associated {association}. The record failed to save after its foreign key was set to nil."
+            ),
+            Self::OwnerNotSaved { model, association } => write!(
+                f,
+                "You cannot call create unless the parent is saved ({model}#{association})"
             ),
             Self::NotDestroyed { model, key } => write!(f, "Failed to destroy {model} with {key}"),
             Self::Validation(errors) => {

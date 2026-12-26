@@ -201,6 +201,52 @@ where
     .await
 }
 
+/// The count columns of `owner` after the records of a graph `moved` them, as `(column, value)`.
+/// The moves were written already; the value in memory follows (Rails `target.increment!`). A
+/// column that moved by a number only the table knows is read back.
+pub(super) async fn moved<M, E>(
+    owner: &M,
+    moved: &[super::graph::Moved],
+    db: &E,
+) -> Result<Vec<(&'static str, Bind)>>
+where
+    M: Keyed + Writable,
+    E: Executor,
+{
+    use super::graph::Moved;
+    let mut read: Vec<&'static str> = Vec::new();
+    let mut deltas: Vec<(&'static str, i64)> = Vec::new();
+    for one in moved {
+        match one {
+            Moved::Read(column) if !read.contains(column) => read.push(column),
+            Moved::Read(_) => {}
+            Moved::By(column, by) => match deltas.iter_mut().find(|(name, _)| name == column) {
+                Some((_, sum)) => *sum += by,
+                None => deltas.push((column, *by)),
+            },
+        }
+    }
+    let mut sets = Vec::new();
+    if !read.is_empty() {
+        let mut ast = crate::query::Query::<M>::raw().into_ast();
+        crate::query::lift_soft_delete(crate::facts::facts::<M>(), &mut ast);
+        ast.and_filter(key_filter::<M>(&owner.key()));
+        if let Some(row) = crate::query::fetch_models::<M, E>(ast, db).await?.first() {
+            sets.extend(
+                read.iter()
+                    .filter_map(|column| Some((*column, crate::model::bind_of(row, column)?))),
+            );
+        }
+    }
+    for (column, by) in deltas {
+        // A column the record was read without stays as it is.
+        if by != 0 && !read.contains(&column) && crate::model::bind_of(owner, column).is_some() {
+            sets.push((column, added(owner, column, by)?));
+        }
+    }
+    Ok(sets)
+}
+
 async fn write<M: Writable, E>(
     deltas: &[(&'static str, i64)],
     resets: &[(&'static str, i64)],
