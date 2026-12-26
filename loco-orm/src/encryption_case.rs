@@ -61,15 +61,19 @@ impl<Folded: Scheme, Original: Scheme> IgnoreCase<Folded, Original> {
         Encrypted::<Folded>::candidates(plaintext)
     }
 
-    /// The attribute's value: the original when there is one, else the folded value (a row
-    /// written before `original_*` existed, or data that was never encrypted).
+    /// The attribute's value (Rails' reader of `name`): the original, but the folded column when it holds clear text or
+    /// NULL and unencrypted data is supported, for such a row was not written through the pair. A folded value without
+    /// an original (a row from before `original_*` existed) reads as it is, where Rails answers nil.
     #[must_use]
     pub fn read(
         folded: Option<&Encrypted<Folded>>,
         original: Option<&Encrypted<Original>>,
     ) -> Option<String> {
-        original
-            .map(|o| o.0.clone())
-            .or_else(|| folded.map(|f| f.0.clone()))
+        let clear = match folded {
+            Some(folded) => folded.read_in_clear(),
+            None => Encrypted::<Folded>::reads_clear_text(),
+        };
+        let original = original.filter(|_| !clear).map(|o| o.0.clone());
+        original.or_else(|| folded.map(|f| f.0.clone()))
     }
 }

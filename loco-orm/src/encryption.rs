@@ -493,12 +493,42 @@ impl<S: Scheme> std::ops::Deref for Encrypted<S> {
 
 /// A `text` column holding an encrypted string. The model field is `Option<Encrypted<S>>`; the
 /// plaintext is `.0`.
-pub struct Encrypted<S: Scheme>(pub String, PhantomData<S>, Option<String>);
+pub struct Encrypted<S: Scheme>(
+    pub String,
+    PhantomData<S>,
+    Option<String>,
+    /// The text of the column it was read from. A write never takes it: `.0` may have changed since.
+    Option<Box<str>>,
+);
 
 impl<S: Scheme> Encrypted<S> {
     /// Wrap plaintext for a write or an equality filter.
     pub fn new(plaintext: impl Into<String>) -> Self {
-        Self(plaintext.into(), PhantomData, None)
+        Self(plaintext.into(), PhantomData, None, None)
+    }
+
+    /// The value a column holding `stored` reads as.
+    fn read_from(stored: &str) -> Res<Self> {
+        let mut value = Self::new(Self::decrypt_text(stored)?);
+        value.3 = Some(stored.into());
+        Ok(value)
+    }
+
+    /// The ciphertext this value was read from, while the value is still the one in it.
+    fn persisted(&self) -> Option<&str> {
+        let stored = self.3.as_deref().filter(|text| Self::encrypted(text))?;
+        let unchanged = Self::decrypt_text(stored).is_ok_and(|clear| clear == self.0);
+        unchanged.then_some(stored)
+    }
+
+    /// Whether this value was read from a column that holds it in clear text (with unencrypted data supported).
+    pub(crate) fn read_in_clear(&self) -> bool {
+        self.3.as_deref().is_some_and(|text| !Self::encrypted(text)) && Self::plain_supported()
+    }
+
+    /// Whether this scheme reads clear text.
+    pub(crate) fn reads_clear_text() -> bool {
+        Self::plain_supported()
     }
 
     /// Plaintext from bytes that may not be UTF-8: invalid sequences become `U+FFFD`, the Rust
@@ -716,6 +746,7 @@ impl<S: Scheme> Clone for Encrypted<S> {
     fn clone(&self) -> Self {
         let mut c = Self::new(self.0.clone());
         c.2.clone_from(&self.2);
+        c.3.clone_from(&self.3);
         c
     }
 }
@@ -876,6 +907,11 @@ impl<S: Scheme> SqlType for Encrypted<S> {
         if let Some(text) = &self.2 {
             return Bind::Text(text.clone());
         }
+        if AS_PERSISTED.get()
+            && let Some(text) = self.persisted()
+        {
+            return Bind::Text(text.to_owned());
+        }
         match Self::ciphertext_for(&self.0) {
             Ok(text) => Bind::Text(text),
             // A key provider that cannot hand out a key (Rails: `Errors::Encryption` on save) fails
@@ -886,14 +922,14 @@ impl<S: Scheme> SqlType for Encrypted<S> {
     fn decode(row: &Row, index: usize) -> Result<Option<Self>> {
         match row.get_string(index)? {
             None => Ok(None),
-            Some(text) => Self::decrypt_text(&text)
-                .map(|p| Some(Self::new(p)))
+            Some(text) => Self::read_from(&text)
+                .map(Some)
                 .map_err(|e| Error::decode(index, e.to_string())),
         }
     }
     fn from_bind(bind: &Bind) -> Option<Self> {
         match bind {
-            Bind::Text(text) => Self::decrypt_text(text).ok().map(Self::new),
+            Bind::Text(text) => Self::read_from(text).ok(),
             _ => None,
         }
     }
@@ -935,18 +971,30 @@ impl<S: Scheme> crate::expr::Given<Encrypted<S>> for String {
     }
 }
 
+thread_local! {
+    /// [`EncryptedRecord::ciphertext_for`] is reading a column: an unchanged value answers the text it was read from.
+    static AS_PERSISTED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 // ---- record-level API (Rails `encrypt` / `decrypt` / `ciphertext_for` on a record) --------------
 
 /// What a record does with its encrypted columns beyond reading and writing them.
 #[loco_orm_macros::terminals]
 pub trait EncryptedRecord: crate::model::Keyed + crate::model::Writable {
-    /// The text stored for the current value of `attribute` (Rails `ciphertext_for`); `None` when
-    /// the column is not encrypted or holds NULL. A non-deterministic value seals afresh.
+    /// The ciphertext of `attribute` (Rails `ciphertext_for`): the one the row holds while the value is as it was read,
+    /// else that of the value now. `None` when the column is not encrypted or holds NULL.
     #[must_use]
     fn ciphertext_for(&self, attribute: &str) -> Option<String> {
         let column = Self::COLUMNS
             .iter()
             .find(|c| c.name == attribute && c.encryption.is_some())?;
+        struct Reset(bool);
+        impl Drop for Reset {
+            fn drop(&mut self) {
+                AS_PERSISTED.set(self.0);
+            }
+        }
+        let _reset = Reset(AS_PERSISTED.replace(true));
         match crate::model::bind_of(self, column.name)? {
             Bind::Text(text) => Some(text),
             _ => None,

@@ -159,3 +159,64 @@ async fn row_without_original_returns_the_stored_value() {
         .unwrap();
     assert_eq!(hits.len(), 1);
 }
+
+/// Rails' reader answers `name` itself when the column is not encrypted and unencrypted data is supported.
+#[tokio::test]
+async fn a_row_in_clear_text_reads_its_own_column() {
+    let db = setup().await;
+    insert(&db, "Alice").await;
+    let shown = async || {
+        let person = Person::all().on(&db).await.unwrap().remove(0);
+        Name::read(person.name.as_ref(), person.original_name.as_ref())
+    };
+    assert_eq!(shown().await.as_deref(), Some("Alice"));
+    for (sql, name) in [
+        ("UPDATE d972_people SET name = 'Dune'", Some("Dune")),
+        ("UPDATE d972_people SET name = NULL", None),
+    ] {
+        raw::execute(sql).run().on(&db).await.unwrap();
+        assert_eq!(shown().await.as_deref(), name, "{sql}");
+    }
+}
+
+/// `ciphertext_for` is what the row holds until the value changes; a write always encrypts the value it has.
+#[tokio::test]
+async fn the_ciphertext_of_an_unchanged_value_is_the_stored_one() {
+    let db = setup().await;
+    insert(&db, "Alice").await;
+    let stored = async || OnDisk::all().on(&db).await.unwrap().remove(0);
+    let mut person = Person::all().on(&db).await.unwrap().remove(0);
+    let of = |person: &Person| person.ciphertext_for("original_name");
+    let first = stored().await.original_name;
+    assert_eq!(of(&person), first);
+    assert_eq!(of(&person.clone()), first);
+    assert_eq!(person.ciphertext_for("name"), stored().await.name);
+
+    // The value is changed in place: its ciphertext is a new one, and that is what a write stores.
+    person.original_name.as_mut().unwrap().0 = "Bob".to_owned();
+    let changed = of(&person).unwrap();
+    assert_ne!(Some(&changed), first.as_ref());
+    assert_eq!(
+        Encrypted::<Original>::decrypt_text(&changed).unwrap(),
+        "Bob"
+    );
+    let read = Person::all().on(&db).await.unwrap().remove(0);
+    let changes = read.change();
+    let set = changes.set(Person::original_name, person.original_name.clone());
+    let saved = set.update().on(&db).await.unwrap();
+    let now = stored().await.original_name;
+    assert_eq!(
+        Encrypted::<Original>::decrypt_text(now.as_ref().unwrap()).unwrap(),
+        "Bob"
+    );
+    assert_eq!(of(&saved), now);
+
+    // Clear text is not the ciphertext of anything.
+    raw::execute("UPDATE d972_people SET original_name = 'Eve'")
+        .run()
+        .on(&db)
+        .await
+        .unwrap();
+    let person = Person::all().on(&db).await.unwrap().remove(0);
+    assert!(Encrypted::<Original>::encrypted(&of(&person).unwrap()));
+}
