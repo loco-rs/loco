@@ -355,8 +355,8 @@ area = "attributes"
 ruby = "test_unknown_type_error_is_raised"
 class = "ActiveRecord::CustomPropertiesTest"
 kind = "test"
-status = "compile-fail"
-decision = "D2406"
+status = "port"
+decision = "D4205"
 
 [[test]]
 id = "attributes__test_immutable_strings_by_default_changes_schema_inference_for_string_columns"

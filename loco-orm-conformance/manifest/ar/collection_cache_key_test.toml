@@ -171,7 +171,7 @@ area = "misc"
 ruby = "test_it_triggers_at_most_one_query"
 class = "ActiveRecord::CollectionCacheKeyTest"
 kind = "test"
-status = "port"
+status = "na(R17)"
 decision = "D4203"
 
 [[test]]

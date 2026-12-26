@@ -1,5 +1,5 @@
 // relation/field_ordered_values_test.rb:142 `Book.in_order_of(:nullable_status, [:married, :bogus, :single])`. An enum column is ordered by values of its enum
-// type, so a key the enum does not have is not a variant.
+// type; a key is a text, and a text is not a value of the enum, known key or not.
 
 use loco_orm::prelude::*;
 
@@ -30,8 +30,7 @@ pub struct Book {
 }
 
 fn order() -> Query<Book> {
-    Book::query().in_order_of(Book::nullable_status, [Some(Status::Married), Some(Status::Bogus), Some(Status::Single)])
+    Book::query().in_order_of(Book::nullable_status, ["married", "bogus", "single"])
 }
 
 fn main() {}
-// probe-expects: E0599

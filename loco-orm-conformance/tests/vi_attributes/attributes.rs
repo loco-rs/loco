@@ -6,6 +6,7 @@
 //! answers the type's constants (`Attr::limit()`) or the column's own (`db.schema().column`).
 use loco_orm::model::{Column, Model};
 use loco_orm::reflect::Reflect;
+use loco_orm::types::registry::{Options, TypeRegistry};
 use loco_orm::types::{Attr, AttributeType, DateTimeAttr};
 use loco_orm::write::NewRow as _;
 use loco_orm_conformance::ar::vi::*;
@@ -462,4 +463,16 @@ async fn attributes__test_type_for_attribute_supports_attribute_aliases() {
 /// The column a field names.
 const fn column_name<C: Column>(_: C) -> &'static str {
     C::NAME
+}
+
+#[tokio::test]
+async fn attributes__test_unknown_type_error_is_raised() {
+    let cx = Cx::new(&[]).await;
+    // `attribute :foo, :unknown` looks the name up for the current adapter. A type is a Rust type here; one
+    // named by a text comes from a registry, which also knows another name.
+    let mut types = TypeRegistry::new();
+    types.register("integer", Options::default(), |_| "integer");
+    let dialect = cx.db().dialect();
+    types.lookup_for(dialect, "integer", &[]).unwrap();
+    check_err("L384", &types.lookup_for(dialect, "unknown", &[]));
 }

@@ -6,6 +6,8 @@ use loco_orm::migrate::Schema;
 
 fn up(s: &mut Schema) {
     s.change_table("testings", |t| {
+        // The option itself exists: a reference to one table takes it.
+        t.references("parent", "testing_parents").foreign_key(true);
         t.morph("testing_parent").foreign_key(true);
     });
 }

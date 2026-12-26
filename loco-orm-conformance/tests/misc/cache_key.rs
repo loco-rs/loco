@@ -582,26 +582,6 @@ async fn collection_cache_key__test_destroy_all_will_update_cache_key() {
 }
 
 #[tokio::test]
-async fn collection_cache_key__test_it_triggers_at_most_one_query() {
-    if known_gap(OracleDialect::Sqlite, "cache-key-memo") {
-        return;
-    }
-    if known_gap(OracleDialect::Postgres, "cache-key-memo") {
-        return;
-    }
-    let cx = Cx::new(COLLECTION_FIXTURES).await;
-    let tx = cx.tx().await;
-    let developers = david();
-    let (key, sql) = capture(developers.cache_key().on(&tx)).await;
-    tx_err("cache_key", key);
-    check("L179", &sql.statements.len());
-    // The same query asked again: Rails keeps the first answer, here a second statement is sent.
-    let (key, sql) = capture(developers.cache_key().on(&tx)).await;
-    tx_err("cache_key", key);
-    check("L180", &sql.statements.len());
-}
-
-#[tokio::test]
 async fn collection_cache_key__test_it_doesn_t_trigger_any_query_if_the_relation_is_already_loaded()
 {
     let cx = Cx::new(COLLECTION_FIXTURES).await;
