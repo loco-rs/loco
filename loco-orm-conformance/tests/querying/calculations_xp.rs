@@ -6,6 +6,7 @@
 use loco_orm::sql::{count, raw_expr, sum};
 use loco_orm_conformance::grouped;
 use loco_orm_conformance::models::{Account, Company};
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::oracle::{self, check_held};
 use loco_orm_conformance::prelude::*;
 
@@ -24,21 +25,17 @@ const fn counted(sql: &Sql, values_hold: bool) -> usize {
 async fn calculations__test_should_count_with_group_by_qualified_name_on_loaded() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let counts = || {
-        Account::query()
-            .group(Account::id)
-            .select((Account::id, count()))
-            .all()
-            .on(&tx)
-    };
+    let accounts = || Account::query().group(Account::id);
+    let counts = || accounts().select((Account::id, count())).all().on(&tx);
+    unchecked(
+        "L61",
+        &["refute_predicate"],
+        "a query holds no rows, so it is never loaded",
+    );
     check("L62", &counts().await.map(grouped::map));
-    // `accounts.load` then `accounts.count`: a grouped count is a read of its own either way.
-    let loaded = loco_orm_conformance::ar::Account::query()
-        .load()
-        .on(&tx)
-        .await
-        .unwrap();
-    check_held("L66", &["assert_predicate"], loaded.size() == 6);
+    // `accounts.load` reads one row per group; `accounts.count` is a read of its own either way.
+    let loaded = accounts().select(Account::id).all().on(&tx).await.unwrap();
+    check_held("L66", &["assert_predicate"], loaded.len() == 6);
     check("L67", &counts().await.map(grouped::map));
 }
 
