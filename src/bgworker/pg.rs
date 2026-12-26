@@ -1110,10 +1110,19 @@ async fn add(
         Ok(Err(err)) if !is_lost(&err) => return Err(err.into()),
         Ok(Err(_)) | Err(_) => drop(taken.conn.detach().close_hard().await),
     }
-    let mut conn =
-        checkout_within(pool, limit.saturating_sub(started.elapsed()).max(limit / 2)).await?;
-    insert(INSERT_AGAIN).execute(&mut *conn).await?;
-    Ok(id)
+    loop {
+        let left = limit.saturating_sub(started.elapsed()).max(limit / 2);
+        let mut conn = checkout_within(pool, left).await?;
+        match insert(INSERT_AGAIN).execute(&mut *conn).await {
+            Ok(_) => return Ok(id),
+            // One whose runtime has ended can still answer the question of `checkout`, when the
+            // server is quicker than the first look for its answer.
+            Err(err) if is_lost(&err) && started.elapsed() < limit => {
+                drop(conn.detach().close_hard().await);
+            }
+            Err(err) => return Err(err.into()),
+        }
+    }
 }
 
 /// Adds the job of [`enqueue`].
