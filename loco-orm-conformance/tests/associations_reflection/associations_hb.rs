@@ -931,7 +931,13 @@ async fn associations__extension__test_extension_with_dirty_target() {
         let hit = comments
             .with_content("New comment", &tx)
             .await?
-            .is_some_and(|m| matches!(m, loco_orm::write::TargetMember::Built(_)));
+            .is_some_and(|m| match m {
+                loco_orm::write::TargetMember::Built(b) => {
+                    b.get(Comment::body).as_deref() == Some("New comment")
+                        && b.get(Comment::post_id) == Some(loco_orm::Id::new(post_fx::WELCOME))
+                }
+                _ => false,
+            });
         Ok::<_, loco_orm::Error>(hit)
     }))
     .await;
