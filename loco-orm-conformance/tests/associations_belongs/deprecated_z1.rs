@@ -305,6 +305,17 @@ async fn associations__belongs_to_associations__test_touch_notifies_on_destroy_d
 
 // ---- has_many -----------------------------------------------------------------------------
 
+/// Rows as the records of the `DATS` classes.
+fn dats<M: loco_orm_conformance::ser::Ser>(rows: &[M]) -> serde_json::Value {
+    let mut rows = rows.ser();
+    for row in rows.as_array_mut().into_iter().flatten() {
+        let class = row["__record"].as_str().unwrap_or_default();
+        row["__record"] =
+            serde_json::json!(format!("DATS::{}", class.trim_start_matches("DATS::")));
+    }
+    rows
+}
+
 #[tokio::test]
 async fn associations__has_many_associations__test_association() {
     let cx = Cx::new(CARS).await;
@@ -313,7 +324,8 @@ async fn associations__has_many_associations__test_association() {
     let uses = watch(&cx);
     car.related(Car::tires).all().on(&tx).await.unwrap();
     check("L3331", &reported(&drain(&uses), "Car", "tires"));
-    car.related(Car::deprecated_tires)
+    let tires = car
+        .related(Car::deprecated_tires)
         .all()
         .on(&tx)
         .await
@@ -327,6 +339,10 @@ async fn associations__has_many_associations__test_association() {
             method("deprecated_tires"),
         ),
     );
+    check(
+        "L3336",
+        &serde_json::json!({"__relation": "DATS::Tire", "records": dats(&tires)}),
+    );
 }
 
 #[tokio::test]
@@ -334,14 +350,15 @@ async fn associations__has_many_associations__test_association_2() {
     let cx = Cx::new(CARS).await;
     let tx = cx.tx().await;
     let car = first_car(&tx).await;
-    let tire = Tire::new().create().on(&tx).await.unwrap();
     let uses = watch(&cx);
-    car.assoc(Car::tires)
-        .replace(std::slice::from_ref(&tire))
+    let mut tires = car
+        .assoc(Car::tires)
+        .replace_with(&[], [Tire::new()])
         .on(&tx)
         .await
         .unwrap();
     check("L3343", &reported(&drain(&uses), "Car", "tires"));
+    let tire = tires.pop().unwrap();
     car.assoc(Car::deprecated_tires)
         .replace(std::slice::from_ref(&tire))
         .on(&tx)
@@ -356,6 +373,11 @@ async fn associations__has_many_associations__test_association_2() {
             method("deprecated_tires="),
         ),
     );
+    let tires = car.related(Car::deprecated_tires).all().on(&tx).await;
+    check(
+        "L3350",
+        &serde_json::json!({"__relation": "DATS::Tire", "records": dats(&tires.unwrap())}),
+    );
 }
 
 #[tokio::test]
@@ -366,7 +388,8 @@ async fn associations__has_many_associations__test_singular_association_ids() {
     let uses = watch(&cx);
     car.assoc(Car::tires).ids().on(&tx).await.unwrap();
     check("L3354", &reported(&drain(&uses), "Car", "tires"));
-    car.assoc(Car::deprecated_tires)
+    let ids = car
+        .assoc(Car::deprecated_tires)
         .ids()
         .on(&tx)
         .await
@@ -380,6 +403,7 @@ async fn associations__has_many_associations__test_singular_association_ids() {
             method("deprecated_tire_ids"),
         ),
     );
+    check("L3359", &ids.iter().map(|id| *id.get()).collect::<Vec<_>>());
 }
 
 #[tokio::test]
@@ -414,13 +438,9 @@ async fn associations__has_many_associations__test_singular_association_ids_2() 
             method("deprecated_tire_ids="),
         ),
     );
-    // `assert_equal [tire.id], @car.deprecated_tire_ids` (L3373): a sequence value, which
-    // differs between runs on PostgreSQL; the report above is what the row checks.
-    car.assoc(Car::deprecated_tires)
-        .ids()
-        .on(&tx)
-        .await
-        .unwrap();
+    let ids = car.assoc(Car::deprecated_tires).ids().on(&tx).await;
+    let ids: Vec<i64> = ids.unwrap().iter().map(|id| *id.get()).collect();
+    check("L3373", &ids);
 }
 
 #[tokio::test]

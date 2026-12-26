@@ -919,11 +919,9 @@ async fn migration__foreign_key__test_schema_dumping_with_defferable_initially_i
 #[tokio::test]
 async fn migration__foreign_key__test_schema_dumping_with_special_chars_deferrable() {
     let (_m, out) = dump_with_fk(|s| {
-        s.add_column("astronauts", "røcket_id", |c| {
-            c.bigint().null();
-        });
-        s.add_foreign_key("astronauts", "rockets")
-            .column("røcket_id")
+        s.add_reference("astronauts", "røcket_id", "rockets")
+            .null()
+            .foreign_key(true)
             .deferrable();
     })
     .await;
@@ -957,12 +955,8 @@ async fn migration__foreign_key__test_schema_dumping_with_options() {
     let plain = r#"s\.add_foreign_key\("fk_test_has_fk", "fk_test_has_pk"\)\.column\("fk_id"\)\.primary_key\("pk_id"\)"#;
     if cx.dialect() == Dialect::Sqlite {
         // SQLite reports no constraint names to Rails; loco-orm reads the one the
-        // `CREATE TABLE` text gives, so the name is optional here.
-        check_match(
-            "L712",
-            &dump,
-            &format!(r#"{plain}(?:\.name\("fk_name"\))?;$"#),
-        );
+        // `CREATE TABLE` text gives, so the dump has the name here as well.
+        check_match("L712", &dump, &format!(r#"{plain}\.name\("fk_name"\);$"#));
     } else {
         check_match("L714", &dump, &format!(r#"{plain}\.name\("fk_name"\);$"#));
     }

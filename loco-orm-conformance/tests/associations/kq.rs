@@ -185,6 +185,7 @@ async fn associations__has_many_associations__test_collection_for_new_record_own
         .await
         .unwrap();
     // `new_book = Cpk::Book.new(id: [1, 10])`: the draft reads the chapters by the key it holds.
+    // `assert_predicate new_book, :new_record?` holds by type: a draft is not a stored book.
     let held = CrBook::new()
         .set(CrBook::author_id, Id::new(1))
         .set(CrBook::id, 10)

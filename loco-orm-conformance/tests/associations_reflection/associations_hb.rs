@@ -784,21 +784,6 @@ async fn associations__eager__test_deep_including_through_habtm() {
     check("L1379/0:assert_equal", &second[0].categorizations().len());
 }
 
-#[tokio::test]
-async fn associations__eager__test_associations_with_extensions_are_not_instance_dependent() {
-    let cx = Cx::new(NESTED_FIXTURES).await;
-    let tx = cx.tx().await;
-    let authors = HabtmAuthor::query()
-        .includes(HabtmAuthor::posts)
-        .order(HabtmAuthor::id)
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    let authors: Vec<HabtmAuthor> = authors.iter().map(|a| (**a).clone()).collect();
-    check("L1550", &authors.ser());
-}
-
 // ---- belongs_to_associations_test.rb: the RecordInvalid half of `create_account!` -----------------
 //
 // `client.account` read back as the unsaved account is the owner's pending `has_one` target

@@ -6,6 +6,8 @@ use loco_orm_conformance::prelude::*;
 
 #[db_enum]
 pub enum SbKind {
+    #[stored("Company")]
+    Company,
     #[stored("Client")]
     Client,
     #[stored("Firm")]
@@ -45,10 +47,10 @@ async fn associations__has_many_associations__test_building_the_associated_objec
 #[tokio::test]
 async fn associations__has_many_associations__test_building_the_associated_object_with_explicit_sti_base_class(
 ) {
-    let cx = Cx::new(&["companies"]).await;
-    let tx = cx.tx().await;
-    let owner = SbCompany::find(Id::new(1)).on(&tx).await.unwrap();
-    let built = owner.assoc(SbCompany::companies).build(SbCompany::new());
+    let _cx = Cx::new(&["companies"]).await;
+    let built = SbCompany::new()
+        .related(SbCompany::companies)
+        .build(SbCompany::new().set(SbCompany::type_, SbKind::Company));
     check("L365", &class(built.get(SbCompany::type_)));
 }
 

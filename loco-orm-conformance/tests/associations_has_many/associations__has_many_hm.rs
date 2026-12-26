@@ -23,7 +23,7 @@ use loco_orm_conformance::ar::au::{
     count_of, take_log, AuCallbackBulb, AuCar, AuContract, AuFirm, AuRaiseClient, AuRaiseFirm,
     AuTire,
 };
-use loco_orm_conformance::ar::cr::{CrAuthor, CrBook, ShBlogPost, ShComment};
+use loco_orm_conformance::ar::cr::{CrAuthor, CrBook, CrChapter, ShBlogPost, ShComment};
 use loco_orm_conformance::ar::eg::{EgClient, EgFirm};
 use loco_orm_conformance::ar::hm::*;
 use loco_orm_conformance::ar::ms::{MsAuthor, MsClient, MsComment, MsFirm, MsPost};
@@ -537,76 +537,66 @@ async fn associations__has_many_associations__test_joining_through_a_polymorphic
 #[tokio::test]
 async fn associations__has_many_associations__test_attributes_are_set_when_initialized_from_has_many_null_relationship(
 ) {
-    // Rails builds on an unsaved `Car` and reads the name the `where` gave; the owner is stored
-    // here and the row `first_or_create` makes reads it back.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let car = HmCar::new()
+    let bulb = HmCar::new()
         .set(HmCar::name, "honda")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let (bulb, _) = car
         .related(HmCar::all_bulbs)
         .filter(HmBulb::name.eq("headlight"))
-        .first_or_create(HmBulb::new())
+        .first_or_initialize(HmBulb::new())
         .on(&tx)
         .await
         .unwrap();
-    check("L2687", &bulb.name.unwrap());
+    bulb.new_record().then_some(()).expect("an unsaved bulb");
+    check("L2687", &bulb.get(HmBulb::name));
 }
 
 #[tokio::test]
 async fn associations__has_many_associations__test_attributes_are_set_when_initialized_from_polymorphic_has_many_null_relationship(
 ) {
-    // As above on a stored `Post`: `post.taggings.where(tag: tag).first_or_initialize`.
+    use loco_orm_conformance::schema::t::Tag;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let post = HmTaggedPost::new()
+    let tag = Tag::new()
+        .set(Tag::name, "foo")
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
+    let tag_id = i32::try_from(*tag.id.get()).unwrap();
+    let tagging = HmTaggedPost::new()
         .set(HmTaggedPost::title, "title")
         .set(HmTaggedPost::body, "bar")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let tag = loco_orm_conformance::schema::t::Tag::new()
-        .set(loco_orm_conformance::schema::t::Tag::name, "foo")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    let (tagging, _) = post
         .related(HmTaggedPost::taggings)
-        .filter(HmTagging::tag_id.eq(i32::try_from(*tag.id.get()).unwrap()))
-        .first_or_create(HmTagging::new())
+        .filter(HmTagging::tag_id.eq(tag_id))
+        .first_or_initialize(HmTagging::new())
         .on(&tx)
         .await
         .unwrap();
-    check("L2696", &tagging.tag_id.unwrap());
-    check(
-        "L2697",
-        &loco_orm_conformance::ser::record(&tagging)["attributes"]["taggable_type"],
-    );
+    let OrNew::New(built) = &tagging else {
+        panic!("the lookup found a tagging");
+    };
+    check("L2696", &built.get(HmTagging::tag_id));
+    let record = crate::common::new_record(built, &tx).await;
+    check("L2697", &record["attributes"]["taggable_type"]);
 }
 
 #[tokio::test]
 async fn associations__has_many_associations__test_build_with_polymorphic_has_many_does_not_allow_to_override_type_and_id(
 ) {
-    // The shape of a tagging has no `taggable_id` / `taggable_type` to override (a morph
-    // field is the pair); the row made through the relation carries the owner's.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let welcome = HmTaggedPost::query()
-        .filter(HmTaggedPost::title.eq("Welcome to the weblog"))
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    let tagging = welcome
-        .assoc(HmTaggedPost::taggings)
-        .create(HmTagging::new())
+    let welcome = HmTaggedPost::find(1).on(&tx).await.unwrap();
+    // `build(taggable_id: 99, taggable_type: "ShouldNotChange")`: the pair is one typed value here,
+    // so another type cannot be named; another post can.
+    let mut taggings = welcome.assoc(HmTaggedPost::taggings).collection();
+    let tagging = taggings
+        .build(HmTagging::new().set(
+            HmTagging::taggable,
+            HmTaggingTaggable::HmTaggedPost(Id::new(99)),
+        ))
+        .clone()
+        .create()
         .on(&tx)
         .await
         .unwrap();
@@ -620,45 +610,73 @@ async fn associations__has_many_associations__test_build_with_polymorphic_has_ma
 
 #[tokio::test]
 async fn associations__has_many_associations__test_build_from_association_should_respect_scope() {
-    // Rails L287: a new row built through the association starts from the link's scope. Rails
-    // builds from `Author.new`; an association handle needs a stored owner, and the scope's
-    // default does not depend on it.
-    let cx = Cx::new(&["authors", "posts"]).await;
-    let tx = cx.tx().await;
-    let author = ScAuthor::find(Id::new(1)).on(&tx).await.unwrap();
-    let post = author
-        .assoc(ScAuthor::thinking_posts)
+    // Rails L287: a new row built through the association of an unsaved author starts from the
+    // link's scope.
+    let _cx = Cx::new(&["authors", "posts"]).await;
+    let post = ScAuthor::new()
+        .related(ScAuthor::thinking_posts)
         .build(PlainPost::new());
     check("L291", &post.get(PlainPost::title));
+}
+
+/// What a new `Bulb` starts with by the scope in force while the last built one was initialized.
+static SCOPE_IN_HOOK: std::sync::Mutex<Option<Option<String>>> = std::sync::Mutex::new(None);
+
+/// `Car` with `has_many :foo_bulbs, -> { where(name: "foo") }`.
+#[model(table_name = "cars")]
+#[has_many(foo_bulbs: ScopeBulb, foreign_key = car_id, scope = |q| q.unscope(ScopeBulb::name).filter(ScopeBulb::name.eq("foo")))]
+pub struct ScopeCar {
+    id: Id<ScopeCar>,
+}
+
+/// `Bulb`: `after_initialize :record_scope_after_initialize`.
+#[model(table_name = "bulbs", callbacks, default_scope = defaulty)]
+pub struct ScopeBulb {
+    #[column(name = "ID")]
+    id: Id<ScopeBulb>,
+    car_id: Option<Id<ScopeCar>>,
+    name: Option<String>,
+}
+
+fn defaulty(q: Query<ScopeBulb>) -> Query<ScopeBulb> {
+    q.filter(ScopeBulb::name.eq("defaulty"))
+}
+
+impl Callbacks for ScopeBulb {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.after_build(|_| {
+            *SCOPE_IN_HOOK.lock().unwrap() = Some(Self::query().scope_for_create().get(Self::name));
+        });
+    }
 }
 
 #[tokio::test]
 async fn associations__has_many_associations__test_build_and_create_should_not_happen_within_scope()
 {
-    // Rails L505: a record built or created through `foo_bulbs` runs `after_initialize` under the
-    // class scope (`name = 'defaulty'`), not under the association's scope.
     let cx = Cx::new(&["cars", "bulbs"]).await;
     let tx = cx.tx().await;
-    let car = CwCar::find(Id::new(1)).on(&tx).await.unwrap();
-    let at_init = |q: loco_orm::Query<CwBulb>| serde_json::json!({ "name": q.scope_for_create().get(CwBulb::name) });
-    check("L510", &at_init(CwBulb::query()));
-    let _ = car
-        .assoc(CwCar::foo_bulbs)
-        .build(CwBulb::new())
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L513", &at_init(CwBulb::query()));
-    check("L516", &at_init(CwBulb::query()));
+    let car = ScopeCar::find(1).on(&tx).await.unwrap();
+    let bulbs = car.assoc(ScopeCar::foo_bulbs);
+    // `scope_after_initialize` is what `Bulb.all` starts a new row with while the hook runs
+    let seen = || {
+        let at_init = SCOPE_IN_HOOK.lock().unwrap().take();
+        serde_json::json!({ "name": at_init.unwrap() })
+    };
+    let built = bulbs.build(ScopeBulb::new());
+    check("L510", &seen());
+    drop(built);
+    bulbs.create(ScopeBulb::new()).on(&tx).await.unwrap();
+    check("L513", &seen());
+    bulbs.create(ScopeBulb::new()).on(&tx).await.unwrap();
+    check("L516", &seen());
 }
 
 #[tokio::test]
 async fn associations__has_many_associations__test_no_sql_should_be_fired_if_association_already_loaded(
 ) {
     // Rails L519: `Car.create(name: "honda")`, `bulbs = Car.first.bulbs; bulbs.to_a`, then `first` ..
-    // `last` on the loaded collection each under `assert_no_queries`: here a loaded accessor is a
-    // slice, and the recorded value is the statement count of each read.
+    // `last` on the loaded collection, each under `assert_no_queries`. The readers are the ones
+    // that read the database when the collection is not loaded.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     HmCar::new()
@@ -669,30 +687,38 @@ async fn associations__has_many_associations__test_no_sql_should_be_fired_if_ass
         .unwrap();
     let car = HmCar::query()
         .order(HmCar::id)
-        .includes(HmCar::bulbs)
         .first()
         .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    let bulbs = car.bulbs();
-    let (_, sql) = capture(async { bulbs.first().map(|b| b.id) }).await;
-    check("L524/1:assert_equal", &sql.statements.len());
-    let (_, sql) = capture(async { bulbs.get(1).map(|b| b.id) }).await;
-    check("L528/1:assert_equal", &sql.statements.len());
-    let (_, sql) = capture(async { bulbs.get(2).map(|b| b.id) }).await;
-    check("L532/1:assert_equal", &sql.statements.len());
-    let (_, sql) = capture(async { bulbs.get(3).map(|b| b.id) }).await;
-    check("L536/1:assert_equal", &sql.statements.len());
-    let (_, sql) = capture(async { bulbs.get(4).map(|b| b.id) }).await;
-    check("L540/1:assert_equal", &sql.statements.len());
-    let (_, sql) = capture(async { bulbs.get(41).map(|b| b.id) }).await;
-    check("L544/1:assert_equal", &sql.statements.len());
-    let (_, sql) = capture(async { bulbs.iter().rev().nth(2).map(|b| b.id) }).await;
-    check("L548/1:assert_equal", &sql.statements.len());
-    let (_, sql) = capture(async { bulbs.iter().rev().nth(1).map(|b| b.id) }).await;
-    check("L552/1:assert_equal", &sql.statements.len());
-    let (_, sql) = capture(async { bulbs.last().map(|b| b.id) }).await;
+    let mut bulbs = car.assoc(HmCar::bulbs).load().on(&tx).await.unwrap();
+    for (key, n) in [
+        ("L524/1:assert_equal", 0),
+        ("L528/1:assert_equal", 1),
+        ("L532/1:assert_equal", 2),
+        ("L536/1:assert_equal", 3),
+        ("L540/1:assert_equal", 4),
+        ("L544/1:assert_equal", 41),
+    ] {
+        let (entry, sql) = capture(bulbs.nth(n).on(&tx)).await;
+        entry.unwrap();
+        check(key, &sql.statements.len());
+    }
+    for (key, from_last) in [("L548/1:assert_equal", 3), ("L552/1:assert_equal", 2)] {
+        let (entry, sql) = capture(async {
+            let size = bulbs.size().on(&tx).await.unwrap();
+            match size.checked_sub(from_last) {
+                Some(n) => bulbs.nth(n).on(&tx).await.unwrap(),
+                None => None,
+            }
+        })
+        .await;
+        drop(entry);
+        check(key, &sql.statements.len());
+    }
+    let (entry, sql) = capture(bulbs.last_entry().on(&tx)).await;
+    entry.unwrap();
     check("L556/1:assert_equal", &sql.statements.len());
 }
 
@@ -836,8 +862,12 @@ async fn associations__has_many_associations__test_transactions_when_replacing_o
                 .set(AuRaiseClient::name, "Bad")],
         )
         .on(&tx)
-        .await;
-    failed.unwrap_err();
+        .await
+        .unwrap_err();
+    // `rescue Client::RaisedOnSave`: the error is the one the hook raised.
+    matches!(&failed, Error::Configuration(m) if m == "raised on save")
+        .then_some(())
+        .expect("the hook's own error");
     let rows = firm
         .related(AuRaiseFirm::clients_of_firm)
         .all()
@@ -1200,7 +1230,10 @@ async fn associations__has_many_associations__test_included_in_collection_for_co
 async fn associations__has_many_associations__test_collection_for_new_record_owner_with_composite_primary_key_missing(
 ) {
     // Rails L2057 `assert_empty new_book.chapters`: the unloaded relation of a `Cpk::Book.new(author_id: 1)`.
+    // `new_record?` and the missing `id` (L2054, L2055) hold by type: the owner is a draft that sets
+    // only `author_id`.
     let cx = Cx::new(&["cpk_authors", "cpk_books"]).await;
+    let tx = cx.tx().await;
     let relation = CrBook::new()
         .set(CrBook::author_id, Id::new(1))
         .related(CrBook::chapters);
@@ -1210,6 +1243,22 @@ async fn associations__has_many_associations__test_collection_for_new_record_own
         binds: vec![Vec::new()],
     };
     check_relation_sql("L2057", &sql);
+    // A stored chapter of the same author is not the new book's.
+    let stored = CrBook::new()
+        .set(CrBook::author_id, Id::new(1))
+        .set(CrBook::id, 10)
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
+    stored
+        .assoc(CrBook::chapters)
+        .create(CrChapter::new().set(CrChapter::id, 100))
+        .on(&tx)
+        .await
+        .unwrap();
+    let found = relation.all().on(&tx).await.unwrap();
+    found.is_empty().then_some(()).expect("no chapters");
 }
 
 #[tokio::test]
@@ -1552,6 +1601,13 @@ async fn associations__has_many_associations__test_passes_custom_context_validat
     check("L2917", &pirate.validate_children(ships()).is_ok());
     let conference = pirate.validate_children_in(ViFamousPirateContext::Conference, ships());
     check("L2918", &conference.is_ok());
+    // The pirate fails in this context by itself too (`catchphrase`); the ship is among its errors.
+    let conference = conference.unwrap_err().to_string();
+    conference
+        .to_lowercase()
+        .contains("famous_ships is invalid")
+        .then_some(())
+        .expect("the ship was validated in the pirate's context");
     // `ship.errors[:name].first`: the ship was validated in the owner's context
     let ship_errors = Valid::check_in(
         &held[0],
@@ -1761,6 +1817,7 @@ async fn associations__has_many_associations__test_async_load_has_many() {
     let db = cx.db();
     // `ActiveSupport::Notifications.subscribed(.., "sql.active_record")`: the statements that
     // read the clients, and whether each ran for a `load_async` handle.
+    let firm = EgFirm::find(1).on(db).await.unwrap();
     let events = std::sync::Arc::new(std::sync::Mutex::new(Vec::<bool>::new()));
     let seen = std::sync::Arc::clone(&events);
     db.on_statement(move |event| {
@@ -1772,9 +1829,8 @@ async fn associations__has_many_associations__test_async_load_has_many() {
         }
     });
     // `firm.association(:clients).async_load_target`, then `wait_for_async_query`.
-    let mut loading = EgClient::query()
-        .filter(EgClient::firm_id.eq(Id::<EgFirm>::new(1)))
-        .order(EgClient::id)
+    let mut loading = firm
+        .related(EgFirm::clients)
         .load_async()
         .on(db)
         .await

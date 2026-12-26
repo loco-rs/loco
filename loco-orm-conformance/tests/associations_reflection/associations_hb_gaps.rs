@@ -139,8 +139,9 @@ async fn associations__eager__test_preconfigured_includes_with_has_many_and_habt
 #[tokio::test]
 async fn associations__eager__test_including_associations_with_extensions_and_an_instance_dependent_scope_is_supported(
 ) {
-    // Rails L1555: `Author.includes(:posts_with_extension_and_instance)`, a scope that takes the owner.
-    use loco_orm_conformance::ar::inc::InAuthor;
+    // Rails L1555: `Author.includes(:posts_with_extension_and_instance)`, a scope that takes the owner,
+    // `order(:title)`, and a block with `extension_method`.
+    use loco_orm_conformance::ar::inc::{InAuthor, InPostByTitle, PostsExtension};
     let cx = Cx::new(&["authors", "posts"]).await;
     let tx = cx.tx().await;
     let authors = InAuthor::query()
@@ -149,16 +150,31 @@ async fn associations__eager__test_including_associations_with_extensions_and_an
         .on(&tx)
         .await
         .unwrap();
+    let posts = InPostByTitle::query()
+        .order(InPostByTitle::title)
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L1557/0:assert", &!authors.is_empty());
     for author in &authors {
-        // `assert_predicate author.posts_with_extension_and_instance, :loaded?`: the accessor reads
-        // the preloaded rows (a relation never loaded has none), so each author answers `true` twice.
-        let loaded = author
+        author
+            .related(InAuthor::posts_with_extension_and_instance)
+            .extension_method();
+        // `assert_predicate author.posts_with_extension_and_instance, :loaded?`: the accessor exists
+        // only when preloaded; it holds every post of the author, by title.
+        let own: Vec<_> = posts
+            .iter()
+            .filter(|post| post.author_id == Some(author.id))
+            .map(|post| post.title.as_str())
+            .collect();
+        let loaded: Vec<_> = author
             .posts_with_extension_and_instance()
             .iter()
-            .all(|post| post.author_id.as_ref().map(loco_orm::Id::get) == Some(author.id.get()));
-        check("L1559/0:assert", &loaded);
-        check("L1559/1:assert", &loaded);
+            .map(|post| post.title.as_str())
+            .collect();
+        check("L1559/0:assert", &(loaded == own));
+        check("L1559/1:assert", &(loaded == own));
     }
 }
 

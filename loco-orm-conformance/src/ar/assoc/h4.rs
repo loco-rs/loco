@@ -346,7 +346,7 @@ pub struct HBulb {
     #[column(default)]
     pub name: Option<String>,
     #[column(default)]
-    pub frickinawesome: Option<bool>,
+    pub frickinawesome: bool,
     pub color: Option<String>,
 }
 crate::ser_model!(HBulb);
