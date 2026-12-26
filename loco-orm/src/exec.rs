@@ -34,7 +34,7 @@ pub use explain::{
     exec_explain, exec_explain_with, explainable, inspect_binds, pretty_plan, ExplainBind,
     ExplainOptions, ExplainPayload, ExplainRegistry, IGNORED_NAMES,
 };
-mod instrument;
+pub(crate) mod instrument;
 pub(crate) use instrument::SchemaDump as SchemaCacheDump;
 mod log;
 #[doc(hidden)]
@@ -3821,7 +3821,16 @@ impl Executor for Db {
             self.inner
                 .hooks
                 .tag(&mut statement, self.query_context.as_deref());
-            self.inner.pool.stream(statement).await
+            let traced = self.inner.hooks.start(&statement, self.inner.dialect);
+            let pool = self.pool_id(Role::Writing);
+            instrument::streaming(
+                traced,
+                self.inner
+                    .pool
+                    .stream(statement)
+                    .await
+                    .map_err(|e| e.in_pool(pool)),
+            )
         }
     }
     // A pinned handle answers as a pool: its transactions are savepoints (`exec/pinned.rs`).
@@ -3908,12 +3917,9 @@ impl Executor for Replica {
             inner
                 .hooks
                 .tag(&mut statement, self.db.query_context.as_deref());
-            inner
-                .replica
-                .as_ref()
-                .unwrap_or(&inner.pool)
-                .stream(statement)
-                .await
+            let traced = inner.hooks.start(&statement, inner.dialect);
+            let pool = inner.replica.as_ref().unwrap_or(&inner.pool);
+            instrument::streaming(traced, pool.stream(statement).await)
         }
     }
     fn __execute(&self, statement: Statement) -> impl Future<Output = Result<u64>> + Send {
@@ -4306,13 +4312,20 @@ impl Connection {
             t.open && !t.materialized
         };
         if pending {
-            conn.execute(plain("BEGIN".to_owned())).await?;
+            self.control(conn, "BEGIN").await?;
             lock(&self.tx).materialized = true;
             if let Some(events) = lock(&self.events).clone() {
                 events.statement("MATERIALIZE");
             }
         }
         Ok(())
+    }
+
+    /// Send `sql`, which begins or ends this connection's transaction, and report it.
+    async fn control(&self, conn: &mut driver::Conn, sql: &str) -> Result<()> {
+        let traced = self.hooks.start_control(sql, self.dialect);
+        let sent = conn.execute(plain(sql.to_owned())).await.map(drop);
+        instrument::finished(traced, sent)
     }
 
     /// Rails `raw_transaction_open?`: whether the server has a transaction open on this connection, whatever the
@@ -4369,7 +4382,7 @@ impl Connection {
         let t = std::mem::take(&mut *lock(&self.tx));
         let events = lock(&self.events).take();
         let sent = if t.materialized {
-            Some(conn.execute(plain(verb.to_owned())).await)
+            Some(self.control(&mut conn, verb).await)
         } else {
             None
         };

@@ -24,6 +24,7 @@ mod held;
 mod hooked;
 mod options;
 mod pins;
+mod reported;
 mod routed;
 mod routes;
 mod single;
