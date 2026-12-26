@@ -382,6 +382,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - A model's `inspect_override` and `inspect_attribute` also hold for a new, a changed and a partly read record, and for `{:?}`. A value the model hides was shown in clear there. `filter_attributes` now also covers the `{:?}` of new records and of changes.
 - PostgreSQL: a migration and the schema dump keep the length and the precision of an array's elements: `varchar(10)[]`, `char(3)[]`, `timestamp(3)[]`, `time(2)[]`. They were dropped, so a database loaded from `schema.rs` had other types. Dump the schema again. Another option on the element (`null`, `default`, `index`), which was ignored, is refused: write it after `array(..)`.
 - PostgreSQL: `change_column` follows the migration's `datetime_type`, and a dump keeps a `time` column without a precision, and one with a time zone, as they are.
+- Loading fixtures is one transaction, or a savepoint of the open one, as in Rails: `insert_fixtures_set`, `Fixtures::load` and `clear`, `FixtureFolder::load` and `FixtureCache::load`. A failed insert left the tables emptied and half written. On a PostgreSQL superuser connection triggers and foreign keys are now off during a load through the pool too, as they were in a transaction.
 
 ### Changed
 

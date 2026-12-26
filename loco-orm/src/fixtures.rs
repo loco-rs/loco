@@ -60,7 +60,7 @@ use serde_yaml::Value as Yaml;
 
 use crate::ast::Statement;
 use crate::error::{Error, Result};
-use crate::exec::{Dialect, Erased, Executor, Primary};
+use crate::exec::{atomically, Dialect, Erased, Executor, Primary};
 use crate::load::{foreign_key_columns, Relation};
 use crate::model::{ColumnInfo, Keyed, Model, Morph};
 use crate::render::quote::{ident, ident_list, text};
@@ -414,9 +414,9 @@ impl Fixtures {
         self
     }
 
-    /// Load every table inside one transaction (its own, or the open one it joins), then fire
-    /// the [`after_commit`](Self::after_commit) hooks once when that transaction commits. A
-    /// failed load rolls back everything and fires nothing.
+    /// [`load`](Self::load) in its own transaction, or in the open one it joins, then fire the
+    /// [`after_commit`](Self::after_commit) hooks once when that transaction commits. A failed
+    /// load rolls back everything and fires nothing.
     #[track_caller]
     pub fn load_atomic(
         &self,
@@ -426,7 +426,7 @@ impl Fixtures {
     > {
         crate::exec::Run::__new(async move {
             crate::exec::transaction(async |tx: &crate::exec::Current| {
-                let count = self.__in_load(tx).await?;
+                let count = self.load_on(Erased::new(tx)).await?;
                 if let Some(tx) = tx.__tx_ref() {
                     for hook in &self.commit_hooks {
                         let hook = hook.0.clone();
@@ -1046,8 +1046,14 @@ impl Fixtures {
     /// Write every row, table by table in the order added, and return how many rows were written
     /// (the fixture rows and the join rows their inline lists add). A table's rows share
     /// multi-row `INSERT`s (see [`Chunking`]).
+    ///
+    /// All of it is one transaction, or a savepoint of the open one: a failed load leaves the
+    /// tables as they were.
     pub async fn load<E: Primary>(&self, db: &E) -> Result<usize> {
-        self.load_on(Erased::new(db)).await
+        atomically(Erased::new(db), async |tx| {
+            self.load_on(Erased::new(tx)).await
+        })
+        .await
     }
 
     #[boxed]
@@ -1132,9 +1138,13 @@ impl Fixtures {
     }
 
     /// Delete every row of the fixture tables and their habtm join tables (Rails clears a
-    /// table before writing its fixtures). Children go first: tables in reverse order.
+    /// table before writing its fixtures). Children go first: tables in reverse order. One
+    /// transaction, as [`load`](Self::load).
     pub async fn clear<E: Primary>(&self, db: &E) -> Result<()> {
-        self.clear_on(Erased::new(db)).await
+        atomically(Erased::new(db), async |tx| {
+            self.clear_on(Erased::new(tx)).await
+        })
+        .await
     }
 
     #[boxed]
@@ -1413,14 +1423,18 @@ impl FixtureCache {
     }
 
     /// Load `fixtures` unless this cache has already loaded this exact set. Returns the
-    /// statement count, or `None` when the load was skipped.
+    /// statement count, or `None` when the load was skipped. Emptying the tables and writing
+    /// them is one transaction.
     pub async fn load<E: Primary>(&self, fixtures: &Fixtures, db: &E) -> Result<Option<usize>> {
         let key = fixtures.fingerprint();
         if self.lock().contains(&key) {
             return Ok(None);
         }
-        fixtures.__in_clear(db).await?;
-        let count = fixtures.__in_load(db).await?;
+        let count = atomically(Erased::new(db), async |tx| {
+            fixtures.clear_on(Erased::new(tx)).await?;
+            fixtures.load_on(Erased::new(tx)).await
+        })
+        .await?;
         // A reload of any set replaces the data the earlier sets wrote, so only this one is current.
         {
             let mut loaded = self.lock();
@@ -2323,8 +2337,9 @@ impl TableSet {
 
 /// Rails' `connection.insert_fixtures_set(fixture_set, tables_to_delete)`: write rows as they are,
 /// with no labels, keys or timestamps generated (a key the rows leave out is the table's own,
-/// `AUTOINCREMENT` / a sequence). Inside one load with referential integrity off: delete every row
-/// of `tables_to_delete`, then write each table's rows, one multi-row `INSERT` per run of rows that
+/// `AUTOINCREMENT` / a sequence). In one transaction (a savepoint of an open one), so that a failed
+/// insert puts the deleted rows back, and with referential integrity off: delete every row of
+/// `tables_to_delete`, then write each table's rows, one multi-row `INSERT` per run of rows that
 /// fill the same columns. A list or map value is written as its YAML (Rails' `with_yaml_fallback`).
 /// Table and column names are quoted, each as one name.
 ///
@@ -2353,16 +2368,20 @@ pub async fn insert_fixtures_set<E: Primary>(
             });
         }
     }
-    let db = Erased::new(db);
-    disable_referential_integrity(db).await?;
-    for table in tables_to_delete {
-        db.__execute(plain(&format!("DELETE FROM {}", ident(table))))
-            .await?;
-    }
-    for statement in group_inserts(inserts, Chunking::default(), db.dialect()) {
-        db.__execute(statement).await?;
-    }
-    restore_referential_integrity(db).await
+    let inserts = group_inserts(inserts, Chunking::default(), db.dialect());
+    atomically(Erased::new(db), async |tx| {
+        let db = Erased::new(tx);
+        disable_referential_integrity(db).await?;
+        for table in tables_to_delete {
+            db.__execute(plain(&format!("DELETE FROM {}", ident(table))))
+                .await?;
+        }
+        for statement in inserts {
+            db.__execute(statement).await?;
+        }
+        restore_referential_integrity(db).await
+    })
+    .await
 }
 
 /// A JSON fixture value as a bind: its scalar, or the YAML text of a list or map.
@@ -3189,7 +3208,7 @@ fn habtm_hops<R: Relation>() -> (&'static str, &'static str, &'static str) {
 /// (`PRAGMA defer_foreign_keys`, which a transaction resets by itself); PostgreSQL turns the
 /// constraint triggers off for the transaction (`session_replication_role = replica`, a superuser
 /// setting, as Rails' `ALTER TABLE .. DISABLE TRIGGER ALL` is) and defers what it can otherwise.
-/// Inside a transaction only; outside one each statement is its own and the keys are checked.
+/// Inside a transaction only.
 async fn disable_referential_integrity(db: Erased<'_>) -> Result<()> {
     match db.dialect() {
         Dialect::Sqlite => {

@@ -18,6 +18,7 @@ mod blocks;
 mod callbacks;
 mod carried;
 mod connections;
+mod fixtures;
 mod handles;
 mod held;
 mod options;

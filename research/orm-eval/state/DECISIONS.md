@@ -3116,3 +3116,4 @@ Findings and fixes are in `decisions/D1841.md`.
 | D4550 | association writers (26 Dec) | `clear`, `delete_all`, `replace`, `set_ids` and `dependent` take out the rows the association reads and no others; amends D146.2 and D146.8 | [D4550](decisions/D4550.md) |
 | D4551 | inspect (26 Dec) | a model's own `Inspect` also writes its `Debug` and the texts of new, changed and partly read records | [D4551](decisions/D4551.md) |
 | D4552 | array columns (26 Dec) | an array column keeps its element's length and precision, in migrations and in the dump | [D4552](decisions/D4552.md) |
+| D4553 | fixtures (26 Dec) | every fixture load and clear is one transaction, or a savepoint of the open one | [D4553](decisions/D4553.md) |

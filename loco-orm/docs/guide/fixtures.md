@@ -175,9 +175,10 @@ assert_ne!(identify_uuid("david"), identify_uuid("mary"));
 
 ## Loading in one transaction, chunking, caching, several databases
 
-`load_atomic()` loads every table inside one transaction and fires the `after_commit` hooks once;
-a failed load rolls back everything. `.on(&tx)` with an open transaction joins it instead, and the
-hooks run when it commits. `load_each(&[("main", &db_a), ("shard", &db_b)])` loads one set into
+`load()`, `clear()`, `insert_fixtures_set(..)`, a `FixtureFolder` and a `FixtureCache` each write in one
+transaction, as Rails does: a failed load leaves the tables as they were. In an open transaction (`.on(&tx)`)
+it is a savepoint, so the transaction goes on. `load_atomic()` also fires the `after_commit` hooks, once;
+with an open transaction it joins it, and the hooks run when it commits. `load_each(&[("main", &db_a), ("shard", &db_b)])` loads one set into
 several handles, atomic per database, and returns `(name, rows)` per handle. `FixtureSets`
 holds one `Fixtures` per named database: `FixtureSets::new().on("primary", fixtures)`.
 

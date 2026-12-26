@@ -1824,6 +1824,30 @@ where
     enter_scope(Some(scope), f(&current)).await
 }
 
+/// `f` as one block of `db` (Rails `transaction(requires_new: true)`): in a transaction of its own,
+/// or in a savepoint of the open one. A held connection has no savepoint to give: `f` runs in the
+/// transaction open on it, and is refused without one.
+pub(crate) async fn atomically<F, T>(db: Erased<'_>, f: F) -> Result<T>
+where
+    F: AsyncFnOnce(&Current) -> Result<T>,
+{
+    if db.__bare_conn() {
+        return Err(Error::Configuration(
+            "a held connection with no transaction open cannot take several statements back: call \
+             conn.begin_transaction() first, or write through the pool"
+                .into(),
+        ));
+    }
+    let on = Current(Slot::Shared(db.__share().0));
+    if on.__tx_ref().is_none() && on.__in_transaction() {
+        return f(&on).await;
+    }
+    let done = on.transaction(f).await;
+    // The writes went past a query cache over `db`.
+    db.__dirty_cache();
+    done
+}
+
 /// The clock time of the database statements run on when none is named ([`Current`]), as
 /// `db.now()` gives it (Rails `Time.current`).
 ///

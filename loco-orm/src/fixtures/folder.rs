@@ -25,7 +25,7 @@ use super::{
 };
 use crate::ast::Statement;
 use crate::error::{Error, Result};
-use crate::exec::{Dialect, Erased, Executor, Primary};
+use crate::exec::{atomically, Dialect, Erased, Executor, Primary};
 use crate::migrate::reflect::{DbColumn, DbColumnType, DbForeignKey, Reflect};
 use crate::model::{ColumnInfo, Keyed};
 use crate::render::quote::{ident, ident_list};
@@ -89,13 +89,17 @@ impl FixtureFolder {
             .collect()
     }
 
-    /// Empty every table of the folder, then write its rows, and return how many were written.
+    /// Empty every table of the folder, then write its rows, and return how many were written. One
+    /// transaction (a savepoint of an open one): a failed load leaves the tables as they were.
     ///
     /// # Errors
     /// A key that is neither a column nor a reference, a label the referenced file does not
     /// have, a value the column cannot take, or the database refusing a row.
     pub async fn load<E: Primary>(&self, db: &E) -> Result<usize> {
-        self.load_on(Erased::new(db)).await
+        atomically(Erased::new(db), async |tx| {
+            self.load_on(Erased::new(tx)).await
+        })
+        .await
     }
 
     #[boxed]
