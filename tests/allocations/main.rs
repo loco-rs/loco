@@ -4,7 +4,11 @@
 //! machine. If a limit fails, find the new copies before raising it.
 #![cfg(all(feature = "sqlite", feature = "auth", feature = "testing"))]
 
-use std::sync::{Arc, Mutex};
+use std::{
+    future::{poll_fn, Future as _},
+    pin::pin,
+    sync::{Arc, Mutex},
+};
 
 use axum::{
     body::Body,
@@ -128,28 +132,41 @@ async fn app(logged: bool) -> Router {
     loco_rs::boot::build_router::<AppHook>(routes, ctx, Router::new()).unwrap()
 }
 
-/// The requests counted, each with a cookie of its own. What a cookie holds is random, and
-/// whether the database's thread has answered yet when it is asked is too: the median says
-/// what a request usually allocates.
+/// The requests counted, each with a cookie of its own. What a cookie holds is random: the
+/// median says what a request usually allocates.
 const COOKIES: usize = 301;
 
-/// The allocations of one request, once caches are filled.
+/// The allocations of one request that sends `statements`, once caches are filled. Whether the
+/// database's thread has answered yet when it is asked depends on the machine, and a wait
+/// allocates, so each count is made that of a request which waits once for each statement: it
+/// allocates two more for a wait it was spared, and one less for each further wait.
 fn allocations(
     runtime: &tokio::runtime::Runtime,
     app: &Router,
     status: u16,
+    statements: u64,
     request: impl Fn() -> Request<Body>,
 ) -> u64 {
     let mut counts: Vec<u64> = (0..COOKIES)
         .map(|_| {
             let (app, request) = (app.clone(), request());
             let mut answered = 0;
+            let mut waits = 0;
             let counted = allocation_counter::measure(|| {
-                let response = runtime.block_on(app.oneshot(request)).unwrap();
-                answered = response.status().as_u16();
+                let response = runtime.block_on(async {
+                    let mut response = pin!(app.oneshot(request));
+                    poll_fn(|cx| {
+                        let polled = response.as_mut().poll(cx);
+                        waits += u64::from(polled.is_pending());
+                        polled
+                    })
+                    .await
+                });
+                answered = response.unwrap().status().as_u16();
             });
             assert_eq!(answered, status);
-            counted.count_total
+            counted.count_total + 2 * statements.saturating_sub(waits)
+                - waits.saturating_sub(statements)
         })
         .collect();
     counts.sort_unstable();
@@ -181,13 +198,13 @@ fn count(logged: bool) -> ([u64; 3], u64) {
             .unwrap()
     };
 
-    let read = allocations(&runtime, &app, 200, || {
+    let read = allocations(&runtime, &app, 200, 1, || {
         Request::get("/posts/1").body(Body::empty()).unwrap()
     });
-    let write = allocations(&runtime, &app, 200, || post("New"));
-    let refused = allocations(&runtime, &app, 422, || post(""));
+    let write = allocations(&runtime, &app, 200, 2, || post("New"));
+    let refused = allocations(&runtime, &app, 422, 1, || post(""));
     let [one, ten] = [1, 10].map(|n| {
-        allocations(&runtime, &app, 200, || {
+        allocations(&runtime, &app, 200, n, || {
             let request = Request::get(format!("/several/{n}"));
             request.body(Body::empty()).unwrap()
         })
