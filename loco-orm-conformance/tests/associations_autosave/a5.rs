@@ -1389,7 +1389,7 @@ async fn autosave_association__test_should_not_update_children_when_parent_creat
         .on(&tx)
         .await
         .unwrap();
-    check("L2045", &parrot.updated_count.unwrap_or(0));
+    check("L2045", &parrot.updated_count);
     // `parrot_ids: [parrot.id]` links the stored parrot and writes nothing to it.
     Graph::create(Pirate::new().set(Pirate::catchphrase, "Arrrr"))
         .habtm(Pirate::parrots, Graph::of(&parrot))
@@ -1403,8 +1403,7 @@ async fn autosave_association__test_should_not_update_children_when_parent_creat
             .on(&tx)
             .await
             .unwrap()
-            .updated_count
-            .unwrap_or(0),
+            .updated_count,
     );
 }
 

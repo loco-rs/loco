@@ -4,8 +4,11 @@
 //! trait wraps `new`.
 
 use crate::support::object;
+use loco_orm::attributes::{AttributeRegistration, Typed};
+use loco_orm::types::StringAttr;
 use loco_orm::write::Built;
 use loco_orm::{Build, OrNew};
+use loco_orm_conformance::oracle::check_raised;
 use loco_orm_conformance::prelude::*;
 
 #[model(primary_key = none)]
@@ -77,4 +80,19 @@ async fn am__model__test_mixin_initializer_when_args_exist() {
     let _cx = Cx::active_model().await;
     let object = BasicModel::with_default(BasicModel::new().set(BasicModel::hello, "world"));
     check("L71", &object.get(BasicModel::hello));
+}
+
+/// `SimpleModel.new(hello: "world")`: a value given under a name the model does not declare. Rails
+/// asserts the class of the error only.
+#[tokio::test]
+async fn am__model__test_mixin_initializer_when_args_dont_exist() {
+    let _cx = Cx::active_model().await;
+    let class = AttributeRegistration::new();
+    class.attribute("attr", Typed::<StringAttr<250>>::new());
+    let assigned = class.default_attributes().assign([("hello", "world")]);
+    check_raised(
+        "L75",
+        "ActiveModel::UnknownAttributeError",
+        assigned.as_ref().err().map(|e| e.label()),
+    );
 }

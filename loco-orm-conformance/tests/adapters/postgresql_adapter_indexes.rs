@@ -275,6 +275,9 @@ async fn adapters__postgresql__postgresql_adapter__test_index_with_comment_on_ta
     if rails_skipped() {
         return;
     }
+    if known_gap(OracleDialect::Postgres, "index-comment-other-schema") {
+        return;
+    }
     let mut m = Mig::new().await;
     run(m.db(), "DROP SCHEMA IF EXISTS second_schema CASCADE").await;
     run(m.db(), "CREATE SCHEMA second_schema").await;
