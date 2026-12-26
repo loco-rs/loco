@@ -85,7 +85,9 @@ pub struct PostgresQueueConfig {
     #[serde(default)]
     pub enable_logging: bool,
 
-    #[serde(default = "db_max_conn")]
+    /// The most connections of the queue's own pool, on top of the ones of the database. Workers
+    /// share them: one is in use only while a statement runs, not while a job does.
+    #[serde(default = "pg_queue_max_conn")]
     pub max_connections: u32,
 
     #[serde(default = "db_min_conn")]
@@ -127,6 +129,10 @@ impl std::fmt::Debug for PostgresQueueConfig {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         crate::credentials::masked_debug(f, "PostgresQueueConfig", self)
     }
+}
+
+const fn pg_queue_max_conn() -> u32 {
+    10
 }
 
 const fn enable_listen_notify() -> bool {
