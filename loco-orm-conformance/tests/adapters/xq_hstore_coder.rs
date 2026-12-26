@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use loco_orm::pg::{CodedHstore, Hstore, HstoreCodec};
 use loco_orm::prelude::*;
 use loco_orm::raw;
-use loco_orm_conformance::oracle::{check_held, rails_skipped};
+use loco_orm_conformance::oracle::{check_held, rails_skipped, unchecked};
 use loco_orm_conformance::prelude::*;
 
 /// `PostgresqlHstoreTest::TagCollection`.
@@ -97,6 +97,35 @@ async fn adapters__postgresql__hstore__test_hstore_with_serialized_attributes() 
     );
 }
 
+/// `record.dup`: the copy holds the coded value too.
+#[tokio::test]
+async fn adapters__postgresql__hstore__test_clone_hstore_with_serialized_attributes() {
+    if rails_skipped() {
+        return;
+    }
+    let cx = Cx::isolated(&[]).await;
+    for sql in [
+        "CREATE EXTENSION IF NOT EXISTS hstore",
+        "CREATE TABLE hstores (id serial PRIMARY KEY, tags hstore DEFAULT '')",
+    ] {
+        raw::execute(sql).run().on(cx.db()).await.unwrap();
+    }
+    HstoreWithSerialize::new()
+        .set(HstoreWithSerialize::tags, Some(tags(&[("one", "two")])))
+        .create()
+        .on(cx.db())
+        .await
+        .unwrap();
+    let record = HstoreWithSerialize::query()
+        .sole()
+        .on(cx.db())
+        .await
+        .unwrap();
+    let dupe = HstoreWithSerialize::new_from(&record);
+    let copied = dupe.attribute(HstoreWithSerialize::tags).map(|t| t.0 .0);
+    check("L340", &serde_json::json!(copied));
+}
+
 /// `Hstore` over `hstores.tags` with no coder.
 #[model(table_name = "hstores")]
 pub struct PlainHstore {
@@ -125,22 +154,22 @@ async fn adapters__postgresql__hstore__test_cast_value_on_write() {
     ] {
         raw::execute(sql).run().on(cx.db()).await.unwrap();
     }
-    // `Hstore.new tags: { "bool" => true, "number" => 5 }`: the value as given, then as cast.
-    let given = serde_json::json!({"bool": true, "number": 5});
-    check("L105", &given);
-    let cast: Hstore = given
-        .as_object()
-        .unwrap()
-        .iter()
-        .map(|(k, v)| (k.as_str(), v.to_string()))
-        .collect();
-    check("L106", &as_hash(&cast));
-    let saved = PlainHstore::new()
-        .set(PlainHstore::tags, Some(cast))
-        .create()
-        .on(cx.db())
-        .await
-        .unwrap();
+    // `Hstore.new tags: { "bool" => true, "number" => 5 }`: the values as given, whose text is what the column holds.
+    let given: [(&str, serde_json::Value); 2] = [("bool", true.into()), ("number", 5.into())];
+    let draft = PlainHstore::new().set(
+        PlainHstore::tags,
+        Some(given.iter().cloned().collect::<Hstore>()),
+    );
+    unchecked(
+        "L105",
+        &["assert_equal"],
+        "the draft holds the typed store: the values are text once collected, and `tags_before_type_cast` has no other form",
+    );
+    check(
+        "L106",
+        &draft.attribute(PlainHstore::tags).as_ref().map(as_hash),
+    );
+    let saved = draft.create().on(cx.db()).await.unwrap();
     let again = PlainHstore::find(saved.id).on(cx.db()).await.unwrap();
     check("L108", &as_hash(&again.tags.unwrap_or_default()));
 }

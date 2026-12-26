@@ -332,8 +332,9 @@ area = "validations"
 ruby = "test_validate_uniqueness_of_custom_primary_key"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "compile-fail"
-tags = ["t1e:was:port", "t1f:was:deferred(validate-changeset)"]
+status = "port"
+decision = "D4406"
+tags = ["d4406:was:compile-fail", "t1e:was:port", "t1f:was:deferred(validate-changeset)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_without_primary_key"
@@ -342,8 +343,9 @@ area = "validations"
 ruby = "test_validate_uniqueness_without_primary_key"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "compile-fail"
-tags = ["t1e:was:port"]
+status = "port"
+decision = "D4406"
+tags = ["d4406:was:compile-fail", "t1e:was:port"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_ignores_itself_when_primary_key_changed"
@@ -352,8 +354,9 @@ area = "validations"
 ruby = "test_validate_uniqueness_ignores_itself_when_primary_key_changed"
 class = "UniquenessValidationTest"
 kind = "def"
-status = "compile-fail"
-tags = ["t1e:was:port", "t1f:was:deferred(validate-changeset)"]
+status = "port"
+decision = "D4406"
+tags = ["d4406:was:compile-fail", "t1e:was:port", "t1f:was:deferred(validate-changeset)"]
 
 [[test]]
 id = "validations__uniqueness_validation__test_validate_uniqueness_with_after_create_performing_save"

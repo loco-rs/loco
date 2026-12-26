@@ -38,18 +38,12 @@ pub struct XnScale2 {
     pub bank_balance: Decimal,
 }
 
-/// `1_000_000_000.123454`. The raw value is a float, which Rails reads at 15 significant digits;
-/// `digits = 15` is that rounding for a `Decimal` field.
-fn bound() -> Decimal {
-    Decimal::new(1_000_000_000_123_454, 6)
-}
-
 /// `decimal_number` (no precision), `equal_to: 1_000_000_000.123454`.
 #[model(table_name = "numeric_data")]
 pub struct XnNoPrecision {
     pub id: Id<XnNoPrecision>,
     #[transient(decimal)]
-    #[validate(range(min = bound(), max = bound(), digits = 15))]
+    #[validate(numericality(equal_to = 1_000_000_000.123_454))]
     pub decimal_number: Decimal,
 }
 

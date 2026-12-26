@@ -118,6 +118,6 @@ async fn normalized_attribute__test_normalizes_json_attribute_changed_in_place_a
         map.insert("BAZ".to_owned(), serde_json::json!("qux"));
     }
     // `admin_user.validate` normalizes what changed.
-    tracked.normalize_changed_in_place();
+    tracked.validate().unwrap();
     check("L60", &tracked.json_options.as_ref().map(|j| &j.0));
 }

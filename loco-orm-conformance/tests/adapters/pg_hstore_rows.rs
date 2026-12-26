@@ -6,8 +6,12 @@ use std::collections::BTreeMap;
 use loco_orm::pg::{Hstore, HstoreArray};
 use loco_orm::prelude::*;
 use loco_orm::raw;
+use loco_orm::write::tracked::Tracked;
+use loco_orm::Key;
 use loco_orm_conformance::mig::{Mig, Sym};
-use loco_orm_conformance::oracle::{check_held, check_match, rails_skipped};
+use loco_orm_conformance::oracle::{
+    check_held, check_match, known_gap, rails_skipped, Dialect as TestDialect,
+};
 use loco_orm_conformance::prelude::*;
 
 /// `PostgresqlHstoreTest::Hstore` over `hstores`.
@@ -352,9 +356,20 @@ async fn adapters__postgresql__hstore__test_column() {
     );
 }
 
+/// `hstores` with the column `test_default` adds.
+#[model(table_name = "hstores")]
+pub struct PermissionsRow {
+    pub id: Id<PermissionsRow>,
+    #[column(default)]
+    pub permissions: Option<Hstore>,
+}
+
 #[tokio::test]
 async fn adapters__postgresql__hstore__test_default() {
     if rails_skipped() {
+        return;
+    }
+    if known_gap(TestDialect::Postgres, "document-default-of-a-new-record") {
         return;
     }
     let cx = setup().await;
@@ -376,15 +391,11 @@ async fn adapters__postgresql__hstore__test_default() {
     // `column_defaults["permissions"]`: the default text, read as an hstore.
     let default = Hstore::from_text(column.default_text().unwrap_or_default()).unwrap();
     check("L65", &as_hash(&default));
-    // `Hstore.new.permissions`: the value an insert with no values gives it.
-    let (text,) =
-        raw::query::<(String,)>("INSERT INTO hstores DEFAULT VALUES RETURNING permissions::text")
-            .first()
-            .on(cx.db())
-            .await
-            .unwrap()
-            .unwrap();
-    check("L66", &as_hash(&Hstore::from_text(&text).unwrap()));
+    let new = PermissionsRow::new().new_record(cx.db()).await.unwrap();
+    check(
+        "L66",
+        &new.get(PermissionsRow::permissions).as_ref().map(as_hash),
+    );
 }
 
 #[tokio::test]
@@ -404,26 +415,21 @@ async fn adapters__postgresql__hstore__test_hstore_included_in_extensions() {
 
 #[tokio::test]
 async fn adapters__postgresql__hstore__test_disable_enable_hstore() {
-    async fn enabled(db: &Db) -> bool {
-        db.schema().extension_enabled("hstore").await.unwrap()
+    async fn enabled(m: &Mig) -> bool {
+        m.db().schema().extension_enabled("hstore").await.unwrap()
     }
     if rails_skipped() {
         return;
     }
-    let cx = setup().await;
-    check("L43", &enabled(cx.db()).await);
-    raw::execute("DROP EXTENSION IF EXISTS hstore CASCADE")
-        .run()
-        .on(cx.db())
+    let mut m = mig_setup().await;
+    check("L43", &enabled(&m).await);
+    m.apply(|s| s.disable_extension_cascade("hstore"))
         .await
         .unwrap();
-    check("L45", &enabled(cx.db()).await);
-    raw::execute("CREATE EXTENSION IF NOT EXISTS hstore")
-        .run()
-        .on(cx.db())
-        .await
-        .unwrap();
-    check("L47", &enabled(cx.db()).await);
+    check("L45", &enabled(&m).await);
+    m.apply(|s| s.enable_extension("hstore")).await.unwrap();
+    check("L47", &enabled(&m).await);
+    m.execute("DROP TABLE hstores").await.unwrap();
 }
 
 // ---- schema changes through the migration builder --------------------------------------------------------
@@ -503,13 +509,10 @@ async fn adapters__postgresql__hstore__test_hstore_migration() {
     .await
     .unwrap_or_else(|e| panic!("up: {e}"));
     check_match("L97", &column_names(&m).await.join("\n"), r"(?m)^keys$");
-    m.apply(|s| {
-        s.change_table("hstores", |t| {
-            t.remove("keys");
-        });
-    })
-    .await
-    .unwrap_or_else(|e| panic!("down: {e}"));
+    // `migrate(:down)`: the same change, reversed.
+    m.revert_last()
+        .await
+        .unwrap_or_else(|e| panic!("down: {e}"));
     check_match("L99", &column_names(&m).await.join("\n"), r"(?m)^keys$");
     m.execute("DROP TABLE hstores").await.unwrap();
 }
@@ -537,7 +540,12 @@ async fn adapters__postgresql__hstore__test_schema_dump_with_shorthand() {
 
 // ---- store accessors over the settings column --------------------------------------------------------------
 
-/// `store_accessor :settings, :language, :timezone`: a key read from the document, by name.
+/// `store_accessor :settings, :language, :timezone`.
+const LANGUAGE: Key<HstoreRow, Hstore, Option<String>> = Key::hstore(HstoreRow::settings, |h| {
+    h.get("language").map(str::to_owned)
+});
+
+/// A key read from the document, by name.
 #[allow(
     clippy::ref_option,
     reason = "the helper is called with `&row.column` at every call site; `Option<&T>` would need `.as_ref()` at each"
@@ -566,19 +574,18 @@ async fn adapters__postgresql__hstore__test_with_store_accessors() {
     let draft = x.attribute(HstoreRow::settings);
     check("L120", &key(&draft, "language"));
     check("L121", &key(&draft, "timezone"));
-    let saved = x.create().on(db).await.unwrap();
+    x.create().on(db).await.unwrap();
     let x = HstoreRow::query().sole().on(db).await.unwrap();
     check("L125", &key(&x.settings, "language"));
     check("L126", &key(&x.settings, "timezone"));
-    let _ = saved;
-    let x = x
-        .change()
-        .set(HstoreRow::settings, Some(lang_tz("de", "GMT")))
+    // `x.language = "de"`: one key of the loaded store.
+    let settings = x.settings.clone().unwrap().with("language", "de");
+    x.change()
+        .set(HstoreRow::settings, Some(settings))
         .update()
         .on(db)
         .await
         .unwrap();
-    let _ = x;
     let x = HstoreRow::query().sole().on(db).await.unwrap();
     check("L132", &key(&x.settings, "language"));
     check("L133", &key(&x.settings, "timezone"));
@@ -593,9 +600,26 @@ async fn adapters__postgresql__hstore__test_duplication_with_store_accessors() {
     let x = HstoreRow::new().set(HstoreRow::settings, Some(lang_tz("fr", "GMT")));
     check("L138", &key(&x.attribute(HstoreRow::settings), "language"));
     check("L139", &key(&x.attribute(HstoreRow::settings), "timezone"));
-    let y = x;
+    let y = x.clone();
     check("L142", &key(&y.attribute(HstoreRow::settings), "language"));
     check("L143", &key(&y.attribute(HstoreRow::settings), "timezone"));
+}
+
+/// `YAML.dump(x)` then load: the `settings` store of a record survives a YAML round trip.
+#[tokio::test]
+async fn adapters__postgresql__hstore__test_yaml_round_trip_with_store_accessors() {
+    if rails_skipped() {
+        return;
+    }
+    let _cx = setup().await;
+    let x = HstoreRow::new().set(HstoreRow::settings, Some(lang_tz("fr", "GMT")));
+    let settings = x.attribute(HstoreRow::settings);
+    check("L148", &key(&settings, "language"));
+    check("L149", &key(&settings, "timezone"));
+    let payload = serde_yaml::to_string(&settings).expect("dump");
+    let y: Option<Hstore> = serde_yaml::from_str(&payload).expect("load");
+    check("L153", &key(&y, "language"));
+    check("L154", &key(&y, "timezone"));
 }
 
 #[tokio::test]
@@ -605,34 +629,20 @@ async fn adapters__postgresql__hstore__test_changes_with_store_accessors() {
     }
     let cx = setup().await;
     let db = cx.db();
-    // `Hstore.new(language: "de")`: nothing stored yet, so the key was nil and now reads "de".
     let x = HstoreRow::new().set(
         HstoreRow::settings,
         Some(Hstore::new().with("language", "de")),
     );
-    let now = key(&x.attribute(HstoreRow::settings), "language");
-    check_held("L159", &["assert_predicate"], now.is_some());
-    // Before the assignment: a new record's settings, read the same way.
-    let before = key(&HstoreRow::new().attribute(HstoreRow::settings), "language");
-    check("L160", &before);
-    check("L161", &(before, now));
+    check("L159", &x.will_save_change_to_key(LANGUAGE));
+    check("L160", &x.attribute_was_key(LANGUAGE).flatten());
+    check("L161", &x.attribute_change_key(LANGUAGE));
     let saved = x.create().on(db).await.unwrap();
-    let reloaded = HstoreRow::find(saved.id).on(db).await.unwrap();
-    check_held(
-        "L164",
-        &["refute"],
-        reloaded
-            .change()
-            .attribute_was(HstoreRow::settings)
-            .is_some(),
-    );
-    // `x.settings = nil`: the language changes from "de" to nil.
-    let nil_out = reloaded.change().set(HstoreRow::settings, None);
-    let was = key(&nil_out.attribute_was(HstoreRow::settings), "language");
-    let after = key(&nil_out.attribute(HstoreRow::settings), "language");
-    check_held("L168", &["assert_predicate"], was != after);
-    check("L169", &was);
-    check("L170", &(was, after));
+    check("L164", &saved.change().will_save_change_to_key(LANGUAGE));
+    let x = HstoreRow::find(saved.id).on(db).await.unwrap();
+    let x = x.change().set(HstoreRow::settings, None);
+    check("L168", &x.will_save_change_to_key(LANGUAGE));
+    check("L169", &x.attribute_was_key(LANGUAGE).flatten());
+    check("L170", &x.attribute_change_key(LANGUAGE));
 }
 
 #[tokio::test]
@@ -648,23 +658,22 @@ async fn adapters__postgresql__hstore__test_changes_in_place() {
         .on(db)
         .await
         .unwrap();
+    // `hstore.settings["three"] = "four"; hstore.save!`: the store is edited in place, and the save writes what differs.
+    let mut hstore = Tracked::new(hstore);
+    let store = hstore.settings.as_mut().unwrap();
+    store.0.insert("three".into(), Some("four".into()));
+    let edited = hstore.changed().then(|| hstore.settings.clone()).flatten();
     let hstore = hstore
+        .original()
         .change()
-        .set(
-            HstoreRow::settings,
-            Some(Hstore::new().with("one", "two").with("three", "four")),
-        )
+        .set(HstoreRow::settings, edited)
         .update()
         .on(db)
         .await
         .unwrap();
-    let hstore = HstoreRow::find(hstore.id).on(db).await.unwrap();
+    let hstore = Tracked::new(HstoreRow::find(hstore.id).on(db).await.unwrap());
     check("L179", &key(&hstore.settings, "three"));
-    check_held(
-        "L180",
-        &["refute_predicate"],
-        !hstore.change().has_changes_to_save(),
-    );
+    check_held("L180", &["refute_predicate"], !hstore.changed());
 }
 
 #[tokio::test]

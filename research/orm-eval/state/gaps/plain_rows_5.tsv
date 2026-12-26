@@ -541,8 +541,8 @@ validations__length_validation__test_validates_length_of_virtual_attribute_on_mo
 validations__numericality_validation__test_column_with_precision	weaker	a range or a rule written by hand instead of numericality(..)
 validations__numericality_validation__test_column_with_precision_higher_than_double_fig	weaker	a range or a rule written by hand instead of numericality(..)
 validations__numericality_validation__test_column_with_scale	weaker	a range or a rule written by hand instead of numericality(..)
-validations__numericality_validation__test_no_column_precision	ok	Read against the Rails test.
-validations__numericality_validation__test_virtual_attribute	ok	Read against the Rails test.
+validations__numericality_validation__test_no_column_precision	missing	numericality-decimal-digits: range(digits = 15) stood in for numericality(equal_to)
+validations__numericality_validation__test_virtual_attribute	missing	numericality-decimal-digits: range(digits = 15) stood in for numericality(equal_to)
 validations__numericality_validation__test_on_abstract_class	weaker	a range or a rule written by hand instead of numericality(..)
 validations__numericality_validation__test_virtual_attribute_without_precision	weaker	a range or a rule written by hand instead of numericality(..)
 validations__numericality_validation__test_virtual_attribute_with_precision_round_down	weaker	a range or a rule written by hand instead of numericality(..)
@@ -665,11 +665,11 @@ arel__attributes__math__test_count_should_be_compatible_with_math_operator	ok	Re
 arel__attributes__math__test_maximum_should_be_compatible_with_math_operator	ok	Read against the Rails test.
 arel__attributes__math__test_minimum_should_be_compatible_with_math_operator	ok	Read against the Rails test.
 arel__attributes__math__test_attribute_node_should_be_compatible_with_math_operator	ok	Read against the Rails test.
-arel__attributes__math__test_average_should_be_compatible_with_math_operator_2	missing	average-bitwise
-arel__attributes__math__test_count_should_be_compatible_with_math_operator_2	missing	arel-caret
-arel__attributes__math__test_maximum_should_be_compatible_with_math_operator_2	missing	arel-caret
-arel__attributes__math__test_minimum_should_be_compatible_with_math_operator_2	missing	arel-caret
-arel__attributes__math__test_attribute_node_should_be_compatible_with_math_operator_2	missing	arel-caret
+arel__attributes__math__test_average_should_be_compatible_with_math_operator_2	weaker	the operators left out were named only in a comment; now unchecked()
+arel__attributes__math__test_count_should_be_compatible_with_math_operator_2	weaker	the operators left out were named only in a comment; now unchecked()
+arel__attributes__math__test_maximum_should_be_compatible_with_math_operator_2	weaker	the operators left out were named only in a comment; now unchecked()
+arel__attributes__math__test_minimum_should_be_compatible_with_math_operator_2	weaker	the operators left out were named only in a comment; now unchecked()
+arel__attributes__math__test_attribute_node_should_be_compatible_with_math_operator_2	weaker	the operators left out were named only in a comment; now unchecked()
 arel__delete_manager__test_handles_limit_properly	ok	Read against the Rails test.
 arel__delete_manager__test_from_uses_from	ok	Read against the Rails test.
 arel__delete_manager__test_where_uses_where_values	ok	Read against the Rails test.
@@ -694,8 +694,8 @@ arel__nodes__ascending__test_ascending	ok	Read against the Rails test.
 arel__nodes__ascending__test_descending	ok	Read against the Rails test.
 arel__nodes__ascending__test_equality_with_same_ivars	ok	Read against the Rails test.
 arel__nodes__ascending__test_inequality_with_different_ivars	ok	Read against the Rails test.
-arel__nodes__bin__test_equality_with_same_ivars	reason	loco-orm has no Bin node; the port repeats the SqlLiteral row. bin new / default_to_sql are na(R12) by D2226
-arel__nodes__bin__test_inequality_with_different_ivars	reason	loco-orm has no Bin node; the port repeats the SqlLiteral row. bin new / default_to_sql are na(R12) by D2226
+arel__nodes__bin__test_equality_with_same_ivars	reason	no Bin node; na(R12), D5020
+arel__nodes__bin__test_inequality_with_different_ivars	reason	no Bin node; na(R12), D5020
 arel__nodes__bind_param__test_is_equal_to_other_bind_params_with_the_same_value	weaker	the values were not compared (and "foo" / wont_equal not asked); now text and value
 arel__nodes__bind_param__test_is_not_equal_to_other_nodes	weaker	the values were not compared (and "foo" / wont_equal not asked); now text and value
 arel__nodes__bind_param__test_is_not_equal_to_bind_params_with_different_values	weaker	the values were not compared (and "foo" / wont_equal not asked); now text and value

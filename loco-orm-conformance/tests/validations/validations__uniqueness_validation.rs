@@ -12,7 +12,7 @@ use loco_orm_conformance::ar::assoc::v1::*;
 use loco_orm_conformance::ar::ql::*;
 use loco_orm_conformance::models::Topic;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
-use loco_orm_conformance::oracle::{rails_skipped, Dialect};
+use loco_orm_conformance::oracle::{known_gap, rails_skipped, unchecked, Dialect};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["topics", "warehouse-things"];
@@ -881,106 +881,308 @@ async fn validations__uniqueness_validation__test_validate_case_insensitive_uniq
     }
 }
 
-/// `validates_uniqueness_of` declared on a class applies to its STI descendants: the rule reads
-/// the rows of the table, so a subtype with the rule collides with its parent's rows and a reply
-/// without the rule does not.
+/// The class column of `topics`.
+#[db_enum]
+pub enum ReplyKind {
+    #[stored("Reply")]
+    Reply,
+    #[stored("UniqueReply")]
+    Unique,
+    #[stored("SillyUniqueReply")]
+    Silly,
+}
+
+/// `Topic` with its three lists of replies.
+#[model(table_name = "topics")]
+#[has_many(replies: PlainReply, foreign_key = parent_id)]
+#[has_many(unique_replies: UniqueReply, foreign_key = parent_id)]
+#[has_many(silly_unique_replies: SillyUniqueReply, foreign_key = parent_id)]
+pub struct ReplyTopic {
+    pub id: Id<ReplyTopic>,
+    pub title: Option<String>,
+}
+
+/// `Reply < Topic`: no rule.
+#[model(table_name = "topics", sti(column = type_, kinds = [ReplyKind::Reply, ReplyKind::Unique, ReplyKind::Silly]))]
+pub struct PlainReply {
+    pub id: Id<PlainReply>,
+    #[column(name = "type")]
+    pub type_: ReplyKind,
+    pub title: Option<String>,
+    pub content: Option<String>,
+    pub parent_id: Option<Id<ReplyTopic>>,
+}
+
+/// `UniqueReply < Reply`: `validates_uniqueness_of :content, scope: "parent_id"`.
+#[model(table_name = "topics", sti(column = type_, kinds = [ReplyKind::Unique, ReplyKind::Silly], within = [PlainReply]))]
+pub struct UniqueReply {
+    pub id: Id<UniqueReply>,
+    #[column(name = "type")]
+    pub type_: ReplyKind,
+    pub title: Option<String>,
+    #[validate(uniqueness(scope = parent_id))]
+    pub content: Option<String>,
+    pub parent_id: Option<Id<ReplyTopic>>,
+}
+
+/// `SillyUniqueReply < UniqueReply`: a struct names the rules of its parent again.
+#[model(table_name = "topics", sti(column = type_, kinds = [ReplyKind::Silly], within = [PlainReply, UniqueReply]))]
+pub struct SillyUniqueReply {
+    pub id: Id<SillyUniqueReply>,
+    #[column(name = "type")]
+    pub type_: ReplyKind,
+    pub title: Option<String>,
+    #[validate(uniqueness(scope = parent_id))]
+    pub content: Option<String>,
+    pub parent_id: Option<Id<ReplyTopic>>,
+}
+
+/// `validates_uniqueness_of` of a class holds for it and its descendants, each reply created through its topic's list: a
+/// descendant collides with its parent's row, and a reply of a class without the rule does not.
 #[tokio::test]
 async fn validations__uniqueness_validation__test_validate_uniqueness_scoped_to_defining_class() {
-    use loco_orm_conformance::ar::assoc::a5::SillyUniqueReply;
-    use loco_orm_conformance::ar::mi::{MiPlainReply, MiUniqueReply};
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let content = "a barrel of fun";
-    let r1 = MiUniqueReply::new()
-        .set(MiUniqueReply::type_, "UniqueReply")
-        .set(MiUniqueReply::content, content)
+    let t = ReplyTopic::new()
+        .set(ReplyTopic::title, "What, me worry?")
         .create()
+        .on(&tx)
+        .await
+        .unwrap();
+    let r1 = t
+        .related(ReplyTopic::unique_replies)
+        .create(
+            UniqueReply::new()
+                .set(UniqueReply::title, "r1")
+                .set(UniqueReply::content, content),
+        )
         .on(&tx)
         .await;
     check("L261", &r1.is_ok());
-    let r2 = SillyUniqueReply::new()
-        .set(SillyUniqueReply::type_, "SillyUniqueReply")
-        .set(SillyUniqueReply::content, content)
-        .validate_with()
+    let r2 = t
+        .related(ReplyTopic::silly_unique_replies)
+        .create(
+            SillyUniqueReply::new()
+                .set(SillyUniqueReply::title, "r2")
+                .set(SillyUniqueReply::content, content),
+        )
         .on(&tx)
         .await;
-    check("L264", &r2.is_ok());
+    check(
+        "L264",
+        &(msgs(&r2, SillyUniqueReply::content) != ["has already been taken"]),
+    );
     // Only `UniqueReply` and its subclasses carry the rule.
-    let r3 = MiPlainReply::new()
-        .set(MiPlainReply::type_, "Reply")
-        .set(MiPlainReply::content, content)
+    let r3 = t
+        .related(ReplyTopic::replies)
+        .create(
+            PlainReply::new()
+                .set(PlainReply::title, "r2")
+                .set(PlainReply::content, content),
+        )
+        .on(&tx)
+        .await;
+    check("L269", &r3.is_ok_and(|r| r.type_ == ReplyKind::Reply));
+
+    // Rails looks for the content among the unique replies (`type IN ('UniqueReply', 'SillyUniqueReply')`, recorded at
+    // L261), so the plain reply `r2` of another topic does not take it from that topic's first unique reply.
+    if known_gap(Dialect::Sqlite, "uniqueness-of-a-kind-sees-siblings")
+        || known_gap(Dialect::Postgres, "uniqueness-of-a-kind-sees-siblings")
+    {
+        return;
+    }
+    let other = ReplyTopic::new()
+        .set(ReplyTopic::title, "What, me worry?")
         .create()
         .on(&tx)
+        .await
+        .unwrap();
+    other
+        .related(ReplyTopic::replies)
+        .create(
+            PlainReply::new()
+                .set(PlainReply::title, "r2")
+                .set(PlainReply::content, content),
+        )
+        .on(&tx)
+        .await
+        .unwrap();
+    let first = other
+        .related(ReplyTopic::unique_replies)
+        .create(
+            UniqueReply::new()
+                .set(UniqueReply::title, "r1")
+                .set(UniqueReply::content, content),
+        )
+        .on(&tx)
         .await;
-    check("L269", &r3.is_ok());
+    check("L261#0", &first.is_ok());
 }
 
-/// `IneptWizard` validates `name` (from its abstract `Wizard`) and `city`; `Conjurer` and
-/// `Thaumaturgist` inherit both. One model over the table carries the rules for all three.
+/// The class column of `inept_wizards`.
+#[db_enum]
+pub enum WizardKind {
+    #[stored("Conjurer")]
+    Conjurer,
+    #[stored("Thaumaturgist")]
+    Thaumaturgist,
+}
+
+/// One class of the family: each names the rules of `Wizard` (`name`, an abstract class) and `IneptWizard` (`city`), which is
+/// how a model has them here. A rule reads the rows of the whole family, whichever class it is declared on.
+macro_rules! wizard {
+    ($name:ident, [$($type_:tt)*], [$($sti:tt)*]) => {
+        #[model(table_name = "inept_wizards", sti(column = type_ $($sti)*))]
+        pub struct $name {
+            pub id: Id<$name>,
+            #[validate(uniqueness)]
+            pub name: String,
+            #[validate(uniqueness)]
+            pub city: String,
+            #[column(name = "type")]
+            pub type_: $($type_)*,
+        }
+    };
+}
+wizard!(IneptWizard, [Option<WizardKind>], []);
+wizard!(Conjurer, [WizardKind], [, kinds = [WizardKind::Conjurer], within = [IneptWizard]]);
+wizard!(Thaumaturgist, [WizardKind], [, kinds = [WizardKind::Thaumaturgist], within = [IneptWizard]]);
+
 #[tokio::test]
 async fn validations__uniqueness_validation__test_validate_straight_inheritance_uniqueness() {
-    use loco_orm_conformance::ar::mi::MiWizard;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let w1 = MiWizard::new()
-        .set(MiWizard::name, "Rincewind")
-        .set(MiWizard::city, "Ankh-Morpork")
+    /// `Class.new(name:, city:)`.
+    macro_rules! wiz {
+        ($class:ident, $name:literal, $city:literal) => {
+            $class::new()
+                .set($class::name, $name)
+                .set($class::city, $city)
+        };
+    }
+    let w1 = wiz!(IneptWizard, "Rincewind", "Ankh-Morpork")
         .create()
         .on(&tx)
         .await;
     check("L487", &w1.is_ok());
 
-    let w2 = MiWizard::new()
-        .set(MiWizard::name, "Rincewind")
-        .set(MiWizard::city, "Quirm")
+    // The rule of the base class.
+    let w2 = wiz!(IneptWizard, "Rincewind", "Quirm")
         .validate_with()
         .on(&tx)
         .await;
     check("L491", &w2.is_ok());
-    check("L492", &!msgs(&w2, MiWizard::name).is_empty());
-    check("L493", &msgs(&w2, MiWizard::name));
+    check("L492", &!msgs(&w2, IneptWizard::name).is_empty());
+    check("L493", &msgs(&w2, IneptWizard::name));
 
-    let w3 = MiWizard::new()
-        .set(MiWizard::type_, "Conjurer")
-        .set(MiWizard::name, "Rincewind")
-        .set(MiWizard::city, "Quirm")
+    let w3 = wiz!(Conjurer, "Rincewind", "Quirm")
         .validate_with()
         .on(&tx)
         .await;
     check("L496", &w3.is_ok());
-    check("L497", &!msgs(&w3, MiWizard::name).is_empty());
-    check("L498", &msgs(&w3, MiWizard::name));
+    check("L497", &!msgs(&w3, Conjurer::name).is_empty());
+    check("L498", &msgs(&w3, Conjurer::name));
 
-    let w4 = MiWizard::new()
-        .set(MiWizard::type_, "Conjurer")
-        .set(MiWizard::name, "The Amazing Bonko")
-        .set(MiWizard::city, "Quirm")
+    let w4 = wiz!(Conjurer, "The Amazing Bonko", "Quirm")
         .create()
         .on(&tx)
         .await;
     check("L501", &w4.is_ok());
 
-    let w5 = MiWizard::new()
-        .set(MiWizard::type_, "Thaumaturgist")
-        .set(MiWizard::name, "The Amazing Bonko")
-        .set(MiWizard::city, "Lancre")
+    let w5 = wiz!(Thaumaturgist, "The Amazing Bonko", "Lancre")
         .validate_with()
         .on(&tx)
         .await;
     check("L504", &w5.is_ok());
-    check("L505", &!msgs(&w5, MiWizard::name).is_empty());
-    check("L506", &msgs(&w5, MiWizard::name));
+    check("L505", &!msgs(&w5, Thaumaturgist::name).is_empty());
+    check("L506", &msgs(&w5, Thaumaturgist::name));
 
-    let w6 = MiWizard::new()
-        .set(MiWizard::type_, "Thaumaturgist")
-        .set(MiWizard::name, "Mustrum Ridcully")
-        .set(MiWizard::city, "Quirm")
+    let w6 = wiz!(Thaumaturgist, "Mustrum Ridcully", "Quirm")
         .validate_with()
         .on(&tx)
         .await;
     check("L509", &w6.is_ok());
-    check("L510", &!msgs(&w6, MiWizard::city).is_empty());
-    check("L511", &msgs(&w6, MiWizard::city));
+    check("L510", &!msgs(&w6, Thaumaturgist::city).is_empty());
+    check("L511", &msgs(&w6, Thaumaturgist::city));
+}
+
+/// `keyboards` with `validates_uniqueness_of :key_number`, its own primary key.
+#[model(table_name = "keyboards")]
+pub struct UniqueKeyboard {
+    #[primary_key]
+    #[validate(uniqueness)]
+    pub key_number: i64,
+    pub name: Option<String>,
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validate_uniqueness_of_custom_primary_key() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let create = async |key: i64| {
+        UniqueKeyboard::new()
+            .set(UniqueKeyboard::key_number, key)
+            .create()
+            .on(&tx)
+            .await
+            .unwrap()
+    };
+    create(10).await;
+    let key2 = create(11).await;
+    // `key2.key_number = 10`
+    let moved = key2.change().rekey(10).validate_with().on(&tx).await;
+    check(
+        "L579",
+        &(msgs(&moved, UniqueKeyboard::key_number) == ["has already been taken"]),
+    );
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validate_uniqueness_ignores_itself_when_primary_key_changed(
+) {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let t = UniqTopic::new()
+        .set(UniqTopic::title, "This is a unique title")
+        .create()
+        .on(&tx)
+        .await;
+    check("L608", &t.is_ok());
+    let t = t.unwrap();
+    // `t.id += 1`: the rule leaves out the stored row, which still has the old id.
+    let next = Id::new(t.id.get() + 1);
+    let valid = t.clone().change().rekey(next).validate_with().on(&tx).await;
+    check("L611", &valid.is_ok());
+    let saved = t.change().rekey(next).update().on(&tx).await;
+    check("L612", &saved.is_ok_and(|t| t.id == next));
+}
+
+/// `dashboards` with no primary key and `validates_uniqueness_of :dashboard_id`.
+#[model(table_name = "dashboards", primary_key = none)]
+pub struct KeylessDashboard {
+    #[validate(uniqueness)]
+    pub dashboard_id: String,
+}
+
+#[tokio::test]
+async fn validations__uniqueness_validation__test_validate_uniqueness_without_primary_key() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let new = |id: &str| KeylessDashboard::new().set(KeylessDashboard::dashboard_id, id);
+    new("abc").create().on(&tx).await.unwrap();
+    check("L592", &new("xyz").validate_with().on(&tx).await.is_ok());
+    let taken = new("abc").validate_with().on(&tx).await;
+    check(
+        "L593",
+        &(msgs(&taken, KeylessDashboard::dashboard_id) == ["has already been taken"]),
+    );
+    // `abc.dashboard_id = "def"; abc.save!`: a record without a key has no `change()`, so there is no save to refuse
+    // (the compile error is `tests/ui/finder_find_without_primary_key`'s kind, not this row's).
+    let why = "a keyless record has no `change()`: the save that raises does not compile";
+    unchecked("L597", &["assert_raises"], why);
+    unchecked("L600", &["assert_match"], why);
+    unchecked("L601", &["assert_match"], why);
 }
 
 // ---- unit VA (D221): `conditions:` and the index-aware rows -------------------------------

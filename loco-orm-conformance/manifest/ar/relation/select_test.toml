@@ -21,10 +21,10 @@ area = "querying"
 ruby = "test_select_with_non_field_values"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "compile-fail"
-decision = "D3506"
+status = "port"
+decision = "D4407"
 raw = true
-tags = ["t1e:was:port", "d3506:was:na(R03)"]
+tags = ["d4407:was:compile-fail", "t1e:was:port", "d3506:was:na(R03)"]
 
 [[test]]
 id = "relation__select__test_select_with_non_field_hash_values"
@@ -33,9 +33,9 @@ area = "querying"
 ruby = "test_select_with_non_field_hash_values"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "compile-fail"
-decision = "D3506"
-tags = ["t1e:was:port", "d3506:was:na(R03)"]
+status = "port"
+decision = "D4407"
+tags = ["d4407:was:compile-fail", "t1e:was:port", "d3506:was:na(R03)"]
 
 [[test]]
 id = "relation__select__test_select_with_hash_argument"
@@ -186,7 +186,9 @@ area = "querying"
 ruby = "test_non_select_columns_wont_be_loaded"
 class = "ActiveRecord::SelectTest"
 kind = "def"
-status = "compile-fail"
+status = "port"
+decision = "D4407"
+tags = ["d4407:was:compile-fail"]
 
 [[test]]
 id = "relation__select__test_merging_select_from_different_model"
