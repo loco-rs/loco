@@ -281,12 +281,14 @@ Inherent methods and trait methods are listed under their type; trait
 
 #### `impl where R: Relation, R::Target: Keyed`
 
+- **any**`(self: &Self) -> Run<impl Trait, AnyExec>`
 - **append**`(self: &mut Self, child: R::Target)`
 - **as_slice**`(self: &Self) -> &[R::Target]`
 - **built**`(self: &Self) -> &[Built<R::Target>]`
 - **contains**`(self: &Self, child: &R::Target) -> bool`
 - **empty**`(self: &Self) -> Run<impl Trait, AnyExec>`
 - **first**`(self: &Self) -> Option<&R::Target>`
+- **has_none**`(self: &Self) -> Run<impl Trait, AnyExec>`
 - **ids**`(self: &Self) -> Vec<R::Target::Key>`
 - **ids_with_built**`(self: &Self) -> Run<impl Trait, AnyExec>`
 - **into_vec**`(self: Self) -> Vec<R::Target>`
@@ -1650,12 +1652,14 @@ Inherent methods and trait methods are listed under their type; trait
 - `variant` **NotNullViolation** — NOT NULL violation
 - `variant` **Other** — An error that is not the database's, from a callback or a block that answers this type…
 - `variant` **OwnerNotDestroyed** — A `dependent = destroy_async` job ran while its owner still exists; it destroyed nothing (Rails…
+- `variant` **OwnerNotSaved** — A row was to be created through a relation of an owner that is not saved, so there is no key to…
 - `variant` **PasswordQueueFull** — Too many callers wait to hash or check a password already
 - `variant` **PendingMigrations** — `Migrator::check_pending` found migrations that are not applied (Rails `PendingMigrationError`)…
 - `variant` **PoolClosed** — The pool was closed
 - `variant` **PoolTimeout** — No connection became free in time (Rails `ConnectionTimeoutError`)
 - `variant` **ProtectedEnvironment** — A destructive task against a database whose stored environment is protected (Rails…
 - `variant` **ReadOnly** — A write reached a read-only connection (Rails `ActiveRecord::ReadOnlyError`, whose message is…
+- `variant` **ReadonlyAttribute** — A write of a stored record would change a `#[column(readonly)]` column, which keeps the value the…
 - `variant` **Refused** — A statement a protected session does not run (`Db::pinned_protected`), and why
 - `variant` **ReplaceNotSaved** — Replacing a collection (`firm.accounts = [..]`) could not save one of the new members: a failed…
 - `variant` **RolledBack** — `commit` was called after `set_rollback_only`; the work was rolled back
@@ -6370,6 +6374,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `trait` **Pending** — Something that can be attached to a graph as a record of `T`: a create shape, a nested [`Graph`]…
 - `struct` **ScopedGraph** — A query whose new rows are saved with nested attributes (Rails…
 - `struct` **ScopedMany** — A `has_many` proxy narrowed by a scope (`post.comments.where(..)`): it still knows the association…
+- `struct` **Stamps** — The timestamps `update_columns_touching` writes: Rails' `touch:` option
 - `enum` **TargetMember** — A member of a collection's target: a stored row, or a new record built into it
 - `struct` **Through** — A `has_many … through` attachment: the target is saved like a `has_many` child, then one join row…
 - `struct` **ThroughManyOf** — What `record.assoc(Rel)` answers for a `has_many … through` over one plain link
@@ -6440,6 +6445,7 @@ Inherent methods and trait methods are listed under their type; trait
 - **touch_saved**`(self: &Self) -> Run<impl Trait, PrimaryOnly<Self::Model::Write>>`
 - **update**`(self: Self) -> Run<impl Trait, PrimaryOnly<Self::Model::Write>>`
 - **update_columns**`(self: Self) -> Run<impl Trait, PrimaryOnly<Self::Model::Write>>`
+- **update_columns_touching**`(self: Self, stamps: Stamps<Self::Model>) -> Run<impl Trait, PrimaryOnly<Self::Model::Write>>`
 - **update_in_hook**`(self: Self) -> Run<impl Trait, AnyExec>`
 - **update_saved**`(self: Self) -> Run<impl Trait, PrimaryOnly<Self::Model::Write>>`
 - **validate**`(self: &Self) -> Result<(), ValidationErrors>`
@@ -6459,22 +6465,33 @@ Inherent methods and trait methods are listed under their type; trait
 
 ### `HabtmOf<R>`
 
-- `fn` **build_added**`(self: &Self, new: N) -> Result<Built<R::Target>>` — A create shape for the target (`project.developers.build`) with the collection's `before_add` /…
-- `fn` **clear**`(self: &Self) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — Unlink every target (`collection.clear`, `delete_all`, `destroy_all`; a habtm destroys its join…
-- `fn` **collection**`(self: &Self) -> Collection<R>` — A collection not read yet (`post.comments` before anything touched it): a [`Collection`] with no…
-- `fn` **contains**`(self: &Self, child: &R::Target) -> Run<impl Trait, AnyExec>` — Whether `child` is in the collection (`include?`): one `SELECT` by key within the owner's children
-- `fn` **create**`(self: &Self, new: N) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — Insert the target (`developer.projects.create(..)`) and the join row that links it
-- `fn` **delete**`(self: &Self, target: &R::Target) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — Unlink `target` (`collection.delete`): its join rows go, the row stays
-- `fn` **delete_all_of**`(self: &Self, targets: &[R::Target]) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — Unlink every target in the list
-- `fn` **find_or_create_by**`(self: &Self, condition: C, new: N) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — The first target matching `condition`, or a new one made from `new`…
-- `fn` **first_or_create**`(self: &Self, new: N) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — The first target, or a new one made from `new` (`comments.first_or_create`)
-- `fn` **ids**`(self: &Self) -> Run<impl Trait, AnyExec>` — The keys of the children (`comment_ids`)
-- `fn` **load**`(self: &Self) -> Run<impl Trait, AnyExec>` — Read the collection into a [`Collection`] value (`post.comments.load`)
-- `fn` **push**`(self: &Self, target: &R::Target) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — Link `target` (`developer.projects << project`): one join row, as many times as asked
-- `fn` **push_all**`(self: &Self, targets: &[R::Target]) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — Link every target (`developer.projects.concat(a, b)`): one join row each, one statement
-- `fn` **query**`(self: &Self) -> Query<R::Target>` — The collection as a query, for an extension trait implemented on the proxy (Rails'…
-- `fn` **replace**`(self: &Self, targets: &[R::Target]) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — Make the collection exactly `targets` (`developer.projects = [..]`): join rows of the others go…
-- `fn` **set_ids**`(self: &Self, ids: impl Trait) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — `developer.project_ids = [..]`: find the rows (`NotFound` when one is missing) and `replace` the…
+
+#### `impl where R: Habtm, R::Target: Keyed + Writable`
+
+- **build_added**`(self: &Self, new: N) -> Result<Built<R::Target>>`
+- **clear**`(self: &Self) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
+- **create**`(self: &Self, new: N) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
+- **delete**`(self: &Self, target: &R::Target) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
+- **delete_all_of**`(self: &Self, targets: &[R::Target]) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
+- **delete_ids**`(self: &Self, keys: impl Trait) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
+- **find_or_create_by**`(self: &Self, condition: C, new: N) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
+- **first_or_create**`(self: &Self, new: N) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
+- **push**`(self: &Self, target: &R::Target) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
+- **push_all**`(self: &Self, targets: &[R::Target]) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
+- **replace**`(self: &Self, targets: &[R::Target]) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
+- **set_ids**`(self: &Self, ids: impl Trait) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
+
+#### `impl where R: Relation, R::Target: Keyed`
+
+- **any**`(self: &Self) -> Run<impl Trait, AnyExec>`
+- **collection**`(self: &Self) -> Collection<R>`
+- **contains**`(self: &Self, child: &R::Target) -> Run<impl Trait, AnyExec>`
+- **has_none**`(self: &Self) -> Run<impl Trait, AnyExec>`
+- **ids**`(self: &Self) -> Run<impl Trait, AnyExec>`
+- **is_empty**`(self: &Self) -> Run<impl Trait, AnyExec>`
+- **load**`(self: &Self) -> Run<impl Trait, AnyExec>`
+- **query**`(self: &Self) -> Query<R::Target>`
+- **size**`(self: &Self) -> Run<impl Trait, AnyExec>`
 
 ### `HasManyOf<R>`
 
@@ -6488,6 +6505,7 @@ Inherent methods and trait methods are listed under their type; trait
 - **create_all**`(self: &Self, rows: I) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
 - **delete**`(self: &Self, child: &R::Target) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
 - **delete_all**`(self: &Self, how: Dependent) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
+- **delete_ids**`(self: &Self, keys: impl Trait) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
 - **delete_many**`(self: &Self, children: &[R::Target]) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
 - **destroy**`(self: &Self, child: &R::Target) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
 - **destroy_all**`(self: &Self) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
@@ -6508,9 +6526,12 @@ Inherent methods and trait methods are listed under their type; trait
 
 #### `impl where R: Relation, R::Target: Keyed`
 
+- **any**`(self: &Self) -> Run<impl Trait, AnyExec>`
 - **collection**`(self: &Self) -> Collection<R>`
 - **contains**`(self: &Self, child: &R::Target) -> Run<impl Trait, AnyExec>`
+- **has_none**`(self: &Self) -> Run<impl Trait, AnyExec>`
 - **ids**`(self: &Self) -> Run<impl Trait, AnyExec>`
+- **is_empty**`(self: &Self) -> Run<impl Trait, AnyExec>`
 - **load**`(self: &Self) -> Run<impl Trait, AnyExec>`
 - **query**`(self: &Self) -> Query<R::Target>`
 - **scoped**`(self: Self, narrow: impl Trait) -> ScopedMany<R>`
@@ -6564,6 +6585,12 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **into_query**`(self: Self) -> Query<R::Target>` — The narrowed query
 - `fn` **proxy_association**`(self: &Self) -> HasManyOf<R>` — Rails `proxy_association`: the association this scope came from
 
+### `Stamps<M>`
+
+- `fn` **and**`(self: Self, columns: C) -> Self` — `touch: :written_on`: these timestamp columns as well
+- `fn` **at**`(time: Timestamp) -> Self` — `touch: { time: .. }`: this time instead of the clock's
+- `fn` **now**`() -> Self` — `touch: true`: the clock's time in every `updated_at` column
+
 ### `TargetMember`
 
 - `variant` **Built** — A record built into the target and not saved
@@ -6574,11 +6601,15 @@ Inherent methods and trait methods are listed under their type; trait
 
 #### `impl where R: Relation, R::Target: Keyed`
 
+- **any**`(self: &Self) -> Run<impl Trait, AnyExec>`
 - **collection**`(self: &Self) -> Collection<R>`
 - **contains**`(self: &Self, child: &R::Target) -> Run<impl Trait, AnyExec>`
+- **has_none**`(self: &Self) -> Run<impl Trait, AnyExec>`
 - **ids**`(self: &Self) -> Run<impl Trait, AnyExec>`
+- **is_empty**`(self: &Self) -> Run<impl Trait, AnyExec>`
 - **load**`(self: &Self) -> Run<impl Trait, AnyExec>`
 - **query**`(self: &Self) -> Query<R::Target>`
+- **size**`(self: &Self) -> Run<impl Trait, AnyExec>`
 
 #### `impl where R: ThroughJoin, R::Source: Keyed, R::Target: Keyed + Writable, R::Join: Keyed`
 
@@ -6592,6 +6623,7 @@ Inherent methods and trait methods are listed under their type; trait
 - **create_with**`(self: &Self, new: N, join: J) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
 - **delete**`(self: &Self, target: &R::Target) -> Run<impl Trait, PrimaryOnly<R::Join::Write>>`
 - **delete_all**`(self: &Self, how: Dependent) -> Run<impl Trait, PrimaryOnly<R::Join::Write>>`
+- **delete_ids**`(self: &Self, keys: impl Trait) -> Run<impl Trait, PrimaryOnly<R::Join::Write>>`
 - **destroy**`(self: &Self, target: &R::Target) -> Run<impl Trait, PrimaryOnly<R::Join::Write>>`
 - **discard_built**`(self: &Self, built: &Built<R::Target>) -> Result<()>`
 - **find_or_create_by**`(self: &Self, condition: C, new: N) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>`
