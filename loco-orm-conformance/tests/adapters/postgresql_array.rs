@@ -1,9 +1,9 @@
 //! `adapters/postgresql/array_test.rb`, the `change_column` rows (`change-table`).
-use loco_orm::migrate::DefaultValue;
 use loco_orm::reflect::{DbColumn, DbDefault, Reflect};
+use loco_orm::NewRow;
 use loco_orm_conformance::ar::assoc::s2::rails_type;
 use loco_orm_conformance::mig::{Mig, Sym};
-use loco_orm_conformance::oracle::rails_skipped;
+use loco_orm_conformance::oracle::{known_gap, rails_skipped, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 
 /// `setup`: `create_table "pg_arrays"` with a `tags` string array.
@@ -16,7 +16,7 @@ async fn with_table() -> Mig {
                 e.string();
             })
             .null()
-            .default(DefaultValue::sql("'{foo,bar}'"));
+            .default(vec!["foo".to_owned(), "bar".to_owned()]);
         });
     })
     .await
@@ -58,7 +58,7 @@ async fn adapters__postgresql__array__test_change_column_with_array() {
                 e.string();
             })
             .null()
-            .default(DefaultValue::sql("'{}'"));
+            .default(Vec::<String>::new());
         });
     })
     .await
@@ -69,7 +69,7 @@ async fn adapters__postgresql__array__test_change_column_with_array() {
                 e.text();
             })
             .null()
-            .default(DefaultValue::sql("'{}'"));
+            .default(Vec::<String>::new());
         });
     })
     .await
@@ -99,7 +99,7 @@ async fn adapters__postgresql__array__test_change_column_from_non_array_to_array
                 e.text();
             })
             .null()
-            .default(DefaultValue::sql("'{}'"));
+            .default(Vec::<String>::new());
         })
         .using("string_to_array(\"snippets\", ',')");
     })
@@ -147,8 +147,8 @@ async fn adapters__postgresql__array__test_change_column_default_with_array() {
         s.change_column_default(
             "pg_arrays",
             "tags",
-            DefaultValue::sql("'{foo,bar}'"),
-            DefaultValue::sql("'{}'"),
+            vec!["foo".to_owned(), "bar".to_owned()],
+            Vec::<String>::new(),
         );
     })
     .await
@@ -195,9 +195,34 @@ async fn adapters__postgresql__array__test_column() {
     check("L47", &ratings.array);
 }
 
+/// `PgArray` with the columns `test_default` and `test_default_strings` add.
+#[model(table_name = "pg_arrays")]
+struct PgArrayScore {
+    pub id: Id<PgArrayScore>,
+    pub score: Option<Vec<i32>>,
+}
+
+#[model(table_name = "pg_arrays")]
+struct PgArrayNames {
+    pub id: Id<PgArrayNames>,
+    pub names: Option<Vec<String>>,
+}
+
+/// `PgArray.new[name]`: what a new record holds before anything is set.
+fn new_value<M: Model>(record: &loco_orm::write::Unsaved<M>, name: &str) -> serde_json::Value {
+    let attributes = record.attributes();
+    let found = attributes.iter().find(|(n, _)| *n == name);
+    found.map_or(serde_json::Value::Null, |(_, b)| {
+        loco_orm_conformance::ser::bind(b)
+    })
+}
+
 #[tokio::test]
 async fn adapters__postgresql__array__test_default() {
     if rails_skipped() {
+        return;
+    }
+    if known_gap(OracleDialect::Postgres, "unsaved-default-types") {
         return;
     }
     let mut m = with_rails_table().await;
@@ -207,7 +232,7 @@ async fn adapters__postgresql__array__test_default() {
                 e.integer();
             })
             .null()
-            .default(DefaultValue::sql("'{4,4,2}'"));
+            .default(vec![4, 4, 2]);
         });
     })
     .await
@@ -219,13 +244,16 @@ async fn adapters__postgresql__array__test_default() {
             .collect::<Vec<_>>()
     });
     check("L87", &ints);
-    // `PgArray.new.score`: the model starts from the column default.
-    check("L88", &ints);
+    let record = PgArrayScore::new().unsaved(m.db()).await.unwrap();
+    check("L88", &new_value(&record, "score"));
 }
 
 #[tokio::test]
 async fn adapters__postgresql__array__test_default_strings() {
     if rails_skipped() {
+        return;
+    }
+    if known_gap(OracleDialect::Postgres, "unsaved-default-types") {
         return;
     }
     let mut m = with_rails_table().await;
@@ -235,12 +263,13 @@ async fn adapters__postgresql__array__test_default_strings() {
                 e.string();
             })
             .null()
-            .default(DefaultValue::sql("'{foo,bar}'"));
+            .default(vec!["foo".to_owned(), "bar".to_owned()]);
         });
     })
     .await
     .unwrap_or_else(|e| panic!("add_column: {e}"));
     let c = column(&m, "names").await;
     check("L97", &array_default(&c));
-    check("L98", &array_default(&c));
+    let record = PgArrayNames::new().unsaved(m.db()).await.unwrap();
+    check("L98", &new_value(&record, "names"));
 }

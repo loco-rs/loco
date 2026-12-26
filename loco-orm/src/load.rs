@@ -356,6 +356,12 @@ pub trait Cardinality: Send + Sync + 'static {
         items: Vec<T>,
         model: &'static str,
     ) -> Result<Self::Wrap<T>>;
+    /// `of` on each item.
+    #[doc(hidden)]
+    fn map<A, B>(wrapped: Self::Wrap<A>, of: impl FnMut(A) -> B) -> Self::Wrap<B>
+    where
+        A: Clone + Debug + Send + Sync + 'static,
+        B: Clone + Debug + Send + Sync + 'static;
     /// What `record.related(rel)` answers: a [`Query`], or a [`ReadonlyQuery`](crate::ReadonlyQuery)
     /// for a relation declared `readonly`.
     #[doc(hidden)]
@@ -386,9 +392,11 @@ pub trait Cardinality: Send + Sync + 'static {
     ) -> Self::LazySeed<I, L>
     where
         Self: Sized;
-    /// [`Cardinality::RowsIn`] read lazily by a record in `strict_loading!(mode: :n_plus_one_only)`:
-    /// a collection's rows come back strict (Rails `Association#set_strict_loading`), a
-    /// single row's are as ever.
+    /// The mark a row carries when a record in `strict_loading!(mode: :n_plus_one_only)` read it lazily
+    /// (Rails `Association#set_strict_loading`): a collection's rows are strict, a single row takes the mode on.
+    #[doc(hidden)]
+    type Below<M: Model>: Load<M> + Default;
+    /// [`Cardinality::RowsIn`] with [`Cardinality::Below`] on every row.
     #[doc(hidden)]
     type RowsInN<R: Relation<Card = Self>>;
     #[doc(hidden)]
@@ -446,12 +454,17 @@ macro_rules! single_rows {
         ) -> (Seeded<I>, L) {
             (Seeded::lazy(owner), loads)
         }
-        type RowsInN<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
+        type Below<M: Model> = NPlusOneMark;
+        type RowsInN<R: Relation<Card = Self>> =
+            Query<R::Target, R::Target, (NPlusOneMark, LazyLoads<R>)>;
         fn rows_in_n<R: Relation<Card = Self>>(
             query: Query<R::Target>,
             owner: Option<&R::Source>,
         ) -> Self::RowsInN<R> {
-            Self::rows_in::<R>(query, owner)
+            query.with_loads((
+                NPlusOneMark,
+                <R::Inv as Inverse<R>>::lazy(owner, <R::Target as Model>::__default_loads()),
+            ))
         }
         type RowsIn<R: Relation<Card = Self>> = Query<R::Target, R::Target, LazyLoads<R>>;
         fn rows_in<R: Relation<Card = Self>>(
@@ -479,6 +492,13 @@ impl Cardinality for One {
     ) -> (I::Target, N::Values) {
         (owner.clone(), nested)
     }
+    fn map<A, B>(wrapped: Self::Wrap<A>, mut of: impl FnMut(A) -> B) -> Self::Wrap<B>
+    where
+        A: Clone + Debug + Send + Sync + 'static,
+        B: Clone + Debug + Send + Sync + 'static,
+    {
+        of(wrapped)
+    }
     fn collect<T: Clone + Debug + Send + Sync>(items: Vec<T>, model: &'static str) -> Result<T> {
         items
             .into_iter()
@@ -499,6 +519,13 @@ impl Cardinality for OptionalOne {
         nested: N::Values,
     ) -> (Option<I::Target>, N::Values) {
         (Some(owner.clone()), nested)
+    }
+    fn map<A, B>(wrapped: Self::Wrap<A>, of: impl FnMut(A) -> B) -> Self::Wrap<B>
+    where
+        A: Clone + Debug + Send + Sync + 'static,
+        B: Clone + Debug + Send + Sync + 'static,
+    {
+        wrapped.map(of)
     }
     fn collect<T: Clone + Debug + Send + Sync>(
         items: Vec<T>,
@@ -534,12 +561,14 @@ impl<C: Cardinality> Cardinality for Frozen<C> {
     ) -> L {
         loads
     }
-    type RowsInN<R: Relation<Card = Self>> = crate::query::ReadonlyQuery<R::Target>;
+    type Below<M: Model> = C::Below<M>;
+    type RowsInN<R: Relation<Card = Self>> =
+        crate::query::ReadonlyQuery<R::Target, R::Target, (C::Below<R::Target>, ())>;
     fn rows_in_n<R: Relation<Card = Self>>(
         query: Query<R::Target>,
         _owner: Option<&R::Source>,
     ) -> Self::RowsInN<R> {
-        query.readonly()
+        query.with_loads((C::Below::default(), ())).readonly()
     }
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = C::Wrap<crate::query::Readonly<T>>;
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Self::Wrap<T> {
@@ -551,6 +580,15 @@ impl<C: Cardinality> Cardinality for Frozen<C> {
         nested: N::Values,
     ) -> N::Values {
         nested
+    }
+    fn map<A, B>(wrapped: Self::Wrap<A>, mut of: impl FnMut(A) -> B) -> Self::Wrap<B>
+    where
+        A: Clone + Debug + Send + Sync + 'static,
+        B: Clone + Debug + Send + Sync + 'static,
+    {
+        C::map(wrapped, |row| {
+            crate::query::Readonly::new(of(row.into_writable()))
+        })
     }
     fn collect<T: Clone + Debug + Send + Sync>(
         items: Vec<T>,
@@ -578,6 +616,7 @@ impl Cardinality for Many {
     ) -> L {
         loads
     }
+    type Below<M: Model> = CollectionMark;
     type RowsInN<R: Relation<Card = Self>> =
         Query<R::Target, R::Target, (CollectionMark, LazyLoads<R>)>;
     fn rows_in_n<R: Relation<Card = Self>>(
@@ -585,7 +624,7 @@ impl Cardinality for Many {
         owner: Option<&R::Source>,
     ) -> Self::RowsInN<R> {
         query.with_loads((
-            CollectionMark::default(),
+            CollectionMark,
             <R::Inv as Inverse<R>>::lazy(owner, <R::Target as Model>::__default_loads()),
         ))
     }
@@ -609,6 +648,13 @@ impl Cardinality for Many {
         nested: N::Values,
     ) -> N::Values {
         nested
+    }
+    fn map<A, B>(wrapped: Self::Wrap<A>, of: impl FnMut(A) -> B) -> Self::Wrap<B>
+    where
+        A: Clone + Debug + Send + Sync + 'static,
+        B: Clone + Debug + Send + Sync + 'static,
+    {
+        wrapped.into_iter().map(of).collect()
     }
     fn collect<T: Clone + Debug + Send + Sync>(
         items: Vec<T>,
@@ -640,6 +686,8 @@ pub struct Hop {
     pub from_col: &'static str,
     /// The table the link reaches.
     pub to_table: &'static str,
+    /// The model of the rows the link reaches (`None`: the join table of a `many_to_many`).
+    pub model: Option<&'static str>,
     /// The column compared on it.
     pub to_col: &'static str,
     /// `(table, type column, stored type)`.
@@ -1885,6 +1933,7 @@ pub(crate) fn chain_select_in(
         table
     };
     let mut ast = SelectAst::new(target_name, columns);
+    ast.model = hops.last().and_then(|hop| hop.model);
     if target_name != table {
         ast.from_table = Some(table);
     }
@@ -2099,6 +2148,10 @@ pub trait Relation: Copy + Send + Sync + 'static {
     /// Declared with `through = ..`.
     #[doc(hidden)]
     const THROUGH: bool = false;
+    /// Links a row created through `record.related(..)` by a join row: a many-to-many whose writers
+    /// exist.
+    #[doc(hidden)]
+    const LINKS: Option<crate::write::LinkFn> = None;
     /// Whether another relation may take this one as its inverse without naming it: no `through`,
     /// no `foreign_key` of one column, no scope and no `inverse_of = false` (Rails
     /// `can_find_inverse_of_automatically?(reflection, true)`).
@@ -2290,19 +2343,24 @@ impl<R: Relation> Inverse<R> for PolymorphicInverse {
 /// read through its owner `S` (`has_many :notes, as: :subject`). `#[model]` writes one per
 /// `#[polymorphic(..)]` target.
 #[doc(hidden)]
-pub trait MorphSeed<S: Model>: Copy + 'static {
+pub trait MorphSeed<S: Model>: Load<Self::Target, Value = Self::Record> + Copy {
     /// The model that holds the reference.
     type Target: Model;
     /// What the reference reads as (the record enum, or its `Option` for a nullable field).
     type Record: Clone + Debug + Send + Sync + 'static;
+    /// The field, which loads the reference of a row.
+    const FIELD: Self;
     /// The reference to `owner`.
     fn seed(owner: &S) -> Self::Record;
+    /// Whether the reference of `row` names `owner`.
+    fn names(row: &Self::Target, owner: &S) -> bool;
 }
 
 /// The slot of a loaded row that holds its polymorphic reference, filled from the owner the row was
-/// read through (the inverse of an `as =` relation, Rails `inverse_of: :subject`).
+/// read through (the inverse of an `as =` relation, Rails `inverse_of: :subject`). A row that names another
+/// record gets that one.
 #[doc(hidden)]
-pub struct SeededMorph<P: MorphSeed<S>, S: Model>(Option<P::Record>, PhantomData<fn() -> (P, S)>);
+pub struct SeededMorph<P: MorphSeed<S>, S: Model>(Option<S>, PhantomData<fn() -> P>);
 
 impl<P: MorphSeed<S>, S: Model> Clone for SeededMorph<P, S> {
     fn clone(&self) -> Self {
@@ -2312,22 +2370,37 @@ impl<P: MorphSeed<S>, S: Model> Clone for SeededMorph<P, S> {
 
 impl<P: MorphSeed<S>, S: Model> Load<P::Target> for SeededMorph<P, S> {
     type Value = P::Record;
+    type Mode<T: StrictMode> = T;
     fn load<E: Executor>(
         &self,
         parents: &[P::Target],
         db: &E,
     ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
-        let dialect = db.dialect();
-        let value = self.0.clone();
-        let count = parents.len();
         async move {
-            match value {
-                Some(value) => Ok(vec![value; count]),
-                None => Err(Error::Unsupported {
-                    feature: "an inverse slot is filled by the relation that loads it",
-                    dialect,
-                }),
+            let Some(owner) = &self.0 else {
+                return Err(no_owner(db.dialect()));
+            };
+            let others: Vec<P::Target> = parents
+                .iter()
+                .filter(|row| !P::names(row, owner))
+                .cloned()
+                .collect();
+            let mut theirs = if others.is_empty() {
+                Vec::new()
+            } else {
+                Box::pin(P::FIELD.load(&others, db)).await?
             }
+            .into_iter();
+            Ok(parents
+                .iter()
+                .filter_map(|row| {
+                    if P::names(row, owner) {
+                        Some(P::seed(owner))
+                    } else {
+                        theirs.next()
+                    }
+                })
+                .collect())
         }
     }
 }
@@ -2351,7 +2424,7 @@ where
     }
     type Lazy<L: LoadSet<R::Target>> = (SeededMorph<P, R::Source>, L);
     fn lazy<L: LoadSet<R::Target>>(owner: Option<&R::Source>, loads: L) -> Self::Lazy<L> {
-        (SeededMorph(owner.map(P::seed), PhantomData), loads)
+        (SeededMorph(owner.cloned(), PhantomData), loads)
     }
     type Eager = ();
     fn eager() -> Self::Eager {}
@@ -2514,38 +2587,37 @@ pub type LazyLoads<R> =
 
 /// The slot of a loaded row that holds the row it was loaded through (the inverse of the
 /// relation it was loaded by). A loader fills it; a query of `related` fills it from the record
-/// in hand with `Query::with_owner`.
+/// in hand with `Query::with_owner`, for the rows whose key names that record (Rails
+/// `BelongsToAssociation#inversable?`). The other rows of the read get their own, in one more read.
 #[doc(hidden)]
-pub struct Seeded<I: Relation>(
-    Option<<I::Card as Cardinality>::Wrap<I::Target>>,
-    Option<std::sync::Arc<dyn Fn(&I::Source) + Send + Sync>>,
-);
+pub struct Seeded<I: Relation>(Option<I::Target>);
 
 impl<I: Relation> Clone for Seeded<I> {
     fn clone(&self) -> Self {
-        Self(self.0.clone(), self.1.clone())
+        Self(self.0.clone())
     }
 }
 
 impl<I: Relation> Seeded<I> {
-    /// The slot of a read whose owner is in hand.
-    pub(crate) fn of(slot: <I::Card as Cardinality>::Wrap<I::Target>, owner: &I::Target) -> Self {
-        Self(Some(slot), Some(found_hook::<I>(owner)))
-    }
-    /// The slot of a lazy read: `None` when no owner is in hand.
-    fn lazy(owner: Option<&I::Target>) -> Self {
-        match owner {
-            Some(o) => Self::of(<I::Card as Cardinality>::single(o.clone()), o),
-            None => Self(None, None),
-        }
+    /// The slot of a read: `None` when no owner is in hand.
+    pub(crate) fn lazy(owner: Option<&I::Target>) -> Self {
+        Self(owner.cloned())
     }
 }
 
-/// What runs for each row of a read once the slot holds `owner`: the `after_find_with` /
-/// `after_initialize_with` callbacks registered for relation `I`.
-fn found_hook<I: Relation>(owner: &I::Target) -> std::sync::Arc<dyn Fn(&I::Source) + Send + Sync> {
-    let owner = owner.clone();
-    std::sync::Arc::new(move |row| found_through::<I>(row, &owner))
+/// The value `row` holds in the columns that `I` finds it by.
+fn linked_value<I: Relation>(row: &I::Target) -> Option<Bind> {
+    let hop = I::hops().into_iter().next()?;
+    let mut binds = hop
+        .to_cols()
+        .into_iter()
+        .map(|column| crate::model::bind_of(row, column))
+        .collect::<Option<Vec<_>>>()?;
+    if binds.len() == 1 {
+        binds.pop()
+    } else {
+        Some(Bind::Row(binds))
+    }
 }
 
 /// Run the callbacks of `row`, a row loaded through `owner` (the inverse of `I` was set first).
@@ -2559,28 +2631,54 @@ fn found_through<I: Relation>(row: &I::Source, owner: &I::Target) {
 
 impl<I: Relation> Load<I::Source> for Seeded<I> {
     type Value = <I::Card as Cardinality>::Wrap<I::Target>;
+    type Mode<T: StrictMode> = T;
     fn load<E: Executor>(
         &self,
         parents: &[I::Source],
         db: &E,
     ) -> impl Future<Output = Result<Vec<Self::Value>>> + Send {
-        let dialect = db.dialect();
-        let value = self.0.clone();
-        let count = parents.len();
-        if let Some(hook) = &self.1 {
-            for parent in parents {
-                hook(parent);
-            }
-        }
         async move {
-            match value {
-                Some(value) => Ok(vec![value; count]),
-                None => Err(Error::Unsupported {
-                    feature: "an inverse slot is filled by the relation that loads it",
-                    dialect,
-                }),
+            let Some(owner) = &self.0 else {
+                return Err(no_owner(db.dialect()));
+            };
+            let key = linked_value::<I>(owner);
+            let owned = |row: &I::Source| {
+                key.is_some() && I::source_key(row).map(|key| key.to_bind()) == key
+            };
+            let others: Vec<I::Source> =
+                parents.iter().filter(|row| !owned(row)).cloned().collect();
+            let mut theirs = if others.is_empty() {
+                Vec::new()
+            } else {
+                Box::pin(Include::<I, ()>::new().load(&others, db)).await?
             }
+            .into_iter();
+            let mut out = Vec::with_capacity(parents.len());
+            for row in parents {
+                if owned(row) {
+                    found_through::<I>(row, owner);
+                    out.push(<I::Card as Cardinality>::single(owner.clone()));
+                } else if let Some(theirs) = theirs.next() {
+                    out.push(<I::Card as Cardinality>::map(theirs, |reached| {
+                        let (target, _) =
+                            <<I::Inv as Inverse<I>>::Set<()> as LoadSet<I::Target>>::unwrap(
+                                reached,
+                            );
+                        found_through::<I>(row, &target);
+                        target
+                    }));
+                }
+            }
+            Ok(out)
         }
+    }
+}
+
+/// The error of an inverse slot in a read that no owner started.
+const fn no_owner(dialect: crate::error::Dialect) -> Error {
+    Error::Unsupported {
+        feature: "an inverse slot is filled by the relation that loads it",
+        dialect,
     }
 }
 
@@ -2753,6 +2851,7 @@ impl<R: Relation, A: 'static> WithCount<R, A> {
 
 impl<R: Relation, A: 'static> Load<R::Source> for WithCount<R, A> {
     type Value = i64;
+    type Mode<T: StrictMode> = T;
     fn load<E: Executor>(
         &self,
         parents: &[R::Source],
@@ -2796,7 +2895,8 @@ static STRICT_BY_DEFAULT: std::sync::atomic::AtomicBool = std::sync::atomic::Ato
 
 /// `ActiveRecord::Base.strict_loading_by_default = value`, for every model in the process: a lazy
 /// `related(..)` on a record is `Error::StrictLoading` unless the record says
-/// `strict_loading_off()` or the relation is declared `strict_loading = false`. Off by default.
+/// `strict_loading_off()`, its model says `#[model(strict_loading_by_default = false)]` or the relation is
+/// declared `strict_loading = false`. Off by default.
 pub fn set_strict_loading_by_default(value: bool) {
     STRICT_BY_DEFAULT.store(value, std::sync::atomic::Ordering::Relaxed);
 }
@@ -2805,6 +2905,11 @@ pub fn set_strict_loading_by_default(value: bool) {
 #[must_use]
 pub fn strict_loading_by_default() -> bool {
     STRICT_BY_DEFAULT.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// Whether a plain record of `M` is strict: what the model declares, else the process-wide default.
+pub(crate) fn strict_by_default<M: Model>() -> bool {
+    M::STRICT_BY_DEFAULT.unwrap_or_else(strict_loading_by_default)
 }
 
 /// The mark `strict_loading` puts in a load list (Rails `strict_loading!`): it loads nothing,
@@ -2829,6 +2934,7 @@ impl<M: crate::model::Record, R> Strict<'_, M, R> {
 
 impl<M: Model> Load<M> for StrictMark {
     type Value = ();
+    type Mode<T: StrictMode> = ModeAll;
     const STRICT: bool = true;
     fn load<E: Executor>(
         &self,
@@ -2840,31 +2946,121 @@ impl<M: Model> Load<M> for StrictMark {
     }
 }
 
-/// The strict mark of a collection a record in `n_plus_one_only` mode read (Rails `Association#set_strict_loading`
-/// runs in `load_target`): every row of the loaded collection is strict, but a single row read through the
-/// collection (`first`, `find`) is not.
+/// The strict mark of a collection a record in `n_plus_one_only` mode read (Rails `Association#set_strict_loading`):
+/// every row read through the collection is strict, one row (`first`, `find`) like a whole list.
+/// What the same query includes is not marked.
+#[doc(hidden)]
 #[derive(Clone, Copy, Debug, Default)]
-pub struct CollectionMark {
-    single: bool,
-}
+pub struct CollectionMark;
 
 impl<M: Model> Load<M> for CollectionMark {
-    type Value = bool;
-    fn strict_value(value: &bool) -> bool {
-        *value
-    }
-    fn single(&mut self) {
-        self.single = true;
-    }
+    type Value = ();
+    type Mode<T: StrictMode> = ModeAll;
+    const STRICT: bool = true;
     fn load<E: Executor>(
         &self,
         parents: &[M],
         _db: &E,
-    ) -> impl Future<Output = Result<Vec<bool>>> + Send {
-        let strict = !self.single;
+    ) -> impl Future<Output = Result<Vec<()>>> + Send {
         let count = parents.len();
-        async move { Ok(vec![strict; count]) }
+        async move { Ok(vec![(); count]) }
     }
+}
+
+/// The mark of a single row a record in `n_plus_one_only` mode read (Rails
+/// `strict_loading!(false, mode: owner.strict_loading_mode)`): the row is not strict, and what it
+/// reads lazily is marked as the owner's reads are.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct NPlusOneMark;
+
+impl<M: Model> Load<M> for NPlusOneMark {
+    type Value = ();
+    type Mode<T: StrictMode> = ModeNPlusOne;
+    const LOOSE: bool = true;
+    fn load<E: Executor>(
+        &self,
+        parents: &[M],
+        _db: &E,
+    ) -> impl Future<Output = Result<Vec<()>>> + Send {
+        let count = parents.len();
+        async move { Ok(vec![(); count]) }
+    }
+}
+
+/// A mark that a row read again keeps (Rails `reload` leaves `strict_loading?` and its mode alone).
+#[doc(hidden)]
+pub trait KeptMark<M: Model>: Load<M, Value = ()> {}
+impl<M: Model> KeptMark<M> for StrictMark {}
+impl<M: Model> KeptMark<M> for CollectionMark {}
+impl<M: Model> KeptMark<M> for NPlusOneMark {}
+impl<M: Model> KeptMark<M> for LooseMark {}
+
+/// The strict-loading mode of a row (Rails `strict_loading_mode`): what its lazy reads answer.
+#[doc(hidden)]
+pub trait StrictMode: 'static {
+    /// Rails `strict_loading_n_plus_one_only?`.
+    const N_PLUS_ONE: bool;
+    /// The row is `strict_loading?` though its own reads are allowed.
+    const MARKED: bool;
+    /// What `record.related(rel)` answers.
+    type Rows<R: Relation>;
+    #[doc(hidden)]
+    fn rows<R: Relation>(query: Query<R::Target>, owner: &R::Source) -> Self::Rows<R>;
+    /// What `record.related_through(rel)` answers.
+    type Through<R: ThroughScope<Card = Many>>;
+    #[doc(hidden)]
+    fn through<R: ThroughScope<Card = Many>>(rows: Self::Rows<R>) -> Self::Through<R>;
+}
+
+/// `strict_loading!(mode: :all)`, the default: the mode ends with the row.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug)]
+pub struct ModeAll;
+/// The mode of a single row that a record in `n_plus_one_only` mode read.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug)]
+pub struct ModeNPlusOne;
+/// The mode of a row whose model declares `strict_loading_mode = "n_plus_one_only"`.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug)]
+pub struct ModeNPlusOneDeclared;
+
+impl StrictMode for ModeAll {
+    const N_PLUS_ONE: bool = false;
+    const MARKED: bool = false;
+    type Rows<R: Relation> = <R::Card as Cardinality>::RowsIn<R>;
+    fn rows<R: Relation>(query: Query<R::Target>, owner: &R::Source) -> Self::Rows<R> {
+        <R::Card as Cardinality>::rows_in::<R>(query, Some(owner))
+    }
+    type Through<R: ThroughScope<Card = Many>> = Query<R::Target, R::Scope, LazyLoads<R>>;
+    fn through<R: ThroughScope<Card = Many>>(rows: Self::Rows<R>) -> Self::Through<R> {
+        rows.rescope()
+    }
+}
+
+/// The two forms of the mode read alike: they differ in what the row says of itself.
+macro_rules! n_plus_one_mode {
+    ($($mode:ty, $marked:literal;)+) => {$(
+        impl StrictMode for $mode {
+            const N_PLUS_ONE: bool = true;
+            const MARKED: bool = $marked;
+            type Rows<R: Relation> = <R::Card as Cardinality>::RowsInN<R>;
+            fn rows<R: Relation>(query: Query<R::Target>, owner: &R::Source) -> Self::Rows<R> {
+                <R::Card as Cardinality>::rows_in_n::<R>(query, Some(owner))
+            }
+            type Through<R: ThroughScope<Card = Many>> =
+                Query<R::Target, R::Scope, (CollectionMark, LazyLoads<R>)>;
+            fn through<R: ThroughScope<Card = Many>>(rows: Self::Rows<R>) -> Self::Through<R> {
+                rows.rescope()
+            }
+        }
+    )+};
+}
+
+n_plus_one_mode! {
+    ModeNPlusOne, false;
+    ModeNPlusOneDeclared, true;
 }
 
 /// The off switch of strict loading (Rails `strict_loading!(false)` on a record, `strict_loading(false)`
@@ -2876,6 +3072,7 @@ pub struct LooseMark;
 
 impl<M: Model> Load<M> for LooseMark {
     type Value = ();
+    type Mode<T: StrictMode> = ModeAll;
     const LOOSE: bool = true;
     fn load<E: Executor>(
         &self,
@@ -2913,6 +3110,8 @@ macro_rules! adopt_unchanged {
 
 mark_unchanged! {
     [M: Model] M, LooseMark;
+    [M: Model] M, CollectionMark;
+    [M: Model] M, NPlusOneMark;
     [M: Model] M, StrictMark;
     [R: Relation, A: 'static] R::Source, WithCount<R, A>;
     [I: Relation] I::Source, Seeded<I>;
@@ -2920,6 +3119,8 @@ mark_unchanged! {
 
 adopt_unchanged! {
     [M: Model] M, LooseMark;
+    [M: Model] M, CollectionMark;
+    [M: Model] M, NPlusOneMark;
     [R: Relation, N] R::Source, Include<R, N>, where [Include<R, N>: Load<R::Source>];
     [R: Relation, N] R::Source, JoinedNested<Include<R, N>>,
         where [JoinedNested<Include<R, N>>: Load<R::Source>];
@@ -3550,6 +3751,10 @@ where
 pub trait Load<M: Model>: Clone + Send + Sync + 'static {
     /// What is attached to each row.
     type Value: Clone + Debug + Send + Sync + 'static;
+    /// The strict-loading mode of a row whose set holds this load in front of loads of mode `T`: `T`
+    /// itself, unless this load is a mark.
+    #[doc(hidden)]
+    type Mode<T: StrictMode>: StrictMode;
     /// Whether this load marks the rows strict (`strict_loading`): only [`StrictMark`].
     #[doc(hidden)]
     const STRICT: bool = false;
@@ -3557,16 +3762,6 @@ pub trait Load<M: Model>: Clone + Send + Sync + 'static {
     /// only [`LooseMark`]. It wins over every strict mark behind it in the set.
     #[doc(hidden)]
     const LOOSE: bool = false;
-    /// Whether the row carrying `value` is strict at run time:
-    /// a mark whose value is decided at run time.
-    #[doc(hidden)]
-    fn strict_value(_value: &Self::Value) -> bool {
-        false
-    }
-    /// The read is of one row (`first`, `find`), not of a collection: a mark that
-    /// applies to a loaded collection only ([`CollectionMark`]) stands down.
-    #[doc(hidden)]
-    fn single(&mut self) {}
     /// Load the values for `parents`, one per parent and in the same order.
     #[doc(hidden)]
     fn load<E: Executor>(
@@ -3644,6 +3839,9 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
     type Values: Clone + Debug + Send + Sync + 'static;
     /// What the query returns per row: `M` when nothing is loaded.
     type Output: Clone + Debug + Send + Sync + 'static;
+    /// The strict-loading mode of the rows: the first mark's, or the model's own.
+    #[doc(hidden)]
+    type Mode: StrictMode;
     /// Whether the set carries a [`StrictMark`]: the rows are strict-loading.
     #[doc(hidden)]
     const STRICT: bool;
@@ -3651,9 +3849,6 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
     /// set.
     #[doc(hidden)]
     fn strict_in(values: &Self::Values) -> bool;
-    /// [`Load::single`] for every load of the set.
-    #[doc(hidden)]
-    fn single(&mut self) {}
     #[doc(hidden)]
     fn wrap(model: M, values: Self::Values) -> Self::Output;
     /// The rows of `ast`, each with the values this set loads.
@@ -3746,9 +3941,10 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
 impl<M: Model> LoadSet<M> for () {
     type Values = ();
     type Output = M;
+    type Mode = M::StrictMode;
     const STRICT: bool = false;
     fn strict_in(_values: &()) -> bool {
-        strict_loading_by_default()
+        strict_by_default::<M>()
     }
     fn wrap(model: M, _values: ()) -> M {
         model
@@ -3824,18 +4020,13 @@ where
 {
     type Values = (H::Value, T::Values);
     type Output = M::Loaded<(H, T)>;
+    type Mode = H::Mode<T::Mode>;
     const STRICT: bool = <H as Load<M>>::STRICT || <T as LoadSet<M>>::STRICT;
-    fn single(&mut self) {
-        <H as Load<M>>::single(&mut self.0);
-        <T as LoadSet<M>>::single(&mut self.1);
-    }
     fn strict_in(values: &Self::Values) -> bool {
         if <H as Load<M>>::LOOSE {
             return false;
         }
-        <H as Load<M>>::STRICT
-            || <H as Load<M>>::strict_value(&values.0)
-            || <T as LoadSet<M>>::strict_in(&values.1)
+        <H as Load<M>>::STRICT || <T as LoadSet<M>>::strict_in(&values.1)
     }
     fn wrap(model: M, values: Self::Values) -> Self::Output {
         M::__loaded::<(H, T)>(model, values)
@@ -3998,6 +4189,7 @@ where
     N: LoadSet<R::Target>,
 {
     type Value = <Include<R, N> as Load<R::Source>>::Value;
+    type Mode<T: StrictMode> = T;
 
     fn load<E: Executor>(
         &self,
@@ -4394,6 +4586,7 @@ where
     N: LoadSet<R::Target>,
 {
     type Value = <R::Card as Cardinality>::Wrap<Reached<R, N>>;
+    type Mode<T: StrictMode> = T;
 
     fn load<E: Executor>(
         &self,
@@ -4647,6 +4840,7 @@ fn stage_select(t: TargetMeta, hops: &[Hop], k: usize, keys: Option<&[Bind]>) ->
         vec![Node::TableStar(table)]
     };
     let mut ast = SelectAst::new(table, columns);
+    ast.model = hop.model;
     // A polymorphic link tests the type column of the table it holds: the reached table here,
     // the table this stage reads when the next link starts from it.
     if let Some(extra) = hop.extra.filter(|extra| extra.0 == hop.to_table) {
@@ -6380,6 +6574,7 @@ fn morph_hop_of<S: Keyed, K: Keyed, P: MorphTo<K>>(_field: P) -> Hop {
         key: None,
         from_col: S::KEY_COLUMN,
         to_table: table,
+        model: Some(<P::Model as Model>::NAME),
         to_col: P::ID_COLUMN,
         extra: Some((table, P::TYPE_COLUMN, P::STORED)),
         scope: default_hop_scope::<P::Model>(),
@@ -6397,6 +6592,13 @@ pub const fn morph_type_column<S: Keyed, P: MorphTo<S>>(_field: P) -> &'static s
 #[doc(hidden)]
 pub const fn morph_id_column<S: Keyed, P: MorphTo<S>>(_field: P) -> &'static str {
     P::ID_COLUMN
+}
+
+/// Whether the column a reference names holds the text `id`. A column that is no `String` has its own compile error.
+#[doc(hidden)]
+#[must_use]
+pub fn is_text<T: std::any::Any>(id: &str, column: &T) -> bool {
+    <dyn std::any::Any>::downcast_ref::<String>(column).is_some_and(|text| text == id)
 }
 
 /// `a == b`, for a compile-time check.
@@ -6444,6 +6646,7 @@ pub fn morph_source_hop<T: Keyed, P: MorphTo<T>>(_field: P) -> Hop {
         key: None,
         from_col: P::ID_COLUMN,
         to_table: T::TABLE,
+        model: Some(T::NAME),
         to_col: T::KEY_COLUMN,
         extra: Some((table, P::TYPE_COLUMN, P::STORED)),
         scope: default_hop_scope::<T>(),
@@ -6775,6 +6978,7 @@ where
     N: UnderSet<B::Value>,
 {
     type Value = MorphLoaded<B::Value, N::Values>;
+    type Mode<T: StrictMode> = T;
 
     fn load<E: Executor>(
         &self,
@@ -7468,6 +7672,7 @@ mod scope_join_tests {
             from_table: "shops",
             from_col: "id",
             to_table: "items",
+            model: None,
             to_col: "shop_id",
             key: None,
             extra: None,

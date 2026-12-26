@@ -15,7 +15,7 @@
 use super::compound::{compound, lock_clause, with_clause};
 use super::dialect::{Postgres, SqlDialect, Sqlite};
 use super::expr::{condition, expr, list_w, table_ref, window_body, R};
-use super::sql::{Sink, SinkExt, SqlBuf};
+use super::sql::{Repeats, Sink, SinkExt, SqlBuf};
 use crate::ast::{Node, Nulls, SelectAst, Statement};
 use crate::error::{Dialect, Error};
 use crate::types::Bind;
@@ -171,11 +171,41 @@ fn statement_body<D: SqlDialect, S: Sink>(ast: &SelectAst, cleared: bool, out: &
 }
 
 fn body<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
+    let repeats = D::DIALECT == Dialect::Postgres
+        && (!ast.group_by.is_empty() || ast.distinct || !ast.distinct_on.is_empty());
+    let outer = out.set_repeats(if repeats {
+        Repeats::first()
+    } else {
+        Repeats::default()
+    });
+    let written = clauses::<D, S>(ast, repeats, out);
+    out.set_repeats(outer);
+    written
+}
+
+/// `clause` with the binds of the clauses before it ([`Repeats`]), kept for the next when `keep`.
+fn repeating<S: Sink>(on: bool, keep: bool, out: &mut S, clause: impl FnOnce(&mut S) -> R) -> R {
+    if !on {
+        return clause(out);
+    }
+    let before = out.set_repeats(Repeats::default());
+    out.set_repeats(before.next(keep));
+    let written = clause(out);
+    let after = out.set_repeats(Repeats::default());
+    out.set_repeats(after.pause());
+    written
+}
+
+fn clauses<D: SqlDialect, S: Sink>(ast: &SelectAst, repeats: bool, out: &mut S) -> R {
     select_list::<D, S>(ast, out)?;
+    if repeats {
+        let list = out.set_repeats(Repeats::default());
+        out.set_repeats(list.pause());
+    }
     from_clause::<D, S>(ast, out)?;
     join_clauses::<D, S>(ast, out)?;
-    filter_clauses::<D, S>(ast, out)?;
-    order_clause::<D, S>(ast, out)?;
+    filter_clauses::<D, S>(ast, repeats, out)?;
+    repeating(repeats, false, out, |o| order_clause::<D, S>(ast, o))?;
     limit_clause::<D, S>(ast, out)
 }
 
@@ -225,8 +255,19 @@ fn column_list<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
     } else if ast.kind == crate::ast::StatementKind::EagerLoad {
         eager_columns::<D, S>(ast, out)
     } else {
+        named(&ast.columns, "select")?;
         list_w(out, &ast.columns, |o, c| column::<D, S>(c, o))
     }
+}
+
+/// Refuse a blank text among `nodes`: it reads as no value, and the caller was promised one.
+fn named(nodes: &[Node], what: &str) -> R {
+    if nodes.iter().any(Node::is_blank) {
+        return Err(Error::Configuration(format!(
+            "`{what}(..)` was given a blank text, which names nothing to {what}"
+        )));
+    }
+    Ok(())
 }
 
 /// ` FROM ..`: a derived table, an aliased table, raw text or the table.
@@ -299,18 +340,21 @@ fn join_clauses<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
 }
 
 /// `WHERE`, `GROUP BY`, `HAVING`, `WINDOW` and the annotations.
-fn filter_clauses<D: SqlDialect, S: Sink>(ast: &SelectAst, out: &mut S) -> R {
+fn filter_clauses<D: SqlDialect, S: Sink>(ast: &SelectAst, repeats: bool, out: &mut S) -> R {
     if let Some(filter) = &ast.filter {
         out.push(" WHERE ");
         condition::<D, S>(filter, out)?;
     }
     if !ast.group_by.is_empty() {
         out.push(" GROUP BY ");
-        list_w(out, &ast.group_by, |o, g| expr::<D, S>(g, o))?;
+        named(&ast.group_by, "group")?;
+        repeating(repeats, true, out, |o| {
+            list_w(o, &ast.group_by, |o, g| expr::<D, S>(g, o))
+        })?;
     }
     if let Some(having) = &ast.having {
         out.push(" HAVING ");
-        condition::<D, S>(having, out)?;
+        repeating(repeats, false, out, |o| condition::<D, S>(having, o))?;
     }
     if !ast.windows.is_empty() {
         out.push(" WINDOW ");

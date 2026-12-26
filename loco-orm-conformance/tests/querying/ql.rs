@@ -359,8 +359,8 @@ async fn statement_cache__test_statement_cache_with_strictly_cast_attribute() {
         .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("create: {e}"));
-    let found = NumericData::filter(NumericData::temperature.eq(1.5))
-        .first()
+    let found = NumericData::query()
+        .find_by(NumericData::temperature.eq(1.5))
         .on(&tx)
         .await;
     check("L81", &found);

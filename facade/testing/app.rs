@@ -112,20 +112,23 @@ impl TestApp {
         fut.await
     }
 
-    /// The `M` fixture labelled `label`, as this test sees it (Rails'
+    /// The fixture labelled `label`, as this test sees it (Rails'
     /// `users(:ann)`): `app.fixture::<User>("ann").await?`.
     ///
     /// Fixtures are the `*.yml` files under `tests/fixtures`, one per table,
-    /// loaded once per test binary.
+    /// loaded once per test binary. Strict loading is off for the record: for a
+    /// model declared `strict_loading_by_default` the type is
+    /// `<Model as loco_orm::Model>::OfFixture`.
     ///
     /// # Errors
-    /// No such label in `M`'s fixture file, or the row is gone.
+    /// No such label in the model's fixture file, or the row is gone.
     #[cfg(loco_db)]
-    pub async fn fixture<M>(&self, label: &str) -> Result<M>
+    pub async fn fixture<R>(&self, label: &str) -> Result<R>
     where
-        M: loco_orm::model::Keyed<Key = loco_orm::Id<M>>,
+        R: loco_orm::fixtures::FixtureRecord,
+        R::Model: loco_orm::model::Keyed<Key = loco_orm::Id<R::Model>>,
     {
-        Ok(self.fixtures.get::<M>(label).on(&self.ctx.db).await?)
+        Ok(self.fixtures.get::<R>(label).on(&self.ctx.db).await?)
     }
 }
 

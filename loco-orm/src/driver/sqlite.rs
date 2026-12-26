@@ -467,7 +467,15 @@ pub(super) fn note_tx_state(tx: &super::opentx::SqliteTx, sql: &str) {
     }
 }
 
-fn prepare(mut statement: Statement) -> Result<Query> {
+fn prepare(mut statement: Statement) -> Result<(Query, Kept)> {
+    let mut kept = Kept::room(&statement.binds);
+    // A limit and an offset leave the binds when they are written into the text.
+    let all = statement.binds.len();
+    let count = |back: usize| match statement.binds.get(all.checked_sub(back)?)? {
+        Bind::I64(n) => Some(Sent::Other(Bind::I64(*n))),
+        _ => None,
+    };
+    let last = [count(2), count(1)];
     let text = match inline_limit(&mut statement) {
         Some(text) => std::sync::Arc::<str>::from(text),
         None => statement.sql.shared(),
@@ -475,7 +483,20 @@ fn prepare(mut statement: Statement) -> Result<Query> {
     let cached = super::keeps_prepared(&text, !statement.binds.is_empty());
     let text = super::statement_text(text).map_err(|e| translate(e, Dialect::Sqlite))?;
     let mut query: Query = sqlx::query(text).persistent(cached);
+    let written = all - statement.binds.len();
     for bind in statement.binds {
+        let bind = match bind {
+            Bind::Text(text) if !kept.left_out => {
+                let text = Arc::<str>::from(text);
+                kept.push(Sent::Text(Arc::clone(&text)));
+                query = query.bind(text);
+                continue;
+            }
+            other => other,
+        };
+        if !kept.left_out {
+            kept.push(Sent::Other(bind.clone()));
+        }
         query = match bind {
             Bind::Null(_) => query.bind(None::<i64>),
             Bind::Bool(v) => query.bind(v),
@@ -518,7 +539,12 @@ fn prepare(mut statement: Statement) -> Result<Query> {
             }
         };
     }
-    Ok(query)
+    if !kept.left_out {
+        for sent in last.into_iter().skip(2 - written).flatten() {
+            kept.push(sent);
+        }
+    }
+    Ok((query, kept))
 }
 
 /// The error of the statement `sql` sent at `started`: a lock that never came free says how long that
@@ -526,6 +552,7 @@ fn prepare(mut statement: Statement) -> Result<Query> {
 pub(super) fn failed(
     error: sqlx::Error,
     sql: &std::sync::Arc<str>,
+    binds: &Kept,
     read: bool,
     started: std::time::Instant,
 ) -> Error {
@@ -536,7 +563,7 @@ pub(super) fn failed(
     let past_the_range = matches!(&error, Error::Database(e) if e.message == "integer overflow")
         && sql.contains(crate::render::NARROW_FAILS);
     if !past_the_range {
-        return super::attach(error, sql, None);
+        return sent_with(super::attach(error, sql, None), binds);
     }
     let mut parts = sql.split(crate::render::NARROW_FAILS);
     let column = match (parts.next(), parts.next(), parts.next()) {
@@ -553,6 +580,78 @@ pub(super) fn failed(
     }
 }
 
+/// A value handed to the driver, kept for the error its statement may end in.
+enum Sent {
+    /// Shared with the driver, so a text is not copied again for this.
+    Text(Arc<str>),
+    Other(Bind),
+}
+
+/// The values a statement sends, for the error it may end in: the driver takes them. The first two, all that most
+/// reads send, take no allocation.
+pub(super) struct Kept {
+    first: [Option<Sent>; 2],
+    more: Vec<Sent>,
+    /// The copy would be large.
+    left_out: bool,
+}
+
+impl Kept {
+    fn room(binds: &[Bind]) -> Self {
+        let small = |bind: &Bind| match bind {
+            Bind::Text(text) | Bind::Numeric(text) => text.len() <= 4096,
+            Bind::Bytes(bytes) => bytes.len() <= 4096,
+            _ => true,
+        };
+        let left_out = binds.len() > 100 || !binds.iter().all(small);
+        let more = if left_out {
+            0
+        } else {
+            binds.len().saturating_sub(2)
+        };
+        Self {
+            first: [None, None],
+            more: Vec::with_capacity(more),
+            left_out,
+        }
+    }
+
+    fn push(&mut self, sent: Sent) {
+        match &mut self.first {
+            [slot @ None, _] | [_, slot @ None] => *slot = Some(sent),
+            _ => self.more.push(sent),
+        }
+    }
+
+    pub(super) fn of(binds: &[Bind]) -> Self {
+        let mut kept = Self::room(binds);
+        if !kept.left_out {
+            for bind in binds {
+                kept.push(Sent::Other(bind.clone()));
+            }
+        }
+        kept
+    }
+
+    fn values(&self) -> impl Iterator<Item = crate::types::Value> + '_ {
+        let sent = self.first.iter().flatten().chain(&self.more);
+        sent.filter_map(|sent| match sent {
+            Sent::Text(text) => Some(crate::types::Value::Text(text.to_string())),
+            Sent::Other(bind) => bind.to_value(),
+        })
+    }
+}
+
+/// `error` with the values its statement was sent with.
+fn sent_with(mut error: Error, binds: &Kept) -> Error {
+    if let Error::Database(e) = &mut error
+        && !binds.left_out
+    {
+        e.sent_with(binds.values());
+    }
+    error
+}
+
 pub(super) async fn fetch<'c, X>(executor: X, statement: Statement) -> Result<Vec<Row>>
 where
     X: sqlx::Executor<'c, Database = sqlx::Sqlite>,
@@ -562,12 +661,12 @@ where
     let sql = statement.sql.shared();
     let mut statement = statement;
     let receiver = statement.receiver.take();
-    let query = prepare(statement)?;
+    let (query, binds) = prepare(statement)?;
     let started = std::time::Instant::now();
     super::read_all!(query.fetch(executor), receiver, |row| {
         Row::new(RowInner::Sqlite(SRow::Sqlx(row))).with_local(local)
     })
-    .map_err(|e| failed(e, &sql, read, started))
+    .map_err(|e| failed(e, &sql, &binds, read, started))
 }
 
 /// Run a read and hand its rows over one at a time: the receiver sets the pace, the
@@ -582,8 +681,8 @@ pub(super) async fn stream_into<'c, X>(
     let read = super::is_read(&statement.sql);
     let local = statement.local;
     let sql = statement.sql.shared();
-    let query = match prepare(statement) {
-        Ok(query) => query,
+    let (query, binds) = match prepare(statement) {
+        Ok(prepared) => prepared,
         Err(error) => {
             out.send(Err(error)).await.ok();
             return;
@@ -594,7 +693,7 @@ pub(super) async fn stream_into<'c, X>(
     while let Some(next) = std::future::poll_fn(|cx| rows.as_mut().poll_next(cx)).await {
         let item = match next {
             Ok(row) => Ok(Row::new(RowInner::Sqlite(SRow::Sqlx(row))).with_local(local)),
-            Err(e) => Err(failed(e, &sql, read, started)),
+            Err(e) => Err(failed(e, &sql, &binds, read, started)),
         };
         let last = item.is_err();
         if out.send(item).await.is_err() || last {
@@ -612,12 +711,12 @@ where
     let read = super::is_read(&statement.sql);
     let local = statement.local;
     let sql = statement.sql.shared();
-    let query = prepare(statement)?;
+    let (query, binds) = prepare(statement)?;
     let started = std::time::Instant::now();
     let row = query
         .fetch_optional(executor)
         .await
-        .map_err(|e| failed(e, &sql, read, started))?;
+        .map_err(|e| failed(e, &sql, &binds, read, started))?;
     Ok(row.map(|row| Row::new(RowInner::Sqlite(SRow::Sqlx(row))).with_local(local)))
 }
 
@@ -626,12 +725,12 @@ where
     X: sqlx::Executor<'c, Database = sqlx::Sqlite>,
 {
     let sql = statement.sql.shared();
-    let query = prepare(statement)?;
+    let (query, binds) = prepare(statement)?;
     let started = std::time::Instant::now();
     let done = query
         .execute(executor)
         .await
-        .map_err(|e| failed(e, &sql, false, started))?;
+        .map_err(|e| failed(e, &sql, &binds, false, started))?;
     // `sqlite3_changes` is still that of the statement before one that changes no row.
     Ok(if crate::exec::counts_changes(&sql) {
         done.rows_affected()
@@ -1710,6 +1809,7 @@ impl Handle {
             rows: Vec::new().into_iter(),
             failed: None,
             sql: statement.sql.shared(),
+            binds: Kept::of(&statement.binds),
             local: statement.local,
             size: FIRST_CHUNK,
         };
@@ -1926,6 +2026,7 @@ pub struct DirectCursor {
     /// What stopped the read after `rows`.
     failed: Option<Error>,
     sql: Arc<str>,
+    binds: Kept,
     local: bool,
     /// Rows of the last chunk asked for.
     size: usize,
@@ -1977,7 +2078,8 @@ impl DirectCursor {
         self.rows = out.into_iter();
         self.failed = failure.map(|Failure { code, message }| {
             let error = super::by_code(Some(code.to_string()), message, Dialect::Sqlite);
-            super::attach(super::locked_for(error, took), &self.sql, None)
+            let error = super::attach(super::locked_for(error, took), &self.sql, None);
+            sent_with(error, &self.binds)
         });
     }
 }

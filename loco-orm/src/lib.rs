@@ -293,7 +293,7 @@ pub use write::dirty::{AttributeChange, ColumnRef, Key, Saved};
 pub use write::{
     Attached, Build, ChangeRow, Collection, CounterCache, Counters, Dependent, Destroy, Entry,
     Graph, InnerError, InsertMany, JoinHooks, ManyRows, Member, NestedError, NestedMany, NewRecord,
-    NewRow, NewValues, OneRow, Owner, Shared, Sibling,
+    NewRow, NewValues, OneRow, Owner, Shared, Sibling, Stamps,
 };
 
 /// The names application code uses without thinking about them: the model macros, the
@@ -404,6 +404,7 @@ pub mod __private {
         Fragment, IntoExpr, MorphAssign, Operand, Present, Text, Value,
     };
     pub use crate::filter::{Active as ActiveFilters, AttrFilter};
+    pub use crate::fixtures::FixtureRecord;
     pub use crate::inspect::Inspect;
     pub use crate::inspect::{relation_pretty, relation_text, Entry as InspectEntry};
     pub use crate::integration::{CacheFormat, CacheStamp, ParamText};
@@ -411,29 +412,31 @@ pub mod __private {
     pub use crate::load::{
         association_primary_key_of, chain_of, check_inverse, check_single, check_through,
         check_through_morph, column_name, counter_column, database_of, decode_key,
-        default_hop_scope, first_last, foreign_key_column, habtm_join_table, hops_of, keyed_hops,
-        link_scope_ast, link_scope_merge, load_by_column, load_by_keys, load_by_keys_scoped,
-        morph_hop, morph_id_column, morph_source_hop, morph_take, morph_type_column,
-        owner_only_last, same_str, scope_last, scope_link, through_owner_scope, uses_inside,
-        uses_of_type, Adopt, AdoptHead, AutoInverse, Cardinality, CollectionMark, CountName,
-        Counted, CountedAs, Declared, DeclaredStrict, Habtm, Here, Holds, HoldsCount, Hop,
-        HopScope, Include, InfoInverseOf, Inverse, InverseOf, KeyComponent, KeyField, KeyProbe,
-        LazyLoads, LinkScope, Load, LoadSet, LoadedRow, LooseMark, Many, MarkHead, MarkSet,
-        MarkUnders, MorphLoaded, MorphProbe, MorphProbeSub, MorphSeed, MorphTarget, MorphVariant,
-        MorphView, MorphWith, NestedUses, NoInverse, One, OptionalOne, OwnerScope,
-        PolymorphicInverse, PolymorphicSeeded, Preload, Reached, Reflected, RelColumn, Relation,
-        RelationInfo, SameSet, Seeded, SeededMorph, SingleCard, Strict, StrictMark, There,
-        ThroughScope, Under, UnderSet, ViaNone, With, WithCount,
+        default_hop_scope, first_last, foreign_key_column, habtm_join_table, hops_of, is_text,
+        keyed_hops, link_scope_ast, link_scope_merge, load_by_column, load_by_keys,
+        load_by_keys_scoped, morph_hop, morph_id_column, morph_source_hop, morph_take,
+        morph_type_column, owner_only_last, same_str, scope_last, scope_link, through_owner_scope,
+        uses_inside, uses_of_type, Adopt, AdoptHead, AutoInverse, Cardinality, CollectionMark,
+        CountName, Counted, CountedAs, Declared, DeclaredStrict, Habtm, Here, Holds, HoldsCount,
+        Hop, HopScope, Include, InfoInverseOf, Inverse, InverseOf, KeptMark, KeyComponent,
+        KeyField, KeyProbe, LazyLoads, LinkScope, Load, LoadSet, LoadedRow, LooseMark, Many,
+        MarkHead, MarkSet, MarkUnders, ModeAll, ModeNPlusOne, ModeNPlusOneDeclared, MorphLoaded,
+        MorphProbe, MorphProbeSub, MorphSeed, MorphTarget, MorphVariant, MorphView, MorphWith,
+        NPlusOneMark, NestedUses, NoInverse, One, OptionalOne, OwnerScope, PolymorphicInverse,
+        PolymorphicSeeded, Preload, Reached, Reflected, RelColumn, Relation, RelationInfo, SameSet,
+        Seeded, SeededMorph, SingleCard, Strict, StrictMark, StrictMode, There, ThroughScope,
+        Under, UnderSet, ViaNone, With, WithCount,
     };
     pub use crate::load::{EagerScope, EagerStep, JoinedNested};
+    pub use crate::model::bind_of;
     pub use crate::model::StiWithin;
     pub use crate::model::{__new_from_values, bind_is_blank, secure_token, SecureToken};
     pub use crate::model::{
-        related_of, related_through_of, related_unscoped_of, NPlusOneRecord, Record,
+        reference_set, related_of, related_through_of, related_unscoped_of, NPlusOneRecord, Record,
     };
     pub use crate::model::{
-        require_optional_morph, Blank, Callbacks, Column, ColumnInfo, Draft, FoundRow,
-        Instantiable, Keyed, Model, ModelTag, Morph, MorphTo, Op, OptionalMorph, Ordered,
+        require_optional_morph, Blank, Callbacks, Column, ColumnInfo, CountedParent, Draft,
+        FoundRow, Instantiable, Keyed, Model, ModelTag, Morph, MorphTo, Op, OptionalMorph, Ordered,
         ScopeNames, SoftDelete, Writable,
     };
     pub use crate::password::{
@@ -444,6 +447,7 @@ pub mod __private {
     pub use crate::query::Lockable;
     pub use crate::query::Readonly;
     pub use crate::query::SameRows;
+    pub use crate::query::ScopedQuery;
     pub use crate::query::ValuesOf;
     pub use crate::query::{parent_missing, requery, scoped, Query, Shaped};
     pub use crate::scope::Scope as ScopeOf;
@@ -472,14 +476,15 @@ pub mod __private {
     pub use crate::write::{
         count_parent, count_parent_on, count_parent_on_touch, count_parent_touch, insert,
         insert_only, insert_saved, run_dependent, run_dependent_async,
-        run_dependent_async_ensuring, run_dependent_habtm, run_dependent_through, touch_children,
-        touch_parent, touch_parent_on, unique_taken, unique_value, valid_record_in, validate_new,
-        validate_new_with, Assoc, Attached, Belongs, BelongsBoth, BelongsMorph, BelongsToOf, Built,
-        ChangeRow, ChangeSet, Changes, Collection, Dependent, Destroy, Entry, Graph, HabtmKid,
-        HabtmOf, Has, HasManyOf, HasOneOf, HookedRows, InsertMany, IntoChild, JoinHooks, Joined,
-        KeyedRows, Kid, Kids, ManyRows, Member, MorphOf, MorphVia, NewRecord, NewRow, NewValues,
-        OneRow, Owner, Owns, Parent, PartialRow, Pending, RelOf, Through, ThroughJoin,
-        ThroughManyOf, ThroughOneOf, ThroughSource, UnkeyedRows, SKIP_VALIDATION,
+        run_dependent_async_ensuring, run_dependent_habtm, run_dependent_through, stored_size,
+        touch_children, touch_parent, touch_parent_on, unique_taken, unique_value, valid_record_in,
+        validate_new, validate_new_with, Assoc, Attached, Belongs, BelongsBoth, BelongsMorph,
+        BelongsToOf, Built, ChangeRow, ChangeSet, Changes, Collection, Dependent, Destroy, Entry,
+        Graph, HabtmKid, HabtmOf, Has, HasManyOf, HasOneOf, HookedRows, InsertMany, IntoChild,
+        JoinHooks, Joined, KeyedRows, Kid, Kids, ManyRows, Member, MorphOf, MorphVia, NewRecord,
+        NewRow, NewValues, OneRow, Owner, Owns, Parent, PartialRow, Pending, RelOf, Size, Strictly,
+        Through, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource, UnkeyedRows,
+        SKIP_VALIDATION,
     };
     pub use crate::write::{delete_target, run_target_async};
     pub use crate::write::{
@@ -487,6 +492,7 @@ pub mod __private {
     };
     pub use crate::write::{normalize_binds, put_morph};
     pub use crate::write::{touch_condition, touch_parent_cols};
+    pub use crate::write::{LinkFn, LinkHabtm, LinkOf, NoLink};
     pub use loco_orm_macros::terminals;
     pub use regex::Regex;
     pub use serde;

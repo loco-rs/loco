@@ -96,6 +96,24 @@ pub trait ChangeSetOne: ChangeSet<Rows = OneRow, Model: Keyed + Writable> {
         async move { self.__unwrap().__in_update_columns(db).await }
     }
 
+    /// [`update_columns`](Self::update_columns) that also writes timestamps (Rails
+    /// `update_columns(title: "x", touch: true)`): `Stamps::now()`, `Stamps::at(time)`, and
+    /// `.and(Post::written_on)` for more columns than `updated_at`.
+    fn update_columns_touching<E>(
+        self,
+        stamps: super::Stamps<Self::Model>,
+        db: &E,
+    ) -> impl Future<Output = Result<Self::Model>> + Send
+    where
+        E: Executor + Suits<<Self::Model as Model>::Write>,
+    {
+        async move {
+            self.__unwrap()
+                .__in_update_columns_touching(stamps, db)
+                .await
+        }
+    }
+
     /// `touch` of the record: the stamps are written, this changeset's pending changes are not
     /// and stay pending.
     fn touch_saved<E>(&self, db: &E) -> impl Future<Output = Result<Saved<Self::Model>>> + Send

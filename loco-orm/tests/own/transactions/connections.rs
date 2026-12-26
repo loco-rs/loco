@@ -545,7 +545,10 @@ async fn a_schema_cache_file_is_loaded() {
     let size = db.schema_cache_size();
     assert!(size > 0);
     let path = file.0.join("schema_cache.json");
-    for (text, entries) in [(db.dump_schema_cache(), size), (" \n".to_owned(), 0)] {
+    for (text, entries) in [
+        (db.dump_schema_cache().await.unwrap(), size),
+        (" \n".to_owned(), 0),
+    ] {
         std::fs::write(&path, text).unwrap();
         let options = ConnectOptions::new(file.url())
             .schema_cache_path(&path)
@@ -815,4 +818,59 @@ async fn a_sqlite_database_is_created_with_its_directory() {
     assert!(Db::create_database(&url, None).await.unwrap());
     assert!(path.exists());
     assert!(!Db::create_database(&url, None).await.unwrap(), "it exists");
+}
+
+/// A migration under a running app: PostgreSQL refuses a prepared statement whose table changed. Outside a transaction
+/// it is prepared and sent again; inside one the error says that running the transaction again helps.
+#[tokio::test]
+async fn a_statement_prepared_before_a_migration() {
+    for options in targets("own_tx_plan").await.into_iter().skip(1) {
+        let db = Db::connect_with(options.max_connections(1)).await.unwrap();
+        run(
+            &db,
+            "CREATE TABLE rows_of (id bigserial PRIMARY KEY, title text)",
+        )
+        .await;
+        run(&db, "INSERT INTO rows_of (title) VALUES ('a')").await;
+        let read = async |db: &Db| {
+            raw::query::<(i64, String)>("SELECT * FROM rows_of WHERE id = $1")
+                .bind(1)
+                .all()
+                .on(db)
+                .await
+        };
+        let widen = async |to: &str| {
+            run(
+                &db,
+                &format!("ALTER TABLE rows_of ALTER COLUMN title TYPE {to}"),
+            )
+            .await
+        };
+        read(&db).await.unwrap();
+        widen("varchar(20)").await;
+        assert_eq!(read(&db).await.unwrap(), [(1, "a".to_owned())]);
+
+        widen("varchar(30)").await;
+        let in_one = async || {
+            db.transaction(async |tx| {
+                raw::query::<(i64, String)>("SELECT * FROM rows_of WHERE id = $1")
+                    .bind(1)
+                    .all()
+                    .on(tx)
+                    .await
+            })
+            .await
+        };
+        let refused = in_one().await.unwrap_err();
+        let Error::PreparedStatementCacheExpired(error) = &refused else {
+            panic!("{refused:?}");
+        };
+        assert_eq!(error.code.as_deref(), Some("0A000"));
+        assert!(refused
+            .to_string()
+            .contains("cached plan must not change result type"));
+        assert!(refused.statement().unwrap().contains("rows_of"));
+        assert!(refused.is_retryable());
+        assert_eq!(in_one().await.unwrap().len(), 1);
+    }
 }

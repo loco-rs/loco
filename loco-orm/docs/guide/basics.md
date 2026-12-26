@@ -1455,9 +1455,9 @@ The Rails sections of the multiple-databases guide, in this order:
   databases, load one side and pass its keys to the other
   (`Review::filter(Review::book_id.in_list(ids)).all(&analytics)`); there is nothing
   like `disable_joins` to turn on, because there is no implicit second query to disable.
-- **Schema caching.** None to configure: the ORM keeps no schema cache. Models carry
-  their columns at compile time, and `db.schema()` reads the live catalog each time you
-  ask.
+- **Schema caching.** Models carry their columns at compile time, and `db.schema()` reads the
+  live catalog each time you ask. What else is read from the catalog is kept per pool; a dump of it
+  is used only for the schema version it was taken from ([section 526](connections-and-schema.md#526-the-column-cache-columnshash-resetcolumninformation-dump)).
 - **Caveats, load balancing replicas.** `replica_url` names one replica pool. To spread
   reads over several, keep a `Vec<Db>` and pick one per request; a single `Db` does not
   balance, and does not retry a read on the primary when the replica fails.

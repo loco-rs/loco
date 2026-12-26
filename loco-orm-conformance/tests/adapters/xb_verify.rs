@@ -5,6 +5,8 @@
 
 use std::time::Duration;
 
+use crate::adapter_connection::{connected, reconnected};
+use loco_orm_conformance::models::Post;
 use loco_orm_conformance::oracle::{check_err, check_held, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
@@ -33,17 +35,20 @@ async fn adapter__test_querying_a_clean_long_failed_connection_restores_and_succ
     let cx = Cx::isolated(&["posts"]).await;
     let db = cx.db();
     let conn = db.acquire().await.unwrap();
+    connected(&conn).await;
     remote_disconnect(db, &conn).await;
     conn.clean();
     conn.set_last_activity_ago(Duration::from_secs(300));
     check("L660", &!conn.is_active().await);
     // `Post.delete_all`: not verified since checkout and not used lately, so the connection is checked first.
-    raw::execute("DELETE FROM posts")
-        .run()
+    Post::query()
+        .all_rows()
+        .delete_all()
         .on(&conn)
         .await
         .unwrap();
     check("L667", &conn.is_active().await);
+    reconnected(&conn).await;
 }
 
 #[tokio::test]
@@ -55,12 +60,14 @@ async fn adapter__test_querying_a_clean_recently_used_but_now_failed_connection_
     let cx = Cx::isolated(&["posts"]).await;
     let db = cx.db();
     let conn = db.acquire().await.unwrap();
+    connected(&conn).await;
     remote_disconnect(db, &conn).await;
     conn.clean();
     check("L676", &!conn.is_active().await);
     // Used within the verify timeout, so believed good: the statement runs, and fails.
-    let r = raw::execute("DELETE FROM posts").run().on(&conn).await;
-    check_held("L681", &["assert_raises"], r.is_err());
+    let r = Post::query().all_rows().delete_all().on(&conn).await;
+    check_err("L681", &r);
+    reconnected(&conn).await;
 }
 
 #[tokio::test]
@@ -71,6 +78,7 @@ async fn adapter__test_a_non_standarderror_interrupt_marks_the_connection_for_re
     let cx = Cx::isolated(&[]).await;
     let db = cx.db();
     let conn = db.acquire().await.unwrap();
+    connected(&conn).await;
     raw::execute("SELECT 1").run().on(&conn).await.unwrap();
     // A statement future dropped half way (a cancelled task, Rails' non-`StandardError`).
     // (`pg_sleep` does not exist on SQLite: a long recursive count stands in there.)
@@ -90,6 +98,7 @@ async fn adapter__test_a_non_standarderror_interrupt_marks_the_connection_for_re
     check_held("L691", &["assert_raises"], interrupted);
     check("L699", &!conn.is_verified());
     check("L700", &conn.seconds_since_last_activity());
+    reconnected(&conn).await;
 }
 
 #[tokio::test]
@@ -101,17 +110,21 @@ async fn adapter__test_quoting_a_string_on_a_clean_failed_connection_will_not_pr
     let cx = Cx::isolated(&["posts"]).await;
     let db = cx.db();
     let conn = db.acquire().await.unwrap();
+    connected(&conn).await;
     remote_disconnect(db, &conn).await;
     conn.clean();
     conn.set_last_activity_ago(Duration::from_secs(300));
     check("L712", &!conn.is_active().await);
-    // `quote_string("")` is text work and sends nothing; the connection is still checked before the query.
-    raw::execute("DELETE FROM posts")
-        .run()
+    // `Post.lease_connection.quote_string("")`: text work, which sends nothing.
+    let _quoted = raw::quoting::quote_string("");
+    Post::query()
+        .all_rows()
+        .delete_all()
         .on(&conn)
         .await
         .unwrap();
     check("L723", &conn.is_active().await);
+    reconnected(&conn).await;
 }
 
 #[tokio::test]

@@ -772,10 +772,19 @@ mod my_application {
     pub mod business {
         use loco_orm::prelude::*;
 
-        #[model(table_name = "companies")]
+        #[db_enum]
+        pub enum CompanyClass {
+            #[stored("Firm")]
+            Firm,
+        }
+
+        /// `Firm < Company`
+        #[model(table_name = "companies", sti(column = class, kinds = [CompanyClass::Firm]))]
         pub struct Firm {
             #[primary_key]
             pub id: i64,
+            #[column(name = "type")]
+            pub class: CompanyClass,
             pub name: Option<String>,
         }
     }
@@ -833,23 +842,25 @@ async fn modules__test_associations_spanning_cross_modules() {
     use my_application::billing::Account;
     let cx = Cx::new(MODULES_FIXTURES).await;
     let tx = cx.tx().await;
+    // `MyApplication::Billing::Account.all.merge!(order: "id").first`, then one read per association.
     let account = Account::query()
-        .includes(Account::firm)
-        .includes(Account::qualified_billing_firm)
-        .includes(Account::unqualified_billing_firm)
-        .includes(Account::nested_qualified_billing_firm)
-        .includes(Account::nested_unqualified_billing_firm)
         .order(Account::id)
         .first()
         .on(&tx)
         .await
         .unwrap()
         .unwrap();
-    check("L47", &class_of(account.firm()));
-    check("L48", &class_of(account.qualified_billing_firm()));
-    check("L49", &class_of(account.unqualified_billing_firm()));
-    check("L50", &class_of(account.nested_qualified_billing_firm()));
-    check("L51", &class_of(account.nested_unqualified_billing_firm()));
+    macro_rules! read {
+        ($key:literal, $relation:ident) => {
+            let firm = account.related(Account::$relation).first().on(&tx).await;
+            check($key, &class_of(firm.unwrap().as_ref()));
+        };
+    }
+    read!("L47", firm);
+    read!("L48", qualified_billing_firm);
+    read!("L49", unqualified_billing_firm);
+    read!("L50", nested_qualified_billing_firm);
+    read!("L51", nested_unqualified_billing_firm);
 }
 
 #[tokio::test]

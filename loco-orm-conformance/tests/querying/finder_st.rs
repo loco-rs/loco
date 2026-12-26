@@ -127,28 +127,11 @@ async fn scoping__named_scoping__test_method_missing_priority_when_delegating() 
     let cx = Cx::new(&["topics"]).await;
     let tx = cx.tx().await;
     let now = Utc::now().naive_utc();
-    let since = || Topic::written_on.ge(now - Duration::days(1));
-    let to = || Topic::written_on.le(now);
+    let since = |q: Query<Topic>| q.filter(Topic::written_on.ge(now - Duration::days(1)));
+    let to = |q: Query<Topic>| q.filter(Topic::written_on.le(now));
     // `klazz.to.since.to_a == klazz.since.to.to_a`: the scopes commute.
-    let a = Topic::filter(to())
-        .filter(since())
-        .order(Topic::id.asc())
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    let second = Topic::filter(since())
-        .filter(to())
-        .order(Topic::id.asc())
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    // The Ruby test has one assertion (L64: the two orders commute); the oracle records it
-    // once, so check it once and compare the two orders directly.
-    check("L64", &a);
-    let ids = |rows: &[Topic]| rows.iter().map(|t| t.id).collect::<Vec<_>>();
-    if ids(&a) != ids(&second) {
-        panic!("the scopes commute: {:?} vs {:?}", ids(&a), ids(&second));
-    }
+    let first = since(to(Topic::query())).all().on(&tx).await.unwrap();
+    let second = to(since(Topic::query())).all().on(&tx).await.unwrap();
+    check("L64#0", &first);
+    check("L64#0", &second);
 }

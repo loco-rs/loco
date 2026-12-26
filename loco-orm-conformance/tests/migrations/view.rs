@@ -135,12 +135,11 @@ async fn view__test_reading_2() {
     let cx = Cx::new(&["books"]).await;
     let tx = cx.tx().await;
     view(&tx, PAPERBACKS).await;
-    let names = Paperback::query()
-        .select(Paperback::name)
-        .all()
+    let books = Paperback::all()
         .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("Paperback.all: {e}"));
+    let names: Vec<_> = books.into_iter().map(|b| b.name).collect();
     check("L119", &names);
 }
 

@@ -107,7 +107,7 @@ async fn run(db: &Db, ddl: &[&str]) -> Result<()> {
         .unwrap_err();
     assert!(is_violation(&error, "Book", "reviews"), "{error:?}");
     assert!(seen.lock().unwrap().is_empty());
-    // A belongs_to read is as ever (Rails marks only a has_many's rows).
+    // A belongs_to read is allowed, and its row is not strict itself.
     let book = Book::find(one.id).on(db).await?.strict_loading_n_plus_one();
     assert_eq!(book.related(Book::author).sole().on(db).await?.name, "Ann");
     assert_eq!(book.related(Book::reviews).all().on(db).await?.len(), 1);

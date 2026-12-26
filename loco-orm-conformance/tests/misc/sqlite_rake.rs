@@ -170,9 +170,13 @@ async fn adapters__sqlite3__sqlite_rake__test_db_retrieves_charset() {
         return;
     }
     let _cx = Cx::new(&[]).await;
-    let db = Db::connect("sqlite::memory:").await.unwrap();
-    // `assert_called(connection, :encoding)`: one call to the encoding reader.
-    check("L143", &i64::from(db.charset().await.is_ok()));
+    let file = scratch("charset").join("db_create.sqlite3");
+    let cfg = DbConfig::primary(&format!("sqlite://{}", file.display()));
+    let db = Db::connect(&cfg.url).await.unwrap();
+    let (encoding,): (String,) = raw::query("PRAGMA encoding").one().on(&db).await.unwrap();
+    // `assert_called(connection, :encoding)`: the answer is the connection's encoding.
+    let charset = DatabaseTasks::charset(&cfg).await.unwrap();
+    check("L143", &i64::from(charset == encoding));
 }
 
 // `test_db_retrieves_collation` (NoMethodError: SQLite has no `collation`) is not ported: loco-orm
@@ -318,7 +322,12 @@ async fn adapters__sqlite3__sqlite_rake__test_db_create_establishes_a_connection
     let cfg = config("db_create.sqlite3", &root);
     DatabaseTasks::create_reported(&cfg).await.unwrap();
     // Rails records the configuration `establish_connection` was handed: the adapter and the database.
-    let file = root.join("db_create.sqlite3");
+    // The connection made the file, under the name the configuration gives.
+    let made: Vec<_> = std::fs::read_dir(&root)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    let file = root.join(&made[0]);
     let db = Db::connect(&format!("sqlite://{}", file.display()))
         .await
         .unwrap();

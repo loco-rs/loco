@@ -203,6 +203,8 @@ Related compile errors, all from the `#[model]` struct:
 | `` missing field `x` in initializer of `NewPost` `` (E0063) | a required column was left out of `Post::create(..)`; set it. A `None` in a nullable field of `NewPost` is left out of the INSERT |
 | ``no method named `title` found`` on `Post::new()` / `.change()` | per-field setters are gone: `.set(Post::title, v)`, and `.set(Comment::post, &post)` for a relation |
 | ``cannot write column `x` of `M`: it has no setter`` (E0277) | the column is `readonly` or the `lock_version` column; the ORM writes it, you do not |
+| ``associated constant `x` is private`` (E0624) | `Post::x` is as visible as the field `x`. Make the field `pub(crate)` or `pub`, or put the query on the model's `impl`. On `#[model]` with an association, `x` is the other model's key or counter column |
+| ``x is marked as readonly`` (at run time, `Error::ReadonlyAttribute`) | an association writer, nested attributes, a touch or a counter would change a `readonly` column of a stored record; build a new record, or drop `readonly` from the column |
 
 ## 8. A private module path that looks public
 
@@ -407,6 +409,8 @@ client or driver, hashing, image work, a long loop.
 | `` `console` needs the `console` cargo feature `` | Put `console` in `default` under `[features]`, or build with that feature on. |
 | `could not decrypt the production credentials` | `LOCO_MASTER_KEY` or `config/credentials/<env>.key` is not the key the file was written with. The variable wins over the file. |
 | `` `Post` is marked for strict_loading `` | The code reads an association that was not loaded. Add `.preload(Post::comments)` to the query. |
+| `Environment data not found in the schema` from `db drop`, `reset`, `truncate`, `seed --reset` or `schema load` | The database has migrations and does not say which environment it belongs to. Run `cargo loco db migrate` on it once. |
+| `You are attempting to modify a database that was last run in ..` | The config points at a database of another environment. Check `database.uri` before you go on; `DISABLE_DATABASE_ENVIRONMENT_CHECK=1` runs the command anyway. |
 | `400`, `415` or `422` with `{"error":"Bad Request"}` | The body could not be parsed. In development `debug.exception` in the answer says why (``missing field `title` ``); in production `error` in the request's log line does. |
 | `403` and `blocked host` in the log | Add the host to `server.hosts` in `config/<env>.yaml`. |
 

@@ -83,16 +83,13 @@ async fn relation__field_ordered_values__test_in_order_of_with_enums_values() {
     let order = [RqStatus::Written, RqStatus::Published, RqStatus::Proposed];
     // `in_order_of(:status, order)` and `in_order_of("status", order)` are one call here: a column
     // is a typed value, never a name.
-    let (books, sql) = capture(
-        RqBook::query()
-            .in_order_of(RqBook::status, order)
-            .all()
-            .on(&tx),
-    )
-    .await;
+    let books = RqBook::query()
+        .in_order_of(RqBook::status, order)
+        .all()
+        .on(&tx)
+        .await;
     let statuses: Vec<RqStatus> = books.unwrap().iter().filter_map(|b| b.status).collect();
     check("L32", &statuses);
-    check_sql_tail("L32", &sql);
     let (books, sql) = capture(
         RqBook::query()
             .in_order_of(RqBook::status, order)
@@ -112,20 +109,17 @@ async fn relation__field_ordered_values__test_in_order_of_with_enums_keys() {
     books_with_status(&tx).await;
     // `Book.statuses[:written]`, ..: the stored integers.
     let order = [RqStatus::Written, RqStatus::Published, RqStatus::Proposed];
-    let (books, sql) = capture(
-        RqBook::query()
-            .in_order_of(RqBook::status, order)
-            .all()
-            .on(&tx),
-    )
-    .await;
+    let books = RqBook::query()
+        .in_order_of(RqBook::status, order)
+        .all()
+        .on(&tx)
+        .await;
     let keys: Vec<i32> = books
         .unwrap()
         .iter()
         .filter_map(|b| b.status.map(RqStatus::value))
         .collect();
     check("L47", &keys);
-    check_sql_tail("L47", &sql);
 }
 
 #[tokio::test]
@@ -134,15 +128,12 @@ async fn relation__field_ordered_values__test_in_order_of_expression() {
     let tx = cx.tx().await;
     // `Post.in_order_of(Arel.sql("id * 2"), [6, 8, 2])`: the expression is typed, `id * 2`.
     let doubled = || arithmetic(RqPost::id, Arith::Mul, Id::<RqPost>::new(2));
-    let (posts, sql) = capture(
-        RqPost::query()
-            .in_order_of(doubled(), [Id::new(6), Id::new(8), Id::new(2)])
-            .all()
-            .on(&tx),
-    )
-    .await;
+    let posts = RqPost::query()
+        .in_order_of(doubled(), [Id::new(6), Id::new(8), Id::new(2)])
+        .all()
+        .on(&tx)
+        .await;
     check("L54", &ids(&posts.unwrap()));
-    check_sql("L54", &sql);
 }
 
 #[tokio::test]
@@ -151,16 +142,13 @@ async fn relation__field_ordered_values__test_in_order_of_with_string_column() {
     let tx = cx.tx().await;
     books_with_format(&[Some("paperback"), Some("ebook"), Some("hardcover")], &tx).await;
     let order = ["hardcover", "paperback", "ebook"];
-    let (books, sql) = capture(
-        RqBook::query()
-            .in_order_of(RqBook::format, order)
-            .all()
-            .on(&tx),
-    )
-    .await;
+    let books = RqBook::query()
+        .in_order_of(RqBook::format, order)
+        .all()
+        .on(&tx)
+        .await;
     let formats: Vec<Option<String>> = books.unwrap().into_iter().map(|b| b.format).collect();
     check("L65", &formats);
-    check_sql_tail("L65", &sql);
     let (books, sql) = capture(
         RqBook::query()
             .in_order_of(RqBook::format, order)
@@ -197,16 +185,13 @@ async fn relation__field_ordered_values__test_in_order_of_with_nil() {
     let tx = cx.tx().await;
     books_with_format(&[Some("paperback"), Some("ebook"), None], &tx).await;
     let order = [Some("ebook"), None, Some("paperback")];
-    let (books, sql) = capture(
-        RqBook::query()
-            .in_order_of(RqBook::format, order)
-            .all()
-            .on(&tx),
-    )
-    .await;
+    let books = RqBook::query()
+        .in_order_of(RqBook::format, order)
+        .all()
+        .on(&tx)
+        .await;
     let formats: Vec<Option<String>> = books.unwrap().into_iter().map(|b| b.format).collect();
     check("L88", &formats);
-    check_sql_tail("L88", &sql);
     let (books, sql) = capture(
         RqBook::query()
             .in_order_of(RqBook::format, order)

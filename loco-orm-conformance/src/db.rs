@@ -363,6 +363,11 @@ impl Cx {
         file: bool,
         clock: ClockChoice,
     ) -> Self {
+        // The template is built, and what earlier runs left is dropped, by the first test of a process: that can take
+        // longer than a test may wait for the lock, so it comes before the lock.
+        if Dialect::current() == Dialect::Postgres {
+            set_up_pg(cluster).await;
+        }
         // The permit is handed back by `Drop for Cx` (a guard field would make every
         // test trip clippy's significant-drop lint).
         tokio::time::timeout(ACQUIRE_TIMEOUT, SERIAL.acquire())
@@ -839,17 +844,34 @@ pub fn pg_database_name() -> String {
 /// The per-process clone, built on first use.
 static PG_DB: Mutex<Option<String>> = Mutex::new(None);
 
-async fn postgres(arel: bool, clock: &ClockChoice) -> Db {
-    let existing = PG_DB.lock().unwrap_or_else(PoisonError::into_inner).clone();
-    let name = if let Some(n) = existing {
-        n
-    } else {
-        let n = build_pg(Cluster::Main)
-            .await
-            .unwrap_or_else(|e| panic!("oracle: Postgres setup failed: {e}"));
-        *PG_DB.lock().unwrap_or_else(PoisonError::into_inner) = Some(n.clone());
-        n
+/// Build the template on `cluster` (and, on the main server, the per-process clone), once per process. The other
+/// tests wait here for the one that does.
+async fn set_up_pg(cluster: Cluster) {
+    static BUILDING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let built = || {
+        let slot = template_slot(cluster).lock();
+        slot.unwrap_or_else(PoisonError::into_inner).is_some()
     };
+    if built() {
+        return;
+    }
+    let turn = BUILDING.lock().await;
+    if !built() {
+        let (template, clone) = build_pg(cluster)
+            .await
+            .unwrap_or_else(|e| panic!("oracle: PostgreSQL setup failed: {e}"));
+        if cluster == Cluster::Main {
+            *PG_DB.lock().unwrap_or_else(PoisonError::into_inner) = Some(clone);
+        }
+        let slot = template_slot(cluster).lock();
+        *slot.unwrap_or_else(PoisonError::into_inner) = Some(template);
+    }
+    drop(turn);
+}
+
+async fn postgres(arel: bool, clock: &ClockChoice) -> Db {
+    set_up_pg(Cluster::Main).await;
+    let name = pg_database_name();
     let extra = if arel {
         "options=-c%20search_path%3Darel"
     } else {
@@ -879,21 +901,7 @@ async fn postgres_private(id: &str) -> (Db, String) {
 }
 
 async fn postgres_private_on(cluster: Cluster, id: &str) -> (Db, String) {
-    // Builds the template (and, on the main server, the per-process clone) on first use.
-    match cluster {
-        Cluster::Main => drop(postgres(false, &ClockChoice::System).await),
-        Cluster::Pg18 => {
-            let built = PG18_TEMPLATE
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .is_some();
-            if !built {
-                build_pg(Cluster::Pg18)
-                    .await
-                    .unwrap_or_else(|e| panic!("oracle: PostgreSQL 18 setup failed: {e}"));
-            }
-        }
-    }
+    set_up_pg(cluster).await;
     let tpl = template_slot(cluster)
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
@@ -970,7 +978,8 @@ fn drop_private_on(cluster: Cluster, name: &str) {
     .join();
 }
 
-async fn build_pg(cluster: Cluster) -> Result<String, sqlx::Error> {
+/// The names of the template and of the per-process clone.
+async fn build_pg(cluster: Cluster) -> Result<(String, String), sqlx::Error> {
     let schema = read(&oracle::root().join("oracle/schema/postgres.sql"));
     let tpl = format!(
         "orm_conf_tpl_{:012x}",
@@ -1043,15 +1052,12 @@ async fn build_pg(cluster: Cluster) -> Result<String, sqlx::Error> {
                 )))
                 .await?;
         }
-        *template_slot(cluster)
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner) = Some(tpl.clone());
         Ok::<_, sqlx::Error>(())
     }
     .await;
     admin.execute("SELECT pg_advisory_unlock(7310071)").await?;
     admin.close().await?;
-    result.map(|()| clone)
+    result.map(|()| (tpl, clone))
 }
 
 // ---- fixtures ----------------------------------------------------------------------

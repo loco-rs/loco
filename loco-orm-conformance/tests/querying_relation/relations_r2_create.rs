@@ -3,14 +3,21 @@
 //! `first_or_create` is `Query::first_or_create`, which returns the row and whether it was
 //! created. Rails' `first_or_create` hands back an unsaved record when the validation fails and
 //! `first_or_create!` raises; a typed `create` is the error in both, so `persisted?` is
-//! `is_ok()`. `assert_kind_of` has no counterpart (the type says it). A block that sets
+//! `is_ok()`. `assert_kind_of` is left out by name (the type says it). A block that sets
 //! attributes is the `new` argument; `enable_count` / `total_count` (an `after_create` counter
 //! on `Bird`) is not part of the typed model, so the block rows are ported without it.
 
 use loco_orm_conformance::ar::assoc::y1::YBird;
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["authors", "author_addresses", "topics", "posts", "comments"];
+
+/// Why `assert_kind_of Bird, bird` is not asked.
+const A_BIRD: &str = "a row of a `YBird` query is a `YBird` by its type";
+
+/// Why `assert_kind_of Array, birds` is not asked.
+const A_VEC: &str = "`first_or_create_many` answers a `Vec` by its type";
 
 fn green() -> Query<YBird> {
     YBird::query().filter(YBird::color.eq("green"))
@@ -24,6 +31,7 @@ async fn relations__test_first_or_create() {
         .first_or_create(YBird::new().set(YBird::name, "parrot"))
         .on(&tx)
         .await;
+    unchecked("L1388", &["assert_kind_of"], A_BIRD);
     check("L1389", &parrot.is_ok());
     let (parrot, _) = parrot.unwrap();
     check("L1390", &parrot.name);
@@ -32,6 +40,7 @@ async fn relations__test_first_or_create() {
         .first_or_create(YBird::new().set(YBird::name, "parakeet"))
         .on(&tx)
         .await;
+    unchecked("L1394", &["assert_kind_of"], A_BIRD);
     check("L1395", &same.is_ok());
     check("L1396", &same.map(|(b, _)| b).ok());
     let canary = YBird::query()
@@ -49,9 +58,16 @@ async fn relations__test_first_or_create() {
 async fn relations__test_first_or_create_with_no_parameters() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // The name is required, so nothing is stored: not `persisted?`.
+    // The name is required: Rails answers the unsaved bird, loco-orm the validation error.
     let parrot = green().first_or_create(YBird::new()).on(&tx).await;
-    check("L1406", &parrot.is_err());
+    unchecked(
+        "L1405",
+        &["assert_kind_of"],
+        "a row that is not stored is an error, not a record",
+    );
+    let refused = matches!(parrot, Err(loco_orm::Error::Validation(_)));
+    let stored = YBird::query().count().on(&tx).await.unwrap();
+    check("L1406", &(refused && stored == 0));
     check("L1407", &green().scope_for_create().get(YBird::color));
 }
 
@@ -67,6 +83,7 @@ async fn relations__test_first_or_create_with_array() {
         .on(&tx)
         .await
         .unwrap();
+    unchecked("L1429", &["assert_kind_of"], A_VEC);
     for bird in &several {
         check("L1430", &(*bird.id.get() > 0));
     }
@@ -78,6 +95,8 @@ async fn relations__test_first_or_create_with_array() {
         .on(&tx)
         .await
         .unwrap();
+    // `assert_kind_of Bird, same_parrot`: one bird, not the two of the list.
+    check_held("L1433", &["assert_kind_of"], same.len() == 1);
     check("L1434", &same.first().cloned());
 }
 
@@ -89,6 +108,7 @@ async fn relations__test_first_or_create_bang_with_valid_options() {
         .first_or_create(YBird::new().set(YBird::name, "parrot"))
         .on(&tx)
         .await;
+    unchecked("L1439", &["assert_kind_of"], A_BIRD);
     check("L1440", &parrot.is_ok());
     let (parrot, _) = parrot.unwrap();
     check("L1441", &parrot.name);
@@ -97,6 +117,7 @@ async fn relations__test_first_or_create_bang_with_valid_options() {
         .first_or_create(YBird::new().set(YBird::name, "parakeet"))
         .on(&tx)
         .await;
+    unchecked("L1445", &["assert_kind_of"], A_BIRD);
     check("L1446", &same.is_ok());
     check("L1447", &same.map(|(b, _)| b).ok());
 }
@@ -144,6 +165,7 @@ async fn relations__test_first_or_create_bang_with_valid_array() {
         .on(&tx)
         .await
         .unwrap();
+    unchecked("L1483", &["assert_kind_of"], A_VEC);
     for bird in &several {
         check("L1484", &(*bird.id.get() > 0));
     }
@@ -155,6 +177,7 @@ async fn relations__test_first_or_create_bang_with_valid_array() {
         .on(&tx)
         .await
         .unwrap();
+    check_held("L1487", &["assert_kind_of"], same.len() == 1);
     check("L1488", &same.first().cloned());
 }
 
@@ -177,13 +200,8 @@ async fn relations__test_first_or_create_bang_with_invalid_array() {
 async fn relations__test_find_or_create_by() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let none = YBird::query()
-        .filter(YBird::name.eq("bob"))
-        .first()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L1535", &none);
+    let none = YBird::query().find_by(YBird::name.eq("bob")).on(&tx).await;
+    check("L1535", &none.unwrap());
     let bird = YBird::query()
         .find_or_create_by(YBird::name.eq("bob"), YBird::new())
         .on(&tx)
@@ -200,13 +218,8 @@ async fn relations__test_find_or_create_by() {
 async fn relations__test_find_or_create_by_with_block() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let none = YBird::query()
-        .filter(YBird::name.eq("bob"))
-        .first()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L1575", &none);
+    let none = YBird::query().find_by(YBird::name.eq("bob")).on(&tx).await;
+    check("L1575", &none.unwrap());
     // The block sets `color`: it is the `new` argument.
     let bird = YBird::query()
         .find_or_create_by(
@@ -220,8 +233,10 @@ async fn relations__test_find_or_create_by_with_block() {
     check("L1581", &bird.name);
     check("L1582", &bird.color);
     let again = YBird::query()
-        .filter(YBird::color.eq("blue"))
-        .find_or_create_by(YBird::name.eq("bob"), YBird::new())
+        .find_or_create_by(
+            YBird::name.eq("bob") & YBird::color.eq("blue"),
+            YBird::new(),
+        )
         .on(&tx)
         .await;
     check("L1584", &again.map(|(b, _)| b).ok());

@@ -12,7 +12,7 @@ use std::{collections::HashMap, path::Path, time::Duration};
 
 use futures_util::future::BoxFuture;
 use loco_orm::{
-    migrate::{DatabaseTasks, DbConfig, MigrationState, Migrator, Status},
+    migrate::{DatabaseTasks, DbConfig, EnvConfigs, MigrationState, Migrator, Status},
     Db, Writable,
 };
 
@@ -24,11 +24,13 @@ mod run_tests;
 mod runs;
 #[cfg(test)]
 mod scope_tests;
+mod selector;
 
 pub use clock::OrmClock;
 
 pub use runs::MigrationFailed;
 pub(crate) use runs::{repair, rollback, show_status, Runs};
+pub use selector::SelectDatabase;
 
 use crate::{
     app::{
@@ -41,13 +43,11 @@ use crate::{
     Result,
 };
 
-/// Tables Loco itself owns (cache, queue, session store, migration bookkeeping): left
-/// out of `cargo loco db schema` and never truncated as app data.
+/// Tables Loco itself owns (cache, queue, session store): left out of `cargo loco db schema`.
+/// The migrator's own two are known to the `Db`, under the names it was given.
 pub(crate) const IGNORED_TABLES: &[&str] = &[
-    "schema_migrations",
     // Where Loco 1.x recorded migrations.
     "seaql_migrations",
-    "ar_internal_metadata",
     "loco_cache",
     "loco_sessions",
     "pg_loco_queue",
@@ -196,6 +196,15 @@ pub type OpenNamed = fn(
 /// [`connect`], in a test too.
 #[doc(hidden)]
 pub async fn open(config: &config::Database, clock: &crate::clock::Clock) -> Result<Db> {
+    open_for(None, config, clock).await
+}
+
+/// [`open`] for the app of `environment`, which its migrator stores in the database.
+pub(crate) async fn open_for(
+    environment: Option<&Environment>,
+    config: &config::Database,
+    clock: &crate::clock::Clock,
+) -> Result<Db> {
     let mut options = loco_orm::ConnectOptions::new(config.uri.clone())
         .max_connections(config.max_connections)
         .min_connections(config.min_connections)
@@ -208,6 +217,9 @@ pub async fn open(config: &config::Database, clock: &crate::clock::Clock) -> Res
         // A comment with the request's id makes each statement a new
         // one, which a cache of prepared statements would fill up with.
         options = options.prepared_statements(false);
+    }
+    if let Some(environment) = environment {
+        options = options.environment(environment.to_string());
     }
     if let Some(replica) = &config.replica_uri {
         options = options.replica_url(replica.clone());
@@ -343,14 +355,70 @@ fn queue_database(config: &config::Config) -> Option<&str> {
         .filter(|uri| *uri != config.database.uri)
 }
 
-/// Drop the database (Rails `db:drop`): `Dropped database 'name'`. Refused in production,
-/// and while another session is connected to a PostgreSQL database.
+/// Whether the user turned the check of the stored environment off.
+fn environment_check_disabled() -> bool {
+    std::env::var_os(env_vars::DISABLE_ENVIRONMENT_CHECK).is_some()
+}
+
+/// Rails' `db:check_protected_environments` for databases that are not open: refuse them unless each was
+/// last migrated in `environment`, and that is not production.
+async fn check_databases(uris: &[&str], environment: &Environment) -> Result<()> {
+    if environment_check_disabled() {
+        return Ok(());
+    }
+    let environment = environment.to_string();
+    let databases = uris.iter().map(|uri| DbConfig::primary(uri)).collect();
+    let configs = EnvConfigs::new().env(&environment, databases);
+    DatabaseTasks::new("db")
+        .check_protected_databases(&configs, &environment)
+        .await?;
+    Ok(())
+}
+
+/// Rails' `db:check_protected_environments`, before a command empties `db`: refuse it unless it was last
+/// migrated in `environment`, and that is not production.
 ///
 /// # Errors
 ///
-/// In production, when there is no such database, or the server refuses.
+/// [`loco_orm::Error::ProtectedEnvironment`], [`loco_orm::Error::EnvironmentMismatch`] or
+/// [`loco_orm::Error::NoEnvironmentInSchema`], or when the database cannot be read.
+pub(crate) async fn check_environment(db: &Db, environment: &Environment) -> Result<()> {
+    if environment_check_disabled() {
+        return Ok(());
+    }
+    DatabaseTasks::new("db")
+        .check_protected_environments(db, &environment.to_string())
+        .await?;
+    Ok(())
+}
+
+/// [`check_environment`] for the switches of the config that empty the database at boot: the config
+/// says it for this environment, so only a database of another one is refused.
+async fn check_environment_of_boot(db: &Db, environment: &Environment) -> Result<()> {
+    if environment_check_disabled() {
+        return Ok(());
+    }
+    match DatabaseTasks::new("db")
+        .protected_environments(&[])
+        .check_protected_environments(db, &environment.to_string())
+        .await
+    {
+        Err(loco_orm::Error::NoEnvironmentInSchema) | Ok(()) => Ok(()),
+        Err(refused) => Err(refused.into()),
+    }
+}
+
+/// Drop the database (Rails `db:drop`): `Dropped database 'name'`. Refused in production,
+/// for a database that was last migrated in another environment, and while another session is
+/// connected to a PostgreSQL database.
+///
+/// # Errors
+///
+/// In production, for a database of another environment, when there is no such database, or the
+/// server refuses.
 pub async fn drop(db_uri: &str, environment: &Environment) -> Result<String> {
     refuse_in_production(environment, "db drop")?;
+    check_databases(&[db_uri], environment).await?;
     Ok(DatabaseTasks::drop_reported(&DbConfig::primary(db_uri))
         .await?
         .to_string())
@@ -361,16 +429,22 @@ pub async fn drop(db_uri: &str, environment: &Environment) -> Result<String> {
 ///
 /// # Errors
 ///
-/// As [`drop`]. The queue's database goes also when there is no database of the
-/// app, but not when the server refuses to drop the app's.
+/// As [`drop`], for either database, before one of them goes. The queue's database goes also when
+/// there is no database of the app, but not when the server refuses to drop the app's.
 #[cfg(any(feature = "cli", test))]
 pub(crate) async fn drop_all(
     config: &config::Config,
     environment: &Environment,
 ) -> Result<Vec<String>> {
     refuse_in_production(environment, "db drop")?;
+    let queue = queue_database(config);
+    let all: Vec<&str> = [Some(config.database.uri.as_str()), queue]
+        .into_iter()
+        .flatten()
+        .collect();
+    check_databases(&all, environment).await?;
     let app = Db::drop_database(&config.database.uri).await?;
-    let queue = match queue_database(config) {
+    let queue = match queue {
         Some(uri) => Db::drop_database(uri).await?.then_some(uri),
         None => None,
     };
@@ -701,7 +775,7 @@ pub(crate) async fn say_unconverted_values(db: &Db) -> Result<()> {
 }
 
 /// `cargo loco db migrations import`: print what carrying the records of `seaql_migrations`
-/// over to `schema_migrations` does, then do it unless `dry_run` is set.
+/// over to the ledger does, then do it unless `dry_run` is set.
 ///
 /// # Errors
 ///
@@ -721,8 +795,9 @@ pub(crate) async fn import_migrations(hooks: AnyApp, db: &Db, dry_run: bool) -> 
     } else {
         let count = migrator.import().await?.imported.len();
         crate::say::say_args(format_args!(
-            "Recorded {count} migration{} in schema_migrations",
-            if count == 1 { "" } else { "s" }
+            "Recorded {count} migration{} in {}",
+            if count == 1 { "" } else { "s" },
+            migrator.ledger_table_name()
         ));
     }
     say_unconverted_values(db).await
@@ -831,7 +906,8 @@ pub(crate) async fn check_unapplied(hooks: AnyApp, db: &Db) -> crate::doctor::Ch
 ///
 /// `dangerously_recreate` resets the schema; otherwise `auto_migrate` migrates and
 /// `dangerously_truncate` calls [`Hooks::truncate`]. Each of them first refuses a database
-/// Loco 1.x migrated whose records were not carried over ([`check_imported`]).
+/// Loco 1.x migrated whose records were not carried over ([`check_imported`]), and the two
+/// `dangerously_` ones a database that was last migrated in another environment.
 ///
 /// With `auto_migrate` off, such a database is refused too, and a warning names the migrations
 /// that are not applied. At the end, a warning names the columns that still hold values in the form of 1.x ([`unconverted_values`]).
@@ -853,6 +929,10 @@ pub fn converge_of<'a>(
 }
 
 async fn converge_in(hooks: AnyApp, ctx: &AppContext, config: &config::Database) -> Result<()> {
+    if config.dangerously_recreate || config.dangerously_truncate {
+        // Before the migrations, which store this environment.
+        check_environment_of_boot(&ctx.db, &ctx.environment).await?;
+    }
     if config.dangerously_recreate {
         record_start(ctx, || vec!["recreate the schema".to_string()]);
         tracing::info!("recreating schema");

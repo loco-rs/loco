@@ -432,6 +432,11 @@ pub struct Pirate {
 }
 ```
 
+A readonly foreign key is kept by the association writers too. `post.assoc(Post::author).set(&other)`,
+`author.assoc(Author::posts).push(&post)` with a stored `post`, nested attributes and a `Graph` that would
+move a stored record return `Error::ReadonlyAttribute` and write nothing. As in Rails, letting children of
+a `has_many` go (`remove`, `clear`, `dependent = nullify`) still sets the key to NULL.
+
 `Pirate::query_constraints_list()` is `None` (a model has one
 key column; `query_constraints` is a gap). A class-level verb inside `scoping { }` is an
 explicit query: `Topic::filter(scope).filter(Topic::id.eq(id)).first().on(db).await.required()`.
@@ -503,7 +508,7 @@ are `add(col, n)` with the sign of `n`. Counter caches over a composite-key rela
 
 **`annotate` writes a SQL comment.** `Query::annotate("note")` (and the same on a projected
 `Select`) adds `/* note */` after the select's own clauses and before `ORDER BY`, `LIMIT` and a lock,
-as Rails does. Repeats are dropped, `merge` appends the other query's notes, and `/*` or `*/`
+as Rails does. Repeats and blank notes are dropped, `merge` appends the other query's notes, and `/*` or `*/`
 inside a note are spaced apart (`/ *`, `* /`); a note that is already a comment loses its own
 delimiters. Only selects carry the comment.
 

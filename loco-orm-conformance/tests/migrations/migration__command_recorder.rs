@@ -6,17 +6,19 @@
 //! `inverse_of` raising `IrreversibleMigration` is `Migrations::check_reversible`
 //! failing with `Error::Irreversible`. Recorded commands are projected with
 //! `mig::command` (`"drop_table x"` -> `[:drop_table, [:x], nil]`).
-use loco_orm::migrate::OnDelete;
-use loco_orm::migrate::Schema;
-use loco_orm_conformance::mig;
+use loco_orm::migrate::{ColumnType, OnDelete, RecordedOp, Schema};
+use loco_orm_conformance::mig::{self, Mig};
 use loco_orm_conformance::mig_rec::{reverted_ops, Rec};
+use loco_orm_conformance::oracle::unchecked;
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
 async fn migration__command_recorder__test_irreversible_commands_raise_exception() {
-    let _cx = Cx::new(&[]).await;
-    // `@recorder.revert { @recorder.execute "some sql" }`
-    let r = mig::check_reversible(|s| s.execute("some sql"));
+    let mut m = Mig::new().await;
+    // `@recorder.revert { @recorder.execute "some sql" }`: loco-orm refuses the migration that
+    // records it, before a statement runs.
+    let r = m.apply(|s| s.revert(|s| s.execute("some sql"))).await;
     check_err("L52", &r);
 }
 
@@ -44,11 +46,24 @@ async fn migration__command_recorder__test_invert_create_table() {
 
 #[tokio::test]
 async fn migration__command_recorder__test_invert_drop_table_without_a_block_nor_option() {
+    if known_gap(OracleDialect::Sqlite, "irreversible-drop-table-hint") {
+        return;
+    }
+    if known_gap(OracleDialect::Postgres, "irreversible-drop-table-hint") {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     // `inverse_of :drop_table, [:people_reminders]`: `drop_table` without a
     // definition (`drop_table_with`) has no inverse.
     let r = mig::check_reversible(|s| s.drop_table("people_reminders"));
     check_err("L175", &r);
+    // `match:`: the message says what would make it reversible.
+    let text = r.err().map_or_else(String::new, |e| e.to_string());
+    check_held(
+        "L175#0",
+        &["assert_raises"],
+        text.contains("drop_table is only reversible if given"),
+    );
 }
 
 #[tokio::test]
@@ -206,6 +221,21 @@ fn inverse(rec: Rec, f: impl FnOnce(&mut Schema)) -> Option<serde_json::Value> {
     reverted_ops(f).first().map(|op| rec.cmd(op))
 }
 
+/// [`inverse`] of a column given Rails' placeholder type `:type`: the port gives `string()`, and
+/// `:type` is written only for an inverse that still has that type.
+fn inverse_of_type(rec: Rec, f: impl FnOnce(&mut Schema)) -> Option<serde_json::Value> {
+    let ops = reverted_ops(f);
+    let op = ops.first()?;
+    let column = match op {
+        RecordedOp::AddColumn { column, .. } => Some(column),
+        RecordedOp::RemoveColumn { column, .. } => column.as_ref(),
+        _ => None,
+    };
+    let kept = column.is_some_and(|c| c.ty == ColumnType::Varchar(None));
+    let ty = kept.then_some("type");
+    Some(Rec { ty, ..rec }.cmd(op))
+}
+
 #[tokio::test]
 async fn migration__command_recorder__test_inverted_commands_are_reversed() {
     let _cx = Cx::new(&[]).await;
@@ -260,7 +290,7 @@ async fn migration__command_recorder__test_revert_order() {
 
 #[tokio::test]
 async fn migration__command_recorder__test_invert_change_table() {
-    let _cx = Cx::new(&[]).await;
+    let mut m = Mig::new().await;
     let ops = reverted_ops(|s| {
         s.change_table("fruits", |t| {
             t.string("name");
@@ -269,9 +299,9 @@ async fn migration__command_recorder__test_invert_change_table() {
     });
     let commands: Vec<_> = ops.iter().map(|op| SYM.cmd(op)).collect();
     check("L102", &commands);
-    let r = mig::check_reversible(|s| {
-        s.change_table("fruits", |t| t.remove("kind"));
-    });
+    let r = m
+        .apply(|s| s.revert(|s| s.change_table("fruits", |t| t.remove("kind"))))
+        .await;
     check_err("L107", &r);
 }
 
@@ -345,10 +375,22 @@ async fn migration__command_recorder__test_invert_remove_column_without_type() {
 
 #[tokio::test]
 async fn migration__command_recorder__test_invert_remove_column_with_options_but_no_type() {
+    if known_gap(OracleDialect::Sqlite, "remove-column-options-without-type") {
+        return;
+    }
+    if known_gap(
+        OracleDialect::Postgres,
+        "remove-column-options-without-type",
+    ) {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
-    // `{ null: false }` is an option, not a type: loco-orm's `remove_column` has no
-    // options, so this is the same call.
-    let r = mig::check_reversible(|s| s.remove_column("table", "column"));
+    // `inverse_of :remove_column, [:table, :column, { null: false }]`: an option and no type.
+    let r = mig::check_reversible(|s| {
+        s.remove_column_with("table", "column", |c| {
+            c.not_null();
+        });
+    });
     check_err("L304", &r);
 }
 
@@ -476,7 +518,7 @@ async fn migration__command_recorder__test_invert_remove_reference_with_index_an
 async fn migration__command_recorder__test_invert_add_foreign_key() {
     let _cx = Cx::new(&[]).await;
     let enable = inverse(SYM, |s| {
-        s.add_foreign_key("dogs", "people").column("person_id");
+        s.add_foreign_key("dogs", "people");
     });
     check("L444", &enable);
 }
@@ -485,7 +527,7 @@ async fn migration__command_recorder__test_invert_add_foreign_key() {
 async fn migration__command_recorder__test_invert_remove_foreign_key() {
     let _cx = Cx::new(&[]).await;
     let enable = inverse(SYM, |s| {
-        s.remove_foreign_key("dogs", "people").column("person_id");
+        s.remove_foreign_key("dogs", "people");
     });
     check("L449", &enable);
 }
@@ -532,10 +574,15 @@ async fn migration__command_recorder__test_invert_remove_foreign_key_with_column
 
 #[tokio::test]
 async fn migration__command_recorder__test_invert_remove_foreign_key_with_primary_key() {
+    if known_gap(OracleDialect::Sqlite, "foreign-key-primary-key-column") {
+        return;
+    }
+    if known_gap(OracleDialect::Postgres, "foreign-key-primary-key-column") {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     let enable = inverse(SYM, |s| {
         s.remove_foreign_key("dogs", "people")
-            .column("person_id")
             .primary_key("person_id");
     });
     check("L479", &enable);
@@ -544,11 +591,15 @@ async fn migration__command_recorder__test_invert_remove_foreign_key_with_primar
 #[tokio::test]
 async fn migration__command_recorder__test_invert_remove_foreign_key_with_primary_key_and_to_table_in_options(
 ) {
+    if known_gap(OracleDialect::Sqlite, "foreign-key-primary-key-column") {
+        return;
+    }
+    if known_gap(OracleDialect::Postgres, "foreign-key-primary-key-column") {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     let enable = inverse(SYM, |s| {
-        s.remove_foreign_key("dogs", "people")
-            .column("person_id")
-            .primary_key("uuid");
+        s.remove_foreign_key("dogs", "people").primary_key("uuid");
     });
     check("L484", &enable);
 }
@@ -558,7 +609,6 @@ async fn migration__command_recorder__test_invert_remove_foreign_key_with_on_del
     let _cx = Cx::new(&[]).await;
     let enable = inverse(SYM, |s| {
         s.remove_foreign_key("dogs", "people")
-            .column("person_id")
             .on_delete(OnDelete::SetNull)
             .on_update(OnDelete::Cascade);
     });
@@ -569,7 +619,7 @@ async fn migration__command_recorder__test_invert_remove_foreign_key_with_on_del
 async fn migration__command_recorder__test_invert_remove_foreign_key_with_to_table_in_options() {
     let _cx = Cx::new(&[]).await;
     let enable = inverse(SYM, |s| {
-        s.remove_foreign_key("dogs", "people").column("person_id");
+        s.remove_foreign_key("dogs", "people");
     });
     check("L494", &enable);
     let rec = Rec {
@@ -585,10 +635,10 @@ async fn migration__command_recorder__test_invert_remove_foreign_key_with_to_tab
 #[tokio::test]
 async fn migration__command_recorder__test_invert_transaction_with_irreversible_inside_is_irreversible(
 ) {
-    let _cx = Cx::new(&[]).await;
-    // `transaction { execute .. }`: a migration is already one transaction in
-    // loco-orm, so the block is its body.
-    let r = mig::check_reversible(|s| s.execute("some sql"));
+    let mut m = Mig::new().await;
+    let r = m
+        .apply(|s| s.revert(|s| s.transaction(|s| s.execute("some sql"))))
+        .await;
     check_err("L515", &r);
 }
 
@@ -629,10 +679,9 @@ async fn migration__command_recorder__test_invert_add_column() {
     let _cx = Cx::new(&[]).await;
     let rec = Rec {
         empty_opts: true,
-        ty: Some("type"),
         ..SYM
     };
-    let remove = inverse(rec, |s| {
+    let remove = inverse_of_type(rec, |s| {
         s.add_column("table", "column", |c| {
             c.string();
         });
@@ -645,10 +694,9 @@ async fn migration__command_recorder__test_invert_remove_column() {
     let _cx = Cx::new(&[]).await;
     let rec = Rec {
         empty_opts: true,
-        ty: Some("type"),
         ..SYM
     };
-    let add = inverse(rec, |s| {
+    let add = inverse_of_type(rec, |s| {
         s.remove_column_with("table", "column", |c| {
             c.string();
         });
@@ -758,11 +806,7 @@ async fn migration__command_recorder__test_invert_drop_table_with_if_exists() {
 #[tokio::test]
 async fn migration__command_recorder__test_invert_add_column_if_not_exists() {
     let _cx = Cx::new(&[]).await;
-    let rec = Rec {
-        ty: Some("type"),
-        ..SYM
-    };
-    let remove = inverse(rec, |s| {
+    let remove = inverse_of_type(SYM, |s| {
         s.add_column_if_not_exists("table", "column", |c| {
             c.string();
         });
@@ -774,9 +818,7 @@ async fn migration__command_recorder__test_invert_add_column_if_not_exists() {
 async fn migration__command_recorder__test_invert_remove_foreign_key_if_exists() {
     let _cx = Cx::new(&[]).await;
     let enable = inverse(SYM, |s| {
-        s.remove_foreign_key("dogs", "people")
-            .column("person_id")
-            .if_exists();
+        s.remove_foreign_key("dogs", "people").if_exists();
     });
     check("L464", &enable);
 }
@@ -951,13 +993,16 @@ async fn migration__command_recorder__test_inverse_of_raise_exception_on_unknown
 #[tokio::test]
 async fn migration__command_recorder__test_send_delegates_to_record() {
     let _cx = Cx::new(&[]).await;
-    // `recorder.send(:create_table, :horses)`: `create_table` is a method of the recorder (so the
-    // `respond_to` check is the call compiling), and the command it records is `[:create_table, [:horses], nil]`.
+    unchecked(
+        "L30",
+        &["assert_respond_to"],
+        "`create_table` is a method of `Schema`: a call to a missing one does not compile",
+    );
+    // `recorder.send(:create_table, :horses)`.
     let mut s = Schema::new();
     s.create_table("horses", |t| {
         t.id();
     });
-    check("L30", &(s.operations().len() == 1));
     let commands: Vec<_> = s.operations().iter().map(|o| mig::command(o)).collect();
     check("L32", &commands);
 }

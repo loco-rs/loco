@@ -4,6 +4,7 @@
 use loco_orm_conformance::arel::{
     name_matches, Answer, Comment, Reply, User, Users2, UsersTop, Windowed,
 };
+use loco_orm_conformance::oracle::{check_node_sql, unchecked};
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -83,7 +84,9 @@ async fn arel__select_manager__test_order_has_order_attributes() {
 async fn arel__select_manager__test_where_sql_handles_database_specific_statements() {
     let cx = Cx::arel().await;
     // `matches` is `ILIKE` on PostgreSQL and `LIKE` on SQLite; Rails switches the visitor.
-    let q = User::filter(User::id.eq(Id::<User>::new(10)) & name_matches("foo%")).select(User::id);
+    let q = User::filter(User::id.eq(Id::<User>::new(10)))
+        .filter(name_matches("foo%"))
+        .select(User::id);
     let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
     check_sql("L974", &sql);
@@ -207,6 +210,11 @@ async fn arel__select_manager__test_joins_joins_itself() {
         ));
     let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
+    unchecked(
+        "L675",
+        &["assert_equal"],
+        "`mgr.on(..)` answers the manager itself; a query is taken and answered by value",
+    );
     check_sql("L677", &sql);
 }
 
@@ -631,6 +639,7 @@ async fn arel__select_manager__test_from_chains() {
     let q = User::query().select(User::id);
     let (rows, sql) = capture(q.all().on(cx.db())).await;
     rows.expect("query");
+    check_node_sql("L1164", &sql);
     check_sql("L1165", &sql);
 }
 

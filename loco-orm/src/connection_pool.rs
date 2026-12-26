@@ -288,6 +288,7 @@ impl PoolHandle {
                 dialect: crate::error::Dialect::Sqlite,
                 statement: None,
             connection_pool: None,
+                binds: None,
             }));
         }
         let conn = if preventing_permanent {

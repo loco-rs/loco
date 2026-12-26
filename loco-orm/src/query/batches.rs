@@ -252,8 +252,6 @@ impl<M: Keyed, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L,
     pub async fn record_count<E: Executor>(self, db: &E) -> Result<u64> {
         let directions = self.directions()?;
         let mut counted = self.query.ast.clone();
-        // Rails `size` counts rows, whatever the select list.
-        counted.narrowed = false;
         for (bound, key) in [(Bound::From, &self.start), (Bound::Through, &self.finish)] {
             if let Some(key) = key {
                 counted.and_filter(self.bound_node(bound, key, &directions));
@@ -871,6 +869,8 @@ async fn pluck_cursor<M: Keyed, C: Cursor<M>, E: Executor>(
     }
     let columns = C::columns();
     ast.columns = columns.iter().map(|c| Node::column(M::TABLE, c)).collect();
+    // An eager load's join repeats a record. The order is of these columns too, so it is allowed.
+    ast.distinct |= ast.repeated().is_some();
     let statement = crate::render::select(&ast, db.dialect())?;
     let rows = db.__fetch(statement).await?;
     let mut out = Vec::with_capacity(rows.len());

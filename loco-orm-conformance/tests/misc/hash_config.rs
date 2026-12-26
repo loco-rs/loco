@@ -1,14 +1,37 @@
 //! `database_configurations/hash_config_test.rb`, the pool keys (unit XN, D3300). Each port builds
 //! `PoolSettings` from the pairs the Rails test gave `HashConfig.new`, and asks the same reader.
-//! `nil` is `None`; Rails' `Float::INFINITY` `max_age` is `None` here. The
-//! `assert_deprecated` of `test_pool_is_deprecated` (L15) has no counterpart: there is no `pool`
-//! reader to deprecate; `pool` is only an input alias of `max_connections`.
+//! `nil` is `None`; Rails' `Float::INFINITY` `max_age` is `None` here.
 use loco_orm::pool_settings::PoolSettings;
-use loco_orm_conformance::oracle;
+use loco_orm_conformance::oracle::{self, unchecked};
 use loco_orm_conformance::prelude::*;
 
 fn settings(pairs: &[(&str, Option<&str>)]) -> PoolSettings {
     PoolSettings::from_pairs(pairs).unwrap()
+}
+
+/// `message =~ /pattern/` of the error `result` holds.
+fn match_at<T>(result: &loco_orm::Result<T>, pattern: &str) -> Option<usize> {
+    let Err(loco_orm::Error::Configuration(message)) = result else {
+        return None;
+    };
+    let found = regex::Regex::new(pattern).unwrap().find(message);
+    found.map(|m| m.start())
+}
+
+/// `config.schema_dump`: the file name a dump of `config` is written to, `None` when there is none. The default dump is
+/// Rust source, so `schema.rs` stands where Rails has `schema.rb`.
+pub fn schema_dump(config: &DbConfig) -> Option<String> {
+    let path = DatabaseTasks::new("db").schema_dump_path(
+        config,
+        loco_orm::migrate::SchemaFormat::Source,
+        None,
+    )?;
+    let name = path.strip_prefix("db").unwrap().display().to_string();
+    Some(if config.schema_dump == SchemaFile::Default {
+        name.replace(".rs", ".rb")
+    } else {
+        name
+    })
 }
 
 #[tokio::test]
@@ -29,6 +52,11 @@ async fn database_configurations__hash_config__test_pool_is_deprecated() {
     let _cx = Cx::new(&[]).await;
     let s = settings(&[]);
     check("L16", &s.max_connections.map(i64::from));
+    unchecked(
+        "L15",
+        &["assert"],
+        "there is no `pool` reader to deprecate: `pool` is only an input name of `max_connections`",
+    );
 }
 
 #[tokio::test]
@@ -407,9 +435,15 @@ async fn database_configurations__hash_config__test_raises_when_pool_and_max_con
         return;
     }
     let _cx = Cx::new(&[]).await;
-    check_err(
-        "L21",
-        &PoolSettings::from_pairs(&[("pool", Some("6")), ("max_connections", Some("10"))]),
+    let refused = PoolSettings::from_pairs(&[("pool", Some("6")), ("max_connections", Some("10"))]);
+    check_err("L21", &refused);
+    // `match:`: where in the message the pattern starts.
+    check(
+        "L21/2:assert",
+        &match_at(
+            &refused,
+            "Ambiguous configuration.*pool.*6.*max_connections.*10",
+        ),
     );
 }
 
@@ -419,9 +453,15 @@ async fn database_configurations__hash_config__test_raises_when_pool_and_min_con
         return;
     }
     let _cx = Cx::new(&[]).await;
-    check_err(
-        "L32",
-        &PoolSettings::from_pairs(&[("pool", Some("6")), ("min_connections", Some("2"))]),
+    let refused = PoolSettings::from_pairs(&[("pool", Some("6")), ("min_connections", Some("2"))]);
+    check_err("L32", &refused);
+    // `match:`: where in the message the pattern starts.
+    check(
+        "L32/2:assert",
+        &match_at(
+            &refused,
+            "Ambiguous configuration.*min_connections.*max_connections.*instead",
+        ),
     );
 }
 use loco_orm::migrate::{DatabaseTasks, DbConfig, SchemaFile};
@@ -432,37 +472,21 @@ async fn database_configurations__hash_config__test_schema_dump_value_set_to_fil
     let _cx = Cx::new(&[]).await;
     let c =
         DbConfig::primary("sqlite::memory:").schema_file(SchemaFile::Named("my_schema.rb".into()));
-    let name = match &c.schema_dump {
-        SchemaFile::Named(n) => Some(n.clone()),
-        _ => None,
-    };
-    check("L222", &name);
+    check("L222", &schema_dump(&c));
 }
 
 #[tokio::test]
 async fn database_configurations__hash_config__test_schema_dump_value_set_to_nil() {
     let _cx = Cx::new(&[]).await;
     let c = DbConfig::primary("sqlite::memory:").schema_file(SchemaFile::Disabled);
-    let tasks = DatabaseTasks::new("db");
-    check(
-        "L227",
-        &tasks
-            .schema_dump_path(&c, loco_orm::migrate::SchemaFormat::Source, None)
-            .map(|p| p.display().to_string()),
-    );
+    check("L227", &schema_dump(&c));
 }
 
 #[tokio::test]
 async fn database_configurations__hash_config__test_schema_dump_value_set_to_false() {
     let _cx = Cx::new(&[]).await;
     let c = DbConfig::primary("sqlite::memory:").schema_file(SchemaFile::Disabled);
-    let tasks = DatabaseTasks::new("db");
-    check(
-        "L232",
-        &tasks
-            .schema_dump_path(&c, loco_orm::migrate::SchemaFormat::Source, None)
-            .map(|p| p.display().to_string()),
-    );
+    check("L232", &schema_dump(&c));
 }
 
 #[tokio::test]

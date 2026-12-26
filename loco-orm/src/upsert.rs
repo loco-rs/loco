@@ -144,6 +144,7 @@ impl Ready for Ignoring {}
 pub struct Upsert<M, R> {
     rows: Vec<Vec<(&'static str, Bind)>>,
     record: Option<bool>,
+    refused: Option<crate::error::Error>,
     _marker: Tag<(M, R)>,
 }
 
@@ -164,8 +165,14 @@ impl<M: Writable, R> Upsert<M, R> {
                 })
                 .collect(),
             record: None,
+            refused: None,
             _marker: PhantomData,
         }
+    }
+
+    pub(crate) fn __refused(mut self, refused: Option<crate::error::Error>) -> Self {
+        self.refused = refused;
+        self
     }
 
     /// Rails' `record_timestamps:` option: set (or leave) the managed timestamps of this
@@ -187,6 +194,7 @@ impl<M: Writable, R> Upsert<M, R> {
         UpsertOn {
             rows: self.rows,
             record: self.record,
+            refused: self.refused,
             target: Vec::new(),
             target_exprs: vec![target.into_node()],
             target_where: None,
@@ -206,6 +214,7 @@ impl<M: Writable, R> Upsert<M, R> {
         UpsertOn {
             rows: self.rows,
             record: self.record,
+            refused: self.refused,
             target: target.__names(),
             target_exprs: Vec::new(),
             target_where: None,
@@ -223,6 +232,7 @@ impl<M: Writable, R> Upsert<M, R> {
 pub struct UpsertOn<M, S, R> {
     rows: Vec<Vec<(&'static str, Bind)>>,
     record: Option<bool>,
+    refused: Option<crate::error::Error>,
     target: Vec<&'static str>,
     target_exprs: Vec<Node>,
     target_where: Option<Node>,
@@ -244,6 +254,7 @@ impl<M: Writable, S, R> UpsertOn<M, S, R> {
         UpsertOn {
             rows: self.rows,
             record: self.record,
+            refused: self.refused,
             target: self.target,
             target_exprs: self.target_exprs,
             target_where: self.target_where,
@@ -571,6 +582,9 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
 
     /// Hash the passwords of the rows, before a transaction holds a connection.
     async fn hashed(mut self) -> Result<Self> {
+        if let Some(refused) = self.refused.take() {
+            return Err(refused);
+        }
         self.rows = crate::password::settled_rows::<M, _>(self.rows).await?;
         Ok(self)
     }

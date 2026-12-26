@@ -531,8 +531,7 @@ async fn associations__has_many_through_associations__test_has_many_through_with
         .join_alias::<PostsComments2, _, _>(t3::Comment::post)
         .joins_sql("inner join posts posts_alias on authors.id = posts_alias.author_id")
         .eager_load(XtJAuthor::categories)
-        .order(XtJAuthor::id)
-        .first()
+        .take()
         .on(&tx)
         .await
         .unwrap();

@@ -40,27 +40,6 @@ async fn stored_title(tx: &Transaction<'_>, post: &EncPost) -> String {
         .title
 }
 
-/// `assert_encrypted_attribute` (helper.rb:18) for a persisted post, from occurrence `occ` of `line`:
-/// the stored text is not the clear text and decrypts to it, then the same after a reload.
-fn assert_encrypted_attribute(line: &str, occ: usize, clear: &str, stored: &str) {
-    let decrypted = Encrypted::<Plain>::decrypt_text(stored).unwrap();
-    for round in 0..2 {
-        let base = occ + 4 * round;
-        check_held(
-            &format!("{line}#{base}"),
-            &["refute_equal"],
-            clear != stored,
-        );
-        check_held(
-            &format!("{line}#{}", base + 1),
-            &["refute_equal"],
-            clear != stored,
-        );
-        check(&format!("{line}#{}", base + 2), &decrypted);
-        check(&format!("{line}#{}", base + 3), &clear.to_owned());
-    }
-}
-
 #[tokio::test]
 async fn encryption__contexts__test_with_encryption_context_lets_you_override_properties() {
     let cx = Cx::new(&[]).await;
@@ -96,8 +75,16 @@ async fn encryption__contexts__test_with_encryption_context_will_restore_previou
     });
     // Rails `rescue`s the raise: the panic is the raise, and the assertions below are the test.
     drop(r);
-    let stored = stored_title(&tx, &post).await;
-    assert_encrypted_attribute("L33", 0, CLEAR, &stored);
+    let post = post.reload().on(&tx).await.unwrap();
+    assert_encrypted_attribute!(
+        "L33",
+        &tx,
+        post,
+        PostDisk,
+        |p: &EncPost| p.title.0.clone(),
+        |d: &PostDisk| d.title.clone(),
+        |s: &String| Encrypted::<Plain>::decrypt_text(s).unwrap()
+    );
 }
 
 #[tokio::test]
@@ -178,8 +165,7 @@ async fn encryption__contexts__test_protecting_encrypted_data_allows_db_queries_
         .await
         .unwrap();
     Box::pin(protecting_encrypted_data(async {
-        let found = EncBook::filter(EncBook::name.eq(Encrypted::<Det>::new("Dune")))
-            .first()
+        let found = EncBook::find_by(EncBook::name.eq(Encrypted::<Det>::new("Dune")))
             .on(&tx)
             .await
             .unwrap();

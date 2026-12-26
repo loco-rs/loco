@@ -3462,12 +3462,20 @@ pub enum Compat {
     V7_2,
     /// `Migration[8.0]`.
     V8_0,
-    /// `Migration[8.1]`, the current release.
+    /// `Migration[8.1]`.
     #[default]
-    Current,
+    V8_1,
 }
 
 impl Compat {
+    /// The release this crate follows. A schema dump names the release itself, so it keeps its meaning when this
+    /// one moves on.
+    #[allow(
+        non_upper_case_globals,
+        reason = "it is written as the level it stands for"
+    )]
+    pub const Current: Self = Self::V8_1;
+
     /// The Rails release this level is: `Compat::V5_2` is `5.2`, [`Compat::Current`] the release loco-orm
     /// follows (Rails' `Migration.current_version`, `VERSION::STRING.to_f`).
     #[must_use]
@@ -3483,7 +3491,7 @@ impl Compat {
             Self::V7_1 => 7.1,
             Self::V7_2 => 7.2,
             Self::V8_0 => 8.0,
-            Self::Current => 8.1,
+            Self::V8_1 => 8.1,
         }
     }
 
@@ -3504,7 +3512,7 @@ impl Compat {
             ("7.1", Compat::V7_1),
             ("7.2", Compat::V7_2),
             ("8.0", Compat::V8_0),
-            ("8.1", Compat::Current),
+            ("8.1", Compat::V8_1),
         ];
         ALL.iter()
             .find(|(v, _)| *v == version)

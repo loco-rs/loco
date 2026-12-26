@@ -64,7 +64,7 @@ use crate::exec::{Dialect, Erased, Executor, Primary};
 use crate::load::{foreign_key_columns, Relation};
 use crate::model::{ColumnInfo, Keyed, Model, Morph};
 use crate::render::quote::{ident, ident_list, text};
-use crate::types::{Bind, CompositeKey, DbIntEnum, Element, Id, LogicalType, SqlType, Timestamp};
+use crate::types::{Bind, DbIntEnum, Element, Id, LogicalType, SqlType, Timestamp};
 
 /// Encrypts one fixture value into the bind the column stores.
 type EncryptFn = fn(&str) -> Bind;
@@ -166,37 +166,16 @@ async fn join_timestamp_columns(db: Erased<'_>, table: &str) -> Result<Vec<Strin
     Ok(found)
 }
 
-/// A composite key of integer columns, built from the per-column values of a fixture row.
-pub trait CompositeFixtureKey: Sized {
-    /// The key from one value per key column, `None` when the width differs.
-    fn from_parts(parts: &[i64]) -> Option<Self>;
-}
-
-impl CompositeFixtureKey for CompositeKey<(i64, i64)> {
-    fn from_parts(parts: &[i64]) -> Option<Self> {
-        match *parts {
-            [a, b] => Some(Self((a, b))),
-            _ => None,
-        }
-    }
-}
-
-impl CompositeFixtureKey for CompositeKey<(i64, i64, i64)> {
-    fn from_parts(parts: &[i64]) -> Option<Self> {
-        match *parts {
-            [a, b, c] => Some(Self((a, b, c))),
-            _ => None,
-        }
-    }
-}
-
-impl CompositeFixtureKey for CompositeKey<(i64, i64, i64, i64)> {
-    fn from_parts(parts: &[i64]) -> Option<Self> {
-        match *parts {
-            [a, b, c, d] => Some(Self((a, b, c, d))),
-            _ => None,
-        }
-    }
+/// One part of a composite key, `None` when `text` is no value of the column's type.
+fn key_part(kind: LogicalType, text: &str) -> Option<Bind> {
+    Some(match kind {
+        LogicalType::SmallInt => Bind::I16(text.parse().ok()?),
+        LogicalType::Integer => Bind::I32(text.parse().ok()?),
+        LogicalType::BigInt => Bind::I64(text.parse().ok()?),
+        LogicalType::Uuid => Bind::Uuid(text.parse().ok()?),
+        LogicalType::Text => Bind::Text(text.to_owned()),
+        _ => return None,
+    })
 }
 
 /// The ids Rails gives a fixture with a composite primary key of `width` columns:
@@ -307,6 +286,8 @@ impl CustomKey {
 
 #[derive(Clone, Debug)]
 struct TableSet {
+    /// The set's name: its file's, or the table's for YAML given as text.
+    name: String,
     table: &'static str,
     model: &'static str,
     columns: &'static [ColumnInfo],
@@ -481,7 +462,7 @@ impl Fixtures {
         let expanded = self.expand(M::TABLE, yaml)?;
         let yaml = expanded.as_str();
         let (rows, model_class) = parse(M::TABLE, yaml, None)?;
-        self.push_table::<M>(rows, model_class, true)
+        self.push_table::<M>(M::TABLE, rows, model_class, true)
     }
 
     /// [`table`](Self::table) with the model the caller names winning over the file's
@@ -490,11 +471,12 @@ impl Fixtures {
     pub fn table_as<M: Model>(self, yaml: &str) -> Result<Self> {
         let expanded = self.expand(M::TABLE, yaml)?;
         let (rows, model_class) = parse(M::TABLE, expanded.as_str(), None)?;
-        self.push_table::<M>(rows, model_class, false)
+        self.push_table::<M>(M::TABLE, rows, model_class, false)
     }
 
     fn push_table<M: Model>(
         mut self,
+        name: &str,
         rows: Vec<Row>,
         model_class: Option<String>,
         strict: bool,
@@ -512,6 +494,7 @@ impl Fixtures {
             }
         }
         self.tables.push(TableSet {
+            name: name.to_owned(),
             table: M::TABLE,
             model: M::NAME,
             columns: M::COLUMNS,
@@ -620,7 +603,7 @@ impl Fixtures {
         })?;
         let text = self.expand(M::TABLE, &text)?;
         let (rows, model_class) = parse(M::TABLE, &text, Some(path))?;
-        self.push_table::<M>(rows, model_class, true)
+        self.push_table::<M>(&file_name(path.file_stem()), rows, model_class, true)
     }
 
     /// One table from every `*.yml` file under `dir`, at any depth (Rails reads
@@ -642,7 +625,7 @@ impl Fixtures {
             )));
         }
         files.sort();
-        self.table_files::<M>(files)
+        self.table_files::<M>(&file_name(dir.as_ref().file_name()), files)
     }
 
     /// The fixture set `name` under `root`, as Rails' `fixtures :name` reads it
@@ -672,12 +655,12 @@ impl Fixtures {
                 "No fixture files found for {name}"
             )));
         }
-        self.table_files::<M>(files)
+        self.table_files::<M>(name, files)
     }
 
     /// One table for `M` from `files`, read in order; a label given twice keeps its first
     /// position and its last row.
-    fn table_files<M: Model>(self, files: Vec<std::path::PathBuf>) -> Result<Self> {
+    fn table_files<M: Model>(self, name: &str, files: Vec<std::path::PathBuf>) -> Result<Self> {
         let mut rows: Vec<Row> = Vec::new();
         let mut model_class = None;
         for file in files {
@@ -694,7 +677,7 @@ impl Fixtures {
                 }
             }
         }
-        self.push_table::<M>(rows, model_class, true)
+        self.push_table::<M>(name, rows, model_class, true)
     }
 
     fn expand(&self, table: &str, text: &str) -> Result<String> {
@@ -966,6 +949,38 @@ impl Fixtures {
             .collect()
     }
 
+    /// The names of the fixture sets, sorted, each once (Rails `fixture_table_names`). A set read
+    /// from a file has the file's name without `.yml` and its folder, `table_named` the name it was
+    /// given, `table_dir` the folder's; a set given as YAML text and a join table have the table's.
+    #[must_use]
+    pub fn names(&self) -> Vec<&str> {
+        let sets = self.tables.iter().map(|t| t.name.as_str());
+        let mut names: Vec<&str> = sets.chain(self.joins.iter().map(|j| j.table)).collect();
+        names.sort_unstable();
+        names.dedup();
+        names
+    }
+
+    /// The name of `M`'s fixture set (Rails `FixtureSet#name`): `collections` for a `Course` read
+    /// from `collections.yml`, whatever its table; see [`names`](Self::names). `None` when `M` has no
+    /// set.
+    #[must_use]
+    pub fn name<M: Model>(&self) -> Option<&str> {
+        self.tables
+            .iter()
+            .find(|t| t.table == M::TABLE)
+            .map(|t| t.name.as_str())
+    }
+
+    /// Every table [`clear`](Self::clear) empties.
+    fn cleared_tables(&self) -> Vec<&'static str> {
+        let joins = self.tables.iter().flat_map(|t| t.habtm.iter().map(|h| h.1));
+        joins
+            .chain(self.joins.iter().map(|j| j.table))
+            .chain(self.tables.iter().map(|t| t.table))
+            .collect()
+    }
+
     /// The table `M`'s fixture set was read for (Rails `FixtureSet#table_name`): the model's
     /// own table, whatever the file or the set was named. `None` when `M` has no set.
     #[must_use]
@@ -1164,25 +1179,29 @@ impl Fixtures {
         Ok(())
     }
 
-    /// The row labelled `label`: `M::find` of the `id` the row gives, else of `identify(label)`.
-    pub async fn get<M, E>(&self, label: &str, db: &E) -> Result<M>
+    /// The row labelled `label`: `Model::find` of the `id` the row gives, else of `identify(label)`. The record's
+    /// type names the model: `let david: Author = fixtures.get("david")`, or `get::<Author>("david")`. Strict
+    /// loading is off for it (Rails `FixtureSet#find`), so for a model declared `strict_loading_by_default` the type
+    /// is its [`OfFixture`](Model::OfFixture): [`Fixture::fixture`] needs only the model.
+    pub async fn get<R, E>(&self, label: &str, db: &E) -> Result<R>
     where
-        M: Keyed<Key = Id<M>>,
+        R: FixtureRecord,
+        R::Model: Keyed<Key = Id<R::Model>>,
         E: Executor,
     {
         let found = self
             .tables
             .iter()
-            .filter(|t| t.table == M::TABLE)
+            .filter(|t| t.table == <R::Model>::TABLE)
             .find_map(|t| t.rows.iter().find(|r| r.label == label).map(|r| (t, r)));
         let row = found.map(|(_, r)| r);
         let Some(row) = row else {
             // Rails: `StandardError`, "No fixture named 'x' found for fixture set 'topics'".
             return Err(Error::not_found_where(
-                M::NAME,
+                <R::Model>::NAME,
                 Some(format!(
                     "No fixture named '{label}' found for fixture set '{}'",
-                    M::TABLE
+                    <R::Model>::TABLE
                 )),
             ));
         };
@@ -1190,13 +1209,14 @@ impl Fixtures {
         // by it, any other by the label's hash.
         let given = row
             .values
-            .get(M::KEY_COLUMN)
+            .get(<R::Model>::KEY_COLUMN)
             .and_then(scalar_text)
             .and_then(|text| text.parse::<i64>().ok());
         // Rails: `model_class.unscoped { model_class.find(..) }`: a default scope does not hide a fixture.
-        M::unscoped()
+        <R::Model>::unscoped()
             .__in_find(Id::new(given.unwrap_or_else(|| identify(label))), db)
             .await
+            .map(R::of_fixture)
     }
 
     /// The key tuple of the composite-key row labelled `label`: each key column's value as the
@@ -1205,7 +1225,6 @@ impl Fixtures {
     pub fn composite_key<M>(&self, label: &str) -> Result<M::Key>
     where
         M: Keyed,
-        M::Key: CompositeFixtureKey,
     {
         let found = self
             .tables
@@ -1220,7 +1239,7 @@ impl Fixtures {
             )));
         };
         let generated = composite_identify(label, M::KEY_COLUMNS.len());
-        let parts: Vec<i64> = M::KEY_COLUMNS
+        let parts = M::KEY_COLUMNS
             .iter()
             .zip(generated)
             .map(|(column, generated)| {
@@ -1233,59 +1252,68 @@ impl Fixtures {
                         .find(|(_, columns)| columns.as_slice() == [*column])
                         .and_then(|(key, _)| row.values.get(key))
                         .and_then(scalar_text)
-                        .map(|label| identify(&label))
+                        .map(|label| identify(&label).to_string())
                 });
-                referred.unwrap_or_else(|| {
-                    row.values
-                        .get(column)
-                        .and_then(scalar_text)
-                        .and_then(|text| text.parse::<i64>().ok())
-                        .unwrap_or(generated)
-                })
+                let text = referred
+                    .or_else(|| row.values.get(column).and_then(scalar_text))
+                    .unwrap_or_else(|| generated.to_string());
+                crate::model::column_info(M::COLUMNS, column)
+                    .and_then(|info| key_part(info.logical, &text))
+                    .ok_or_else(|| {
+                        Error::Configuration(format!(
+                            "fixtures: `{text}` is no key for `{column}` of `{label}` in the {} fixtures",
+                            M::TABLE
+                        ))
+                    })
             })
-            .collect();
-        <M::Key as CompositeFixtureKey>::from_parts(&parts).ok_or_else(|| {
-            Error::Configuration(format!(
-                "fixtures: `{}` has {} key columns, not {}",
-                M::TABLE,
-                M::KEY_COLUMNS.len(),
-                parts.len()
-            ))
+            .collect::<Result<Vec<_>>>()?;
+        <M::Key as SqlType>::from_bind(&Bind::Row(parts)).ok_or_else(|| {
+            Error::Configuration(format!("fixtures: `{}` has no composite key", M::TABLE))
         })
     }
 
-    /// The row of a composite-key model labelled `label` (Rails `cpk_orders(:label)`).
-    pub async fn get_composite<M, E>(&self, label: &str, db: &E) -> Result<M>
+    /// The row of a composite-key model labelled `label` (Rails `cpk_orders(:label)`); a default scope does not hide
+    /// it, as with [`get`](Self::get).
+    pub async fn get_composite<R, E>(&self, label: &str, db: &E) -> Result<R>
     where
-        M: Keyed,
-        M::Key: CompositeFixtureKey,
+        R: FixtureRecord,
+        R::Model: Keyed,
         E: Executor,
     {
-        M::__in_find(self.composite_key::<M>(label)?, db).await
+        <R::Model>::unscoped()
+            .__in_find(self.composite_key::<R::Model>(label)?, db)
+            .await
+            .map(R::of_fixture)
     }
 
     /// Several labelled rows, in the order given (`users(:david, :steve)`).
-    pub async fn get_all<M, E>(&self, labels: &[&str], db: &E) -> Result<Vec<M>>
+    pub async fn get_all<R, E>(&self, labels: &[&str], db: &E) -> Result<Vec<R>>
     where
-        M: Keyed<Key = Id<M>>,
+        R: FixtureRecord,
+        R::Model: Keyed<Key = Id<R::Model>>,
         E: Executor,
     {
         let mut out = Vec::with_capacity(labels.len());
         for label in labels {
-            out.push(self.__in_get::<M, E>(label, db).await?);
+            out.push(self.__in_get::<R, E>(label, db).await?);
         }
         Ok(out)
     }
 
-    /// Every fixture row of `M`, in the order the fixture file lists them.
-    pub async fn all<M, E>(&self, db: &E) -> Result<Vec<M>>
+    /// Every fixture row of the model, in the order the fixture file lists them.
+    pub async fn all<R, E>(&self, db: &E) -> Result<Vec<R>>
     where
-        M: Keyed<Key = Id<M>>,
+        R: FixtureRecord,
+        R::Model: Keyed<Key = Id<R::Model>>,
         E: Executor,
     {
-        let labels: Vec<String> = self.labels::<M>().into_iter().map(String::from).collect();
+        let labels: Vec<String> = self
+            .labels::<R::Model>()
+            .into_iter()
+            .map(String::from)
+            .collect();
         let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
-        self.__in_get_all::<M, E>(&refs, db).await
+        self.__in_get_all::<R, E>(&refs, db).await
     }
 }
 
@@ -1392,8 +1420,12 @@ impl FixtureSets {
     }
 }
 
+/// The fingerprint of each loaded set, with the tables it wrote.
+type LoadedSets = std::collections::HashMap<u64, Vec<&'static str>>;
+
 /// Rails' `create_fixtures` cache: a fixture set already loaded into this database, and
-/// unchanged since, is not loaded again.
+/// unchanged since, is not loaded again. Loading a set forgets the earlier ones that share a
+/// table with it, whose rows it replaces; the others stay.
 ///
 /// One cache belongs to one database (as Rails' cache belongs to one connection). A changed
 /// fixture set has a different [`fingerprint`](Fixtures::fingerprint), so it reloads;
@@ -1401,7 +1433,7 @@ impl FixtureSets {
 /// behind the loader's back, or the database was swapped).
 #[derive(Clone, Debug, Default)]
 pub struct FixtureCache {
-    loaded: std::sync::Arc<std::sync::Mutex<std::collections::HashSet<u64>>>,
+    loaded: std::sync::Arc<std::sync::Mutex<LoadedSets>>,
 }
 
 #[loco_orm_macros::terminals]
@@ -1416,24 +1448,23 @@ impl FixtureCache {
     /// statement count, or `None` when the load was skipped.
     pub async fn load<E: Primary>(&self, fixtures: &Fixtures, db: &E) -> Result<Option<usize>> {
         let key = fixtures.fingerprint();
-        if self.lock().contains(&key) {
+        if self.lock().contains_key(&key) {
             return Ok(None);
         }
+        let tables = fixtures.cleared_tables();
+        // Before the write: a load that fails half way has emptied the tables all the same.
+        self.lock()
+            .retain(|_, theirs| !theirs.iter().any(|table| tables.contains(table)));
         fixtures.__in_clear(db).await?;
         let count = fixtures.__in_load(db).await?;
-        // A reload of any set replaces the data the earlier sets wrote, so only this one is current.
-        {
-            let mut loaded = self.lock();
-            loaded.clear();
-            loaded.insert(key);
-        }
+        self.lock().insert(key, tables);
         Ok(Some(count))
     }
 
     /// Whether `fixtures` would be skipped.
     #[must_use]
     pub fn loaded(&self, fixtures: &Fixtures) -> bool {
-        self.lock().contains(&fixtures.fingerprint())
+        self.lock().contains_key(&fixtures.fingerprint())
     }
 
     /// Forget every loaded set; the next [`load`](Self::load) writes again.
@@ -1441,11 +1472,26 @@ impl FixtureCache {
         self.lock().clear();
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, std::collections::HashSet<u64>> {
+    fn lock(&self) -> std::sync::MutexGuard<'_, LoadedSets> {
         self.loaded
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
+}
+
+/// What [`Fixtures::get`] answers: the model itself, or for a model declared `strict_loading_by_default` its loaded
+/// form with strict loading off. `#[model]` implements it.
+#[diagnostic::on_unimplemented(
+    message = "a fixture of `{Self}` is not read as `{Self}`",
+    note = "strict loading is off for a fixture's record: for a model declared `strict_loading_by_default` use `Model::fixture(&fixtures, label)`, or the type `<Model as loco_orm::Model>::OfFixture`"
+)]
+pub trait FixtureRecord: Send + Sized {
+    /// The model the row is read from.
+    type Model: Model;
+
+    /// The record of a fixture, from the row.
+    #[doc(hidden)]
+    fn of_fixture(row: Self::Model) -> Self;
 }
 
 /// Rails' fixture accessor `authors(:david)`: `Author::fixture(&fx, "david").on(&db)` is
@@ -1457,12 +1503,12 @@ pub trait Fixture: Keyed<Key = Id<Self>> {
         label: &'a str,
     ) -> crate::exec::Run<
         impl core::future::IntoFuture<
-                Output = Result<Self>,
-                IntoFuture = impl core::future::Future<Output = Result<Self>> + Send + 'a,
+                Output = Result<Self::OfFixture>,
+                IntoFuture = impl core::future::Future<Output = Result<Self::OfFixture>> + Send + 'a,
             > + 'a,
         crate::exec::AnyExec,
     > {
-        fixtures.get::<Self>(label)
+        fixtures.get::<Self::OfFixture>(label)
     }
 }
 
@@ -1520,12 +1566,12 @@ macro_rules! fixture_accessors {
                     label: &'a str,
                 ) -> $crate::exec::Run<
                     impl ::core::future::IntoFuture<
-                    Output = $crate::error::Result<$model>,
-                    IntoFuture = impl ::core::future::Future<Output = $crate::error::Result<$model>> + Send + 'a,
+                    Output = $crate::error::Result<<$model as $crate::model::Model>::OfFixture>,
+                    IntoFuture = impl ::core::future::Future<Output = $crate::error::Result<<$model as $crate::model::Model>::OfFixture>> + Send + 'a,
                 > + 'a,
                     $crate::exec::AnyExec,
                 > {
-                    self.0.get::<$model>(label)
+                    self.0.get::<<$model as $crate::model::Model>::OfFixture>(label)
                 }
             )+
         }
@@ -1541,6 +1587,11 @@ static BATCH_LABEL: crate::ast::Label = crate::ast::Label {
 
 fn plain(sql: &str) -> Statement {
     Statement::new(sql.to_string(), Vec::new())
+}
+
+/// The part of a path that names a fixture set.
+fn file_name(part: Option<&std::ffi::OsStr>) -> String {
+    part.unwrap_or_default().to_string_lossy().into_owned()
 }
 
 fn collect_yml(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) -> std::io::Result<()> {

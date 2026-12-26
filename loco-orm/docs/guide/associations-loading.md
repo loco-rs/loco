@@ -845,7 +845,16 @@ Rails' other rules that are typed here:
 
 - **A new owner saves the stored records attached to it.** `firm.clients = [stored, Client.new]` on a
   new firm links and saves the stored client even without `autosave`; under a stored owner a
-  stored child is left alone unless the relation says `autosave`.
+  stored child it already has is left alone unless the relation says `autosave`.
+- **A stored record that is not the owner's yet joins it**, its changes included, as
+  `firm.clients << client` and `firm.account = account` do on a saved firm.
+- **A new `has_one` replaces the old one.** `Graph::of(&firm).has_one(Firm::account, Account::new())`
+  takes the account the firm has out as `dependent` says (Rails `firm.build_account`), and of two
+  attached under one relation the last counts. `set_ids` replaces what was attached before it, too.
+- **A nested entry assigns to the record that was built**: `.has_one(Pirate::ship, shape)` and
+  `.nested(Pirate::ship, params)` save one ship.
+- **The saved owner has the new counts.** Each child that joins or leaves moves the `counter_cache`
+  column of the record `save` answers, and of `saved.parent(..)`.
 - **An invalid new record the relation does not validate is left unsaved**, not an error: a
   `belongs_to` parent without `autosave`, a `has_many` with `validate = false`.
 - **`full_messages` humanizes a nested key**: `ship.name` reads `Ship name can't be blank`.
@@ -992,6 +1001,48 @@ to itself needs an alias (`eager_load` has none), and an order on a joined colum
 `limit` over a `has_many` is refused by Postgres (use `includes`). `tests/suite_h/grp_e3_filter/e4_features.rs` runs this page
 on SQLite and Postgres (`guide_eager_load_page`), with the statement as sent snapshotted.
 
+### Sizes from the counter cache
+
+On a `has_many` with an active `counter_cache`, `size`, `is_empty`, `any` and `has_none` of
+`post.assoc(Post::comments)` read the owner's column and send nothing, as in Rails; `related(..).count()`
+always asks the database. A record is a value, so its column does not move when a comment is written.
+A proxy that wrote something therefore counts the rows from then on:
+
+```rust
+use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table_name = "posts")]
+# #[has_many(comments: Comment, counter_cache = comments_count)]
+# pub struct Post { pub id: Id<Post>, #[column(default)] pub comments_count: i32 }
+# #[model(table_name = "comments")]
+# #[belongs_to(post: Post, counter_cache = comments_count)]
+# pub struct Comment { pub id: Id<Comment>, pub post_id: Id<Post> }
+# async fn run(db: &Db, post: Post) -> Result<()> {
+// in hand: `post`: Post
+let comments = post.assoc(Post::comments);
+comments.size().on(db).await?;                   // post.comments_count, no statement
+comments.create(Comment::new()).on(db).await?;
+comments.size().on(db).await?;                   // SELECT COUNT(*)
+let post = post.reload().on(db).await?;          // the column again
+post.assoc(Post::comments).size().on(db).await?; // no statement
+# Ok(()) }
+```
+
+Keep the proxy, or `reload` the owner: a second `post.assoc(..)` over the old `post` reads the old
+column. A `Collection` keeps its count in step with `append` and `remove`, and counts the rows after a
+write it was not told of (`Collection::write` included). `tests/suite_l/counter_reads.rs` covers this
+on SQLite and Postgres.
+
+### Rows created through `related`
+
+`post.related(Post::tags).create(..)` links what it creates, as `post.tags.create` does in Rails: on a
+`through` or a `has_and_belongs_to_many` the join row is written in the same transaction, and the add
+callbacks run. So do `create_all`, `first_or_create` and `find_or_create_by`. What cannot be linked is
+an error and writes nothing: a nested `through` or one over a `has_many` source
+(`Error::Unsupported`), `insert_all` and `upsert_all` on a many-to-many, and any create through an owner
+that is not saved (`Post::new().related(Post::comments).create(..)` is `Error::OwnerNotSaved`, Rails'
+`You cannot call create unless the parent is saved`).
+
 ## 80. `destroy` on a has_many collection
 
 Rails' `firm.clients.destroy(client)`, `.destroy([a, b])` and `.destroy_all` are `destroy`, `destroy_many`
@@ -999,6 +1050,9 @@ and `destroy_all` on the has_many accessor. Each child is deleted through its ow
 callbacks run, whatever the relation's `dependent` says; `delete` keeps following `dependent` (nothing
 set clears the key). `destroy`, `destroy_many` and `destroy_all` answer the records they destroyed, by
 value (Rails' `frozen?` has no counterpart: the record has no write path left). The records handed in are destroyed as they are, with no read and no owner check (Rails `delete_records(.., :destroy)` is `records.each(&:destroy!)`), and `destroy_all` reads and destroys inside one transaction.
+`delete_ids([1, 2])` takes keys where Rails' `collection.delete(1, 2)` does. On a `through` and a
+`has_and_belongs_to_many` it deletes the join rows without reading the targets, unless the relation has
+remove callbacks. A key that is not in the collection is left alone (Rails raises `RecordNotFound`).
 `replace(&[..], db)` (Rails `collection = [..]`) answers the collection as it now is, in the order given: `let now: Vec<Client> = clients.replace(&[a, b]).on(&tx).await?;`.
 
 ```rust
@@ -1088,8 +1142,11 @@ column, one statement finds them, `NotFound` when one has no row. `related` writ
 
 Rails' `Post.includes(:comments).order("comments.id").count` is one statement that counts posts, not joined rows, and
 `Company.eager_load(:contracts).ids` lists each company once. `eager_load` over a `has_many` repeats the parent in the
-join, so `count` and `ids` count and list the parent keys once; a distinct `count` (no limit, offset or grouping) is
-`COUNT(DISTINCT "t"."id")`, as Rails sends it. `left_joins` without `eager_load` keeps the joined rows:
+join, so `count`, `size`, `many`, `exactly_one`, `ids`, a page's total and `group(..).count()` count and list the
+parent keys once: `COUNT(DISTINCT "t"."id")`, as Rails sends it, and so does a distinct `count`. `many` and
+`exactly_one` always agree with `count`; in Rails `eager_load(:items).order("items.id").many?` is false when the
+first two joined rows are of one record. The rows of a
+`select(..)` on such a query are one per parent too, and its `limit` is of parents; `pluck` returns the joined rows. `left_joins` without `eager_load` keeps the joined rows:
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -1968,6 +2025,21 @@ rows[0].get(Comment::post_id);    // Err(Error::MissingAttribute { model: "Comme
 # Ok(()) }
 ```
 
+`find_many` takes keys (Rails `select(:body).find([4, 2])`): the primary key joins the select list, the rows are in the
+order of the keys unless the query has an order, and a key with no row is `Error::NotFound`.
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# use loco_orm::guide::bookstore::worlds::*;
+# async fn run(db: &Db) -> Result<()> {
+let rows = Comment::query()
+    .select_partial(Comment::body)
+    .find_many([4, 2].map(Id::<Comment>::new)).on(db)
+    .await?;
+# let _ = rows;
+# Ok(()) }
+```
+
 A column of another model, an expression or a name does not compile (use `select` for a tuple of
 typed values). A `Partial` has no write API. A grouped read keeps its typed tuple:
 `firm.related(Firm::clients).group(Client::firm_id).select(Client::firm_id)`, whose `count` is
@@ -2193,8 +2265,8 @@ The STI `type IN (...)` condition and the soft-delete term stay; only the target
 A `has_many` with `counter_cache = col` now moves the owner's counter on `create` (+1), `delete` /
 `destroy` (-n), `clear` and `delete_all(Dependent::DeleteAll)` (-n; with no child hook that needs the
 rows this is one `DELETE` and one `UPDATE`). When the child's own `belongs_to` or `polymorphic` already keeps the same
-column, only that side moves it (Rails `inverse_updates_counter_cache?`). `push` of a stored child is
-not wired yet. Inside a transaction, writes to one record (same model, same key) from separate instances run their
+column, only that side moves it (Rails `inverse_updates_counter_cache?`). `push` of a stored child, `replace`
+and a `Graph` move it as well. Inside a transaction, writes to one record (same model, same key) from separate instances run their
 `after_commit` / `before_commit` callbacks once, for the last instance: a create followed by an
 update is one `Create` hearing the final state, and a delete wins over any other op.
 
@@ -2227,7 +2299,7 @@ let shop = graph.save().on(db).await?;
 # Ok(()) }
 ```
 
-A draft that Rails would `mark_for_destruction` is `Graph::create(shape).mark_for_destruction()` (a stored record is `Destroy(record)`): it is not validated, does not count and is never written. `graph.validate_presence_of(Boy::face)` and `validate_absence_of(Boy::interests)` are `validates_presence_of` / `validates_absence_of` over what is attached, marked ones left out.
+A draft that Rails would `mark_for_destruction` is `Graph::create(shape).mark_for_destruction()` (a stored record is `Destroy(record)`): under a relation with `autosave` it is not validated and never written, and it counts for no rule. Without `autosave` Rails does not look at the mark, and the record is validated and saved. `graph.validate_presence_of(Boy::face)` and `validate_absence_of(Boy::interests)` are `validates_presence_of` / `validates_absence_of` over what is attached, marked ones left out.
 
 ## 147. `dependent = restrict_with_error`
 
@@ -2282,7 +2354,9 @@ Naming a model no link of the relation reaches panics the first time the relatio
 ## 154. Unsaved records, translated names, and `belongs_to default:`
 
 **`unsaved`.** `Post::new().set(Post::title, "x").unsaved(&db)` is Rails' `Post.new(title: "x")` held as a value
-(`Unsaved<Post>`): each column as the shape sets it, else the table's own default, else NULL. Two unsaved
+(`Unsaved<Post>`): each column as the shape sets it, else the table's own literal default, else NULL. The default is read as the column's
+type, whatever that is (a date, `jsonb`, an array, a range); a time without an offset is a wall time in the pool's
+`default_timezone`; a default the database computes (`now()`) is not known before the insert, so it is NULL. Two unsaved
 records are equal when their columns are. The table defaults are read once per table per `Db`, cached, and
 kept out of statement hooks and logs; a migration clears the cache.
 
@@ -2636,14 +2710,15 @@ records those keys name, in the order of the groups.
 # use loco_orm::guide::bookstore::worlds::*;
 # async fn run() -> Result<()> {
 # let tx: Db = any();
-let counts: Vec<(Shop, i64)> = Item::query()
+let counts: Vec<(Option<Shop>, i64)> = Item::query()
     .group_by_relation(Item::shop).on(&tx)
     .await?;
 # let _ = counts;
 # Ok(()) }
 ```
 
-Conditions on the query narrow the rows counted. A group whose key is `NULL` or names no record is left out. The
+Conditions on the query narrow the rows counted. A group whose key is `NULL` or names no record is under `None`, as
+Rails has it under `nil`; keys of several missing records are a `None` each, where Rails' hash keeps the last count. The
 relation's key must be the target's key; a `through` relation is an `Unsupported` error.
 
 ## 163. Through relations: a link-table filter and `inverse_of`
@@ -3113,6 +3188,12 @@ aggregates, `ids`, `find` and `find_by` still run, and so does a query built on 
 `author.related(Author::books).filter(..)`, `.order(..)`, `.limit(..)` or `.select(..)` is a relation of its
 own (Rails `AssociationRelation`), and only the load of the association itself is refused. The same holds
 for a `belongs_to` or `has_one`, whose `related(..)` is a query here and has no counterpart in Rails.
+An association read through a NULL key sends nothing, so it answers no row on a strict record too; a `has_one` or
+`has_many` through a `belongs_to` whose key is NULL is refused, as in Rails.
+`author.assoc(Author::books)` of a strict record follows the same rule. What Rails loads the association for is
+refused: `load`, `reload`, `query()`, `nth`, `take`, `destroy_all`, and every write of a `has_one` (`create`, `set`,
+`clear`), which looks for the row it replaces. What it does not load is allowed: `create` and `push` on a collection,
+`replace`, `size`, `ids`, `contains`, and `set` on a `belongs_to`.
 Rails reads the rows of such a query as not strict when the record is not `n_plus_one_only`, even for a
 target declared `strict_loading_by_default`; here the target's own declaration keeps deciding.
 
@@ -3151,7 +3232,9 @@ section 358.
 `db.on_strict_loading_violation(|e| ..)` receives each one (`e.owner()`, `e.association()`: Rails'
 `strict_loading_violation.active_record` with `owner` and `reflection`). `Raise` is the default and is what the
 examples above show. The setting belongs to the pool handle. A model declared `strict_loading_by_default` is
-strict as a plain record too (`Tag::find(id).on(db)?.is_strict_loading()`). Corpus app `nplusone`.
+strict as a plain record too (`Tag::find(id).on(db)?.is_strict_loading()`). What a model declares wins over the
+process-wide `load::set_strict_loading_by_default(true)`: with `#[model(strict_loading_by_default = false)]` its
+records are never strict; a model that declares nothing follows the default. Corpus app `nplusone`.
 
 Declared on the association (Rails `has_many :books, strict_loading: true`) the option guards the association:
 a lazy `related(Author::books)` is `Error::StrictLoading` and sends no statement, a `includes(Author::books)` preload
@@ -3357,6 +3440,7 @@ statements and the rows.
 `strict_loading()` refuses every lazy association read. Rails' `strict_loading!(mode: :n_plus_one_only)` is
 `record.strict_loading_n_plus_one()`: the record may lazy-load anything, and the rows a lazily read `has_many`
 returns come back strict, so the N+1 one level down (reading an association of each of them) is the violation.
+Every read of the collection marks what it returns, `first`, `find` and a query built on it included.
 It is a form of one record, as in Rails (there is no query-level mode):
 
 ```rust
@@ -3373,7 +3457,25 @@ assert!(matches!(
 # Ok(()) }
 ```
 
-A `belongs_to` or `has_one` read is as ever. `strict_loading_n_plus_one()` replaced a query-level form of the same
+The row a `belongs_to` or `has_one` read returns is not strict, and it carries the mode on (Rails
+`strict_loading!(false, mode: owner.strict_loading_mode)`), so the N+1 is caught however many single rows are
+read on the way:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn f(db: &Db, review: Review) -> Result<(), Error> {
+let review = review.strict_loading_n_plus_one();
+let book = review.related(Review::book).sole().on(db).await?;   // one row: allowed, not strict
+assert!(!book.is_strict_loading());
+assert!(book.is_strict_loading_n_plus_one_only());              // the mode went along
+let reviews = book.related(Book::reviews).all().on(db).await?;  // a collection of it: strict rows
+assert!(reviews.iter().all(|r| r.is_strict_loading()));
+# Ok(()) }
+```
+
+A row that was preloaded with `includes(..)` before the record was marked does not carry the mode, as in Rails.
+
+`strict_loading_n_plus_one()` replaced a query-level form of the same
 name that marked the rows of a multi-row read (not Rails; removed).
 
 **Propagation.** `Query::strict_loading()` also marks the nested includes the
@@ -3579,9 +3681,7 @@ A record read through `strict_loading()` (a relation or `record.strict_loading()
 
 `record.strict_loading_off()` is Rails' `strict_loading!(false)`: it answers the loaded form with strictness switched off, whose `related(..)` lazy-loads like a plain record's, also for a model declared `strict_loading_by_default` and for a record that was `.strict_loading()`. What was preloaded with `includes(..)` stays readable. `Book::query().strict_loading_off()` is the relation's `strict_loading(false)`: its rows are not strict (after `.strict_loading()` too; what the query preloads keeps the marks it had). `is_strict_loading()` answers `false` on both.
 
-The class-level mode is `#[model(strict_loading_by_default, strict_loading_mode = "n_plus_one_only")]` (Rails `strict_loading_mode = :n_plus_one_only`; `"all"` is the default). A row of such a model reads any association lazily, the rows a lazily read `has_many` returns come back strict (so the N+1 one level down is the violation), and `is_strict_loading()` is `true`; the model's own `related(..)` is the `n_plus_one_only` one (the inherent method shadows `Record::related`; `related_unscoped(..)` and `related_through(..)` stay the plain ones). `loco-orm-corpus/apps/nplusonex` (N06) matches ActiveRecord on SQLite and PostgreSQL.
-
-A record read through `strict_loading()` (a relation or `record.strict_loading()`) stays strict after `reload()`: Rails keeps `strict_loading?` across `reload`, and so does the loaded form (`reload` answers a strict record). What was preloaded with `includes(..)` is gone after a reload, as Rails replaces the association cache. A lazy `related(..)` on the reloaded record is still `Error::StrictLoading`. `strict_loading!(false)` and the class-level `strict_loading_mode` are not provided (strictness is part of the record's type). `loco-orm-corpus/apps/nplusonex` matches ActiveRecord on SQLite and PostgreSQL.
+The class-level mode is `#[model(strict_loading_by_default, strict_loading_mode = "n_plus_one_only")]` (Rails `strict_loading_mode = :n_plus_one_only`; `"all"` is the default). A row of such a model reads any association lazily, the rows a lazily read `has_many` returns come back strict (so the N+1 one level down is the violation), and `is_strict_loading()` is `true`; the model's own `related(..)`, `related_unscoped(..)` and `related_through(..)` are the `n_plus_one_only` ones (the inherent methods shadow those of `Record`). `loco-orm-corpus/apps/nplusonex` (N06) matches ActiveRecord on SQLite and PostgreSQL.
 
 ## 567. `counter_cache` with `touch` touches in the counter's `UPDATE`
 
@@ -3663,7 +3763,7 @@ Public names the topics of this page use that no earlier section names. Each is 
 
 | Name | What it is |
 |---|---|
-| `CollectionMark` | The strict mark of a collection a record in `n_plus_one_only` mode read (Rails `Association#set_strict_loading` runs in `load_target`): every row of the loaded  |
+| `CollectionMark` | The strict mark of the rows a record in `n_plus_one_only` mode read from a `has_many` (Rails `Association#set_strict_loading`). |
 | `CountAlias` | A marker type naming one `with_count_as` count. |
 | `LooseMark` | The off switch of strict loading (Rails `strict_loading!(false)` on a record, `strict_loading(false)` on a relation): a set with it at its head is not st |
 | `before_add_count` | How many `before_add` callbacks the relation declares (Rails `Model.before_add_for_&lt;name>.length`): a relation with the same name on another model has |

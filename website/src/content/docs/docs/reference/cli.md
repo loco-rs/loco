@@ -173,6 +173,8 @@ A command whose reader goes away (`cargo loco jobs list | head -1`) does its wor
 | `migrations import` | `--dry-run` | Carry over the migration records of a database Loco 1.x migrated ([upgrade guide](/docs/extras/upgrades)) |
 | `migrations repair` | `--applied` or `--reverted` | Clear a migration that stopped half way, after dropping an invalid index it left on PostgreSQL. Without a flag, only when nothing it did is in the database; the flags record it as applied or as not applied once you finished or undid it by hand |
 
+`drop`, `reset`, `truncate`, `seed --reset` and `schema load` first read the environment the database was last migrated in, and refuse a production database, one of another environment, and one that has migrations but no environment (run `cargo loco db migrate` on it once). `DISABLE_DATABASE_ENVIRONMENT_CHECK=1` turns this off, as in Rails.
+
 In production, a command that writes needs `--write` and `LOCO_ACTOR`. [Run a write command in production](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production) lists what each command changes.
 
 ### 2.3 `jobs` subcommands

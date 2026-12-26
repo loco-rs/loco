@@ -7,25 +7,39 @@ use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["humans", "interests"];
 
+/// `Human` with `has_many :interests`.
+#[model(table_name = "humans")]
+#[has_many(interests: PresentHumanInterest, foreign_key = human_id, inverse_of = human)]
+pub struct InterestedHuman {
+    pub id: Id<InterestedHuman>,
+    pub name: Option<String>,
+}
+
+/// `Interest` with `validates_presence_of(:human)`: the `belongs_to` is present when its key is.
+#[model(table_name = "interests")]
+#[belongs_to(human: InterestedHuman, foreign_key = human_id, inverse_of = interests)]
+pub struct PresentHumanInterest {
+    pub id: Id<PresentHumanInterest>,
+    pub topic: Option<String>,
+    #[validate(presence)]
+    pub human_id: Option<Id<InterestedHuman>>,
+}
+
 #[tokio::test]
 async fn validations__association_validation__test_validates_presence_of_belongs_to_association_existing_parent(
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `human.interests.build(topic: "Airplanes")` carries the parent's key; the belongs_to
-    // is present when its key is.
-    let human = Human::new()
-        .set(Human::name, "John")
+    let human = InterestedHuman::new()
+        .set(InterestedHuman::name, "John")
         .create()
         .on(&tx)
         .await
         .unwrap();
-    let interest = HumanInterest::new()
-        .set(HumanInterest::topic, "Airplanes")
-        .set(
-            HumanInterest::human_id,
-            i32::try_from(*human.id.get()).unwrap(),
-        );
+    // `human.interests.build(topic: "Airplanes")`
+    let interest = human
+        .assoc(InterestedHuman::interests)
+        .build(PresentHumanInterest::new().set(PresentHumanInterest::topic, "Airplanes"));
     check("L96", &interest.validate().is_ok());
 }
 

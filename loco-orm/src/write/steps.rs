@@ -115,7 +115,7 @@ pub(super) trait Steps: Model {
         Box::pin(async move {
             let was = was.map(own::<Self>).transpose()?;
             own::<Self>(record)?
-                .__touch_parents(was, counted, &db)
+                .__touch_parents(was, Some(counted), &db)
                 .await
         })
     }
@@ -153,7 +153,17 @@ pub(super) type TouchParents =
 /// Touch what `record` points at, for a record that was touched itself. A model may point at itself:
 /// the box ends the type of the future, which would otherwise contain itself.
 pub(super) fn touch_on<'a, M: Model, E: Executor>(record: &'a M, db: &'a E) -> DynFuture<'a, ()> {
-    Box::pin(record.__touch_parents(None, false, db))
+    Box::pin(record.__touch_parents(None, None, db))
+}
+
+/// [`touch_on`] for a record touched while a change of it is pending: what it points at as `stored`, and
+/// what `pending` will.
+pub(super) fn touch_moving<'a, M: Model, E: Executor>(
+    pending: &'a M,
+    stored: &'a M,
+    db: &'a E,
+) -> DynFuture<'a, ()> {
+    Box::pin(pending.__touch_parents(Some(stored), None, db))
 }
 
 /// The after halves of a create or an update, of a model with callbacks.

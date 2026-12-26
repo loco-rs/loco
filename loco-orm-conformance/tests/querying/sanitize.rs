@@ -17,16 +17,28 @@ async fn sanitize__test_sanitize_sql_like() {
 
 #[tokio::test]
 async fn sanitize__test_sanitize_sql_like_example_use_case() {
+    // `where("title LIKE ?", sanitize_sql_like(term, "!"))`: the term is a bind, not part of the text.
+    fn like(q: Query<Post>, term: &str) -> Query<Post> {
+        q.filter(condition("title LIKE ?").bind(sanitize_like(term, '!')))
+    }
+    // `def self.search_as_method(term)`.
+    fn search_as_method(term: &str) -> Query<Post> {
+        like(Post::query(), term)
+    }
+    // `scope :search_as_scope, -> (term) { .. }`: a scope takes the relation it is called on.
+    fn search_as_scope(q: Query<Post>, term: &str) -> Query<Post> {
+        like(q, term)
+    }
     let cx = Cx::new(&["posts"]).await;
     let tx = cx.tx().await;
-    // `where("title LIKE ?", sanitize_sql_like(term, "!"))`, as a method and as a scope: both are
-    // the one typed `like` with a literal pattern, and the term is a bind, not part of the text.
-    for key in ["L114", "L118"] {
-        let q = Post::filter(Post::title.like(LikePattern::literal("20% _reduction_!", '!')));
-        let (rows, sql) = capture(q.all().on(&tx)).await;
-        rows.expect("query");
-        check_match(key, sql.only(), r"LIKE (\?|\$1)");
-    }
+    let by_method = search_as_method("20% _reduction_!").all();
+    let (rows, sql) = capture(by_method.on(&tx)).await;
+    rows.expect("query");
+    check_match("L114", sql.only(), r"title LIKE (\?|\$1)");
+    let by_scope = search_as_scope(Post::query(), "20% _reduction_!").all();
+    let (rows, sql) = capture(by_scope.on(&tx)).await;
+    rows.expect("query");
+    check_match("L118", sql.only(), r"title LIKE (\?|\$1)");
 }
 
 // ---- `sanitize_sql_array` and the bind helpers (unit XP, D3501) ----------------------------

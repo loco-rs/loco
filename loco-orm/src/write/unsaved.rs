@@ -6,17 +6,21 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use crate::error::Result;
+use crate::exec::DefaultTimezone;
 use crate::exec::Executor;
 use crate::model::Model;
-use crate::types::{Bind, LogicalType};
+use crate::types::stored_text::{self, Item};
+use crate::types::{cast, Bind, Element, LogicalType};
 
 static NEXT: AtomicU64 = AtomicU64::new(1);
 
 /// An unsaved record: one value per column of `M`, in column order. A column the create
-/// shape did not set holds the table's literal default (read once per pool through schema
+/// shape did not set holds what the model's default scope pins it to (`where(name: "x")`), else the table's literal default (read once per pool through schema
 /// reflection, left out of the statement hooks, and forgotten by
 /// [`Db::clear_schema_cache`](crate::exec::Db::clear_schema_cache) and after a migration
-/// run), else NULL.
+/// run), else NULL. A default the database computes (`now()`, `ARRAY[1, 2]`) is not known before the insert: NULL. A time
+/// without an offset is a wall time in the pool's
+/// [`default_timezone`](crate::exec::ConnectOptions::default_timezone).
 ///
 /// `==` is Rails': the same instance, or the same model with a key that is set on every
 /// part and equal. Two `Topic.new` are therefore unequal; two records with the same
@@ -41,15 +45,21 @@ impl<M: Model> Unsaved<M> {
         values: Vec<(&'static str, Bind)>,
         db: &E,
     ) -> Result<Self> {
-        let values = crate::password::settled::<M, _>(values).await?;
+        let mut values = crate::password::settled::<M, _>(values).await?;
+        super::scope_defaults::<M>(&mut values);
         let defaults = defaults::<M, E>(db).await?;
+        let zone = if db.__hooks().is_some_and(|h| h.local()) {
+            DefaultTimezone::Local
+        } else {
+            DefaultTimezone::Utc
+        };
         let base: Vec<Bind> = M::COLUMNS
             .iter()
             .map(|column| {
                 defaults
                     .iter()
                     .find(|(name, _)| name == column.name)
-                    .and_then(|(_, text)| parse(column.logical, text))
+                    .and_then(|(_, text)| parse(column.logical, text, zone))
                     .unwrap_or(Bind::Null(column.logical))
             })
             .collect();
@@ -291,12 +301,19 @@ async fn defaults<M: Model, E: Executor>(db: &E) -> Result<Arc<Vec<(String, Stri
     {
         return Ok(cached);
     }
+    if crate::migrate::schema_file_read(db).await
+        && let Some(cached) = db
+            .__hooks()
+            .and_then(|hooks| hooks.cached_defaults(M::TABLE))
+    {
+        return Ok(cached);
+    }
     let read: Vec<(String, String)> =
         crate::migrate::reflect::SchemaReader::internal(crate::exec::Erased::new(db))
             .columns_if_exists(M::TABLE)
             .await?
             .into_iter()
-            .filter_map(|c| c.default_text().map(|t| (c.name.clone(), t.to_owned())))
+            .filter_map(|c| c.default_value().map(|text| (c.name, text)))
             .collect();
     let read = Arc::new(read);
     if let Some(hooks) = db.__hooks() {
@@ -305,18 +322,99 @@ async fn defaults<M: Model, E: Executor>(db: &E) -> Result<Arc<Vec<(String, Stri
     Ok(read)
 }
 
-/// A literal default read as the column's type; `None` for one this cannot read (the column
-/// is then NULL, as an expression default is).
-fn parse(logical: LogicalType, text: &str) -> Option<Bind> {
+/// A literal default ([`DbColumn::default_value`](crate::migrate::reflect::DbColumn::default_value)) read as the
+/// column's type, a time without an offset as a wall time in `zone`. `None` for text that is no value of the type (the
+/// column is then NULL, as it is for an expression default).
+fn parse(logical: LogicalType, text: &str, zone: DefaultTimezone) -> Option<Bind> {
+    if let Some(hex) = text.strip_prefix('\0') {
+        let bytes = unhex(hex)?;
+        return match logical {
+            LogicalType::Bytes => Some(Bind::Bytes(bytes)),
+            _ => parse(logical, &String::from_utf8_lossy(&bytes), zone),
+        };
+    }
     Some(match logical {
-        LogicalType::Bool => Bind::Bool(matches!(text, "1" | "t" | "true" | "TRUE")),
-        LogicalType::SmallInt => Bind::I16(text.parse().ok()?),
-        LogicalType::Integer => Bind::I32(text.parse().ok()?),
-        LogicalType::BigInt => Bind::I64(text.parse().ok()?),
-        LogicalType::Real => Bind::F32(text.parse().ok()?),
-        LogicalType::Double => Bind::F64(text.parse().ok()?),
-        LogicalType::Decimal => Bind::Decimal(text.parse().ok()?),
+        LogicalType::Bool => {
+            Bind::Bool(!text.eq_ignore_ascii_case("false") && cast::boolean(text)?)
+        }
+        LogicalType::SmallInt => Bind::I16(cast::integer(text)?.try_into().ok()?),
+        LogicalType::Integer => Bind::I32(cast::integer(text)?.try_into().ok()?),
+        LogicalType::BigInt => Bind::I64(cast::integer(text)?),
+        #[allow(
+            clippy::cast_possible_truncation,
+            reason = "a `real` column keeps the nearest"
+        )]
+        LogicalType::Real => Bind::F32(cast::float(text)? as f32),
+        LogicalType::Double => Bind::F64(cast::float(text)?),
+        LogicalType::Decimal => match text.parse() {
+            Ok(value) => Bind::Decimal(value),
+            // Past what a `Decimal` holds.
+            Err(_) if is_number(text) => Bind::Numeric(text.to_owned()),
+            Err(_) => Bind::Decimal(cast::decimal(text)?),
+        },
         LogicalType::Text => Bind::Text(text.to_owned()),
-        _ => return None,
+        LogicalType::Bytes => Bind::Bytes(text.as_bytes().to_vec()),
+        LogicalType::Date => Bind::Date(stored_text::date(text).or_else(|| cast::date(text))?),
+        LogicalType::Time => Bind::Time(cast::time(text)?),
+        LogicalType::NaiveDateTime => Bind::NaiveDateTime(
+            stored_text::instant(text, DefaultTimezone::Utc).map(|t| t.naive_utc())?,
+        ),
+        LogicalType::Timestamp => Bind::Timestamp(stored_text::instant(text, zone)?),
+        LogicalType::Uuid => Bind::Uuid(crate::types::parse_uuid_lenient(text)?),
+        LogicalType::Json => Bind::Json(serde_json::from_str(text).ok()?),
+        LogicalType::Enum(name) => Bind::Enum(name, text.to_owned()),
+        LogicalType::Array(element) => array(element, stored_text::array(text, ',')?, zone),
+        LogicalType::Pg(kind) => crate::pg_value::literal_bind(kind, text, zone)?,
     })
+}
+
+/// An array of `element`, of as many dimensions as its text has. An element that is no value of the type is NULL.
+fn array(element: Element, items: Vec<Item>, zone: DefaultTimezone) -> Bind {
+    let logical = match element {
+        Element::Bool => LogicalType::Bool,
+        Element::SmallInt => LogicalType::SmallInt,
+        Element::Integer => LogicalType::Integer,
+        Element::BigInt => LogicalType::BigInt,
+        Element::Real => LogicalType::Real,
+        Element::Double => LogicalType::Double,
+        Element::Date => LogicalType::Date,
+        Element::Time => LogicalType::Time,
+        Element::Bytes => LogicalType::Bytes,
+        Element::Text => LogicalType::Text,
+        Element::Uuid => LogicalType::Uuid,
+        Element::NaiveDateTime => LogicalType::NaiveDateTime,
+        Element::Timestamp => LogicalType::Timestamp,
+        Element::Decimal => LogicalType::Decimal,
+        Element::Json => LogicalType::Json,
+        Element::Enum(name, _) => LogicalType::Enum(name),
+    };
+    let read = |text: String| match (element, text.strip_prefix("\\x")) {
+        (Element::Bytes, Some(hex)) => unhex(hex).map(Bind::Bytes),
+        _ => parse(logical, &text, zone),
+    };
+    let items = items
+        .into_iter()
+        .map(|item| match item {
+            Item::Leaf(text) => text.and_then(read).unwrap_or(Bind::Null(logical)),
+            Item::List(items) => array(element, items, zone),
+        })
+        .collect();
+    Bind::Array(element, items)
+}
+
+fn unhex(hex: &str) -> Option<Vec<u8>> {
+    (0..hex.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(hex.get(i..i + 2)?, 16).ok())
+        .collect()
+}
+
+fn is_number(text: &str) -> bool {
+    let digits = text.strip_prefix(['-', '+']).unwrap_or(text);
+    let (whole, fraction) = digits.split_once('.').unwrap_or((digits, ""));
+    !whole.is_empty()
+        && [whole, fraction]
+            .concat()
+            .bytes()
+            .all(|b| b.is_ascii_digit())
 }

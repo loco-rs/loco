@@ -3,7 +3,6 @@
 //! another table not skipped on insert.
 use loco_orm::migrate::Schema;
 use loco_orm::prelude::*;
-use loco_orm::raw;
 use loco_orm::reflect::{DbColumn, Reflect};
 use loco_orm_conformance::mig::{rails_column, Mig};
 use loco_orm_conformance::oracle::{check_holds, rails_skipped, Dialect};
@@ -16,6 +15,34 @@ pub struct VirtualColumn {
     pub column1: Option<i32>,
     #[column(generated)]
     pub upper_name: Option<String>,
+    #[column(generated)]
+    pub lower_name: Option<String>,
+    #[column(generated)]
+    pub octet_name: Option<i32>,
+    #[column(generated)]
+    pub mutated_name: Option<String>,
+}
+
+/// `VirtualColumn` after `reset_column_information`, with the column a `change_table` test adds.
+#[model(table_name = "virtual_columns")]
+pub struct WithDecrColumn1 {
+    pub id: i64,
+    #[column(generated)]
+    pub decr_column1: Option<i32>,
+}
+
+#[model(table_name = "virtual_columns")]
+pub struct WithIncrColumn1 {
+    pub id: i64,
+    #[column(generated)]
+    pub incr_column1: Option<i32>,
+}
+
+#[model(table_name = "virtual_columns")]
+pub struct WithSqrColumn1 {
+    pub id: i64,
+    #[column(generated)]
+    pub sqr_column1: Option<i32>,
 }
 
 #[model(table_name = "regular_columns")]
@@ -63,18 +90,6 @@ async fn column(m: &Mig, table: &str, name: &str) -> DbColumn {
         .unwrap_or_else(|| panic!("no column {name}"))
 }
 
-/// `VirtualColumn.take.<column>`, as text.
-async fn take(m: &Mig, column: &str) -> String {
-    raw::query::<(String,)>(&format!(
-        "SELECT CAST({column} AS TEXT) FROM virtual_columns ORDER BY id LIMIT 1"
-    ))
-    .one()
-    .on(m.db())
-    .await
-    .unwrap_or_else(|e| panic!("take: {e}"))
-    .0
-}
-
 /// `column.virtual?`.
 const fn is_virtual(c: &DbColumn) -> bool {
     c.generated.is_some()
@@ -109,7 +124,8 @@ async fn adapters__sqlite3__virtual_column__test_stored_column() {
     let c = column(&m, "virtual_columns", "upper_name").await;
     check("L43", &is_virtual(&c));
     check("L44", &is_stored(&c));
-    check("L45", &take(&m, "upper_name").await);
+    let taken = VirtualColumn::query().take().on(m.db()).await.unwrap();
+    check("L45", &taken.unwrap().upper_name);
 }
 
 #[tokio::test]
@@ -121,7 +137,8 @@ async fn adapters__sqlite3__virtual_column__test_explicit_virtual_column() {
     let c = column(&m, "virtual_columns", "lower_name").await;
     check("L50", &is_virtual(&c));
     check("L51", &!is_stored(&c));
-    check("L52", &take(&m, "lower_name").await);
+    let taken = VirtualColumn::query().take().on(m.db()).await.unwrap();
+    check("L52", &taken.unwrap().lower_name);
 }
 
 #[tokio::test]
@@ -133,10 +150,8 @@ async fn adapters__sqlite3__virtual_column__test_implicit_virtual_column() {
     let c = column(&m, "virtual_columns", "octet_name").await;
     check("L57", &is_virtual(&c));
     check("L58", &!is_stored(&c));
-    check(
-        "L59",
-        &take(&m, "octet_name").await.parse::<i32>().unwrap_or(-1),
-    );
+    let taken = VirtualColumn::query().take().on(m.db()).await.unwrap();
+    check("L59", &taken.unwrap().octet_name);
 }
 
 #[tokio::test]
@@ -150,7 +165,8 @@ async fn adapters__sqlite3__virtual_column__test_virtual_column_with_comma_in_de
     check("L65", &!is_stored(&c));
     // `column.default_function`: the generated expression.
     check("L66", &c.generated);
-    check("L67", &take(&m, "mutated_name").await);
+    let taken = VirtualColumn::query().take().on(m.db()).await.unwrap();
+    check("L67", &taken.unwrap().mutated_name);
 }
 
 #[tokio::test]
@@ -169,10 +185,8 @@ async fn adapters__sqlite3__virtual_column__test_change_table_with_stored_genera
     let c = column(&m, "virtual_columns", "decr_column1").await;
     check("L76", &is_virtual(&c));
     check("L77", &is_stored(&c));
-    check(
-        "L78",
-        &take(&m, "decr_column1").await.parse::<i32>().unwrap_or(-1),
-    );
+    let taken = WithDecrColumn1::query().take().on(m.db()).await.unwrap();
+    check("L78", &taken.unwrap().decr_column1);
 }
 
 #[tokio::test]
@@ -192,10 +206,8 @@ async fn adapters__sqlite3__virtual_column__test_change_table_with_explicit_virt
     let c = column(&m, "virtual_columns", "incr_column1").await;
     check("L87", &is_virtual(&c));
     check("L88", &!is_stored(&c));
-    check(
-        "L89",
-        &take(&m, "incr_column1").await.parse::<i32>().unwrap_or(-1),
-    );
+    let taken = WithIncrColumn1::query().take().on(m.db()).await.unwrap();
+    check("L89", &taken.unwrap().incr_column1);
 }
 
 #[tokio::test]
@@ -222,13 +234,8 @@ async fn adapters__sqlite3__virtual_column__test_change_table_with_implicit_virt
     let c = column(&m, "virtual_columns", "sqr_column1").await;
     check("L98", &is_virtual(&c));
     check("L99", &!is_stored(&c));
-    check(
-        "L100",
-        &take(&m, "sqr_column1")
-            .await
-            .parse::<f64>()
-            .map_or(-1, |v| v as i32),
-    );
+    let taken = WithSqrColumn1::query().take().on(m.db()).await.unwrap();
+    check("L100", &taken.unwrap().sqr_column1);
 }
 
 #[tokio::test]
@@ -305,6 +312,6 @@ async fn adapters__sqlite3__virtual_column__test_schema_dumping() {
     loco_orm_conformance::oracle::check_match(
         "L105",
         &out,
-        r#"t\.string\("upper_name"\)[^\n]*\.generated\("UPPER\(name\)"\)"#,
+        r#"t\.string\("upper_name"\)[^\n]*\.generated\("UPPER\(name\)"\);$"#,
     );
 }

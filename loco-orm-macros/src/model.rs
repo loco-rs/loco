@@ -524,7 +524,9 @@ pub struct Generator<'a> {
     pub(crate) scopes: Vec<(Expr, bool)>,
     pub(crate) default_load: Vec<Ident>,
     pub(crate) default_eager: Vec<Ident>,
-    pub(crate) strict_by_default: bool,
+    /// The record itself refuses lazy reads, or does not whatever the process-wide default; a model in the
+    /// `n_plus_one_only` mode reads its own relations.
+    pub(crate) strict_by_default: Option<bool>,
     /// `#[model(strict_loading_mode = "n_plus_one_only")]` (Rails `self.strict_loading_mode`).
     pub(crate) n_plus_one: bool,
     pub(crate) implicit: Vec<Ident>,
@@ -625,8 +627,8 @@ impl<'a> Generator<'a> {
             scopes: args.scopes.clone(),
             default_load: args.default_load.clone(),
             default_eager: args.default_eager.clone(),
-            strict_by_default: args.strict_by_default && !args.n_plus_one,
-            n_plus_one: args.strict_by_default && args.n_plus_one,
+            strict_by_default: args.strict_by_default.map(|on| on && !args.n_plus_one),
+            n_plus_one: args.strict_by_default == Some(true) && args.n_plus_one,
             implicit: args.implicit.clone(),
             implicit_only: args.implicit_only,
             no_record_timestamps: args.no_record_timestamps,
@@ -869,7 +871,7 @@ impl<'a> Generator<'a> {
             || self
                 .relations
                 .iter()
-                .any(|r| r.required.is_some() || r.presence || r.required_one)
+                .any(|r| r.required.is_some() || r.presence || r.required_one || r.size.is_some())
             || self
                 .fields
                 .iter()

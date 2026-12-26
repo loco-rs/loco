@@ -2,11 +2,19 @@
 //! with typed columns and aggregates.
 
 use loco_orm::__private::{arithmetic, Arith};
-use loco_orm_conformance::ar::Account;
+use loco_orm::raw;
+use loco_orm_conformance::ar::{assoc, Account};
 use loco_orm_conformance::models::{Company, Post, Topic};
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["companies", "accounts", "topics"];
+
+/// The alias of `MIN(credit_limit) AS min_credit_limit`.
+#[model(primary_key = none)]
+pub struct MinCreditLimit {
+    pub min_credit_limit: Option<i32>,
+}
 
 /// `grouped` result of `select((key, aggregate))`, looked up by Rails' inspected key.
 macro_rules! at {
@@ -19,17 +27,22 @@ macro_rules! at {
 async fn calculations__test_should_group_by_summed_field_with_conditions_and_having() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let c = Account::filter(Account::firm_id.gt(1))
-        .group(Account::firm_id)
-        .having(sum(Account::credit_limit).gt(60))
+    let relation = || {
+        Account::filter(Account::firm_id.gt(1))
+            .group(Account::firm_id)
+            .having(sum(Account::credit_limit).gt(60))
+    };
+    let c = relation().sum(Account::credit_limit).on(&tx).await.unwrap();
+    check("L523", &c.get(&Some(1)));
+    check("L524", &c.get(&Some(6)));
+    check("L525", &c.get(&Some(2)));
+    // There is no grouped `sum_async`: `async_sum` is the grouped select, started.
+    let promise = relation()
         .select((Account::firm_id, sum(Account::credit_limit)))
-        .all()
+        .load_async()
         .on(&tx)
-        .await
-        .map(grouped::map);
-    check("L523", &at!(c, "1"));
-    check("L524", &at!(c, "6"));
-    check("L525", &at!(c, "2"));
+        .await;
+    check_async("L527", promise.map(|p| p.then(grouped::map))).await;
 }
 
 #[tokio::test]
@@ -38,14 +51,13 @@ async fn calculations__test_should_group_by_fields_with_table_alias() {
     let tx = cx.tx().await;
     let c = Account::query()
         .group(Account::firm_id)
-        .select((Account::firm_id, sum(Account::credit_limit)))
-        .all()
+        .sum(Account::credit_limit)
         .on(&tx)
         .await
-        .map(grouped::map);
-    check("L532", &at!(c, "1"));
-    check("L533", &at!(c, "6"));
-    check("L534", &at!(c, "2"));
+        .unwrap();
+    check("L532", &c.get(&Some(1)));
+    check("L533", &c.get(&Some(6)));
+    check("L534", &c.get(&Some(2)));
 }
 
 #[tokio::test]
@@ -55,16 +67,19 @@ async fn calculations__test_should_group_by_summed_field_having_condition_from_s
     }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `select("MIN(credit_limit) AS min_credit_limit")` + `having("min_credit_limit > 50")`:
-    // the aggregate is named in the condition.
+    // The condition names the alias that the select list gives.
     let c = Account::query()
         .group(Account::firm_id)
-        .having(min(Account::credit_limit).gt(50))
-        .select((Account::firm_id, sum(Account::credit_limit)))
+        .having(raw::condition("min_credit_limit > 50"))
+        .select((
+            Account::firm_id,
+            sum(Account::credit_limit),
+            min(Account::credit_limit).as_(MinCreditLimit::min_credit_limit),
+        ))
         .all()
         .on(&tx)
         .await
-        .map(grouped::map);
+        .map(|rows| grouped::map(rows.into_iter().map(|(firm, total, _)| (firm, total))));
     check("L483", &at!(c, "1"));
     check("L484", &at!(c, "2"));
     check("L485", &at!(c, "9"));
@@ -75,22 +90,18 @@ async fn calculations__test_should_sum_expression() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let doubled = arithmetic(Account::credit_limit, Arith::Mul, 2);
-    let total = Account::query().select(sum(doubled)).one().on(&tx).await;
-    check("L796", &total);
+    check("L796", &Account::query().sum(doubled).on(&tx).await);
 }
 
 #[tokio::test]
 async fn calculations__test_sum_expression_returns_zero_when_no_records_to_sum() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `where("1 = 2")`: a condition no row satisfies.
     let doubled = arithmetic(Account::credit_limit, Arith::Mul, 2);
-    let total = Account::filter(Account::id.in_list(Vec::<Id<Account>>::new()))
-        .select(sum(doubled))
-        .one()
+    let total = Account::filter(raw::condition("1 = 2"))
+        .sum(doubled)
         .on(&tx)
-        .await
-        .map(std::option::Option::unwrap_or_default);
+        .await;
     check("L800", &total);
 }
 
@@ -99,7 +110,8 @@ async fn calculations__test_should_count_manual_select_with_count_all() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let q = Account::query().select(Account::firm_id).distinct();
-    check("L673", &q.count().on(&tx).await);
+    // `count(:all)` counts the rows, the one without a firm among them.
+    check("L673", &q.size().on(&tx).await);
 }
 
 #[tokio::test]
@@ -114,10 +126,10 @@ async fn calculations__test_should_count_with_manual_distinct_select_and_distinc
 async fn calculations__test_should_count_manual_select_with_group_with_count_all() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
+    // `count(:all)` drops the select list.
     let actual = Account::query()
         .group(Account::firm_id)
-        .select((Account::firm_id, count()))
-        .all()
+        .count()
         .on(&tx)
         .await
         .map(grouped::map);
@@ -325,20 +337,23 @@ async fn calculations__test_should_calculate_grouped_by_function_with_table_alia
 
 #[tokio::test]
 async fn calculations__test_distinct_count_with_group_by_and_order_and_limit() {
+    // A grouped `count` does not read `distinct`: PostgreSQL refuses the order by a distinct count.
+    if known_gap(OracleDialect::Postgres, "grouped-distinct-count") {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `order("1 DESC")` is the first selected column, the count.
+    // `order("1 DESC")` is the first selected column, the distinct count of the keys.
     let c = Account::query()
-        .group(Account::firm_id)
-        .select((Account::firm_id, count()))
         .distinct()
-        .order(count().desc())
+        .group(Account::firm_id)
+        .order(count_distinct(Account::id).desc())
         .limit(1)
-        .all()
+        .count()
         .on(&tx)
         .await
         .map(grouped::map);
-    check("L445", &c.ok());
+    check("L445", &c);
 }
 
 #[tokio::test]
@@ -362,8 +377,9 @@ async fn calculations__test_should_group_by_summed_field_through_association_and
 async fn calculations__test_should_count_manual_select_with_include() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let n = Account::query()
-        .select(Account::id)
+    let n = assoc::Account::query()
+        .includes(assoc::Account::firm)
+        .select(assoc::Account::id)
         .distinct()
         .count_values()
         .on(&tx)

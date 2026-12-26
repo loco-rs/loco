@@ -24,10 +24,13 @@ use serde::de::{DeserializeOwned, Deserializer, Error as _};
 use serde::Deserialize;
 
 use super::assoc::{
-    habtm_link, habtm_unlink, link_values, null_bind, one_hop, through_hops, with_scope_defaults,
-    write_columns,
+    habtm_link, habtm_unlink, link_values, move_owner_counter, null_bind, one_hop, through_hops,
+    with_scope_defaults, write_columns,
 };
-use super::graph::{after_add, before_add, Kid, Member, NewValues, RawTarget, Sized};
+use super::graph::{
+    after_add, before_add, moved_by, Assignment, Kid, Kids, Member, Moved, NewValues, RawTarget,
+    Sibling, Sized,
+};
 use super::{delete_record, insert_in, validate_new, Dependent, Graph};
 use crate::ast::Node;
 use crate::error::{Error, Result, ValidationErrors};
@@ -366,6 +369,11 @@ where
     /// What each entry became once written, in entry order (Rails `nested_attributes_target`):
     /// `None` for an entry that was rejected.
     target: Vec<Option<R::Target>>,
+    /// By entry: where the record another attachment of the graph saves is read from, for an entry
+    /// that assigned its attributes to that record.
+    adopted: Vec<Option<Sibling<R::Target>>>,
+    /// How many children joined the owner here, less those that left.
+    joined: i64,
     _relation: PhantomData<fn() -> R>,
 }
 
@@ -387,12 +395,15 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
     }
 
     /// Attach nested attributes to a relation that declares `nested(..)`: one record
-    /// (`has_one` / `belongs_to`), a list, or the deserialized [`NestedMany`].
+    /// (`has_one` / `belongs_to`), a list, or the deserialized [`NestedMany`]. On a relation that
+    /// reaches one record, the attributes go to the record the graph already holds when it is new or
+    /// the one the entry means; a new record otherwise takes its place.
     pub fn nested<R, N>(self, _relation: R, params: N) -> Graph<M, (Nested<R>, K)>
     where
         R: NestedRel<Source = M>,
         R::Target: NestedModel,
         N: IntoEntries<<R::Target as NestedModel>::Params>,
+        K: Kids<M>,
     {
         let entries = params.into_entries();
         let owner = self.__owner().cloned();
@@ -404,22 +415,29 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
             prepared: None,
             written: false,
             target: Vec::new(),
+            adopted: Vec::new(),
+            joined: 0,
             _relation: PhantomData,
         };
+        let mut graph = self;
+        if !many::<R>() {
+            graph = nested.adopt(graph);
+        }
         let drafts: Vec<Draft> = nested
             .entries
             .iter()
-            .filter(|p: &&<R::Target as NestedModel>::Params| {
-                Nested::<R>::will_destroy(p) || !nested.rejected(p)
+            .enumerate()
+            .filter(|(index, p)| {
+                !nested.is_adopted(*index) && (Nested::<R>::will_destroy(p) || !nested.rejected(p))
             })
-            .map(|p| Draft {
+            .map(|(_, p)| Draft {
                 key: p.__id().filter(|b| !bind_blank(b)),
                 marked: Nested::<R>::will_destroy(p),
                 values: p.__values(),
             })
             .collect();
         nested.drafts = drafts;
-        self.__push(nested)
+        graph.__push(nested)
     }
 }
 
@@ -428,6 +446,67 @@ impl<R: NestedRel> Nested<R>
 where
     R::Target: NestedModel,
 {
+    /// Offer each entry to the record the graph holds under the relation (Rails
+    /// `assign_nested_attributes_for_one_to_one_association` over `existing_record`).
+    fn adopt<M, K>(&mut self, mut graph: Graph<M, K>) -> Graph<M, K>
+    where
+        M: Keyed + Writable,
+        K: Kids<M>,
+    {
+        let mut adopted = Vec::with_capacity(self.entries.len());
+        for params in &self.entries {
+            let key = params.__id().filter(|b| !bind_blank(b));
+            let marked = Self::will_destroy(params);
+            let existing = key.is_some() || R::UPDATE_ONLY;
+            let refused = if existing {
+                !marked && self.ignored(params)
+            } else {
+                self.rejected(params)
+            };
+            if refused {
+                adopted.push(None);
+                continue;
+            }
+            let entry = Assignment {
+                key: key.as_ref(),
+                values: &params.__values(),
+                marked,
+                update_only: R::UPDATE_ONLY,
+            };
+            let row = graph
+                .__assign(R::NAME, &entry)
+                .and_then(|row| row.downcast::<Sibling<R::Target>>().ok());
+            if row.is_none() && !existing {
+                graph = graph.__forgetting(R::NAME);
+            }
+            adopted.push(row.map(|row| *row));
+        }
+        self.adopted = adopted;
+        graph
+    }
+
+    fn is_adopted(&self, index: usize) -> bool {
+        self.adopted.get(index).is_some_and(Option::is_some)
+    }
+
+    /// The nested attributes inside the entries another attachment's record took, now that it is
+    /// saved.
+    async fn adopted_children<E: Executor>(&mut self, db: &E) -> Result<()> {
+        let rows: Vec<(usize, R::Target)> = self
+            .adopted
+            .iter()
+            .enumerate()
+            .filter_map(|(index, row)| Some((index, row.as_ref()?.get()?.clone())))
+            .collect();
+        for (index, row) in rows {
+            self.children(index, &row, db).await?;
+            if let Some(slot) = self.target.get_mut(index) {
+                *slot = Some(row);
+            }
+        }
+        Ok(())
+    }
+
     fn ignored(&self, params: &<R::Target as NestedModel>::Params) -> bool {
         R::REJECT.is_some_and(|reject| reject(params)) || self.reject_of(params)
     }
@@ -597,6 +676,7 @@ where
                     old,
                     super::assoc::nullify_sets::<R::Target>(hop),
                     true,
+                    false,
                     db,
                 )
                 .await?;
@@ -617,6 +697,9 @@ where
         let mut replaced = None;
         let mut loaded: Option<Option<R::Target>> = None;
         for (index, params) in self.entries.iter().enumerate() {
+            if self.is_adopted(index) {
+                continue;
+            }
             let id = params.__id().filter(|b| !bind_blank(b));
             let rejected = self.rejected(params);
             let needs = R::UPDATE_ONLY || id.is_some() || !rejected;
@@ -876,11 +959,12 @@ where
         skip: bool,
         db: &E,
     ) -> Result<R::Target> {
+        crate::facts::facts::<R::Target>().writable(values.iter().map(|(name, _)| *name))?;
         values.retain(|(column, _)| !inject.iter().any(|(c, _)| c == column));
         if let Some(params) = self.entries.get(index) {
             <R::Target as NestedModel>::__assign_transients(params, &mut record);
         }
-        let saved = write_columns::<R::Target, E>(&record, values, skip, db).await?;
+        let saved = write_columns::<R::Target, E>(&record, values, skip, false, db).await?;
         self.children(index, &saved, db).await?;
         Ok(saved)
     }
@@ -924,19 +1008,36 @@ where
         if R::KIND == "belongs_to" || (R::SIZE_MIN.is_none() && R::SIZE_MAX.is_none()) {
             return Ok(());
         }
-        let Some(key) = R::source_key(owner) else {
+        let Some(total) = super::stored_children::<R, E>(owner, db).await? else {
             return Ok(());
         };
-        let total = crate::query::related_query::<R>(&key)
-            .__in_count(db)
-            .await?;
         let named = self.drafts.iter().filter(|d| d.key.is_some()).count();
-        out.push((R::NAME, usize::try_from(total).unwrap_or(0), named));
+        out.push((R::NAME, total, named));
         Ok(())
     }
 
     fn __precheck(&self) -> Result<()> {
         self.check_limit()
+    }
+
+    fn __forget(&mut self, name: &str) {
+        if name == R::NAME {
+            self.entries.clear();
+            self.drafts.clear();
+            self.adopted.clear();
+        }
+    }
+
+    fn __holds(&self, name: &str, key: &Bind) -> bool {
+        name == R::NAME
+            && self
+                .drafts
+                .iter()
+                .any(|d| !d.marked && d.key.as_ref() == Some(key))
+    }
+
+    fn __moved(&self, out: &mut Vec<Moved>) {
+        moved_by::<R>(self.joined, out);
     }
 
     fn __targets<'a>(&'a self, name: &str, out: &mut Vec<RawTarget<'a>>) {
@@ -946,6 +1047,7 @@ where
                 shape: Some(&d.values),
                 key: d.key.as_ref(),
                 marked: d.marked,
+                updates: R::UPDATE_ONLY,
             }));
         }
     }
@@ -967,9 +1069,14 @@ where
             if !blank_id || self.rejected(params) {
                 continue;
             }
-            let mut own = validate_new::<R::Target>(&Self::as_validated(params.__values()))
-                .err()
-                .unwrap_or_default();
+            // The record that took the attributes is validated with its own attachment.
+            let mut own = if self.is_adopted(index) {
+                ValidationErrors::new()
+            } else {
+                validate_new::<R::Target>(&Self::as_validated(params.__values()))
+                    .err()
+                    .unwrap_or_default()
+            };
             <R::Target as NestedModel>::__validate_children(params, &mut own);
             if !own.is_empty() {
                 let at = (R::INDEX_ERRORS && R::KIND == "has_many").then_some(index);
@@ -1050,17 +1157,21 @@ where
             }
             prepared
         };
-        for (_, op) in ops {
+        self.adopted_children(db).await?;
+        for (index, op) in ops {
             match op {
                 Op::Create(mut vals) => {
                     if skip {
                         vals.push((super::SKIP_VALIDATION, Bind::Bool(true)));
                     }
                     let saved = insert_in::<R::Target, E>(vals, db).await?;
+                    self.children(index, &saved, db).await?;
                     values.extend(super::assoc::linked_sets::<R>(&hop, &saved));
                 }
                 Op::Update(record, vals) => {
-                    let saved = write_columns::<R::Target, E>(&record, vals, skip, db).await?;
+                    let saved =
+                        write_columns::<R::Target, E>(&record, vals, skip, false, db).await?;
+                    self.children(index, &saved, db).await?;
                     values.extend(super::assoc::linked_sets::<R>(&hop, &saved));
                 }
                 Op::Destroy(record) => {
@@ -1131,12 +1242,25 @@ where
         };
         if let Some(old) = replaced {
             Self::replace_old(&old, &hop, db).await?;
+            self.joined -= 1;
+        }
+        let mut joins = 0;
+        for (_, op) in &ops {
+            match op {
+                Op::Create(_) => joins += 1,
+                Op::Destroy(_) => joins -= 1,
+                Op::Update(..) => {}
+            }
         }
         let written = self
             .write_has(record, ops, &inject, join.as_ref(), skip, db)
             .await?;
         self.target = self.targets_by_entry(written);
-        Ok(())
+        if join.is_none() {
+            move_owner_counter::<R, E>(record, joins, db).await?;
+            self.joined += joins;
+        }
+        self.adopted_children(db).await
     }
 }
 
@@ -1163,6 +1287,7 @@ impl<M: Keyed + Writable, S, K> ScopedGraph<M, S, K> {
     /// Nested attributes for one more relation (Rails calling `create_with` again).
     pub fn nested<R, N>(self, relation: R, params: N) -> ScopedGraph<M, S, (Nested<R>, K)>
     where
+        K: Kids<M>,
         R: NestedRel<Source = M>,
         R::Target: NestedModel,
         N: IntoEntries<<R::Target as NestedModel>::Params>,

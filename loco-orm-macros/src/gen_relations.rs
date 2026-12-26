@@ -242,6 +242,7 @@ impl Generator<'_> {
                                     key: ::core::option::Option::None,
                                     from_col: #first,
                                     to_table: <#target as #p::Model>::TABLE,
+                                    model: ::core::option::Option::Some(<#target as #p::Model>::NAME),
                                     to_col: #to_first,
                                     extra: ::core::option::Option::None,
                                     scope: #p::default_hop_scope::<#target>(),
@@ -304,6 +305,7 @@ impl Generator<'_> {
                                     key: ::core::option::Option::None,
                                     from_col: #first,
                                     to_table: <#target as #p::Model>::TABLE,
+                                    model: ::core::option::Option::Some(<#target as #p::Model>::NAME),
                                     to_col: <#target as #p::Keyed>::KEY_COLUMNS[0],
                                     extra: ::core::option::Option::None,
                                     scope: #p::default_hop_scope::<#target>(),
@@ -389,6 +391,7 @@ impl Generator<'_> {
                                 key: ::core::option::Option::None,
                                 from_col: #from_first,
                                 to_table: <#target as #p::Model>::TABLE,
+                                model: ::core::option::Option::Some(<#target as #p::Model>::NAME),
                                 to_col: #first_to,
                                 extra: ::core::option::Option::None,
                                 scope: #p::default_hop_scope::<#target>(),
@@ -441,6 +444,7 @@ impl Generator<'_> {
                                     key: ::core::option::Option::None,
                                     from_col: #column,
                                     to_table: <#target as #p::Model>::TABLE,
+                                    model: ::core::option::Option::Some(<#target as #p::Model>::NAME),
                                     to_col: #to_col,
                                     extra: ::core::option::Option::None,
                                     scope: #p::default_hop_scope::<#target>(),
@@ -500,6 +504,7 @@ impl Generator<'_> {
                                         key: ::core::option::Option::None,
                                         from_col: <#model as #p::Keyed>::KEY_COLUMN,
                                         to_table: #join,
+                                        model: ::core::option::Option::None,
                                         to_col: #self_col,
                                         extra: ::core::option::Option::None,
                                         scope: #p::HopScope::default(),
@@ -510,6 +515,7 @@ impl Generator<'_> {
                                         key: ::core::option::Option::None,
                                         from_col: #other_col,
                                         to_table: <#target as #p::Model>::TABLE,
+                                        model: ::core::option::Option::Some(<#target as #p::Model>::NAME),
                                         to_col: <#target as #p::Keyed>::KEY_COLUMN,
                                         extra: ::core::option::Option::None,
                                         scope: #p::default_hop_scope::<#target>(),
@@ -579,6 +585,7 @@ impl Generator<'_> {
                                     key: ::core::option::Option::None,
                                     from_col: #from_col,
                                     to_table: <#target as #p::Model>::TABLE,
+                                    model: ::core::option::Option::Some(<#target as #p::Model>::NAME),
                                     to_col: #column,
                                     extra: ::core::option::Option::None,
                                     scope: #p::default_hop_scope::<#target>(),
@@ -856,11 +863,29 @@ impl Generator<'_> {
                     quote!(const #name: ::core::option::Option<#ty> = #value;)
                 })
             };
+            let links = if relation.kind == RelationKind::Habtm {
+                Some(quote!(#p::LinkHabtm::<#name>::LINK))
+            } else if through_flag {
+                // The inherent constant when the relation has writers, else the trait's `None`.
+                Some(quote!({
+                    #[allow(unused_imports)]
+                    use #p::NoLink as _;
+                    #p::LinkOf::<#name>::LINK
+                }))
+            } else {
+                None
+            };
             let relation_consts: Vec<Tokens> = [
                 flag(deprecated, "DEPRECATED"),
                 flag(strict_lazy, "STRICT_LAZY"),
                 flag(strict_lazy_off, "STRICT_LAZY_OFF"),
                 flag(through_flag, "THROUGH"),
+                option(
+                    links.is_some(),
+                    "LINKS",
+                    &links.clone().unwrap_or_default(),
+                    quote!(#p::LinkFn),
+                ),
                 flag(invertible, "INVERTIBLE"),
                 flag(disable_joins, "DISABLE_JOINS"),
                 option(

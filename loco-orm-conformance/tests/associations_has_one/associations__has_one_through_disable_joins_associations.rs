@@ -2,7 +2,7 @@
 //!
 //! `capture_sql { @member.organization }` is the statements of the reader. A `has_one` reader is
 //! `LIMIT 1` with no order when joined (Rails `take`) and `first` (`ORDER BY id LIMIT 1`) when read
-//! without joins, which is what `.limit(1).all(..)` and `.first(..)` send here.
+//! without joins, which is what `.take(..)` and `.first(..)` send here.
 use loco_orm_conformance::ar::dj::one::{Developer, Firm, Member, MemberDetail, Project};
 use loco_orm_conformance::prelude::*;
 
@@ -45,8 +45,9 @@ async fn associations__has_one_through_disable_joins_associations__test_counting
             .on(&tx),
     )
     .await;
-    let (_, j) = capture(member.related(Member::organization).limit(1).all().on(&tx)).await;
-    check("L30", &no_joins.unwrap());
+    let (joined, j) = capture(member.related(Member::organization).take().on(&tx)).await;
+    check("L30#0", &joined.unwrap());
+    check("L30#0", &no_joins.unwrap());
     check("L31", &nj.statements.len());
     check("L32", &j.statements.len());
     check_match("L33", &j.statements[0], "INNER JOIN");
@@ -60,10 +61,10 @@ async fn associations__has_one_through_disable_joins_associations__test_nil_on_d
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let member = Member::find(3).on(&tx).await.unwrap();
-    let (joined, sql) = capture(member.related(Member::organization).limit(1).all().on(&tx)).await;
+    let (joined, sql) = capture(member.related(Member::organization).take().on(&tx)).await;
     check("L41#0", &sql.statements.len());
     check("L41#0/1:assert_equal", &sql.statements.len());
-    check("L41#1", &joined.unwrap().into_iter().next());
+    check("L41#1", &joined.unwrap());
     let (no_joins, sql) = capture(
         member
             .related(Member::organization_without_joins)
@@ -83,8 +84,8 @@ async fn associations__has_one_through_disable_joins_associations__test_preload_
     let tx = cx.tx().await;
     setup(&tx).await;
     let members = Member::query()
-        .includes(Member::organization)
-        .includes(Member::organization_without_joins)
+        .preload(Member::organization)
+        .preload(Member::organization_without_joins)
         .order(Member::id)
         .all()
         .on(&tx)
@@ -124,14 +125,7 @@ async fn associations__has_one_through_disable_joins_associations__test_has_one_
         .on(&tx)
         .await
         .unwrap();
-    let (_, j) = capture(
-        project
-            .related(Project::lead_developer)
-            .limit(1)
-            .all()
-            .on(&tx),
-    )
-    .await;
+    let (joined, j) = capture(project.related(Project::lead_developer).take().on(&tx)).await;
     let (no_joins, nj) = capture(
         project
             .related(Project::lead_developer_disable_joins)
@@ -139,7 +133,8 @@ async fn associations__has_one_through_disable_joins_associations__test_has_one_
             .on(&tx),
     )
     .await;
-    check("L59", &no_joins.unwrap());
+    check("L59#0", &joined.unwrap());
+    check("L59#0", &no_joins.unwrap());
     check("L60", &nj.statements.len());
     check("L61", &j.statements.len());
     check_match("L62", &j.statements[0], "INNER JOIN");
@@ -153,8 +148,10 @@ async fn associations__has_one_through_disable_joins_associations__test_disable_
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let member = setup(&tx).await;
-    let (_, j) = capture(member.related(Member::club).limit(1).all().on(&tx)).await;
-    let (_, nj) = capture(member.related(Member::club_without_joins).first().on(&tx)).await;
+    let (read, j) = capture(member.related(Member::club).take().on(&tx)).await;
+    read.unwrap();
+    let (read, nj) = capture(member.related(Member::club_without_joins).first().on(&tx)).await;
+    read.unwrap();
     check("L72", &j.statements.len());
     check("L73", &nj.statements.len());
     check_match("L75", &j.statements[0], "INNER JOIN");

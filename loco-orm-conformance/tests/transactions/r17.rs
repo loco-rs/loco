@@ -6,7 +6,7 @@
 use loco_orm::raw;
 use loco_orm_conformance::ar::tx::{arm, Plan, TxTopic};
 use loco_orm_conformance::models::Topic;
-use loco_orm_conformance::oracle::check_passes;
+use loco_orm_conformance::oracle::{check_held, check_passes};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::c::CpkBook;
 
@@ -112,11 +112,11 @@ async fn transactions__test_restore_active_record_state_for_all_records_in_a_tra
         first.clone().change().update().on(sp).await.unwrap();
         second.clone().destroy().on(sp).await.unwrap();
         check("L1111", &Topic::find(saved[0].id).on(sp).await.is_ok());
-        check("L1112", &saved[0].id);
+        check_held("L1112", &["refute_nil"], *saved[0].id.get() > 0);
         check("L1113", &Topic::find(saved[1].id).on(sp).await.is_ok());
-        check("L1114", &saved[1].id);
+        check_held("L1114", &["refute_nil"], *saved[1].id.get() > 0);
         check("L1115", &Topic::find(saved[2].id).on(sp).await.is_ok());
-        check("L1116", &saved[2].id);
+        check_held("L1116", &["refute_nil"], *saved[2].id.get() > 0);
         check("L1117", &Topic::find(first.id).on(sp).await.is_ok());
         check("L1118", &first.id);
         check("L1119", &Topic::find(second.id).on(sp).await.is_err());

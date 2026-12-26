@@ -15,6 +15,15 @@ pub struct VaTopic {
     pub content: Option<String>,
 }
 
+/// `Topic` with the `autosave: true` its `has_many :replies` has in Rails, which a mark for destruction
+/// needs to count.
+#[model(table_name = "topics")]
+#[has_many(replies: VaReply, foreign_key = parent_id, autosave)]
+pub struct VaTopicSaving {
+    pub id: Id<VaTopicSaving>,
+    pub title: Option<String>,
+}
+
 /// `Topic.validates_presence_of(:content)`.
 #[model(table_name = "topics")]
 pub struct VaTopicContent {

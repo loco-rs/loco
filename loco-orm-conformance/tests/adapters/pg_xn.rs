@@ -5,7 +5,7 @@ use loco_orm::prelude::*;
 use loco_orm::raw;
 use loco_orm::reflect::Reflect;
 use loco_orm_conformance::mig::{rails_column, Mig};
-use loco_orm_conformance::oracle::{check_held, rails_skipped, Dialect};
+use loco_orm_conformance::oracle::{check_held, rails_skipped, unchecked, Dialect};
 use loco_orm_conformance::prelude::*;
 
 #[model(table_name = "xml_data_type")]
@@ -161,28 +161,11 @@ async fn adapters__postgresql__bytea__test_type_cast_binary_converts_the_encodin
     let columns = cx.db().schema().columns("bytea_enc").await.unwrap();
     let payload = columns.iter().find(|c| c.name == "payload");
     check("L42", &payload.map(|c| rails_column(Dialect::Postgres, c)));
-    // `data = "\u001F\x8B"`: a Rust `str` literal is UTF-8; the bytes read back from a bytea
-    // column are an untyped `Vec<u8>`, Ruby's ASCII-8BIT (binary).
-    let data = "\u{1f}\u{8b}";
-    check(
-        "L45",
-        &if std::str::from_utf8(data.as_bytes()).is_ok() {
-            "UTF-8"
-        } else {
-            "other"
-        },
-    );
-    let stored = raw::query::<(Vec<u8>,)>("SELECT '\\x1f8b'::bytea")
-        .all()
-        .on(cx.db())
-        .await
-        .unwrap();
-    check(
-        "L46",
-        &if stored[0].0 == vec![0x1f, 0x8b] {
-            "ASCII-8BIT"
-        } else {
-            "other"
-        },
-    );
+    for key in ["L45", "L46"] {
+        unchecked(
+            key,
+            &["assert_equal"],
+            "String#encoding: a str is UTF-8 and a Vec<u8> has no encoding",
+        );
+    }
 }

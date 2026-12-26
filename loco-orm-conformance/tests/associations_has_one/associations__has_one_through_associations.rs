@@ -20,7 +20,7 @@ use loco_orm_conformance::ar::na::{
     Author as NaAuthor, Club as NaClub, Member as Na, Membership as NaMembership,
 };
 use loco_orm_conformance::fixtures::{clubs, memberships};
-use loco_orm_conformance::oracle::check_member;
+use loco_orm_conformance::oracle::{check_member, unchecked};
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :member_types, :members, :clubs, :memberships, :sponsors, :organizations,
@@ -110,8 +110,15 @@ async fn associations__has_one_through_associations__test_has_one_through_eager_
         .on(&tx)
         .await
         .unwrap();
+    unchecked(
+        "L178",
+        &["assert_queries_count"],
+        "a `through` preload is one joined statement, not one per link (D95)",
+    );
     check("L181", &members.len());
-    check("L182#1", &members[0].sponsor_club());
+    let (club, sql) = capture(async { members[0].sponsor_club() }).await;
+    check("L182#0", &sql.statements.len());
+    check("L182#1", &club);
 }
 
 #[tokio::test]
@@ -199,7 +206,9 @@ async fn associations__has_one_through_associations__test_eager_has_one_through_
         .await
         .unwrap();
     // Only the eyebrow fanciers club has a sponsored_member.
-    check("L204#1", &clubs[0].sponsored_member());
+    let (member, sql) = capture(async { clubs[0].sponsored_member() }).await;
+    check("L204#0", &sql.statements.len());
+    check("L204#1", &member);
 }
 
 #[tokio::test]

@@ -1037,7 +1037,7 @@ every local database and leave one on a remote host alone; their answer is a `Cr
 `drop_checked` and `purge_checked` are `db:drop` and `db:purge`: first
 `check_protected_environments`, which reads the environment stored in the database and refuses
 when it is protected, then the work. `truncate_all` empties every table except
-`schema_migrations`, `dump_all` dumps every database (a file two databases share is written
+the migrator's two (`schema_migrations` and `ar_internal_metadata`, or the names below), `dump_all` dumps every database (a file two databases share is written
 once), `schema_dump_path` says where a config's schema is dumped, `db_dir` is the database
 directory and `target_version(Some("042"))` reads `VERSION` as a number (`042` is 42, as is
 `2000_01_01_000042`).

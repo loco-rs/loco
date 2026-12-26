@@ -88,8 +88,7 @@ async fn adapters__sqlite3__transaction__test_raises_when_trying_to_open_a_read_
     let out = db
         .transaction_with(ru(), async |_| Ok::<_, Error>(()))
         .await;
-    // L32: Rails raises a bare `StandardError`; here it is the typed `TransactionIsolation`, which
-    // `oracle/mappings.toml` does not list for `StandardError`, so only the message (L38) is compared.
+    check_err("L32", &out);
     let reason = match &out {
         Err(Error::TransactionIsolation(reason)) => Some(*reason),
         _ => None,
@@ -138,20 +137,12 @@ async fn adapters__sqlite3__transaction__test_opens_a_read_uncommitted_transacti
     check("L51", &seen.into_inner().unwrap());
 }
 
-async fn rollback_or_commit(
-    rollback: bool,
-    line_in: &str,
-    line_mid: &str,
-    line_after: &str,
-    key_before: &str,
-) {
-    let _ = (line_in, key_before);
+async fn rollback_or_commit(rollback: bool, line_in: &str, line_mid: &str, line_after: &str) {
     let path = scratch(if rollback { "rb" } else { "cm" }).join("db.sqlite3");
     let db = open(&path, true).await;
     // Rails' `refute(read_uncommitted?)` inside the not-yet-materialized transaction.
-    let before = read_uncommitted(&db).await;
-    check(line_in, &before);
-    let _ = db
+    check(line_in, &read_uncommitted(&db).await);
+    let ended = db
         .transaction_with(ru(), async |tx| {
             check(line_mid, &read_uncommitted(tx).await);
             if rollback {
@@ -161,6 +152,12 @@ async fn rollback_or_commit(
             }
         })
         .await;
+    // The transaction opened, so `line_mid` was checked.
+    match ended {
+        Ok(()) if !rollback => {}
+        Err(Error::Configuration(reason)) if rollback && reason == "rollback" => {}
+        other => panic!("transaction: {other:?}"),
+    }
     check(line_after, &read_uncommitted(&db).await);
 }
 
@@ -171,7 +168,7 @@ async fn adapters__sqlite3__transaction__test_reset_the_read_uncommitted_pragma_
         return;
     }
     let _cx = Cx::new(&[]).await;
-    rollback_or_commit(true, "L64", "L66", "L71", "").await;
+    rollback_or_commit(true, "L64", "L66", "L71").await;
 }
 
 #[tokio::test]
@@ -181,7 +178,7 @@ async fn adapters__sqlite3__transaction__test_reset_the_read_uncommitted_pragma_
         return;
     }
     let _cx = Cx::new(&[]).await;
-    rollback_or_commit(false, "L79", "L81", "L84", "").await;
+    rollback_or_commit(false, "L79", "L81", "L84").await;
 }
 
 #[tokio::test]
@@ -202,12 +199,12 @@ async fn adapters__sqlite3__transaction__test_set_the_read_uncommitted_pragma_to
     .await
     .unwrap();
     check("L93", &read_uncommitted(&db).await);
-    let _ = db
-        .transaction_with(ru(), async |tx| {
-            check("L95", &read_uncommitted(tx).await);
-            Ok::<_, Error>(())
-        })
-        .await;
+    db.transaction_with(ru(), async |tx| {
+        check("L95", &read_uncommitted(tx).await);
+        Ok::<_, Error>(())
+    })
+    .await
+    .unwrap();
     check("L98", &read_uncommitted(&db).await);
 }
 

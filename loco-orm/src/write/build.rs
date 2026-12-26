@@ -11,9 +11,7 @@ use crate::expr::{split_key, split_key_owned, Assign, MorphAssign, Value};
 use crate::load::Relation;
 use crate::model::{Column, Keyed, Model, Morph};
 use crate::types::{Bind, Decimal, LogicalType, NotNull, Nullable, SqlType};
-use crate::validate::{
-    ChildCheck, Context, ContextName, DecimalInput, Valid, ValidationContext, CONTEXT,
-};
+use crate::validate::{ChildCheck, ContextName, DecimalInput, Valid, ValidationContext, CONTEXT};
 use crate::write::assoc::{linked_sets, one_hop, Assoc, BelongsToOf};
 use crate::write::dirty::{new_record_change_to, new_record_changes, AttributeChange, Key, Saved};
 use crate::write::row::New;
@@ -300,8 +298,13 @@ impl<M: Model> Build<M> {
         children: impl ChildCheck,
     ) -> std::result::Result<(), ValidationErrors> {
         let mut errors = self.check_in(context).err().unwrap_or_default();
-        let context = context.unwrap_or_else(|| Context::Create.context_name());
-        errors.children_in(children, Some(context));
+        // Rails `valid?` of a new record is in the context `:create`.
+        errors.children_in(
+            children,
+            context.or(Some(ValidationContext::context_name(
+                crate::validate::Context::Create,
+            ))),
+        );
         if errors.is_empty() {
             Ok(())
         } else {

@@ -130,7 +130,15 @@ async fn fixture_set__file__test_wrong_config_row() {
     }
     let _cx = Cx::new(&[]).await;
     let yaml = "---\n_fixture:\n  class_name: Foo\n";
-    check_err("L75", &Fixtures::new().table::<Account>(yaml).map(|_| ()));
+    let read = Fixtures::new().table::<Account>(yaml).map(|_| ());
+    check_err("L75", &read);
+    check_held(
+        "L78",
+        &["assert_includes"],
+        read.unwrap_err()
+            .to_string()
+            .contains("Invalid `_fixture` section"),
+    );
 }
 
 #[tokio::test]

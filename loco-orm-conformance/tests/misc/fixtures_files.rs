@@ -15,6 +15,16 @@ fn file(name: &str) -> PathBuf {
     oracle::root().join("tests/fixture_files").join(name)
 }
 
+/// The error's text, with the fixture directory written as in the recording.
+fn message_from_rails_root(read: loco_orm::Result<()>) -> String {
+    let message = match read {
+        Err(loco_orm::Error::Configuration(m)) => m,
+        other => format!("{other:?}"),
+    };
+    let here = file("");
+    message.replace(here.to_str().unwrap(), "/rails/activerecord/test/fixtures/")
+}
+
 #[tokio::test]
 async fn fixtures__test_empty_yaml_fixture() {
     if oracle::rails_skipped() {
@@ -68,12 +78,11 @@ async fn fixtures__test_dirty_dirty_yaml_file() {
         return;
     }
     let _cx = Cx::new(&[]).await;
-    check_err(
-        "L543",
-        &Fixtures::new()
-            .table_file::<Course>(file("naked/yml/courses.yml"))
-            .map(|_| ()),
-    );
+    let read = Fixtures::new()
+        .table_file::<Course>(file("naked/yml/courses.yml"))
+        .map(|_| ());
+    check_err("L543", &read);
+    check("L546", &message_from_rails_root(read));
 }
 
 #[tokio::test]
@@ -82,12 +91,11 @@ async fn fixtures__test_yaml_file_with_one_invalid_fixture() {
         return;
     }
     let _cx = Cx::new(&[]).await;
-    check_err(
-        "L551",
-        &Fixtures::new()
-            .table_file::<Course>(file("naked/yml/courses_with_invalid_key.yml"))
-            .map(|_| ()),
-    );
+    let read = Fixtures::new()
+        .table_file::<Course>(file("naked/yml/courses_with_invalid_key.yml"))
+        .map(|_| ());
+    check_err("L551", &read);
+    check("L554", &message_from_rails_root(read));
 }
 
 #[tokio::test]
@@ -132,15 +140,27 @@ async fn fixtures__test_omap_fixtures() {
     let fx = Fixtures::new()
         .table_file::<Category>(file("categories_ordered.yml"))
         .unwrap();
-    // Rails' block asserts `fixture_no_#{i}` is the i-th fixture of the set (inside
-    // `assert_nothing_raised`, whose recorded hash is opaque): the file's order is kept.
-    let labels: Vec<&str> = fx.labels::<Category>();
-    let in_order = !labels.is_empty()
-        && labels
-            .iter()
-            .enumerate()
-            .all(|(i, l)| *l == format!("fixture_no_{i}"));
-    oracle::check_held("L572", &["assert_nothing_raised"], in_order);
+    // Two `assert_equal` per fixture, each followed by the `assert` it makes. The trace holds the
+    // first 50 of the block's assertions: the names of 13 fixtures and the values of 12.
+    let labels = fx.labels::<Category>();
+    let name = |label: &str| {
+        let name = fx.raw_value::<Category>(label, "name");
+        name.and_then(|v| v.as_str().map(str::to_owned))
+    };
+    for (i, label) in labels.iter().take(13).enumerate() {
+        check(&format!("L572#0/{}:assert_equal", 4 * i), label);
+        if i < 12 {
+            check(&format!("L572#0/{}:assert_equal", 4 * i + 2), &name(label));
+        }
+    }
+    let held = labels.iter().enumerate().all(|(i, label)| {
+        *label == format!("fixture_no_{i}") && name(label) == Some(format!("Category {i}"))
+    });
+    check_held(
+        "L572",
+        &["assert_nothing_raised"],
+        held && labels.len() == 100,
+    );
 }
 
 #[tokio::test]

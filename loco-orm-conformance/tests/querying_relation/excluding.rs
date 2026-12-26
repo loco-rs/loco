@@ -148,6 +148,14 @@ async fn excluding__test_result_set_does_not_include_collection_of_excluded_reco
     check("L53/2:refute", &records.iter().any(|p| p.id == welcome.id));
     check_unordered("L54", &records);
     check("L54/2:refute", &records.iter().any(|p| p.id == thinking.id));
+    // The record and the query given as they are: loco-orm reads the query inside the one statement.
+    let chained = RqPost::query()
+        .excluding([&welcome])
+        .excluding_query(RqPost::filter(RqPost::id.eq(thinking.id)))
+        .all()
+        .on(&tx)
+        .await;
+    check_unordered("L53#0", &chained);
 }
 
 #[tokio::test]
@@ -212,7 +220,9 @@ async fn excluding__test_result_set_through_association_does_not_include_collect
     let records = records.unwrap();
     check_match("L76", sql.only(), r#"SELECT "comments"\."id" FROM"#);
     check_unordered("L76/0:refute_empty", &records);
-    // `assert_not_empty @post.comments` (/4) records the unloaded relation (its SQL text only).
+    check("L76/2:refute", &records.is_empty());
+    let comments_empty = welcome.related(RqPost::comments).is_empty();
+    check("L76/6:refute", &comments_empty.on(&tx).await);
     let mine = welcome
         .related(RqPost::comments)
         .order(RqComment::id.asc())
@@ -333,7 +343,7 @@ async fn excluding__test_result_set_does_not_include_excluded_records_from_a_que
     // `Cpk::Book.where(id: excluded.id)`: on a composite key Rails reads the query's keys, then
     // writes `NOT (author_id = ? AND id = ?)`: the same two steps here.
     let query = CpkBook::query().filter_keys([excluded.key()]);
-    let keys = query.all().on(&tx).await.unwrap();
+    let keys = query.clone().all().on(&tx).await.unwrap();
     let relation = || CpkBook::filter(CpkBook::author_id.eq(excluded.author_id)).excluding(&keys);
     check_relation_sql("L127", &Sql::of(&relation(), cx.db().dialect()));
     check(
@@ -344,5 +354,16 @@ async fn excluding__test_result_set_does_not_include_excluded_records_from_a_que
     check(
         "L128/2:assert",
         &relation().contains(other.key()).on(&tx).await,
+    );
+    // The query given as it is, read inside the one statement.
+    let relation =
+        CpkBook::filter(CpkBook::author_id.eq(excluded.author_id)).excluding_query(query);
+    check(
+        "L127/2:refute",
+        &relation.clone().contains(excluded.key()).on(&tx).await,
+    );
+    check(
+        "L128/2:assert",
+        &relation.contains(other.key()).on(&tx).await,
     );
 }

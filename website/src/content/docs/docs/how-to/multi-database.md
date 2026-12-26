@@ -97,6 +97,15 @@ In a test each named database is rolled back when the test ends, like `ctx.db`. 
 A `Db` is one database, and a query names it with `.on(&db)` when it is not the app's own (see [How a query finds its database](/docs/explanation/finding-the-database)), so "which database" is always visible at the call site. The loco-orm guide (`loco-orm/docs/guide/basics.md` §14) covers what builds on that:
 
 - **Read replicas.** `ConnectOptions::replica_url(..)` adds a replica pool to a `Db`; `db.replica()` is an executor that reads from it and does not compile for writes or row locks. Choose per call whether a read may be stale: `Post::count().on(&db.replica())` against `Post::count().on(&db)`. The `multi_db` initializer above opens plain `Db` values from config and has no replica key, so a `Db` with a replica is one you connect yourself.
+- **The replica for every read request.** With `database.replica_uri` set, `SelectDatabase` runs each `GET` and `HEAD` request on the replica, where writes are refused, and every other request on the primary, as Rails' `DatabaseSelector` middleware does. For the time you give, the browser that wrote reads from the primary. It decides for the queries that name no database:
+
+  ```rust
+  async fn after_routes(router: AxumRouter, ctx: &AppContext) -> Result<AxumRouter> {
+      Ok(loco_rs::db::SelectDatabase::new(Duration::from_secs(2)).around(router, ctx))
+  }
+  ```
+
+  `.reading_when(|request| ..)` decides otherwise which requests only read.
 - **Sharding.** A shard is a `Db`: pick it with an ordinary value, such as `shards[tenant.shard]`.
 - **Migrations for a second database.** A `Db` never migrates on its own; apply a separate `migrations!` list with `Migrator::new(&analytics, analytics_migrations).up()`.
 - **Joins across databases.** A relation lives in one database. Load one side, then filter the other with `in_list(ids)`.

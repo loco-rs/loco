@@ -457,21 +457,13 @@ async fn associations__join_model__test_deleting_by_integer_id_from_has_many_thr
     let tx = cx.tx().await;
     let post = Post::find(2).on(&tx).await.unwrap();
     let before = post.related(Post::tags).count().on(&tx).await.unwrap();
-    // `post.tags.delete(1)` takes the key. Here `delete` takes the record, so the caller loads the tag first.
-    if known_gap(Dialect::Sqlite, "association-delete-by-key")
-        || known_gap(Dialect::Postgres, "association-delete-by-key")
-    {
-        return;
-    }
-    let tag = post
-        .related(Post::tags)
-        .filter(Tag::id.eq(Id::<Tag>::new(1)))
-        .first()
+    // `post.tags.delete(1)`
+    let removed = post
+        .assoc(Post::tags)
+        .delete_ids([Id::<Tag>::new(1)])
         .on(&tx)
         .await
-        .unwrap()
         .unwrap();
-    let removed = post.assoc(Post::tags).delete(&tag).on(&tx).await.unwrap();
     if removed != 1 {
         panic!("`tags.delete(1)` removed {removed} rows");
     }

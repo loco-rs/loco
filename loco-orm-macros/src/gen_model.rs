@@ -27,7 +27,6 @@ impl Generator<'_> {
         let model = self.model;
         let model_name = &self.model_name;
         let table = &self.table;
-        let loaded = &self.loaded;
         let changes = &self.changes_trait;
         let within = &self.sti_within;
 
@@ -184,7 +183,7 @@ impl Generator<'_> {
                                     nullable: #nullable,
                                     has_default: false,
                                     primary_key: false,
-                                    readonly: false,
+                                    readonly: #readonly_col,
                                     generated: false,
                                     encryption: ::core::option::Option::None,
                                     changed: ::core::option::Option::None,
@@ -293,12 +292,9 @@ impl Generator<'_> {
                                         }
                                         ::core::option::Option::None
                                     }
-                                    // An empty kind with no key is no reference either (Rails reads
+                                    // An empty kind is no reference, whatever the key says (Rails reads
                                     // `sponsorable_type: ""` as nil).
-                                    ::core::option::Option::Some(stored)
-                                        if stored.is_empty()
-                                            && #probe.is_ok_and(|id| id.is_none()) =>
-                                    {
+                                    ::core::option::Option::Some(stored) if stored.is_empty() => {
                                         ::core::option::Option::None
                                     }
                                     ::core::option::Option::Some(stored) => {
@@ -602,6 +598,7 @@ impl Generator<'_> {
                 }
             }
         });
+        let module = &self.module;
         let counted_parents: Vec<Tokens> = self
             .relations
             .iter()
@@ -609,11 +606,20 @@ impl Generator<'_> {
             .filter_map(|relation| {
                 let column = relation.counter_cache.as_ref()?;
                 let target = &relation.target;
+                let first = relation
+                    .foreign_key
+                    .clone()
+                    .unwrap_or_else(|| format_ident!("{}_id", relation.name));
+                let links = std::iter::once(&first)
+                    .chain(&relation.foreign_key_rest)
+                    .filter_map(|key| self.fields.iter().find(|f| f.ident == *key))
+                    .map(|f| &f.column);
                 Some(vec![quote! {
-                    (
-                        <#target as #p::Model>::TABLE,
-                        #p::counter_column::<#target, _>(<#target>::#column),
-                    )
+                    #p::CountedParent {
+                        table: <#target as #p::Model>::TABLE,
+                        column: #p::counter_column::<#target, _>(<#target>::#column),
+                        link: &[#(#links),*],
+                    }
                 }])
             })
             .chain(self.fields.iter().filter_map(|field| {
@@ -622,6 +628,7 @@ impl Generator<'_> {
                     return None;
                 };
                 let column = morph.counter_cache.as_ref()?;
+                let ident = &field.ident;
                 Some(
                     morph
                         .targets
@@ -629,10 +636,11 @@ impl Generator<'_> {
                         .map(|target| {
                             let ty = &target.ty;
                             quote! {
-                                (
-                                    <#ty as #p::Model>::TABLE,
-                                    #p::counter_column::<#ty, _>(<#ty>::#column),
-                                )
+                                #p::CountedParent {
+                                    table: <#ty as #p::Model>::TABLE,
+                                    column: #p::counter_column::<#ty, _>(<#ty>::#column),
+                                    link: <#module::#ident as #p::Morph>::ID_COLUMNS,
+                                }
                             }
                         })
                         .collect::<Vec<_>>(),
@@ -660,7 +668,7 @@ impl Generator<'_> {
         let counted_fn = (!counted_parents.is_empty()).then(|| {
             quote! {
                 #[inline]
-                fn __counted_parents() -> ::std::vec::Vec<(&'static str, &'static str)> {
+                fn __counted_parents() -> ::std::vec::Vec<#p::CountedParent> {
                     ::std::vec![#(#counted_parents),*]
                 }
             }
@@ -716,7 +724,7 @@ impl Generator<'_> {
                 fn __touch_parents<E: #p::Executor>(
                     &self,
                     __old: ::core::option::Option<&Self>,
-                    __counted: bool,
+                    __counted: ::core::option::Option<bool>,
                     db: &E,
                 ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
                     async move {
@@ -999,6 +1007,19 @@ impl Generator<'_> {
                     quote! { #column => <#ty as #p::SqlType>::set_field(&mut self.#ident, __bind), }
                 }
             });
+            let references: Vec<Tokens> = self
+                .fields
+                .iter()
+                .filter_map(|f| self.set_reference(f))
+                .collect();
+            let references = (!references.is_empty()).then(|| {
+                quote! {
+                    #[inline]
+                    fn __set_references(&mut self, __sets: &[(&'static str, #p::Bind)]) {
+                        #(#references)*
+                    }
+                }
+            });
             quote! {
                 #[inline]
                 fn __set_bind(&mut self, __name: &str, __bind: &#p::Bind) {
@@ -1007,6 +1028,7 @@ impl Generator<'_> {
                         _ => {}
                     }
                 }
+                #references
             }
         };
         let model = self.model;
@@ -1060,9 +1082,17 @@ impl Generator<'_> {
                 ),
             ),
             (
-                self.strict_by_default,
+                self.strict_by_default == Some(true),
                 quote!(
-                    const STRICT_BY_DEFAULT: bool = true;
+                    const STRICT_BY_DEFAULT: ::core::option::Option<bool> =
+                        ::core::option::Option::Some(true);
+                ),
+            ),
+            (
+                self.strict_by_default == Some(false),
+                quote!(
+                    const STRICT_BY_DEFAULT: ::core::option::Option<bool> =
+                        ::core::option::Option::Some(false);
                 ),
             ),
         ]
@@ -1177,7 +1207,7 @@ impl Generator<'_> {
                 ty = quote!((#p::Include<#module::#name, ()>, #ty));
                 val = quote!((#p::Include::<#module::#name, ()>::new(), #rest));
             }
-            if self.strict_by_default {
+            if self.strict_by_default == Some(true) {
                 ty = quote!((#p::StrictMark, #ty));
                 let rest = if val.is_empty() { quote!(()) } else { val };
                 val = quote!((#p::StrictMark, #rest));
@@ -1196,10 +1226,30 @@ impl Generator<'_> {
         } else {
             quote!(#model)
         };
+        let strict_mode = if self.n_plus_one {
+            quote!(#p::ModeNPlusOneDeclared)
+        } else {
+            quote!(#p::ModeAll)
+        };
+        let of_fixture = if self.n_plus_one {
+            Some(quote!(#p::NPlusOneMark))
+        } else {
+            (self.strict_by_default == Some(true)).then(|| quote!(#p::LooseMark))
+        };
+        let loaded = &self.loaded;
+        let (of_fixture_ty, of_fixture_val) = of_fixture.map_or_else(
+            || (quote!(#model), quote!(row)),
+            |mark| {
+                (
+                    quote!(#loaded<(#mark, ())>),
+                    quote!(#loaded { model: row, values: ((), ()) }),
+                )
+            },
+        );
         let destroy_async_batch_size = self.destroy_async_batch_size.map(|size| {
             quote!(const DESTROY_ASYNC_BATCH_SIZE: ::core::option::Option<usize> = ::core::option::Option::Some(#size);)
         });
-        let (by_default_ty, by_default_val) = if self.strict_by_default {
+        let (by_default_ty, by_default_val) = if self.strict_by_default == Some(true) {
             (quote!((#p::StrictMark, L)), quote!(((), __values)))
         } else {
             (quote!(L), quote!(__values))
@@ -1350,9 +1400,19 @@ impl Generator<'_> {
                 type Model = #model;
             }
 
+            impl #p::FixtureRecord for #of_fixture_ty {
+                type Model = #model;
+                #[inline]
+                fn of_fixture(row: #model) -> Self {
+                    #of_fixture_val
+                }
+            }
+
             impl #p::Model for #model {
                 type __Tag = #tag;
                 type Cols = (#(#spike_groups,)*);
+                type StrictMode = #strict_mode;
+                type OfFixture = #of_fixture_ty;
                 const COLUMN_NAMES: &'static [&'static str] = &[#(#spike_names),*];
                 const NAME: &'static str = #model_name;
                 const TABLE: &'static str = #table;

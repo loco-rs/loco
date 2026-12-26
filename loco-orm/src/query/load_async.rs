@@ -246,6 +246,7 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// Start asking whether any row matches in the background (Rails `async_exists?`).
     pub fn exists_async(self) -> Run<impl Future<Output = Result<Loading<'static, bool>>> + Send>
     where
+        L: LoadSet<M>,
         Self: Send + 'static,
     {
         spawn_or_lazy!(true, |ex| self.__in_exists(ex).await)

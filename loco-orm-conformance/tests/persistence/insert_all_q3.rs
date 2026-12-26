@@ -1,9 +1,11 @@
 //! `insert_all_test.rb`: the rows D61 had deferred (unit Q3, D162).
 //!
-//! `returning: [:id, :name]` is `returning` (whole rows; the names are read from them), and
+//! `returning: [:id, :name]` is `returning_with((Book::id, Book::name))`, and
 //! `unique_by: :index` is the index's columns, `on_conflict((author_id, name))`.
 
+use crate::insert_all::returned_columns;
 use loco_orm_conformance::models::Book;
+use loco_orm_conformance::oracle::check_pair_equal;
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["books"];
@@ -12,31 +14,33 @@ const FIXTURES: &[&str] = &["books"];
 async fn insert_all__test_insert_all_returns_nothing_if_returning_is_empty() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let inserted = Book::insert_all([Book::new()
-        .set(Book::name, "Rework")
-        .set(Book::author_id, 1)])
-    .run()
-    .on(&tx)
+    // `returning: []`: `run` lists no column.
+    let (inserted, sql) = capture(
+        Book::insert_all([Book::new()
+            .set(Book::name, "Rework")
+            .set(Book::author_id, 1)])
+        .run()
+        .on(&tx),
+    )
     .await;
-    // One row went in and nothing came back: no column is listed.
-    let columns = inserted.map(|count| vec![String::from("unexpected"); usize::from(count != 1)]);
-    check("L112", &columns);
+    inserted.unwrap();
+    check("L112", &returned_columns(&sql));
 }
 
 #[tokio::test]
 async fn insert_all__test_insert_all_returns_requested_fields() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // Value only: loco-orm's `RETURNING` lists every column, Rails' lists `id, name`.
+    // `returning: [:id, :name]`, then `result.pluck("name")`
     let rows = Book::insert_all([Book::new()
         .set(Book::name, "Rework")
         .set(Book::author_id, 1)])
-    .returning()
+    .returning_with((Book::id, Book::name))
     .on(&tx)
     .await;
     check(
         "L126",
-        &rows.map(|rows| rows.into_iter().map(|b| b.name).collect::<Vec<_>>()),
+        &rows.map(|rows| rows.into_iter().map(|(_, name)| name).collect::<Vec<_>>()),
     );
 }
 
@@ -114,8 +118,9 @@ async fn insert_all__test_upsert_all_works_with_partitioned_indexes() {
     use loco_orm_conformance::ar::assoc::q3::Measurement;
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let day = |d: u32, m: u32| loco_orm::Date::from_ymd_opt(2026, m, d).unwrap();
-    // The recorded days are `1.days.ago`, `2.days.ago`, `3.days.ago` of the recording date.
+    // `1.days.ago`, `2.days.ago`, `3.days.ago`: the recorded days are volatile.
+    let today = chrono::Utc::now().date_naive();
+    let ago = |days| today - chrono::Duration::days(days);
     let row = |city: &str, logdate, t, s| {
         Measurement::new()
             .set(Measurement::city_id, city)
@@ -124,9 +129,9 @@ async fn insert_all__test_upsert_all_works_with_partitioned_indexes() {
             .set(Measurement::unitsales, s)
     };
     Measurement::upsert_all([
-        row("1", day(1, 12), 1, 1),
-        row("2", day(30, 11), 2, 2),
-        row("2", day(29, 11), 0, 0),
+        row("1", ago(1), 1, 1),
+        row("2", ago(2), 2, 2),
+        row("2", ago(3), 0, 0),
     ])
     .on_conflict((Measurement::logdate, Measurement::city_id))
     .update_all_columns()
@@ -134,7 +139,7 @@ async fn insert_all__test_upsert_all_works_with_partitioned_indexes() {
     .on(&tx)
     .await
     .unwrap();
-    let by_city = |city: &'static str| {
+    let by_city = async |city: &'static str| {
         Measurement::query()
             .filter(Measurement::city_id.eq(city))
             .select((
@@ -144,7 +149,17 @@ async fn insert_all__test_upsert_all_works_with_partitioned_indexes() {
             ))
             .all()
             .on(&tx)
+            .await
+            .unwrap()
     };
-    check("L775", &by_city("1").await);
-    check("L777", &by_city("2").await);
+    check_pair_equal(
+        "L775",
+        &vec![(ago(1), Some(1), Some(1))],
+        &by_city("1").await,
+    );
+    check_pair_equal(
+        "L777",
+        &vec![(ago(2), Some(2), Some(2)), (ago(3), Some(0), Some(0))],
+        &by_city("2").await,
+    );
 }

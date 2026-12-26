@@ -271,9 +271,58 @@ pub struct DatabaseError {
     /// pool of a model's database: [`Db::pool_id`](crate::Db::pool_id)); `None` when no pool is
     /// known (a connect, a migration reading the catalog).
     pub connection_pool: Option<u64>,
+    /// See [`binds`](Self::binds).
+    pub(crate) binds: Option<std::sync::Arc<SentBinds>>,
 }
 
-/// Without the pool: its number is an address, which means nothing in a log.
+/// The values of a statement that failed. They are user data: nothing prints them.
+#[derive(Clone)]
+pub struct SentBinds(pub(crate) Vec<crate::types::Value>);
+
+impl fmt::Debug for SentBinds {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} values", self.0.len())
+    }
+}
+
+/// Two errors are the same whatever values were sent: a `NaN` is not equal to itself.
+impl PartialEq for SentBinds {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+impl Eq for SentBinds {}
+
+impl DatabaseError {
+    /// An error with a message and no code, statement or pool.
+    #[must_use]
+    pub fn new(dialect: Dialect, message: impl Into<String>) -> Self {
+        Self {
+            code: None,
+            message: message.into(),
+            dialect,
+            statement: None,
+            connection_pool: None,
+            binds: None,
+        }
+    }
+
+    /// The values sent with [`statement`](Self::statement), one per placeholder, as they were (Rails
+    /// `StatementInvalid#binds`): those of hidden columns too, so do not log them. `Display` and `Debug` leave them
+    /// out. `None` for an error without a statement, and on SQLite for a statement that sent more than 100 values or
+    /// a text longer than 4 KiB: its driver takes the values, and a copy of so many would slow every such write.
+    #[must_use]
+    pub fn binds(&self) -> Option<&[crate::types::Value]> {
+        self.binds.as_ref().map(|sent| sent.0.as_slice())
+    }
+
+    /// With the values of the statement that failed.
+    pub(crate) fn sent_with(&mut self, values: impl Iterator<Item = crate::types::Value>) {
+        self.binds = Some(std::sync::Arc::new(SentBinds(values.collect())));
+    }
+}
+
+/// Without the pool, whose number is an address and means nothing in a log, and without the values sent.
 impl fmt::Debug for DatabaseError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("DatabaseError")
@@ -831,6 +880,15 @@ pub enum Error {
         /// `true` when the record that could not be released is the existing target; `false` when the new record could not be saved.
         existing: bool,
     },
+    /// A row was to be created through a relation of an owner that is not saved, so there is no key
+    /// to link it to (Rails `RecordNotSaved`, `You cannot call create unless the parent is saved`).
+    /// No statement was sent. Labelled `aborted`.
+    OwnerNotSaved {
+        /// The owner's model.
+        model: &'static str,
+        /// The association.
+        association: &'static str,
+    },
     /// Replacing a collection could not destroy a member that leaves it: its `before_destroy`
     /// hook stopped it (Rails `RecordNotDestroyed`). The replacement is undone. Labelled `aborted`.
     NotDestroyed {
@@ -1061,6 +1119,14 @@ pub enum Error {
         /// The name that no column, alias or attribute answers to.
         name: String,
     },
+    /// A write of a stored record would change a `#[column(readonly)]` column, which keeps the value
+    /// the row was inserted with (Rails `ActiveRecord::ReadonlyAttributeError`).
+    ReadonlyAttribute {
+        /// The model the column belongs to.
+        model: &'static str,
+        /// The column.
+        name: String,
+    },
     /// Ruby `NoMethodError` on an attribute method that is not defined (`undefined method 'x' for an instance of Book`).
     NoMethod {
         /// The model the method was called on.
@@ -1149,17 +1215,21 @@ pub enum Error {
         /// The versions that are not applied, in the order they would run.
         versions: Vec<i64>,
     },
-    /// `SeaORM` migrated this database (Loco 1.x) and `schema_migrations` records none of the
+    /// `SeaORM` migrated this database (Loco 1.x) and the ledger records none of the
     /// migrations it applied, so they would run again. Nothing was changed;
     /// [`Migrator::import`](crate::migrate::Migrator::import) records them.
     UnimportedMigrations {
+        /// The table that records the migrations: `schema_migrations` unless it was named otherwise.
+        ledger: String,
         /// How many migrations `seaql_migrations` lists.
         count: usize,
     },
-    /// The database has tables but `schema_migrations` records no migration, so
+    /// The database has tables but the ledger records no migration, so
     /// [`Migrator::prepare`](crate::migrate::Migrator::prepare) cannot tell what ran on it.
     /// Nothing was changed.
     UnrecordedDatabase {
+        /// The table that records the migrations: `schema_migrations` unless it was named otherwise.
+        ledger: String,
         /// The tables and views found.
         tables: Vec<String>,
     },
@@ -1169,6 +1239,10 @@ pub enum Error {
         /// The names, as `seaql_migrations` has them.
         names: Vec<String>,
     },
+    /// PostgreSQL refused a prepared statement because a migration changed its table ("cached plan must not change
+    /// result type"), inside a transaction, which cannot go on (Rails `PreparedStatementCacheExpired`). The statement
+    /// is forgotten: run the transaction again. Outside a transaction the statement is prepared and sent again.
+    PreparedStatementCacheExpired(DatabaseError),
     /// Any other database error.
     Database(DatabaseError),
 }
@@ -1182,6 +1256,8 @@ pub struct KeyLookup {
     pub ids: Vec<String>,
     /// How many rows the lookup found.
     pub found: usize,
+    /// The ids that have no row, when the lookup says which (the ids given to an association, `set_ids`).
+    pub missing: Vec<String>,
     /// The relation's own conditions as Rails prints them after the ids,
     /// `[WHERE "books"."pages" BETWEEN ? AND ?]` (none when the relation has no `WHERE`).
     pub conditions: Option<String>,
@@ -1200,7 +1276,17 @@ impl Error {
     #[must_use]
     pub fn statement(&self) -> Option<&str> {
         match self {
-            Self::Database(e) => e.statement.as_deref(),
+            Self::Database(e) | Self::PreparedStatementCacheExpired(e) => e.statement.as_deref(),
+            _ => None,
+        }
+    }
+
+    /// The values sent with the statement a database error came from (Rails `StatementInvalid#binds`); see
+    /// [`DatabaseError::binds`].
+    #[must_use]
+    pub fn binds(&self) -> Option<&[crate::types::Value]> {
+        match self {
+            Self::Database(e) | Self::PreparedStatementCacheExpired(e) => e.binds(),
             _ => None,
         }
     }
@@ -1210,7 +1296,7 @@ impl Error {
     #[must_use]
     pub const fn connection_pool(&self) -> Option<u64> {
         match self {
-            Self::Database(e) => e.connection_pool,
+            Self::Database(e) | Self::PreparedStatementCacheExpired(e) => e.connection_pool,
             _ => None,
         }
     }
@@ -1218,7 +1304,7 @@ impl Error {
     /// Record the pool a database error came from, unless one is already named.
     #[must_use]
     pub fn in_pool(mut self, pool: u64) -> Self {
-        if let Self::Database(e) = &mut self {
+        if let Self::Database(e) | Self::PreparedStatementCacheExpired(e) = &mut self {
             e.connection_pool.get_or_insert(pool);
         }
         self
@@ -1245,6 +1331,7 @@ impl Error {
                     columns: Vec::new(),
                     ids: Vec::new(),
                     found: 0,
+                    missing: Vec::new(),
                     conditions: Some(conditions),
                 })),
             },
@@ -1294,6 +1381,7 @@ impl Error {
             self,
             Self::Deadlock
                 | Self::SerializationFailure
+                | Self::PreparedStatementCacheExpired(_)
                 | Self::LockTimeout
                 | Self::PoolTimeout { .. }
                 | Self::PasswordQueueFull { .. }
@@ -1339,6 +1427,7 @@ impl Error {
             Self::Aborted { .. }
             | Self::ReplaceNotSaved { .. }
             | Self::HasOneNotSaved { .. }
+            | Self::OwnerNotSaved { .. }
             | Self::NotDestroyed { .. } => "aborted",
             Self::Validation(_) => "validation",
             Self::StrictValidation { .. } => "strict_validation",
@@ -1389,6 +1478,7 @@ impl Error {
             Self::UnknownPrimaryKey { .. } => "unknown_primary_key",
             Self::MissingTranslation { .. } => "missing_translation",
             Self::UnknownAttribute { .. } => "unknown_attribute",
+            Self::ReadonlyAttribute { .. } => "readonly_attribute",
             Self::NoMethod { .. } => "no_method",
             Self::MultiparameterAssignment(_) => "multiparameter_assignment",
             Self::InvalidSignature(_) => "invalid_signature",
@@ -1408,6 +1498,7 @@ impl Error {
             Self::UnimportedMigrations { .. } => "unimported_migrations",
             Self::UnrecordedDatabase { .. } => "unrecorded_database",
             Self::UnmatchedMigrations { .. } => "unmatched_migrations",
+            Self::PreparedStatementCacheExpired(_) => "prepared_statement_cache_expired",
             Self::Database(_) => "database",
         }
     }
@@ -1448,7 +1539,7 @@ impl fmt::Display for Error {
             Self::NotFound { model, lookup: None } => write!(f, "Couldn't find {model}"),
             // Rails' `RecordNotFound#message` of `find`.
             Self::NotFound { model, lookup: Some(lookup) } => {
-                let KeyLookup { columns, ids, found, conditions } = &**lookup;
+                let KeyLookup { columns, ids, found, missing, conditions } = &**lookup;
                 let after = conditions.as_ref().map_or_else(String::new, |c| format!(" {c}"));
                 let column = match columns.as_slice() {
                     [one] => (*one).to_owned(),
@@ -1464,13 +1555,26 @@ impl fmt::Display for Error {
                         None => write!(f, "Couldn't find {model}"),
                     },
                     [id] => write!(f, "Couldn't find {model} with '{column}'={id}{after}"),
-                    many => write!(
-                        f,
-                        "Couldn't find all {} with '{column}': ({}){after} (found {found} results, but was looking for {}).",
-                        pluralize(model),
-                        many.join(", "),
-                        many.len()
-                    ),
+                    many => {
+                        write!(
+                            f,
+                            "Couldn't find all {} with '{column}': ({}){after} (found {found} results, but was looking for {}).",
+                            pluralize(model),
+                            many.join(", "),
+                            many.len()
+                        )?;
+                        match missing.as_slice() {
+                            [] => Ok(()),
+                            [one] => write!(f, " Couldn't find {model} with {column} {one}."),
+                            some => write!(
+                                f,
+                                " Couldn't find {} with {} {}.",
+                                pluralize(model),
+                                pluralize(&column),
+                                some.join(", ")
+                            ),
+                        }
+                    }
                 }
             }
             Self::MultipleRows { model } => write!(f, "Wanted only one {model}"),
@@ -1499,6 +1603,10 @@ impl fmt::Display for Error {
             } => write!(
                 f,
                 "Failed to remove the existing associated {association}. The record failed to save after its foreign key was set to nil."
+            ),
+            Self::OwnerNotSaved { model, association } => write!(
+                f,
+                "You cannot call create unless the parent is saved ({model}#{association})"
             ),
             Self::NotDestroyed { model, key } => write!(f, "Failed to destroy {model} with {key}"),
             Self::Validation(errors) => {
@@ -1639,6 +1747,7 @@ impl fmt::Display for Error {
             Self::UnknownAttribute { model, name } => {
                 write!(f, "unknown attribute '{name}' for {model}.")
             }
+            Self::ReadonlyAttribute { name, .. } => write!(f, "{name} is marked as readonly"),
             Self::NoMethod { model, name } => {
                 write!(f, "undefined method '{name}' for an instance of {model}")
             }
@@ -1662,10 +1771,14 @@ impl fmt::Display for Error {
             ),
             Self::EnvironmentMismatch { current, stored } => write!(
                 f,
-                "You are attempting to modify a database that was last run in `{stored}` environment; you are running in `{current}`"
+                "You are attempting to modify a database that was last run in `{stored}` environment. \
+                 You are running in `{current}` environment. If this is the right database, run the \
+                 migrations in `{current}` first (`cargo loco db migrate`)"
             ),
             Self::NoEnvironmentInSchema => f.write_str(
-                "Environment data not found in the schema; store the environment with `InternalMetadata::record_environment`",
+                "Environment data not found in the schema. To store it, run the migrations again \
+                 (`cargo loco db migrate`), with `Migrator::environment` or \
+                 `ConnectOptions::environment` outside a Loco app",
             ),
             Self::MigrationDirty {
                 version,
@@ -1695,14 +1808,14 @@ impl fmt::Display for Error {
                 }
                 Ok(())
             }
-            Self::UnimportedMigrations { count } => write!(
+            Self::UnimportedMigrations { ledger, count } => write!(
                 f,
                 "this database was migrated by Loco 1.x: `seaql_migrations` lists {count} applied \
-                 migration{} and `schema_migrations` records none of them. Nothing was changed. \
+                 migration{} and `{ledger}` records none of them. Nothing was changed. \
                  Run `cargo loco db migrations import` to carry the records over",
                 if *count == 1 { "" } else { "s" }
             ),
-            Self::UnrecordedDatabase { tables } => {
+            Self::UnrecordedDatabase { ledger, tables } => {
                 let shown = tables.iter().take(5).cloned().collect::<Vec<_>>().join(", ");
                 let more = match tables.len().saturating_sub(5) {
                     0 => String::new(),
@@ -1710,10 +1823,10 @@ impl fmt::Display for Error {
                 };
                 write!(
                     f,
-                    "the database has tables ({shown}{more}) but `schema_migrations` records no \
+                    "the database has tables ({shown}{more}) but `{ledger}` records no \
                      migration, so there is no telling which ones ran on it. Nothing was changed. \
                      If this is the wrong database, correct the connection URL. If migrations \
-                     built these tables, restore the rows of `schema_migrations` (one per \
+                     built these tables, restore the rows of `{ledger}` (one per \
                      migration that ran). If they did not, run `cargo loco db migrate` to apply \
                      every migration beside them, or `cargo loco db reset` to drop everything \
                      and start again"
@@ -1725,7 +1838,9 @@ impl fmt::Display for Error {
                  changed. Give each one a module of the same name in `src/migrations/`",
                 names.join(", ")
             ),
-            Self::Database(e) => write!(f, "database error: {}", e.message),
+            Self::Database(e) | Self::PreparedStatementCacheExpired(e) => {
+                write!(f, "database error: {}", e.message)
+            }
         }
     }
 }

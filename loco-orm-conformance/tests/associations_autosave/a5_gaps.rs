@@ -641,23 +641,21 @@ async fn autosave_association__test_should_be_invalid_when_nested_attributes_del
     seed_next_id(&tx, "ships", next_ship).await;
     seed_next_id(&tx, "ship_parts", 1).await;
     let pirate = NdPirate::new().create().on(&tx).await.unwrap();
-    let ship = NdShip::new()
-        .set(NdShip::pirate_id, pirate.id)
-        .create()
+    // `2.times { ship.parts.build }; ship.save!`
+    let ship = Graph::create(NdShip::new().set(NdShip::pirate_id, pirate.id))
+        .has_many(NdShip::parts, NdPart::new())
+        .has_many(NdShip::parts, NdPart::new())
+        .save()
         .on(&tx)
         .await
         .unwrap();
-    let part = NdPart::new()
-        .set(NdPart::ship_id, ship.id)
-        .create()
+    let part = ship
+        .related(NdShip::parts)
+        .order(NdPart::id)
+        .first()
         .on(&tx)
         .await
-        .unwrap();
-    NdPart::new()
-        .set(NdPart::ship_id, ship.id)
-        .create()
-        .on(&tx)
-        .await
+        .unwrap()
         .unwrap();
     let params = || -> NdPartParams {
         serde_json::from_str(&format!(r#"{{"id": {}, "_destroy": true}}"#, part.id.get())).unwrap()
@@ -708,11 +706,6 @@ async fn autosave_association__test_should_be_invalid_when_nested_attributes_del
 #[tokio::test]
 async fn autosave_association__test_recognizes_inverse_polymorphic_association_changes_with_same_foreign_key(
 ) {
-    if known_gap(Dialect::Sqlite, "graph-links-stored-child")
-        || known_gap(Dialect::Postgres, "graph-links-stored-child")
-    {
-        return;
-    }
     use loco_orm_conformance::ar::assoc::hs::{HsCakeDesigner, HsChef, HsDrinkDesigner};
     let cx = Cx::new(&["chefs", "cake_designers", "drink_designers"]).await;
     let tx = cx.tx().await;

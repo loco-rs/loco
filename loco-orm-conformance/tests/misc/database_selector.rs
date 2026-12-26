@@ -65,10 +65,7 @@ async fn database_selector__test_can_write_while_reading_from_replicas_if_explic
     check("L65", &reading.is_preventing_writes());
     // ActiveRecord::Base.connected_to(role: :writing, prevent_writes: false)
     let explicit = reg
-        .route(
-            BASE,
-            &scope.on(&[BASE]).role_preventing(Role::Writing, false),
-        )
+        .route(BASE, &scope.role_preventing(Role::Writing, false))
         .unwrap();
     check("L68", &(explicit.role() == Role::Writing));
     check("L69", &!explicit.is_preventing_writes());

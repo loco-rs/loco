@@ -43,6 +43,10 @@ async fn first_topic(tx: &Transaction<'_>) -> Result<Topic> {
     Topic::find(Id::new(topics::FIRST)).on(tx).await
 }
 
+/// `frozen?` of the records a class-level `destroy` answers.
+const DESTROYED_IS_A_VALUE: &str =
+    "the records destroyed come back as plain values: there is no frozen state to read";
+
 /// `Topic#approved?`: a NULL column is not approved.
 fn approved(topic: &Topic) -> bool {
     topic.approved == Some(true)
@@ -84,21 +88,13 @@ async fn persistence__test_save_valid_record() {
 async fn persistence__test_create_many() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Topic.create([{..}, {..}])` is two creates.
-    let first = Topic::new()
-        .set(Topic::title, "first")
-        .create()
+    let topics = Topic::query()
+        .create_all(["first", "second"].map(|title| Topic::new().set(Topic::title, title)))
         .on(&tx)
-        .await;
-    let second = Topic::new()
-        .set(Topic::title, "second")
-        .create()
-        .on(&tx)
-        .await;
-    let topics: Result<Vec<Topic>> = first.and_then(|a| second.map(|b| vec![a, b]));
-    let topics = topics.unwrap();
+        .await
+        .unwrap();
     check("L728", &topics.len());
-    check("L729", &topics[0].title);
+    check("L729", &topics.first().and_then(|t| t.title.clone()));
 }
 
 #[tokio::test]
@@ -163,59 +159,69 @@ async fn persistence__test_update_all_with_hash() {
     }
 }
 
-/// `increment!` and `decrement!` are `change().col(Col + n)`: one atomic
-/// `SET credit_limit = credit_limit + n` on the row `update` gives back, not
-/// Rails' `COALESCE(.., 0) + n` and a reload, so the statements are not compared.
-async fn bump(tx: &Transaction<'_>, by: i32) -> Result<Account> {
+/// `accounts(:signals37, :reload).credit_limit`
+async fn credit_limit(tx: &Transaction<'_>) -> Result<Option<i32>> {
     let account = Account::find(Id::new(accounts::SIGNALS37)).on(tx).await?;
-    account
-        .change()
-        .set(Account::credit_limit, Account::credit_limit + by)
-        .update()
+    Ok(account.credit_limit)
+}
+
+/// `accounts(:signals37)`, then `increment!(:credit_limit, by)` (`decrement!` for a negative `by`).
+async fn bump(tx: &Transaction<'_>, by: i64) {
+    let account = Account::find(Id::new(accounts::SIGNALS37))
         .on(tx)
         .await
+        .unwrap();
+    let written = if by < 0 {
+        account
+            .decrement_now(Account::credit_limit, -by)
+            .on(tx)
+            .await
+    } else {
+        account
+            .increment_now(Account::credit_limit, by)
+            .on(tx)
+            .await
+    };
+    written.unwrap();
 }
 
 #[tokio::test]
 async fn persistence__test_increment_attribute() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let account = Account::find(Id::new(accounts::SIGNALS37)).on(&tx).await;
-    check("L292", &account.map(|a| a.credit_limit));
-    check("L295", &bump(&tx, 1).await.map(|a| a.credit_limit));
-    // `increment(:credit_limit).increment!(:credit_limit)`: one save of both steps.
-    check("L298", &bump(&tx, 2).await.map(|a| a.credit_limit));
+    check("L292", &credit_limit(&tx).await);
+    bump(&tx, 1).await;
+    check("L295", &credit_limit(&tx).await);
+    // `increment(:credit_limit).increment!(:credit_limit)`: one write of both steps.
+    bump(&tx, 2).await;
+    check("L298", &credit_limit(&tx).await);
 }
 
 #[tokio::test]
 async fn persistence__test_decrement_attribute() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let account = Account::find(Id::new(accounts::SIGNALS37)).on(&tx).await;
-    check("L564", &account.map(|a| a.credit_limit));
-    check("L567", &bump(&tx, -1).await.map(|a| a.credit_limit));
-    let _ = bump(&tx, -1).await;
-    check("L570", &bump(&tx, -1).await.map(|a| a.credit_limit));
+    check("L564", &credit_limit(&tx).await);
+    bump(&tx, -1).await;
+    check("L567", &credit_limit(&tx).await);
+    // `decrement(:credit_limit).decrement!(:credit_limit)`: one write of both steps.
+    bump(&tx, -2).await;
+    check("L570", &credit_limit(&tx).await);
 }
 
 #[tokio::test]
 async fn persistence__test_update_columns() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `update_columns`: no hooks, no validation, no `updated_at`; one UPDATE.
-    let topic = first_topic(&tx).await;
-    let topic = match topic {
-        Ok(t) => {
-            t.change()
-                .set(Topic::approved, true)
-                .set(Topic::title, "Sebastian Topic")
-                .update()
-                .on(&tx)
-                .await
-        }
-        Err(e) => Err(e),
-    };
-    let topic = topic.unwrap();
+    let topic = first_topic(&tx).await.unwrap();
+    let topic = topic
+        .change()
+        .set(Topic::approved, true)
+        .set(Topic::title, "Sebastian Topic")
+        .update_columns()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L1273", &approved(&topic));
     check("L1274", &topic.title);
     let topic = topic.reload().on(&tx).await.unwrap();
@@ -231,7 +237,7 @@ async fn persistence__test_update_column() {
     let topic = topic
         .change()
         .set(Topic::approved, true)
-        .update()
+        .update_columns()
         .on(&tx)
         .await;
     let topic = topic.unwrap();
@@ -241,7 +247,7 @@ async fn persistence__test_update_column() {
     let topic = topic
         .change()
         .set(Topic::approved, false)
-        .update()
+        .update_columns()
         .on(&tx)
         .await
         .unwrap();
@@ -255,11 +261,11 @@ async fn persistence__test_update_columns_returns_boolean() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = first_topic(&tx).await.unwrap();
-    // `update_columns` answers `true`; `update` answers the row, `Ok` is the truth.
+    // Rails answers `true`; here the row comes back, `Ok` is the truth.
     let updated = topic
         .change()
         .set(Topic::title, "New title")
-        .update()
+        .update_columns()
         .on(&tx)
         .await
         .is_ok();
@@ -275,7 +281,7 @@ async fn persistence__test_update_column_with_model_having_primary_key_other_tha
         Ok(m) => {
             m.change()
                 .set(Minivan::name, "sebavan")
-                .update()
+                .update_columns()
                 .on(&tx)
                 .await
         }
@@ -315,8 +321,34 @@ async fn persistence__test_update() {
     let topic = topic.reload().on(&tx).await.unwrap();
     check("L1441", &!approved(&topic));
     check("L1442", &topic.title);
-    // Left out: `topic.update(id: 3)` / `update(id: 1234)`. A key column has no
-    // setter (SPEC §6.3), so changing the primary key is not expressible.
+
+    // `topic.update(id: 3, title: "Hm is it possible?")`: the key is taken.
+    let pending = topic
+        .change()
+        .rekey(Id::new(topics::THIRD))
+        .set(Topic::title, "Hm is it possible?");
+    let taken = tx
+        .transaction(async |sp| pending.clone().update().on(sp).await)
+        .await;
+    check_err("L1444", &taken);
+    // `error.cause`: the database's own error text.
+    check_held(
+        "L1447",
+        &["refute_nil"],
+        matches!(&taken, Err(Error::UniqueViolation(cause)) if !cause.message.is_empty()),
+    );
+    let third = Topic::find(Id::new(topics::THIRD)).on(&tx).await;
+    check("L1448", &third.map(|t| t.title));
+
+    // `topic.update(id: 1234)`: the refused title is still pending and goes with it.
+    let moved = pending.rekey(Id::new(1234)).update().on(&tx).await.unwrap();
+    let topic = moved.reload().on(&tx).await.map(|mut t| {
+        t.content = t.content.as_deref().map(plain);
+        t
+    });
+    check("L1451", &topic);
+    let found = Topic::find(Id::new(1234)).on(&tx).await;
+    check("L1452", &found.map(|t| t.title));
 }
 
 #[tokio::test]
@@ -387,8 +419,8 @@ async fn persistence__test_find_raises_record_not_found_exception() {
 async fn persistence__test_destroy_raises_record_not_found_exception() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Topic.destroy(99999)` finds, then deletes: the class-level verb is `find` +
-    // `delete`, and it is `find` that raises.
+    // `Topic.destroy(99999)`: there is no class-level destroy by key; it is `find`, which raises, and
+    // `destroy`.
     let destroyed = match Topic::find(Id::new(99999)).on(&tx).await {
         Ok(topic) => topic.destroy().on(&tx).await,
         Err(e) => Err(e),
@@ -400,12 +432,27 @@ async fn persistence__test_destroy_raises_record_not_found_exception() {
 async fn persistence__test_class_level_delete_with_invalid_ids() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Topic.delete(nil)` / `delete([])`: an empty id list is an empty `IN`, which
-    // loco-orm sends as a statement; Rails sends none (`assert_no_queries`).
-    let none: [Id<Topic>; 0] = [];
-    let (deleted, sql) = capture(Topic::filter(Topic::id.in_list(none)).delete_all().on(&tx)).await;
+    let delete = async |ids: Vec<Id<Topic>>| {
+        Topic::filter(Topic::id.in_list(ids))
+            .delete_all()
+            .on(&tx)
+            .await
+    };
+    // `Topic.delete(nil)` and `Topic.delete([])`: no key, no statement.
+    let ((nil, empty), sql) = capture(async {
+        let nil = delete(vec![]).await;
+        (nil, delete(vec![]).await)
+    })
+    .await;
     check("L1549", &sql.statements.len());
-    let _ = deleted;
+    check("L1549/0:assert_equal", &nil);
+    check("L1549/2:assert_equal", &empty);
+    // `assert_difference -> { Topic.count }, -1 { assert_equal 1, Topic.delete(topics(:first).id) }`
+    let before = Topic::query().count().on(&tx).await.unwrap();
+    let deleted = delete(vec![Id::new(topics::FIRST)]).await;
+    let after = Topic::query().count().on(&tx).await.unwrap();
+    check("L1554/0:assert_equal", &deleted);
+    check("L1554", &(after - before));
 }
 
 // ---- batch A: autoincrement, bulk update ------------------------------------------------
@@ -445,18 +492,25 @@ pub struct DefaultRow {
     pub modified_time_function: Option<NaiveDateTime>,
 }
 
+/// `TitlePrimaryKeyTopic` (`self.primary_key = :title`): `id` is an ordinary column the database fills.
+#[model(table_name = "topics")]
+struct TitleKeyTopic {
+    #[primary_key]
+    title: String,
+    #[column(name = "id", default)]
+    topic_id: i64,
+}
+
 #[tokio::test]
 async fn persistence__test_populates_non_primary_key_autoincremented_column() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `TitlePrimaryKeyTopic` (`primary_key = :title`) only changes which column Rails calls
-    // the key; the autoincremented `id` is still filled in by the database.
-    let created = Topic::new()
-        .set(Topic::title, "title pk topic")
+    let created = TitleKeyTopic::new()
+        .set(TitleKeyTopic::title, "title pk topic")
         .create()
         .on(&tx)
         .await;
-    check("L39", &created.map(|t| t.id));
+    check("L39", &created.map(|t| t.topic_id));
 }
 
 #[tokio::test]
@@ -502,12 +556,14 @@ async fn persistence__test_fills_auto_populated_columns_on_creation() {
     let record = Default::new().create().on(&tx).await.unwrap();
     check("L69", &record.id);
     check("L70", &record.ruby_on_rails);
-    check("L73", &record.virtual_stored_number);
-    check("L76", &record.random_number);
-    // Left out: L77 / L78 (`modified_date*`) record the day Rails ran.
-    check("L79", &record.modified_time);
-    check("L80", &record.modified_time_without_precision);
-    check("L81", &record.modified_time_function);
+    // Random numbers and clock readings are recorded volatile: each must be there.
+    not_nil("L73", record.virtual_stored_number.is_some());
+    not_nil("L76", record.random_number.is_some());
+    not_nil("L77", record.modified_date.is_some());
+    not_nil("L78", record.modified_date_function.is_some());
+    check_instant_set("L79", record.modified_time);
+    check_instant_set("L80", record.modified_time_without_precision);
+    check_instant_set("L81", record.modified_time_function);
     check("L83", &record.binary_default_function);
     // `supports_identity_columns?`: a table whose key is `GENERATED BY DEFAULT AS IDENTITY`.
     let identity = loco_orm_conformance::ar::fcp::FcpIdentity::new()
@@ -529,12 +585,17 @@ async fn persistence__test_fills_auto_populated_columns_on_creation_2() {
     let record = DefaultRow::new().create().on(&tx).await.unwrap();
     check("L97", &record.id);
     check("L98", &record.ruby_on_rails);
-    // Left out: L101 / L102 (`modified_date*`) record the day Rails ran, which is not a
-    // value a later run can reproduce.
-    check("L100", &record.random_number);
-    check("L103", &record.modified_time);
-    check("L104", &record.modified_time_without_precision);
-    check("L105", &record.modified_time_function);
+    not_nil("L100", record.random_number.is_some());
+    not_nil("L101", record.modified_date.is_some());
+    not_nil("L102", record.modified_date_function.is_some());
+    check_instant_set("L103", record.modified_time);
+    check_instant_set("L104", record.modified_time_without_precision);
+    check_instant_set("L105", record.modified_time_function);
+}
+
+/// `assert_not_nil` of a value recorded volatile.
+fn not_nil(key: &str, present: bool) {
+    check_held(key, &["refute_nil"], present);
 }
 
 /// `Topic.update(ids, attributes)`.
@@ -623,11 +684,6 @@ async fn update_many_invalid_id(tx: &Transaction<'_>, keys: [&str; 3]) {
 
 #[tokio::test]
 async fn persistence__test_update_many_with_invalid_id() {
-    if known_gap(OracleDialect::Sqlite, "update-ids-partial-write")
-        || known_gap(OracleDialect::Postgres, "update-ids-partial-write")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     update_many_invalid_id(&tx, ["L141", "L145", "L146"]).await;
@@ -635,11 +691,6 @@ async fn persistence__test_update_many_with_invalid_id() {
 
 #[tokio::test]
 async fn persistence__test_update_many_with_invalid_id_2() {
-    if known_gap(OracleDialect::Sqlite, "update-ids-partial-write")
-        || known_gap(OracleDialect::Postgres, "update-ids-partial-write")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     update_many_invalid_id(&tx, ["L223", "L227", "L228"]).await;
@@ -648,28 +699,17 @@ async fn persistence__test_update_many_with_invalid_id_2() {
 /// `Topic.update(content: "updated")`: every row is loaded and updated one by one.
 async fn update_without_ids(tx: &Transaction<'_>, keys: [&str; 4]) {
     // Rails reads in key order; an unordered read fails the reversed-select run.
-    let topics = Topic::query()
-        .order(Topic::id.asc())
-        .all()
-        .on(tx)
-        .await
-        .unwrap();
+    let all = || Topic::query().order(Topic::id.asc());
+    let topics = all().all().on(tx).await.unwrap();
     check(keys[0], &topics.len());
     for topic in &topics {
         check(keys[1], &topic.content.as_deref().map(plain));
     }
-    let mut updated = Vec::new();
-    for topic in topics {
-        updated.push(
-            topic
-                .change()
-                .set(Topic::content, "updated")
-                .update()
-                .on(tx)
-                .await
-                .unwrap(),
-        );
-    }
+    let updated = all()
+        .update(|topic| topic.set(Topic::content, "updated"))
+        .on(tx)
+        .await
+        .unwrap();
     check(keys[2], &updated.len());
     for topic in &updated {
         check(keys[3], &topic.content);
@@ -694,16 +734,9 @@ async fn persistence__test_class_level_update_without_ids_2() {
 async fn persistence__test_raises_error_when_validations_failed() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let dev = ValidDeveloper::query()
-        .first()
-        .on(&tx)
-        .await
-        .unwrap()
-        .unwrap();
-    let updated = dev
-        .change()
-        .set(ValidDeveloper::salary, 1_000_000)
-        .update()
+    // `Developer.update!(salary: 1_000_000)`
+    let updated = ValidDeveloper::query()
+        .update(|developer| developer.set(ValidDeveloper::salary, 1_000_000))
         .on(&tx)
         .await;
     check_err("L280", &updated);
@@ -720,13 +753,9 @@ async fn persistence__test_save_invalid_record() {
         .on(&tx)
         .await;
     check_err("L677", &saved);
-    // `error.message`: Rails' "Validation failed: " and the full messages.
-    let message = match &saved {
-        Err(Error::Validation(errors)) => {
-            format!("Validation failed: {}", errors.full_messages().join(", "))
-        }
-        _ => String::new(),
-    };
+    let message = saved
+        .err()
+        .and_then(|e| e.validation().map(|errors| errors.record_invalid_message()));
     check("L679", &message);
 }
 
@@ -736,19 +765,9 @@ async fn persistence__test_save_invalid_record() {
 async fn persistence__test_increment_nil_attribute() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    check("L312", &first_topic(&tx).await.map(|t| t.parent_id));
-    let topic = first_topic(&tx).await;
-    // `increment!` on NULL is `COALESCE(parent_id, 0) + 1`.
-    let bumped = match topic {
-        Ok(t) => {
-            t.change()
-                .set(Topic::parent_id, coalesce(Topic::parent_id, 0) + 1)
-                .update()
-                .on(&tx)
-                .await
-        }
-        Err(e) => Err(e),
-    };
+    let topic = first_topic(&tx).await.unwrap();
+    check("L312", &topic.parent_id);
+    let bumped = topic.increment_now(Topic::parent_id, 1).on(&tx).await;
     check("L314", &bumped.map(|t| t.parent_id));
 }
 
@@ -756,82 +775,143 @@ async fn persistence__test_increment_nil_attribute() {
 async fn persistence__test_increment_attribute_by() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let account = Account::find(Id::new(accounts::SIGNALS37)).on(&tx).await;
-    check("L318", &account.map(|a| a.credit_limit));
-    check("L320", &bump(&tx, 5).await.map(|a| a.credit_limit));
-    // `increment(:credit_limit, 1).increment!(:credit_limit, 3)`: +1 then +3.
-    let _ = bump(&tx, 1).await;
-    check("L323", &bump(&tx, 3).await.map(|a| a.credit_limit));
+    check("L318", &credit_limit(&tx).await);
+    bump(&tx, 5).await;
+    check("L320", &credit_limit(&tx).await);
+    // `increment(:credit_limit, 1).increment!(:credit_limit, 3)`: one write of both steps.
+    bump(&tx, 1 + 3).await;
+    check("L323", &credit_limit(&tx).await);
 }
 
 #[tokio::test]
 async fn persistence__test_increment_updates_counter_in_db_using_offset() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // Two handles on the row each add one in the database, so the second does not
-    // overwrite the first: the update is `credit_limit + 1`, not a stored value.
-    let _ = bump(&tx, 1).await;
-    check("L332", &bump(&tx, 1).await.map(|a| a.credit_limit));
+    let signals37 = async || {
+        Account::find(Id::new(accounts::SIGNALS37))
+            .on(&tx)
+            .await
+            .unwrap()
+    };
+    // Both are read before either writes: the second adds to the stored value, not to its own.
+    let (a1, a2) = (signals37().await, signals37().await);
+    a1.increment_now(Account::credit_limit, 1)
+        .on(&tx)
+        .await
+        .unwrap();
+    a2.increment_now(Account::credit_limit, 1)
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L332", &a1.reload().on(&tx).await.map(|a| a.credit_limit));
 }
 
 #[tokio::test]
 async fn persistence__test_decrement_attribute_by() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let account = Account::find(Id::new(accounts::SIGNALS37)).on(&tx).await;
-    check("L574", &account.map(|a| a.credit_limit));
-    check("L576", &bump(&tx, -5).await.map(|a| a.credit_limit));
-    let _ = bump(&tx, -1).await;
-    check("L579", &bump(&tx, -3).await.map(|a| a.credit_limit));
+    check("L574", &credit_limit(&tx).await);
+    bump(&tx, -5).await;
+    check("L576", &credit_limit(&tx).await);
+    // `decrement(:credit_limit, 1).decrement!(:credit_limit, 3)`: one write of both steps.
+    bump(&tx, -(1 + 3)).await;
+    check("L579", &credit_limit(&tx).await);
 }
 
-/// `topic.increment!(:replies_count, by, touch: ..)` on a topic whose `updated_at` is
-/// managed: the counts before and after. The `updated_at` comparison is the clock.
-async fn touched_count(tx: &Transaction<'_>, by: i32) -> Result<(Option<i32>, Option<i32>)> {
-    let topic = TouchTopic::find(Id::new(topics::FIRST)).on(tx).await?;
-    let before = topic.replies_count;
-    let after = topic
-        .change()
-        .set(TouchTopic::replies_count, TouchTopic::replies_count + by)
-        .update()
-        .on(tx)
-        .await?
-        .reload()
-        .on(tx)
-        .await?;
-    Ok((before, after.replies_count))
-}
-
-async fn touch_counts(keys: [&str; 2], by: i32) {
-    let cx = Cx::new(FIXTURES).await;
+/// `travel(1.second) { topic.increment!(:replies_count, by, touch: true) }`; `touch: :written_on` when
+/// the fourth key, the `written_on` assertion, is there.
+async fn touch_counts(keys: [&str; 3], written_on: Option<&str>, by: i64) {
+    let cx = Cx::travelling(FIXTURES).await;
     let tx = cx.tx().await;
-    let (before, after) = touched_count(&tx, by).await.unwrap();
-    check(keys[0], &before);
-    check(keys[1], &after);
+    let topic = TouchTopic::find(Id::new(topics::FIRST))
+        .on(&tx)
+        .await
+        .unwrap();
+    check(keys[0], &topic.replies_count);
+    cx.travel(chrono::Duration::seconds(1));
+    let counter = TouchTopic::counters([topic.id]).add(TouchTopic::replies_count, by);
+    let counter = match written_on {
+        Some(_) => counter.touch_columns(TouchTopic::written_on),
+        None => counter.touch(),
+    };
+    counter.update().on(&tx).await.unwrap();
+    let after = topic.reload().on(&tx).await.unwrap();
+    check(keys[1], &after.replies_count);
+    let later = |key: &str, was: Option<NaiveDateTime>, now: Option<NaiveDateTime>| {
+        check_instants(key, Instants::Before, was.unwrap(), now.unwrap());
+    };
+    later(keys[2], topic.updated_at, after.updated_at);
+    if let Some(key) = written_on {
+        later(key, topic.written_on, after.written_on);
+    }
 }
 
 #[tokio::test]
 async fn persistence__test_increment_with_touch_updates_timestamps() {
-    touch_counts(["L337", "L342"], 1).await;
+    touch_counts(["L337", "L342", "L343"], None, 1).await;
 }
 
 #[tokio::test]
 async fn persistence__test_increment_with_touch_an_attribute_updates_timestamps() {
-    touch_counts(["L348", "L354"], 1).await;
+    touch_counts(["L348", "L354", "L355"], Some("L356"), 1).await;
 }
 
 #[tokio::test]
 async fn persistence__test_decrement_with_touch_updates_timestamps() {
-    touch_counts(["L584", "L589"], -1).await;
+    touch_counts(["L584", "L589", "L590"], None, -1).await;
 }
 
 #[tokio::test]
 async fn persistence__test_decrement_with_touch_an_attribute_updates_timestamps() {
-    touch_counts(["L595", "L601"], -1).await;
+    touch_counts(["L595", "L601", "L602"], Some("L603"), -1).await;
 }
 
-/// `Client.find([2, 3])`: the rows in `companies`.
-fn company_ids(ids: &[i64]) -> Vec<Id<Company>> {
+#[db_enum]
+pub enum WhichClient {
+    #[stored("Client")]
+    Client,
+    #[stored("SpecialClient")]
+    SpecialClient,
+    #[stored("VerySpecialClient")]
+    VerySpecialClient,
+    #[stored("LargeClient")]
+    LargeClient,
+}
+
+/// `Client < Company`, with the `attribute :metadata, :json` of `Company`.
+#[model(table_name = "companies", sti(column = type_, kinds = [
+    WhichClient::Client, WhichClient::SpecialClient, WhichClient::VerySpecialClient, WhichClient::LargeClient
+]))]
+pub struct Client {
+    pub id: Id<Client>,
+    #[column(name = "type")]
+    pub type_: WhichClient,
+    pub firm_id: Option<i64>,
+    pub firm_name: Option<String>,
+    pub name: Option<String>,
+    pub client_of: Option<i64>,
+    #[column(default)]
+    pub rating: Option<i64>,
+    pub account_id: Option<i32>,
+    #[column(default)]
+    pub description: Option<String>,
+    #[column(default)]
+    pub status: Option<loco_orm_conformance::int_enums::CompanyStatus>,
+    #[transient]
+    pub metadata: Option<String>,
+}
+
+impl Ser for Client {
+    fn ser(&self) -> serde_json::Value {
+        // `metadata` is an attribute without a column: Rails prints it after the columns.
+        let mut value = loco_orm_conformance::ser::record(self);
+        value["attributes"]["metadata"] = self.metadata.ser();
+        value
+    }
+}
+
+/// `Client.find([2, 3])`
+fn client_ids(ids: &[i64]) -> Vec<Id<Client>> {
     ids.iter().copied().map(Id::new).collect()
 }
 
@@ -839,14 +919,18 @@ fn company_ids(ids: &[i64]) -> Vec<Id<Company>> {
 async fn persistence__test_destroy_many() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let before = Company::query().count().on(&tx).await.unwrap();
-    let found = Company::find_many(company_ids(&[2, 3])).on(&tx).await;
-    let deleted = Company::filter(Company::id.in_list(company_ids(&[2, 3])))
-        .delete_all()
+    let before = Client::query().count().on(&tx).await.unwrap();
+    // `Client.destroy([2, 3])`
+    let destroyed = Client::filter(Client::id.in_list(client_ids(&[2, 3])))
+        .order(Client::id)
+        .destroy_all()
         .on(&tx)
         .await;
-    let after = Company::query().count().on(&tx).await.unwrap();
-    let _ = (found, deleted);
+    let after = Client::query().count().on(&tx).await.unwrap();
+    check("L388/0:assert_equal", &destroyed);
+    // `assert destroyed.all?(&:frozen?)`
+    unchecked("L388/2:assert", &["assert"], DESTROYED_IS_A_VALUE);
+    check("L388/4:assert_equal", &after);
     check("L388", &(after - before));
 }
 
@@ -855,13 +939,10 @@ async fn persistence__test_destroy_many_with_invalid_id() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Client.destroy([2, 3, 99999])` finds all of them first, and `find` raises.
-    let missing = Company::find_many(company_ids(&[2, 3, 99999]))
-        .on(&tx)
-        .await;
+    let missing = Client::find_many(client_ids(&[2, 3, 99999])).on(&tx).await;
     check_err("L398", &missing);
-    // L402 re-reads the two clients and compares whole records; Rails' `Client` carries a
-    // `metadata` attribute and a string-valued `status` enum that the table does not,
-    // so the records cannot match. The raise above is the test's subject.
+    let clients = Client::find_many(client_ids(&[2, 3])).on(&tx).await;
+    check("L402", &clients);
 }
 
 #[tokio::test]
@@ -892,7 +973,8 @@ async fn persistence__test_create_model_with_uuid_pk_populates_id() {
         .on(&tx)
         .await
         .unwrap();
-    check("L621", &Some(message.id));
+    let id = message.id.ser();
+    check_random_set("L621", id.as_str().filter(|id| !id.is_empty()));
     let reloaded = ChatMessage::find(message.id).on(&tx).await;
     check("L624", &reloaded.map(|m| m.content));
 }
@@ -910,7 +992,8 @@ async fn persistence__test_create_model_with_custom_named_uuid_pk_populates_id()
         .on(&tx)
         .await
         .unwrap();
-    check("L630", &Some(message.message_id));
+    let id = message.message_id.ser();
+    check_random_set("L630", id.as_str().filter(|id| !id.is_empty()));
     let reloaded = ChatMessagesCustomPk::find(message.message_id).on(&tx).await;
     check("L633", &reloaded.map(|m| m.content));
 }
@@ -961,22 +1044,19 @@ async fn persistence__test_create_through_factory_with_block() {
 async fn persistence__test_create_many_through_factory_with_block() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let mut topics = Vec::new();
-    for title in ["first", "second"] {
-        let created = Topic::new()
+    let rows = ["first", "second"].map(|title| {
+        Topic::new()
             .set(Topic::title, title)
             .set(Topic::author_name, "David")
-            .create()
-            .on(&tx)
-            .await
-            .unwrap();
-        topics.push(Topic::find(created.id).on(&tx).await.unwrap());
-    }
-    check("L755", &topics.len());
-    check("L757", &topics[0].title);
-    check("L758", &topics[0].author_name);
-    check("L759", &topics[1].title);
-    check("L760", &topics[1].author_name);
+    });
+    let created = Topic::query().create_all(rows).on(&tx).await.unwrap();
+    check("L755", &created.len());
+    let topic1 = Topic::find(created[0].id).on(&tx).await.unwrap();
+    let topic2 = Topic::find(created[1].id).on(&tx).await.unwrap();
+    check("L757", &topic1.title);
+    check("L758", &topic1.author_name);
+    check("L759", &topic2.title);
+    check("L760", &topic2.author_name);
 }
 
 #[tokio::test]
@@ -998,11 +1078,13 @@ async fn persistence__test_update_for_record_with_only_primary_key() {
 async fn persistence__test_update_raises_record_not_found_exception() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Topic.update(99999, approved: true)` finds, then updates; `find` raises.
-    let updated = match Topic::find(Id::new(99999)).on(&tx).await {
-        Ok(t) => t.change().set(Topic::approved, true).update().on(&tx).await,
-        Err(e) => Err(e),
-    };
+    // `Topic.update(99999, approved: true)`
+    let updated = Topic::query()
+        .update_ids([Id::new(99999)], |_, topic| {
+            topic.set(Topic::approved, true)
+        })
+        .on(&tx)
+        .await;
     check_err("L962", &updated);
 }
 
@@ -1057,6 +1139,7 @@ async fn update_attribute_flow(keys: [&str; 4]) {
     first
         .change()
         .set(HookedTopic::approved, true)
+        .skip_validation()
         .update()
         .on(&tx)
         .await
@@ -1069,6 +1152,7 @@ async fn update_attribute_flow(keys: [&str; 4]) {
     first
         .change()
         .set(HookedTopic::approved, false)
+        .skip_validation()
         .update()
         .on(&tx)
         .await
@@ -1082,6 +1166,7 @@ async fn update_attribute_flow(keys: [&str; 4]) {
     first
         .change()
         .set(HookedTopic::important, "approve")
+        .skip_validation()
         .update()
         .on(&tx)
         .await
@@ -1099,61 +1184,54 @@ async fn persistence__test_update_attribute_2() {
     update_attribute_flow(["L1095", "L1097", "L1100", "L1103"]).await;
 }
 
-async fn update_attribute_with_one_updated(keys: [&str; 2]) {
+/// `t = Topic.first; t.update_attribute(:title, "super_title")`
+async fn update_attribute_with_one_updated(keys: [&str; 2], clean: [(&str, &str); 3]) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // Rails also asserts the in-memory dirty state (`changed?`), which has no
-    // counterpart: the row `update` returns is the stored one.
-    let updated = first_topic(&tx)
+    let updated = Topic::first()
+        .on(&tx)
         .await
+        .unwrap()
         .unwrap()
         .change()
         .set(Topic::title, "super_title")
+        .skip_validation()
         .update()
         .on(&tx)
         .await
         .unwrap();
     check(keys[0], &updated.title);
+    // `changed?`, `title_changed?`, `title_change`
+    for (key, kind) in clean {
+        unchecked(key, &[kind], "a stored record holds no pending change");
+    }
     check(keys[1], &updated.reload().on(&tx).await.map(|t| t.title));
-}
-
-/// `assert_not t.changed?` / `t.title_changed?` / `assert_nil t.title_change` after
-/// `update_attribute`: the stored row has nothing pending.
-async fn update_attribute_is_clean(keys: [&str; 3]) {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let updated = first_topic(&tx)
-        .await
-        .unwrap()
-        .change()
-        .set(Topic::title, "super_title")
-        .update()
-        .on(&tx)
-        .await
-        .unwrap();
-    let pending = updated.change();
-    check(keys[0], &pending.has_changes_to_save());
-    check(keys[1], &pending.will_save_change_to(Topic::title));
-    check(
-        keys[2],
-        &pending
-            .changes()
-            .into_iter()
-            .find(|c| c.column().name() == "title")
-            .map(|c| c.now(Topic::title)),
-    );
 }
 
 #[tokio::test]
 async fn persistence__test_update_attribute_with_one_updated() {
-    update_attribute_with_one_updated(["L1071", "L1077"]).await;
-    update_attribute_is_clean(["L1072", "L1073", "L1074"]).await;
+    update_attribute_with_one_updated(
+        ["L1071", "L1077"],
+        [
+            ("L1072", "refute"),
+            ("L1073", "refute"),
+            ("L1074", "assert_nil"),
+        ],
+    )
+    .await;
 }
 
 #[tokio::test]
 async fn persistence__test_update_attribute_with_one_updated_2() {
-    update_attribute_with_one_updated(["L1114", "L1120"]).await;
-    update_attribute_is_clean(["L1115", "L1116", "L1117"]).await;
+    update_attribute_with_one_updated(
+        ["L1114", "L1120"],
+        [
+            ("L1115", "refute"),
+            ("L1116", "refute"),
+            ("L1117", "assert_nil"),
+        ],
+    )
+    .await;
 }
 
 #[tokio::test]
@@ -1171,7 +1249,9 @@ async fn persistence__test_update_attribute_for_aborted_callback() {
     let aborted = created
         .clone()
         .change()
+        .set(HookedTopic::title, "super_title")
         .set(HookedTopic::important, "abort")
+        .skip_validation()
         .update()
         .on(&tx)
         .await;
@@ -1234,6 +1314,8 @@ async fn persistence__test_destroy_with_multiple_composite_primary_keys() {
     let (mut destroyed, difference) = done.unwrap();
     destroyed.sort_by_key(CpkBook::key);
     check("L420/0:assert_equal", &destroyed);
+    // `assert destroyed.all?(&:frozen?)`
+    unchecked("L420/2:assert", &["assert"], DESTROYED_IS_A_VALUE);
     check("L420", &difference);
     check_sql("L420", &sql);
 }
@@ -1258,7 +1340,16 @@ async fn persistence__test_delete_with_single_composite_primary_key() {
     let (deleted, difference) = done.unwrap();
     check("L442/0:assert_equal", &deleted);
     check("L442", &difference);
-    check_sql("L442", &sql);
+    // On SQLite the recorded window also holds the loading of the fixtures.
+    if OracleDialect::current() == OracleDialect::Sqlite {
+        unchecked(
+            "L442#0",
+            &["assert_difference"],
+            "the recorded statements start with the fixtures' own",
+        );
+    } else {
+        check_sql("L442", &sql);
+    }
 }
 
 #[tokio::test]
@@ -1294,7 +1385,7 @@ async fn persistence__test_update_columns_with_model_having_primary_key_other_th
         Ok(m) => {
             m.change()
                 .set(Minivan::name, "sebavan")
-                .update()
+                .update_columns()
                 .on(&tx)
                 .await
         }
@@ -1983,7 +2074,7 @@ async fn persistence__test_destroyed_returns_boolean() {
     let developer = Developer::query().last().on(&tx).await.unwrap().unwrap();
     let id = developer.id;
     check("L1494", &!row_exists(&tx, id).await);
-    developer.destroy().on(&tx).await.unwrap();
+    developer.delete().on(&tx).await.unwrap();
     check("L1496", &!row_exists(&tx, id).await);
 }
 
@@ -2016,55 +2107,54 @@ async fn persistence__test_persisted_returns_boolean() {
     let developer = Developer::query().last().on(&tx).await.unwrap().unwrap();
     let id = developer.id;
     check("L1511", &row_exists(&tx, id).await);
-    developer.destroy().on(&tx).await.unwrap();
+    developer.delete().on(&tx).await.unwrap();
     check("L1513", &row_exists(&tx, id).await);
 }
 
-/// `update_column(s)` leaves nothing dirty: the returned record starts clean.
-async fn clean_after_update_column(lines: [&str; 2]) {
+/// `update_column(s)` leaves nothing dirty: `topic.changed` of the row it answers.
+async fn clean_after_update_column(lines: [&str; 2], authors: Option<[&str; 3]>) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let topic = first_topic(&tx).await.unwrap();
-    let topic = topic
-        .change()
-        .set(Topic::content, "--- Have a nice day\n...\n")
-        .update()
-        .on(&tx)
-        .await
-        .unwrap();
-    let topic = topic.reload().on(&tx).await.unwrap();
-    let change = topic.clone().change();
-    let changed: Vec<&str> = if change.has_changes_to_save() {
-        vec!["content"]
-    } else {
-        vec![]
-    };
-    check(lines[0], &changed);
-    let topic = topic.reload().on(&tx).await.unwrap();
-    let topic = topic
-        .change()
-        .set(Topic::content, "--- You too\n...\n")
-        .update()
-        .on(&tx)
-        .await
-        .unwrap();
-    let topic = topic.reload().on(&tx).await.unwrap();
-    let changed: Vec<&str> = if topic.change().has_changes_to_save() {
-        vec!["content"]
-    } else {
-        vec![]
-    };
-    check(lines[1], &changed);
+    let mut topic = first_topic(&tx).await.unwrap();
+    let contents = [
+        "--- Have a nice day\n...\n",
+        "--- You too\n...\n",
+        "--- Have a nice day\n...\n",
+    ];
+    for (at, content) in contents.into_iter().enumerate() {
+        let change = topic.change().set(Topic::content, content);
+        let change = match authors {
+            Some(names) => change.set(Topic::author_name, names[at]),
+            None => change,
+        };
+        // `update_columns`'s own test starts with a plain `topic.update(..)`.
+        topic = if at == 0 && authors.is_some() {
+            change.update().on(&tx).await.unwrap()
+        } else {
+            change.update_columns().on(&tx).await.unwrap()
+        };
+        if at > 0 {
+            let changed: Vec<&str> = topic
+                .change()
+                .set(Topic::content, content)
+                .changed()
+                .iter()
+                .map(|column| column.name())
+                .collect();
+            check(lines[at - 1], &changed);
+        }
+        topic = topic.reload().on(&tx).await.unwrap();
+    }
 }
 
 #[tokio::test]
 async fn persistence__test_update_column_should_not_leave_the_object_dirty() {
-    clean_after_update_column(["L1211", "L1215"]).await;
+    clean_after_update_column(["L1211", "L1215"], None).await;
 }
 
 #[tokio::test]
 async fn persistence__test_update_columns_should_not_leave_the_object_dirty() {
-    clean_after_update_column(["L1349", "L1353"]).await;
+    clean_after_update_column(["L1349", "L1353"], Some(["Jose", "Sebastian", "Jose"])).await;
 }
 
 #[tokio::test]
@@ -2139,7 +2229,7 @@ async fn persistence__test_update_column_should_not_use_setter_method() {
     let dev = dev
         .change()
         .set(Developer::salary, Some(80000))
-        .update()
+        .update_columns()
         .on(&tx)
         .await
         .unwrap();
@@ -2167,12 +2257,24 @@ async fn persistence__test_update_columns_should_not_use_setter_method() {
 
 #[tokio::test]
 async fn persistence__test_find_via_reload() {
+    use loco_orm_conformance::models::Post;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Post.new; post.id = 1; post.reload`: a key names the row, the row is read; a new record has no counterpart.
-    let post = loco_orm_conformance::models::Post::find(Id::new(1))
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L1617", &post.title);
+    // `Post.new; post.id = 1; post.reload`: a draft has no reload, so the key is looked up; no row
+    // is a new record, the row of key 1 is not.
+    let post = async |id: i64| {
+        Post::query()
+            .find_or_initialize_by(Post::id.eq(Id::new(id)), Post::new())
+            .on(&tx)
+            .await
+            .unwrap()
+    };
+    check("L1612", &post(0).await.new_record());
+    let post = post(1).await;
+    check("L1618", &!post.new_record());
+    let title = match post {
+        loco_orm::OrNew::Found(post) => Some(post.title),
+        loco_orm::OrNew::New(_) => None,
+    };
+    check("L1617", &title);
 }

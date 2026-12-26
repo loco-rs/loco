@@ -398,9 +398,36 @@ impl Generator<'_> {
             if nullable {
                 seeded = quote!(::core::option::Option::Some(#seeded));
             }
+            let held = target.primary_key.as_ref().map_or_else(
+                || quote!(*__id == #p::Keyed::key(__owner)),
+                |column| quote!(#p::is_text(__id, &__owner.#column)),
+            );
+            let named = if nullable {
+                quote!(::core::option::Option::Some(#key_enum::#variant(__id)))
+            } else {
+                quote!(#key_enum::#variant(__id))
+            };
+            let key = morph.bind_of(p, &quote!(__key));
+            let mut link = quote! {
+                let __key = <#ty as #p::Keyed>::key(__record);
+                #key
+            };
+            if let Some(column) = &target.primary_key {
+                let column = column.unraw().to_string();
+                link = quote! {
+                    match #p::bind_of::<#ty>(__record, #column) {
+                        ::core::option::Option::Some(__bind) => __bind,
+                        ::core::option::Option::None => { #link }
+                    }
+                };
+            }
             quote! {
                 impl #p::MorphTo<#ty> for #ident {
                     const STORED: &'static str = <#ty as #target_trait>::STORED;
+                    #[inline]
+                    fn __link(__record: &#ty) -> #p::Bind {
+                        #link
+                    }
                 }
                 impl #p::MorphSeed<#ty> for #ident {
                     type Target = #model;
@@ -408,6 +435,11 @@ impl Generator<'_> {
                     #[inline]
                     fn seed(__owner: &#ty) -> #value {
                         #seeded
+                    }
+                    const FIELD: Self = Self;
+                    #[inline]
+                    fn names(__row: &#model, __owner: &#ty) -> bool {
+                        ::core::matches!(&__row.#ident, #named if #held)
                     }
                 }
             }
@@ -690,6 +722,7 @@ impl Generator<'_> {
 
             impl #p::Load<#model> for #seeded_ident {
                 type Value = #record_enum;
+                type Mode<__T: #p::StrictMode> = __T;
 
                 #[inline]
                 fn load<E: #p::Executor>(
@@ -736,6 +769,7 @@ impl Generator<'_> {
 
             impl #p::Load<#model> for #optional_ident {
                 type Value = ::core::option::Option<#record_enum>;
+                type Mode<__T: #p::StrictMode> = __T;
 
                 #[inline]
                 fn load<E: #p::Executor>(
@@ -978,6 +1012,7 @@ impl Generator<'_> {
                     #(#bounds,)*
                 {
                     type Value = #nested_value;
+                    type Mode<__T: #p::StrictMode> = __T;
 
                     #[inline]
                     fn load<E: #p::Executor>(
@@ -1127,6 +1162,7 @@ impl Generator<'_> {
 
             impl #p::Load<#model> for #ident {
                 type Value = #value_ty;
+                type Mode<__T: #p::StrictMode> = __T;
 
                 #[inline]
                 fn load<E: #p::Executor>(

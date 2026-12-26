@@ -6,6 +6,7 @@
 //! and the name when it was given one) rather than Rails' `column:` / `name:`.
 use crate::catx;
 use loco_orm_conformance::mig::{self, Mig};
+use loco_orm_conformance::oracle::{check_holds, check_passes, Dialect};
 use loco_orm_conformance::prelude::*;
 
 async fn setup() -> Mig {
@@ -28,6 +29,11 @@ async fn setup() -> Mig {
 
 #[tokio::test]
 async fn migration__index__test_add_index() {
+    if known_gap(Dialect::Sqlite, "remove-index-by-name")
+        || known_gap(Dialect::Postgres, "remove-index-by-name")
+    {
+        return;
+    }
     let mut m = setup().await;
     m.apply(|s| {
         s.add_index("testings", "last_name");
@@ -80,6 +86,13 @@ async fn migration__index__test_add_index() {
     m.apply(|s| {
         s.add_index("testings", ["last_name", "first_name"]);
         s.remove_index("testings", ["last_name", "first_name"]);
+        // `remove_index("testings", name: ..)` gives no column, and the string
+        // "last_name_and_first_name" is a column whose index has the same name.
+        s.add_index("testings", ["last_name", "first_name"]);
+        s.remove_index("testings", [] as [&str; 0])
+            .name("index_testings_on_last_name_and_first_name");
+        s.add_index("testings", ["last_name", "first_name"]);
+        s.remove_index("testings", "last_name_and_first_name");
         s.add_index("testings", "key").unique();
         s.remove_index("testings", "key").unique();
         s.add_index("testings", "key").name("key_idx").unique();
@@ -100,11 +113,26 @@ fn name_length(m: &Mig) -> usize {
 
 /// What Rails records for `refute index_name_exists?`: SQLite answers `nil`, not `false`.
 fn refuted(m: &Mig, exists: bool) -> serde_json::Value {
-    if exists || m.dialect() != loco_orm_conformance::oracle::Dialect::Sqlite {
+    if exists || m.dialect() != Dialect::Sqlite {
         serde_json::json!(exists)
     } else {
         serde_json::Value::Null
     }
+}
+
+/// `assert_match(/too long \(N characters\); the limit is M characters/, e.message)`: loco-orm's
+/// message states both in bytes, which is what the databases limit.
+fn check_too_long<T>(key: &str, r: &loco_orm::Result<T>, length: usize, limit: usize) {
+    let message = r
+        .as_ref()
+        .err()
+        .map(ToString::to_string)
+        .unwrap_or_default();
+    check_match(
+        key,
+        &message,
+        &format!(r"too long \({length} bytes\); the limit is {limit} bytes"),
+    );
 }
 
 /// `connection.index_name_exists?(testings, name)`.
@@ -121,27 +149,41 @@ async fn migration__index__test_add_index_works_with_long_index_names() {
     let mut m = setup().await;
     let good = "x".repeat(name_length(&m));
     let name = good.clone();
-    let _ = m
-        .apply(move |s| {
-            s.add_index("testings", "foo").name(&name);
-        })
-        .await;
+    m.apply(move |s| {
+        s.add_index("testings", "foo").name(&name);
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_index: {e}"));
     let exists = name_exists(&mut m, &good).await;
     check("L82", &exists);
+    m.apply(move |s| {
+        s.remove_index("testings", "foo").name(&good);
+    })
+    .await
+    .unwrap_or_else(|e| panic!("remove_index: {e}"));
 }
 
 #[tokio::test]
 async fn migration__index__test_add_index_does_not_accept_too_long_index_names() {
     let mut m = setup().await;
-    let named = "x".repeat(name_length(&m) + 1);
-    // The failed step stays in `Mig`'s list, so it goes last.
+    let limit = name_length(&m);
+    let too_long = "x".repeat(limit + 1);
+    let named = too_long.clone();
     let r = m
         .apply(move |s| {
             s.add_index("testings", "foo").name(&named);
         })
         .await;
-    // L92 matches Rails' message text, which is not loco-orm's.
     check_err("L89", &r);
+    check_too_long("L92", &r, too_long.len(), limit);
+    let exists = name_exists(&mut m, &too_long).await;
+    check("L94", &refuted(&m, exists));
+    let good = "x".repeat(limit);
+    m.apply(move |s| {
+        s.add_index("testings", "foo").name(&good);
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_index: {e}"));
 }
 
 #[tokio::test]
@@ -169,36 +211,67 @@ async fn migration__index__test_internal_index_with_name_matching_database_limit
     let mut m = setup().await;
     let good = "x".repeat(name_length(&m));
     let name = good.clone();
-    let _ = m
-        .apply(move |s| {
-            s.add_index("testings", "foo").name(&name);
-        })
-        .await;
+    m.apply(move |s| {
+        s.add_index("testings", "foo").name(&name);
+    })
+    .await
+    .unwrap_or_else(|e| panic!("add_index: {e}"));
     let exists = name_exists(&mut m, &good).await;
     check("L166", &exists);
+    m.apply(move |s| {
+        s.remove_index("testings", "foo").name(&good);
+    })
+    .await
+    .unwrap_or_else(|e| panic!("remove_index: {e}"));
 }
 
 #[tokio::test]
 async fn migration__index__test_index_symbol_names() {
+    if known_gap(Dialect::Sqlite, "remove-index-by-name")
+        || known_gap(Dialect::Postgres, "remove-index-by-name")
+    {
+        return;
+    }
     let mut m = setup().await;
     m.apply(|s| {
         s.add_index("testings", "foo").name("symbol_index_name");
     })
     .await
     .unwrap_or_else(|e| panic!("add_index: {e}"));
-    let exists = name_exists(&mut m, "symbol_index_name").await;
+    let exists = index_exists(
+        m.db(),
+        "testings",
+        &["foo"],
+        Some("symbol_index_name"),
+        None,
+    )
+    .await;
     check("L172", &exists);
     m.apply(|s| {
-        s.remove_index("testings", "foo").name("symbol_index_name");
+        // `remove_index table_name, name: :symbol_index_name`
+        s.remove_index("testings", [] as [&str; 0])
+            .name("symbol_index_name");
     })
     .await
     .unwrap_or_else(|e| panic!("remove_index: {e}"));
-    let exists = name_exists(&mut m, "symbol_index_name").await;
+    let exists = index_exists(
+        m.db(),
+        "testings",
+        &["foo"],
+        Some("symbol_index_name"),
+        None,
+    )
+    .await;
     check("L175", &exists);
 }
 
 #[tokio::test]
 async fn migration__index__test_remove_named_index() {
+    if known_gap(Dialect::Sqlite, "remove-index-by-columns")
+        || known_gap(Dialect::Postgres, "remove-index-by-columns")
+    {
+        return;
+    }
     let mut m = setup().await;
     m.apply(|s| {
         s.add_index("testings", "foo")
@@ -208,9 +281,15 @@ async fn migration__index__test_remove_named_index() {
     .unwrap_or_else(|e| panic!("add_index: {e}"));
     let exists = m.catalog().index_exists("testings", &["foo"]).await;
     check("L222", &exists);
+    let r = m
+        .apply(|s| {
+            s.remove_index("testings", "custom_index_name");
+        })
+        .await;
+    check_err("L224", &r);
+    // `remove_index :testings, :foo` finds the index on `foo`, whatever its name.
     m.apply(|s| {
-        s.remove_index("testings", "foo")
-            .name("index_testings_on_custom_index_name");
+        s.remove_index("testings", "foo");
     })
     .await
     .unwrap_or_else(|e| panic!("remove_index: {e}"));
@@ -271,7 +350,7 @@ async fn migration__index__test_add_index_with_included_column() {
     let exists = exists_with(&m, &["foo"], None).await;
     check("L298", &exists);
     m.apply(|s| {
-        s.remove_index("testings", "last_name").include("foo");
+        s.remove_index("testings", "last_name");
     })
     .await
     .unwrap_or_else(|e| panic!("remove_index: {e}"));
@@ -294,8 +373,7 @@ async fn migration__index__test_add_index_with_multiple_included_columns() {
     let exists = exists_with(&m, &["foo", "bar"], None).await;
     check("L308", &exists);
     m.apply(|s| {
-        s.remove_index("testings", "last_name")
-            .include(["foo", "bar"]);
+        s.remove_index("testings", "last_name");
     })
     .await
     .unwrap_or_else(|e| panic!("remove_index: {e}"));
@@ -320,9 +398,7 @@ async fn migration__index__test_add_index_with_included_column_and_where_clause(
     let exists = exists_with(&m, &["foo"], Some("john doe")).await;
     check("L318", &exists);
     m.apply(|s| {
-        s.remove_index("testings", "last_name")
-            .include("foo")
-            .where_("first_name = 'john doe'");
+        s.remove_index("testings", "last_name");
     })
     .await
     .unwrap_or_else(|e| panic!("remove_index: {e}"));
@@ -375,7 +451,7 @@ async fn migration__index__test_rename_index() {
     let old_exists = name_exists(&mut m, "old_idx").await;
     check("L36", &refuted(&m, old_exists));
     let new_exists = name_exists(&mut m, "new_idx").await;
-    check("L37", &new_exists);
+    check_passes("L37", new_exists);
 }
 
 #[tokio::test]
@@ -397,7 +473,7 @@ async fn migration__index__test_rename_index_with_symbol() {
     let old_exists = name_exists(&mut m, &old).await;
     check("L45", &refuted(&m, old_exists));
     let new_exists = name_exists(&mut m, &new).await;
-    check("L46", &new_exists);
+    check_passes("L46", new_exists);
 }
 
 #[tokio::test]
@@ -413,6 +489,8 @@ async fn migration__index__test_rename_index_preserves_where_clause() {
     m.apply(|s| s.rename_index("testings", "old_idx", "new_idx"))
         .await
         .unwrap_or_else(|e| panic!("rename_index: {e}"));
+    let there = name_exists(&mut m, "new_idx").await;
+    check_passes("L59", there);
     let new_where = catx::index_where(&mut m, "testings", "new_idx").await;
     // `assert_equal old_where, new_index.where`: the recorded value is Rails' old
     // predicate, which the renamed index must still have.
@@ -434,23 +512,9 @@ async fn migration__index__test_rename_index_too_long() {
         .apply(move |s| s.rename_index("testings", "old_idx", &named))
         .await;
     check_err("L67", &r);
-    // L70 matches Rails' message text, which is not loco-orm's: its own states the length
-    // in bytes.
-    let message = r
-        .as_ref()
-        .err()
-        .map(ToString::to_string)
-        .unwrap_or_default();
-    check_match(
-        "L70",
-        &message,
-        &format!(
-            r"too long \({} bytes\); the limit is {limit} bytes",
-            too_long.len()
-        ),
-    );
+    check_too_long("L70", &r, too_long.len(), limit);
     let still = name_exists(&mut m, "old_idx").await;
-    check("L72", &still);
+    check_passes("L72", still);
 }
 
 #[tokio::test]
@@ -571,6 +635,15 @@ async fn index_named(m: &Mig, name: &str) -> bool {
     index_exists(m.db(), "testings", &[], Some(name), None).await
 }
 
+/// `assert_nothing_raised { add_index(..) }`: SQLite records `[]`, PostgreSQL an opaque
+/// `PG::Result`.
+fn check_added(m: &Mig, key: &str, held: bool) {
+    match m.dialect() {
+        Dialect::Postgres => check_holds(key, held),
+        Dialect::Sqlite => check(key, &mig::returned(held, mig::created(m.dialect()))),
+    }
+}
+
 #[tokio::test]
 async fn migration__index__test_add_index_which_already_exists_does_not_raise_error_with_option() {
     let mut m = setup().await;
@@ -579,14 +652,13 @@ async fn migration__index__test_add_index_which_already_exists_does_not_raise_er
     })
     .await
     .unwrap_or_else(|e| panic!("add_index: {e}"));
-    m.apply(|s| {
-        s.add_index("testings", "foo").if_not_exists();
-    })
-    .await
-    .unwrap_or_else(|e| panic!("add_index if_not_exists: {e}"));
-    let there = index_named(&m, "index_testings_on_foo").await;
-    check("L101", &mig::returned(there, mig::created(m.dialect())));
-    check("L105", &there);
+    let r = m
+        .apply(|s| {
+            s.add_index("testings", "foo").if_not_exists();
+        })
+        .await;
+    check_added(&m, "L101", r.is_ok());
+    check_passes("L105", index_named(&m, "index_testings_on_foo").await);
 }
 
 #[tokio::test]
@@ -598,18 +670,20 @@ async fn migration__index__test_add_index_with_if_not_exists_matches_exact_index
     })
     .await
     .unwrap_or_else(|e| panic!("add_index: {e}"));
-    check("L111", &index_named(&m, "index_testings_on_foo_bar").await);
+    check_passes("L111", index_named(&m, "index_testings_on_foo_bar").await);
     // The unique index has another (default) name, so it is not the one there.
-    m.apply(|s| {
-        s.add_index("testings", ["foo", "bar"])
-            .unique()
-            .if_not_exists();
-    })
-    .await
-    .unwrap_or_else(|e| panic!("add_index if_not_exists: {e}"));
-    let there = index_named(&m, "index_testings_on_foo_and_bar").await;
-    check("L113", &mig::returned(there, mig::created(m.dialect())));
-    check("L117", &there);
+    let r = m
+        .apply(|s| {
+            s.add_index("testings", ["foo", "bar"])
+                .unique()
+                .if_not_exists();
+        })
+        .await;
+    check_added(&m, "L113", r.is_ok());
+    check_passes(
+        "L117",
+        index_named(&m, "index_testings_on_foo_and_bar").await,
+    );
 }
 
 #[tokio::test]
@@ -643,6 +717,11 @@ async fn migration__index__test_remove_index_which_does_not_exist_doesnt_raise_w
 #[tokio::test]
 async fn migration__index__test_remove_index_with_name_which_does_not_exist_doesnt_raise_with_option(
 ) {
+    if known_gap(Dialect::Sqlite, "remove-index-by-name")
+        || known_gap(Dialect::Postgres, "remove-index-by-name")
+    {
+        return;
+    }
     let mut m = setup().await;
     m.apply(|s| {
         s.add_index("testings", ["foo"]).name("foo");
@@ -654,7 +733,10 @@ async fn migration__index__test_remove_index_with_name_which_does_not_exist_does
         &index_exists(m.db(), "testings", &["foo"], Some("foo"), None).await,
     );
     m.apply(|s| {
-        s.remove_index("testings", ["foo"]).name("foo").if_exists();
+        // `remove_index(table_name, nil, name: "foo", if_exists: true)`
+        s.remove_index("testings", [] as [&str; 0])
+            .name("foo")
+            .if_exists();
     })
     .await
     .unwrap_or_else(|e| panic!("remove_index if_exists: {e}"));

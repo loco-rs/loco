@@ -415,11 +415,6 @@ async fn associations__has_and_belongs_to_many_associations__test_habtm_saving_m
     check("L273", &saved.is_ok());
     let project = saved.unwrap().reload().on(&tx).await.unwrap();
     // The second list deletes the join rows the first one wrote: two developers are left of four.
-    if known_gap(TestDialect::Sqlite, "graph-set-ids-same-join-table")
-        || known_gap(TestDialect::Postgres, "graph-set-ids-same-join-table")
-    {
-        return;
-    }
     let listed = project
         .related(Project::developers)
         .all()

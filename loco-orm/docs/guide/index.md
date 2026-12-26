@@ -441,3 +441,4 @@ Pick the page by topic (the table above), never `querying.md` by default: readin
 | 598 | [Reference: the remaining public names](migrations.md#598-reference-the-remaining-public-names) | migrations |
 | 599 | [Reference: the remaining public names](writes.md#599-reference-the-remaining-public-names) | writes |
 | 600 | [What a column can hold](models-and-types.md#600-what-a-column-can-hold) | models-and-types |
+| 601 | [A migration under a running app](connections-and-schema.md#601-a-migration-under-a-running-app) | connections-and-schema |

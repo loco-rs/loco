@@ -35,6 +35,7 @@ pub use explain::{
     ExplainOptions, ExplainPayload, ExplainRegistry, IGNORED_NAMES,
 };
 mod instrument;
+pub(crate) use instrument::SchemaDump as SchemaCacheDump;
 mod log;
 #[doc(hidden)]
 pub use crate::error::{bind_mask_changed, set_bind_mask};
@@ -194,8 +195,12 @@ pub struct ConnectOptions {
     keepalive_interval: Option<Duration>,
     preconnect: bool,
     advisory_locks: bool,
+    ledger_table: Option<String>,
+    internal_metadata: Option<crate::migrate::InternalMetadata>,
+    environment: Option<String>,
     foreign_keys: bool,
     schema_cache_path: Option<std::path::PathBuf>,
+    check_schema_cache_dump_version: bool,
     lazily_load_schema_cache: bool,
     max_age_jitter: f64,
     journal_mode: Option<JournalMode>,
@@ -279,8 +284,12 @@ impl ConnectOptions {
             keepalive_interval: None,
             preconnect: false,
             advisory_locks: true,
+            ledger_table: None,
+            internal_metadata: None,
+            environment: None,
             foreign_keys: true,
             schema_cache_path: None,
+            check_schema_cache_dump_version: true,
             lazily_load_schema_cache: false,
             max_age_jitter: 0.2,
             journal_mode: None,
@@ -454,10 +463,48 @@ impl ConnectOptions {
         self
     }
 
-    /// Rails `schema_cache_path` in the connection configuration: the dump the pool's schema cache loads from.
+    /// The table that records the migrations, with its prefix and suffix, when it is not
+    /// `schema_migrations` (Rails `schema_migrations_table_name`). Every
+    /// [`Migrator`](crate::migrate::Migrator) on the database starts from it, and
+    /// [`DatabaseTasks`](crate::migrate::DatabaseTasks) and the schema dump leave it alone.
+    #[must_use]
+    pub fn ledger_table(mut self, name: impl Into<String>) -> Self {
+        self.ledger_table = Some(name.into());
+        self
+    }
+
+    /// The environment this database is for (Rails `env_name`), which every
+    /// [`Migrator`](crate::migrate::Migrator) on it stores in the internal metadata when it runs.
+    /// [`DatabaseTasks`](crate::migrate::DatabaseTasks) reads it back before it destroys a database.
+    #[must_use]
+    pub fn environment(mut self, name: impl Into<String>) -> Self {
+        self.environment = Some(name.into());
+        self
+    }
+
+    /// Where the internal metadata is kept, when that is not `ar_internal_metadata` (Rails
+    /// `internal_metadata_table_name`), or that it is not kept.
+    #[must_use]
+    pub fn internal_metadata(mut self, metadata: crate::migrate::InternalMetadata) -> Self {
+        self.internal_metadata = Some(metadata);
+        self
+    }
+
+    /// Rails `schema_cache_path` in the connection configuration: the dump ([`Db::dump_schema_cache`], kept in a
+    /// file) the pool's schema cache is loaded from, when a table's schema is first needed. A dump of another
+    /// schema version than the database's is ignored with a warning, and so is a file that is not a dump.
     #[must_use]
     pub fn schema_cache_path(mut self, path: impl Into<std::path::PathBuf>) -> Self {
         self.schema_cache_path = Some(path.into());
+        self
+    }
+
+    /// Rails `check_schema_cache_dump_version`: compare the version a schema cache dump was made at with the
+    /// database's before using it (one or two small statements, once per pool). Default on. Turn it off only when
+    /// the dump is known to be of the schema the app runs on: columns and defaults come from it unseen.
+    #[must_use]
+    pub const fn check_schema_cache_dump_version(mut self, on: bool) -> Self {
+        self.check_schema_cache_dump_version = on;
         self
     }
 
@@ -1009,6 +1056,11 @@ pub trait Executor: sealed::Sealed + Send + Sync {
     /// executor has anything to forget.
     #[doc(hidden)]
     fn __dirty_cache(&self) {}
+    /// The query cache of a `Cached` executor.
+    #[doc(hidden)]
+    fn __cache(&self) -> Option<cache::CacheHandle> {
+        None
+    }
     /// The hooks shared by every executor of this pool: the schema cache lives there.
     #[doc(hidden)]
     fn __hooks(&self) -> Option<&Arc<Hooks>> {
@@ -1376,7 +1428,7 @@ impl Suits<MultiStatement> for Current {}
 impl Suits<MultiStatement> for Cached<'_, Db> {}
 
 /// `%40` is `@`: a database name in a URL path.
-fn percent_decode(text: &str) -> String {
+pub(crate) fn percent_decode(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
@@ -1471,10 +1523,8 @@ struct DbInner {
     advisory_locks: bool,
     /// `ConnectOptions::foreign_keys`.
     foreign_keys: bool,
-    /// `ConnectOptions::schema_cache_path` / `lazily_load_schema_cache`, and whether the cache has been loaded.
-    schema_cache_path: Option<std::path::PathBuf>,
+    /// `ConnectOptions::lazily_load_schema_cache`.
     schema_cache_lazy: bool,
-    schema_cache_loaded: std::sync::atomic::AtomicBool,
     /// The `SET name TO value` every new connection runs (`schema_search_path`, `session_variable`):
     /// [`Connection::reset`] runs them again after `DISCARD ALL`.
     session_variables: Vec<(String, String)>,
@@ -1513,6 +1563,8 @@ pub struct TaskScope {
     /// The `begin()` guards opened in this scope.
     begun: begun::Begun,
     caller: Option<Caller>,
+    /// The query caches of the enclosing blocks.
+    caches: cache::ScopeCaches,
     /// In a callback, the executor of the statement that runs it: what a pinned `Db` tells its
     /// own transaction from another task's by.
     over: Option<Arc<dyn DynExec>>,
@@ -1544,13 +1596,20 @@ pub(crate) fn enter_scope<F: Future>(
     exec: Option<Arc<dyn DynExec>>,
     fut: F,
 ) -> tokio::task::futures::TaskLocalFuture<TaskScope, F> {
-    let TaskScope { caller, over, .. } = scope_now();
+    let TaskScope {
+        caller,
+        over,
+        caches,
+        ..
+    } = scope_now();
     let begun = begun::Begun::default();
+    let caches = caches.with(exec.as_ref().and_then(|exec| exec.dyn_cache()));
     SCOPED.scope(
         TaskScope {
             exec,
             begun,
             caller,
+            caches,
             over,
         },
         fut,
@@ -1559,12 +1618,19 @@ pub(crate) fn enter_scope<F: Future>(
 
 /// `f` run synchronously with `exec` as the executor in scope, the caller kept.
 fn enter_scope_sync<R>(exec: Arc<dyn DynExec>, f: impl FnOnce() -> R) -> R {
-    let TaskScope { caller, over, .. } = scope_now();
+    let TaskScope {
+        caller,
+        over,
+        caches,
+        ..
+    } = scope_now();
+    let caches = caches.with(exec.dyn_cache());
     SCOPED.sync_scope(
         TaskScope {
             exec: Some(exec),
             begun: begun::Begun::default(),
             caller,
+            caches,
             over,
         },
         f,
@@ -1595,6 +1661,7 @@ pub(crate) fn on_scope<F: Future>(
         exec: from,
         begun,
         over,
+        caches,
         ..
     } = scope_now();
     SCOPED.scope(
@@ -1602,6 +1669,7 @@ pub(crate) fn on_scope<F: Future>(
             exec: Some(exec),
             begun: begun::Begun::default(),
             caller: Some(Caller { exec: from, begun }),
+            caches,
             over,
         },
         fut,
@@ -1618,6 +1686,7 @@ pub(crate) async fn in_caller<F: Future>(fut: F) -> F::Output {
                 exec,
                 begun,
                 caller: None,
+                caches: now.caches,
                 over: now.exec,
             };
             SCOPED.scope(scope, fut).await
@@ -2028,7 +2097,7 @@ impl fmt::Debug for Db {
 
 /// The part of a SQLite URL that names the file (`sqlite://x.db?mode=rwc` → `x.db`);
 /// `None` for an in-memory database.
-fn sqlite_file(url: &str) -> Option<&str> {
+pub(crate) fn sqlite_file(url: &str) -> Option<&str> {
     if driver::is_in_memory(url) {
         return None;
     }
@@ -2226,6 +2295,10 @@ impl Db {
         self.inner.advisory_locks && self.inner.dialect == Dialect::Postgres
     }
 
+    pub(crate) fn own_tables(&self) -> &crate::migrate::OwnTables {
+        &self.inner.hooks.own_tables
+    }
+
     /// Rails `supports_extensions?`: `enable_extension` has an effect (PostgreSQL only).
     #[must_use]
     pub fn supports_extensions(&self) -> bool {
@@ -2404,7 +2477,7 @@ impl Db {
                     return Ok(false);
                 };
                 let mut existed = false;
-                for suffix in ["", "-wal", "-shm"] {
+                for suffix in ["", "-wal", "-shm", "-journal"] {
                     match std::fs::remove_file(format!("{path}{suffix}")) {
                         Ok(()) => existed |= suffix.is_empty(),
                         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -2517,7 +2590,11 @@ impl Db {
             ),
             None => None,
         };
-        let hooks = Arc::new(Hooks::default());
+        let hooks = Arc::new(Hooks::new(crate::migrate::OwnTables::new(
+            options.ledger_table,
+            options.internal_metadata,
+            options.environment,
+        )));
         hooks.set_prepared_capacity(config.statement_cache_capacity);
         hooks.set_dialect(dialect);
         hooks.set_local(options.default_timezone == DefaultTimezone::Local);
@@ -2528,6 +2605,10 @@ impl Db {
         hooks.set_verifiers(options.verifiers);
         hooks.set_commit_in_order(options.commit_in_order);
         hooks.set_commit_first(options.commit_first);
+        hooks.schema_file.set(
+            options.schema_cache_path,
+            options.check_schema_cache_dump_version,
+        );
         let mut db = Self {
             default_isolation: options.default_isolation,
             query_context: None,
@@ -2551,9 +2632,7 @@ impl Db {
                 eager_transactions: std::sync::atomic::AtomicBool::new(false),
                 advisory_locks: options.advisory_locks,
                 foreign_keys: options.foreign_keys,
-                schema_cache_path: options.schema_cache_path,
                 schema_cache_lazy: options.lazily_load_schema_cache,
-                schema_cache_loaded: std::sync::atomic::AtomicBool::new(false),
                 session_variables: config.session_variables.clone(),
                 query_cache: options.query_cache,
                 config,
@@ -3406,29 +3485,7 @@ impl Db {
     /// Whether the pool has loaded its schema cache (Rails: the schema reflection's `@cache` is not nil).
     #[must_use]
     pub fn schema_cache_loaded(&self) -> bool {
-        self.inner
-            .schema_cache_loaded
-            .load(std::sync::atomic::Ordering::SeqCst)
-    }
-
-    /// Load the schema cache from `schema_cache_path` once: a missing or empty file leaves the cache to fill from the database.
-    pub(crate) fn load_schema_cache_file(&self) {
-        if self
-            .inner
-            .schema_cache_loaded
-            .swap(true, std::sync::atomic::Ordering::SeqCst)
-        {
-            return;
-        }
-        if let Some(text) = self
-            .inner
-            .schema_cache_path
-            .as_ref()
-            .and_then(|p| std::fs::read_to_string(p).ok())
-            .filter(|t| !t.trim().is_empty())
-        {
-            let _ = self.inner.hooks.load_schema_cache(&text);
-        }
+        self.inner.hooks.schema_file.loaded()
     }
 
     /// Rails `schema_cache.size`: the entries the pool's schema cache holds (0 after
@@ -3444,24 +3501,6 @@ impl Db {
     pub fn clear_schema_cache(&self) {
         self.inner.hooks.clear_schema_cache();
         self.inner.pool.clear_copy_types();
-    }
-
-    /// Rails `schema_cache.dump_to`: the schema this pool has read for itself (the unique indexes
-    /// a validation checks and the column defaults `unsaved` reads) as JSON text, to keep in a
-    /// file and hand to [`Db::load_schema_cache`] at boot.
-    #[must_use]
-    pub fn dump_schema_cache(&self) -> String {
-        self.inner.hooks.dump_schema_cache()
-    }
-
-    /// Rails `schema_cache` loaded from a dump (`config.active_record.schema_cache_path`): the
-    /// tables in `text` are answered from it, so the first write to each sends no reflection
-    /// statement.
-    ///
-    /// # Errors
-    /// `Error::Configuration` when `text` is not a dump.
-    pub fn load_schema_cache(&self, text: &str) -> Result<()> {
-        self.inner.hooks.load_schema_cache(text)
     }
 
     /// A fresh query cache over this pool, sized by its [`QueryCacheSetting`] (what Rails'
@@ -3563,6 +3602,7 @@ impl Db {
                 dialect: self.inner.dialect,
                 statement: None,
                 connection_pool: Some(self.pool_id(Role::Writing)),
+                binds: None,
             }));
         }
         Ok(())
@@ -4050,11 +4090,15 @@ impl Connection {
     /// The new connection could not be taken (`PoolTimeout`, `ConnectionLost`).
     #[boxed]
     pub async fn verify(&self) -> Result<()> {
-        if self.home.inner.schema_cache_lazy {
-            self.home.load_schema_cache_file();
-        }
         let mut conn = self.conn.lock().await;
-        self.verify_locked(&mut conn).await
+        self.revive(&mut conn).await?;
+        self.verify_locked(&mut conn).await?;
+        drop(conn);
+        if self.home.inner.schema_cache_lazy && !self.hooks.schema_file.loaded() {
+            // On this connection: the pool may have no other.
+            Box::pin(crate::migrate::load_schema_file(&Erased::new(self))).await;
+        }
+        Ok(())
     }
 
     async fn verify_locked(&self, conn: &mut driver::Conn) -> Result<()> {
@@ -4169,14 +4213,16 @@ impl Connection {
             .is_ok()
     }
 
-    /// Rails `connection.disconnect!`: close the connection now. It is not active afterwards and
-    /// stays so until [`reconnect`](Self::reconnect).
+    /// Rails `connection.disconnect!`: close the connection now. It is not active afterwards, until a
+    /// statement or [`reconnect`](Self::reconnect) opens another one. An open transaction and what the
+    /// session held (temporary tables, an in-memory SQLite database) go with it.
     #[boxed]
     pub async fn disconnect(&self) {
-        self.conn.lock().await.discard();
-        *lock(&self.tx) = ConnTx::default();
+        let mut conn = self.conn.lock().await;
         self.disconnected
             .store(true, std::sync::atomic::Ordering::Release);
+        *lock(&self.tx) = ConnTx::default();
+        conn.close_now().await;
     }
 
     /// Rails `connection.reset!` on PostgreSQL: `ROLLBACK` (an open transaction is abandoned), then
@@ -4236,6 +4282,7 @@ impl Connection {
     /// The connection is dead (`ConnectionLost`).
     pub async fn materialize_transactions(&self) -> Result<()> {
         let mut conn = self.conn.lock().await;
+        self.revive(&mut conn).await?;
         self.materialize(&mut conn).await
     }
 
@@ -4260,6 +4307,9 @@ impl Connection {
     #[boxed]
     pub async fn raw_transaction_open(&self) -> bool {
         let mut conn = self.conn.lock().await;
+        if self.disconnected.load(std::sync::atomic::Ordering::Acquire) {
+            return false;
+        }
         let open = match self.dialect {
             // `SAVEPOINT` is only allowed inside a transaction block; the server says which it is.
             Dialect::Postgres => {
@@ -4367,7 +4417,7 @@ impl Connection {
                 }
                 Err(e) => {
                     self.rollback_transaction().await.ok();
-                    if is_cached_plan_failure(&e) {
+                    if matches!(e, Error::PreparedStatementCacheExpired(_)) {
                         // The server's plan went stale under the statements: forget them all.
                         self.home.clear_statement_cache().await;
                     }
@@ -4381,23 +4431,33 @@ impl Connection {
         }
     }
 
+    /// Open a disconnected SQLite connection again, in the slot it had: the pool may hold only this one. It stays
+    /// disconnected when that fails.
+    #[cfg(feature = "sqlite")]
+    async fn reopen_sqlite(&self, conn: &mut driver::Conn) -> Result<()> {
+        conn.reopen_sqlite().await.transpose()?;
+        self.disconnected
+            .store(false, std::sync::atomic::Ordering::Release);
+        Ok(())
+    }
+
     /// A statement after [`disconnect`](Self::disconnect) opens a new connection first (Rails reconnects
     /// to execute statements when disconnected).
     async fn revive(&self, conn: &mut driver::Conn) -> Result<()> {
-        if !self
-            .disconnected
-            .swap(false, std::sync::atomic::Ordering::AcqRel)
-        {
+        if !self.disconnected.load(std::sync::atomic::Ordering::Acquire) {
             return Ok(());
         }
+        #[cfg(feature = "sqlite")]
         if self.dialect == Dialect::Sqlite {
-            return Ok(());
+            return self.reopen_sqlite(conn).await;
         }
         let fresh = {
             let _wait = Waiting::enter(&self.home.inner.waiting);
             self.home.pool_of(self.replica).acquire().await?
         };
         *conn = fresh;
+        self.disconnected
+            .store(false, std::sync::atomic::Ordering::Release);
         Ok(())
     }
 
@@ -4462,11 +4522,7 @@ impl Connection {
         }
         #[cfg(feature = "sqlite")]
         if self.dialect == Dialect::Sqlite {
-            // Disconnected earlier: open it again in the same slot.
-            conn.reopen_sqlite().await.transpose()?;
-            self.disconnected
-                .store(false, std::sync::atomic::Ordering::Release);
-            return Ok(());
+            return self.reopen_sqlite(&mut conn).await;
         }
         conn.discard();
         let fresh = {
@@ -4794,12 +4850,6 @@ pub(crate) struct TxCore {
     pool: Db,
     /// Rails `Transaction#uuid`: made the first time it is asked for, then kept.
     uuid: std::sync::OnceLock<String>,
-}
-
-/// PostgreSQL's "cached plan must not change result type": a prepared `SELECT *` outlived a `DDL` change of its table
-/// (Rails `PreparedStatementCacheExpired`).
-fn is_cached_plan_failure(error: &Error) -> bool {
-    matches!(error, Error::Database(e) if e.message.contains("cached plan must not change result type"))
 }
 
 /// A nested block of a transaction (`Savepoint`), as far as the real SQL goes.
@@ -5257,9 +5307,7 @@ impl TxCore {
             result = Box::pin(guard.after(&mut tx, result)).await;
         }
         drop(tx);
-        if let Err(error) = &result
-            && is_cached_plan_failure(error)
-        {
+        if matches!(result, Err(Error::PreparedStatementCacheExpired(_))) {
             self.cache_expired.store(true, Ordering::Relaxed);
             self.pool.inner.hooks.clear_prepared();
         }

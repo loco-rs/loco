@@ -5,6 +5,7 @@
 //! `.name(..)`, `.deferrable()` / `.deferrable_immediate()`; `remove_exclusion_constraint` by
 //! name is `remove_exclusion_constraint_named`. `deferrable: true` does not compile
 //! (`tests/ui`). The schema-scoped row is a gap (`reflect-schema-qualified`).
+use loco_orm::constraints::{set_constraints, ConstraintMode};
 use loco_orm::reflect::{DbExclusion, Reflect};
 use loco_orm::Date;
 use loco_orm_conformance::ar::mg::Invoice;
@@ -288,10 +289,7 @@ async fn migration__exclusion_constraint__test_added_deferrable_initially_immedi
     let rolled: Result<(), loco_orm::Error> = m
         .db()
         .transaction(async |tx| {
-            loco_orm::raw::execute("SET CONSTRAINTS invoices_date_overlap DEFERRED")
-                .run()
-                .on(tx)
-                .await?;
+            set_constraints(tx, ConstraintMode::Deferred, &["invoices_date_overlap"]).await?;
             Invoice::new()
                 .set(Invoice::start_date, day(2020, 12, 31))
                 .set(Invoice::end_date, day(2021, 1, 1))
@@ -305,13 +303,15 @@ async fn migration__exclusion_constraint__test_added_deferrable_initially_immedi
                 .update()
                 .on(tx)
                 .await?;
-            Err(loco_orm::Error::Configuration("Rollback".to_owned()))
+            tx.set_rollback_only();
+            Ok(())
         })
         .await;
-    // `assert_nothing_raised` records the block's value, `nil`, when it ended in the
-    // rollback and not in a violation.
-    let rolled_back = matches!(&rolled, Err(loco_orm::Error::Configuration(m)) if m == "Rollback");
-    check("L174", &mig::returned(rolled_back, serde_json::Value::Null));
+    // `assert_nothing_raised` records the block's value, `nil`.
+    check(
+        "L174",
+        &mig::returned(rolled.is_ok(), serde_json::Value::Null),
+    );
 }
 
 #[tokio::test]

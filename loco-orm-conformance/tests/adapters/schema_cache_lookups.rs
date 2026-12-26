@@ -421,7 +421,8 @@ async fn connection_adapters__schema_cache__test_cached() {
     let (_guard, path) = Temp::new("cached", "schema_cache.yml");
     cache.dump_to(cx.db(), &path).await.unwrap();
     // Rails refuses a dump whose version it cannot check without a connection (L79) and loads it once the check is off
-    // (L83); `SchemaCache::load` reads the file as it is and never compares its version with the database.
+    // (L83); `SchemaCache::load` reads the file as it is,
+    // `load_current` compares.
     let loaded = SchemaCache::load(&path).unwrap();
     check("L83", &loaded.cached("courses"));
     check("L86", &SchemaCache::load(&path).unwrap().cached("courses"));
@@ -519,33 +520,54 @@ async fn connection_adapters__schema_cache__test_yaml_load_8_0_dump_without_cast
     }
 }
 
-/// `Marshal.load(Marshal.dump(cache))`: a populated cache copied by value (the in-memory counterpart of the dump
-/// files above) answers `courses` with no statement sent.
+/// `Marshal.load(Marshal.dump(cache))`: a populated cache written out and read back answers `courses` with no statement
+/// sent. The dump is written against an empty database, so it holds what `add` put in the cache and nothing else.
 #[tokio::test]
 async fn connection_adapters__schema_cache__test_marshal_dump_and_load() {
     let cx = Cx::new(&[]).await;
     let mut cache = SchemaCache::new();
     cache.add(cx.db(), "courses").await.unwrap();
-    let mut copy = cache.clone();
-    assert_answers_without_queries(cx.db(), &mut copy, "L263", false).await;
+    let empty = Db::connect("sqlite::memory:").await.unwrap();
+    let (_guard, path) = Temp::new("marshal", "schema_cache.dump");
+    cache.dump_to(&empty, &path).await.unwrap();
+    let mut loaded = SchemaCache::load(&path).unwrap();
+    assert_answers_without_queries(cx.db(), &mut loaded, "L263", false).await;
 }
 
-/// `#encode_with sorts members`: the dump lists the tables of every section in order, and carries a version.
+/// `#encode_with sorts members`: a cache read from a dump that lists `z`, `y`, `x` writes them in order, with a version.
 #[tokio::test]
 async fn connection_adapters__schema_cache__test_encode_with_sorts_members() {
-    let cx = Cx::new(&[]).await;
+    let _cx = Cx::new(&[]).await;
     let (_guard, path) = Temp::new("encode_with", "schema_cache.json");
-    SchemaCache::new().dump_to(cx.db(), &path).await.unwrap();
+    let values = r#"{"z": [], "y": [], "x": []}"#;
+    let coder = format!(
+        r#"{{"version": 1, "columns": {values}, "primary_keys": {values}, "data_sources": {}, "indexes": {values}}}"#,
+        r#"{"z": true, "y": true, "x": true}"#,
+    );
+    std::fs::write(&path, coder).unwrap();
+    // The database has no tables: the dump holds the three of the file.
+    let empty = Db::connect("sqlite::memory:").await.unwrap();
+    let mut cache = SchemaCache::load(&path).unwrap();
+    cache.dump_to(&empty, &path).await.unwrap();
     let dump: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    let sorted = |section: &str| {
+    // The members of a section, their (typed, here empty) values as the test's nil; `None` when they are not sorted.
+    let members = |section: &str| {
         let keys: Vec<&String> = dump[section].as_object().unwrap().keys().collect();
-        !keys.is_empty() && keys.windows(2).all(|pair| pair[0] <= pair[1])
+        keys.is_sorted().then(|| {
+            keys.into_iter()
+                .map(|k| (k.clone(), serde_json::Value::Null))
+                .collect::<serde_json::Map<_, _>>()
+        })
     };
-    loco_orm_conformance::oracle::check_passes("L482", sorted("columns"));
-    loco_orm_conformance::oracle::check_passes("L483", sorted("primary_keys"));
-    loco_orm_conformance::oracle::check_passes("L484", sorted("data_sources"));
-    loco_orm_conformance::oracle::check_passes("L485", sorted("indexes"));
-    loco_orm_conformance::oracle::check_passes("L486", dump.get("version").is_some());
+    for (key, section) in [
+        ("L482", "columns"),
+        ("L483", "primary_keys"),
+        ("L484", "data_sources"),
+        ("L485", "indexes"),
+    ] {
+        check(key, &members(section).map(serde_json::Value::Object));
+    }
+    check("L486", &dump.get("version").is_some());
 }
 
 #[tokio::test]

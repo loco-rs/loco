@@ -197,8 +197,8 @@ async fn json_serialization__test_includes_doesnt_merge_opts_from_base() {
 }
 
 // ---- coders/json_test.rb --------------------------------------------------------------------
-// `ActiveRecord::Coders::JSON` is the coder a `serialize` column uses; the typed counterpart is a
-// `Json<T>` column, which is what these two rows read and write.
+// `ActiveRecord::Coders::JSON` is `JsonText`, the codec of a `text` column. A `Json<T>` column, the typed counterpart,
+// must answer the same.
 
 /// `coder.load(nil)`: a NULL JSON column reads as nil.
 #[tokio::test]
@@ -214,7 +214,9 @@ async fn coders__json__test_returns_nil_if_nil_given() {
         .on(&tx)
         .await
         .unwrap_or_else(|e| panic!("find: {e}"));
-    check("L15", &user.json_options);
+    let loaded = <loco_orm::JsonText as loco_orm::Codec>::load(None);
+    check("L15", &loaded.unwrap_or_else(|e| panic!("load: {e}")));
+    check("L15#0", &user.json_options);
 }
 
 /// `coder.dump({ "k" => "<>&" })`: the stored text is `{"k":"<>&"}`, with no HTML escaping.
@@ -222,6 +224,11 @@ async fn coders__json__test_returns_nil_if_nil_given() {
 async fn coders__json__test_dump_does_not_html_escape() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
+    let coded = serde_json::json!({ "k": "<>&" });
+    check(
+        "L25",
+        &<loco_orm::JsonText as loco_orm::Codec>::dump(&coded),
+    );
     let _created = AdminUser::new()
         .set(
             AdminUser::json_options,
@@ -239,7 +246,7 @@ async fn coders__json__test_dump_does_not_html_escape() {
             .unwrap_or_else(|e| panic!("raw: {e}"));
     // PostgreSQL prints a stored document with a space after each `:`; the compact text is the dump.
     check(
-        "L25",
+        "L25#0",
         &stored
             .into_iter()
             .next()
@@ -1198,9 +1205,6 @@ async fn adapters__postgresql__json__test_default() {
     if loco_orm_conformance::oracle::rails_skipped() {
         return;
     }
-    if known_gap(TestDialect::Postgres, "document-default-of-a-new-record") {
-        return;
-    }
     let mut m = table().await;
     permissions_default(&mut m, ["L25", "L26"]).await;
 }
@@ -1208,9 +1212,6 @@ async fn adapters__postgresql__json__test_default() {
 #[tokio::test]
 async fn adapters__sqlite3__json__test_default() {
     if loco_orm_conformance::oracle::rails_skipped() {
-        return;
-    }
-    if known_gap(TestDialect::Sqlite, "document-default-of-a-new-record") {
         return;
     }
     let mut m = table().await;
@@ -1235,18 +1236,12 @@ async fn adapters__postgresql__json__test_default_before_type_cast() {
     if loco_orm_conformance::oracle::rails_skipped() {
         return;
     }
-    if known_gap(TestDialect::Postgres, "document-default-of-a-new-record") {
-        return;
-    }
     check_with_defaults("L30").await;
 }
 
 #[tokio::test]
 async fn adapters__sqlite3__json__test_default_before_type_cast() {
     if loco_orm_conformance::oracle::rails_skipped() {
-        return;
-    }
-    if known_gap(TestDialect::Sqlite, "document-default-of-a-new-record") {
         return;
     }
     check_with_defaults("L27").await;
