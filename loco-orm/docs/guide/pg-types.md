@@ -82,7 +82,7 @@ pub struct Tagged {
 }
 ```
 
-The `Array` trait gives an array expression three operators:
+The `Array` trait gives an array expression four operators:
 
 ```rust
 # use loco_orm::prelude::*;
@@ -125,22 +125,27 @@ let same = Tagged::filter(Tagged::scores.eq([5, 5, 5])).count().on(db).await?;
 | `tags.contains(values)` | `tags @> $1` | the array holds every one of the values |
 | `tags.overlaps(values)` | `tags && $1` | the array holds at least one of them |
 | `tags.any(value)` | `$1 = ANY(tags)` | the value is an element |
+| `tags.all(value)` | `$1 = ALL(tags)` | every element is the value (true for an empty array) |
+
+`ArrayFuncs` has `array_append`, `array_prepend`, `array_remove`, `array_cat` and `cardinality`; the first four give an
+array a setter takes, so `update_all` edits arrays in place.
 
 An array value is a `Vec<T>`, a slice `&[T]` or an array `[T; N]`; for a text array
 also the same of `&str`. The other side of `contains` and `overlaps` may be another
 array column. `eq`, `ne`, `is_null` and the setters of `new()` and `change()` work as
 for any column. On a `String` column `contains` is still the substring match of [querying, section 3](querying.md#3-conditions);
-which one is meant follows from the column's type. Elements are never NULL: a
-`text[]` holding a NULL element fails to load.
+which one is meant follows from the column's type. The elements of a `Vec<T>` are never
+NULL: an array holding one fails to load, unless the field is a `Vec<Option<T>>`
+([section 434](#434-arrays-with-null-elements)).
 
 The value travels as one bind in PostgreSQL's text form under a cast,
-`CAST($1 AS text[])`, so a text array column should be `text[]` rather than
-`varchar(n)[]`.
+`CAST($1 AS text[])`. A `varchar[]` column is cast to `text[]` to be compared, and an index on it
+is not used for that, so prefer `text[]`.
 
 **SQLite has no arrays.** A model with an array column compiles for both dialects,
 and on SQLite every use fails with `Error::Unsupported { feature: "array columns", .. }`
 (or `"array operators"`): `db.check_schema::<Tagged>()` at startup, any statement
-that binds an array or uses one of the three operators — refused before it is
+that binds an array or uses one of the operators — refused before it is
 sent — and reading such a column back. A migration that creates one fails the same
 way. An application that must run on both stores the list as `Json<Vec<T>>`
 instead.
@@ -244,21 +249,21 @@ is for a form field: a blank string is `None`, anything else must parse.
 
 These types, and `PgInterval`, also make array columns: `Vec<Point>`, `Vec<Inet>`, `Vec<Polygon>`...
 (`point[]`, `inet[]`) bind and read like any array, as `Option<Vec<T>>` when null is allowed.
-There is no migration method for them; add the column with `s.execute("ALTER TABLE .. ADD COLUMN ..
-point[]")`. `dump_schema` writes a `point`, `polygon`, `inet`, `macaddr`, range, `money`, `interval`
+In a migration the column is `t.array("spots", |e| { e.point(); })`. `dump_schema` writes a `point`, `polygon`, `inet`, `macaddr`, range, `money`, `interval`
 or `hstore` column as its migration method with its default (`t.point("spot").default_sql("'(1,2)'")`)
-instead of an `ALTER TABLE`. Arrays of these types are still written as `s.execute`. PostgreSQL only;
+instead of an `ALTER TABLE`. Arrays of these types it writes as an `s.execute` after the table, or as
+`t.composite(name, "point[]")` when an index or a check needs them. PostgreSQL only;
 `Error::Unsupported` on SQLite. Rails: `t.point`, `t.inet`, `t.macaddr` and `array: true`.
 
 ## 186. Bit strings: text forms and the dump
 
 On top of the `BitString` type and `t.bit` / `t.bit_varying` ([section 182](#182-hstore-arrays-citext-and-bit-strings)): `BitString` parses `"0101"`,
 `"0xF"` and `"xF"` (hex, four bits a digit) with `str::parse`, a character that is not a bit is a
-`ParseError`, and the schema dump keeps `t.bit(..).limit(n)` and `t.bit_varying(..).limit(n)`.
+`ParseError`, and the schema dump keeps the length: `t.bit(name, n)` and `t.bit_varying(name, n)`.
 
 ## 199. Range functions and set operators
 
-Range columns already take the containment operators (`contains`, `overlaps`, `adjacent_to`, ...). `RangeOps` also has the functions and set operators PostgreSQL has over ranges, as typed methods on `RangeOps`:
+Range columns already take the containment operators (`contains`, `overlaps`, `adjacent_to`, ...). `RangeOps` and `RangePointOps` also have the functions and set operators PostgreSQL has over ranges, as typed methods:
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -317,18 +322,13 @@ Booking::new().set(Booking::stay, PgRange::from(d1..d2)).set(Booking::expires, I
 Booking::query().filter(Booking::stay.contains_value(d)).all().on(&db).await?;   // stay @> $1
 Booking::query().filter(Booking::from_ip.within(Inet { addr, prefix: 8 })).all().on(&db).await?; // <<=
 Booking::query().filter(Booking::tags.has_key("color")).all().on(&db).await?;    // tags ? $1
-# let db = &db;
-Booking::new().set(Booking::stay, PgRange::from(d1..d2)).set(Booking::expires, Infinitable::Infinity).create().on(db).await?;
-Booking::query().filter(Booking::stay.contains_value(d)).all().on(db).await?;   // stay @> $1
-Booking::query().filter(Booking::from_ip.within(Inet { addr, prefix: 8 })).all().on(db).await?; // <<=
-Booking::query().filter(Booking::tags.has_key("color")).all().on(db).await?;    // tags ? $1
 # Ok(()) }
 ```
 
 Ranges are `PgRange::new(Bound, Bound)`, `PgRange::empty()` or built `From` a std range; PostgreSQL
 canonicalises discrete ranges to `[lower, upper)`, so `10..=20` reads back as `10..21`. Operators:
-`RangeOps` (`contains`, `contains_value`, `contained_by`, `overlaps`, `strictly_left_of`,
-`strictly_right_of`, `adjacent_to`), `HstoreOps` (`contains`, `contained_by`, `has_key`, `value`),
+`RangeOps` (`contains`, `contained_by`, `overlaps`, `strictly_left_of`, `strictly_right_of`,
+`adjacent_to`), `RangePointOps` (`contains_value`), `HstoreOps` (`contains`, `contained_by`, `has_key`, `value`),
 `GeometricOps` (`distance`, `contains`, `contains_point`, `contained_by`, `overlaps`) and `NetOps`
 (`within`, `holds`, `overlaps`). `Money` binds through `CAST(CAST($n AS numeric) AS money)`, so
 the session's `lc_monetary` never changes the value.
@@ -358,11 +358,12 @@ let dotted: i64 = Event::filter(json_text(Event::properties, "a.b").eq("x")).cou
 # Ok(()) }
 ```
 
-`json_text(doc, key)` is the text of one top-level key of a JSON column: `doc ->> 'key'` on PostgreSQL,
-`json_extract(doc, '$."key"')` on SQLite. The key is a literal, not a path, so `a.b` names one key (the SQLite path
-is quoted for you). It is NULL when the key is absent, the value is JSON null, or the document is NULL. A key that
-holds a double quote is `Error::Configuration` on SQLite. It returns the text of a scalar; a nested object comes back
-as its JSON text.
+`json_text(doc, key)` is the string under one top-level key of a JSON column, the same as `doc.text_at(&[key])`
+([section 226](#226-typed-json-reads-trimming-pinned-values-raw-conditions)): `jsonb_extract_path_text(doc, 'key')` on
+PostgreSQL, `json_extract(doc, '$."key"')` on SQLite, each behind a test that the value is a JSON string. The key is a
+literal, not a path, so `a.b` names one key. It is NULL when the key is absent, the document is NULL, or the value is not a
+string: unlike `->>`, a number, a boolean or an object is NULL, not its text. A key that holds a double quote is
+`Error::Configuration`.
 
 ## 206. PostgreSQL intervals
 
@@ -435,7 +436,7 @@ Dates before the common era are written the way PostgreSQL wants them: chrono ye
 
 ## 211. Money sums and defaults
 
-`Money` columns aggregate and default like any other typed column. `sum` over money is money (`None` for no rows), and a migration default is a typed `Money`, not a string.
+`Money` columns aggregate and default like any other typed column. `sum` over money is money (`Some(Money(0))` for no rows, as Rails), and a migration default is a typed `Money`, not a string.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -457,7 +458,7 @@ PostgreSQL only.
 
 ## 212. Serial and identity columns
 
-`t.id()` makes a `bigint` identity key. Any other column can be an identity column too, and reflection says whether a column came from `serial` (a sequence default) or `IDENTITY`.
+`t.id()` makes a `bigserial` key, as Rails does; `t.id().identity()` makes it `GENERATED BY DEFAULT AS IDENTITY`. Any other column can be an identity column too, and reflection says whether a column came from `serial` (a sequence default) or `IDENTITY`.
 
 ```rust
 # use std::{collections::BTreeMap, time::Duration};
@@ -504,15 +505,15 @@ Store::filter(Store::name.eq("a")).change()
 
 In a migration, `s.enable_extension("hstore")` is `CREATE EXTENSION IF NOT EXISTS`, `s.disable_extension("hstore")` is `DROP EXTENSION IF EXISTS`, and `s.disable_extension_cascade("hstore")` adds `CASCADE` (Rails `force: :cascade`). Without the cascade, an extension that a column depends on cannot be dropped and the migration fails with PostgreSQL's message. A name with a schema, `s.enable_extension("other_schema.hstore")`, installs it into that schema.
 
-```rust,no_run
-# // no_run: needs PostgreSQL (installed extensions)
+```rust
 # use loco_orm::prelude::*;
+# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; run(&db).await }
 # async fn run(db: &Db) -> Result<()> {
 let schema = db.schema();
-schema.extension_enabled("hstore").await?;      // true / false
-schema.extensions().await?;                     // ["hstore", "other_schema.citext"]
+let enabled: bool = schema.extension_enabled("hstore").await?;
+let names: Vec<String> = schema.extensions().await?;    // on PostgreSQL: ["hstore", "other_schema.citext"]
+# assert!(!enabled && names.is_empty());
 # Ok(()) }
-# fn main() {}
 ```
 
 `extensions()` lists every installed extension but `plpgsql`; one outside the current schema is named `schema.name`, and `dump_schema` writes it that way. On SQLite the list is empty and `enable_extension` is `Error::Unsupported`. Rails: `enable_extension`, `disable_extension`, `extensions`, `extension_enabled?`.
@@ -566,8 +567,8 @@ db.schema().table_exists("other.moods").await?;       // schema-qualified table 
 
 ## 221. Geometric operators, NULLs and reflecting PostgreSQL types
 
-`distance`, `contains`, `contained_by` and `overlaps` work on `box`; `distance` also on `lseg`, `line` and
-`path`. A box-to-box distance is between the centres; a shape and a NULL column never match an operator.
+`distance`, `contains`, `contained_by` and `overlaps` work on `box`, `polygon` and `circle`; `distance` also on `point`,
+`lseg`, `line` and `path`. A box-to-box distance is between the centres; a shape and a NULL column never match an operator.
 `DbColumn::pg_kind()` reports which PostgreSQL-only type a reflected column is (`PgKind::Point`,
 `Inet`, `Int4Range`, `Hstore`, ..), with `column.array` saying whether it is an array of it:
 
@@ -638,10 +639,12 @@ Tree::query().filter(Tree::path.ancestor_of(path("1.2.3.4"))); // path @> '1.2.3
 
 `Ltree::parse` accepts labels of `A-Z a-z 0-9 _` joined by dots (the empty path too) and returns `None` otherwise, so a bad path never reaches the database. Reading uses the binary form (a version byte, then the text). PostgreSQL only; on SQLite the statement fails with `Unsupported`.
 
+`dump_schema` writes a column's own collation as `.collation(..)`.
+
 ## 226. Typed JSON reads, trimming, pinned values, raw conditions
 
-A `Json<T>` expression has `JsonPath` reads on both dialects: `text_at(path)`, `number_at(path)` and
-`bool_at`. `ltrim(expr)` and `rtrim(expr)` drop leading or trailing spaces; a `char(n)` column is
+A `Json<T>` expression has `JsonPath` reads on both dialects (`use loco_orm::expr::JsonPath`): `text_at(path)`,
+`number_at(path)` and `bool_at(path)`, each NULL when the value is of another JSON type. `ltrim(expr)` and `rtrim(expr)` drop leading or trailing spaces; a `char(n)` column is
 blank-padded, so `rtrim(city).eq("SPRINGFIELD")` ignores the padding. `Query::where_values_hash()`
 returns the column values the conditions pin down (each top-level `AND`ed `column = value` or
 `IS NULL`; `IN`, ranges and `OR` pin nothing). A `RawCond`, built by `condition`, is a raw SQL
@@ -653,8 +656,8 @@ fragment usable as a condition; each `?` outside a quoted string takes the next 
 also read the outer table `Outer`, for a subquery over the same table as the outer query: inner
 columns are `A::col(Post::author_id)`, outer ones `Post::id`.
 
-`HstoreEdit` is the hstore trait with `has_all_keys(&[..])` and `has_any_key(&[..])` beside the
-`HstoreOps` reads (PostgreSQL only).
+`HstoreEdit` is the hstore trait with `has_all_keys(&[..])`, `has_any_key(&[..])`, `merge` and `without_key` beside the
+`HstoreOps` reads (PostgreSQL only; [section 215](#215-hstore-keys-and-edits)).
 
 `portable_sql(text, dialect)` is the text a portable raw statement runs as: SQLite keeps it, PostgreSQL
 numbers each `?` as `$1`, `$2`, and `??` is a literal `?`.
@@ -664,10 +667,16 @@ numbers each `?` as `$1`, `$2`, and `??` is a literal `?`.
 `Tsvector` (`loco_orm::pg`) is a `tsvector` column value, held in PostgreSQL's text form. Declare the
 column with `t.tsvector("text_vector")` and the field as `Option<Tsvector>`:
 
-```text
-Doc::new().text_vector(Tsvector::new("'text' 'vector'")).create().on(&db).await?;
+```rust
+# use loco_orm::{pg::Tsvector, prelude::*};
+# fn main() {}
+# #[model(table_name = "tsv_texts")]
+# pub struct Doc { pub id: Id<Doc>, pub text_vector: Option<Tsvector> }
+# async fn run(db: Db) -> Result<()> {
+Doc::new().set(Doc::text_vector, Tsvector::new("'text' 'vector'")).create().on(&db).await?;
 // reads back as Tsvector("'text' 'vector'"); positions and weights (`'cat':3A,5`) are kept and
 // the lexemes come back sorted, as the server stores them. SQLite: `Unsupported`.
+# Ok(()) }
 ```
 
 `conn.advisory_lock(key)` takes a session-level advisory lock without waiting and returns
@@ -677,7 +686,6 @@ waits while another session holds it (`pg_advisory_lock`; wrap it in `tokio::tim
 `Connection` (`db.acquire().await?`), because the lock belongs to one session, and are `Unsupported` on SQLite.
 (`raw::try_advisory_lock` and `raw::advisory_unlock` do not exist; the typed expressions are `pg::try_advisory_lock`
 and `pg::advisory_unlock`.) Corpus app `concurrency`.
-Advisory locks are `Connection::advisory_lock(key)` and `release_advisory_lock(key)`.
 
 ## 236. A JSON array column, `Vec<Json<T>>`
 
@@ -703,17 +711,14 @@ Event::new().set(Event::objects, Some(vec![Json(json!({"foo": "bar"}))])).create
 
 Both `json[]` and `jsonb[]` columns read and take it (PostgreSQL casts the bound `jsonb[]` on assignment).
 SQLite has no arrays: reading or binding one is `Unsupported`.
-Surrogate ids are left out of the digest (a Postgres sequence skips on `DO NOTHING`, SQLite's
-does not); rows are keyed by the unique `code`. `.target_where(..)` needs a partial unique index
-and raises `Configuration` otherwise, which both dialects do alike.
-Run: `QGEN_SEED=<n> QGEN_OPS=1500 cargo test -p loco-orm --test suite_a qgen_kpi14c -- --test-threads=1`.
 
 ## 320. Listings: ranges, exclusion constraints, geometry and saved searches
 
 The `listings` corpus app (`loco-orm-corpus/apps/listings`) is the worked example. A booking window is a
 `PgRange<Timestamp>` (`tstzrange`); the "no two bookings of a listing overlap" rule is an exclusion constraint,
 added after the table with `s.add_exclusion_constraint("availabilities", "listing_id WITH =, period WITH &&").using("gist")`
-(needs `s.enable_extension("btree_gist")`; `create_table` has no `exclusion_constraint`). A clash is
+(needs `s.enable_extension("btree_gist")`; inside a table block `t.exclusion_constraint` works in `change_table`, not in
+`create_table`). A clash is
 `Error::ExclusionViolation` (label `exclusion_violation`); a range that only touches the next one is accepted.
 
 ```rust
@@ -946,13 +951,13 @@ Shift::query().select((Shift::hours.union(a), Shift::hours.intersection(b), Shif
 
 ## 329. Range arrays and range value fidelity
 
-`Vec<PgRange<T>>` is a column type (`int4range[]` through `tstzrange[]`; migrations create the element
-range type, the array type is declared in SQL or the dump). Equality, create and read work as for any
+`Vec<PgRange<T>>` is a column type (`int4range[]` through `tstzrange[]`; in a migration
+`t.array("spans", |e| { e.int4range(); })`). Equality, create and read work as for any
 array; the bind is cast to the right array type. Discrete ranges (`int4range`, `int8range`,
 `daterange`) read back normalised to `[lower, upper)`, so `(1,5]` reads as `[2,6)`. Timestamp bounds
 keep microseconds, and a `tstzrange` bound is an instant, so an offset given at write time does not
 change what reads back. `PgRange<T>` holds finite bounds; for `infinity`/`-infinity` bounds use
-`PgRange<Infinitable<T>>` (`Date`, `NaiveDateTime`, `Timestamp`), which round-trips them. Reading
+`PgRange<Infinitable<T>>` (`Date`, `NaiveDateTime`, `Timestamp`, `Decimal`), which round-trips them. Reading
 an infinite bound into a finite `PgRange<T>` is a decode error, never a wrong value.
 
 ```rust
@@ -981,15 +986,18 @@ Span::query().filter(Span::r4.in_list([PgRange::from(2..6), PgRange::from(5..)])
 Span::query().filter(Span::tz.eq(PgRange::from(start..end)));
 # Ok(()) }
 ```
-A scheme may carry its own text codec (`Scheme::codec`) and previous codecs for reading old data
-(`Scheme::previous_codecs`); `Encrypted::<S>::previous_scheme_count()` reports how many.
 
 ## 400. Typed full-text search
 
 `loco_orm::pg` has the PostgreSQL full-text functions as typed expressions. The first argument of each is the
 text-search configuration (a name such as `"english"`).
 
-```text
+```rust
+# use loco_orm::prelude::*;
+# fn main() {}
+# #[model(table_name = "articles")]
+# pub struct Article { pub id: Id<Article>, pub title: String, pub body: String, pub status: String }
+# async fn run(db: Db) -> Result<()> {
 use loco_orm::pg::{to_tsvector, websearch_to_tsquery, TsvectorOps, Weight};
 
 let doc = to_tsvector("english", Article::title).set_weight(Weight::A)
@@ -1001,12 +1009,14 @@ let hits: Vec<(Id<Article>, f64)> = Article::query()
     .order(doc.rank(query).desc())
     .order(Article::id)
     .all().on(&db).await?;
+# let _ = hits;
+# Ok(()) }
 ```
 
 Query builders: `to_tsquery`, `plainto_tsquery`, `phraseto_tsquery`, `websearch_to_tsquery`. On a document:
 `matches`, `rank`, `rank_cd` (both `f64`), `set_weight`, `concat_vector`; `ts_headline(config, text, query, options)`
-marks matches in a text. Every one is `Unsupported` on SQLite; use `ilike` there. A query value has no readable
-form, so use it in a condition or a rank, not as a selected column.
+marks matches in a text. Every one is `Unsupported` on SQLite; use `ilike` there. A query is a `TsQuery`, which can also be a
+column ([section 321](#321-full-text-extras-tsquery-columns-and-operators)).
 
 ## 402. Money: Decimal columns, rounding modes, FX tables
 
@@ -1056,8 +1066,6 @@ value), insert on a miss, and answer a `unique_violation` with the winner's row.
 `check_violation`. Drift between `sum(round(x))` and `round(sum(x))` is real money: decide which
 one the ledger books, and round once.
 
-Advisory locks are `Connection::advisory_lock(key)` and `release_advisory_lock(key)`.
-
 ## 414. Typed operator traits in the prelude
 
 Every operator trait below is re-exported from `loco_orm::prelude::*`; import the prelude and call the method on a typed column. Each is a plain trait method, so a column of the wrong type does not compile.
@@ -1065,7 +1073,7 @@ Every operator trait below is re-exported from `loco_orm::prelude::*`; import th
 - Geometry shapes: `BoxOps` (`height`), `CircleOps` (`diameter`), `CenterOps`, `AreaOps`, `LengthOps`, `PathOps` (`is_closed`), `VertexOps` (`npoints`), `LineRelations` (`perpendicular`), `ShapeRelations` (`same_as`, `translated_by`).
 - Network: `NetFuncs` (`abbrev`, `diff`, `host_text`, `hostmask`, `masklen`, `netmask`, `strictly_holds`) and `MacOps`.
 - Bit strings: `BitOps` (`concat_bits`, `set_bit`).
-- Ranges: `MultirangeOps` (`contains_range`, `overlaps_range`).
+- Ranges: `RangeOps`, `RangePointOps` and `MultirangeOps` (`contains_range`, `overlaps_range`).
 - Money: `MoneyOps` (`divided_by`).
 - XML: `XmlOps` and `XmlText`.
 
@@ -1142,7 +1150,7 @@ typed value over an hstore column, implement `HstoreCodec` (`dump`/`load`) and d
 `Decimal`, `NaiveDate`, `NaiveDateTime`, `DateTime<Utc>`) round-trips closed, half-open, endless, beginless and
 empty ranges, with microseconds and BC years. PostgreSQL canonicalises discrete ranges: `1..=10` reads back as
 `1..11`. An empty range is `Some(PgRange::empty())` (Rails reads `nil`), and `3..3` is written as it. Filter with
-`Model::col.eq(range)` and `in_list([range])`, and assign with `change().col(range).update_all(..)`.
+`Model::col.eq(range)` and `in_list([range])`, and assign with `change().set(Model::col, range).update_all()`.
 `tests/suite_h/grp_e3_filter/ea_pg_range.rs` runs this.
 
 ## 428. Range text and time zones
@@ -1151,7 +1159,7 @@ empty ranges, with microseconds and BC years. PostgreSQL canonicalises discrete 
 
 ## 433. Timestamp, datetime and decimal arrays
 
-PostgreSQL array columns now accept `Vec<NaiveDateTime>` (`timestamp[]`), `Vec<Timestamp>`
+PostgreSQL array columns accept `Vec<NaiveDateTime>` (`timestamp[]`), `Vec<Timestamp>`
 (`timestamptz[]`) and `Vec<Decimal>` (`numeric[]`), alongside the existing element types. They
 bind, read back, render as array literals and load from YAML fixtures. SQLite has no arrays and
 answers `Error::Unsupported`.
@@ -1161,21 +1169,22 @@ answers `Error::Unsupported`.
 # use loco_orm::{prelude::*, guide::bookstore::*};
 # use loco_orm::guide::bookstore::worlds::*;
 # use loco_orm::{Graph, Clause, Destroy, ConnectOptions, CacheStats, RelationInfo, Window, BatchOrder, loaded_batches, explain_collected, ExplainRegistry, DeprecatedAssociations, DeprecationMode, TransactionEvent, NestedMany, Signing, MessageVerifiers, Composed, Callbacks, Chain, Op, excluded, Preloader, Readonly, Draft, Isolation, Retry, TxOptions, Synchronous, raw};
-# #[tokio::main] async fn main() -> Result<()> { let db = loco_orm::guide::bookstore::worlds::memory_db().await; loco_orm::guide::bookstore::worlds::create_table::<Price>(&db).await?; run(&db).await }
+# fn main() {}
 # #[model(table_name = "prices")]
 # pub struct Price {
 #     pub id: Id<Price>,
 #     pub at: Vec<NaiveDateTime>,
 #     pub amounts: Vec<Decimal>,
 # }
-# async fn run(db: &Db) -> Result<()> {
-
+# async fn run(db: &Db, noon: NaiveDateTime, amount: Decimal) -> Result<()> {
+Price::new().set(Price::at, vec![noon]).set(Price::amounts, vec![amount]).create().on(db).await?;
 # Ok(()) }
 ```
 
 ## 434. Arrays with NULL elements
 
-`Vec<Option<T>>` is a PostgreSQL array whose elements may be NULL, for every array element type.
+`Vec<Option<T>>` is a PostgreSQL array whose elements may be NULL, for every element type of
+[section 30](#30-array-columns-postgresql).
 It binds, reads back, renders as `{1,NULL,3}` and takes the same values as `Vec<T>`.
 
 ```rust
@@ -1194,8 +1203,8 @@ Hole::new().set(Hole::ints, vec![Some(1), None, Some(3)]).create().on(&db).await
 ## 435. Two-dimensional arrays
 
 `Vec<Vec<T>>` is a PostgreSQL `integer[][]` (or `text[][]`, `boolean[][]`, ...) for the element types
-that PostgreSQL's binary format decodes directly: `i16`, `i32`, `i64`, `f64`, `bool`, `String`,
-`Uuid`. Rows must have equal length, as PostgreSQL requires; an empty vector is an empty array.
+that PostgreSQL's binary format decodes directly: `i16`, `i32`, `i64`, `f32`, `f64`, `bool`, `String`,
+`Uuid`. `Vec<Vec<Vec<T>>>` is the three-dimensional one. Rows must have equal length, as PostgreSQL requires; an empty vector is an empty array.
 NULL elements in a grid are not supported. SQLite answers `Error::Unsupported`.
 
 ```rust
@@ -1214,9 +1223,10 @@ Grid::new().set(Grid::cells, vec![vec![1, 2], vec![3, 4]]).create().on(&db).awai
 ## 436. Native PostgreSQL enums
 
 `#[db_enum(native = "mood")]` maps the enum onto a PostgreSQL `CREATE TYPE mood AS ENUM (...)`
-column. Writes cast to the type (`$1::mood`), so INSERT, UPDATE and `eq`/`in_list` filters work;
+column. Writes cast to the type (`CAST($1 AS "mood")`), so INSERT, UPDATE and `eq`/`in_list` filters work;
 reads decode the label. On SQLite the same model stores text. `Vec<Mood>` and `Vec<Option<Mood>>`
-are `mood[]` columns. Create the type in a migration: the ORM does not issue `CREATE TYPE`.
+are `mood[]` columns. The model does not create the type: do that in a migration with `s.create_enum`
+([section 219](#219-postgresql-enum-type-ddl)).
 
 ```rust
 # use loco_orm::prelude::*;
@@ -1241,7 +1251,7 @@ only: `to_sql(Dialect::Postgres)` shows the SQL without a connection, and runnin
 | Trait | Methods | Column types |
 |---|---|---|
 | `AreaOps`, `LengthOps` | `area`, `shape_length` | `box`/`path`/`circle`; `lseg`/`path` |
-| `CenterOps`, `CircleOps`, `BoxOps` | `center`; `radius`, `diameter`; `width`, `height` | `circle`/`box`; `circle`; `box` |
+| `CenterOps`, `CircleOps`, `BoxOps` | `center`; `radius`, `diameter`; `width`, `height` | `circle`/`box`/`lseg`/`polygon`; `circle`; `box` |
 | `PathOps`, `VertexOps` | `is_closed`, `is_open`; `npoints` | `path`; `path`/`polygon` |
 | `ShapeRelations`, `LineRelations` | `intersects`, `strictly_left_of`, `strictly_right_of`, `same_as`, `translated_by`; `parallel`, `perpendicular` | any geometric type; `lseg`/`line` |
 | `NetFuncs`, `MacOps` | `strictly_within`, `strictly_holds`, `family`, `masklen`, `host_text`, `abbrev`, `network`, `netmask`, `hostmask`, `plus`, `minus`, `diff`; `trunc`, `bit_and`, `bit_or`, `bit_not` | `inet`/`cidr`; `macaddr` |
@@ -1347,20 +1357,21 @@ assert!(q.to_sql(Dialect::Postgres)?.contains("trunc("));
 
 ## 501. Infinity strings
 
-`Infinitable<T>` implements `FromStr`: `"infinity"` and `"-infinity"` (any case) become the infinities and
-anything else parses as `T`, which is Rails' string cast on a date or datetime column. Floats take
+`Infinitable<T>` implements `FromStr`: `"infinity"` and `"-infinity"` become the infinities, as in Rails' string cast on a
+date or datetime column (here in any case, there in lower case only), and anything else parses as `T`. Floats take
 `"Infinity"`, `"-Infinity"` and `"NaN"` through `str::parse::<f64>()`. `timestamp` and `timestamptz` columns
 (`Infinitable<NaiveDateTime>`, `Infinitable<Timestamp>`) round trip, filter and `update_all` like dates.
 
 A time-zone-aware column that may be infinite is a `zone::InfinitableZoned`, an `Infinitable<TimeWithZone>`:
 `InfinitableZoned::cast("infinity")` is the infinity, any other text is read in the current zone. `Zoned`,
 `DateAttr` and `DateTimeAttr` have no infinity: casting `"infinity"`, `"-infinity"` or an infinite float to one of
-them is `Error::ValueOutOfRange`, not NULL. These casts take the words in lower case only, as Rails does.
+them is `Error::ValueOutOfRange`, not NULL. `InfinitableZoned::cast` takes the words in lower case only, as Rails does.
 
 ## 502. Money casts, network dirty tracking
 
 `Money::cast("$12.345.678,12")` is Rails' money string cast: either decimal mark, `$`, a leading `-` or
-parentheses for a negative amount, and zero for anything else. It runs in linear time, so a hostile
+parentheses for a negative amount, a plain number, and zero for anything else (Rails reads the number a text starts
+with: `"12abc"` is 12 there and 0 here). It runs in linear time, so a hostile
 `"$,,,,,.11!"` costs nothing. `Cidr`/`Inet`/`MacAddr` parse once, so re-assigning the same address in another
 spelling or case is not a change, while a changed prefix is.
 
@@ -1390,12 +1401,12 @@ what that app needed, in the order a Rails developer asks for it.
 |---|---|---|
 | `belongs_to :project, counter_cache: true` | `#[belongs_to(project: Project, counter_cache = issues_count)]` on the child, bare `#[has_many(issues: Issue, counter_cache)]` on the parent | [associations, section 8.2](associations.md#82-counter-caches-touch-dependent--and-transactions) |
 | `enum :state, {..}` | `#[db_enum(text)]` (stored as `snake_case`: `InProgress` is `"in_progress"`), a `CHECK` from `t.enum_text(..)` | [models-and-types, section 17](models-and-types.md#17-enums) |
-| `belongs_to :assignee, optional: true` | `#[belongs_to(assignee: User, optional)]`, key `Option<Id<User>>`; `assignee_id(None)` unassigns | [associations, section 2.1](associations.md#21-belongs_to) |
-| `has_and_belongs_to_many :labels` | `#[has_and_belongs_to_many(labels: Label, join_table = "issues_labels")]` on both sides, `t.create_join_table` in the migration | [associations, section 2.6](associations.md#26-has_and_belongs_to_many) |
+| `belongs_to :assignee, optional: true` | `#[belongs_to(assignee: User, optional)]`, key `Option<Id<User>>`; `.set(Issue::assignee_id, None::<Id<User>>)` unassigns | [associations, section 2.1](associations.md#21-belongs_to) |
+| `has_and_belongs_to_many :labels` | `#[has_and_belongs_to_many(labels: Label, join_table = "issues_labels")]` on both sides, `s.create_join_table` in the migration | [associations, section 2.6](associations.md#26-has_and_belongs_to_many) |
 | `default_scope { where(deleted_at: nil) }` | `#[soft_delete] deleted_at: Option<Timestamp>`; `with_deleted()`, `only_deleted()`, `restore` | [writes, section 115](writes.md#115-soft-delete) |
 | `where("lower(title) like ?", ..)` | `Issue::title.ilike("%login%")`, `lower(col).contains(..)` | [querying, section 3.1](querying.md#31-comparisons) |
 | `.page(2).per(20)` (kaminari) | `.order(..).paginate(2, 20).on(db)`: a `Page` with `items`, `page`, `total_pages`, `total_items` | [basics, section 17](basics.md#17-pagination) |
-| `update_all("n = n + 1")` | `.change().n(Issue::n + 1).no_touch().update_all().on(db)`; the default also stamps `updated_at` | [basics, section 5.3](basics.md#53-update) |
+| `update_all("n = n + 1")` | `.change().set(Issue::n, Issue::n + 1).update_all().on(db)`; `.touch()` also stamps `updated_at` | [basics, section 5.3](basics.md#53-update) |
 | `Project.reset_counters(id, :issues)` | `Project::counters([id]).reset(Project::issues).update().on(db)` | [associations, section 8.2](associations.md#82-counter-caches-touch-dependent--and-transactions) |
 | `rename_column`, `change_column` | `s.rename_column(..)`, `s.change_table(.., \|t\| t.change(..).from(..))`, `t.change_default(col, from, to)` | [migrations, section 3.7](migrations.md#37-changing-tables) |
 
@@ -1440,16 +1451,17 @@ impl Ticket {
 ```
 
 Things that cost the trial time, now in the text above or fixed: a field called `key` collides with a
-model verb (`#[column(name = "key")]` on a field named otherwise); a soft `delete` keeps habtm join rows so
+model verb (`#[column(name = "key")]` on a field named otherwise); a soft `destroy` keeps habtm join rows so
 `restore` returns the labels; a bulk soft `delete_all` moves no counter cache ([writes, section 115](writes.md#115-soft-delete)); `#[model(..)]`
-errors now list `timestamps`, `record_timestamps`, `validate` and `implicit_order`.
+errors list `timestamps`, `record_timestamps`, `validate` and `implicit_order_column`.
 
 ## 512. Editing an array column
 
 Rails' `x.tags << "three"; x.save!` changes the array in place. A record here never changes, so copy the array, edit
 the copy and set it on a changeset; the changeset compares it with the stored row and updates only if it differs.
 
-> Syntax sketch, not compiled (the bookstore has no array column); `tests/suite_d/grp_st_w4/st_array_mutate.rs` runs it.
+`tests/suite_d/grp_st_w4/st_array_mutate.rs` runs this on PostgreSQL.
+
 ```rust
 # use loco_orm::prelude::*;
 # fn main() {}
