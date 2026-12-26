@@ -1,6 +1,6 @@
 # Ports without a decision, `am/access_test` to `postgresql/enum_test`
 
-1,002 rows; rows 1 to 200 are read. A `weaker` row is mended.
+1,002 rows; rows 1 to 200 are read, and all of them were searched for values the oracle skips (one, row 1001). A `weaker` row is mended.
 
 | # | row id | verdict | note |
 |---|---|---|---|
@@ -204,3 +204,4 @@
 | 198 | am__dirty__test_changing_the_same_attribute_multiple_times_retains_the_correct_original_value | ok |  |
 | 199 | am__dirty__test_using_attribute_will_change_with_a_symbol | weaker | the mark `attribute_will_change!` was never made; now `will_change` |
 | 200 | am__dirty__test_clear_changes_information_should_reset_all_changes | ok |  |
+| 1001 | adapters__postgresql__enum__test_enum_type_scoped_to_schemas | weaker | L211 was skipped in silence (an opaque value); now `check_held` |
