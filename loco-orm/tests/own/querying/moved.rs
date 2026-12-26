@@ -90,3 +90,88 @@ async fn touching_a_record_that_moves_touches_both_parents() {
         assert_eq!(stored.home_id, Some(Id::new(1)));
     }
 }
+
+#[model(table_name = "bins")]
+pub struct Bin {
+    pub id: Id<Bin>,
+    #[column(default)]
+    pub tins_count: i32,
+    pub updated_at: Timestamp,
+}
+
+#[model(table_name = "tins")]
+pub struct Tin {
+    pub id: Id<Tin>,
+    pub size: Option<i32>,
+    #[polymorphic(Bin, counter_cache = tins_count, touch)]
+    pub kept: Option<Kept>,
+}
+
+/// Each parent's count and whether it was touched since the last call.
+async fn bins(db: &Db) -> Vec<(i32, bool)> {
+    let since = Timestamp::from_timestamp(1_600_000_000, 0).unwrap();
+    let rows = Bin::query().order(Bin::id).all().on(db).await.unwrap();
+    run(db, "UPDATE bins SET updated_at = '2020-01-01 00:00:00'").await;
+    let seen = |c: &Bin| (c.tins_count, c.updated_at > since);
+    rows.iter().map(seen).collect()
+}
+
+/// `belongs_to :kept, polymorphic: true, counter_cache: true, touch: true`: the count and the stamp are one write.
+#[tokio::test]
+async fn a_counted_polymorphic_parent_is_touched_too() {
+    for options in targets("own_qm_counted").await {
+        let db = &Db::connect_with(options).await.unwrap();
+        let key = if db.dialect() == Dialect::Postgres {
+            "bigserial PRIMARY KEY"
+        } else {
+            "INTEGER PRIMARY KEY"
+        };
+        for sql in [
+            format!("CREATE TABLE bins (id {key}, tins_count integer NOT NULL DEFAULT 0, updated_at timestamp NOT NULL)"),
+            format!("CREATE TABLE tins (id {key}, size integer, kept_type text, kept_id bigint)"),
+            "INSERT INTO bins (updated_at) VALUES ('2020-01-01 00:00:00'), ('2020-01-01 00:00:00')".to_owned(),
+        ] {
+            run(db, &sql).await;
+        }
+        let kept = |id| Some(Kept::Bin(Id::new(id)));
+        let tin = Tin::new()
+            .set(Tin::kept, kept(1))
+            .create()
+            .on(db)
+            .await
+            .unwrap();
+        assert_eq!(bins(db).await, [(1, true), (0, false)]);
+        let tin = tin
+            .change()
+            .set(Tin::size, 3)
+            .update()
+            .on(db)
+            .await
+            .unwrap();
+        assert_eq!(bins(db).await, [(1, true), (0, false)]);
+        let tin = tin
+            .change()
+            .set(Tin::kept, kept(2))
+            .update()
+            .on(db)
+            .await
+            .unwrap();
+        assert_eq!(bins(db).await, [(0, true), (1, true)]);
+        tin.touch().on(db).await.unwrap();
+        assert_eq!(bins(db).await, [(0, false), (1, true)]);
+        tin.destroy().on(db).await.unwrap();
+        assert_eq!(bins(db).await, [(0, false), (0, true)]);
+    }
+}
+
+/// Rails: a reference whose type is empty points at nothing, whatever its key says.
+#[tokio::test]
+async fn an_empty_type_is_no_reference() {
+    for db in &things("own_qm_untyped").await {
+        run(db, "UPDATE things SET held_type = ''").await;
+        assert_eq!(Thing::find(1).on(db).await.unwrap().held, None);
+        run(db, "UPDATE things SET held_type = 'Crate'").await;
+        let unknown = Thing::find(1).on(db).await.unwrap_err();
+        assert!(matches!(unknown, Error::Decode { .. }), "{unknown:?}");
+    }
+}

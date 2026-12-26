@@ -1634,7 +1634,7 @@ pub fn decode_nullable_lenient<T: SqlType>(
 }
 
 /// [`decode_nullable`] without the enum leniency: an STI discriminator that names no variant is an
-/// error (Rails `SubclassNotFound`), not NULL.
+/// error (Rails `SubclassNotFound`), not NULL. A blank one names no class: the row is the base's, as with NULL.
 #[doc(hidden)]
 pub fn decode_nullable_strict<T: SqlType>(
     row: &Row,
@@ -1642,7 +1642,10 @@ pub fn decode_nullable_strict<T: SqlType>(
     model: &'static str,
     column: &'static str,
 ) -> Result<Option<T>> {
-    T::decode(row, index).map_err(|e| e.in_column(model, column))
+    T::decode(row, index).or_else(|e| match String::decode(row, index) {
+        Ok(Some(text)) if text.trim().is_empty() => Ok(None),
+        _ => Err(e.in_column(model, column)),
+    })
 }
 
 /// An unknown stored value of a `#[db_enum]` is NULL for an `Option` field, as Rails reads it as

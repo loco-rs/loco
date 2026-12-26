@@ -6,7 +6,7 @@ use loco_orm::prelude::*;
 use loco_orm::{ConnectOptions, Dialect, NewRow};
 
 use super::run;
-use super::support::{statements, targets};
+use super::support::{statements, targets, File};
 
 #[model(table_name = "parcels")]
 pub struct Parcel {
@@ -237,5 +237,35 @@ async fn a_schema_cache_object_knows_its_version() {
             .is_none());
         assert!(SchemaCache::load(&path).unwrap().cached("parcels"));
         db.close().await;
+    }
+}
+
+/// The dump holds the type symbol of each column, so reading it from the dump asks the database nothing. One
+/// written without them still answers.
+#[tokio::test]
+async fn a_dumped_column_knows_its_type() {
+    for options in targets("own_mg_cast").await {
+        let (db, dump) = dumped(&options).await;
+        let dir = File::new("cast");
+        let path = dir.0.join("cache.json");
+        SchemaCache::new().dump_to(&db, &path).await.unwrap();
+        let sent = statements(&db);
+        let mut cache = SchemaCache::load(&path).unwrap();
+        for (column, wanted) in [("code", "text"), ("size", "integer")] {
+            let found = cache.fetch_cast_type(&db, "parcels", column).await.unwrap();
+            assert_eq!(found.as_deref(), Some(wanted));
+        }
+        assert!(sent.all().is_empty(), "{:?}", sent.all());
+        assert!(dump.contains("\"cast_type\":\"integer\""), "{dump}");
+
+        let mut old: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        for column in old["columns"]["parcels"].as_array_mut().unwrap() {
+            column.as_object_mut().unwrap().remove("cast_type").unwrap();
+        }
+        std::fs::write(&path, old.to_string()).unwrap();
+        let mut cache = SchemaCache::load(&path).unwrap();
+        let found = cache.fetch_cast_type(&db, "parcels", "size").await.unwrap();
+        assert_eq!(found.as_deref(), Some("integer"));
     }
 }

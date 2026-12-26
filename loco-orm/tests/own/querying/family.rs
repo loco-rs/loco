@@ -1,5 +1,6 @@
 //! Rules of a subtype of a single-table family.
 use super::*;
+use loco_orm::raw;
 
 #[db_enum]
 pub enum Kind {
@@ -92,5 +93,44 @@ async fn a_subtypes_uniqueness_is_among_its_own_rows() {
             let mutt = Mutt::new().set(Mutt::name, name);
             assert!(taken(mutt.create().on(db).await), "{name}");
         }
+    }
+}
+
+/// Rails reads a row whose type is blank as the base class, as it does one without a type.
+#[tokio::test]
+async fn a_row_of_a_blank_type_is_the_bases() {
+    for db in beasts("own_qf_blank").await {
+        let db = &db;
+        run(
+            db,
+            "INSERT INTO beasts (kind, name) VALUES ('', 'Zed'), ('  ', 'Zoe')",
+        )
+        .await;
+        for name in ["Zed", "Zoe"] {
+            let beast = Beast::find_by(Beast::name.eq(name))
+                .on(db)
+                .await
+                .unwrap()
+                .unwrap();
+            assert!(beast.kind.is_none());
+            // Written back, the stored text stays.
+            beast
+                .change()
+                .set(Beast::name, format!("{name}!"))
+                .update()
+                .on(db)
+                .await
+                .unwrap();
+        }
+        let sql = "SELECT kind FROM beasts WHERE name LIKE 'Z%' ORDER BY name";
+        let kinds = raw::query::<(String,)>(sql).all().on(db).await.unwrap();
+        assert_eq!(kinds, [(String::new(),), ("  ".to_owned(),)]);
+
+        run(db, "INSERT INTO beasts (kind, name) VALUES ('Cat', 'Tom')").await;
+        let unknown = Beast::find_by(Beast::name.eq("Tom"))
+            .on(db)
+            .await
+            .unwrap_err();
+        assert!(matches!(unknown, Error::Decode { .. }), "{unknown:?}");
     }
 }

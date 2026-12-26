@@ -271,9 +271,58 @@ pub struct DatabaseError {
     /// pool of a model's database: [`Db::pool_id`](crate::Db::pool_id)); `None` when no pool is
     /// known (a connect, a migration reading the catalog).
     pub connection_pool: Option<u64>,
+    /// See [`binds`](Self::binds).
+    pub(crate) binds: Option<std::sync::Arc<SentBinds>>,
 }
 
-/// Without the pool: its number is an address, which means nothing in a log.
+/// The values of a statement that failed. They are user data: nothing prints them.
+#[derive(Clone)]
+pub struct SentBinds(pub(crate) Vec<crate::types::Value>);
+
+impl fmt::Debug for SentBinds {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} values", self.0.len())
+    }
+}
+
+/// Two errors are the same whatever values were sent: a `NaN` is not equal to itself.
+impl PartialEq for SentBinds {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
+impl Eq for SentBinds {}
+
+impl DatabaseError {
+    /// An error with a message and no code, statement or pool.
+    #[must_use]
+    pub fn new(dialect: Dialect, message: impl Into<String>) -> Self {
+        Self {
+            code: None,
+            message: message.into(),
+            dialect,
+            statement: None,
+            connection_pool: None,
+            binds: None,
+        }
+    }
+
+    /// The values sent with [`statement`](Self::statement), one per placeholder, as they were (Rails
+    /// `StatementInvalid#binds`): those of hidden columns too, so do not log them. `Display` and `Debug` leave them
+    /// out.
+    #[must_use]
+    pub fn binds(&self) -> &[crate::types::Value] {
+        self.binds.as_ref().map_or(&[], |sent| &sent.0)
+    }
+
+    /// With the values of the statement that failed.
+    pub(crate) fn sent_with(&mut self, binds: &[crate::types::Bind]) {
+        let values = binds.iter().filter_map(crate::types::Bind::to_value);
+        self.binds = Some(std::sync::Arc::new(SentBinds(values.collect())));
+    }
+}
+
+/// Without the pool, whose number is an address and means nothing in a log, and without the values sent.
 impl fmt::Debug for DatabaseError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("DatabaseError")
@@ -1173,6 +1222,10 @@ pub enum Error {
         /// The names, as `seaql_migrations` has them.
         names: Vec<String>,
     },
+    /// PostgreSQL refused a prepared statement because a migration changed its table ("cached plan must not change
+    /// result type"), inside a transaction, which cannot go on (Rails `PreparedStatementCacheExpired`). The statement
+    /// is forgotten: run the transaction again. Outside a transaction the statement is prepared and sent again.
+    PreparedStatementCacheExpired(DatabaseError),
     /// Any other database error.
     Database(DatabaseError),
 }
@@ -1206,8 +1259,18 @@ impl Error {
     #[must_use]
     pub fn statement(&self) -> Option<&str> {
         match self {
-            Self::Database(e) => e.statement.as_deref(),
+            Self::Database(e) | Self::PreparedStatementCacheExpired(e) => e.statement.as_deref(),
             _ => None,
+        }
+    }
+
+    /// The values sent with the statement a database error came from (Rails `StatementInvalid#binds`); see
+    /// [`DatabaseError::binds`].
+    #[must_use]
+    pub fn binds(&self) -> &[crate::types::Value] {
+        match self {
+            Self::Database(e) | Self::PreparedStatementCacheExpired(e) => e.binds(),
+            _ => &[],
         }
     }
 
@@ -1216,7 +1279,7 @@ impl Error {
     #[must_use]
     pub const fn connection_pool(&self) -> Option<u64> {
         match self {
-            Self::Database(e) => e.connection_pool,
+            Self::Database(e) | Self::PreparedStatementCacheExpired(e) => e.connection_pool,
             _ => None,
         }
     }
@@ -1224,7 +1287,7 @@ impl Error {
     /// Record the pool a database error came from, unless one is already named.
     #[must_use]
     pub fn in_pool(mut self, pool: u64) -> Self {
-        if let Self::Database(e) = &mut self {
+        if let Self::Database(e) | Self::PreparedStatementCacheExpired(e) = &mut self {
             e.connection_pool.get_or_insert(pool);
         }
         self
@@ -1301,6 +1364,7 @@ impl Error {
             self,
             Self::Deadlock
                 | Self::SerializationFailure
+                | Self::PreparedStatementCacheExpired(_)
                 | Self::LockTimeout
                 | Self::PoolTimeout { .. }
                 | Self::PasswordQueueFull { .. }
@@ -1415,6 +1479,7 @@ impl Error {
             Self::UnimportedMigrations { .. } => "unimported_migrations",
             Self::UnrecordedDatabase { .. } => "unrecorded_database",
             Self::UnmatchedMigrations { .. } => "unmatched_migrations",
+            Self::PreparedStatementCacheExpired(_) => "prepared_statement_cache_expired",
             Self::Database(_) => "database",
         }
     }
@@ -1749,7 +1814,9 @@ impl fmt::Display for Error {
                  changed. Give each one a module of the same name in `src/migrations/`",
                 names.join(", ")
             ),
-            Self::Database(e) => write!(f, "database error: {}", e.message),
+            Self::Database(e) | Self::PreparedStatementCacheExpired(e) => {
+                write!(f, "database error: {}", e.message)
+            }
         }
     }
 }

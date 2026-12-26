@@ -526,6 +526,7 @@ fn prepare(mut statement: Statement) -> Result<Query> {
 pub(super) fn failed(
     error: sqlx::Error,
     sql: &std::sync::Arc<str>,
+    binds: &[Bind],
     read: bool,
     started: std::time::Instant,
 ) -> Error {
@@ -536,7 +537,7 @@ pub(super) fn failed(
     let past_the_range = matches!(&error, Error::Database(e) if e.message == "integer overflow")
         && sql.contains(crate::render::NARROW_FAILS);
     if !past_the_range {
-        return super::attach(error, sql, None);
+        return sent_with(super::attach(error, sql, None), binds);
     }
     let mut parts = sql.split(crate::render::NARROW_FAILS);
     let column = match (parts.next(), parts.next(), parts.next()) {
@@ -553,6 +554,14 @@ pub(super) fn failed(
     }
 }
 
+/// `error` with the values its statement was sent with.
+fn sent_with(mut error: Error, binds: &[Bind]) -> Error {
+    if let Error::Database(e) = &mut error {
+        e.sent_with(binds);
+    }
+    error
+}
+
 pub(super) async fn fetch<'c, X>(executor: X, statement: Statement) -> Result<Vec<Row>>
 where
     X: sqlx::Executor<'c, Database = sqlx::Sqlite>,
@@ -562,12 +571,13 @@ where
     let sql = statement.sql.shared();
     let mut statement = statement;
     let receiver = statement.receiver.take();
+    let binds = statement.binds.clone();
     let query = prepare(statement)?;
     let started = std::time::Instant::now();
     super::read_all!(query.fetch(executor), receiver, |row| {
         Row::new(RowInner::Sqlite(SRow::Sqlx(row))).with_local(local)
     })
-    .map_err(|e| failed(e, &sql, read, started))
+    .map_err(|e| failed(e, &sql, &binds, read, started))
 }
 
 /// Run a read and hand its rows over one at a time: the receiver sets the pace, the
@@ -582,6 +592,7 @@ pub(super) async fn stream_into<'c, X>(
     let read = super::is_read(&statement.sql);
     let local = statement.local;
     let sql = statement.sql.shared();
+    let binds = statement.binds.clone();
     let query = match prepare(statement) {
         Ok(query) => query,
         Err(error) => {
@@ -594,7 +605,7 @@ pub(super) async fn stream_into<'c, X>(
     while let Some(next) = std::future::poll_fn(|cx| rows.as_mut().poll_next(cx)).await {
         let item = match next {
             Ok(row) => Ok(Row::new(RowInner::Sqlite(SRow::Sqlx(row))).with_local(local)),
-            Err(e) => Err(failed(e, &sql, read, started)),
+            Err(e) => Err(failed(e, &sql, &binds, read, started)),
         };
         let last = item.is_err();
         if out.send(item).await.is_err() || last {
@@ -612,12 +623,13 @@ where
     let read = super::is_read(&statement.sql);
     let local = statement.local;
     let sql = statement.sql.shared();
+    let binds = statement.binds.clone();
     let query = prepare(statement)?;
     let started = std::time::Instant::now();
     let row = query
         .fetch_optional(executor)
         .await
-        .map_err(|e| failed(e, &sql, read, started))?;
+        .map_err(|e| failed(e, &sql, &binds, read, started))?;
     Ok(row.map(|row| Row::new(RowInner::Sqlite(SRow::Sqlx(row))).with_local(local)))
 }
 
@@ -626,12 +638,13 @@ where
     X: sqlx::Executor<'c, Database = sqlx::Sqlite>,
 {
     let sql = statement.sql.shared();
+    let binds = statement.binds.clone();
     let query = prepare(statement)?;
     let started = std::time::Instant::now();
     let done = query
         .execute(executor)
         .await
-        .map_err(|e| failed(e, &sql, false, started))?;
+        .map_err(|e| failed(e, &sql, &binds, false, started))?;
     // `sqlite3_changes` is still that of the statement before one that changes no row.
     Ok(if crate::exec::counts_changes(&sql) {
         done.rows_affected()
@@ -1710,6 +1723,7 @@ impl Handle {
             rows: Vec::new().into_iter(),
             failed: None,
             sql: statement.sql.shared(),
+            binds: statement.binds.clone(),
             local: statement.local,
             size: FIRST_CHUNK,
         };
@@ -1926,6 +1940,7 @@ pub struct DirectCursor {
     /// What stopped the read after `rows`.
     failed: Option<Error>,
     sql: Arc<str>,
+    binds: Vec<Bind>,
     local: bool,
     /// Rows of the last chunk asked for.
     size: usize,
@@ -1977,7 +1992,8 @@ impl DirectCursor {
         self.rows = out.into_iter();
         self.failed = failure.map(|Failure { code, message }| {
             let error = super::by_code(Some(code.to_string()), message, Dialect::Sqlite);
-            super::attach(super::locked_for(error, took), &self.sql, None)
+            let error = super::attach(super::locked_for(error, took), &self.sql, None);
+            sent_with(error, &self.binds)
         });
     }
 }

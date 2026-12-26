@@ -212,7 +212,13 @@ fn starts(sql: &str, words: &[&str]) -> bool {
 fn fail(error: sqlx::Error, statement: &Statement) -> Error {
     let sql = statement.sql.shared();
     let read = super::is_read(&statement.sql);
-    failed(error, &sql, read, std::time::Instant::now())
+    failed(
+        error,
+        &sql,
+        &statement.binds,
+        read,
+        std::time::Instant::now(),
+    )
 }
 
 fn refused(failure: Failure) -> sqlx::Error {

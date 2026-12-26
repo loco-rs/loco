@@ -686,6 +686,8 @@ pub struct Hop {
     pub from_col: &'static str,
     /// The table the link reaches.
     pub to_table: &'static str,
+    /// The model of the rows the link reaches (`None`: the join table of a `many_to_many`).
+    pub model: Option<&'static str>,
     /// The column compared on it.
     pub to_col: &'static str,
     /// `(table, type column, stored type)`.
@@ -1931,6 +1933,7 @@ pub(crate) fn chain_select_in(
         table
     };
     let mut ast = SelectAst::new(target_name, columns);
+    ast.model = hops.last().and_then(|hop| hop.model);
     if target_name != table {
         ast.from_table = Some(table);
     }
@@ -4833,6 +4836,7 @@ fn stage_select(t: TargetMeta, hops: &[Hop], k: usize, keys: Option<&[Bind]>) ->
         vec![Node::TableStar(table)]
     };
     let mut ast = SelectAst::new(table, columns);
+    ast.model = hop.model;
     // A polymorphic link tests the type column of the table it holds: the reached table here,
     // the table this stage reads when the next link starts from it.
     if let Some(extra) = hop.extra.filter(|extra| extra.0 == hop.to_table) {
@@ -6566,6 +6570,7 @@ fn morph_hop_of<S: Keyed, K: Keyed, P: MorphTo<K>>(_field: P) -> Hop {
         key: None,
         from_col: S::KEY_COLUMN,
         to_table: table,
+        model: Some(<P::Model as Model>::NAME),
         to_col: P::ID_COLUMN,
         extra: Some((table, P::TYPE_COLUMN, P::STORED)),
         scope: default_hop_scope::<P::Model>(),
@@ -6630,6 +6635,7 @@ pub fn morph_source_hop<T: Keyed, P: MorphTo<T>>(_field: P) -> Hop {
         key: None,
         from_col: P::ID_COLUMN,
         to_table: T::TABLE,
+        model: Some(T::NAME),
         to_col: T::KEY_COLUMN,
         extra: Some((table, P::TYPE_COLUMN, P::STORED)),
         scope: default_hop_scope::<T>(),
@@ -7655,6 +7661,7 @@ mod scope_join_tests {
             from_table: "shops",
             from_col: "id",
             to_table: "items",
+            model: None,
             to_col: "shop_id",
             key: None,
             extra: None,

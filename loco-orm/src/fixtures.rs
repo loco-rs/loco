@@ -64,7 +64,7 @@ use crate::exec::{Dialect, Erased, Executor, Primary};
 use crate::load::{foreign_key_columns, Relation};
 use crate::model::{ColumnInfo, Keyed, Model, Morph};
 use crate::render::quote::{ident, ident_list, text};
-use crate::types::{Bind, CompositeKey, DbIntEnum, Element, Id, LogicalType, SqlType, Timestamp};
+use crate::types::{Bind, DbIntEnum, Element, Id, LogicalType, SqlType, Timestamp};
 
 /// Encrypts one fixture value into the bind the column stores.
 type EncryptFn = fn(&str) -> Bind;
@@ -166,37 +166,16 @@ async fn join_timestamp_columns(db: Erased<'_>, table: &str) -> Result<Vec<Strin
     Ok(found)
 }
 
-/// A composite key of integer columns, built from the per-column values of a fixture row.
-pub trait CompositeFixtureKey: Sized {
-    /// The key from one value per key column, `None` when the width differs.
-    fn from_parts(parts: &[i64]) -> Option<Self>;
-}
-
-impl CompositeFixtureKey for CompositeKey<(i64, i64)> {
-    fn from_parts(parts: &[i64]) -> Option<Self> {
-        match *parts {
-            [a, b] => Some(Self((a, b))),
-            _ => None,
-        }
-    }
-}
-
-impl CompositeFixtureKey for CompositeKey<(i64, i64, i64)> {
-    fn from_parts(parts: &[i64]) -> Option<Self> {
-        match *parts {
-            [a, b, c] => Some(Self((a, b, c))),
-            _ => None,
-        }
-    }
-}
-
-impl CompositeFixtureKey for CompositeKey<(i64, i64, i64, i64)> {
-    fn from_parts(parts: &[i64]) -> Option<Self> {
-        match *parts {
-            [a, b, c, d] => Some(Self((a, b, c, d))),
-            _ => None,
-        }
-    }
+/// One part of a composite key, `None` when `text` is no value of the column's type.
+fn key_part(kind: LogicalType, text: &str) -> Option<Bind> {
+    Some(match kind {
+        LogicalType::SmallInt => Bind::I16(text.parse().ok()?),
+        LogicalType::Integer => Bind::I32(text.parse().ok()?),
+        LogicalType::BigInt => Bind::I64(text.parse().ok()?),
+        LogicalType::Uuid => Bind::Uuid(text.parse().ok()?),
+        LogicalType::Text => Bind::Text(text.to_owned()),
+        _ => return None,
+    })
 }
 
 /// The ids Rails gives a fixture with a composite primary key of `width` columns:
@@ -1210,7 +1189,6 @@ impl Fixtures {
     pub fn composite_key<M>(&self, label: &str) -> Result<M::Key>
     where
         M: Keyed,
-        M::Key: CompositeFixtureKey,
     {
         let found = self
             .tables
@@ -1225,7 +1203,7 @@ impl Fixtures {
             )));
         };
         let generated = composite_identify(label, M::KEY_COLUMNS.len());
-        let parts: Vec<i64> = M::KEY_COLUMNS
+        let parts = M::KEY_COLUMNS
             .iter()
             .zip(generated)
             .map(|(column, generated)| {
@@ -1238,36 +1216,36 @@ impl Fixtures {
                         .find(|(_, columns)| columns.as_slice() == [*column])
                         .and_then(|(key, _)| row.values.get(key))
                         .and_then(scalar_text)
-                        .map(|label| identify(&label))
+                        .map(|label| identify(&label).to_string())
                 });
-                referred.unwrap_or_else(|| {
-                    row.values
-                        .get(column)
-                        .and_then(scalar_text)
-                        .and_then(|text| text.parse::<i64>().ok())
-                        .unwrap_or(generated)
-                })
+                let text = referred
+                    .or_else(|| row.values.get(column).and_then(scalar_text))
+                    .unwrap_or_else(|| generated.to_string());
+                crate::model::column_info(M::COLUMNS, column)
+                    .and_then(|info| key_part(info.logical, &text))
+                    .ok_or_else(|| {
+                        Error::Configuration(format!(
+                            "fixtures: `{text}` is no key for `{column}` of `{label}` in the {} fixtures",
+                            M::TABLE
+                        ))
+                    })
             })
-            .collect();
-        <M::Key as CompositeFixtureKey>::from_parts(&parts).ok_or_else(|| {
-            Error::Configuration(format!(
-                "fixtures: `{}` has {} key columns, not {}",
-                M::TABLE,
-                M::KEY_COLUMNS.len(),
-                parts.len()
-            ))
+            .collect::<Result<Vec<_>>>()?;
+        <M::Key as SqlType>::from_bind(&Bind::Row(parts)).ok_or_else(|| {
+            Error::Configuration(format!("fixtures: `{}` has no composite key", M::TABLE))
         })
     }
 
-    /// The row of a composite-key model labelled `label` (Rails `cpk_orders(:label)`).
+    /// The row of a composite-key model labelled `label` (Rails `cpk_orders(:label)`); a default scope does not hide
+    /// it, as with [`get`](Self::get).
     pub async fn get_composite<R, E>(&self, label: &str, db: &E) -> Result<R>
     where
         R: FixtureRecord,
         R::Model: Keyed,
-        <R::Model as Keyed>::Key: CompositeFixtureKey,
         E: Executor,
     {
-        <R::Model>::__in_find(self.composite_key::<R::Model>(label)?, db)
+        <R::Model>::unscoped()
+            .__in_find(self.composite_key::<R::Model>(label)?, db)
             .await
             .map(R::of_fixture)
     }

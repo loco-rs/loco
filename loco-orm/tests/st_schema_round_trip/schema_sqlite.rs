@@ -5,6 +5,7 @@
 use loco_orm::migrate::prelude::*;
 
 pub fn schema(s: &mut Schema) {
+    s.compat(Compat::V8_1);
     // The migrations this schema holds.
     s.versions([
         20260101000001,

@@ -780,6 +780,15 @@ pub struct Routed {
 }
 
 impl Routed {
+    /// Run `fut` with this executor as the one statements use when none is named
+    /// ([`Current`](crate::Current)), as [`Db::scope`] does for a database (Rails `connected_to(..) { .. }`).
+    pub fn scope<F: std::future::IntoFuture>(
+        &self,
+        fut: F,
+    ) -> impl Future<Output = F::Output> + use<F> {
+        crate::exec::scoped(self, fut.into_future())
+    }
+
     /// The base this executor was resolved for.
     #[must_use]
     pub const fn base(&self) -> Base {

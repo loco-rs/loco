@@ -196,13 +196,10 @@ async fn adapters__postgresql__referential_integrity__test_does_not_print_warnin
     let db = nosuper_db(cx.db()).await;
     let (outcome, warning) = captured_warnings(async {
         disable_referential_integrity::<_, (), Error, _>(&db, async || {
-            Err(Error::Database(loco_orm::error::DatabaseError {
-                code: None,
-                message: "Should be re-raised".to_owned(),
-                dialect: loco_orm::Dialect::Postgres,
-                statement: None,
-                connection_pool: None,
-            }))
+            Err(Error::Database(loco_orm::error::DatabaseError::new(
+                loco_orm::Dialect::Postgres,
+                "Should be re-raised",
+            )))
         })
         .await
     })

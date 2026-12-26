@@ -5,6 +5,7 @@ use std::sync::{
 };
 
 use super::*;
+use loco_orm::{raw, Value};
 
 /// What a statement's event said: its SQL, binds, whether it named its line, its outcome.
 type Said = (String, usize, bool, Option<String>);
@@ -138,5 +139,122 @@ async fn a_tracing_subscriber_does_not_ask_for_the_details() {
             .await
             .unwrap();
         assert_eq!(*said.lock().unwrap(), [(0, false)]);
+    }
+}
+
+#[model(table_name = "people")]
+#[has_many(seats: Seat)]
+#[has_many(halls: Hall, through = seats, source = hall)]
+#[has_many(far_halls: Hall, through = seats, source = hall, disable_joins)]
+pub struct Person {
+    pub id: Id<Person>,
+}
+
+#[model(table_name = "seats")]
+#[belongs_to(person: Person)]
+#[belongs_to(hall: Hall)]
+pub struct Seat {
+    pub id: Id<Seat>,
+    pub person_id: Id<Person>,
+    pub hall_id: Id<Hall>,
+}
+
+#[model(table_name = "halls")]
+pub struct Hall {
+    pub id: Id<Hall>,
+}
+
+/// Rails names the read of an association after the model it reads (`Seat Load`), as any other.
+#[tokio::test]
+async fn a_read_of_an_association_is_named_after_its_target() {
+    for options in targets("own_qe_named").await {
+        let db = &Db::connect_with(options).await.unwrap();
+        for sql in [
+            "CREATE TABLE people (id bigint PRIMARY KEY)",
+            "CREATE TABLE halls (id bigint PRIMARY KEY)",
+            "CREATE TABLE seats (id bigint PRIMARY KEY, person_id bigint NOT NULL, hall_id bigint NOT NULL)",
+            "INSERT INTO people VALUES (1)",
+            "INSERT INTO halls VALUES (1), (2)",
+            "INSERT INTO seats VALUES (1, 1, 1), (2, 1, 2)",
+        ] {
+            run(db, sql).await;
+        }
+        let person = Person::find(1).on(db).await.unwrap();
+        let names = Arc::new(Mutex::new(Vec::new()));
+        let to = names.clone();
+        db.on_statement(move |event| to.lock().unwrap().push((event.name(), event.is_async())));
+        let heard = || std::mem::take(&mut *names.lock().unwrap());
+        let load = |model: &str| (Some(format!("{model} Load")), false);
+
+        person.related(Person::seats).all().on(db).await.unwrap();
+        assert_eq!(heard(), [load("Seat")]);
+        person.related(Person::halls).all().on(db).await.unwrap();
+        assert_eq!(heard(), [load("Hall")]);
+        person.related(Person::halls).count().on(db).await.unwrap();
+        assert_eq!(heard(), [(Some("Hall Count".to_owned()), false)]);
+        let found = person.related(Person::far_halls).all().on(db).await;
+        assert_eq!(found.unwrap().len(), 2);
+        assert_eq!(heard().last(), Some(&load("Hall")));
+
+        let preloads = Person::query().preload(Person::seats);
+        preloads.all().on(db).await.unwrap();
+        assert_eq!(heard(), [load("Person"), load("Seat")]);
+        let preloads = Person::query().preload(Person::halls);
+        preloads.all().on(db).await.unwrap();
+        assert_eq!(heard(), [load("Person"), load("Seat"), load("Hall")]);
+        let preloads = Person::query().preload(Person::far_halls);
+        preloads.all().on(db).await.unwrap();
+        assert_eq!(heard().last(), Some(&load("Hall")));
+
+        let mut later = person
+            .related(Person::seats)
+            .load_async()
+            .on(db)
+            .await
+            .unwrap();
+        later.get().await.unwrap();
+        let (name, _) = heard().pop().unwrap();
+        assert_eq!(name.as_deref(), Some("Seat Load"));
+    }
+}
+
+/// Rails `StatementInvalid#binds`: there for the program, and in nothing that is printed.
+#[tokio::test]
+async fn a_database_error_keeps_the_values_sent() {
+    for db in &shops("own_qe_binds").await {
+        run(db, "ALTER TABLE items RENAME COLUMN name TO title").await;
+        let secret = "s3cret".to_owned();
+        let read = Item::filter(Item::name.eq(secret.clone()))
+            .limit(7)
+            .all()
+            .on(db)
+            .await
+            .unwrap_err();
+        let write = Item::filter(Item::name.ne("x"))
+            .change()
+            .set(Item::name, secret.clone())
+            .update_all()
+            .on(db)
+            .await
+            .unwrap_err();
+        for error in [&read, &write] {
+            let statement = error.statement().unwrap();
+            assert!(statement.contains("name"), "{statement}");
+            assert!(
+                error.binds().contains(&Value::Text(secret.clone())),
+                "{statement}"
+            );
+            assert!(!format!("{error} {error:?} {error:#?}").contains("s3cret"));
+        }
+        assert_eq!(read.binds().len(), 2);
+        assert_eq!(read.binds()[1].as_i64(), Some(7));
+        assert!(raw::execute("SELECT nothing")
+            .run()
+            .on(db)
+            .await
+            .unwrap_err()
+            .binds()
+            .is_empty());
+        assert!(Shop::find(99).on(db).await.unwrap_err().binds().is_empty());
     }
 }

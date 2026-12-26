@@ -88,8 +88,8 @@ use schema::Op;
 /// What a migration file imports.
 pub mod prelude {
     pub use super::{
-        Change, Collation, Columns, DefaultValue, Direction, MigrationState, Migrations, Migrator,
-        OnDelete, Schema,
+        Change, Collation, Columns, Compat, DefaultValue, Direction, MigrationState, Migrations,
+        Migrator, OnDelete, Schema,
     };
     pub use crate::error::Dialect;
 }

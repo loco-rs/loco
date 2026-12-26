@@ -125,19 +125,9 @@ impl Db {
             return Ok(hit);
         }
         let read = super::reflect::Reflect::schema(self).columns(table).await?;
-        let columns: Vec<CachedColumn> = read
-            .into_iter()
-            .map(|c| CachedColumn {
-                name: c.name,
-                sql_type: c.sql_type,
-                null: c.null,
-                default: c.default.map(|d| match d {
-                    super::reflect::DbDefault::Literal(t)
-                    | super::reflect::DbDefault::Expression(t) => t,
-                }),
-                primary_key: c.primary_key,
-            })
-            .collect();
+        let dialect = self.dialect();
+        let columns = read.into_iter().map(|c| cached_column(c, dialect));
+        let columns: Vec<CachedColumn> = columns.collect();
         let columns = Arc::new(columns);
         self.store_table_columns(table, Arc::clone(&columns));
         Ok(columns)
@@ -292,8 +282,9 @@ impl SchemaCache {
     }
 
     /// Rails `column.fetch_cast_type(connection)` of a cached column: the type symbol the adapter's type map gives its
-    /// declared type (`string` for `varchar`). SQLite looks the string up with no statement; PostgreSQL resolves the
-    /// declared type against the catalog first (one `SCHEMA` statement, as Rails' `lookup_cast_type` does).
+    /// declared type (`string` for `varchar`). A dump holds it. For a column of a dump written without it (Rails 8.0's),
+    /// PostgreSQL resolves the declared type against the catalog (one `SCHEMA` statement, as Rails' `lookup_cast_type`
+    /// does); SQLite needs no statement.
     #[boxed]
     pub async fn fetch_cast_type(
         &mut self,
@@ -305,14 +296,16 @@ impl SchemaCache {
         let Some(found) = columns.iter().find(|c| c.name == column) else {
             return Ok(None);
         };
+        if found.cast_type.is_some() {
+            return Ok(found.cast_type.clone());
+        }
         if db.dialect() == crate::error::Dialect::Postgres {
             crate::raw::query::<(i64,)>("SELECT $1::text::regtype::oid::int8")
                 .bind(found.sql_type.clone())
                 .__in_first(db)
                 .await?;
-            return Ok(Some(super::reflect::rails_type_of(&found.sql_type)));
         }
-        Ok(super::reflect::sqlite_lookup_type(&found.sql_type).map(str::to_owned))
+        Ok(cast_type(&found.sql_type, db.dialect()))
     }
 
     /// Rails `size`: how many entries the cache holds.
@@ -354,10 +347,12 @@ impl SchemaCache {
                 dialect: db.dialect(),
                 statement: None,
                 connection_pool: None,
+                binds: None,
             }));
         }
         let read = super::reflect::Reflect::schema(db).columns(table).await?;
-        let columns: Vec<CachedColumn> = read.into_iter().map(cached_column).collect();
+        let columns = read.into_iter().map(|c| cached_column(c, db.dialect()));
+        let columns: Vec<CachedColumn> = columns.collect();
         self.file.columns.insert(table.to_owned(), columns.clone());
         Ok(columns)
     }
@@ -525,8 +520,19 @@ fn is_gzip(path: &Path) -> bool {
     path.extension().is_some_and(|e| e == "gz")
 }
 
-fn cached_column(c: super::reflect::DbColumn) -> CachedColumn {
+/// The type symbol the adapter's type map gives a declared type.
+fn cast_type(declared: &str, dialect: crate::error::Dialect) -> Option<String> {
+    match dialect {
+        crate::error::Dialect::Postgres => Some(super::reflect::rails_type_of(declared)),
+        crate::error::Dialect::Sqlite => {
+            super::reflect::sqlite_lookup_type(declared).map(str::to_owned)
+        }
+    }
+}
+
+fn cached_column(c: super::reflect::DbColumn, dialect: crate::error::Dialect) -> CachedColumn {
     CachedColumn {
+        cast_type: cast_type(&c.sql_type, dialect),
         name: c.name,
         sql_type: c.sql_type,
         null: c.null,
@@ -621,6 +627,7 @@ fn rails_yaml(text: &[u8]) -> crate::error::Result<CacheFile> {
                             .unwrap_or_default(),
                             null: c.get("null").and_then(Value::as_bool).unwrap_or(true),
                             default: text_of(c.get("default")),
+                            cast_type: None,
                             name,
                         })
                     })

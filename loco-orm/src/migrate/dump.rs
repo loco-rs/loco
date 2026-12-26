@@ -2114,6 +2114,8 @@ impl SchemaDump {
             "use {}::migrate::prelude::*;\n\npub fn schema(s: &mut Schema) {{\n",
             self.crate_path
         );
+        // Rails' `ActiveRecord::Schema[8.1]`: the release whose defaults the lines below leave out.
+        let _ = writeln!(out, "    s.compat(Compat::{:?});", super::Compat::Current);
         if let Some(versions) = &self.versions {
             self.render_versions(versions, &mut out);
         }

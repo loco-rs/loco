@@ -3576,6 +3576,7 @@ impl Db {
                 dialect: self.inner.dialect,
                 statement: None,
                 connection_pool: Some(self.pool_id(Role::Writing)),
+                binds: None,
             }));
         }
         Ok(())
@@ -4367,7 +4368,7 @@ impl Connection {
                 }
                 Err(e) => {
                     self.rollback_transaction().await.ok();
-                    if is_cached_plan_failure(&e) {
+                    if matches!(e, Error::PreparedStatementCacheExpired(_)) {
                         // The server's plan went stale under the statements: forget them all.
                         self.home.clear_statement_cache().await;
                     }
@@ -4800,12 +4801,6 @@ pub(crate) struct TxCore {
     pool: Db,
     /// Rails `Transaction#uuid`: made the first time it is asked for, then kept.
     uuid: std::sync::OnceLock<String>,
-}
-
-/// PostgreSQL's "cached plan must not change result type": a prepared `SELECT *` outlived a `DDL` change of its table
-/// (Rails `PreparedStatementCacheExpired`).
-fn is_cached_plan_failure(error: &Error) -> bool {
-    matches!(error, Error::Database(e) if e.message.contains("cached plan must not change result type"))
 }
 
 /// A nested block of a transaction (`Savepoint`), as far as the real SQL goes.
@@ -5263,9 +5258,7 @@ impl TxCore {
             result = Box::pin(guard.after(&mut tx, result)).await;
         }
         drop(tx);
-        if let Err(error) = &result
-            && is_cached_plan_failure(error)
-        {
+        if matches!(result, Err(Error::PreparedStatementCacheExpired(_))) {
             self.cache_expired.store(true, Ordering::Relaxed);
             self.pool.inner.hooks.clear_prepared();
         }

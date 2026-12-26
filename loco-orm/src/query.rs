@@ -3593,6 +3593,7 @@ fn related_select(
     }
     let (chain, first) = crate::load::chain_select_hops(hops, target.table, Vec::new());
     let mut ast = SelectAst::new(chain.table, model_columns(target));
+    ast.model = Some(target.name);
     ast.joins = chain.joins;
     ast.pending = chain.pending;
     // Rails writes the owner's key first, then the scopes of the links.
@@ -3674,6 +3675,7 @@ fn unowned_related_query<R: Relation>(
         chain.table,
         model_columns(crate::facts::facts::<R::Target>()),
     );
+    ast.model = Some(<R::Target as Model>::NAME);
     ast.joins = chain.joins;
     ast.pending = chain.pending;
     let names = hops
@@ -3722,6 +3724,7 @@ fn disabled_related_select(
 ) -> SelectAst {
     let disabled = crate::load::disabled_joins(hops, key);
     let mut ast = SelectAst::new(target.table, model_columns(target));
+    ast.model = Some(target.name);
     if let Some(last) = disabled.links.last() {
         ast.order.clone_from(&last.order);
         ast.distinct = last.distinct;

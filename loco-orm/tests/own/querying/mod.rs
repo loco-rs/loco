@@ -15,6 +15,7 @@ mod support;
 
 mod binds;
 mod blank;
+mod cached;
 mod catalog;
 mod counted;
 mod events;

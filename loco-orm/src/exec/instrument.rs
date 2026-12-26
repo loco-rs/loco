@@ -86,6 +86,10 @@ pub struct CachedColumn {
     pub default: Option<String>,
     /// Whether the column is part of the primary key.
     pub primary_key: bool,
+    /// The type symbol of the declared type (`string` for `varchar`; Rails keeps `cast_type`): `None` in a column of
+    /// a dump written without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cast_type: Option<String>,
 }
 
 /// Which transaction event a `DynamicCallbacks` entry runs after.

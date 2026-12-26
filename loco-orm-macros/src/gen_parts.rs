@@ -848,7 +848,9 @@ impl Generator<'_> {
                 };
                 Some(if morph.counter_cache.is_some() {
                     quote! {
-                        if !(__counted || __old.is_some_and(|old| old.#ident != self.#ident)) { #body }
+                        if !__counted.is_some_and(|counted| {
+                            counted || __old.is_some_and(|old| old.#ident != self.#ident)
+                        }) { #body }
                     }
                 } else {
                     body

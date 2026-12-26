@@ -24,11 +24,13 @@ mod run_tests;
 mod runs;
 #[cfg(test)]
 mod scope_tests;
+mod selector;
 
 pub use clock::OrmClock;
 
 pub use runs::MigrationFailed;
 pub(crate) use runs::{repair, rollback, show_status, Runs};
+pub use selector::SelectDatabase;
 
 use crate::{
     app::{

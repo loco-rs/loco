@@ -283,7 +283,6 @@ Public names the topics of this page use that no earlier section names. Each is 
 
 | Name | What it is |
 |---|---|
-| `CompositeFixtureKey` | A composite key of integer columns, built from the per-column values of a fixture row. |
 | `FixtureRow` | One row of Fixtures::table_rows: `(column, value)` in Rails' key order. |
 | `all_table_names` | The fixture set names `fixtures :all` loads (Rails `test_fixtures.rb`): every `*.yml` under each of `paths`, at any depth, named by its path below that director |
 | `composite_key` | The key tuple of the composite-key row labelled `label`: each key column's value as the row gives it, else Rails' `composite_identify` for that column (a partia |
@@ -291,6 +290,5 @@ Public names the topics of this page use that no earlier section names. Each is 
 | `encrypted_document` | encrypted for a `json` column: the YAML mapping is encrypted as a JSON document and stored as the column's JSON value (`EncryptedDocument`). |
 | `enum_names_bool` | enum_names for a boolean enum (Rails' `enum :boolean_status, &#123; enabled: true, disabled: false }`). |
 | `enum_names_nullable` | enum_names for an enum with a name for NULL (Rails' `enum :last_read, &#123; unread: 0, forgotten: nil }`): `None` stands for NULL. |
-| `from_parts` | The key from one value per key column, `None` when the width differs. |
 | `get_composite` | The row of a composite-key model labelled `label` (Rails `cpk_orders(:label)`). |
 | `raw_value` | The raw value of `column` in the row labelled `label` of `M`'s table, as read from the file (Rails `FixtureSet::File#each` yields each row's hash): `None` when  |
