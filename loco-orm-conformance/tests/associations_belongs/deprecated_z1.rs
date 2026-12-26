@@ -466,11 +466,13 @@ async fn associations__has_one_associations__test_association() {
     let uses = watch(&cx);
     car.related(Car::bulb).first().on(&tx).await.unwrap();
     check("L1076", &reported(&drain(&uses), "Car", "bulb"));
-    car.related(Car::deprecated_bulb)
+    let found = car
+        .related(Car::deprecated_bulb)
         .first()
         .on(&tx)
         .await
         .unwrap();
+    check("L1081", &found);
     check(
         "L1080",
         &deprecated(
@@ -505,6 +507,13 @@ async fn associations__has_one_associations__test_association_2() {
             method("deprecated_bulb="),
         ),
     );
+    let held = car
+        .related(Car::deprecated_bulb)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap();
+    check("L1095", &held);
 }
 
 #[tokio::test]
