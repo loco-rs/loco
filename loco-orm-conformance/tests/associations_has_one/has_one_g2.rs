@@ -510,8 +510,9 @@ async fn associations__has_one_associations__test_has_one_transaction() {
 #[tokio::test]
 async fn associations__has_one_associations__test_has_one_assignment_triggers_save_on_change_on_replacing_object(
 ) {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
+    // On the pool: the assignment opens its own transaction, and Rails counts its two statements.
+    let cx = Cx::isolated(FIXTURES).await;
+    let tx = cx.db().clone();
     let pirate = Pirate::new()
         .set(
             Pirate::catchphrase,
