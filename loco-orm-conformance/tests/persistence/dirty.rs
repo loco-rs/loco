@@ -1157,8 +1157,8 @@ async fn dirty__test_partial_update_with_optimistic_locking() {
     }))
     .await;
     let person = person.unwrap();
-    // The insert is one statement here, in no savepoint (`WRAP`); the update is in one.
-    check("L382", &(sql.statements.len() + control + WRAP));
+    // Each write is one statement in a savepoint.
+    check("L382", &(sql.statements.len() + control));
     // `Person.where(id: person.id).update_all(first_name: "baz")`
     CountedPerson::filter(CountedPerson::id.eq(person.id))
         .change()
