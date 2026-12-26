@@ -1,4 +1,4 @@
-error: relation option `trough` is not supported here
+error: relation option `trough` is not supported here; `has_many` takes `foreign_key`, `scope`, `scope_with`, `scope_on`, `inverse_of`, `autosave`, `validate`, `presence`, `size`, `nested`, `readonly`, `strict_loading`, `deprecated`, `primary_key`, `dependent`, `ensuring_owner_was`, `through`, `source`, `source_type`, `disable_joins`, `as`, `foreign_type`, `counter_cache`, `before_add`, `after_add`, `before_remove`, `after_remove`
  --> tests/ui/associations__has_many_associations__test_invalid_key_raises_with_message_including_all_default_options.rs:7:25
   |
 7 | #[has_many(books: Book, trough = users)]
