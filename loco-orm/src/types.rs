@@ -1413,8 +1413,8 @@ where
 
 /// A JSON column read the way Rails reads one: stored text that is not valid JSON (or not the
 /// shape `T`) is `value: None`, and the text stays in `raw` (`payload` is `nil`,
-/// `payload_before_type_cast` is the text), where [`Json`] fails the load. Writing it back
-/// replaces the text (`update(payload: ..)`).
+/// `payload_before_type_cast` is the text), where [`Json`] fails the load; the failure goes to
+/// [`error_reporter`](crate::error_reporter). Writing it back replaces the text (`update(payload: ..)`).
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct LenientJson<T> {
     /// The document, or `None` when the stored text did not decode.
@@ -1459,7 +1459,21 @@ where
                 Some(doc) => doc.to_string(),
             },
         };
-        let value = serde_json::from_str(&raw).ok();
+        let value = match serde_json::from_str(&raw) {
+            Ok(value) => Some(value),
+            Err(e) => {
+                // The message of a value of the wrong shape quotes the value.
+                let message = if e.is_data() {
+                    let of = std::any::type_name::<T>();
+                    format!("not a `{of}` at line {} column {}", e.line(), e.column())
+                } else {
+                    e.to_string()
+                };
+                let message = format!("invalid JSON read as `None`: {message}");
+                crate::error_reporter::report(&Error::decode(index, message));
+                None
+            }
+        };
         Ok(Some(Self { value, raw }))
     }
     fn from_bind(bind: &Bind) -> Option<Self> {
@@ -1525,7 +1539,7 @@ impl<E: PartialEq> EnumHolds<E> for Option<E> {
 
 /// The Rails keys of an enum (`Post.states.keys`): every `#[db_enum]` names its variants by
 /// label, whatever the column stores. A text or native enum's label is its stored text; an
-/// integer or float enum's is the variant's `snake_case` name (`Archived` is `"archived"`).
+/// integer, float or boolean enum's is the variant's `snake_case` name (`Archived` is `"archived"`).
 pub trait EnumLabels: Sized + 'static {
     /// Every label, in declaration order.
     const LABELS: &'static [&'static str];
@@ -1546,6 +1560,27 @@ pub trait DbFloatEnum: Sized + Clone + Send + Sync + 'static {
     fn as_float(&self) -> f64;
     /// The variant for a stored float; `None` when no variant has exactly it.
     fn from_float(value: f64) -> Option<Self>;
+}
+
+/// An enum stored as a boolean (`#[db_enum(bool)]`): each variant names its stored value with
+/// `#[stored(true)]`, as in Rails' `enum :status, { enabled: true, disabled: false }`.
+pub trait DbBoolEnum: Sized + Clone + Send + Sync + 'static {
+    /// The stored boolean of every variant, in declaration order.
+    const VALUES: &'static [bool];
+    /// The stored boolean of this variant.
+    fn as_bool(&self) -> bool;
+    /// The variant for a stored boolean; `None` when no variant has it.
+    fn from_bool(value: bool) -> Option<Self>;
+}
+
+impl DbBoolEnum for bool {
+    const VALUES: &'static [Self] = &[true, false];
+    fn as_bool(&self) -> bool {
+        *self
+    }
+    fn from_bool(value: bool) -> Option<Self> {
+        Some(value)
+    }
 }
 
 /// Whether an expression can be NULL.
@@ -1603,8 +1638,27 @@ pub fn decode_required<T: SqlType>(
             column: column.to_string(),
             message: "NULL in a column declared NOT NULL".to_string(),
         }),
-        Err(e) => Err(e.in_column(model, column)),
+        Err(e) => Err(unread(row, index, e, model, column)),
     }
+}
+
+/// Why the column at `index` could not be read: the statement did not return it, or `error`.
+#[cold]
+fn unread(
+    row: &Row,
+    index: usize,
+    error: Error,
+    model: &'static str,
+    column: &'static str,
+) -> Error {
+    if row.lacks(index) {
+        return Error::Decode {
+            model,
+            column: column.to_owned(),
+            message: "the statement returned no column of that name".to_owned(),
+        };
+    }
+    error.in_column(model, column)
 }
 
 /// Decode a nullable column, naming the model and column on failure.
@@ -1616,7 +1670,7 @@ pub fn decode_nullable<T: SqlType>(
     model: &'static str,
     column: &'static str,
 ) -> Result<Option<T>> {
-    T::decode_optional(row, index).map_err(|e| e.in_column(model, column))
+    T::decode_optional(row, index).map_err(|e| unread(row, index, e, model, column))
 }
 
 /// [`decode_nullable`] for a `select_star` model: a column the result no longer has (it was removed after
@@ -1628,7 +1682,7 @@ pub fn decode_nullable_lenient<T: SqlType>(
     model: &'static str,
     column: &'static str,
 ) -> Result<Option<T>> {
-    if index >= row.len() {
+    if row.lacks(index) {
         return Ok(None);
     }
     decode_nullable::<T>(row, index, model, column)
@@ -1645,7 +1699,7 @@ pub fn decode_nullable_strict<T: SqlType>(
 ) -> Result<Option<T>> {
     T::decode(row, index).or_else(|e| match String::decode(row, index) {
         Ok(Some(text)) if text.trim().is_empty() => Ok(None),
-        _ => Err(e.in_column(model, column)),
+        _ => Err(unread(row, index, e, model, column)),
     })
 }
 

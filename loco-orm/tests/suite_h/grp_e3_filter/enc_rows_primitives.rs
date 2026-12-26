@@ -608,14 +608,20 @@ fn encryption__message_serializer__test_raises_a_typeerror_when_trying_to_deseri
         r#"{"p":["a"]}"#,
         r#"{"p":"YQ==","h":[1]}"#,
         r#"{"p":"YQ==","h":{"x":[1]}}"#,
-        r#"{"p":"YQ==","h":{"x":1.5}}"#,
-        r#"{"p":"YQ==","h":{"x":null}}"#,
     ] {
         assert_eq!(
             JsonSerializer::load(text).unwrap_err().kind(),
             ErrorKind::Decryption,
             "{text}"
         );
+    }
+    // Rails' `ALLOWED_VALUE_CLASSES` has `Float` and `NilClass`.
+    for (text, header) in [
+        (r#"{"p":"YQ==","h":{"x":1.5}}"#, Header::Float(1.5)),
+        (r#"{"p":"YQ==","h":{"x":null}}"#, Header::Null),
+    ] {
+        let message = JsonSerializer::load(text).unwrap();
+        assert_eq!(message.headers.get("x"), Some(&header), "{text}");
     }
 }
 
@@ -724,7 +730,7 @@ fn encryption__properties__test_defines_custom_accessors_for_some_default_proper
     p.add(COMPRESSED, true).unwrap();
     assert_eq!(p.iv(), Some(&[1u8, 2][..]));
     assert_eq!(p.auth_tag(), Some(&[3u8][..]));
-    assert_eq!(p.encrypted_data_key(), Some(&[4u8][..]));
+    assert_eq!(p.encrypted_data_key(), Some(&Header::Bytes(vec![4])));
     assert_eq!(p.encrypted_data_key_id(), Some("key-id"));
     assert!(p.compressed());
 }

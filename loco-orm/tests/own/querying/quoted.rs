@@ -1,0 +1,48 @@
+//! Values written as Rails writes them: the time of an instant, and headers of an encrypted message.
+use loco_orm::crypto::{Header, JsonSerializer, Message};
+use loco_orm::exec::DefaultTimezone;
+use loco_orm::msgpack::MessagePackSerializer;
+use loco_orm::raw::quoting::quoted_time;
+
+use super::support::alone;
+
+/// `test_quoted_time_dst_local`: the zone is asked about 1 January, whatever the date.
+#[test]
+fn the_time_of_an_instant_is_quoted_on_one_day() {
+    if !alone("TZ", "America/New_York") {
+        return;
+    }
+    let july = chrono::DateTime::parse_from_rfc3339("2000-07-01T00:00:00+04:30").unwrap();
+    assert_eq!(quoted_time(&july, DefaultTimezone::Local), "14:30:00");
+    assert_eq!(quoted_time(&july, DefaultTimezone::Utc), "19:30:00");
+}
+
+/// `Properties` takes a float and `nil` as well.
+#[test]
+fn a_header_holds_a_float_or_nothing() {
+    let mut message = Message::new(Some(b"x".to_vec()));
+    let headers = [
+        ("f", Header::from(123.5)),
+        ("w", Header::from(2.0)),
+        ("n", Header::Null),
+        ("i", Header::from(2)),
+    ];
+    for (name, header) in headers.clone() {
+        message.add_header(name, header).unwrap();
+    }
+    let text = JsonSerializer::dump(&message);
+    assert!(
+        text.contains(r#""h":{"f":123.5,"w":2.0,"n":null,"i":2}"#),
+        "{text}"
+    );
+    let read = [
+        JsonSerializer::load(&text).unwrap(),
+        MessagePackSerializer::load(&MessagePackSerializer::dump(&message)).unwrap(),
+    ];
+    for read in read {
+        assert_eq!(read, message);
+        for (name, header) in &headers {
+            assert_eq!(read.headers.get(name), Some(header));
+        }
+    }
+}

@@ -13,6 +13,7 @@
 #[path = "../support.rs"]
 mod support;
 
+mod arrays;
 mod builders;
 mod cached;
 mod calls;
@@ -31,6 +32,7 @@ mod rebuilt;
 mod references;
 mod removals;
 mod runs;
+mod small;
 mod spelling;
 mod stopped;
 mod tasks;

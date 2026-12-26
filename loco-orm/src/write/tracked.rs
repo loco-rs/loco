@@ -130,6 +130,15 @@ impl<M: Model + Clone> Tracked<M> {
         }
     }
 
+    /// `record`, changed from what `original` was.
+    #[cfg(feature = "msgpack")]
+    pub(crate) fn changed_from(original: M, record: M) -> Self {
+        let mut tracked = Self::new(original);
+        tracked.assigned = values(&record);
+        tracked.record = record;
+        tracked
+    }
+
     /// The record as it was when wrapped: `tracked.original().change().set(..).update().on(&db)` writes
     /// the in-place change (Rails `save`).
     #[must_use]
@@ -190,7 +199,7 @@ impl<M: Model + Clone> Tracked<M> {
     }
 
     /// Rails `valid?`: normalizes what changed in place, then runs the model's rules. A rule that
-    /// needs the database, such as `unique`, is left to the save.
+    /// needs the database, such as `uniqueness`, is left to the save.
     ///
     /// # Errors
     /// The errors the rules left.

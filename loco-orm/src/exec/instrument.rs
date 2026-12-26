@@ -1320,7 +1320,7 @@ impl Pending {
                 let taken = self
                     .receiver
                     .as_ref()
-                    .map_or(0, |receiver| receiver.taken());
+                    .map_or(0, super::receive::Receiver::taken);
                 Outcome::Returned(u64::try_from(taken + rows.len()).unwrap_or(u64::MAX))
             }
             Err(error) => Outcome::Failed(error),
@@ -1428,7 +1428,6 @@ enum Outcome<'a> {
 /// after it finished.
 ///
 /// [`Db::on_statement`]: crate::exec::Db::on_statement
-#[derive(Debug)]
 pub struct StatementEvent<'a> {
     sql: &'a str,
     binds: &'a [Value],
@@ -1543,12 +1542,16 @@ impl StatementEvent<'_> {
     }
 
     /// Rails' `payload[:name]`: the model and verb (`Book Load`, `Book Exists?`, `Book Count`,
-    /// `Book Pluck`, `Book Create`, `Book Update`, `Book Destroy`, `Book Update All`,
-    /// `Book Delete All`, `Book Eager Load`); `SCHEMA` for introspection; `None` when no
-    /// model owns the statement (raw SQL, transaction control).
+    /// `Book Sum`, `Book Pluck`, `Book Create`, `Book Update`, `Book Destroy`, `Book Update All`,
+    /// `Book Delete All`, `Book Eager Load`); `SCHEMA` for introspection; `TRANSACTION` for
+    /// transaction control; `None` when no model owns the statement (raw SQL).
     #[must_use]
     pub fn name(&self) -> Option<String> {
-        let label = self.label?;
+        let Some(label) = self.label else {
+            return self
+                .is_transaction_control()
+                .then(|| "TRANSACTION".to_owned());
+        };
         match name_part(label.kind) {
             NamePart::Verb(verb) => Some(format!("{} {verb}", label.model)),
             NamePart::Whole(name) => Some(name.into()),
@@ -1996,7 +1999,16 @@ const fn name_part(kind: crate::ast::StatementKind) -> NamePart {
         K::Schema => NamePart::Whole("SCHEMA"),
         K::Explain => NamePart::Whole("EXPLAIN"),
         K::Raw => NamePart::Model,
-        K::Load | K::EagerLoad | K::Exists | K::Count | K::Pluck => NamePart::Verb(read_verb(kind)),
+        K::Load
+        | K::EagerLoad
+        | K::Exists
+        | K::Count
+        | K::Sum
+        | K::Average
+        | K::Minimum
+        | K::Maximum
+        | K::Pluck
+        | K::Ids => NamePart::Verb(read_verb(kind)),
         _ => NamePart::Verb(write_verb(kind)),
     }
 }
@@ -2008,7 +2020,12 @@ const fn read_verb(kind: crate::ast::StatementKind) -> &'static str {
         K::EagerLoad => "Eager Load",
         K::Exists => "Exists?",
         K::Count => "Count",
+        K::Sum => "Sum",
+        K::Average => "Average",
+        K::Minimum => "Minimum",
+        K::Maximum => "Maximum",
         K::Pluck => "Pluck",
+        K::Ids => "Ids",
         _ => "Load",
     }
 }

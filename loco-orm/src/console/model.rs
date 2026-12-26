@@ -646,7 +646,7 @@ fn inspect(kind: &'static Kind, mut ast: SelectAst) -> ScriptResult<Dynamic> {
     let mut text = records
         .iter()
         .take(SHOWN)
-        .map(|record| kind.of(record, |record| record.inspect()))
+        .map(|record| kind.of(record, Held::inspect))
         .collect::<ScriptResult<Vec<String>>>()?;
     if records.len() > SHOWN {
         text.push("..".to_string());

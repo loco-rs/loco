@@ -633,15 +633,14 @@ impl Session {
             Some(row) => {
                 let table = row.get_string(0)?;
                 let parent = row.get_string(2)?.unwrap_or_default();
-                Err(Error::ForeignKeyViolation(Violation {
-                    constraint: None,
+                Err(Error::ForeignKeyViolation(Box::new(Violation {
                     message: format!(
                         "rows of `{}` reference missing rows of `{parent}` after a table rebuild",
                         table.as_deref().unwrap_or("?")
                     ),
                     table,
-                    column: None,
-                }))
+                    ..Violation::default()
+                })))
             }
         }
     }
@@ -787,8 +786,8 @@ impl<'a> Migrator<'a> {
         self
     }
 
-    /// Rails' `ActiveRecord.validate_migration_timestamps = false`: a version in the
-    /// at or past tomorrow's `YYYYMMDDHHMMSS`, is accepted.
+    /// Rails' `ActiveRecord.validate_migration_timestamps = false`: a version at or past
+    /// tomorrow's `YYYYMMDDHHMMSS` is accepted.
     #[must_use]
     pub const fn validate_migration_timestamps(mut self, on: bool) -> Self {
         self.validate_timestamps = on;

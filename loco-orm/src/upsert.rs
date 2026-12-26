@@ -580,6 +580,15 @@ impl<M: Writable, S: Ready, R> UpsertOn<M, S, R> {
         }
     }
 
+    /// Rails: `"Bulk " if inserts.many?`.
+    fn kind(&self) -> crate::ast::StatementKind {
+        if self.rows.len() < 2 {
+            crate::ast::StatementKind::Upsert
+        } else {
+            crate::ast::StatementKind::BulkUpsert
+        }
+    }
+
     /// Hash the passwords of the rows, before a transaction holds a connection.
     async fn hashed(mut self) -> Result<Self> {
         if let Some(refused) = self.refused.take() {
@@ -629,11 +638,12 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {
         E: Executor + Suits<MultiStatement>,
     {
         check_target::<M, E>(&self.target, self.target_where.is_some(), db).await?;
+        let kind = self.kind();
         let asts = self
             .hashed()
             .await?
             .statements(db.now(), bind_limit(db.dialect()), &[])?;
-        crate::write::run_asts(asts, db, (M::NAME, crate::ast::StatementKind::BulkUpsert)).await
+        crate::write::run_asts(asts, db, (M::NAME, kind)).await
     }
 
     /// Send the rows and return the rows the database stored, in input order. A row a
@@ -644,6 +654,7 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {
     {
         check_target::<M, E>(&self.target, self.target_where.is_some(), db).await?;
         let columns = column_names(crate::facts::facts::<M>());
+        let kind = self.kind();
         let asts = self
             .hashed()
             .await?
@@ -651,7 +662,8 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Bulk> {
         crate::write::fetch_asts(
             asts,
             db,
-            (M::NAME, crate::ast::StatementKind::BulkUpsert),
+            (M::NAME, kind),
+            crate::names::Names::whole::<M>,
             |row| M::__from_row(row, 0),
         )
         .await
@@ -698,15 +710,15 @@ impl<M: Writable, S: Ready> UpsertOn<M, S, Single> {
             .await?
             .statements(db.now(), bind_limit(dialect), &columns)?
         {
-            if let Some(row) = db
+            let rows = db
                 .__fetch(
                     crate::render::insert(&ast, dialect)?
                         .labelled(M::NAME, crate::ast::StatementKind::Upsert),
                 )
-                .await?
-                .first()
-            {
-                stored = Some(M::__from_row(row, 0)?);
+                .await?;
+            if let Some(row) = rows.into_iter().next() {
+                let row = crate::names::Names::whole::<M>().row(row)?;
+                stored = Some(M::__from_row(&row, 0)?);
             }
         }
         Ok(stored)

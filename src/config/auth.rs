@@ -105,7 +105,7 @@ pub fn uses_default_session_secret(config: &super::Config) -> bool {
 ///     # `store: redis` only. Defaults to the `cache` section's redis uri.
 ///     redis_uri: redis://127.0.0.1:6379
 /// ```
-#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[derive(Clone, Default, Deserialize, Serialize)]
 pub struct SessionConfig {
     /// The key material for signed (and encrypted) cookies, stretched with
     /// SHA-512. Defaults to [`DEV_SESSION_SECRET`] outside production.
@@ -159,6 +159,13 @@ pub struct SessionConfig {
     /// Redis connection URI for `store: redis`. Default: the uri of the
     /// `cache` section when that is a redis cache.
     pub redis_uri: Option<String>,
+}
+
+/// The secrets do not show.
+impl std::fmt::Debug for SessionConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        crate::credentials::masked_debug(f, "SessionConfig", self)
+    }
 }
 
 /// Where [`SessionConfig::store`] keeps the session.
@@ -271,7 +278,7 @@ pub enum OAuthTokenAuth {
 
 /// One OAuth provider. Every URL is overridable, for GitHub Enterprise,
 /// self-hosted providers and tests against a fake server.
-#[derive(Debug, Clone, Default, Deserialize, Serialize)]
+#[derive(Clone, Default, Deserialize, Serialize)]
 pub struct OAuthProviderConfig {
     /// The preset. Defaults from the provider's name (`github`, `google`);
     /// any other name needs `strategy: generic`.
@@ -314,8 +321,15 @@ pub struct OAuthProviderConfig {
     pub token_auth: Option<OAuthTokenAuth>,
 }
 
+/// The secrets do not show.
+impl std::fmt::Debug for OAuthProviderConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        crate::credentials::masked_debug(f, "OAuthProviderConfig", self)
+    }
+}
+
 /// JWT configuration structure.
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 pub struct JWT {
     /// The location(s) where JWT tokens are expected to be found during
     /// authentication. Can be a single location or an array of locations.
@@ -325,6 +339,13 @@ pub struct JWT {
     pub secret: String,
     /// The expiration time for authentication tokens
     pub expiration: u64,
+}
+
+/// The secrets do not show.
+impl std::fmt::Debug for JWT {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        crate::credentials::masked_debug(f, "JWT", self)
+    }
 }
 
 /// Defines the authentication mechanism for middleware.

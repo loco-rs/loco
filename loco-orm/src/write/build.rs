@@ -24,7 +24,7 @@ use crate::write::{NewRow, PartialRow, SKIP_VALIDATION};
 /// row must be given and was not is `Error::Validation` (`Blank`) when it is written.
 ///
 /// A nullable column set to `None` inserts NULL; one left unset is the database default.
-#[must_use = "a new record does nothing until `.create(db)` is awaited"]
+#[must_use = "a new record does nothing until `.create().on(&db)` is awaited"]
 pub struct Build<M> {
     values: Vec<(&'static str, Bind)>,
     /// `values` with the digest of an assigned password, once something has read it.
@@ -271,7 +271,7 @@ impl<M: Model> Build<M> {
         self.check_in(None)
     }
 
-    /// Like `validate`, and also the rules that query the database (`unique`), on `db`.
+    /// Like `validate`, and also the rules that query the database (`uniqueness`), on `db`.
     pub async fn validate_with<E: Executor>(&self, db: &E) -> Result<()> {
         let given = self.hashed.get().unwrap_or(&self.values).clone();
         let values = crate::password::settled::<M, _>(M::__generated(given)).await?;
@@ -427,7 +427,7 @@ fn unset(values: &[(&'static str, Bind)], column: &str) -> bool {
 
 /// The model's required columns (`Model::REQUIRED`) the values of a new row leave unset: a `belongs_to` whose key is unset
 /// `must exist`, any other column is `Blank`.
-pub(crate) fn missing(
+pub fn missing(
     model: &crate::facts::Facts,
     values: &[(&'static str, Bind)],
 ) -> Option<ValidationErrors> {
@@ -439,7 +439,7 @@ pub(crate) fn missing(
 
 /// `failed`, and the columns [`missing`] reports that no failed rule names yet. The parents come first, as
 /// Rails lists a `belongs_to` declared above the `validates` lines.
-pub(crate) fn add_missing(
+pub fn add_missing(
     model: &crate::facts::Facts,
     values: &[(&'static str, Bind)],
     failed: ValidationErrors,

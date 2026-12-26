@@ -110,7 +110,7 @@ notifications:
       Authorization: Bearer <%= get_env(name="WEBHOOK_TOKEN") %>
   email:
     to: [ops@example.com]
-    from: Alerts <alerts@example.com> # default: the mailer default sender
+    from: Alerts <alerts@example.com> # default: System <system@example.com>
   max_retries: 5         # default 5
   retry_backoff_secs: 10 # default 10; doubles on every retry, up to an hour
   timeout_secs: 10       # HTTP timeout per attempt, default 10

@@ -147,7 +147,7 @@ impl Generator<'_> {
                     quote! {
                         let mut __hops = #through_ty::hops();
                         #last
-                        __hops
+                        #p::chained_hops(__hops)
                     },
                     quote!(#through_ty::source_key(__source)),
                 )
@@ -243,6 +243,7 @@ impl Generator<'_> {
                                     from_col: #first,
                                     to_table: <#target as #p::Model>::TABLE,
                                     model: ::core::option::Option::Some(<#target as #p::Model>::NAME),
+                                    star: <#target as #p::Model>::STAR_COLUMNS,
                                     to_col: #to_first,
                                     extra: ::core::option::Option::None,
                                     scope: #p::default_hop_scope::<#target>(),
@@ -306,6 +307,7 @@ impl Generator<'_> {
                                     from_col: #first,
                                     to_table: <#target as #p::Model>::TABLE,
                                     model: ::core::option::Option::Some(<#target as #p::Model>::NAME),
+                                    star: <#target as #p::Model>::STAR_COLUMNS,
                                     to_col: <#target as #p::Keyed>::KEY_COLUMNS[0],
                                     extra: ::core::option::Option::None,
                                     scope: #p::default_hop_scope::<#target>(),
@@ -392,6 +394,7 @@ impl Generator<'_> {
                                 from_col: #from_first,
                                 to_table: <#target as #p::Model>::TABLE,
                                 model: ::core::option::Option::Some(<#target as #p::Model>::NAME),
+                                star: <#target as #p::Model>::STAR_COLUMNS,
                                 to_col: #first_to,
                                 extra: ::core::option::Option::None,
                                 scope: #p::default_hop_scope::<#target>(),
@@ -445,6 +448,7 @@ impl Generator<'_> {
                                     from_col: #column,
                                     to_table: <#target as #p::Model>::TABLE,
                                     model: ::core::option::Option::Some(<#target as #p::Model>::NAME),
+                                    star: <#target as #p::Model>::STAR_COLUMNS,
                                     to_col: #to_col,
                                     extra: ::core::option::Option::None,
                                     scope: #p::default_hop_scope::<#target>(),
@@ -475,10 +479,10 @@ impl Generator<'_> {
                             },
                             |join| quote!(#join),
                         );
-                        let self_col = relation.habtm_self.as_ref().map_or_else(
-                            || format!("{}_id", self.module.unraw()),
-                            syn::LitStr::value,
-                        );
+                        let self_col = relation
+                            .habtm_self
+                            .as_ref()
+                            .map_or_else(|| format!("{}_id", self.key_stem), syn::LitStr::value);
                         let other_col = relation.habtm_other.as_ref().map_or_else(
                             || {
                                 let last = match target {
@@ -505,6 +509,7 @@ impl Generator<'_> {
                                         from_col: <#model as #p::Keyed>::KEY_COLUMN,
                                         to_table: #join,
                                         model: ::core::option::Option::None,
+                                        star: ::core::option::Option::None,
                                         to_col: #self_col,
                                         extra: ::core::option::Option::None,
                                         scope: #p::HopScope::default(),
@@ -516,6 +521,7 @@ impl Generator<'_> {
                                         from_col: #other_col,
                                         to_table: <#target as #p::Model>::TABLE,
                                         model: ::core::option::Option::Some(<#target as #p::Model>::NAME),
+                                        star: <#target as #p::Model>::STAR_COLUMNS,
                                         to_col: <#target as #p::Keyed>::KEY_COLUMN,
                                         extra: ::core::option::Option::None,
                                         scope: #p::default_hop_scope::<#target>(),
@@ -538,6 +544,32 @@ impl Generator<'_> {
                             .as_ref()
                             .map_or_else(|| quote!(#model), |base| quote!(#base));
                         if let Some(field) = &relation.morph_as {
+                            let name = &relation.name;
+                            let text = format!(
+                                "`{name}`: `{field}` is a `#[polymorphic(.., id_text)]` reference: its text column cannot be compared with this model's key, so no relation can read it from this side",
+                            );
+                            let by_column = format!(
+                                "`{name}`: `{field}` holds a column of this model (`primary_key = ..` of the `#[polymorphic]` field): name the same column here, `as = {field}, primary_key = ..`",
+                            );
+                            let named = relation.primary_key.is_some();
+                            checks.push(quote! {
+                                const _: () = ::core::assert!(!#p::morph_key_is_text(<#target>::#field), #text);
+                                const _: () = ::core::assert!(#named || !#p::morph_is_by_column(<#target>::#field), #by_column);
+                            });
+                            if let Some(pk) = relation
+                                .primary_key
+                                .as_ref()
+                                .filter(|_| self.sti_base.is_none() && self.sti_within.is_empty())
+                                .and_then(|pk| self.fields.iter().find(|f| &f.ident == pk))
+                            {
+                                let column = &pk.column;
+                                checks.push(quote! {
+                                    const _: () = ::core::assert!(
+                                        #p::morph_links_by::<#model, _>(<#target>::#field, #column),
+                                        #by_column
+                                    );
+                                });
+                            }
                             for (stated, getter, what) in [
                                 (&relation.morph_type, quote!(morph_type_column), "kind"),
                                 (&relation.morph_key, quote!(morph_id_column), "key"),
@@ -561,7 +593,7 @@ impl Generator<'_> {
                             let fk = relation
                                 .foreign_key
                                 .clone()
-                                .unwrap_or_else(|| format_ident!("{}_id", self.module));
+                                .unwrap_or_else(|| format_ident!("{}_id", self.key_stem));
                             // The target's column, by its typed constant: a name the target lacks is a
                             // compile error (Rails: `UnknownAttributeError` at the first write), and a
                             // renamed column (`#[column(name = ..)]`) is read by its database name.
@@ -586,6 +618,7 @@ impl Generator<'_> {
                                     from_col: #from_col,
                                     to_table: <#target as #p::Model>::TABLE,
                                     model: ::core::option::Option::Some(<#target as #p::Model>::NAME),
+                                    star: <#target as #p::Model>::STAR_COLUMNS,
                                     to_col: #column,
                                     extra: ::core::option::Option::None,
                                     scope: #p::default_hop_scope::<#target>(),
@@ -604,7 +637,7 @@ impl Generator<'_> {
                             // `polymorphic_name` does (`Dog.toys` asks `owner_type = 'Animal'`).
                             // The reference may name the base or the subtype itself (its stored name is
                             // the base's either way), so the kind is left to inference.
-                            let hop = self.sti_within.first().map_or_else(|| quote!(#p::morph_hop::<#model, _>(<#target>::#field)), |base| quote!({
+                            let hop = self.family_base().map_or_else(|| quote!(#p::morph_hop::<#model, _>(<#target>::#field)), |base| quote!({
                                     use #p::MorphProbeSub as _;
                                     #p::MorphProbe::<#model, #base, _>::new(<#target>::#field).hop()
                                 }));
@@ -757,7 +790,7 @@ impl Generator<'_> {
             // target: its rows carry no seed of their own type.
             let inv = if relation.morph_as.is_some()
                 && relation.through.is_none()
-                && !self.sti_within.is_empty()
+                && self.family_base().is_some()
             {
                 quote!(#p::PolymorphicInverse)
             } else if relation.morph_as.is_some() && relation.through.is_none() {

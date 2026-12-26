@@ -47,7 +47,7 @@ area = "encryption"
 ruby = "test_validate_allowed_types_on_creation"
 class = "ActiveRecord::EncryptionPropertiesTest"
 kind = "test"
-status = "port"
+status = "compile-fail"
 decision = "D4052"
 tags = ["d1815:was:deferred(encryption)", "was:compile-fail"]
 
@@ -58,6 +58,6 @@ area = "encryption"
 ruby = "test_validate_allowed_types_setting_headers"
 class = "ActiveRecord::EncryptionPropertiesTest"
 kind = "test"
-status = "port"
+status = "compile-fail"
 decision = "D4052"
 tags = ["d1815:was:deferred(encryption)", "was:compile-fail"]

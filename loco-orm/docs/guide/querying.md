@@ -558,10 +558,16 @@ let one: Option<String> = Book::filter(Book::views.gt(1000)).select(Book::title)
 # Ok(()) }
 ```
 
-This is `select`, `pluck` and `pick` in one, but for the `eager_load` of a `has_many`: `select(..)` has one row per
-record there and `pluck` one per joined row, as in Rails. Rails `select(:isbn)` returns `Book`
+This is Rails' `select`, and `pluck` and `pick` of a query without `includes` or `eager_load`: `select(..)` has one row per
+record there and `pluck` one per joined row. Rails `select(:isbn)` returns `Book`
 objects whose other attributes raise `MissingAttributeError` when read; Loco returns
-`Vec<String>`. For wide rows, name the shape:
+`Vec<String>`.
+
+`pluck(..)` and `pick(..)` are methods of their own too. As in Rails, they read the relations of `includes` through a
+`LEFT JOIN`: `Author::query().includes(Author::books).pluck(Author::name)` has a name for each book, and one for an author
+without books, and a limit counts the authors. `select` and `preload` join nothing.
+
+For wide rows, name the shape:
 
 A named projection struct, `#[projection(Book)]` with `select_as` ([models-and-types, section 354](models-and-types.md#354-named-rows-deriverow-for-raw-sql-and-projection-with-select_as)):
 
@@ -1170,6 +1176,10 @@ the scope. Code in
 another module imports `BookScopes` to chain (`Book::available()` alone needs nothing).
 Apps write `#[scopes(crate = loco_rs::orm)]`, as with `#[model]`.
 
+`Query<Book>` is a query that loads nothing. A model with `default_load`, or one that is
+`strict_loading_by_default`, starts its queries from its own load list, and its scopes take and return
+`Query<Book, Book, <Book as Model>::DefaultLoads>`; a type alias keeps that short.
+
 `default_scope` and `unscoped`: see [section 50](#50-default-scope-unscoped-and-unscope).
 
 ## 16. Dynamic finders
@@ -1236,7 +1246,7 @@ reachable as `loco_orm::raw`).
 ```rust
 # use loco_orm::{prelude::*, raw, guide::bookstore::*};
 # async fn run(db: &Db) -> Result<()> {
-// Rows decode by position into a model or a tuple of column types.
+// Rows are read by column name into a model, or by position into a tuple of column types.
 let old: Vec<Book> = raw::query::<Book>("SELECT * FROM books WHERE year_published < ?")
     .bind(1950_i32)
     .all().on(db).await?;
@@ -1304,8 +1314,20 @@ let odd = Book::filter(raw::condition("books.id % 2 = ?").bind(1_i64)).count().o
 # Ok(()) }
 ```
 
-Raw SQL runs on the same executors, binds parameters and
-returns the same errors; a model or a tuple is read by position, a `#[derive(Row)]` struct by column name. Most escape hatches have `raw` in their name, so a project can count
+A model and a `#[derive(Row)]` struct find their columns by name, as Rails' `find_by_sql` does:
+
+- the order of the columns does not matter, and other columns beside them are not read;
+- a column of the struct that the statement did not return is an `Error::Decode` that names it, also when
+  its field is an `Option`: NULL would be a value the database never gave. Rails raises
+  `MissingAttributeError` when the attribute is read; a struct has every field, so it is an error at once;
+- an integer read into a `String` field is written out (`SELECT 7 AS title`);
+- names are compared as written (`AS "Title"` is not `title`);
+- of two columns with one name the last is read. `SELECT * FROM posts JOIN comments ..` read as a `Post` has
+  the id of the comment, in Rails too: select `posts.*`.
+
+A tuple has no names, and reads the columns as they come.
+
+Raw SQL runs on the same executors, binds parameters and returns the same errors. Most escape hatches have `raw` in their name, so a project can count
 them; `joins_sql`, `from_text` and the `with_text_cte` family on a query do not.
 
 ## 21. Existence of records
@@ -2131,6 +2153,8 @@ let (rows, count) = tokio::join!(posts.get(), count.get());
 # Ok(()) }
 ```
 
+A raw statement has it too: `raw::query::<Post>(sql).load_async()` is Rails' `async_find_by_sql`.
+
 On a pool that can run statements concurrently `load_async` spawns the query at once. A
 transaction holds its one connection, so there the query runs when the handle is first read;
 `load_now().on(db)` loads at the call, which is Rails' null executor. A calculation in the background
@@ -2485,8 +2509,8 @@ decodes the newest post's comments, not every post's.
 
 Rails' `find_by_sql("SELECT firms.*, AVG(accounts.credit_limit) AS avg_credit_limit ..")` returns a
 firm that also answers `avg_credit_limit`. A record has no field its struct does not declare, so the
-extra columns are read beside it: `raw::WithValues<M, (A,)>` is the model's columns (they come first,
-in the struct's order) followed by one to four values, by position.
+extra columns are read beside it: `raw::WithValues<M, (A,)>` is the model, its columns found by name, and
+a tuple of one to eight values: the last columns of the statement, so select them after `firms.*`.
 
 ```rust
 # use loco_orm::prelude::*;
@@ -2509,6 +2533,9 @@ assert_eq!(row.model, firm);   // the record
 assert_eq!(row.values.0, 52.5); // the virtual attribute
 # Ok(()) }
 ```
+
+A `#[derive(Row)]` struct in the place of the tuple reads the extra values by name too
+(`WithValues<Firm, Totals>`), wherever they stand in the statement.
 
 A value is `T` for a column that is never NULL and `Option<T>` for one that can be. An `AVG` of an
 integer column is a `NUMERIC` on Postgres and a `REAL` on SQLite: `CAST(.. AS DOUBLE PRECISION)` reads
@@ -3894,7 +3921,7 @@ Public names the topics of this page use that no earlier section names. Each is 
 | `cardinality` | `cardinality(self)`: the number of elements (0 for an empty array). |
 | `in_list_nullable` | Rails `where(col: [1, nil])` (`ArrayHandler`): the values that are there go in `IN (..)`, and a `None` among them adds `OR self IS NULL`. |
 | `in_values` | Arel's `attribute.in([..])`: always `self IN (..)`, even for one value (`in_list` writes `= v` for one, as Rails' `ArrayHandler` does). |
-| `not_in_range` | Arel's `not_between`: the rows outside a Rust range. |
+| `not_in_range` | Arel's `not_between`: the rows outside a Rust range. An infinite end is no bound, here and in `in_range`: `0.0..f64::INFINITY` is `>= 0.0`. |
 | `not_in_values` | Arel's `attribute.not_in([..])`: always `self NOT IN (..)`, even for one value. |
 | `to_dot` | The Graphviz text of this expression's node tree (Rails `Arel::Visitors::Dot`). |
 | `typed_as` | Read an expression through an attribute type, with no change to the SQL, as Rails types a plucked column or a select alias by the attribute of the same name. |

@@ -4,14 +4,14 @@
 //! compiled once: only the constructors and the `into_record`s know the model.
 
 use super::row::{Create as _, Destroys, Edit, New, Sets, Values};
-use super::{delete_boxed, delete_held, insert_row, started, update_boxed, Plan};
+use super::{declared, delete_boxed, delete_held, insert_steps, started, update_boxed, Plan};
 use crate::ast::Node;
 use crate::error::Result;
 use crate::exec::{Current, Erased};
 use crate::model::{Keyed, Model, Writable};
 
 /// A record to destroy or delete.
-pub(crate) struct Doomed(Box<dyn Destroys>);
+pub struct Doomed(Box<dyn Destroys>);
 
 impl Doomed {
     #[inline(always)]
@@ -28,12 +28,12 @@ impl Doomed {
     /// Rails `delete`, on the executor in scope: no callbacks, no cascade.
     pub(crate) async fn delete(self) -> Result<()> {
         let db = Current::get()?;
-        delete_held(&*self.0, Erased::new(&db)).await
+        delete_held(&*self.0, Erased::new(&db)).await.map(|_| ())
     }
 }
 
 /// A record to update, and the row once it is.
-pub(crate) struct Edited(Edit);
+pub struct Edited(Edit);
 
 impl Edited {
     /// `record` is the row as it was read, so a `lock_version` refuses a stale write.
@@ -60,7 +60,7 @@ impl Edited {
 }
 
 /// A row to insert, and the record once it is.
-pub(crate) struct Made(New);
+pub struct Made(New);
 
 impl Made {
     /// The row, and its values with those the model generates.
@@ -77,7 +77,8 @@ impl Made {
             None => given,
         };
         started(kind, &mut given);
-        insert_row(&mut self.0, given, tx).await?;
+        declared(&self.0, &tx)?;
+        insert_steps(&mut self.0, given, tx).await?;
         Ok(self)
     }
 

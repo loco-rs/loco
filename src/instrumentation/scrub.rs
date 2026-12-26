@@ -156,10 +156,10 @@ fn missed() -> bool {
 
 /// `text` without what it may quote.
 fn up_to_quote(text: &str) -> Cow<'_, str> {
-    match text.find(['"', '\'', '`']) {
-        Some(at) => Cow::Owned(format!("{}{FILTERED}", &text[..at])),
-        None => Cow::Borrowed(text),
-    }
+    text.find(['"', '\'', '`'])
+        .map_or(Cow::Borrowed(text), |at| {
+            Cow::Owned(format!("{}{FILTERED}", &text[..at]))
+        })
 }
 
 fn up_to_quotes(value: Value) -> Value {

@@ -52,7 +52,7 @@ src/
   views/                  your own response types: `common.rs` (ApiError) + one per scaffolded model, `PostView::new(&post)`
                           — either way, models never go on the wire directly
   jobs/                   Job impls (`perform_later`), registered in Hooks::jobs
-  mailers/                mailer structs + templates/
+  mailers/                mailer structs; their templates are in assets/views/<name>_mailer/
   tasks/                  Task impls (the `rake task` equivalent)
   initializers/           startup wiring
 config/<env>.yaml         all settings, incl. middleware and scheduler
@@ -111,11 +111,11 @@ If the index and recipes do not answer it, the framework source is already on
 disk as a Cargo dependency:
 
 ```sh
-cargo pkgid loco-rs                       # exact version in use
-ls ~/.cargo/registry/src/*/loco-rs-*/src  # the source tree
+cargo pkgid loco-rs                         # exact version in use
+ls ~/.cargo/registry/src/*/loco-core-*/     # the source tree; `loco-rs` only re-exports it
 ```
 
-Use this **last**, and grep a specific module — not the tree. It is ~36k lines,
+Use this **last**, and grep a specific module — not the tree. It is large,
 and it answers "how is the framework built," which is a *different question*
 from "how should my app be written." Framework internals use patterns
 application code must not copy. For "what does good app code look like," read

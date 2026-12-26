@@ -8,10 +8,10 @@ use loco_orm_conformance::oracle::{check_match, check_raised, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
 fn violation(message: &str) -> Error {
-    Error::ForeignKeyViolation(loco_orm::error::Violation {
+    Error::ForeignKeyViolation(Box::new(loco_orm::error::Violation {
         message: message.to_owned(),
         ..Default::default()
-    })
+    }))
 }
 
 #[tokio::test]

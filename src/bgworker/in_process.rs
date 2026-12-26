@@ -10,14 +10,15 @@ use std::{
     future::Future,
     sync::{
         atomic::{AtomicBool, AtomicU64, Ordering},
-        Mutex, MutexGuard, PoisonError,
+        Arc, Mutex, MutexGuard, OnceLock, PoisonError,
     },
 };
-#[cfg(feature = "cli")]
-use std::{sync::OnceLock, time::Instant};
 
-use futures_util::FutureExt as _;
-use tokio::sync::Notify;
+#[cfg(feature = "cli")]
+use std::time::Instant;
+
+use futures_util::{future::BoxFuture, FutureExt as _};
+use tokio::sync::{AcquireError, Notify, OwnedSemaphorePermit, Semaphore};
 
 use super::execution::Execution;
 use crate::{error_reporter::ErrorReporter, instrumentation::scrub, Error, Result};
@@ -44,8 +45,8 @@ struct Jobs {
 
 const PARTS: usize = 16;
 
-/// By id: the name, and whether the job has started. A delayed one waits for
-/// its time.
+/// By id: the name, and whether the job is due: it runs, or waits for its turn.
+/// A delayed one waits for its time.
 type Names = BTreeMap<u64, (&'static str, bool)>;
 
 /// On a cache line of its own.
@@ -133,6 +134,50 @@ impl Drop for Unfinished {
         self.jobs.part_of(self.id).remove(&self.id);
         if self.jobs.ending.load(Ordering::SeqCst) {
             self.jobs.changed.notify_waiters();
+        }
+    }
+}
+
+/// How many jobs of an app run at once, shared by the clones of its context.
+#[derive(Clone, Default)]
+pub struct Slots(Arc<OnceLock<Arc<Semaphore>>>);
+
+/// A job's place among the running ones, or in the line for one.
+pub enum Slot {
+    Held(OwnedSemaphorePermit),
+    Waiting(BoxFuture<'static, Result<OwnedSemaphorePermit, AcquireError>>),
+}
+
+impl Slots {
+    /// A slot, or a place in the line for one: they are given out in the order
+    /// of these calls. The first call sets how many there are.
+    pub fn line_up(&self, limit: impl FnOnce() -> usize) -> Slot {
+        let slots = self
+            .0
+            .get_or_init(|| Arc::new(Semaphore::new(limit().min(Semaphore::MAX_PERMITS))));
+        // A free slot is given to whoever waits first, so none is free here
+        // while another job waits.
+        if let Ok(slot) = slots.clone().try_acquire_owned() {
+            return Slot::Held(slot);
+        }
+        // The first poll takes the place. Unconstrained: a task that queued many
+        // jobs without a pause would otherwise be told to wait instead.
+        let mut slot = tokio::task::unconstrained(slots.clone().acquire_owned()).boxed();
+        match (&mut slot).now_or_never() {
+            Some(Ok(slot)) => Slot::Held(slot),
+            _ => Slot::Waiting(slot),
+        }
+    }
+}
+
+impl Slot {
+    /// Waits for the job's turn. The next job has its turn when the result is
+    /// dropped.
+    pub async fn turn(self) -> Option<OwnedSemaphorePermit> {
+        match self {
+            Self::Held(slot) => Some(slot),
+            // `Slots` are never closed, which is the only error.
+            Self::Waiting(slot) => slot.await.ok(),
         }
     }
 }
@@ -340,6 +385,47 @@ pub mod tests {
     pub fn has_started(name: &str) -> bool {
         let jobs = JOBS.unfinished();
         jobs.values().any(|job| *job == (name, true))
+    }
+
+    #[tokio::test]
+    async fn slots_are_given_out_in_the_order_of_the_calls() {
+        const JOBS: usize = 500;
+
+        let slots = Slots::default();
+        let (done, mut order) = tokio::sync::mpsc::unbounded_channel();
+        // More calls in one go than a task may make before it is told to pause.
+        for job in 0..JOBS {
+            let slot = slots.line_up(|| 1);
+            let done = done.clone();
+            tokio::spawn(async move {
+                // The later ones ask first.
+                sleep(Duration::from_millis((JOBS - job) as u64 / 50)).await;
+                let _slot = slot.turn().await.unwrap();
+                done.send(job).unwrap();
+            });
+        }
+        drop(done);
+        for job in 0..JOBS {
+            assert_eq!(order.recv().await, Some(job));
+        }
+    }
+
+    #[tokio::test]
+    async fn a_job_that_gives_up_its_place_or_panics_frees_the_slot() {
+        let slots = Slots::default();
+        let first = slots.line_up(|| 1);
+        let second = slots.line_up(|| 1);
+        let third = slots.line_up(|| 1);
+        assert!(matches!(first, Slot::Held(_)));
+        assert!(matches!(third, Slot::Waiting(_)));
+        drop(second);
+        let running = tokio::spawn(async move {
+            let _slot = first.turn().await;
+            panic!("out of paper");
+        });
+        running.await.unwrap_err();
+        assert!(third.turn().await.is_some());
+        assert!(matches!(slots.line_up(|| 1), Slot::Held(_)));
     }
 
     fn jobs() -> &'static Jobs {

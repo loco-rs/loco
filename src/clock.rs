@@ -14,7 +14,7 @@
 //! let expired = loco_rs::clock::now() > self.expires_at;
 //! ```
 //!
-//! and move it in tests (feature `testing`):
+//! and move it in tests:
 //!
 //! ```rust,ignore
 //! ctx.clock.travel(chrono::Duration::hours(2));
@@ -66,11 +66,10 @@ pub(crate) fn current() -> Option<Clock> {
 
 /// A source of the current time that tests can stop and move.
 ///
-/// In production it is the system clock. With the `testing` feature it
-/// gains `freeze`, `travel`,
-/// `travel_to` and `travel_back`. As
-/// in Rails, a clock that has travelled stands still until
-/// `travel_back`.
+/// In production it is the system clock. Tests move it with
+/// [`freeze`](Self::freeze), [`travel`](Self::travel),
+/// [`travel_to`](Self::travel_to) and [`travel_back`](Self::travel_back). As in
+/// Rails, a clock that has travelled stands still until `travel_back`.
 #[derive(Clone, Debug, Default)]
 pub struct Clock {
     state: Arc<State>,

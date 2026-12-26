@@ -322,7 +322,7 @@ pub fn prec<D: SqlDialect>(node: &Node) -> Prec {
         | Node::Collate(..)
         | Node::CountStar
         | Node::Star
-        | Node::TableStar(_)
+        | Node::TableStar(..)
         | Node::Regexp { .. } => Prec::Custom,
         Node::Logic(long) => logic::logic_prec::<D>(long),
         Node::TooDeep => Prec::Atom,
@@ -837,7 +837,7 @@ pub fn expr<D: SqlDialect, S: Sink>(node: &Node, out: &mut S) -> R {
         Node::Fragment { text, binds, .. } => return fragment(text, binds, out),
         Node::CountStar => out.push("COUNT(*)"),
         Node::Star => out.push_char('*'),
-        Node::TableStar(table) => {
+        Node::TableStar(table, _) => {
             out.ident(table);
             out.push(".*");
         }

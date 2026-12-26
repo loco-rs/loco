@@ -58,9 +58,10 @@ end
 # B03 promises chained with then.
 STEPS["B03"] = lambda do
   count = Post.async_count
-  pending = count.pending?
   doubled = count.then { |n| n * 2 }.then { |n| n + 1 }
-  { doubled: doubled.value, count: count.value, pending_before: pending,
+  # Whether it is pending before the read depends on the clock.
+  value = count.value
+  { doubled: doubled.value, count: value, pending_after: count.pending?,
     pluck: Post.where(author_id: 2).order(:id).async_pluck(:title).then { |t| t.map(&:upcase) }.value }
 end
 

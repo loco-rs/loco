@@ -129,11 +129,27 @@ async fn guide_owner_scope_preload(db: &Db) -> Result<()> {
     Ok(())
 }
 
+/// One member of a collection that is not loaded is read through the owner's scope too.
+async fn members_of_an_owner_scope(db: &Db) -> Result<()> {
+    let shops = Shop::query().order(Shop::id).all().on(db).await?;
+    let mut items = shops[1].assoc(Shop::own_items).collection();
+    let name = |entry: Option<loco_orm::write::Entry<Item>>| match entry {
+        Some(loco_orm::write::Entry::Stored(item)) => item.name,
+        _ => String::new(),
+    };
+    assert_eq!(name(items.nth(0).on(db).await?), "South Mug");
+    assert_eq!(name(items.last_entry().on(db).await?), "South Mug");
+    assert_eq!(items.take(5).on(db).await?.len(), 1);
+    assert!(!items.loaded());
+    Ok(())
+}
+
 #[tokio::test]
 async fn sqlite() -> Result<()> {
     let db = Db::connect("sqlite::memory:").await?;
     seed(&db, &SQLITE_DDL).await?;
     guide_owner_scope_preload(&db).await?;
+    members_of_an_owner_scope(&db).await?;
     statement_count(&db).await?;
     limited_order(&db).await?;
     hop_by_hop(&db).await?;
@@ -153,6 +169,7 @@ async fn postgres() -> Result<()> {
     let db = Db::connect(&url).await?;
     seed(&db, &POSTGRES_DDL).await?;
     guide_owner_scope_preload(&db).await?;
+    members_of_an_owner_scope(&db).await?;
     statement_count(&db).await?;
     limited_order(&db).await?;
     hop_by_hop(&db).await?;

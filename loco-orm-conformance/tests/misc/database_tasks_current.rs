@@ -11,11 +11,6 @@ use loco_orm_conformance::oracle::{known_gap, rails_skipped, unchecked, use_clas
 use loco_orm_conformance::prelude::*;
 use std::path::PathBuf;
 
-/// Something Rails has here and loco-orm lacks: the port stops, and the report records the gap.
-fn gap(slug: &str) -> bool {
-    known_gap(Dialect::Sqlite, slug) || known_gap(Dialect::Postgres, slug)
-}
-
 const ENVS: [&str; 3] = ["development", "test", "production"];
 
 struct World {
@@ -112,9 +107,6 @@ async fn tasks__database_tasks__test_creates_current_environment_database_with_u
     }
     let _cx = Cx::new(&[]).await;
     // Rails looks at no host here: only `create_all` leaves a remote database alone.
-    if gap("current-tasks-remote-host") {
-        return;
-    }
     let names = &["primary"];
     let r = DatabaseTasks::create_current(&remote(names), "production", false).await;
     check_held("L596", &["assert"], tried_remote(&r, names));
@@ -181,9 +173,6 @@ async fn tasks__database_tasks__test_establishes_connection_for_the_given_enviro
     }
     let _cx = Cx::new(&[]).await;
     let w = world("es_connection_for_the_given_environments", false);
-    if gap("create-current-connection") {
-        return;
-    }
     DatabaseTasks::create_current(&w.configs, "development", false)
         .await
         .unwrap();
@@ -223,9 +212,6 @@ async fn tasks__database_tasks__test_creates_current_environment_database_with_u
     }
     let _cx = Cx::new(&[]).await;
     // Rails looks at no host here: only `create_all` leaves a remote database alone.
-    if gap("current-tasks-remote-host") {
-        return;
-    }
     let names = &["primary", "secondary"];
     let r = DatabaseTasks::create_current(&remote(names), "production", false).await;
     check_held("L49", &["assert"], tried_remote(&r, names));
@@ -274,9 +260,6 @@ async fn tasks__database_tasks__test_establishes_connection_for_the_given_enviro
     }
     let _cx = Cx::new(&[]).await;
     let w = world("ection_for_the_given_environments_config", true);
-    if gap("create-current-connection") {
-        return;
-    }
     DatabaseTasks::create_current(&w.configs, "development", false)
         .await
         .unwrap();
@@ -333,9 +316,6 @@ async fn tasks__database_tasks__test_drops_current_environment_database_with_url
     }
     let _cx = Cx::new(&[]).await;
     // Rails looks at no host here: only `drop_all` leaves a remote database alone.
-    if gap("current-tasks-remote-host") {
-        return;
-    }
     let names = &["primary"];
     let r = DatabaseTasks::drop_current(&remote(names), "production", false).await;
     check_held("L902", &["assert"], tried_remote(&r, names));
@@ -452,9 +432,6 @@ async fn tasks__database_tasks__test_drops_current_environment_database_with_url
     }
     let _cx = Cx::new(&[]).await;
     // Rails looks at no host here: only `drop_all` leaves a remote database alone.
-    if gap("current-tasks-remote-host") {
-        return;
-    }
     let names = &["primary", "secondary"];
     let r = DatabaseTasks::drop_current(&remote(names), "production", false).await;
     check_held("L49", &["assert"], tried_remote(&r, names));

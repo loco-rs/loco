@@ -12,6 +12,5 @@ Steps: M01 STI, M02 encrypted lookup + uniqueness, M03 counter caches, M04 polym
 M05 has_many through with scopes, M06 enum + validations, M07 callback order and halt,
 M08 optimistic locking, M09 find_each / find_in_batches, M10 integrity.
 
-Encryption: Loco derives keys with HKDF, Rails with PBKDF2, so the stored `people.ssn` ciphertext
-differs by design (documented in `encryption.rs`). The table dump masks that one column
-(`scripts/corpus_diff.py`, RACY entry `medrecords`); every step compares decrypted values and lookups.
+Encryption: Loco derives keys as Rails does (PBKDF2), so the stored `people.ssn` ciphertext is compared with
+the rest of the table.

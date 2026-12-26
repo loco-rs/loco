@@ -17,8 +17,9 @@ use crate::error::fx::{FxHashMap, FxHashSet};
 use crate::error::{Error, Result};
 use crate::exec::Executor;
 use crate::expr::{Cond, IntoCond, IntoOrder};
-use crate::model::{Keyed, Model, Morph, MorphTo};
-use crate::query::{fetch_models, model_columns, plain_join, Query, TargetMeta};
+use crate::model::{ColumnInfo, Keyed, Model, Morph, MorphTo};
+use crate::names::Names;
+use crate::query::{fetch_models, plain_join, Query, TargetMeta};
 use crate::types::{Bind, CompositeKey, SqlType};
 
 /// The most keys one preload statement binds.
@@ -236,7 +237,8 @@ impl Plan {
                     let ast = (entry.build)(chunk);
                     if !ast.is_empty_set() {
                         let statement = crate::render::select(&ast, db.dialect())?;
-                        let mut read = db.__fetch(statement).await?;
+                        let mut read =
+                            Names::of_list(&ast.columns).rows(db.__fetch(statement).await?)?;
                         read.splice(..0, rows);
                         rows = read;
                     }
@@ -312,7 +314,7 @@ impl Fetched {
 
 /// A statement that reads `t.*` of its table (a middle stage of a through chain).
 const fn is_star(shape: &SelectAst) -> bool {
-    matches!(shape.columns.as_slice(), [Node::TableStar(_)])
+    matches!(shape.columns.as_slice(), [Node::TableStar(..)])
 }
 
 /// Two statements that differ only in the columns, one of them reading `t.*`.
@@ -356,6 +358,9 @@ pub trait Cardinality: Send + Sync + 'static {
         items: Vec<T>,
         model: &'static str,
     ) -> Result<Self::Wrap<T>>;
+    /// `collect` undone: the rows of a loaded relation.
+    #[doc(hidden)]
+    fn items<T: Clone + Debug + Send + Sync + 'static>(value: Self::Wrap<T>) -> Vec<T>;
     /// `of` on each item.
     #[doc(hidden)]
     fn map<A, B>(wrapped: Self::Wrap<A>, of: impl FnMut(A) -> B) -> Self::Wrap<B>
@@ -406,6 +411,14 @@ pub trait Cardinality: Send + Sync + 'static {
     ) -> Self::RowsInN<R>
     where
         Self: Sized;
+    /// What `record.related(rel)` answers for a record in the strict-loading mode `X`. It is looked up
+    /// on the cardinality, so that the compiler points at the argument when that is no relation.
+    #[doc(hidden)]
+    type RowsOf<R: Relation<Card = Self>, X: StrictMode>;
+    #[doc(hidden)]
+    fn rows_of<R: Relation<Card = Self>, X: StrictMode>(rows: X::Rows<R>) -> Self::RowsOf<R, X>
+    where
+        Self: Sized;
     /// The wrapped form of exactly one item.
     #[doc(hidden)]
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Self::Wrap<T>;
@@ -438,6 +451,19 @@ pub struct OptionalOne;
 #[derive(Clone, Copy, Debug)]
 #[doc(hidden)]
 pub struct Many;
+
+/// A record of a `#[model(wire)]` model, alone or with loaded relations: what a wire format writes and reads.
+#[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` has no wire format",
+    note = "the model of the record needs `#[model(wire)]`"
+)]
+pub trait WireRow: Clone + Send + Sync + 'static {
+    type Model: Model;
+    type Loads: LoadSet<Self::Model>;
+    fn __parts(&self) -> (&Self::Model, <Self::Loads as LoadSet<Self::Model>>::Values);
+    fn __join(model: Self::Model, values: <Self::Loads as LoadSet<Self::Model>>::Values) -> Self;
+}
 
 /// The rows of a relation to at most one record, shared by [`One`] and [`OptionalOne`].
 macro_rules! single_rows {
@@ -480,10 +506,18 @@ macro_rules! single_rows {
 }
 
 impl Cardinality for One {
+    type RowsOf<R: Relation<Card = Self>, X: StrictMode> = X::Rows<R>;
+    fn rows_of<R: Relation<Card = Self>, X: StrictMode>(rows: X::Rows<R>) -> X::Rows<R> {
+        rows
+    }
+
     single_rows!();
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = T;
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> T {
         item
+    }
+    fn items<T: Clone + Debug + Send + Sync + 'static>(value: T) -> Vec<T> {
+        vec![value]
     }
     type Seed<I: Relation<Card = Self>, N: LoadSet<I::Source>> = (Seeded<I>, N);
     fn seed<I: Relation<Card = Self>, N: LoadSet<I::Source>>(
@@ -508,10 +542,18 @@ impl Cardinality for One {
 }
 
 impl Cardinality for OptionalOne {
+    type RowsOf<R: Relation<Card = Self>, X: StrictMode> = X::Rows<R>;
+    fn rows_of<R: Relation<Card = Self>, X: StrictMode>(rows: X::Rows<R>) -> X::Rows<R> {
+        rows
+    }
+
     single_rows!();
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = Option<T>;
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Option<T> {
         Some(item)
+    }
+    fn items<T: Clone + Debug + Send + Sync + 'static>(value: Option<T>) -> Vec<T> {
+        value.into_iter().collect()
     }
     type Seed<I: Relation<Card = Self>, N: LoadSet<I::Source>> = (Seeded<I>, N);
     fn seed<I: Relation<Card = Self>, N: LoadSet<I::Source>>(
@@ -542,6 +584,11 @@ impl Cardinality for OptionalOne {
 pub struct Frozen<C>(std::marker::PhantomData<fn() -> C>);
 
 impl<C: Cardinality> Cardinality for Frozen<C> {
+    type RowsOf<R: Relation<Card = Self>, X: StrictMode> = X::Rows<R>;
+    fn rows_of<R: Relation<Card = Self>, X: StrictMode>(rows: X::Rows<R>) -> X::Rows<R> {
+        rows
+    }
+
     const SINGLE: bool = C::SINGLE;
     type Rows<M: Model> = crate::query::ReadonlyQuery<M>;
     fn rows<M: Model>(query: Query<M>) -> Self::Rows<M> {
@@ -574,6 +621,10 @@ impl<C: Cardinality> Cardinality for Frozen<C> {
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Self::Wrap<T> {
         C::single(crate::query::Readonly::new(item))
     }
+    fn items<T: Clone + Debug + Send + Sync + 'static>(value: Self::Wrap<T>) -> Vec<T> {
+        let rows = C::items(value).into_iter();
+        rows.map(crate::query::Readonly::__into_row).collect()
+    }
     type Seed<I: Relation<Card = Self>, N: LoadSet<I::Source>> = N;
     fn seed<I: Relation<Card = Self>, N: LoadSet<I::Source>>(
         _owner: &I::Target,
@@ -604,6 +655,11 @@ impl<C: Cardinality> Cardinality for Frozen<C> {
 impl<C: SingleCard> SingleCard for Frozen<C> {}
 
 impl Cardinality for Many {
+    type RowsOf<R: Relation<Card = Self>, X: StrictMode> = X::Rows<R>;
+    fn rows_of<R: Relation<Card = Self>, X: StrictMode>(rows: X::Rows<R>) -> X::Rows<R> {
+        rows
+    }
+
     const SINGLE: bool = false;
     type Rows<M: Model> = Query<M, M, M::DefaultLoads>;
     fn rows<M: Model>(query: Query<M>) -> Self::Rows<M> {
@@ -641,6 +697,9 @@ impl Cardinality for Many {
     type Wrap<T: Clone + Debug + Send + Sync + 'static> = Vec<T>;
     fn single<T: Clone + Debug + Send + Sync + 'static>(item: T) -> Vec<T> {
         vec![item]
+    }
+    fn items<T: Clone + Debug + Send + Sync + 'static>(value: Vec<T>) -> Vec<T> {
+        value
     }
     type Seed<I: Relation<Card = Self>, N: LoadSet<I::Source>> = N;
     fn seed<I: Relation<Card = Self>, N: LoadSet<I::Source>>(
@@ -688,6 +747,8 @@ pub struct Hop {
     pub to_table: &'static str,
     /// The model of the rows the link reaches (`None`: the join table of a `many_to_many`).
     pub model: Option<&'static str>,
+    /// The columns of that model when it is a `select_star` one ([`Model::STAR_COLUMNS`]).
+    pub star: Option<&'static [ColumnInfo]>,
     /// The column compared on it.
     pub to_col: &'static str,
     /// `(table, type column, stored type)`.
@@ -741,6 +802,11 @@ pub struct HopScope {
     /// reaches (`related` and a preload), not on a join. Not part of `is_empty`: a join
     /// ignores them.
     pub annotations: Vec<&'static str>,
+    /// Those of `annotations` that a joined read of the relation writes: its own scope's and the
+    /// target's default scope's, not those of the relations a `through` names (Rails).
+    pub own_annotations: Vec<&'static str>,
+    /// Those of the target's default scope.
+    pub default_annotations: Vec<&'static str>,
     /// The `#[soft_delete]` column of the link's target: its `IS NULL` term is in `filter`
     /// and `with_deleted` / `only_deleted` know which term to lift.
     pub soft: Option<&'static str>,
@@ -883,6 +949,12 @@ pub const OWNER_ONLY: &str =
 pub const WRITE_SCOPE_JOINS: &str =
     "a write along a relation whose scope joins another table would drop the join: read the rows with `record.related(..)` and write them yourself";
 
+/// Why a `dependent` over a `through` refuses a join model's scope with `limit`, `offset` or
+/// `having`: the write would drop them and touch rows the read never reaches.
+#[doc(hidden)]
+pub const WRITE_SCOPE_CUT: &str =
+    "a `dependent` over a `through` whose scope has a limit, an offset or a having would drop them: read the rows with `record.related(..)` and write them yourself";
+
 impl HopScope {
     /// Whether the scope changes nothing.
     #[must_use]
@@ -955,10 +1027,26 @@ impl HopScope {
         for note in other.annotations {
             crate::ast::add_note(&mut self.annotations, note);
         }
+        for note in other.own_annotations {
+            crate::ast::add_note(&mut self.own_annotations, note);
+        }
         for name in other.references {
             push_new(&mut self.references, name);
         }
     }
+}
+
+/// The links of a relation a `through` names, as part of the chain that runs over them: their
+/// annotations are no longer the relation's own.
+#[doc(hidden)]
+#[must_use]
+pub fn chained_hops(mut hops: Vec<Hop>) -> Vec<Hop> {
+    for hop in &mut hops {
+        hop.scope
+            .own_annotations
+            .clone_from(&hop.scope.default_annotations);
+    }
+    hops
 }
 
 /// The scope of the link a `through` relation runs over, when it takes the owner (`has_many
@@ -1028,6 +1116,7 @@ pub fn scope_last<M: Model, S, L: LoadSet<M>>(
     let (ast, loads) = f(Query::<M>::raw()).into_ast_and_loads();
     let (clauses, columns) = (ast.unscoped.clone(), ast.unscoped_columns.clone());
     let mut scope = hop_scope_of(ast);
+    scope.own_annotations.clone_from(&scope.annotations);
     scope.loads = ScopeLoads::of::<M, L>(loads, inverse);
     // `unscope(:order)` drops the order of the links before this one.
     scope.unorders = clauses.contains(&crate::ast::Clause::Order);
@@ -1079,6 +1168,8 @@ fn declared_scope(scoped: SelectAst, base: SelectAst) -> HopScope {
     scope.lead = Node::from_terms(added.clone());
     scope.unscopable = added;
     scope.unscopable_joins.clone_from(&scope.joins);
+    scope.own_annotations.clone_from(&scope.annotations);
+    scope.default_annotations.clone_from(&scope.annotations);
     scope
 }
 
@@ -1126,6 +1217,8 @@ fn hop_scope_of(ast: SelectAst) -> HopScope {
         unorders: false,
         first: false,
         annotations: ast.annotations,
+        own_annotations: Vec::new(),
+        default_annotations: Vec::new(),
         soft: None,
         unscopable: Vec::new(),
         unscopable_joins: Vec::new(),
@@ -1147,6 +1240,12 @@ pub const fn first_last(hops: &mut [Hop]) {
 
 /// Order, `DISTINCT` and annotations of the scopes along `hops`, target link first.
 pub(crate) fn apply_scope_shape(ast: &mut SelectAst, hops: &[Hop]) {
+    // One joined statement for all the links: Rails writes the relation's own notes alone.
+    if let Some(last) = hops.last() {
+        for note in &last.scope.own_annotations {
+            ast.annotate(note);
+        }
+    }
     let mut ordered = true;
     for (at, hop) in hops.iter().enumerate().rev() {
         if ordered {
@@ -1166,9 +1265,6 @@ pub(crate) fn apply_scope_shape(ast: &mut SelectAst, hops: &[Hop]) {
         }
         for text in &hop.scope.raw_joins {
             push_new(&mut ast.raw_joins, text.clone());
-        }
-        for note in &hop.scope.annotations {
-            ast.annotate(note);
         }
         // `unscope(:order)` in this link's scope drops the order of the links before it.
         ordered &= !hop.scope.unorders;
@@ -1567,9 +1663,9 @@ pub(crate) fn push_forward_joins<R: Relation>(
         // `ON`, then reads the scope's joins, and the conditions on their tables go to the `ON`
         // of the last of them.
         let (on, tail) = if hop.scope.joins.is_empty() && hop.scope.raw_joins.is_empty() {
-            (None, None)
+            (on_named(hop, from_name, name), None)
         } else {
-            scope_join_on(hop, from_name, name)
+            scope_join_on(hop, from_name, name).map_or((None, None), |(on, tail)| (Some(on), tail))
         };
         // Join text the scope adds follows the link; the conditions that are not on the
         // link's own table go to the statement's `WHERE`, where Rails reads them.
@@ -1584,12 +1680,10 @@ pub(crate) fn push_forward_joins<R: Relation>(
             }
             None
         };
-        let on = on
-            .or_else(|| on_named(hop, from_name, name))
-            .unwrap_or_else(|| {
-                ast.pending = Some(ALIASED_SCOPE);
-                hop.on_as(from_name, name)
-            });
+        let on = on.unwrap_or_else(|| {
+            ast.pending = Some(ALIASED_SCOPE);
+            hop.on_as(from_name, name)
+        });
         ast.joins.push(JoinAst {
             left,
             assoc: (hop_at + 1 == hops.len()).then(|| plural_name::<R>()),
@@ -1603,7 +1697,7 @@ pub(crate) fn push_forward_joins<R: Relation>(
             if let Some(why) = scope_mixed_term(hop) {
                 ast.pending = Some(why);
             }
-            match scope_joins_of(hop, &mut taken, hop_at + 1 < hops.len()) {
+            match scope_joins_of(hop, name, &mut taken, hop_at + 1 < hops.len()) {
                 Ok(joins) => ast.joins.extend(joins),
                 Err(why) => ast.pending = Some(why),
             }
@@ -1624,12 +1718,11 @@ pub(crate) fn push_forward_joins<R: Relation>(
 /// The `ON` of `hop` with its source read as `from` and its target as `name`; a scope on a
 /// target under an alias names the alias. `None` when the scope is not one `retable` rewrites.
 fn hop_join_on(hop: &Hop, from: &'static str, name: &'static str) -> Option<Node> {
-    if !hop.scope.joins.is_empty()
-        && let (Some(on), _) = scope_join_on(hop, from, name)
-    {
-        return Some(on);
+    if hop.scope.joins.is_empty() {
+        on_named(hop, from, name)
+    } else {
+        scope_join_on(hop, from, name).map(|(on, _)| on)
     }
-    on_named(hop, from, name)
 }
 
 /// The `ON` of a link read under `name`: its key and its whole scope condition (no scope joins).
@@ -1646,15 +1739,13 @@ fn on_named(hop: &Hop, from: &'static str, name: &'static str) -> Option<Node> {
 
 /// The `ON` of a link whose scope joins, and the conditions of the scope that name other
 /// tables than the link's target: the first is `key AND <own conditions>`, the second goes to the
-/// `ON` of the scope's last join. `(None, None)` when the link is read under an alias.
+/// `ON` of the scope's last join. Both name the target as `name`, and `None` is a condition that
+/// cannot be written so.
 fn scope_join_on(
     hop: &Hop,
     from: &'static str,
     name: &'static str,
-) -> (Option<Node>, Option<Node>) {
-    if name != hop.to_table || from != hop.from_table {
-        return (None, None);
-    }
+) -> Option<(Node, Option<Node>)> {
     let mut on = hop.on_as(from, name);
     let mut others: Option<Node> = None;
     if let Some(filter) = &hop.scope.filter {
@@ -1666,6 +1757,11 @@ fn scope_join_on(
                 term.columns_of().first(),
                 Some(Node::Column { table, .. }) if *table == hop.to_table
             );
+            let term = if name == hop.to_table {
+                term
+            } else {
+                term.retable(hop.to_table, name)?
+            };
             if own {
                 on = on.and(term);
             } else {
@@ -1673,16 +1769,17 @@ fn scope_join_on(
             }
         }
     }
-    (Some(on), others)
+    Some((on, others))
 }
 
-/// The joins `hop`'s scope adds, each read under a name `taken` does not hold. A table the
+/// The joins `hop`'s scope adds to its table, read as `link`, each under a name `taken` does not hold. A table the
 /// statement already reads is joined under Rails' alias (`alias_tracker.rb`): the second read is
 /// `<plural association name>_<link table>` (`posts_comments`), the third `..._2`, the fourth
 /// `..._3`, cut to 63 bytes; a link in the middle of a `through` chain adds `_join` to the base. The scope's conditions keep naming the table, as Rails leaves them,
 /// and the join's own `ON` follows the alias. `Err` when the join cannot be rewritten.
 fn scope_joins_of(
     hop: &Hop,
+    link: &'static str,
     taken: &mut Vec<&'static str>,
     intermediate: bool,
 ) -> std::result::Result<Vec<JoinAst>, &'static str> {
@@ -1699,6 +1796,10 @@ fn scope_joins_of(
             let alias = rails_alias(&base, taken);
             join.on = join.on.retable(name, alias).ok_or(SCOPE_JOIN_TAKEN)?;
             join.alias = Some(alias);
+        }
+        if link != hop.to_table {
+            // The scope's own joins reach from the link's table.
+            join.on = join.on.retable(hop.to_table, link).ok_or(ALIASED_SCOPE)?;
         }
         taken.push(join.alias.unwrap_or(join.table));
         out.push(join);
@@ -1738,11 +1839,7 @@ pub(crate) fn aliased_link(
     if let Some(why) = scope_mixed_term(hop) {
         return Err(why);
     }
-    let mut joins = scope_joins_of(hop, taken, false)?;
-    for join in &mut joins {
-        // The scope's own joins reach from the link's table, which is now read as `to`.
-        join.on = join.on.retable(hop.to_table, to).ok_or(UNREWRITTEN)?;
-    }
+    let mut joins = scope_joins_of(hop, to, taken, false)?;
     if let (Some(tail), Some(last)) = (tail, joins.last_mut()) {
         last.on = std::mem::replace(&mut last.on, Node::Const(true)).and(tail);
     }
@@ -1892,6 +1989,7 @@ pub(crate) fn disabled_joins(hops: &[Hop], owner: Bind) -> crate::ast::DisabledJ
             filter,
             order: hop.scope.order.clone(),
             distinct: hop.scope.distinct,
+            notes: hop.scope.annotations.clone(),
         });
     }
     let memory_order =
@@ -1900,6 +1998,7 @@ pub(crate) fn disabled_joins(hops: &[Hop], owner: Bind) -> crate::ast::DisabledJ
         links,
         owner,
         memory_order,
+        tail: None,
     }
 }
 
@@ -1999,7 +2098,7 @@ pub(crate) fn chain_select_in(
         if let Some(why) = scope_mixed_term(hop) {
             ast.pending = Some(why);
         }
-        match scope_joins_of(hop, &mut taken, at + 1 < hops.len()) {
+        match scope_joins_of(hop, names[at + 1], &mut taken, at + 1 < hops.len()) {
             Ok(joins) => ast.joins.extend(joins),
             Err(why) => ast.pending = Some(why),
         }
@@ -3395,6 +3494,7 @@ pub struct RelationInfo {
 #[doc(hidden)]
 #[allow(
     missing_debug_implementations,
+    clippy::struct_excessive_bools,
     reason = "function pointers and constants"
 )]
 pub struct RelationFacts {
@@ -3824,9 +3924,40 @@ pub trait Load<M: Model>: Clone + Send + Sync + 'static {
         false
     }
     /// Turn a preload into an `eager_load` of the same relation, because the query refers to its table (Rails
-    /// `eager_loading?`): the statement's join is pushed. Only a plain include with no nested loads can.
+    /// `eager_loading?`): the statement's join is pushed, and those of what is nested in it. Only a plain include can.
+    /// `from` is the name the table it starts from is read under.
     #[doc(hidden)]
-    fn promote(&mut self, _ast: &mut SelectAst) {}
+    fn promote(&mut self, _ast: &mut SelectAst, _from: Option<&'static str>) {}
+    /// Whether this load came with `includes`, which a query may read through a join.
+    #[doc(hidden)]
+    fn may_join(&self) -> bool {
+        false
+    }
+    /// The name of the polymorphic reference this loads: no one table can be joined for it.
+    #[doc(hidden)]
+    const POLYMORPHIC: Option<&'static str> = None;
+    /// Keep this load a statement of its own (Rails `preload`): no query turns it into a join.
+    #[doc(hidden)]
+    fn separate(&mut self, ast: &mut SelectAst) {
+        ast.separate.extend(Self::POLYMORPHIC);
+    }
+    /// Join the include for a `pluck` (Rails `has_include?`), what is nested in it too. `from` is the name the
+    /// table it starts from is read under.
+    #[doc(hidden)]
+    fn join_values(&mut self, ast: &mut SelectAst, _from: Option<&'static str>) {
+        if Self::POLYMORPHIC.is_some_and(|name| !ast.separate.contains(&name)) {
+            self.mark_joined(ast);
+        }
+    }
+    /// Mark the include and what is nested in it as joined. What a join cannot do makes the query invalid.
+    #[doc(hidden)]
+    fn mark_joined(&mut self, ast: &mut SelectAst) {
+        if let Some(name) = Self::POLYMORPHIC {
+            ast.invalid = Some(format!(
+                "Cannot eagerly load the polymorphic association :{name}: `pluck` reads `includes({name})` through a join, use `preload` or leave it out"
+            ));
+        }
+    }
     /// Join the tables of an `eager_load` this load reads from the parent statement.
     #[doc(hidden)]
     fn eager_joins(&self, _ast: &mut SelectAst, _from: Option<&'static str>) {}
@@ -3898,7 +4029,18 @@ pub trait LoadSet<M: Model>: Clone + Send + Sync + Sized + 'static {
     fn size(&self) -> usize;
     /// [`Load::promote`] for every load of the set.
     #[doc(hidden)]
-    fn promote(&mut self, _ast: &mut SelectAst) {}
+    fn promote(&mut self, _ast: &mut SelectAst, _from: Option<&'static str>) {}
+    /// [`Load::may_join`] of any load of the set.
+    #[doc(hidden)]
+    fn may_join(&self) -> bool {
+        false
+    }
+    /// [`Load::join_values`] for every load of the set, the oldest first.
+    #[doc(hidden)]
+    fn join_values(&mut self, _ast: &mut SelectAst, _from: Option<&'static str>) {}
+    /// [`Load::mark_joined`] for every load of the set.
+    #[doc(hidden)]
+    fn mark_joined(&mut self, _ast: &mut SelectAst) {}
     /// Plan the members that group (see [`Load::groups`]).
     #[doc(hidden)]
     fn plan_grouped(&self, parents: &[M], plan: &mut Plan);
@@ -4075,9 +4217,20 @@ where
     fn size(&self) -> usize {
         1 + self.1.size()
     }
-    fn promote(&mut self, ast: &mut SelectAst) {
-        Load::promote(&mut self.0, ast);
-        self.1.promote(ast);
+    fn promote(&mut self, ast: &mut SelectAst, from: Option<&'static str>) {
+        self.1.promote(ast, from);
+        Load::promote(&mut self.0, ast, from);
+    }
+    fn may_join(&self) -> bool {
+        self.0.may_join() || self.1.may_join()
+    }
+    fn join_values(&mut self, ast: &mut SelectAst, from: Option<&'static str>) {
+        self.1.join_values(ast, from);
+        self.0.join_values(ast, from);
+    }
+    fn mark_joined(&mut self, ast: &mut SelectAst) {
+        self.1.mark_joined(ast);
+        self.0.mark_joined(ast);
     }
     fn plan_grouped(&self, parents: &[M], plan: &mut Plan) {
         // Oldest include first: the set nests the newest `includes` at the head, and Rails reads in
@@ -4117,7 +4270,11 @@ where
     }
     fn eager_columns(&self) -> Vec<Node> {
         let mut columns = self.0.eager_columns();
-        columns.extend(self.1.eager_columns());
+        let rest = self.1.eager_columns();
+        if shared_columns(&columns, &rest).is_some() {
+            return rest;
+        }
+        columns.extend(rest);
         columns
     }
     fn eager_many(&self) -> bool {
@@ -4136,8 +4293,12 @@ where
         db: &E,
     ) -> impl Future<Output = Result<Vec<Self::Values>>> + Send {
         async move {
-            let skip = self.0.eager_columns().len();
-            let heads = erased(self.0.load_rows(parents, groups, rows, offset, db)).await?;
+            let columns = self.0.eager_columns();
+            let (at, skip) = match shared_columns(&columns, &self.1.eager_columns()) {
+                Some(at) => (at, 0),
+                None => (0, columns.len()),
+            };
+            let heads = erased(self.0.load_rows(parents, groups, rows, offset + at, db)).await?;
             let tails = self
                 .1
                 .load_rows(parents, groups, rows, offset + skip, db)
@@ -4145,6 +4306,15 @@ where
             Ok(heads.into_iter().zip(tails).collect())
         }
     }
+}
+
+/// Where in `rest` the columns of an `eager_load` are already: the relation is in the list twice (a query merged
+/// with itself), and both read the same ones.
+fn shared_columns(columns: &[Node], rest: &[Node]) -> Option<usize> {
+    if columns.is_empty() {
+        return None;
+    }
+    rest.windows(columns.len()).position(|run| run == columns)
 }
 
 /// What one load of a nested list adds to the scope of an `eager_load`: nothing for a
@@ -4241,6 +4411,12 @@ where
     fn eager_joins(&self, ast: &mut SelectAst, from: Option<&'static str>) {
         self.0.eager_joins(ast, from);
     }
+    fn join_values(&mut self, ast: &mut SelectAst, from: Option<&'static str>) {
+        self.0.join_values(ast, from);
+    }
+    fn promote(&mut self, ast: &mut SelectAst, from: Option<&'static str>) {
+        self.0.promote(ast, from);
+    }
     fn load_rows<E: Executor>(
         &self,
         parents: &[R::Source],
@@ -4306,6 +4482,8 @@ pub struct Include<R: Relation, N = ()> {
     order: Vec<OrderAst>,
     /// Read from the parent statement's own JOIN (`Query::eager_load`).
     joined: bool,
+    /// Always a statement of its own (`Query::preload`).
+    separate: bool,
     /// The alias the joined target is read under (`Query::eager_load_as`).
     alias: Option<&'static str>,
     /// The alias a nested `eager_load` chose for a table the statement already read (Rails'
@@ -4332,6 +4510,7 @@ impl<R: Relation, N: Clone> Clone for Include<R, N> {
             filter: self.filter.clone(),
             order: self.order.clone(),
             joined: self.joined,
+            separate: self.separate,
             alias: self.alias,
             auto_alias: self.auto_alias.clone(),
             pool: self.pool.clone(),
@@ -4353,6 +4532,7 @@ impl<R: Relation> Include<R, ()> {
             filter: None,
             order: Vec::new(),
             joined: false,
+            separate: false,
             alias: None,
             auto_alias: std::sync::OnceLock::new(),
             pool: Vec::new(),
@@ -4367,6 +4547,7 @@ impl<R: Relation> Include<R, ()> {
     pub(crate) fn joined_as(alias: &'static str) -> Self {
         Self {
             joined: true,
+            separate: false,
             alias: Some(alias),
             ..Self::new()
         }
@@ -4383,6 +4564,7 @@ impl<R: Relation> Include<R, ()> {
     pub(crate) fn joined(deleted: Option<Deleted>) -> Self {
         Self {
             joined: true,
+            separate: false,
             deleted,
             ..Self::new()
         }
@@ -4416,6 +4598,7 @@ impl<R: Relation, N> Include<R, N> {
             filter: self.filter,
             order: self.order,
             joined: self.joined,
+            separate: self.separate,
             alias: self.alias,
             auto_alias: self.auto_alias,
             pool: self.pool,
@@ -4498,7 +4681,7 @@ impl<R: Relation, N> Include<R, N> {
     }
 
     /// At most `n` target rows for each parent, the first `n` in the include's `order`
-    /// (Rails `limit_per_parent`): one statement numbers the rows
+    /// (Active Record has no counterpart): one statement numbers the rows
     /// `ROW_NUMBER() OVER (PARTITION BY <owner key> ORDER BY ..)` and keeps the numbers `<= n`.
     #[must_use]
     pub const fn limit_per_parent(mut self, n: u64) -> Self {
@@ -4739,7 +4922,7 @@ where
                 .map(|c| crate::pg_func::read_node(Node::column(alias, c.name), c.logical))
                 .collect()
         } else {
-            model_columns(crate::facts::facts::<R::Target>())
+            crate::query::named_columns(crate::facts::facts::<R::Target>())
         };
         columns.extend(self.nested.eager_columns());
         columns
@@ -4749,18 +4932,62 @@ where
         self.joined && (!<R::Card as Cardinality>::SINGLE || self.nested.eager_many())
     }
 
-    fn promote(&mut self, ast: &mut SelectAst) {
-        let plain = self.filter.is_none()
+    fn may_join(&self) -> bool {
+        !self.joined && !self.separate
+    }
+
+    fn separate(&mut self, _ast: &mut SelectAst) {
+        self.separate = true;
+    }
+
+    fn mark_joined(&mut self, ast: &mut SelectAst) {
+        if self.separate {
+            return;
+        }
+        if self.filter.is_some()
+            || !self.order.is_empty()
+            || !self.pool.is_empty()
+            || self.per_parent.is_some()
+        {
+            ast.invalid = Some(format!(
+                "`pluck` reads `includes({})` through a join, which has no `filter`, `order`, `available` or limit of its own: use `preload`, or leave it out",
+                R::NAME
+            ));
+        }
+        self.joined = true;
+        self.nested.mark_joined(ast);
+    }
+
+    fn join_values(&mut self, ast: &mut SelectAst, from: Option<&'static str>) {
+        if self.joined {
+            let name = self.read_alias().unwrap_or(<R::Target as Model>::TABLE);
+            self.nested.join_values(ast, Some(name));
+        } else if !self.separate {
+            self.mark_joined(ast);
+            if ast.invalid.is_none() {
+                self.eager_joins(ast, from);
+            }
+        }
+    }
+
+    fn promote(&mut self, ast: &mut SelectAst, from: Option<&'static str>) {
+        let plain = !self.separate
+            && self.filter.is_none()
             && self.order.is_empty()
             && self.pool.is_empty()
+            && self.per_parent.is_none()
             && self.alias.is_none()
-            && self.nested.size() == 0
             && !R::DISABLE_JOINS
             && !R::OWNER_SCOPED
             && !R::LINK_OWNER_SCOPED;
-        if !self.joined && plain && !self.hop_mode() {
+        if !self.joined && plain {
             self.joined = true;
-            self.eager_joins(ast, None);
+            // What is nested is not joined yet: this pushes the link of this relation alone.
+            self.eager_joins(ast, from);
+        }
+        if self.joined {
+            let name = self.read_alias().unwrap_or(<R::Target as Model>::TABLE);
+            self.nested.promote(ast, Some(name));
         }
     }
 
@@ -4825,7 +5052,7 @@ where
 
 // ---- hop-by-hop through preload ------------------------------------------------------
 
-/// Whether a link is read by a plain statement of its own table: no polymorphic type, no
+/// Whether a link is read by a plain statement of its own table: no
 /// composite key, no scope part a single-table statement cannot hold, a key decoder stamped.
 fn hop_walkable(hop: &Hop) -> bool {
     hop.rest.is_empty()
@@ -4843,15 +5070,17 @@ fn stage_select(t: TargetMeta, hops: &[Hop], k: usize, keys: Option<&[Bind]>) ->
     let table = hop.to_table;
     let matched = Node::column(table, hop.to_col);
     let columns = if k + 1 == hops.len() {
-        let mut columns = t.columns_nodes();
         // The key is read from the model's own column when the target has it (Rails: `t.*`).
-        if target_slot(t, table, hop.to_col).is_none() {
+        if target_slot(t, table, hop.to_col).is_some() {
+            t.columns_nodes()
+        } else {
+            let mut columns = t.named_nodes();
             columns.push(matched.clone());
+            columns
         }
-        columns
     } else {
         // A middle table has no model here: `t.*`, and the keys are found by name.
-        vec![Node::TableStar(table)]
+        vec![Node::TableStar(table, hop.star)]
     };
     let mut ast = SelectAst::new(table, columns);
     ast.model = hop.model;
@@ -4880,9 +5109,9 @@ fn stage_select(t: TargetMeta, hops: &[Hop], k: usize, keys: Option<&[Bind]>) ->
     if k + 1 == hops.len() && hop.scope.distinct {
         ast.distinct = true;
     }
-    // The relation's own `annotate` comment rides every stage it reads.
-    if let Some(last) = hops.last() {
-        for note in &last.scope.annotations {
+    // The link's own `annotate` comment, then the relation's, which rides every stage it reads.
+    for hop in [Some(hop), hops.last()].into_iter().flatten() {
+        for note in &hop.scope.annotations {
             ast.annotate(note);
         }
     }
@@ -5012,7 +5241,7 @@ async fn read_reached<E: Executor>(
             continue;
         }
         let statement = crate::render::select(&ast, db.dialect())?;
-        for row in db.__fetch(statement).await? {
+        for row in Names::of_list(&ast.columns).rows(db.__fetch(statement).await?)? {
             if let Some(key) = decode_next(&row, width)? {
                 out.push((key, row));
             }
@@ -5094,7 +5323,7 @@ async fn read_target_chunks<E: Executor>(
             continue;
         }
         let statement = crate::render::select(&ast, db.dialect())?;
-        let read = db.__fetch(statement).await?;
+        let read = Names::of_list(&ast.columns).rows(db.__fetch(statement).await?)?;
         // The usual one chunk hands its rows on as read.
         if rows.is_empty() {
             rows = read;
@@ -5223,15 +5452,19 @@ fn select_of(
     per_parent: Option<u64>,
     chunk: &[Bind],
 ) -> SelectAst {
-    let mut columns = t.columns_nodes();
     // Built once: a default scope is a function and a read applies it once.
     let mut hops = base.to_vec();
     apply_deleted(&mut hops, deleted);
     let (mut ast, first) = chain_select_hops(&hops, t.table, Vec::new());
-    if owner_slot(t, base) == t.columns.len() {
-        columns.extend(flat_columns(first.clone()));
+    let keyed = owner_slot(t, base) == t.columns.len();
+    ast.columns = if keyed || per_parent.is_some() {
+        t.named_nodes()
+    } else {
+        t.columns_nodes()
+    };
+    if keyed {
+        ast.columns.extend(flat_columns(first.clone()));
     }
-    ast.columns = columns;
     let partition = flat_columns(first.clone());
     ast.and_filter(match chunk {
         [key] => eq_key(first, key.clone()),
@@ -5264,7 +5497,7 @@ fn windowed_per_parent(
     const NUMBER: &str = "__rn";
     const OWNERS: [&str; 4] = ["__o0", "__o1", "__o2", "__o3"];
     let own = t.columns.len();
-    let mut outer_columns = t.columns_nodes();
+    let mut outer_columns = t.named_nodes();
     let mut keys: Vec<Node> = Vec::new();
     for (i, column) in inner.columns.split_off(own).into_iter().enumerate() {
         let alias = OWNERS.get(i).copied().unwrap_or("__o3");
@@ -6076,6 +6309,9 @@ where
             // only a nested joined level reads them.
             let mut target_rows: Vec<Vec<usize>> = Vec::new();
             let mut spans = Vec::with_capacity(groups.len());
+            // The keys whose callbacks ran: two parents may reach one target, which Rails
+            // builds once. Only a model with callbacks reads it.
+            let mut found: FxHashSet<BindKey> = FxHashSet::default();
             for group in groups {
                 let start = flat.len();
                 let mut seen: Vec<(crate::types::Bind, usize)> = Vec::new();
@@ -6086,7 +6322,8 @@ where
                     if !joined_present(row, offset, &present)? {
                         continue;
                     }
-                    let target = <R::Target as Model>::__found(row, offset)?;
+                    let target = <R::Target as Model>::__from_row(row, offset)?;
+                    let mut known = false;
                     if let Some(key) = target.__key_bind().map(|(_, bind)| bind) {
                         if let Some((_, at)) = seen.iter().find(|(known, _)| *known == key) {
                             if joined {
@@ -6094,7 +6331,11 @@ where
                             }
                             continue;
                         }
+                        known = <R::Target as Model>::HOOKED && !found.insert(bkey(&key));
                         seen.push((key, flat.len()));
+                    }
+                    if !known {
+                        target.__run_found();
                     }
                     if joined {
                         target_rows.push(vec![index]);
@@ -6254,7 +6495,7 @@ pub trait RelationOps: Relation {
         Include::<Self, ()>::new().filter(condition)
     }
 
-    /// At most `n` target rows for each parent (Rails `limit_per_parent`): the first `n`
+    /// At most `n` target rows for each parent: the first `n`
     /// in the include's `order`, in one statement.
     fn limit_per_parent(self, n: u64) -> Include<Self, ()> {
         Include::<Self, ()>::new().limit_per_parent(n)
@@ -6425,8 +6666,8 @@ pub trait RelationOps: Relation {
         Ok(Cond::from_node(eq_sets(hop.from_table, sets)))
     }
 
-    /// Source rows that have no related row. One link is `NOT EXISTS`; a `through` chain follows
-    /// Rails' `where.missing`, a `LEFT OUTER JOIN` along the whole chain with the last table's
+    /// Source rows that have no related row. As Rails'
+    /// `where.missing`, a `LEFT OUTER JOIN` along the whole chain with the last table's
     /// key `IS NULL`: a row is reported when any link on some path dead-ends, so an owner with
     /// one empty middle row is missing even if its other middle rows lead somewhere.
     /// A query's `filter` writes exactly that join, so the rows repeat as Rails' do; inside
@@ -6589,6 +6830,7 @@ fn morph_hop_of<S: Keyed, K: Keyed, P: MorphTo<K>>(_field: P) -> Hop {
         from_col: S::KEY_COLUMN,
         to_table: table,
         model: Some(<P::Model as Model>::NAME),
+        star: <P::Model as Model>::STAR_COLUMNS,
         to_col: P::ID_COLUMN,
         extra: Some((table, P::TYPE_COLUMN, P::STORED)),
         scope: default_hop_scope::<P::Model>(),
@@ -6606,6 +6848,28 @@ pub const fn morph_type_column<S: Keyed, P: MorphTo<S>>(_field: P) -> &'static s
 #[doc(hidden)]
 pub const fn morph_id_column<S: Keyed, P: MorphTo<S>>(_field: P) -> &'static str {
     P::ID_COLUMN
+}
+
+/// Whether a `#[polymorphic]` field is declared `id_text`: no statement can compare its column with
+/// the keys of its targets.
+#[doc(hidden)]
+pub const fn morph_key_is_text<P: Morph>(_field: P) -> bool {
+    P::TEXT_KEY
+}
+
+/// Whether a `#[polymorphic]` field holds a column of its targets (`primary_key = column`).
+#[doc(hidden)]
+pub const fn morph_is_by_column<P: Morph>(_field: P) -> bool {
+    P::BY_COLUMN
+}
+
+/// Whether a `#[polymorphic]` field holds `column` of `S` when it points at one.
+#[doc(hidden)]
+pub const fn morph_links_by<S: Keyed, P: MorphTo<S>>(_field: P, column: &str) -> bool {
+    match P::LINK_COLUMN {
+        Some(held) => same_str(held, column),
+        None => true,
+    }
 }
 
 /// Whether the column a reference names holds the text `id`. A column that is no `String` has its own compile error.
@@ -6657,11 +6921,13 @@ pub fn morph_source_hop<T: Keyed, P: MorphTo<T>>(_field: P) -> Hop {
     let table = <P::Model as Model>::TABLE;
     Hop {
         from_table: table,
-        key: None,
+        // The text of a column of the target, whatever the key of the relation is.
+        key: P::LINK_COLUMN.map(|_| decode_key::<String> as KeyFn),
         from_col: P::ID_COLUMN,
         to_table: T::TABLE,
         model: Some(T::NAME),
-        to_col: T::KEY_COLUMN,
+        star: T::STAR_COLUMNS,
+        to_col: P::LINK_COLUMN.unwrap_or(T::KEY_COLUMN),
         extra: Some((table, P::TYPE_COLUMN, P::STORED)),
         scope: default_hop_scope::<T>(),
         rest: &[],
@@ -6992,6 +7258,7 @@ where
     N: UnderSet<B::Value>,
 {
     type Value = MorphLoaded<B::Value, N::Values>;
+    const POLYMORPHIC: Option<&'static str> = B::POLYMORPHIC;
     type Mode<T: StrictMode> = T;
 
     fn load<E: Executor>(
@@ -7687,6 +7954,7 @@ mod scope_join_tests {
             from_col: "id",
             to_table: "items",
             model: None,
+            star: None,
             to_col: "shop_id",
             key: None,
             extra: None,
@@ -7710,19 +7978,20 @@ mod scope_join_tests {
         let other = col("kinds", "name").binary(BinOp::Eq, col("items", "kind"));
         let constant = Node::Bind(Bind::I64(1)).binary(BinOp::Eq, Node::Bind(Bind::I64(1)));
         let filter = own.clone().and(other.clone()).and(constant.clone());
-        let (on, tail) = scope_join_on(&hop(filter), "shops", "items");
-        let on = on.expect("an unaliased link");
+        let (on, tail) = scope_join_on(&hop(filter), "shops", "items").unwrap();
         assert_eq!(on, hop(own.clone()).on_as("shops", "items").and(own));
         assert_eq!(tail, Some(other.and(constant)));
     }
 
     #[test]
-    fn a_link_read_under_an_alias_is_not_split() {
-        let filter = col("items", "name").binary(BinOp::Eq, col("items", "kind"));
-        assert_eq!(
-            scope_join_on(&hop(filter), "shops", "items_1"),
-            (None, None)
-        );
+    fn a_link_read_under_an_alias_is_split_under_that_name() {
+        let own = |table| col(table, "name").binary(BinOp::Eq, col(table, "kind"));
+        let other = |table| col("kinds", "name").binary(BinOp::Eq, col(table, "kind"));
+        let filter = own("items").and(other("items"));
+        let (on, tail) = scope_join_on(&hop(filter), "shops_1", "items_1").unwrap();
+        let bare = hop(own("items"));
+        assert_eq!(on, bare.on_as("shops_1", "items_1").and(own("items_1")));
+        assert_eq!(tail, Some(other("items_1")));
     }
 
     /// Rails' `AliasTracker`: the second read of a name is the base, the third `_2`, the fourth `_3`.
@@ -7793,14 +8062,14 @@ mod scope_join_tests {
             "shops",
         );
         let mut taken = vec!["shops", "items"];
-        let last = scope_joins_of(&hop, &mut taken, false).unwrap();
+        let last = scope_joins_of(&hop, "items", &mut taken, false).unwrap();
         assert_eq!(last[0].alias, Some("shops_items"));
         let mut taken = vec!["shops", "items"];
-        let middle = scope_joins_of(&hop, &mut taken, true).unwrap();
+        let middle = scope_joins_of(&hop, "items", &mut taken, true).unwrap();
         assert_eq!(middle[0].alias, Some("shops_items_join"));
         // The second read of that name counts up from `_2`.
         taken.push("shops_items_join_2");
-        let again = scope_joins_of(&hop, &mut taken, true).unwrap();
+        let again = scope_joins_of(&hop, "items", &mut taken, true).unwrap();
         assert_eq!(again[0].alias, Some("shops_items_join_3"));
     }
 

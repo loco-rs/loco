@@ -13,8 +13,10 @@
 #[path = "../support.rs"]
 mod support;
 
+mod based;
 mod binds;
 mod blank;
+mod bool_enum;
 mod cached;
 mod catalog;
 mod copied;
@@ -22,21 +24,32 @@ mod counted;
 mod events;
 mod family;
 mod functions;
+mod held;
+mod included;
 mod infinite;
+mod inspected;
 mod inverse;
 mod keyed;
 mod listed;
 mod long;
+mod morphs;
 mod moved;
+mod owned;
+mod quoted;
+mod ranges;
+mod removed;
 mod repeated;
 mod retry;
 mod scoped;
 mod select;
+mod shown;
 mod sized;
 mod strict;
 mod taken_off;
 mod text;
 mod typed;
+mod unlinked;
+mod wire;
 
 use loco_orm::prelude::*;
 use loco_orm::Dialect;

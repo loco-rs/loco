@@ -45,6 +45,7 @@ pub use log::{
     benchmark, format_sql_log, set_verbose_query_logs, sql_log_lines, sql_log_lines_here,
     verbose_query_logs, SqlLogEntry,
 };
+pub(crate) use log::{Sent, Unsent};
 mod signing;
 pub use signing::{Expiry, MessageVerifier, MessageVerifiers, Purpose, SignedFamily, Signing};
 mod tx_options;
@@ -234,25 +235,78 @@ pub struct ConnectOptions {
     query_cache: QueryCacheSetting,
 }
 
-/// The URL with the password of its authority replaced by `***` (Rails `HashConfig#inspect` does not
-/// show secrets).
+/// The URL with its passwords replaced by `***` (Rails `HashConfig#inspect` does not show secrets): the one before the
+/// `@`, and the query keys named like one. A password may hold a character it should have encoded, so in doubt more is
+/// hidden.
 #[must_use]
 pub(crate) fn redact_url(url: &str) -> String {
-    let Some((scheme, rest)) = url.split_once("://") else {
-        return url.to_owned();
+    let (scheme, rest) = url
+        .split_once("://")
+        .map_or((None, url), |(scheme, rest)| (Some(scheme), rest));
+    let (address, query) = split_query(rest);
+    let mut out = scheme.map_or_else(String::new, |scheme| format!("{scheme}://"));
+    if let Some((credentials, host)) = address.rsplit_once('@') {
+        match credentials.split_once(':') {
+            Some((user, _)) => out.push_str(&format!("{user}:***@{host}")),
+            None if scheme.is_some() => out.push_str(address),
+            None => out.push_str(&format!("***@{host}")),
+        }
+    } else {
+        let host = address.split('/').next().unwrap_or(address);
+        match host.split_once(':') {
+            // No port, so the start of a password.
+            Some((user, after))
+                if scheme.is_some()
+                    && !host.starts_with('[')
+                    && !after.bytes().all(|b| b.is_ascii_digit()) =>
+            {
+                out.push_str(&format!("{user}:***"));
+            }
+            _ => out.push_str(address),
+        }
+    }
+    for (i, pair) in query.into_iter().flat_map(|q| q.split('&')).enumerate() {
+        out.push(if i == 0 { '?' } else { '&' });
+        match pair.split_once('=') {
+            Some((key, _)) if names_secret(key) => out.push_str(&format!("{key}=***")),
+            _ => out.push_str(pair),
+        }
+    }
+    out
+}
+
+/// What is before the query of a URL, and the query: from the first `?` that a `key=` follows.
+fn split_query(rest: &str) -> (&str, Option<&str>) {
+    let named = |query: &str| {
+        let key = query.split_once('=').map(|(key, _)| key);
+        key.is_some_and(|key| {
+            !key.is_empty()
+                && key
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"_-.".contains(&b))
+        })
     };
-    let (authority, tail) = rest
-        .split_once('/')
-        .map_or((rest, None), |(a, t)| (a, Some(t)));
-    let Some((credentials, host)) = authority.rsplit_once('@') else {
-        return url.to_owned();
-    };
-    let redacted = credentials
-        .split_once(':')
-        .map_or_else(|| credentials.to_owned(), |(user, _)| format!("{user}:***"));
-    match tail {
-        Some(t) => format!("{scheme}://{redacted}@{host}/{t}"),
-        None => format!("{scheme}://{redacted}@{host}"),
+    rest.match_indices('?')
+        .map(|(at, _)| (&rest[..at], &rest[at + 1..]))
+        .find(|(_, query)| named(query))
+        .map_or((rest, None), |(address, query)| (address, Some(query)))
+}
+
+/// Whether a setting of this name holds a password (`password`, `sslpassword`, `PGPASSWORD`).
+pub(crate) fn names_secret(key: &str) -> bool {
+    key.to_ascii_lowercase().contains("password")
+}
+
+/// Settings as `Debug` shows them: no password.
+pub(crate) struct Settings<'a>(pub(crate) &'a [(String, String)]);
+
+impl std::fmt::Debug for Settings<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let shown = self.0.iter().map(|(key, value)| {
+            let value = if names_secret(key) { "***" } else { value };
+            (key, value)
+        });
+        f.debug_list().entries(shown).finish()
     }
 }
 
@@ -426,12 +480,11 @@ impl ConnectOptions {
         self
     }
 
-    /// Ping a pooled connection before handing it out (default `false`). sqlx pings by
-    /// default, which costs one extra round trip on every acquire; with `false` a connection
-    /// that broke while idle (server restart, network drop, `idle_in_transaction` kill)
-    /// surfaces as an `Error::ConnectionLost` on its first use instead. `idle_timeout` and
-    /// `max_lifetime` bound how long a connection can sit broken. Turn it on when the
-    /// network between app and database drops idle connections silently.
+    /// Ping a pooled connection every time before handing it out, one extra round trip on every
+    /// acquire (default `false`). With `false` only a connection that sat idle for more than a
+    /// second is pinged; one that breaks sooner than that (server restart, network drop) surfaces
+    /// as an `Error::ConnectionLost` on its first use. `idle_timeout` and `max_lifetime` bound how
+    /// long a connection can sit broken.
     #[must_use]
     pub const fn test_before_acquire(mut self, on: bool) -> Self {
         self.test_before_acquire = on;
@@ -525,8 +578,8 @@ impl ConnectOptions {
     }
 
     /// Shorten `max_lifetime` by a random share of up to `fraction` (clamped to `0..=1`),
-    /// drawn once per pool, so pools started together do not retire their connections in
-    /// the same instant (Rails `pool_jitter`). Default `0.2`; `0` is no jitter.
+    /// drawn for each connection, so connections opened together do not retire in the same
+    /// instant (Rails `pool_jitter`). Default `0.2`; `0` is no jitter.
     #[must_use]
     pub const fn max_age_jitter(mut self, fraction: f64) -> Self {
         self.max_age_jitter = fraction;
@@ -711,7 +764,7 @@ impl ConnectOptions {
     }
 
     /// Rails `reaping_frequency`: how often the pool's reaper runs; `None` is no reaper (`reaping_frequency: nil`).
-    /// Unset, it is the least of 20 s, `idle_timeout` and `max_lifetime`.
+    /// Unset, it is the least of 20 s, `idle_timeout`, `max_lifetime` and the pool's `keepalive`.
     #[must_use]
     pub const fn reaping_frequency(mut self, every: Option<Duration>) -> Self {
         self.reaping = Some(every);
@@ -742,7 +795,7 @@ impl ConnectOptions {
     }
 
     /// SQLite: how many rows a connection's worker thread may run ahead of the caller
-    /// (default 50, sqlx's own; 512 measured no faster). Each row crosses a bounded channel, so a larger buffer means fewer
+    /// (default 50, sqlx's own). Each row crosses a bounded channel, so a larger buffer means fewer
     /// wake-ups on a wide result at the cost of memory held per in-flight query. `Error::Unsupported`
     /// on PostgreSQL.
     #[must_use]
@@ -1893,6 +1946,30 @@ where
     enter_scope(Some(scope), f(&current)).await
 }
 
+/// `f` as one block of `db` (Rails `transaction(requires_new: true)`): in a transaction of its own,
+/// or in a savepoint of the open one. A held connection has no savepoint to give: `f` runs in the
+/// transaction open on it, and is refused without one.
+pub(crate) async fn atomically<F, T>(db: Erased<'_>, f: F) -> Result<T>
+where
+    F: AsyncFnOnce(&Current) -> Result<T>,
+{
+    if db.__bare_conn() {
+        return Err(Error::Configuration(
+            "a held connection with no transaction open cannot take several statements back: call \
+             conn.begin_transaction() first, or write through the pool"
+                .into(),
+        ));
+    }
+    let on = Current(Slot::Shared(db.__share().0));
+    if on.__tx_ref().is_none() && on.__in_transaction() {
+        return f(&on).await;
+    }
+    let done = on.transaction(f).await;
+    // The writes went past a query cache over `db`.
+    db.__dirty_cache();
+    done
+}
+
 /// The clock time of the database statements run on when none is named ([`Current`]), as
 /// `db.now()` gives it (Rails `Time.current`).
 ///
@@ -2199,6 +2276,8 @@ fn connect_error(e: Error, url: &str) -> Error {
     if let Error::ConnectionNotEstablished(failure) = &e
         && failure.reason == crate::error::ConnectReason::UnknownDatabase
         && let Ok((_, name)) = postgres_admin(url)
+        // Rails' `new_client`: without `postgres` there is nothing to create a database from.
+        && name != "postgres"
     {
         return Error::NoDatabase {
             name,
@@ -2503,22 +2582,23 @@ impl Db {
             Dialect::Postgres => {
                 let (admin, name) = postgres_admin(url)?;
                 let admin = Self::connect(&admin).await?;
-                let outcome = admin
-                    .__execute(plain(format!(
-                        "DROP DATABASE {}{}",
+                let known = plain(format!(
+                    "SELECT 1 FROM pg_database WHERE datname = {}",
+                    crate::render::quote::text(&name)
+                ));
+                let outcome = async {
+                    let existed = !admin.__fetch(known).await?.is_empty();
+                    let drop = format!(
+                        "DROP DATABASE IF EXISTS {}{}",
                         crate::render::ddl::quote(&name),
                         if force { " WITH (FORCE)" } else { "" }
-                    )))
-                    .await
-                    .map(|_| true);
-                admin.close().await;
-                match outcome {
-                    // 3D000: invalid_catalog_name, there was no such database.
-                    Err(Error::Database(error)) if error.code.as_deref() == Some("3D000") => {
-                        Ok(false)
-                    }
-                    other => other,
+                    );
+                    admin.__execute(plain(drop)).await?;
+                    Ok(existed)
                 }
+                .await;
+                admin.close().await;
+                outcome
             }
         }
     }
@@ -2589,7 +2669,7 @@ impl Db {
             .await
             .map_err(|e| connect_error(e, &config.url))?;
         if let Some((env, role, shard)) = &options.pool_identity {
-            crate::connection_pool::PoolHandle::new(pool.share(), false)
+            crate::connection_pool::PoolHandle::new(pool.share(), None, false)
                 .set_identity(env, role, shard);
         }
         if options.preconnect {
@@ -3469,7 +3549,11 @@ impl Db {
     /// The pool as Rails' `ConnectionPool` shows it: its slots, `stat` and maintenance.
     #[must_use]
     pub fn connection_pool(&self) -> crate::connection_pool::PoolHandle {
-        crate::connection_pool::PoolHandle::new(self.inner.pool.share(), self.pin.is_some())
+        crate::connection_pool::PoolHandle::new(
+            self.inner.pool.share(),
+            Some(self.pool_id(Role::Writing)),
+            self.pin.is_some(),
+        )
     }
 
     /// The pool's cached columns of `table`, if read (the schema cache).
@@ -3899,7 +3983,11 @@ impl Executor for Replica {
                 .tag(&mut statement, self.db.query_context.as_deref());
             let traced = inner.hooks.start(&statement, inner.dialect);
             let pool = inner.replica.as_ref().unwrap_or(&inner.pool);
-            instrument::fetched(traced, pool.fetch(statement).await)
+            let result = pool.fetch(statement).await;
+            instrument::fetched(
+                traced,
+                result.map_err(|e| e.in_pool(self.db.pool_id(Role::Reading))),
+            )
         }
     }
     fn __stream(&self, mut statement: Statement) -> impl Future<Output = Result<RowCursor>> + Send {
@@ -4034,6 +4122,17 @@ impl std::ops::Deref for Connection {
     type Target = HeldConn;
     fn deref(&self) -> &HeldConn {
         &self.0
+    }
+}
+
+impl HeldConn {
+    /// The pool this connection came from ([`Db::pool_id`]).
+    fn pool_id(&self) -> u64 {
+        self.home.pool_id(if self.replica {
+            Role::Reading
+        } else {
+            Role::Writing
+        })
     }
 }
 
@@ -4647,7 +4746,8 @@ impl Executor for Connection {
             self.hooks.tag(&mut statement, self.context.as_deref());
             let traced = self.hooks.start(&statement, self.dialect);
             let flight = InFlight::new(self);
-            let out = instrument::fetched(traced, conn.fetch(statement).await);
+            let result = conn.fetch(statement).await;
+            let out = instrument::fetched(traced, result.map_err(|e| e.in_pool(self.pool_id())));
             drop(conn);
             flight.finish(&out);
             out
@@ -4667,7 +4767,8 @@ impl Executor for Connection {
             self.hooks.tag(&mut statement, self.context.as_deref());
             let traced = self.hooks.start(&statement, self.dialect);
             let flight = InFlight::new(self);
-            let out = instrument::executed(traced, conn.execute(statement).await);
+            let result = conn.execute(statement).await;
+            let out = instrument::executed(traced, result.map_err(|e| e.in_pool(self.pool_id())));
             drop(conn);
             flight.finish(&out);
             out
@@ -4909,6 +5010,18 @@ impl Blocks {
     }
 }
 
+/// When a block sends its `SAVEPOINT`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Opens {
+    /// At once.
+    Now,
+    /// Before the first statement inside it.
+    Lazily,
+    /// As `Lazily` in a lazy transaction, else at once. A block opened before its parent sent anything sends none, and
+    /// restarts the parent instead.
+    OrRestarts,
+}
+
 /// What undoing a block takes: nothing, a `ROLLBACK TO` its savepoint, or a restart of
 /// the transaction.
 enum Undo {
@@ -4981,6 +5094,25 @@ mod savepoint_view_tests {
 #[cfg(test)]
 mod classifier_tests {
     use super::writes;
+
+    #[test]
+    fn a_missing_database_is_named_unless_it_is_postgres() {
+        use crate::error::{ConnectFailure, ConnectReason, Error};
+        let failed = |database: &str| {
+            let failure = ConnectFailure {
+                reason: ConnectReason::UnknownDatabase,
+                host: "db".to_owned(),
+                port: 5432,
+                database: database.to_owned(),
+                message: "no such database".to_owned(),
+            };
+            let error = Error::ConnectionNotEstablished(Box::new(failure));
+            super::connect_error(error, &format!("postgres://db/{database}"))
+        };
+        assert!(matches!(failed("app"), Error::NoDatabase { name, .. } if name == "app"));
+        let postgres = failed("postgres");
+        assert!(matches!(postgres, Error::ConnectionNotEstablished(_)));
+    }
 
     #[test]
     fn what_writes() {
@@ -5307,7 +5439,8 @@ impl TxCore {
             .hooks
             .start(&statement, self.dialect)
             .map(|p| p.in_transaction(self.events.current()));
-        instrument::executed(traced, tx.execute(statement).await)
+        let result = tx.execute(statement).await;
+        instrument::executed(traced, result.map_err(|e| self.named(e)))
     }
 
     async fn fetch(&self, mut statement: Statement) -> Result<Vec<Row>> {
@@ -5337,7 +5470,12 @@ impl TxCore {
             self.cache_expired.store(true, Ordering::Relaxed);
             self.pool.inner.hooks.clear_prepared();
         }
-        instrument::fetched(traced, result)
+        instrument::fetched(traced, result.map_err(|e| self.named(e)))
+    }
+
+    /// `error` with the pool this transaction runs on.
+    fn named(&self, error: Error) -> Error {
+        error.in_pool(self.open.hooks.pool())
     }
 
     async fn execute(&self, statement: Statement) -> Result<u64> {
@@ -5369,7 +5507,15 @@ impl TxCore {
 
     async fn begin_savepoint(self: &Arc<Self>, depth: u32) -> Result<Savepoint<'static>> {
         let n = self.counter.fetch_add(1, Ordering::Relaxed) + 1;
-        self.open_block(format!("loco_sp_{n}"), true, depth, true)
+        self.open_block(format!("loco_sp_{n}"), Opens::Now, depth, true)
+            .await
+    }
+
+    /// The savepoint of one write (Rails `save`): it is sent before the first statement of the write, so a write that
+    /// sends nothing sends no savepoint either.
+    async fn write_block(self: &Arc<Self>, depth: u32) -> Result<Savepoint<'static>> {
+        let n = self.counter.fetch_add(1, Ordering::Relaxed) + 1;
+        self.open_block(format!("loco_sp_{n}"), Opens::Lazily, depth, true)
             .await
     }
 
@@ -5392,7 +5538,8 @@ impl TxCore {
                  with a digit or `loco_sp_`)"
             )));
         }
-        self.open_block(name.to_owned(), true, depth, true).await
+        self.open_block(name.to_owned(), Opens::Now, depth, true)
+            .await
     }
 
     /// Send what has not gone out: the `BEGIN` and its `SET LOCAL`s, then the `SAVEPOINT` of
@@ -5448,7 +5595,7 @@ impl TxCore {
     async fn open_block(
         self: &Arc<Self>,
         name: String,
-        explicit: bool,
+        opens: Opens,
         depth: u32,
         joinable: bool,
     ) -> Result<Savepoint<'static>> {
@@ -5457,7 +5604,7 @@ impl TxCore {
             let parent_dirty = blocks.stack.last().map_or(blocks.root_dirty, |b| b.dirty);
             blocks.stack.push(Block {
                 name: name.clone(),
-                restart: !explicit
+                restart: opens == Opens::OrRestarts
                     && !parent_dirty
                     && self.open.under.is_none()
                     && !self.fixture.load(Ordering::Relaxed),
@@ -5485,7 +5632,11 @@ impl TxCore {
         };
         // A harness's fixture transaction is eager itself; the blocks it nests stay lazy (Rails
         // `begin_transaction(_lazy: false)` is the outer one only).
-        let sends = explicit || (!self.plan.lazy && !self.fixture.load(Ordering::Relaxed));
+        let sends = match opens {
+            Opens::Now => true,
+            Opens::Lazily => false,
+            Opens::OrRestarts => !self.plan.lazy && !self.fixture.load(Ordering::Relaxed),
+        };
         let restart = lock(&self.blocks).stack.last().is_some_and(|b| b.restart);
         if sends && !restart {
             // On failure the guard is dropped and takes its block off the stack.
@@ -5588,7 +5739,7 @@ impl TxCore {
     {
         let n = self.counter.fetch_add(1, Ordering::Relaxed) + 1;
         let savepoint = self
-            .open_block(format!("loco_sp_{n}"), false, depth, joinable)
+            .open_block(format!("loco_sp_{n}"), Opens::OrRestarts, depth, joinable)
             .await?;
         let out = Box::pin(scoped(&savepoint, f(&savepoint))).await;
         end_savepoint(savepoint, out.is_ok()).await?;
@@ -6164,7 +6315,7 @@ impl Executor for Transaction<'_> {
     }
     core_executor!();
     fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
-        async { self.begin_savepoint().await.map(Some) }
+        async { self.core.write_block(self.depth() + 1).await.map(Some) }
     }
     fn __fetch(&self, statement: Statement) -> impl Future<Output = Result<Vec<Row>>> + Send {
         async move { self.core.fetch(statement).await }
@@ -6545,7 +6696,7 @@ impl Executor for Savepoint<'_> {
     core_executor!();
     fn __savepoint(&self) -> impl Future<Output = Result<Option<Savepoint<'_>>>> + Send {
         async {
-            let mut nested = self.begin_savepoint().await?;
+            let mut nested = self.core.write_block(self.depth + 1).await?;
             nested.kept.clone_from(&self.kept);
             Ok(Some(nested))
         }
@@ -6634,4 +6785,36 @@ fn end_savepoint(savepoint: Savepoint<'_>, ok: bool) -> BoxFuture<'_> {
             savepoint.commit().await
         }
     })
+}
+
+#[cfg(test)]
+mod redacted {
+    use super::redact_url;
+
+    #[test]
+    fn no_password_of_a_url_shows() {
+        for (url, shown) in [
+            ("postgres://me:s3cret@db/app", "postgres://me:***@db/app"),
+            ("postgres://me@db/app", "postgres://me@db/app"),
+            ("postgres://db:5432/app", "postgres://db:5432/app"),
+            ("postgres://[::1]:5432/app", "postgres://[::1]:5432/app"),
+            ("postgres://me:s3/cr?e@t@db/app", "postgres://me:***@db/app"),
+            ("postgres://me:s3cret", "postgres://me:***"),
+            (
+                "postgres://me:s3?a=t@db/app",
+                "postgres://me:***?a=t@db/app",
+            ),
+            (
+                "postgres://db/app?user=me&password=s3@cret&sslmode=require",
+                "postgres://db/app?user=me&password=***&sslmode=require",
+            ),
+            ("me:s3cret@db/app", "me:***@db/app"),
+            ("s3cret@db/app", "***@db/app"),
+            ("sqlite://app.db?mode=rwc", "sqlite://app.db?mode=rwc"),
+            ("sqlite::memory:", "sqlite::memory:"),
+            ("app", "app"),
+        ] {
+            assert_eq!(redact_url(url), shown, "{url}");
+        }
+    }
 }

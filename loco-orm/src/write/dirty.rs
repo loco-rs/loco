@@ -83,9 +83,15 @@ impl<M> Clone for AttributeChange<M> {
         }
     }
 }
-impl<M> std::fmt::Debug for AttributeChange<M> {
+/// A value `filter_attributes` hides, or any value of a `#[model(inspect)]` model, reads `[FILTERED]`.
+impl<M: Model> std::fmt::Debug for AttributeChange<M> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{:?}: {:?} -> {:?}", self.column, self.was, self.now)
+        let shown = |bind| crate::inspect::debug_value::<M>(self.column.name, bind);
+        write!(f, "{:?}: {} -> ", self.column, shown(&self.was))?;
+        match &self.now {
+            Some(now) => f.write_str(&shown(now)),
+            None => f.write_str("?"),
+        }
     }
 }
 
@@ -364,6 +370,9 @@ pub type Kept = (&'static str, Arc<dyn Any + Send + Sync>);
 
 #[loco_orm_macros::terminals]
 impl<M: Model> Saved<M> {
+    pub(super) const fn __record_mut(&mut self) -> &mut M {
+        &mut self.record
+    }
     pub(crate) const fn new(record: M, changes: Vec<AttributeChange<M>>) -> Self {
         Self {
             record,

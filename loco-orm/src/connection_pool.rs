@@ -116,16 +116,27 @@ const fn info_of(s: &crate::driver::slots::SlotInfo) -> ConnectionInfo {
 #[derive(Clone)]
 pub struct PoolHandle {
     pool: Arc<crate::driver::Pool>,
+    /// [`Db::pool_id`](crate::Db::pool_id), for the errors of the pool.
+    id: Option<u64>,
     /// From a pinned [`Db`](crate::Db): its connections are not for the code under test.
     pinned: bool,
 }
 
 impl PoolHandle {
-    pub(crate) fn new(pool: crate::driver::Pool, pinned: bool) -> Self {
+    pub(crate) fn new(pool: crate::driver::Pool, id: Option<u64>, pinned: bool) -> Self {
         Self {
             pool: Arc::new(pool),
+            id,
             pinned,
         }
+    }
+
+    /// `result`, its error naming this pool.
+    fn named<T>(&self, result: Result<T>) -> Result<T> {
+        result.map_err(|error| match self.id {
+            Some(id) => error.in_pool(id),
+            None => error,
+        })
     }
 
     /// The pool, to take a connection out of it.
@@ -191,14 +202,14 @@ impl PoolHandle {
     /// `Error::PoolTimeout` when no slot frees in time, `Error::PoolClosed` on a closed pool.
     pub async fn checkout(&self) -> Result<PoolConnection> {
         Ok(PoolConnection {
-            lease: Some(self.lending()?.checkout().await?),
+            lease: Some(self.named(self.lending()?.checkout().await)?),
         })
     }
 
     /// [`checkout`](Self::checkout) with its own timeout (Rails `pool.checkout(timeout)`).
     pub async fn checkout_within(&self, timeout: Duration) -> Result<PoolConnection> {
         Ok(PoolConnection {
-            lease: Some(self.lending()?.checkout_within(timeout).await?),
+            lease: Some(self.named(self.lending()?.checkout_within(timeout).await)?),
         })
     }
 
@@ -215,7 +226,7 @@ impl PoolHandle {
     /// `Error::PoolTimeout` when no slot frees in time; `Error::ConnectionLost` on a pool whose `automatic_reconnect` is off and
     /// that was disconnected.
     pub async fn lease_connection(&self) -> Result<LeasedConnection> {
-        let id = self.lending()?.lease_connection().await?;
+        let id = self.named(self.lending()?.lease_connection().await)?;
         Ok(LeasedConnection {
             pool: self.clone(),
             id,
@@ -239,7 +250,7 @@ impl PoolHandle {
         &self,
         f: impl AsyncFnOnce(&LeasedConnection) -> R,
     ) -> Result<R> {
-        let (id, leased_here) = self.lending()?.begin_with_connection().await?;
+        let (id, leased_here) = self.named(self.lending()?.begin_with_connection().await)?;
         let conn = LeasedConnection {
             pool: self.clone(),
             id,
@@ -257,7 +268,7 @@ impl PoolHandle {
         f: impl AsyncFnOnce(&LeasedConnection) -> R,
     ) -> Result<R> {
         let sticky_was = self.ops().lease_sticky();
-        let (id, leased_here) = self.lending()?.begin_with_connection().await?;
+        let (id, leased_here) = self.named(self.lending()?.begin_with_connection().await)?;
         let conn = LeasedConnection {
             pool: self.clone(),
             id,
@@ -292,7 +303,10 @@ impl PoolHandle {
             }));
         }
         let conn = if preventing_permanent {
-            let (id, ()) = (self.lending()?.begin_with_connection().await?.0, ());
+            let (id, ()) = (
+                self.named(self.lending()?.begin_with_connection().await)?.0,
+                (),
+            );
             LeasedConnection {
                 pool: self.clone(),
                 id,
@@ -484,7 +498,7 @@ impl PoolHandle {
     /// Rails `disconnect`: wait (up to the checkout timeout) for every connection to come back, then close them all;
     /// `Error::ExclusiveConnectionTimeout` if some did not.
     pub async fn disconnect(&self) -> Result<()> {
-        self.ops().disconnect_all(false, false).await
+        self.named(self.ops().disconnect_all(false, false).await)
     }
 
     /// Rails `disconnect!`: as [`disconnect`](Self::disconnect), but connections still leased after the timeout are
@@ -496,7 +510,7 @@ impl PoolHandle {
     /// Rails `clear_reloadable_connections`: close the connections marked
     /// [`PoolHandle::mark_requires_reloading`]; the rest stay.
     pub async fn clear_reloadable_connections(&self) -> Result<()> {
-        self.ops().disconnect_all(false, true).await
+        self.named(self.ops().disconnect_all(false, true).await)
     }
 
     /// Rails `clear_reloadable_connections!`.

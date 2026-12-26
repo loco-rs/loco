@@ -28,7 +28,7 @@ Make a key:
 openssl rand -hex 32
 ```
 
-Open the credentials with `cargo loco credentials edit --environment production` and put the new key last:
+Open the credentials with `LOCO_ACTOR=ana cargo loco credentials edit --environment production --write` and put the new key last ([why `--write` and `LOCO_ACTOR`](/docs/how-to/see-what-a-request-did#8-run-a-write-command-in-production)):
 
 ```yaml
 active_record_encryption:
@@ -95,7 +95,7 @@ impl Task for ReencryptPatients {
 Run it on the server, once for every model with encrypted columns. If it stops halfway, run it again: writing a row twice does no harm.
 
 ```sh
-cargo loco task reencrypt_patients
+LOCO_ACTOR=ana cargo loco task reencrypt_patients --write
 ```
 
 ## 3. Check that nothing needs the old key

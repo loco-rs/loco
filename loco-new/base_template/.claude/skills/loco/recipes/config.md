@@ -16,7 +16,7 @@ config/
   production.yaml
 ```
 
-Selected by `LOCO_ENV` (`development` when unset). A `<env>.local.yaml` beside
+Selected by `LOCO_ENV`, else `RAILS_ENV`, else `NODE_ENV` (`development` when none is set). A `<env>.local.yaml` beside
 any of them is merged over it and is git-ignored — that is where a developer's
 personal overrides go, not in the committed file.
 
@@ -111,8 +111,8 @@ that was never registered is a 500 whose log line names the missing type.
 
 ## Secrets
 
-Secrets belong in config too — via interpolation, not via a direct env read in
-your code:
+Secrets belong in config too — via interpolation (`get_env`, or `credential` for
+the encrypted credentials), not via a direct env read in your code:
 
 ```yaml
 database:
@@ -136,7 +136,7 @@ deprecated and prints a warning at boot.
 The template renders first and YAML parses the result, so an empty value
 (`default=""`, or an env var set to empty) leaves `key:` with nothing after
 it, which YAML reads as `null`. A `String` field then fails to load with
-`invalid type: null, expected a string`, and a value such as `0123`, `true` or
+`invalid type: null, expected a string`, and a value such as `1234`, `true` or
 `1e3` turns into a number or a bool. Single quotes keep it a string; use them
 because the template already uses double quotes inside. Numbers and booleans the
 framework reads (`port`, `max_connections`, `enable_logging`) stay unquoted.
@@ -197,8 +197,8 @@ A key Loco does not know is an error in every environment; the message names the
 closest valid key. The app's own values go under `settings:`, which is free-form.
 
 Production does not start with a missing, short (under 32 characters),
-placeholder or development `auth.session.secret` or `auth.jwt.secret`, nor with
-an empty `server.hosts`. Generate a secret with `openssl rand -hex 64`.
+placeholder or development `auth.session.secret` or `auth.jwt.secret` (the JWT
+one only when the app uses JWT), nor with an empty `server.hosts`. Generate a secret with `openssl rand -hex 64`.
 
 `cargo loco config show` prints the merged config with the secrets as
 `[secret]`.
@@ -238,10 +238,12 @@ handler keeps the knowledge of where settings come from.
 - `shutdown_timeout` (25000 ms, top level): for requests and jobs in progress
   after the shutdown signal. Keep it below the platform's kill time.
 
-## A missing block is not an error
+## A missing block is seldom an error
 
-Config sections you never write do not fail — they fall back to an inert
-default. On SQLite, Loco sets production PRAGMAs (WAL, `busy_timeout`, `foreign_keys`, ...)
+`logger`, `server` and, with a database feature, `database` are required. So is
+`queue` with `workers.mode: BackgroundQueue`, the mode of an app without a
+`workers` block. Other sections you never write do not fail — they fall back to
+a default. On SQLite, Loco sets production PRAGMAs (WAL, `busy_timeout`, `foreign_keys`, ...)
 on every pooled connection; extend or override them with
 `database.sqlite.pragmas:` (and `queue.pragmas:` for the SQLite queue), not
 `run_on_start`, which reaches only one connection. `cache:` is one to know: `loco new` writes a
@@ -264,7 +266,7 @@ errors:
 This picks the status and body of every failed validation: `Valid` /
 `ValidWith` rejections and a model's failed `#[validate(..)]` rules alike. `loco new` writes
 `unprocessable_entity` into all three environments; an app upgraded from 1.x
-has no block and keeps its `400` until it adds one. Set it the same in
+has no block and answers `422` too, until it sets `bad_request`. Set it the same in
 `test.yaml` as in production, or request tests assert a status production
 does not send. See `recipes/endpoint.md`, "What the caller gets".
 

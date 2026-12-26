@@ -15,6 +15,9 @@ help: `Header` implements trait `std::convert::From<T>`
   | impl From<bool> for Header {
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^ `std::convert::From<bool>`
 ...
+  | impl From<f64> for Header {
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^ `std::convert::From<f64>`
+...
   | impl From<i64> for Header {
   | ^^^^^^^^^^^^^^^^^^^^^^^^^ `std::convert::From<i64>`
   = note: required for `MyClass` to implement `Into<Header>`

@@ -364,7 +364,7 @@ where
     if rows.is_empty() {
         return Err(crate::model::record_gone(record));
     }
-    super::decode_returned::<M>(&rows)
+    super::decode_returned::<M>(rows)
 }
 
 /// Rails `increment(column, by)` in memory: the record's value of `column` plus `by`, NULL

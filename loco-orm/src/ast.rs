@@ -374,9 +374,10 @@ pub enum Node {
     Collate(Box<Self>, crate::ast::ddl::CollationDef),
     /// `*`: every column of a derived table.
     Star,
-    /// `"table".*`: every column of a table whose model the statement has not got; a reader
-    /// finds the columns it wants by name (a through hop's middle table).
-    TableStar(&'static str),
+    /// `"table".*`: every column the table has, read by name. It holds the columns of the
+    /// `select_star` model it is read as; without them (a through hop's middle table) a reader
+    /// finds the ones it wants itself.
+    TableStar(&'static str, Option<&'static [crate::model::ColumnInfo]>),
     /// `(a, b, ..)`: a row value (a composite key, Rails `where([:a, :b] => [[..]])`).
     Row(Vec<Self>),
     /// An operand of an `OR` written without parentheses of its own (`a AND b OR c AND d`, as Arel writes the two sides of
@@ -433,6 +434,27 @@ impl Node {
             }
             Self::Filter { aggregate, .. } => aggregate.is_aggregate(),
             _ => false,
+        }
+    }
+
+    /// What a statement that reads this aggregate is called (Rails `Book Sum`).
+    #[must_use]
+    pub fn calculation(&self) -> Option<StatementKind> {
+        match self {
+            Self::CountStar => Some(StatementKind::Count),
+            Self::Func(func, _) => match func {
+                Func::Count | Func::CountDistinct => Some(StatementKind::Count),
+                Func::Sum | Func::SumDistinct => Some(StatementKind::Sum),
+                Func::Avg | Func::AvgDistinct => Some(StatementKind::Average),
+                Func::Min | Func::MinDistinct => Some(StatementKind::Minimum),
+                Func::Max | Func::MaxDistinct => Some(StatementKind::Maximum),
+                _ => None,
+            },
+            Self::Cast(inner, _) | Self::Aliased(inner, _) | Self::Keyed(inner, _) => {
+                inner.calculation()
+            }
+            Self::Filter { aggregate, .. } => aggregate.calculation(),
+            _ => None,
         }
     }
 
@@ -1105,6 +1127,11 @@ pub struct SelectAst {
     pub eager_parent: Option<EagerParent>,
     /// Tables named with `references` (Rails `references_values`); the others are read from the conditions and order.
     pub references: Vec<String>,
+    /// The polymorphic references a `preload` keeps out of the statement.
+    pub separate: Vec<&'static str>,
+    /// The joins a grouped `sum`, `average`, `minimum` or `maximum` adds for the includes of the query (Rails
+    /// `has_include?`), or why it cannot.
+    pub value_joins: Option<Box<(Vec<JoinAst>, Option<String>)>>,
     /// The model's implicit order (what `reverse_order` reverses when the query has none), kept when the
     /// query becomes a `Select`, with the model's name.
     pub reverse_fallback: Option<(&'static str, Vec<OrderAst>)>,
@@ -1177,6 +1204,8 @@ pub struct DisabledLink {
     /// The scope's order: applied to the statement that reads this link.
     pub order: Vec<OrderAst>,
     pub distinct: bool,
+    /// The scope's `annotate` notes: written by a preload (Rails' read of one owner has none).
+    pub notes: Vec<&'static str>,
 }
 
 /// The links of a `disable_joins` relation and the owner's key (see [`SelectAst::disabled`]).
@@ -1185,10 +1214,13 @@ pub struct DisabledJoins {
     pub links: Vec<DisabledLink>,
     /// The owner's value of the first link's column.
     pub owner: Bind,
-    /// The link before the last is ordered and the last is not: the last statement has no order,
-    /// limit or offset and the rows are put in the order of the ids in memory (Rails'
-    /// `DisableJoinsAssociationRelation`).
+    /// The link before the last is ordered and the last is not: the last statement has no limit
+    /// or offset, and the rows it reads are put in the order of the ids in memory, those of one id
+    /// in the order the statement gave them (Rails' `DisableJoinsAssociationRelation`).
     pub memory_order: bool,
+    /// `last` of such rows: from the end of the ordered rows, how many to read and how many to
+    /// pass over. They come back last one first.
+    pub tail: Option<(u64, u64)>,
 }
 
 /// A clause of a query that `Query::unscope` can remove.
@@ -1301,6 +1333,8 @@ impl SelectAst {
             irreversible_text: None,
             eager_parent: None,
             references: Vec::new(),
+            separate: Vec::new(),
+            value_joins: None,
             reverse_fallback: None,
             eager_lead: 0,
             extending: Vec::new(),
@@ -1405,7 +1439,8 @@ impl SelectAst {
     }
 
     /// The joins of an `eager_load` of `model` were added after the first `before`; `many` when
-    /// one of them can match several rows.
+    /// one of them can match several rows. A load that shares the join the query already asked for
+    /// adds none, and the query's records are still counted once each.
     pub(crate) fn eager_joined(
         &mut self,
         model: &'static crate::facts::Facts,
@@ -1413,9 +1448,6 @@ impl SelectAst {
         many: bool,
     ) {
         let added = self.join_count() - before;
-        if added == 0 {
-            return;
-        }
         let single = self.eager_parent.map_or(0, |parent| parent.single);
         self.eager_parent = Some(EagerParent {
             model,
@@ -1893,7 +1925,7 @@ pub struct Statement {
 }
 
 /// The verb of a statement's name (Rails `payload[:name]` after the model: `Load`, `Exists?`,
-/// `Count`, `Pluck`, `Create`, `Update`, `Destroy`, `Update All`, `Delete All`, `Eager Load`, `Insert`, `Bulk Insert`, `Upsert`, `Bulk Upsert`).
+/// `Count`, `Sum`, `Average`, `Minimum`, `Maximum`, `Pluck`, `Ids`, `Create`, `Update`, `Destroy`, `Update All`, `Delete All`, `Eager Load`, `Insert`, `Bulk Insert`, `Upsert`, `Bulk Upsert`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum StatementKind {
     /// A read of records.
@@ -1902,10 +1934,20 @@ pub enum StatementKind {
     EagerLoad,
     /// `exists?`.
     Exists,
-    /// `count` and the other aggregates.
+    /// `count`.
     Count,
-    /// `pluck` and `ids`.
+    /// `sum`.
+    Sum,
+    /// `average`.
+    Average,
+    /// `minimum`.
+    Minimum,
+    /// `maximum`.
+    Maximum,
+    /// `pluck`.
     Pluck,
+    /// `ids`.
+    Ids,
     /// An insert.
     Create,
     /// `insert` of one row (Rails `Book Insert`).

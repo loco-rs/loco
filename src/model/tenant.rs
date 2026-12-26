@@ -1,7 +1,5 @@
 //! Explicit tenant scoping for loco-orm models and queries.
 //!
-//! Requires the opt-in `multi-tenancy` feature.
-//!
 //! A tenant-owned model names its tenant column once, in [`TenantModel`]. Every query that
 //! should be confined to one tenant says so at the call site with
 //! [`TenantQueryExt::in_tenant`]. The scope is explicit: there is no request-global "current

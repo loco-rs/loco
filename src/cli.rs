@@ -77,7 +77,7 @@ fn environment_help() -> String {
 }
 
 #[derive(Parser)]
-#[command(author, version, about, long_about = None)]
+#[command(author, version, about = "The one-person framework for Rust", long_about = None)]
 #[command(propagate_version = true)]
 struct Playground {
     /// Specify the environment
@@ -86,7 +86,7 @@ struct Playground {
 }
 
 #[derive(Parser)]
-#[command(author, version, about, long_about = None)]
+#[command(author, version, about = "The one-person framework for Rust", long_about = None)]
 #[command(propagate_version = true)]
 #[command(disable_help_subcommand = true)]
 struct Cli {
@@ -1087,11 +1087,12 @@ impl DeploymentKind {
     #[cfg(debug_assertions)]
     fn runtime_asset_paths(config: &Config) -> Vec<PathBuf> {
         let mut paths = vec![];
+        // Every kind of app may have mail templates in it.
+        let asset_folder = PathBuf::from(controller::views::engines::DEFAULT_ASSET_FOLDER);
+        if asset_folder.exists() {
+            paths.push(asset_folder.clone());
+        }
         if let Some(static_assets) = &config.server.middlewares.static_assets {
-            let asset_folder = PathBuf::from(controller::views::engines::DEFAULT_ASSET_FOLDER);
-            if asset_folder.exists() {
-                paths.push(asset_folder.clone());
-            }
             if loco_gen::is_inertia(std::path::Path::new(".")) {
                 // `index.html`, beside the assets, is the HTML around every page.
                 paths.push(PathBuf::from("frontend/dist"));
@@ -3160,7 +3161,7 @@ mod tests {
     #[test]
     fn the_skill_names_flags_that_exist() {
         /// Flags of `loco new`, which `loco-new` checks.
-        const NEW: [&str; 5] = ["db", "bg", "assets", "embedded-assets", "name"];
+        const NEW: [&str; 6] = ["db", "bg", "assets", "embedded-assets", "kamal", "name"];
 
         fn flags(command: &clap::Command, into: &mut std::collections::BTreeSet<String>) {
             for arg in command.get_arguments() {

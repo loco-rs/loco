@@ -99,11 +99,6 @@ impl loco_orm::Extension for Mod1 {
 /// `references` and `includes`; `merge(self)` keeps each once.
 #[tokio::test]
 async fn relation__test_multi_values_deduplication_with_merge() {
-    if known_gap(OracleDialect::Sqlite, "merge-eager-load-twice")
-        || known_gap(OracleDialect::Postgres, "merge-eager-load-twice")
-    {
-        return;
-    }
     let cx = Cx::new(&["posts", "authors"]).await;
     let tx = cx.tx().await;
     let q = loco_orm_conformance::ar::rq::RqPost::query()

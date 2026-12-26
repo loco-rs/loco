@@ -793,7 +793,7 @@ mod tests;
 
 /// What an assignment of the virtual `password`, `password_confirmation` and `password_challenge`
 /// attributes of Rails' `has_secure_password` carries (`None`: not assigned).
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Default)]
 pub struct PasswordInput<'a> {
     /// `password=`.
     pub password: Option<&'a str>,
@@ -801,6 +801,17 @@ pub struct PasswordInput<'a> {
     pub confirmation: Option<&'a str>,
     /// `password_challenge=`: the current password, asked for before a change.
     pub challenge: Option<&'a str>,
+}
+
+/// Which ones were assigned, never what.
+impl std::fmt::Debug for PasswordInput<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PasswordInput")
+            .field("password", &self.password.is_some())
+            .field("confirmation", &self.confirmation.is_some())
+            .field("challenge", &self.challenge.is_some())
+            .finish()
+    }
 }
 
 /// Rails' `has_secure_password` validations, as `(attribute, message)` pairs in Rails' order.

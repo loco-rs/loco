@@ -201,8 +201,8 @@ impl Generator<'_> {
                                 false
                             }
                             #[inline]
-                            fn __inverse_of(&self) -> Option<#p::RelationInfo> {
-                                None
+                            fn __inverse_of(&self) -> ::core::option::Option<#p::RelationInfo> {
+                                ::core::option::Option::None
                             }
                             #[inline]
                             fn __klass(&self) -> #p::Result<&'static str> {
@@ -359,6 +359,7 @@ impl Generator<'_> {
         let id_columns = morph.key_columns(&field.column);
         let key_enum = &morph.key_enum;
         let record_enum = &morph.record_enum;
+        let label = ident.unraw().to_string();
         let target_trait = format_ident!("__{}_target", ident.unraw());
 
         let id_arity = id_columns.len();
@@ -421,9 +422,16 @@ impl Generator<'_> {
                     }
                 };
             }
+            let link_column = target.primary_key.as_ref().map(|column| {
+                quote! {
+                    const LINK_COLUMN: ::core::option::Option<&'static str> =
+                        ::core::option::Option::Some(#p::foreign_key_column(<#ty>::#column));
+                }
+            });
             quote! {
                 impl #p::MorphTo<#ty> for #ident {
                     const STORED: &'static str = <#ty as #target_trait>::STORED;
+                    #link_column
                     #[inline]
                     fn __link(__record: &#ty) -> #p::Bind {
                         #link
@@ -445,6 +453,7 @@ impl Generator<'_> {
             }
         });
         let shared_mask = morph.shared_mask();
+        let (text_key, by_column) = (morph.id_text, morph.by_column());
         let null_id = morph.logical(p, &morph.targets[0].ty);
         let eq_arms = morph
             .targets
@@ -769,6 +778,7 @@ impl Generator<'_> {
 
             impl #p::Load<#model> for #optional_ident {
                 type Value = ::core::option::Option<#record_enum>;
+                const POLYMORPHIC: ::core::option::Option<&'static str> = ::core::option::Option::Some(#label);
                 type Mode<__T: #p::StrictMode> = __T;
 
                 #[inline]
@@ -1012,6 +1022,7 @@ impl Generator<'_> {
                     #(#bounds,)*
                 {
                     type Value = #nested_value;
+                    const POLYMORPHIC: ::core::option::Option<&'static str> = ::core::option::Option::Some(#label);
                     type Mode<__T: #p::StrictMode> = __T;
 
                     #[inline]
@@ -1082,6 +1093,8 @@ impl Generator<'_> {
                 const ID_COLUMNS: &'static [&'static str] = &[#(#id_columns),*];
                 const SHARED: &'static [bool] = &[#(#shared_mask),*];
                 const NULL_ID: #p::LogicalType = #null_id;
+                const TEXT_KEY: bool = #text_key;
+                const BY_COLUMN: bool = #by_column;
                 type Key = #key_enum;
                 #[inline]
                 fn __parts(__key: #key_enum) -> (&'static str, #p::Bind) {
@@ -1101,6 +1114,20 @@ impl Generator<'_> {
                 }
 
                 #any_of
+
+                /// Rows with no reference (Rails `where(field: nil)`), as `is_null` of a column.
+                #[inline]
+                #[allow(clippy::wrong_self_convention)]
+                pub fn is_null(self) -> #p::Cond<#model> {
+                    #p::morph_none::<Self>()
+                }
+
+                /// Rows that refer to a record, as `is_not_null` of a column.
+                #[inline]
+                #[allow(clippy::wrong_self_convention)]
+                pub fn is_not_null(self) -> #p::Cond<#model> {
+                    #p::morph_some::<Self>()
+                }
 
                 /// Rows that refer to a row of model `M` picked by a one-column select of its
                 /// keys (Rails `where(field: Target.where(..))`).
@@ -1162,6 +1189,7 @@ impl Generator<'_> {
 
             impl #p::Load<#model> for #ident {
                 type Value = #value_ty;
+                const POLYMORPHIC: ::core::option::Option<&'static str> = ::core::option::Option::Some(#label);
                 type Mode<__T: #p::StrictMode> = __T;
 
                 #[inline]

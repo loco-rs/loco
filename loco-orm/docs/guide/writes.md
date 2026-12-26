@@ -176,7 +176,7 @@ any relation with `autosave`).
 
 `graph.validate()` (and the start of `save`) checks the rules before any statement. A failure
 is filed on the record: `errors.on_assoc(Captain::ship, Ship::name)` with `autosave`
-(`on_assoc_at(rel, i, col)` after `.index_errors()`), `errors.on_relation(rel)` (`is invalid`)
+(`on_assoc_at(rel, i, col)` after `.index_errors()`), `errors.on_relation(rel)` (`is invalid`), `errors.of_child(rel, i)` (what the record at place `i` itself failed on)
 without it. A record queued with `Destroy` is not validated. `.skip_validation()` is
 `save(validate: false)`.
 
@@ -1189,6 +1189,8 @@ async fn before_save_in<E: loco_orm::Primary>(_d: &mut Draft<'_, Self>, op: Op, 
 ```
 
 A commit callback that saves is `before_commit_in(&self, op, tx)` (inside the committing transaction, so its write commits or rolls back with it) or `after_commit_in(&self, op, db)` (on the pool, after the COMMIT). The write an `after_commit_in` makes runs its own `after_commit_in`: guard on `op`, as Rails guards with `on:`.
+
+A hook gets `&self`, so what it writes to its own row goes to the database, not into `self`. The write that called it returns the record with those columns (`update`, `update_columns` and `touch` of the row in `after_write`, `after_write_in`, and, when the write opened its own transaction, `before_commit_in` and `after_commit_in`), as Rails' callbacks change the record in hand. In a transaction of your own the commit comes after the call returned: `reload` the record there.
 
 `chain.before_destroy_by(|row, by_association| ..)` registers a `before_destroy` hook that is told whether the row is being destroyed by its owner's `dependent: :destroy` (a cascade, or a has_one/has_many replace or clear) rather than directly. The hook is a plain `fn` without a record, so the answer is an argument, not ambient state.
 

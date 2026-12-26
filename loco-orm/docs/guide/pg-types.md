@@ -65,7 +65,8 @@ A field of type `Vec<T>` is a PostgreSQL array column. `T` is `bool`, `i16`, `i3
 `i64`, `f32`, `f64`, `Decimal`, `String`, `Uuid`, `Date`, `Time`, `NaiveDateTime`, `Timestamp`,
 `serde_json::Value`, `Json<T>` or `Vec<u8>` (`Vec<u8>` alone is not an array: it is bytes), and
 `Option<Vec<T>>` is a nullable one. In a migration the column is
-`t.array("tags", |e| { e.text(); })`. An existing column may hold another width, as with single
+`t.array("tags", |e| { e.text(); })`; the element takes a length or a precision
+(`e.string().limit(10)`, `e.timestamp().precision(3)`), and the column's other options follow the call. An existing column may hold another width, as with single
 values: `Vec<f32>` reads `double precision[]`, `Vec<i32>` and `Vec<i64>` read narrower integer
 arrays, and `Vec<Timestamp>` reads `timestamp[]`.
 
@@ -612,6 +613,10 @@ item.change()
 # Ok(()) }
 ```
 
+Each document that does not decode is reported, as Rails does with `ActiveSupport.error_reporter`: a warning in the log
+on target `loco_orm::error`, and a call of each subscriber, `error_reporter::subscribe(|error, source| ..)`. Dropping what
+`subscribe` answers ends the subscription.
+
 ## 224. `ltree` columns and collation in the schema dump
 
 PostgreSQL's `ltree` label path is a typed value, `Ltree`, with a migration column `t.ltree("path")` and two operators on `LtreeOps`:
@@ -1155,7 +1160,7 @@ empty ranges, with microseconds and BC years. PostgreSQL canonicalises discrete 
 
 ## 428. Range text and time zones
 
-`PgRange<T>` parses and prints PostgreSQL range text: `"[1,10)".parse::<PgRange<i32>>()`. An empty string is `PgRange::Empty`; malformed text and an excluded lower bound are a typed `ParseError`; quoted bounds follow PostgreSQL. `PgRange<DateTime<FixedOffset>>` is a `tstzrange` and reads back at offset zero (the instant is kept). A typed range default dumps as `default_sql("'[1,10)'")` and round-trips.
+`PgRange<T>` parses and prints PostgreSQL range text: `"[1,10)".parse::<PgRange<i32>>()`. `empty` is the empty range. An empty string, malformed text and an excluded lower bound are a typed `ParseError`; `parse_blank_as_none` reads an empty string as `None` for a nullable column, as Rails does; quoted bounds follow PostgreSQL. `PgRange<DateTime<FixedOffset>>` is a `tstzrange` and reads back at offset zero (the instant is kept). A typed range default dumps as `default_sql("'[1,10)'")` and round-trips.
 
 ## 433. Timestamp, datetime and decimal arrays
 

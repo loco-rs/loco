@@ -738,6 +738,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **find**`(self: Self, key: impl Trait) -> Run<impl Trait, AnyExec>` — The row with this key, readonly, or `Error::NotFound`
 - `fn` **first**`(self: Self) -> Run<impl Trait, AnyExec>` — The first row, readonly; primary-key order when the query has none
 - `fn` **last**`(self: Self) -> Run<impl Trait, AnyExec>` — The last row, readonly
+- `fn` **merge**`(self: Self, other: O) -> ReadonlyQuery<M, S, O::Loads>` — [`Query::merge`] into this one; the rows stay readonly
 - `fn` **one**`(self: Self) -> Run<impl Trait, AnyExec>` — Exactly one row, readonly
 - `fn` **readonly_value**`(self: &Self) -> Option<bool>` — Rails `readonly_value`: `Some(true)`
 - `fn` **to_sql**`(self: &Self, dialect: Dialect) -> Result<String>` — The statement the query sends; a readonly query sends the plain `SELECT`
@@ -895,12 +896,14 @@ Inherent methods and trait methods are listed under their type; trait
 - **elapsed**`(self: &Self) -> Duration`
 - **error**`(self: &Self) -> Option<&Error>`
 - **is_async**`(self: &Self) -> bool`
+- **is_schema**`(self: &Self) -> bool`
 - **is_transaction_control**`(self: &Self) -> bool`
 - **kind**`(self: &Self) -> Option<StatementKind>`
 - **lock_wait**`(self: &Self) -> Option<Duration>`
 - **log_line**`(self: &Self) -> Option<String>`
 - **loggable_binds**`(self: &Self) -> String`
 - **loggable_binds_hiding**`(self: &Self, hide: impl Trait) -> String`
+- **loggable_sql**`(self: &Self) -> Cow<str>`
 - **name**`(self: &Self) -> Option<String>`
 - **operation**`(self: &Self) -> Operation`
 - **rows_affected**`(self: &Self) -> Option<u64>`
@@ -1095,16 +1098,20 @@ Inherent methods and trait methods are listed under their type; trait
 
 - `trait` **ConsoleRegister** — A type that adds itself to the console's engine
 - `struct` **ConsoleRuntime** — Where the console's functions run: a runtime to block on and the database in scope
+- `const` **DEFAULT_ROWS** — Rows [`json_rows`] and [`inspect_rows`] print of an array or a query when they are given no limit
 - `struct` **Interrupt** — Stops the line a console is running: set it from the task that sees Ctrl-C
 - `const` **MAX_ITEMS** — Elements an array or a map may hold
 - `const` **MAX_OPERATIONS** — Operations one line may run before it is stopped
 - `const` **MAX_STRING** — Bytes a string may hold
+- `struct` **Printed**` { value: T, more: u64 }` — A value ready to print, and the rows it leaves out
 - `type` **ScriptResult** — What a script function returns: a value, or the error the prompt prints
 - `fn` **engine**`() -> Engine` — An engine with the console's limits and the value types columns read as; models register on it…
 - `fn` **error**`(message: impl Trait) -> Box<EvalAltResult>` — A script error with `message`
 - `fn` **from_dynamic**`(ty: LogicalType, value: &Dynamic) -> ScriptResult<Bind>` — The value of a column of type `ty` from the script's: the inverse of [`to_dynamic`], also taking…
 - `fn` **inspect**`(engine: &Engine, value: &Dynamic) -> ScriptResult<String>` — `value` as the prompt prints it (Rails `inspect`): strings quoted, `nil` for `()`, a registered…
+- `fn` **inspect_rows**`(engine: &Engine, value: &Dynamic, limit: Option<usize>) -> ScriptResult<Printed<String>>` — [`inspect`] with at most `limit` rows of each array and query, and how many are left out
 - `fn` **json**`(engine: &Engine, value: &Dynamic) -> ScriptResult<Value>` — `value` as JSON: a registered type through its `to_json`, arrays and maps element by element
+- `fn` **json_rows**`(engine: &Engine, value: &Dynamic, limit: Option<usize>) -> ScriptResult<Printed<Value>>` — [`json`] with at most `limit` rows ([`DEFAULT_ROWS`] when it is `None`) of each array and query
 - `fn` **stop_on**`(engine: &mut Engine, interrupt: Interrupt)` — Makes `engine` stop between two operations once `interrupt` is set
 - `fn` **to_dynamic**`(bind: &Bind) -> Dynamic` — A column's value as the script sees it: `NULL` is `()`, integers are `i64`, a timestamp stays a…
 - `fn` **wait**`(fut: impl Trait) -> ScriptResult<T>` — Runs an ORM future from a script function: blocks on the entered [`ConsoleRuntime`], and turns the…
@@ -1131,8 +1138,8 @@ Inherent methods and trait methods are listed under their type; trait
 - `struct` **Argument** — How a script value becomes an argument of type `T`, when `T` can be deserialized
 - `trait` **ArgumentDeserialize**
 - `trait` **ArgumentOther**
-- `struct` **ConsoleQuery** — A query in a script: the dynamic query value
-- `struct` **ConsoleRecord** — A record in a script
+- `type` **ConsoleQuery** — A query in a script: the dynamic query value
+- `type` **ConsoleRecord** — A record in a script
 - `trait` **ConsoleValue** — What a `#[console]` method returns, as the script sees it
 - `trait` **NoHooks** — What `#[scopes]` and `#[console]` add to a model, when it has neither
 - `struct` **Registration** — One model being registered
@@ -1140,6 +1147,8 @@ Inherent methods and trait methods are listed under their type; trait
 - `trait` **ReturnedDebug**
 - `trait` **ReturnedSerialize**
 - `trait` **ReturnedValue**
+- `struct` **ScriptQuery** — A [`ConsoleQuery`], by the tag of its model: see [`ModelTag`]
+- `struct` **ScriptRecord** — A [`ConsoleRecord`], by the tag of its model: see [`ModelTag`]
 - `fn` **explain**`(error: &EvalAltResult) -> Option<String>` — The message for a call to something the console does not have: a method of a model that is not…
 
 ### `Argument<T>`
@@ -1153,17 +1162,6 @@ Inherent methods and trait methods are listed under their type; trait
 ### `ArgumentOther`
 
 - `fn` **read**`(self: &Self, value: &Dynamic) -> ScriptResult<T>`
-
-### `ConsoleQuery<M>`
-
-- `fn` **new**`(query: Query<M>) -> Self`
-
-### `ConsoleRecord<M>`
-
-- `fn` **new**`(record: M) -> Self`
-- `fn` **record**`(self: &Self) -> &M`
-- `fn` **record_mut**`(self: &mut Self) -> &mut M` — Runs `f` on the record; what it changes is what the script sees, and what `save` writes
-- `fn` **written**`(self: &mut Self) -> ScriptResult<()>` — After a method that took `&mut self`: what it wrote to the row is now stored
 
 ### `ConsoleValue`
 
@@ -1185,7 +1183,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **method1**`(self: &mut Self, name: &str, method: _)` — A `#[console]` method of a record with one argument
 - `fn` **method2**`(self: &mut Self, name: &str, method: _)` — A `#[console]` method of a record with two arguments
 - `fn` **new**`(engine: &mut Engine, name: &str) -> Self` — Starts on the model `name` (`"Post"`): its record type and columns
-- `fn` **opaque**`(self: &mut Self, name: &str)` — Keeps the console off the column of the field `name`; see [`OPAQUE`]
+- `fn` **opaque**`(self: &mut Self, name: &str)` — Keeps the console off the column of the field `name`; see `OPAQUE`
 - `fn` **relation**`(self: &mut Self, _relation: R)` — An association: `post.comments()` is a query, `post.user()` a record or `()`
 - `fn` **scope0**`(self: &mut Self, name: &str, scope: _)` — A scope without arguments: `Post::published()` and `query.published()`
 - `fn` **scope1**`(self: &mut Self, name: &str, scope: _)` — A scope with one argument
@@ -1203,6 +1201,17 @@ Inherent methods and trait methods are listed under their type; trait
 ### `ReturnedValue`
 
 - `fn` **script**`(self: Self) -> Dynamic`
+
+### `ScriptQuery<T>`
+
+- `fn` **new**`(query: Query<M>) -> Self`
+
+### `ScriptRecord<T>`
+
+- `fn` **new**`(record: M) -> Self`
+- `fn` **record**`(self: &Self) -> &T::Model`
+- `fn` **record_mut**`(self: &mut Self) -> &mut T::Model` — The record to change; what changes is what the script sees, and what `save` writes
+- `fn` **written**`(self: &mut Self) -> ScriptResult<()>` — After a method that took `&mut self`: what it wrote to the row is now stored
 ## `constraints`
 
 - `enum` **ConstraintMode** — When a deferrable constraint is checked
@@ -1639,6 +1648,8 @@ Inherent methods and trait methods are listed under their type; trait
 - `variant` **NotDestroyed** — Replacing a collection could not destroy a member that leaves it: its `before_destroy` hook stopped…
 - `variant` **NotFound** — A row that had to exist does not
 - `variant` **NotNullViolation** — NOT NULL violation
+- `variant` **Other** — An error that is not the database's, from a callback or a block that answers this type…
+- `variant` **OwnerNotDestroyed** — A `dependent = destroy_async` job ran while its owner still exists; it destroyed nothing (Rails…
 - `variant` **PasswordQueueFull** — Too many callers wait to hash or check a password already
 - `variant` **PendingMigrations** — `Migrator::check_pending` found migrations that are not applied (Rails `PendingMigrationError`)…
 - `variant` **PoolClosed** — The pool was closed
@@ -1685,6 +1696,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **label**`(self: &Self) -> &str` — A short, stable label for metrics and logs
 - `fn` **not_found**`(model: &str) -> Self` — A row that had to exist does not (`NotFound` without a key to name)
 - `fn` **not_found_where**`(model: &str, conditions: Option<String>) -> Self` — A row that had to exist does not, under a relation's conditions (Rails `find_by!`, `first!`…
+- `fn` **other**`(error: impl Trait) -> Self` — Any other error as this one, for a callback that calls something fallible…
 - `fn` **outcome_unknown**`(self: &Self) -> bool` — True when the work may or may not have been applied
 - `fn` **read_only**`(sql: &str) -> Self` — A write refused on a read-only connection; `sql` is the statement that was not sent
 - `fn` **statement**`(self: &Self) -> Option<&str>` — The SQL of the statement a database error came from (Rails `StatementInvalid#sql`)
@@ -1994,24 +2006,24 @@ Inherent methods and trait methods are listed under their type; trait
 - **begin_transaction**`(self: &Self)`
 - **clean**`(self: &Self)`
 - **commit_transaction**`(self: &Self) -> Result<()>`
-- **disconnect**`(self: &Self)`
+- **disconnect**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
 - **id**`(self: &Self) -> ConnectionId`
-- **is_active**`(self: &Self) -> bool`
+- **is_active**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
 - **is_verified**`(self: &Self) -> bool`
 - **materialize_transactions**`(self: &Self) -> Result<()>`
-- **raw_transaction_open**`(self: &Self) -> bool`
-- **reconnect**`(self: &Self) -> Result<()>`
-- **reconnect_restoring_transactions**`(self: &Self) -> Result<()>`
+- **raw_transaction_open**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
+- **reconnect**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
+- **reconnect_restoring_transactions**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
 - **release_advisory_lock**`(self: &Self, key: i64) -> Result<bool>`
-- **reset**`(self: &Self) -> Result<()>`
-- **retire**`(self: &Self)`
+- **reset**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
+- **retire**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
 - **rollback_transaction**`(self: &Self) -> Result<()>`
 - **seconds_since_last_activity**`(self: &Self) -> Option<f64>`
 - **set_last_activity_ago**`(self: &Self, ago: Duration)`
-- **set_session_auth**`(self: &Self, user: Option<&str>) -> Result<()>`
+- **set_session_auth**`(self: &Self, user: Option<&str>) -> Pin<Box<dyn Future + Send>>`
 - **transaction**`(self: &Self, f: F) -> Result<T>`
 - **transaction_open**`(self: &Self) -> bool`
-- **verify**`(self: &Self) -> Result<()>`
+- **verify**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
 
 ### `CreateOptions`
 
@@ -2025,7 +2037,7 @@ Inherent methods and trait methods are listed under their type; trait
 - **acquire**`(self: &Self) -> Result<Connection>`
 - **acquire_role**`(self: &Self, role: Role) -> Result<Connection>`
 - **action_on_strict_loading_violation**`(self: &Self) -> StrictLoadingAction`
-- **add_all_to_schema_cache**`(self: &Self) -> Result<()>`
+- **add_all_to_schema_cache**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
 - **advisory_locks_enabled**`(self: &Self) -> bool`
 - **after_commit**`(self: &Self, f: F)`
 - **async_destroyer**`(self: &Self) -> Option<Arc<dyn AsyncDestroyer>>`
@@ -2036,33 +2048,33 @@ Inherent methods and trait methods are listed under their type; trait
 - **check_schema**`(self: &Self) -> Result<Vec<Drift>>`
 - **clear_query_logs**`(self: &Self)`
 - **clear_schema_cache**`(self: &Self)`
-- **clear_statement_cache**`(self: &Self)`
-- **close**`(self: &Self)`
+- **clear_statement_cache**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
+- **close**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
 - **collation**`(self: &Self) -> Result<Option<String>>`
 - **collect_explainable**`(self: &Self, registry: &Arc<ExplainRegistry>)`
 - **column_names**`(self: &Self, table: impl Trait) -> Result<Vec<String>>`
 - **columns_hash**`(self: &Self, table: impl Trait) -> Result<Arc<Vec<CachedColumn>>>`
 - **columns_hash_cached**`(self: &Self, table: impl Trait) -> bool`
-- **connect**`(url: &str) -> Result<Self>`
-- **connect_with**`(options: ConnectOptions) -> Result<Self>`
+- **connect**`(url: &str) -> Pin<Box<dyn Future + Send>>`
+- **connect_with**`(options: ConnectOptions) -> Pin<Box<dyn Future + Send>>`
 - **connected_to**`(self: &Self, role: Role) -> RoleDb`
 - **connection_pool**`(self: &Self) -> PoolHandle`
-- **create_database**`(url: &str, options: Option<&str>) -> Result<bool>`
-- **create_database_options**`(url: &str, options: &CreateOptions) -> Result<bool>`
-- **create_database_with**`(url: &str, options: &CreateDatabase) -> Result<bool>`
-- **database_exists**`(url: &str) -> Result<bool>`
+- **create_database**`(url: &str, options: Option<&str>) -> Pin<Box<dyn Future + Send>>`
+- **create_database_options**`(url: &str, options: &CreateOptions) -> Pin<Box<dyn Future + Send>>`
+- **create_database_with**`(url: &str, options: &CreateDatabase) -> Pin<Box<dyn Future + Send>>`
+- **database_exists**`(url: &str) -> Pin<Box<dyn Future + Send>>`
 - **default_isolation**`(self: &Self) -> Option<Isolation>`
 - **default_timezone**`(self: &Self) -> DefaultTimezone`
 - **deprecated_associations**`(self: &Self) -> DeprecatedAssociations`
 - **dialect**`(self: &Self) -> Dialect`
-- **drop_database**`(url: &str) -> Result<bool>`
-- **drop_database_forced**`(url: &str) -> Result<bool>`
-- **dump_schema**`(self: &Self, options: &DumpOptions) -> Result<SchemaDump>`
+- **drop_database**`(url: &str) -> Pin<Box<dyn Future + Send>>`
+- **drop_database_forced**`(url: &str) -> Pin<Box<dyn Future + Send>>`
+- **dump_schema**`(self: &Self, options: &DumpOptions) -> Pin<Box<dyn Future + Send>>`
 - **dump_schema_cache**`(self: &Self) -> String`
-- **dump_schema_versions**`(self: &Self) -> Result<String>`
+- **dump_schema_versions**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
 - **enable_lazy_transactions**`(self: &Self)`
 - **finish_callbacks**`(self: &Self)`
-- **flush_idle**`(self: &Self, keep: usize) -> usize`
+- **flush_idle**`(self: &Self, keep: usize) -> Pin<Box<dyn Future + Send>>`
 - **is_pinned**`(self: &Self) -> bool`
 - **lease_slot**`(self: &Self, id: u64) -> Result<()>`
 - **load_schema_cache**`(self: &Self, text: &str) -> Result<()>`
@@ -2073,17 +2085,18 @@ Inherent methods and trait methods are listed under their type; trait
 - **on_instantiation**`(self: &Self, hook: F)`
 - **on_statement**`(self: &Self, hook: F)`
 - **on_statement_fallible**`(self: &Self, hook: F)`
+- **on_statement_when**`(self: &Self, wants: W, hook: F)`
 - **on_statement_with_cached**`(self: &Self, hook: F)`
 - **on_strict_loading_violation**`(self: &Self, hook: F)`
 - **on_transaction**`(self: &Self, hook: F)`
-- **ping**`(self: &Self) -> Result<()>`
+- **ping**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
 - **pinned**`(self: &Self) -> Result<Self>`
 - **pinned_protected**`(self: &Self, protection: Protection) -> Result<Self>`
 - **pool_id**`(self: &Self, role: Role) -> u64`
 - **pool_status**`(self: &Self) -> PoolStatus`
 - **prepared_statements**`(self: &Self) -> Vec<String>`
 - **prepared_statements_enabled**`(self: &Self) -> bool`
-- **prepopulate**`(self: &Self) -> Result<u32>`
+- **prepopulate**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
 - **protection**`(self: &Self) -> Option<Protection>`
 - **protection_lost**`(self: &Self) -> Option<String>`
 - **query_cache**`(self: &Self) -> Cached<Self>`
@@ -2098,7 +2111,7 @@ Inherent methods and trait methods are listed under their type; trait
 - **savepoint**`(self: &Self, name: &str) -> Result<Savepoint>`
 - **schema_cache_loaded**`(self: &Self) -> bool`
 - **schema_cache_size**`(self: &Self) -> usize`
-- **schema_cache_version**`(self: &Self) -> Result<i64>`
+- **schema_cache_version**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
 - **scope**`(self: &Self, fut: F) -> impl Trait`
 - **scope_with**`(self: &Self, make: impl Trait) -> impl Trait`
 - **set_action_on_strict_loading_violation**`(self: &Self, action: StrictLoadingAction)`
@@ -2527,7 +2540,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `trait` **CompositeFixtureKey** — A composite key of integer columns, built from the per-column values of a fixture row
 - `trait` **Fixture** — Rails' fixture accessor `authors(:david)`: `Author::fixture(&fx, "david").on(&db)` is…
 - `struct` **FixtureCache** — Rails' `create_fixtures` cache: a fixture set already loaded into this database, and unchanged…
-- `struct` **FixtureFolder** — Every fixture file of a folder; see the module docs
+- `struct` **FixtureFolder** — Every fixture file of a folder, read without models (Rails' `fixtures :all`)
 - `type` **FixtureRow** — One row of [`Fixtures::table_rows`]: `(column, value)` in Rails' key order
 - `struct` **FixtureSets** — Fixture sets per named database (Rails' fixtures for a multi-database app: each connection pool…
 - `struct` **Fixtures** — A set of fixture tables, built up by `table` and written by `load`
@@ -2625,6 +2638,7 @@ Inherent methods and trait methods are listed under their type; trait
 
 - `trait` **Inspect** — What a model changes in its `inspect` text
 - `struct` **InspectList** — The guard [`Model::set_attributes_for_inspect`] returns: dropping it restores the list that was set…
+- `trait` **OwnText** — The text a record's own `attribute_for_inspect` makes of a value
 - `fn` **attribute**`(field: &str, bind: &Bind) -> String` — Rails' `format_for_inspect`: a string longer than 50 characters is cut to 50 and `...`; a NULL is…
 - `fn` **float**`(v: f64) -> String` — Ruby's `Float#inspect`
 - `fn` **literal**`(bind: &Bind) -> String` — `value.inspect` as Ruby writes the attribute: dates and times are the quoted `to_fs(:inspect)` text
@@ -2641,13 +2655,17 @@ Inherent methods and trait methods are listed under their type; trait
 ### `InspectList<M>`
 
 - `fn` **keep**`(self: Self)` — Leave the list set for the rest of the process
+
+### `OwnText`
+
+- `fn` **own_text**`(self: &Self, column: &str, shown: String) -> String`
 ## `integration`
 
 - `enum` **CacheFormat** — How a cache key writes its timestamp (Rails `cache_timestamp_format`, `to_fs(:usec)`)
 - `trait` **CacheKey** — `model_name.cache_key`, the record's key and its timestamp: Rails' `cache_key`, `cache_version` and…
 - `struct` **KeyedRows** — A query's rows read once and kept (Rails `relation.load`): `cache_key` reads them and sends nothing
 - `trait` **ToParam** — Rails `to_key` and `to_param` of a stored record
-- `fn` **parameterize**`(text: &str) -> String` — Rails `String#parameterize`: lower case, anything outside `a-z 0-9 - _` becomes one `-`, no leading…
+- `fn` **parameterize**`(text: &str) -> String` — Rails `String#parameterize`: lower case, each run outside `a-z 0-9 _` becomes one `-`, no leading…
 - `fn` **truncate_words**`(text: &str, length: usize) -> String` — Rails `truncate(length, separator: /-/, omission: "")`: past `length` characters, cut at the last…
 
 ### `CacheFormat`
@@ -2742,8 +2760,8 @@ Inherent methods and trait methods are listed under their type; trait
 - `fn` **foreign_key_of**`(_field: P) -> RelColumn` — The key column of the polymorphic reference `field` (Rails `.foreign_key`)
 - `fn` **foreign_type_of**`(_field: P) -> RelColumn` — The kind column of the polymorphic reference `field` (Rails…
 - `fn` **habtm_join_table**`(left: &str, right: &str) -> String` — The join table Rails derives for a `has_and_belongs_to_many` between two tables: their names in…
-- `fn` **has_inverse**`(relation: R) -> bool` — Whether the relation was declared with `inverse_of` (Rails `reflection.has_inverse?`)
-- `fn` **inverse_of**`(relation: R) -> Option<RelationInfo>` — The declared inverse of a relation (Rails `reflection.inverse_of`), or `None`
+- `fn` **has_inverse**`(relation: R) -> bool` — Whether the relation has an inverse (Rails `reflection.has_inverse?`): declared with `inverse_of`…
+- `fn` **inverse_of**`(relation: R) -> Option<RelationInfo>` — The inverse of a relation (Rails `reflection.inverse_of`), declared or found by name, or `None`
 - `fn` **klass_of**`(relation: R) -> Result<&str>` — The class a relation targets (Rails `reflection.klass`): an error for a polymorphic `belongs_to`…
 - `fn` **set_strict_loading_by_default**`(value: bool)` — `ActiveRecord::Base.strict_loading_by_default = value`, for every model in the process: a lazy…
 - `fn` **strict_loading_by_default**`() -> bool` — The process-wide default [`set_strict_loading_by_default`] set
@@ -2955,6 +2973,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `struct` **DumpObject**` { kind: String, name: String, sql: String }` — One database object the dump writes as SQL
 - `struct` **DumpOptions** — What to leave out of, or strip from, a dump
 - `enum` **DumpSchemas** — Which PostgreSQL schemas a dump covers (Rails `ActiveRecord.dump_schemas`)
+- `struct` **EnumValueBuilder** — The options of [`Schema::add_enum_value_with`]
 - `struct` **EnvConfigs** — The databases of each environment (Rails `configurations`): `development` holds its `primary` and…
 - `enum` **Event** — Progress reported to `on_event` listeners
 - `struct` **ExclusionBuilder** — An exclusion constraint (PostgreSQL), added or removed: `using(..)`, `where_(..)`, `name(..)`…
@@ -2994,6 +3013,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `struct` **SchemaMigration** — Where the text versions live: `schema_migrations` unless `table` says otherwise
 - `trait` **SelectSource** — A query a table can be created from (`Schema::create_table_as_query`): a `Query` or a `Select`…
 - `struct` **Status**` { version: i64, name: String, state: MigrationState, applied_at: Option<Timestamp> }` — One line of `status`
+- `struct` **StoppedMigration**` { version: i64, name: String, completed: Vec<String>, remaining: Vec<String>, invalid_indexes: Vec<String>, nothing_ran: bool }` — A migration recorded as stopped half way ([`Migrator::stopped`])
 - `struct` **TableBuilder** — The block of `create_table`, `create_join_table`, `drop_table_with` and `change_table` (`t`)
 - `struct` **TableNames** — A prefix and a suffix for every table name
 - `struct` **TableSpec**` { name: String, columns: Vec<ColumnSpec>, primary_key: Vec<String>, foreign_keys: Vec<ForeignKeySpec>, checks: Vec<CheckSpec>, indexes: Vec<IndexSpec>, if_not_exists: bool, comment: Option<String> }` — A table: columns, composite key, foreign keys, checks and indexes
@@ -3031,7 +3051,7 @@ Inherent methods and trait methods are listed under their type; trait
 ### `AdvisoryLock`
 
 - `fn` **id**`(self: &Self) -> i64` — The lock's id ([`advisory_lock_id`])
-- `fn` **release**`(self: &Self) -> Result<bool>` — Rails `release_advisory_lock(id)` on the migrator's connection: `false` when the lock was not held
+- `fn` **release**`(self: &Self) -> Pin<Box<dyn Future + Send>>` — Rails `release_advisory_lock(id)` on the migrator's connection: `false` when the lock was not held
 
 ### `Change`
 
@@ -3239,51 +3259,51 @@ Inherent methods and trait methods are listed under their type; trait
 
 #### `impl`
 
-- **adapter_collation**`(config: &DbConfig) -> Result<Option<String>>`
+- **adapter_collation**`(config: &DbConfig) -> Pin<Box<dyn Future + Send>>`
 - **cache_dump_filename**`(self: &Self, config: &DbConfig, schema_cache_path: Option<&str>) -> PathBuf`
-- **charset**`(config: &DbConfig) -> Result<String>`
-- **charset_with**`(self: &Self, config: &DbConfig) -> Result<String>`
-- **check_protected_environments**`(self: &Self, db: &Db, current: &str) -> Result<()>`
+- **charset**`(config: &DbConfig) -> Pin<Box<dyn Future + Send>>`
+- **charset_with**`(self: &Self, config: &DbConfig) -> Pin<Box<dyn Future + Send>>`
+- **check_protected_environments**`(self: &Self, db: &Db, current: &str) -> Pin<Box<dyn Future + Send>>`
 - **check_schema_file**`(file: &Path) -> Result<()>`
 - **check_target_version**`(version: Option<&str>) -> Result<()>`
 - **clear_schema_cache**`(path: &Path) -> Result<()>`
-- **collation**`(config: &DbConfig) -> Result<Option<String>>`
-- **collation_with**`(self: &Self, config: &DbConfig) -> Result<Option<String>>`
-- **create**`(config: &DbConfig) -> Result<()>`
-- **create_all**`(configs: &[DbConfig]) -> Result<CreateReport>`
-- **create_current**`(configs: &EnvConfigs, environment: &str, skip_test_database: bool) -> Result<CreateReport>`
-- **create_reported**`(config: &DbConfig) -> Result<TaskMessage>`
-- **create_with**`(self: &Self, config: &DbConfig) -> Result<()>`
+- **collation**`(config: &DbConfig) -> Pin<Box<dyn Future + Send>>`
+- **collation_with**`(self: &Self, config: &DbConfig) -> Pin<Box<dyn Future + Send>>`
+- **create**`(config: &DbConfig) -> Pin<Box<dyn Future + Send>>`
+- **create_all**`(configs: &[DbConfig]) -> Pin<Box<dyn Future + Send>>`
+- **create_current**`(configs: &EnvConfigs, environment: &str, skip_test_database: bool) -> Pin<Box<dyn Future + Send>>`
+- **create_reported**`(config: &DbConfig) -> Pin<Box<dyn Future + Send>>`
+- **create_with**`(self: &Self, config: &DbConfig) -> Pin<Box<dyn Future + Send>>`
 - **db_dir**`(self: &Self) -> &Path`
-- **drop**`(config: &DbConfig) -> Result<()>`
-- **drop_all**`(configs: &[DbConfig]) -> Result<CreateReport>`
-- **drop_checked**`(self: &Self, config: &DbConfig, current: &str) -> Result<()>`
-- **drop_current**`(configs: &EnvConfigs, environment: &str, skip_test_database: bool) -> Result<CreateReport>`
-- **drop_reported**`(config: &DbConfig) -> Result<TaskMessage>`
-- **drop_with**`(self: &Self, config: &DbConfig) -> Result<()>`
-- **dump_all**`(self: &Self, targets: &[(&Db, &DbConfig)], format: SchemaFormat) -> Result<Vec<PathBuf>>`
-- **dump_schema**`(self: &Self, db: &Db, config: &DbConfig, format: SchemaFormat, options: &DumpOptions) -> Result<Option<PathBuf>>`
-- **dump_schema_cache**`(self: &Self, db: &Db, path: &Path) -> Result<()>`
-- **migrate**`(self: &Self, db: &Db, migrations: &Migrations, options: &MigrateOptions) -> Result<MigrateOutcome>`
-- **migrate_status**`(db: &Db, migrations: &Migrations) -> Result<String>`
+- **drop**`(config: &DbConfig) -> Pin<Box<dyn Future + Send>>`
+- **drop_all**`(configs: &[DbConfig]) -> Pin<Box<dyn Future + Send>>`
+- **drop_checked**`(self: &Self, config: &DbConfig, current: &str) -> Pin<Box<dyn Future + Send>>`
+- **drop_current**`(configs: &EnvConfigs, environment: &str, skip_test_database: bool) -> Pin<Box<dyn Future + Send>>`
+- **drop_reported**`(config: &DbConfig) -> Pin<Box<dyn Future + Send>>`
+- **drop_with**`(self: &Self, config: &DbConfig) -> Pin<Box<dyn Future + Send>>`
+- **dump_all**`(self: &Self, targets: &[(&Db, &DbConfig)], format: SchemaFormat) -> Pin<Box<dyn Future + Send>>`
+- **dump_schema**`(self: &Self, db: &Db, config: &DbConfig, format: SchemaFormat, options: &DumpOptions) -> Pin<Box<dyn Future + Send>>`
+- **dump_schema_cache**`(self: &Self, db: &Db, path: &Path) -> Pin<Box<dyn Future + Send>>`
+- **migrate**`(self: &Self, db: &Db, migrations: &Migrations, options: &MigrateOptions) -> Pin<Box<dyn Future + Send>>`
+- **migrate_status**`(db: &Db, migrations: &Migrations) -> Pin<Box<dyn Future + Send>>`
 - **new**`(db_dir: impl Trait) -> Self`
 - **protected_environment_names**`(self: &Self) -> &[String]`
 - **protected_environments**`(self: Self, names: &[&str]) -> Self`
-- **purge**`(config: &DbConfig) -> Result<()>`
-- **purge_all**`(all: &[&DbConfig]) -> Result<()>`
-- **purge_checked**`(self: &Self, config: &DbConfig, current: &str) -> Result<()>`
-- **purge_current**`(configs: &EnvConfigs, environment: &str, skip_test_database: bool) -> Result<()>`
-- **purge_with**`(self: &Self, config: &DbConfig) -> Result<()>`
+- **purge**`(config: &DbConfig) -> Pin<Box<dyn Future + Send>>`
+- **purge_all**`(all: &[&DbConfig]) -> Pin<Box<dyn Future + Send>>`
+- **purge_checked**`(self: &Self, config: &DbConfig, current: &str) -> Pin<Box<dyn Future + Send>>`
+- **purge_current**`(configs: &EnvConfigs, environment: &str, skip_test_database: bool) -> Pin<Box<dyn Future + Send>>`
+- **purge_with**`(self: &Self, config: &DbConfig) -> Pin<Box<dyn Future + Send>>`
 - **register_task**`(self: Self, pattern: &str, task: Arc<dyn AdapterTask>) -> Self`
 - **schema_dump_path**`(self: &Self, config: &DbConfig, format: SchemaFormat, schema_override: Option<&str>) -> Option<PathBuf>`
-- **structure_dump**`(self: &Self, config: &DbConfig, filename: &str, extra_flags: Option<&str>) -> Result<()>`
-- **structure_load**`(self: &Self, config: &DbConfig, filename: &str, extra_flags: Option<&str>) -> Result<()>`
+- **structure_dump**`(self: &Self, config: &DbConfig, filename: &str, extra_flags: Option<&str>) -> Pin<Box<dyn Future + Send>>`
+- **structure_load**`(self: &Self, config: &DbConfig, filename: &str, extra_flags: Option<&str>) -> Pin<Box<dyn Future + Send>>`
 - **target_version**`(version: Option<&str>) -> Option<i64>`
-- **truncate**`(db: &Db, table: &str) -> Result<()>`
-- **truncate_all**`(db: &Db) -> Result<Vec<String>>`
-- **truncate_current**`(configs: &EnvConfigs, environment: &str) -> Result<Vec<(String, Vec<String>)>>`
+- **truncate**`(db: &Db, table: &str) -> Pin<Box<dyn Future + Send>>`
+- **truncate_all**`(db: &Db) -> Pin<Box<dyn Future + Send>>`
+- **truncate_current**`(configs: &EnvConfigs, environment: &str) -> Pin<Box<dyn Future + Send>>`
 - **truncate_model**`(db: &Db) -> Result<()>`
-- **truncate_tables**`(db: &Db, tables: &[&str]) -> Result<()>`
+- **truncate_tables**`(db: &Db, tables: &[&str]) -> Pin<Box<dyn Future + Send>>`
 - **version_check**`(self: Self, check: _) -> Self`
 
 ### `DatetimeType`
@@ -3355,6 +3375,12 @@ Inherent methods and trait methods are listed under their type; trait
 - `variant` **Named** — These schemas (`"test_schema,test_schema2"`)
 - `variant` **SearchPath** — The schemas on the connection's search path (`:schema_search_path`)
 
+### `EnumValueBuilder`
+
+- `fn` **after**`(self: &mut Self, value: &str) -> &mut Self` — Put the new value after this one
+- `fn` **before**`(self: &mut Self, value: &str) -> &mut Self` — Put the new value before this one
+- `fn` **if_not_exists**`(self: &mut Self) -> &mut Self` — Do nothing when the type already has the value
+
 ### `EnvConfigs`
 
 - `fn` **env**`(self: Self, name: &str, databases: Vec<DbConfig>) -> Self` — The databases of environment `name`
@@ -3363,6 +3389,8 @@ Inherent methods and trait methods are listed under their type; trait
 
 ### `Event`
 
+- `variant` **Message** — The migration wrote a message (`say`, `say_with_time`)
+- `variant` **MigrationFailed** — A migration failed
 - `variant` **MigrationFinished** — A migration ran (Rails' `migrated` / `reverted` banner)
 - `variant` **MigrationStarted** — A migration is about to run (Rails' `== 20240101 CreatePosts: migrating` banner)
 - `variant` **MigrationUnknown** — `schema_migrations` records a migration the code does not have: the database is ahead of the code
@@ -3471,39 +3499,41 @@ Inherent methods and trait methods are listed under their type; trait
 
 #### `impl`
 
-- **advisory_lock_id**`(self: &Self) -> Result<i64>`
-- **check_imported**`(self: &Self) -> Result<()>`
-- **check_pending**`(self: &Self) -> Result<()>`
-- **current_version**`(self: &Self) -> Result<Option<i64>>`
-- **down**`(self: &Self, steps: u32) -> Result<Vec<Applied>>`
+- **advisory_lock_id**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
+- **check_imported**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
+- **check_pending**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
+- **current_version**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
+- **down**`(self: &Self, steps: u32) -> Pin<Box<dyn Future + Send>>`
 - **down_matching**`(self: &Self, keep: impl Trait) -> Result<Vec<Applied>>`
-- **down_to**`(self: &Self, version: i64) -> Result<Vec<Applied>>`
+- **down_to**`(self: &Self, version: i64) -> Pin<Box<dyn Future + Send>>`
+- **drop_invalid_indexes**`(self: &Self, stopped: &StoppedMigration) -> Pin<Box<dyn Future + Send>>`
 - **environment**`(self: Self, name: &str) -> Self`
-- **import**`(self: &Self) -> Result<MigrationImport>`
-- **import_plan**`(self: &Self) -> Result<MigrationImport>`
+- **import**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
+- **import_plan**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
 - **internal_metadata**`(self: Self, metadata: InternalMetadata) -> Self`
 - **ledger_table**`(self: Self, name: &str) -> Self`
 - **ledger_table_name**`(self: &Self) -> &str`
-- **load_schema**`(self: &Self, schema: _) -> Result<Vec<Applied>>`
+- **load_schema**`(self: &Self, schema: _) -> Pin<Box<dyn Future + Send>>`
 - **lock_timeout**`(self: Self, d: Duration) -> Self`
 - **messages**`(self: &Self) -> Vec<String>`
 - **new**`(db: &Db, migrations: Migrations) -> Self`
 - **on_event**`(self: Self, f: F) -> Self`
 - **plan**`(self: &Self, direction: Direction, dialect: Dialect) -> Result<Vec<String>>`
-- **prepare**`(self: &Self, schema: Option<_>, own_tables: &[&str]) -> Result<Prepared>`
-- **redo**`(self: &Self, steps: u32) -> Result<Vec<Applied>>`
-- **repair**`(self: &Self, version: i64, mark: Mark) -> Result<()>`
-- **reset**`(self: &Self) -> Result<Vec<Applied>>`
-- **run**`(self: &Self, version: i64, direction: Direction) -> Result<Option<Applied>>`
-- **status**`(self: &Self) -> Result<Vec<Status>>`
-- **status_table**`(self: &Self) -> Result<String>`
+- **prepare**`(self: &Self, schema: Option<_>, own_tables: &[&str]) -> Pin<Box<dyn Future + Send>>`
+- **redo**`(self: &Self, steps: u32) -> Pin<Box<dyn Future + Send>>`
+- **repair**`(self: &Self, version: i64, mark: Mark) -> Pin<Box<dyn Future + Send>>`
+- **reset**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
+- **run**`(self: &Self, version: i64, direction: Direction) -> Pin<Box<dyn Future + Send>>`
+- **status**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
+- **status_table**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
+- **stopped**`(self: &Self, direction: Direction) -> Pin<Box<dyn Future + Send>>`
 - **table_names**`(self: Self, names: &TableNames) -> Self`
 - **take_messages**`(self: &Self) -> Vec<String>`
 - **timestamped_migrations**`(self: Self, on: bool) -> Self`
-- **unconverted_columns**`(self: &Self) -> Result<Vec<String>>`
-- **up**`(self: &Self) -> Result<Vec<Applied>>`
+- **unconverted_columns**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
+- **up**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
 - **up_matching**`(self: &Self, keep: impl Trait) -> Result<Vec<Applied>>`
-- **up_to**`(self: &Self, version: i64) -> Result<Vec<Applied>>`
+- **up_to**`(self: &Self, version: i64) -> Pin<Box<dyn Future + Send>>`
 - **validate_migration_timestamps**`(self: Self, on: bool) -> Self`
 - **verbose**`(self: Self, verbose: bool) -> Self`
 - **with_advisory_lock**`(self: &Self, f: impl Trait) -> Result<T>`
@@ -3548,6 +3578,7 @@ Inherent methods and trait methods are listed under their type; trait
 
 - `variant` **AddCheck** — `add_check_constraint`: a named `CHECK`; the inverse is `remove_check_constraint`
 - `variant` **AddColumn** — `add_column`, with the index the column's `index()` asks for
+- `variant` **AddColumns** — The inverse of `remove_columns` with a definition
 - `variant` **AddEnumValue** — `add_enum_value` (PostgreSQL `ALTER TYPE .. ADD VALUE`): irreversible
 - `variant` **AddExclusionConstraint** — `add_exclusion_constraint` (PostgreSQL): an `EXCLUDE USING ..` constraint
 - `variant` **AddForeignKey** — `add_foreign_key`: the foreign key constraint it adds
@@ -3588,6 +3619,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `variant` **Irreversible** — The inverse of an operation that has none; running it fails with `Error::Irreversible` before any…
 - `variant` **RemoveCheck** — `remove_check_constraint`; the inverse is `add_check_constraint`
 - `variant` **RemoveColumn** — `column` is given by `remove_column_with` (or by inverting `add_column`)
+- `variant` **RemoveColumns** — `remove_columns`: the inverse, `AddColumns`, needs the definition
 - `variant` **RemoveExclusionConstraint** — `remove_exclusion_constraint`: the exclusion constraint it drops
 - `variant` **RemoveForeignKey** — `remove_foreign_key`: the foreign key constraint it drops
 - `variant` **RemoveIndex** — `remove_index`: the definition of the index it drops
@@ -3602,6 +3634,8 @@ Inherent methods and trait methods are listed under their type; trait
 - `variant` **RenameSchema** — `rename_schema`; the inverse renames back
 - `variant` **RenameTable** — `rename_table(from, to)`; the inverse swaps the names
 - `variant` **Reversible** — `reversible(|dir| …)`: the operations `dir.up` recorded run up, those `dir.down` recorded run down…
+- `variant` **Say** — `say`: writes a message; its inverse is itself
+- `variant` **SayWithTime** — One end of a `say_with_time` block: the message, or the time the block took
 - `variant` **UpOnly** — What the default `Change::change` records: a migration that defines only `up`
 - `variant` **UpOnlyBlock** — `up_only(|s| …)`: runs going up and records nothing to run going down
 - `variant` **ValidateCheck** — `validate_check_constraint`: no inverse
@@ -3641,6 +3675,7 @@ Inherent methods and trait methods are listed under their type; trait
 - **add_column**`(self: &mut Self, table: &str, name: &str, f: impl Trait)`
 - **add_column_if_not_exists**`(self: &mut Self, table: &str, name: &str, f: impl Trait)`
 - **add_enum_value**`(self: &mut Self, name: &str, value: &str)`
+- **add_enum_value_with**`(self: &mut Self, name: &str, value: &str, f: impl Trait)`
 - **add_exclusion_constraint**`(self: &mut Self, table: &str, expression: &str) -> &mut ExclusionBuilder`
 - **add_foreign_key**`(self: &mut Self, table: &str, ref_table: &str) -> &mut ForeignKeyBuilder`
 - **add_index**`(self: &mut Self, table: &str, columns: impl Trait) -> &mut IndexBuilder`
@@ -3714,6 +3749,8 @@ Inherent methods and trait methods are listed under their type; trait
 - **remove_column**`(self: &mut Self, table: &str, name: &str)`
 - **remove_column_if_exists**`(self: &mut Self, table: &str, name: &str)`
 - **remove_column_with**`(self: &mut Self, table: &str, name: &str, f: impl Trait)`
+- **remove_columns**`(self: &mut Self, table: &str, columns: impl Trait)`
+- **remove_columns_with**`(self: &mut Self, table: &str, columns: impl Trait, f: impl Trait)`
 - **remove_exclusion_constraint**`(self: &mut Self, table: &str, expression: &str) -> &mut ExclusionBuilder`
 - **remove_exclusion_constraint_named**`(self: &mut Self, table: &str, name: &str)`
 - **remove_foreign_key**`(self: &mut Self, table: &str, ref_table: &str) -> &mut ForeignKeyBuilder`
@@ -3735,7 +3772,11 @@ Inherent methods and trait methods are listed under their type; trait
 - **revert_migration**`(self: &mut Self, migration: &M)`
 - **run**`(self: &mut Self, up: F)`
 - **run_with_down**`(self: &mut Self, up: U, down: D)`
+- **say**`(self: &mut Self, message: &str)`
+- **say_subitem**`(self: &mut Self, message: &str)`
+- **say_with_time**`(self: &mut Self, message: &str, f: impl Trait)`
 - **set_schema_search_path**`(self: &mut Self, schemas: &[&str])`
+- **suppress_messages**`(self: &mut Self, f: impl Trait)`
 - **transaction**`(self: &mut Self, f: impl Trait)`
 - **up_only**`(self: &mut Self, f: impl Trait)`
 - **validate_check_constraint**`(self: &mut Self, table: &str, name: &str)`
@@ -3746,21 +3787,21 @@ Inherent methods and trait methods are listed under their type; trait
 
 ### `SchemaCache`
 
-- `fn` **add**`(self: &mut Self, db: &Db, table: &str) -> Result<()>` — Rails `add(table)`: read everything about one table into the cache
-- `fn` **add_all**`(self: &mut Self, db: &Db) -> Result<()>` — Rails `add_all`: `add` every table the database has
+- `fn` **add**`(self: &mut Self, db: &Db, table: &str) -> Pin<Box<dyn Future + Send>>` — Rails `add(table)`: read everything about one table into the cache
+- `fn` **add_all**`(self: &mut Self, db: &Db) -> Pin<Box<dyn Future + Send>>` — Rails `add_all`: `add` every table the database has
 - `fn` **cached**`(self: &Self, table: &str) -> bool` — Rails `cached?(table)`: whether the cache holds the table's columns
 - `fn` **clear**`(self: &mut Self)` — Rails `clear!`
 - `fn` **clear_data_source_cache**`(self: &mut Self, table: &str)` — Rails `clear_data_source_cache!(name)`: forget what is known of one table (the next read asks again)
-- `fn` **columns**`(self: &mut Self, db: &Db, table: &str) -> Result<Vec<CachedColumn>>` — Rails `columns(table)` / `columns_hash(table)`
-- `fn` **data_source_exists**`(self: &mut Self, db: &Db, table: &str) -> Result<Option<bool>>` — Rails `data_source_exists?(name)`: `None` for an ignored table
-- `fn` **dump_to**`(self: &mut Self, db: &Db, path: &Path) -> Result<()>` — Rails `dump_to(filename)`: fill the cache from `db` (`add_all`) and write it to `path`, creating…
-- `fn` **fetch_cast_type**`(self: &mut Self, db: &Db, table: &str, column: &str) -> Result<Option<String>>` — Rails `column.fetch_cast_type(connection)` of a cached column: the type symbol the adapter's type…
+- `fn` **columns**`(self: &mut Self, db: &Db, table: &str) -> Pin<Box<dyn Future + Send>>` — Rails `columns(table)` / `columns_hash(table)`
+- `fn` **data_source_exists**`(self: &mut Self, db: &Db, table: &str) -> Pin<Box<dyn Future + Send>>` — Rails `data_source_exists?(name)`: `None` for an ignored table
+- `fn` **dump_to**`(self: &mut Self, db: &Db, path: &Path) -> Pin<Box<dyn Future + Send>>` — Rails `dump_to(filename)`: fill the cache from `db` (`add_all`) and write it to `path`, creating…
+- `fn` **fetch_cast_type**`(self: &mut Self, db: &Db, table: &str, column: &str) -> Pin<Box<dyn Future + Send>>` — Rails `column.fetch_cast_type(connection)` of a cached column: the type symbol the adapter's type…
 - `fn` **ignored_table**`(self: &Self, table: &str) -> bool` — Rails `schema_cache_ignored_table?`
 - `fn` **ignoring**`(self: Self, tables: &[&str]) -> Self` — Rails `ActiveRecord.schema_cache_ignored_tables`: tables a dump leaves out and the cache answers as…
-- `fn` **indexes**`(self: &mut Self, db: &Db, table: &str) -> Result<Vec<CachedIndex>>` — Rails `indexes(table)`: empty for a table that does not exist or is ignored
+- `fn` **indexes**`(self: &mut Self, db: &Db, table: &str) -> Pin<Box<dyn Future + Send>>` — Rails `indexes(table)`: empty for a table that does not exist or is ignored
 - `fn` **load**`(path: &Path) -> Result<Self>` — Rails `load!` of a dump file (gunzipped when the path ends in `.gz`)
 - `fn` **new**`() -> Self` — An empty cache
-- `fn` **primary_keys**`(self: &mut Self, db: &Db, table: &str) -> Result<Option<Vec<String>>>` — Rails `primary_keys(table)`: the key columns, `None` for a table that does not exist or has none
+- `fn` **primary_keys**`(self: &mut Self, db: &Db, table: &str) -> Pin<Box<dyn Future + Send>>` — Rails `primary_keys(table)`: the key columns, `None` for a table that does not exist or has none
 - `fn` **size**`(self: &Self) -> usize` — Rails `size`: how many entries the cache holds
 
 ### `SchemaDump`
@@ -3795,6 +3836,10 @@ Inherent methods and trait methods are listed under their type; trait
 ### `SelectSource`
 
 - `fn` **select_sql**`(self: &Self, dialect: Dialect) -> Result<String>` — The statement's SQL for `dialect`, values written in place
+
+### `Status`
+
+- `fn` **table**`(all: &[Self]) -> String` — The table [`Migrator::status_table`] prints, of what [`Migrator::status`] has read
 
 ### `TableBuilder`
 
@@ -4052,72 +4097,72 @@ Inherent methods and trait methods are listed under their type; trait
 
 ### `Reflect`
 
-- `fn` **schema**`(self: &Self) -> SchemaReader<Self>` — Read the live schema
+- `fn` **schema**`(self: &Self) -> SchemaReader` — Read the live schema
 
-### `SchemaReader<E>`
+### `SchemaReader`
 
 
-#### `impl where E: Executor`
+#### `impl`
 
-- **all_tables**`(self: &Self) -> Result<Vec<DbTable>>`
+- **all_tables**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
 - **check_coded_columns**`(self: &Self) -> Result<()>`
-- **check_constraint_name_exists**`(self: &Self, table: &str, name: &str) -> Result<bool>`
-- **check_constraints**`(self: &Self, table: &str) -> Result<Vec<DbCheck>>`
+- **check_constraint_name_exists**`(self: &Self, table: &str, name: &str) -> Pin<Box<dyn Future + Send>>`
+- **check_constraints**`(self: &Self, table: &str) -> Pin<Box<dyn Future + Send>>`
 - **check_constraints_of**`(self: &Self) -> Result<Vec<DbCheck>>`
-- **client_min_messages**`(self: &Self) -> Result<String>`
-- **collation**`(self: &Self) -> Result<String>`
-- **column**`(self: &Self, table: &str, name: &str) -> Result<Option<DbColumn>>`
-- **column_exists**`(self: &Self, table: &str, name: &str) -> Result<bool>`
+- **client_min_messages**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
+- **collation**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
+- **column**`(self: &Self, table: &str, name: &str) -> Pin<Box<dyn Future + Send>>`
+- **column_exists**`(self: &Self, table: &str, name: &str) -> Pin<Box<dyn Future + Send>>`
 - **column_exists_of**`(self: &Self, column: C) -> Result<bool>`
 - **column_of**`(self: &Self, _column: C) -> Result<Option<DbColumn>>`
-- **columns**`(self: &Self, table: &str) -> Result<Vec<DbColumn>>`
+- **columns**`(self: &Self, table: &str) -> Pin<Box<dyn Future + Send>>`
 - **columns_of**`(self: &Self) -> Result<Vec<DbColumn>>`
-- **copy_table**`(self: &Self, from: &str, to: &str, options: &CopyTable) -> Result<()>`
-- **ctype**`(self: &Self) -> Result<String>`
-- **current_database**`(self: &Self) -> Result<String>`
-- **current_schema**`(self: &Self) -> Result<String>`
-- **data_source_exists**`(self: &Self, name: &str) -> Result<bool>`
-- **data_sources**`(self: &Self) -> Result<Vec<String>>`
-- **database_version**`(self: &Self) -> Result<u32>`
-- **default_sequence_name**`(self: &Self, table: &str, pk: &str) -> Result<Option<String>>`
-- **encoding**`(self: &Self) -> Result<String>`
-- **enums**`(self: &Self) -> Result<Vec<DbEnum>>`
-- **exclusion_constraints**`(self: &Self, table: &str) -> Result<Vec<DbExclusion>>`
-- **extension_enabled**`(self: &Self, name: &str) -> Result<bool>`
-- **extensions**`(self: &Self) -> Result<Vec<String>>`
-- **foreign_key_exists**`(self: &Self, table: &str, to_table: &str) -> Result<bool>`
+- **copy_table**`(self: &Self, from: &str, to: &str, options: &CopyTable) -> Pin<Box<dyn Future + Send>>`
+- **ctype**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
+- **current_database**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
+- **current_schema**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
+- **data_source_exists**`(self: &Self, name: &str) -> Pin<Box<dyn Future + Send>>`
+- **data_sources**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
+- **database_version**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
+- **default_sequence_name**`(self: &Self, table: &str, pk: &str) -> Pin<Box<dyn Future + Send>>`
+- **encoding**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
+- **enums**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
+- **exclusion_constraints**`(self: &Self, table: &str) -> Pin<Box<dyn Future + Send>>`
+- **extension_enabled**`(self: &Self, name: &str) -> Pin<Box<dyn Future + Send>>`
+- **extensions**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
+- **foreign_key_exists**`(self: &Self, table: &str, to_table: &str) -> Pin<Box<dyn Future + Send>>`
 - **foreign_key_exists_of**`(self: &Self, _column: C) -> Result<bool>`
-- **foreign_key_exists_on**`(self: &Self, table: &str, column: &str) -> Result<bool>`
-- **foreign_key_name_exists**`(self: &Self, table: &str, name: &str) -> Result<bool>`
-- **foreign_keys**`(self: &Self, table: &str) -> Result<Vec<DbForeignKey>>`
+- **foreign_key_exists_on**`(self: &Self, table: &str, column: &str) -> Pin<Box<dyn Future + Send>>`
+- **foreign_key_name_exists**`(self: &Self, table: &str, name: &str) -> Pin<Box<dyn Future + Send>>`
+- **foreign_keys**`(self: &Self, table: &str) -> Pin<Box<dyn Future + Send>>`
 - **foreign_keys_of**`(self: &Self) -> Result<Vec<DbForeignKey>>`
-- **foreign_table_exists**`(self: &Self, name: &str) -> Result<bool>`
-- **foreign_tables**`(self: &Self) -> Result<Vec<String>>`
-- **index_exists**`(self: &Self, table: &str, columns: &[&str]) -> Result<bool>`
+- **foreign_table_exists**`(self: &Self, name: &str) -> Pin<Box<dyn Future + Send>>`
+- **foreign_tables**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
+- **index_exists**`(self: &Self, table: &str, columns: &[&str]) -> Pin<Box<dyn Future + Send>>`
 - **index_exists_of**`(self: &Self, _column: C) -> Result<bool>`
-- **index_name_exists**`(self: &Self, table: &str, name: &str) -> Result<bool>`
-- **index_named**`(self: &Self, table: &str, name: &str) -> Result<Option<DbIndex>>`
-- **indexes**`(self: &Self, table: &str) -> Result<Vec<DbIndex>>`
+- **index_name_exists**`(self: &Self, table: &str, name: &str) -> Pin<Box<dyn Future + Send>>`
+- **index_named**`(self: &Self, table: &str, name: &str) -> Pin<Box<dyn Future + Send>>`
+- **indexes**`(self: &Self, table: &str) -> Pin<Box<dyn Future + Send>>`
 - **indexes_of**`(self: &Self) -> Result<Vec<DbIndex>>`
 - **pg_type**`(self: &Self, oid: u32) -> Pin<Box<dyn Future + Send>>`
-- **pk_and_sequence_for**`(self: &Self, table: &str) -> Result<Option<PkSequence>>`
-- **primary_key**`(self: &Self, table: &str) -> Result<Vec<String>>`
+- **pk_and_sequence_for**`(self: &Self, table: &str) -> Pin<Box<dyn Future + Send>>`
+- **primary_key**`(self: &Self, table: &str) -> Pin<Box<dyn Future + Send>>`
 - **primary_key_of**`(self: &Self) -> Result<Vec<String>>`
-- **reset_pk_sequence**`(self: &Self, table: &str) -> Result<()>`
-- **schema_exists**`(self: &Self, name: &str) -> Result<bool>`
-- **schema_names**`(self: &Self) -> Result<Vec<String>>`
+- **reset_pk_sequence**`(self: &Self, table: &str) -> Pin<Box<dyn Future + Send>>`
+- **schema_exists**`(self: &Self, name: &str) -> Pin<Box<dyn Future + Send>>`
+- **schema_names**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
 - **sequence_name**`(self: &Self) -> Result<Option<String>>`
-- **serial_sequence**`(self: &Self, table: &str, column: &str) -> Result<Option<String>>`
-- **set_pk_sequence**`(self: &Self, table: &str, value: i64) -> Result<()>`
-- **table**`(self: &Self, name: &str) -> Result<Option<DbTable>>`
-- **table_alias_length**`(self: &Self) -> Result<usize>`
-- **table_exists**`(self: &Self, table: &str) -> Result<bool>`
+- **serial_sequence**`(self: &Self, table: &str, column: &str) -> Pin<Box<dyn Future + Send>>`
+- **set_pk_sequence**`(self: &Self, table: &str, value: i64) -> Pin<Box<dyn Future + Send>>`
+- **table**`(self: &Self, name: &str) -> Pin<Box<dyn Future + Send>>`
+- **table_alias_length**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
+- **table_exists**`(self: &Self, table: &str) -> Pin<Box<dyn Future + Send>>`
 - **table_exists_of**`(self: &Self) -> Result<bool>`
-- **tables**`(self: &Self) -> Result<Vec<String>>`
-- **unique_constraints**`(self: &Self, table: &str) -> Result<Vec<DbUnique>>`
-- **view_exists**`(self: &Self, view: &str) -> Result<bool>`
-- **views**`(self: &Self) -> Result<Vec<String>>`
-- **virtual_tables**`(self: &Self) -> Result<Vec<DbVirtualTable>>`
+- **tables**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
+- **unique_constraints**`(self: &Self, table: &str) -> Pin<Box<dyn Future + Send>>`
+- **view_exists**`(self: &Self, view: &str) -> Pin<Box<dyn Future + Send>>`
+- **views**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
+- **virtual_tables**`(self: &Self) -> Pin<Box<dyn Future + Send>>`
 ## `model`
 
 - `trait` **AbstractModel** — Rails `self.abstract_class = true`: a parent that maps no table
@@ -4974,6 +5019,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `struct` **Grouped** — A grouped query waiting for its projection
 - `struct` **InBatches** — A walk over a query in cursor order, `of` rows at a time
 - `struct` **LoadedBatches** — A walk over rows already in memory (Rails `loaded_relation.in_batches`): no executor is taken, so…
+- `trait` **MergedInto** — What [`Query::merge`] takes: a [`Query`] or a [`ReadonlyQuery`] over the same model
 - `enum` **OrNew** — What `first_or_initialize` / `find_or_initialize_by` return: the row found, or an unsaved row to…
 - `struct` **Page**` { items: Vec<T>, page: u64, page_size: u64, total_items: u64, total_pages: u64 }` — One page of rows
 - `struct` **Query** — A query for `M` rows over scope `S` with the relations `L` loaded
@@ -5269,7 +5315,7 @@ Inherent methods and trait methods are listed under their type; trait
 - **many**`(self: Self) -> Run<impl Trait, AnyExec>`
 - **maximum**`(self: Self, expr: X) -> Run<impl Trait, AnyExec>`
 - **maximum_async**`(self: Self, expr: X) -> Run<impl Trait>`
-- **merge**`(self: Self, other: Query<M, S2, L2>) -> Query<M, S, L::Out>`
+- **merge**`(self: Self, other: O) -> O::Out`
 - **merge_joined**`(self: Self, other: Query<N, S2, L2>) -> Self`
 - **merge_joined_loading**`(self: Self, _relation: R, other: Query<R::Target, S2, L2>) -> Query<M, S, (Include<R, L2>, L)>`
 - **merge_none**`(self: Self, other: &Query<N, S2, L2>) -> Self`
@@ -5397,34 +5443,17 @@ Inherent methods and trait methods are listed under their type; trait
 
 #### `impl`
 
-- **all**`(self: Self) -> Run<impl Trait, AnyExec>`
 - **annotate**`(self: Self, note: &str) -> Self`
-- **count**`(self: Self) -> Run<impl Trait, AnyExec>`
-- **count_values**`(self: Self) -> Run<impl Trait, AnyExec>`
-- **distinct**`(self: Self) -> Self`
 - **eager_load**`(self: Self, spec: E) -> Select<S::Plus, T>`
-- **exactly_one**`(self: Self) -> Run<impl Trait, AnyExec>`
 - **except**`(self: Self, other: Select<S2, T2>) -> Self`
-- **exists**`(self: Self) -> Run<impl Trait, AnyExec>`
-- **explain**`(self: Self) -> Run<impl Trait, AnyExec>`
-- **explain_with**`(self: Self, options: &ExplainOptions) -> Run<impl Trait, AnyExec>`
-- **filter**`(self: Self, condition: C) -> Self`
-- **first**`(self: Self) -> Run<impl Trait, AnyExec>`
 - **includes**`(self: Self, _relation: R) -> Self`
 - **intersect**`(self: Self, other: Select<S2, T2>) -> Self`
-- **is_empty**`(self: Self) -> Run<impl Trait, AnyExec>`
-- **limit**`(self: Self, n: u64) -> Self`
-- **many**`(self: Self) -> Run<impl Trait, AnyExec>`
 - **merge_select**`(self: Self, other: Select<S2, T2>) -> Select<S, (T, T2)>`
-- **offset**`(self: Self, n: u64) -> Self`
-- **one**`(self: Self) -> Run<impl Trait, AnyExec>`
-- **order**`(self: Self, order: O) -> Self`
 - **preload**`(self: Self, relation: R) -> Self`
 - **reselect**`(self: Self, projection: P) -> Select<S, P::Output>`
 - **reverse_order**`(self: Self) -> Self`
 - **scalar**`(self: Self) -> Expr<(), Self::Type, Nullable>`
 - **select_values**`(self: &Self) -> Vec<String>`
-- **size**`(self: Self) -> Run<impl Trait, AnyExec>`
 - **to_cte**`(self: &Self, name: &str) -> Result<Cte>`
 - **to_dot**`(self: &Self) -> String`
 - **to_sql**`(self: &Self, dialect: Dialect) -> Result<String>`
@@ -5432,7 +5461,6 @@ Inherent methods and trait methods are listed under their type; trait
 - **to_sql_with_binds**`(self: &Self, dialect: Dialect) -> Result<(String, Vec<Value>)>`
 - **union**`(self: Self, other: Select<S2, T2>) -> Self`
 - **union_all**`(self: Self, other: Select<S2, T2>) -> Self`
-- **with_related**`(self: Self, _relation: R, key: impl Trait) -> Run<impl Trait, AnyExec>`
 - **with_text_cte**`(self: Self, name: &str, select: Select<S2, T2>) -> Self`
 - **with_text_cte_recursive**`(self: Self, name: &str, select: Select<S2, T2>) -> Self`
 - **with_text_cte_sql**`(self: Self, name: &str, sql: &str) -> Self`
@@ -5441,6 +5469,27 @@ Inherent methods and trait methods are listed under their type; trait
 
 - **first_async**`(self: Self) -> Run<impl Trait>`
 - **load_async**`(self: Self) -> Run<impl Trait>`
+
+#### `impl where T: Send`
+
+- **all**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **count**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **count_values**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **distinct**`(self: Self) -> Self`
+- **exactly_one**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **exists**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **explain**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **explain_with**`(self: Self, options: &ExplainOptions) -> Run<impl Trait, AnyExec>`
+- **filter**`(self: Self, condition: C) -> Self`
+- **first**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **is_empty**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **limit**`(self: Self, n: u64) -> Self`
+- **many**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **offset**`(self: Self, n: u64) -> Self`
+- **one**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **order**`(self: Self, order: O) -> Self`
+- **size**`(self: Self) -> Run<impl Trait, AnyExec>`
+- **with_related**`(self: Self, _relation: R, key: impl Trait) -> Run<impl Trait, AnyExec>`
 ## `query::collectors`
 
 - `struct` **BindCollector**` { binds: Vec<V>, retryable: bool }` — Rails `Collectors::Bind`: the values bound to the placeholders, in order
@@ -6327,7 +6376,7 @@ Inherent methods and trait methods are listed under their type; trait
 - `struct` **ThroughOneOf** — What `record.assoc(Rel)` answers for a `has_one … through` over one plain link
 - `struct` **Unsaved** — An unsaved record: one value per column of `M`, in column order
 - `fn` **run_dependent_async**`(source: &R::Source, db: &E) -> Result<()>` — `dependent: :destroy_async` (Rails `DestroyAssociationAsyncJob`): the owner's children are not…
-- `fn` **run_dependent_async_ensuring**`(source: &R::Source, db: &E, ensuring: _) -> Result<()>` — `dependent: :destroy_async, ensuring_owner_was: :method`: like [`run_dependent_async`], but the job…
+- `fn` **run_dependent_async_ensuring**`(source: &R::Source, db: &E, ensuring: _) -> Result<()>` — `dependent: :destroy_async, ensuring_owner_was: :method`: like [`run_dependent_async`], but an…
 
 ### `BelongsToOf<R>`
 
@@ -6469,8 +6518,9 @@ Inherent methods and trait methods are listed under their type; trait
 
 ### `HasOneOf<R>`
 
-- `fn` **build**`(self: &Self, new: N) -> Built<R::Target>` — A create shape with this owner's key set (`build_account`); nothing is written and the current…
+- `fn` **build**`(self: &Self, new: N) -> Built<R::Target>` — A create shape with this owner's key set; nothing is written and the current target stays
 - `fn` **build_on**`(self: &Self, new: N, db: &E) -> Result<Built<R::Target>>` — `build` that reports the use of a deprecated association (`build_account` on a `deprecated: true`…
+- `fn` **build_replacing**`(self: &Self, new: N) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — `build` that first takes the stored target out as `dependent` says, what Rails' `build_account`…
 - `fn` **clear**`(self: &Self) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — `firm.account = nil`: the current target leaves as `dependent` says
 - `fn` **clear_over**`(self: &Self, held: Option<&R::Target>) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — `clear` for an owner that already holds its target (`firm.account` loaded): `held` is that target…
 - `fn` **create**`(self: &Self, new: N) -> Run<impl Trait, PrimaryOnly<R::Target::Write>>` — Insert the new target (`create_account`), then take the old one out as `dependent` says, as Rails…

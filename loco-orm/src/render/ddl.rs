@@ -348,7 +348,7 @@ pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<
         | ColType::String(None)
         | ColType::EnumText(_)
         | ColType::Array(_)
-        | ColType::Raw(_) => composite_type_sql(ty, dialect),
+        | ColType::Raw(_) => composite_type_sql(ty, precision, dialect),
     }
 }
 
@@ -442,7 +442,7 @@ fn special_type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Res
     })
 }
 
-fn composite_type_sql(ty: &ColType, dialect: Dialect) -> Result<String> {
+fn composite_type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<String> {
     let pg = dialect == Dialect::Postgres;
     Ok(match ty {
         ColType::EnumNative { type_name, .. } if pg => quote_table(type_name),
@@ -450,7 +450,7 @@ fn composite_type_sql(ty: &ColType, dialect: Dialect) -> Result<String> {
         // of the two float types where it compares them, as it has for single values.
         ColType::Array(element) if pg && matches!(**element, ColType::Float) => "real[]".to_owned(),
         ColType::Array(element) if pg => {
-            format!("{}[]", type_sql(element, Precision::Default, dialect)?)
+            format!("{}[]", type_sql(element, precision, dialect)?)
         }
         ColType::Array(_) => return Err(unsupported("array columns", dialect)),
         ColType::Raw(declared) => declared.clone(),
@@ -606,7 +606,7 @@ fn column_type_sql(column: &ColumnDef, dialect: Dialect) -> Result<String> {
         // Rails: `text` and `bytea` are limitless, but a limit past 1 GB - 1 byte is an error.
         if let (Some(limit), Some(name)) = (
             column.limit,
-            match column.ty {
+            match column.ty.element() {
                 ColType::Text => Some("text"),
                 ColType::Binary => Some("binary"),
                 _ => None,
@@ -660,13 +660,13 @@ fn fk_core(fk: &ForeignKeyDef, ref_table: &str) -> String {
 /// (`CONSTRAINT "n"`), SQLite does not. On SQLite a schema-qualified `ref_table`
 /// is written with its table part only (`"r"`; SQLite rejects a
 /// schema there).
-fn inline_foreign_key(fk: &ForeignKeyDef, dialect: Dialect) -> Result<String> {
+fn inline_foreign_key(fk: &ForeignKeyDef, dialect: Dialect) -> String {
     if dialect == Dialect::Postgres {
-        return Ok(format!(
+        return format!(
             "CONSTRAINT {} {}",
             quote(&fk.name),
             fk_core(fk, &quote_table(&fk.ref_table))
-        ));
+        );
     }
     let (_, table) = split_table_name(&fk.ref_table);
     // Rails' sqlite3 adapter names an inline foreign key too and breaks it over lines:
@@ -686,7 +686,7 @@ fn inline_foreign_key(fk: &ForeignKeyDef, dialect: Dialect) -> Result<String> {
         actions.push(format!("ON UPDATE {}", fk_action_sql(action)));
     }
     sql.push_str(&actions.join(" "));
-    Ok(sql)
+    sql
 }
 
 /// `CREATE TABLE`, under `as_name` (the rebuild's `<table>__new`) when given.
@@ -712,7 +712,7 @@ fn create_table(
     if !def.primary_key.is_empty() {
         items.push(format!("PRIMARY KEY ({})", quote_list(&def.primary_key)));
     }
-    let (inline, later) = foreign_key_items(def, dialect, &mut items)?;
+    let (inline, later) = foreign_key_items(def, dialect, &mut items);
     for check in &def.checks {
         // Rails' sqlite3 adapter writes the name as given: `CONSTRAINT age_ok CHECK (age >= 0)`.
         let name = if dialect == Dialect::Sqlite {
@@ -775,7 +775,7 @@ fn foreign_key_items(
     def: &TableDef,
     dialect: Dialect,
     items: &mut Vec<String>,
-) -> Result<(Vec<String>, Vec<String>)> {
+) -> (Vec<String>, Vec<String>) {
     let mut later = Vec::new();
     // Deferrable keys on SQLite go inline after the checks; on PostgreSQL (and a key
     // that is not validated) they are an ALTER TABLE after the CREATE.
@@ -793,9 +793,9 @@ fn foreign_key_items(
             later.push(add_foreign_key(fk, dialect));
             continue;
         }
-        items.push(inline_foreign_key(fk, dialect)?);
+        items.push(inline_foreign_key(fk, dialect));
     }
-    Ok((inline, later))
+    (inline, later)
 }
 
 /// A comment's text, or `NULL` for none; a blank one is none, as in Rails.
@@ -837,7 +837,7 @@ fn create_index_with_comment(
     {
         out.push(format!(
             "COMMENT ON INDEX {} IS {}",
-            quote(&index.name),
+            index_ref(&index.table, &index.name),
             comment_literal(Some(text))
         ));
     }
@@ -938,9 +938,24 @@ fn create_index(index: &IndexDef, dialect: Dialect, if_not_exists: bool) -> Resu
         sql.push_str(" NULLS NOT DISTINCT");
     }
     if let Some(predicate) = &index.where_ {
-        let _ = write!(sql, " WHERE {predicate}");
+        // Rails' PostgreSQL `add_index` quotes a condition that is the name of a column. A condition
+        // of one bare word can be nothing else, so no table has to be read to know.
+        if pg && is_bare_word(predicate) {
+            let _ = write!(sql, " WHERE {}", quote(predicate));
+        } else {
+            let _ = write!(sql, " WHERE {predicate}");
+        }
     }
     Ok(sql)
+}
+
+/// An identifier that PostgreSQL reads the same quoted and unquoted, a keyword apart. The boolean
+/// constants stay constants.
+fn is_bare_word(text: &str) -> bool {
+    let start = |b: u8| b.is_ascii_lowercase() || b == b'_';
+    text.bytes().next().is_some_and(start)
+        && text.bytes().all(|b| start(b) || b.is_ascii_digit())
+        && !matches!(text, "true" | "false" | "null")
 }
 
 /// An index name, in the schema of its table when the table is `schema.table`: an index
@@ -1820,6 +1835,41 @@ mod tests {
             any_column: false,
             given: crate::ast::ddl::ForeignKeyGiven::default(),
         }
+    }
+
+    #[test]
+    fn an_index_condition_of_one_word_is_a_column() {
+        let sql = |predicate: &str, dialect| {
+            let index = IndexDef {
+                name: "ix".to_owned(),
+                table: "s.posts".to_owned(),
+                columns: vec!["id".to_owned()],
+                where_: Some(predicate.to_owned()),
+                comment: Some("why".to_owned()),
+                ..Default::default()
+            };
+            render(&DdlOp::AddIndex(index), dialect).unwrap()
+        };
+        let pg = |predicate| sql(predicate, Dialect::Postgres);
+        let quoted = pg("primary");
+        assert!(quoted[0].ends_with(r#"WHERE "primary""#), "{quoted:?}");
+        // The comment names the index in the schema of its table.
+        assert_eq!(quoted[1], r#"COMMENT ON INDEX "s"."ix" IS 'why'"#);
+        for as_written in [
+            "true",
+            "false",
+            "null",
+            "Primary",
+            "a > 1",
+            "\"primary\"",
+            "not a",
+            "1",
+        ] {
+            let sql = pg(as_written);
+            assert!(sql[0].ends_with(&format!("WHERE {as_written}")), "{sql:?}");
+        }
+        let lite = sql("active", Dialect::Sqlite);
+        assert!(lite[0].ends_with("WHERE active"), "{lite:?}");
     }
 
     fn posts(fk_name: &str) -> TableDef {
