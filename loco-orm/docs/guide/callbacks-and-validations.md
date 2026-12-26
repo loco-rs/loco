@@ -633,7 +633,9 @@ An empty `Cond::any_of([])` renders `1 = 0` (`where(author: [])`); `Cond::never(
 `validates_associated :notes, on: :audit`: the check runs only when the owner is validated in that context
 (`owner.valid_in_with(OwnerContext::Audit, children)`, `shape.validate_children_in(ctx, children)`), and the
 children are then validated in the same context by name (`Valid::check_in(&child, Some("audit"))`), so a child
-rule `on = audit` fires. `:create` and `:update` are not passed along (Rails does not either). `.message("..")`
+rule `on = audit` fires. Without a named context the owner is validated in `Context::Create` when it is new
+(`validate_children`) and in `Context::Update` when it is stored (`valid_with`), and a check `.on(..)` that one runs.
+`:create` and `:update` are not passed along (Rails does not either). `.message("..")`
 is `message:`; naming `.on(..)` or `.message(..)` makes the check explicit, so it runs whether or not the relation
 declares `validate`. `Valid` is public: any type that names the model it stands for and answers `check()` can be
 held (Rails' duck-typed `valid?`).

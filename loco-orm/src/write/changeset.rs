@@ -288,7 +288,8 @@ pub trait ChangeSetMany: ChangeSet<Rows = ManyRows, Model: Writable> {
     }
 
     /// Also stamp every `#[timestamp(updated)]` column in this `update_all` (Rails
-    /// `update_columns(.., touch: true)`); `update_all` alone is a bare UPDATE.
+    /// `update_all(..)` with `touch_all` in one statement), which alone is a bare UPDATE. It is for a
+    /// query's `update_all` only: `update_columns` on one record does not take it.
     #[must_use]
     fn touch(self) -> Self {
         Self::__wrap(self.__unwrap().touch())

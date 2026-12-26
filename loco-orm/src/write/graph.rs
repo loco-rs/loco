@@ -817,7 +817,8 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
     /// Assign the target of a `has_one … through` a `belongs_to` (Rails `MemberDetail.new(member_type: type)`): the join
     /// record (`member`) is built new and holds the target as its parent, so the owner reports one new record under the
     /// join relation (`member_detail.member.new_record?`). The save writes the target, then the join record with the
-    /// target's key, then the owner with the join record's key.
+    /// target's key, then the owner with the join record's key. A relation with a `source_type` writes the
+    /// polymorphic reference of the join record.
     pub fn through_parent<R, G, I>(
         self,
         _relation: R,
@@ -825,20 +826,25 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
     ) -> Graph<
         M,
         (
-            Belongs<R::JoinRel, Graph<R::Join, (Belongs<R::Via, G::Child>, ())>>,
+            Belongs<
+                R::JoinRel,
+                Graph<R::Join, (<R::Via as ViaParent<R::Join, R::Target>>::Kid<G::Child>, ())>,
+            >,
             K,
         ),
     >
     where
         R: super::assoc::ThroughJoin + Relation<Source = M, Card = OptionalOne>,
         R::JoinRel: Parent<Source = M, Target = R::Join>,
-        R::Via: Parent<Source = R::Join, Target = R::Target>,
+        R::Via: ViaParent<R::Join, R::Target>,
         R::Join: Keyed + Writable,
         R::Target: Keyed + Writable,
         G: IntoChild<R::Target, I>,
     {
         let join = Graph::<R::Join, ()>::unshaped()
-            .__push(Belongs::<R::Via, _>::new(target.__into_child()));
+            .__push(<R::Via as ViaParent<R::Join, R::Target>>::kid(
+                target.__into_child(),
+            ));
         self.__push(Belongs::<R::JoinRel, _>::new(join))
     }
 
@@ -2759,6 +2765,40 @@ where
             Ok(None) => Ok(()),
             Err(Error::Validation(_)) if mode::<R1>() == Mode::New => Ok(()),
             Err(other) => Err(nested_failure::<R1>(other)),
+        }
+    }
+}
+
+/// The `source` of a `through` that a join record `J` holds its target `T` by: a `belongs_to`, or the
+/// polymorphic reference of a `source_type`.
+#[doc(hidden)]
+#[diagnostic::on_unimplemented(
+    message = "the `source` of this `through` is not a `belongs_to` of `{J}`, so its join record cannot hold the target"
+)]
+pub trait ViaParent<J, T> {
+    /// The attachment of the join record.
+    type Kid<G>;
+    #[doc(hidden)]
+    fn kid<G>(target: G) -> Self::Kid<G>;
+}
+
+impl<R: Parent> ViaParent<R::Source, R::Target> for R {
+    type Kid<G> = Belongs<R, G>;
+    fn kid<G>(target: G) -> Belongs<R, G> {
+        Belongs::new(target)
+    }
+}
+
+impl<F, T> ViaParent<F::Model, T> for super::assoc::MorphVia<F>
+where
+    T: Keyed,
+    F: crate::model::MorphTo<T>,
+{
+    type Kid<G> = BelongsMorph<F, G, T>;
+    fn kid<G>(target: G) -> BelongsMorph<F, G, T> {
+        BelongsMorph {
+            parent: Some(target),
+            _field: PhantomData,
         }
     }
 }

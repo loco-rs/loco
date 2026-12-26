@@ -248,6 +248,27 @@ impl<M: Keyed, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L,
         self.of
     }
 
+    /// How many rows the walk hands over (Rails `find_each.size`): one `COUNT`, no batch is read.
+    pub async fn record_count<E: Executor>(self, db: &E) -> Result<u64> {
+        let directions = self.directions()?;
+        let mut counted = self.query.ast.clone();
+        // Rails `size` counts rows, whatever the select list.
+        counted.narrowed = false;
+        for (bound, key) in [(Bound::From, &self.start), (Bound::Through, &self.finish)] {
+            if let Some(key) = key {
+                counted.and_filter(self.bound_node(bound, key, &directions));
+            }
+        }
+        Ok(crate::query::count_rows(counted, db).await?.unsigned_abs())
+    }
+
+    /// How many batches the walk hands over (Rails `find_in_batches.size`): one `COUNT`, no batch
+    /// is read.
+    pub async fn batch_count<E: Executor>(self, db: &E) -> Result<u64> {
+        let of = self.of.max(1);
+        Ok(self.__in_record_count(db).await?.div_ceil(of))
+    }
+
     /// The first key walked, inclusive (`start:`).
     pub const fn start_at(&self) -> Option<&C::Key> {
         self.start.as_ref()

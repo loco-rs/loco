@@ -477,9 +477,9 @@ pub mod __private {
         validate_new_with, Assoc, Attached, Belongs, BelongsBoth, BelongsMorph, BelongsToOf, Built,
         ChangeRow, ChangeSet, Changes, Collection, Dependent, Destroy, Entry, Graph, HabtmKid,
         HabtmOf, Has, HasManyOf, HasOneOf, HookedRows, InsertMany, IntoChild, JoinHooks, Joined,
-        KeyedRows, Kid, Kids, ManyRows, Member, MorphVia, NewRecord, NewRow, NewValues, OneRow,
-        Owner, Owns, Parent, PartialRow, Pending, RelOf, Through, ThroughJoin, ThroughManyOf,
-        ThroughOneOf, ThroughSource, UnkeyedRows, SKIP_VALIDATION,
+        KeyedRows, Kid, Kids, ManyRows, Member, MorphOf, MorphVia, NewRecord, NewRow, NewValues,
+        OneRow, Owner, Owns, Parent, PartialRow, Pending, RelOf, Through, ThroughJoin,
+        ThroughManyOf, ThroughOneOf, ThroughSource, UnkeyedRows, SKIP_VALIDATION,
     };
     pub use crate::write::{delete_target, run_target_async};
     pub use crate::write::{

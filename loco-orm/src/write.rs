@@ -20,7 +20,7 @@ mod shapes;
 mod unsaved;
 pub use assoc::{
     Assoc, BelongsToOf, Built, Collection, CollectionIds, Entry, HabtmOf, HasManyOf, HasOneOf,
-    HookedRows, JoinHooks, JoinRows, Joined, KeyedRows, MorphVia, Owns, PartialRow, RelOf,
+    HookedRows, JoinHooks, JoinRows, Joined, KeyedRows, MorphOf, MorphVia, Owns, PartialRow, RelOf,
     ScopedMany, TargetMember, ThroughJoin, ThroughManyOf, ThroughOneOf, ThroughSource, UnkeyedRows,
 };
 pub(crate) use graph::validates as validates_children;
@@ -4669,8 +4669,9 @@ impl<M: Writable> Changes<M, ManyRows> {
         self
     }
 
-    /// Also stamp every `#[timestamp(updated)]` column in this `update_all`: Rails
-    /// `update_columns(.., touch: true)`. `update_all` alone is a bare UPDATE.
+    /// Also stamp every `#[timestamp(updated)]` column in this `update_all` (Rails
+    /// `update_all(..)` with `touch_all` in one statement), which alone is a bare UPDATE. It is for a
+    /// query's `update_all` only: `update_columns` on one record does not take it.
     #[must_use]
     pub const fn touch(mut self) -> Self {
         self.touch_rows = true;

@@ -2597,6 +2597,9 @@ expression index does not count), or the walk fails with `Error::Configuration` 
 primary key or other unique column(s)"). The indexes are read once per pool; `db.clear_schema_cache()`
 makes the next walk read them again after you change one.
 
+`in_batches().record_count()` and `.batch_count()` say how many rows and how many batches the walk hands over, with one
+`COUNT`: Rails' `find_each.size` and `find_in_batches.size`.
+
 The condition for the next batch is Rails' own: `a > ? OR a = ? AND b < ?` (strict on every column
 but the last, each in its column's direction), on both databases. A query that carries an order of its
 own has it dropped by the walk, with a `tracing` warning (target `loco_orm::batches`); `error_on_ignore(true)`

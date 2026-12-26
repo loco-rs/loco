@@ -11,7 +11,9 @@ use crate::expr::{split_key, split_key_owned, Assign, MorphAssign, Value};
 use crate::load::Relation;
 use crate::model::{Column, Keyed, Model, Morph};
 use crate::types::{Bind, Decimal, LogicalType, NotNull, Nullable, SqlType};
-use crate::validate::{ChildCheck, ContextName, DecimalInput, Valid, ValidationContext, CONTEXT};
+use crate::validate::{
+    ChildCheck, Context, ContextName, DecimalInput, Valid, ValidationContext, CONTEXT,
+};
 use crate::write::assoc::{linked_sets, one_hop, Assoc, BelongsToOf};
 use crate::write::dirty::{new_record_change_to, new_record_changes, AttributeChange, Key, Saved};
 use crate::write::row::New;
@@ -274,7 +276,7 @@ impl<M: Model> Build<M> {
 
     /// `validate` and the children this record would be saved with, checked against their
     /// relations' `validate` and `size(..)` (`valid?` with `validates_associated` /
-    /// `validates_size_of`).
+    /// `validates_size_of`). The context is `create`, as for every new record.
     pub fn validate_children(
         &self,
         children: impl ChildCheck,
@@ -298,7 +300,8 @@ impl<M: Model> Build<M> {
         children: impl ChildCheck,
     ) -> std::result::Result<(), ValidationErrors> {
         let mut errors = self.check_in(context).err().unwrap_or_default();
-        errors.children_in(children, context);
+        let context = context.unwrap_or_else(|| Context::Create.context_name());
+        errors.children_in(children, Some(context));
         if errors.is_empty() {
             Ok(())
         } else {
