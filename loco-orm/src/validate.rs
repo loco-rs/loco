@@ -813,7 +813,7 @@ pub const CONTEXT: &str = "\0context";
 /// The write drops it with the `#[transient]` values.
 pub(crate) const FLOATED: &str = "~\0float";
 
-/// Where a `unique` rule looks: the column, the scope columns and the options.
+/// Where a `uniqueness` rule looks: the column, the scope columns and the options.
 #[doc(hidden)]
 pub struct UniqueSpec<'a> {
     /// The checked column.

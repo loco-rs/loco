@@ -5376,7 +5376,7 @@ impl<M: Writable + Keyed, S> Query<M, S, ()> {
     /// index: without one, two callers at once both insert. The insert runs in a savepoint when the executor is a
     /// transaction, so the failed insert leaves it usable. The read back is `rewhere(condition)`
     /// and `take` (no implicit order); it takes no row lock, where Rails' `take!` locks the row
-    /// inside a transaction. A missing row is `Error::NotFound`. A failed validation (a `unique`
+    /// inside a transaction. A missing row is `Error::NotFound`. A failed validation (a `uniqueness`
     /// rule included) is the insert's own error and is returned as it is: Rails' `create` hands
     /// back the invalid record without raising, so no row is read back.
     pub async fn create_or_find_by<E, N, C, I>(

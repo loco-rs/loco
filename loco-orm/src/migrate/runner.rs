@@ -787,8 +787,8 @@ impl<'a> Migrator<'a> {
         self
     }
 
-    /// Rails' `ActiveRecord.validate_migration_timestamps = false`: a version in the
-    /// at or past tomorrow's `YYYYMMDDHHMMSS`, is accepted.
+    /// Rails' `ActiveRecord.validate_migration_timestamps = false`: a version at or past
+    /// tomorrow's `YYYYMMDDHHMMSS` is accepted.
     #[must_use]
     pub const fn validate_migration_timestamps(mut self, on: bool) -> Self {
         self.validate_timestamps = on;

@@ -488,7 +488,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     fn __validate(_draft: &Draft<'_, Self>, _errors: &mut crate::error::ValidationErrors) {}
 
-    /// Whether a field declares a rule that needs a query (`unique`).
+    /// Whether a field declares a rule that needs a query (`uniqueness`).
     #[doc(hidden)]
     const QUERY_RULES: bool = false;
 
@@ -2941,7 +2941,7 @@ pub trait Record: Keyed {
     }
 
     /// Whether the stored record passes every rule (Rails `valid?` on a loaded record: all
-    /// columns, not only the changed ones), the `unique` rules included: they query, leaving the
+    /// columns, not only the changed ones), the `uniqueness` rules included: they query, leaving the
     /// record's own row out. `Error::Validation` carries the failures. For code that cannot
     /// await, [`valid_without_queries`](Self::valid_without_queries) skips the rules that query.
     fn valid<E: Executor>(&self, db: &E) -> impl Future<Output = Result<()>> + Send
@@ -2951,7 +2951,7 @@ pub trait Record: Keyed {
         crate::write::valid_record_with(self, 0, db)
     }
 
-    /// [`valid`](Self::valid) without the rules that query (`unique`): no executor, no await.
+    /// [`valid`](Self::valid) without the rules that query (`uniqueness`): no executor, no await.
     fn valid_without_queries(&self) -> std::result::Result<(), crate::error::ValidationErrors>
     where
         Self: Writable,

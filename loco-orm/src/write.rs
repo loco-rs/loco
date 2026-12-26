@@ -999,7 +999,7 @@ fn take_marks(given: &mut Vec<(&'static str, Bind)>) -> Marks {
 }
 
 /// Whether a create with these values passes the model's `#[validate]` rules (Rails
-/// `valid?` on a new record); rules that need a query (`unique`) are not run.
+/// `valid?` on a new record); rules that need a query (`uniqueness`) are not run.
 #[doc(hidden)]
 pub fn validate_new<M: Model>(
     given: &[(&'static str, Bind)],
@@ -1027,7 +1027,7 @@ pub(crate) fn valid_record<M: Model>(record: &M) -> Result<(), crate::error::Val
     valid_record_in(record, 0)
 }
 
-/// Rails `valid?` on a stored record, the `unique` rules included (the record's own row is left
+/// Rails `valid?` on a stored record, the `uniqueness` rules included (the record's own row is left
 /// out), in the contexts of `mask`.
 pub(crate) async fn valid_record_with<M: Model, E: Executor>(
     record: &M,
@@ -1056,7 +1056,7 @@ pub fn valid_record_in<M: Model>(
     )
 }
 
-/// Like [`validate_new`], and the `unique` rules run their `SELECT` on `db`.
+/// Like [`validate_new`], and the `uniqueness` rules run their `SELECT` on `db`.
 #[doc(hidden)]
 pub async fn validate_new_with<M: Model, E: Executor>(
     given: &[(&'static str, Bind)],
@@ -1277,7 +1277,7 @@ fn missing_relations(
     }
 }
 
-/// Every rule, the `unique` ones on `db` (the write's own executor, so inside its transaction).
+/// Every rule, the `uniqueness` ones on `db` (the write's own executor, so inside its transaction).
 async fn check_all(kind: &Kind, draft: &mut dyn steps::Drafted, db: &Erased<'_>) -> Result<()> {
     let chain = kind.chain();
     let mut errors = crate::error::ValidationErrors::new();
@@ -3969,7 +3969,7 @@ impl<M: Keyed + Writable> Changes<M, OneRow> {
         }
     }
 
-    /// Like [`validate`](Self::validate), with the `unique` rules run on `db`.
+    /// Like [`validate`](Self::validate), with the `uniqueness` rules run on `db`.
     ///
     /// # Errors
     /// `Error::Validation` with the rules that failed; any other error is the query's.
