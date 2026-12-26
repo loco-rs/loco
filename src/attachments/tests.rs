@@ -31,6 +31,32 @@ pub struct Note {
     pub deleted_at: Option<Timestamp>,
 }
 
+/// Attachments of models named as the generated code names its own, and of any attachment name.
+#[allow(dead_code)]
+mod any_name {
+    macro_rules! attached {
+        ($($module:ident $name:ident $word:ident)*) => {$(
+            mod $module {
+                #[crate::orm::model(crate = crate::orm, table_name = "att_users")]
+                #[has_one_attached($word)]
+                pub struct $name {
+                    pub id: crate::orm::Id<$name>,
+                }
+                #[crate::orm::model(crate = crate::orm, table_name = "att_users")]
+                #[has_many_attached($word)]
+                #[belongs_to(up: $name, optional)]
+                pub struct Other {
+                    pub id: crate::orm::Id<Other>,
+                }
+            }
+        )*};
+    }
+    attached! {
+        a A file b B record c Option name d Result db e Vec key f String blob g E value
+        h T ctx i Some error j Box storage k S attachment l Attachment files
+    }
+}
+
 /// The migration `cargo loco generate attachments` writes, plus the models'.
 struct Schema1;
 

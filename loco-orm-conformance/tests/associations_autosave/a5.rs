@@ -1554,11 +1554,6 @@ async fn autosave_association__test_assign_ids() {
 #[tokio::test]
 async fn autosave_association__test_rollbacks_whole_transaction_and_raises_activerecord_recordinvalid_when_associations_fail_to_save_due_to_uniqueness_validation_failure(
 ) {
-    if known_gap(Dialect::Sqlite, "save-time-child-failure")
-        || known_gap(Dialect::Postgres, "save-time-child-failure")
-    {
-        return;
-    }
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let author = || {
@@ -1674,11 +1669,6 @@ async fn autosave_association__test_foreign_key_attribute_is_not_set_unless_chan
 
 #[tokio::test]
 async fn autosave_association__test_parent_should_not_get_saved_with_duplicate_children_records() {
-    if known_gap(Dialect::Sqlite, "save-time-child-failure")
-        || known_gap(Dialect::Postgres, "save-time-child-failure")
-    {
-        return;
-    }
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let replies = || Reply::query().count();
@@ -1716,11 +1706,15 @@ async fn autosave_association__test_parent_should_not_get_saved_with_duplicate_c
     );
     let of = |at: usize| {
         errors
-            .on_assoc_at(Reply::silly_unique_replies, at, SillyUniqueReply::content)
-            .map(str::to_owned)
-            .collect::<Vec<_>>()
+            .of_child(Reply::silly_unique_replies, at)
+            .map(|child| child.on(SillyUniqueReply::content).to_vec())
+            .unwrap_or_default()
     };
-    check_held("L919/4:assert_empty", &["assert_empty"], of(0).is_empty());
+    check_held(
+        "L919/4:assert_empty",
+        &["assert_empty"],
+        errors.of_child(Reply::silly_unique_replies, 0).is_none(),
+    );
     check("L919/7:assert_equal", &of(1));
     check(
         "L919/10:assert_equal",

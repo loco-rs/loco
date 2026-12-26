@@ -1176,6 +1176,10 @@ the scope. Code in
 another module imports `BookScopes` to chain (`Book::available()` alone needs nothing).
 Apps write `#[scopes(crate = loco_rs::orm)]`, as with `#[model]`.
 
+`Query<Book>` is a query that loads nothing. A model with `default_load`, or one that is
+`strict_loading_by_default`, starts its queries from its own load list, and its scopes take and return
+`Query<Book, Book, <Book as Model>::DefaultLoads>`; a type alias keeps that short.
+
 `default_scope` and `unscoped`: see [section 50](#50-default-scope-unscoped-and-unscope).
 
 ## 16. Dynamic finders
@@ -2136,6 +2140,8 @@ let mut count = Post::query().count_async().on(db).await?;
 let (rows, count) = tokio::join!(posts.get(), count.get());
 # Ok(()) }
 ```
+
+A raw statement has it too: `raw::query::<Post>(sql).load_async()` is Rails' `async_find_by_sql`.
 
 On a pool that can run statements concurrently `load_async` spawns the query at once. A
 transaction holds its one connection, so there the query runs when the handle is first read;

@@ -111,16 +111,12 @@ SCHED_IDS = {("cms", "cms.37"): ["taggings",
 # D663: columns recording which task won a race (messaging M38-M40) are masked, tables compared as multisets.
 # D1714: M40 also masks reactions.id: PostgreSQL ON CONFLICT DO NOTHING burns a sequence value per ignored racer,
 # so which id the winning row carries depends on how many racers reached the INSERT first.
-# D1118: Loco derives encryption keys with HKDF, Rails with PBKDF2, so the stored ssn ciphertext differs by
-# design (loco-orm/src/encryption.rs). Steps compare the decrypted values and the lookups; only the raw column is masked.
-MEDRECORDS_STEPS = {f"M{n:02d}" for n in range(1, 11)}
 RACY = {"vault": ({f"V{i:02}" for i in range(1, 12)}, {"members": ["email", "ssn", "notes", "original_email"]}),  # D985: random-IV ciphertext differs on every write
         # XF/D1837: secrets. original_email, pin, recovery are random-IV ciphertext (D985, random in Rails too). token, tier and
-        # email are deterministic and NOT masked: until D1838 (HKDF -> PBKDF2, supersedes D1118) merges, SC15 and the accounts
-        # table dump are expected to differ (EXPECTED_DIFF below). When D1838 is in: delete both EXPECTED_DIFF entries.
+        # email are deterministic and NOT masked: both sides derive the same keys (D1838).
         "secrets": ({f"SC{i:02}" for i in range(1, 16)}, {"accounts": ["original_email", "pin", "recovery"]}),
         # XF/D1863: encrypt. Random-IV columns (bio, note, original_email) are masked (D985); the deterministic ones (ssn, email, nick)
-        # are NOT masked: their stored ciphertext differs until D1838, so EN15 and the people table are in EXPECTED_DIFF.
+        # are NOT masked.
         "encrypt": ({f"EN{i:02}" for i in range(1, 16)}, {"people": ["bio", "note", "original_email"]}),
         "tokens": ({f"T{i:02}" for i in range(1, 19)}, {"users": ["token", "auth_token", "password_digest", "recovery_password_digest"]}),  # D1868: random tokens and bcrypt salts differ on every run
         "tokensx2": ({f"X{i:02}" for i in range(1, 10)}, {"users": ["token", "init_token"]}),  # D2100: random secure tokens differ on every run
@@ -128,11 +124,9 @@ RACY = {"vault": ({f"V{i:02}" for i in range(1, 12)}, {"members": ["email", "ssn
         "vault": ({f"V{i:02}" for i in range(1, 12)}, {"members": ["email", "ssn", "notes", "original_email"]}),  # D985: random-IV ciphertext differs on every write
         "messaging": ({"M38", "M39", "M40"}, {"conversations": ["id"], "memberships": ["conversation_id"],
                                               "messages": ["seq"], "reactions": ["user_id", "id"]}),
-        "medrecords": (MEDRECORDS_STEPS, {"people": ["ssn"]}),
         # ticketing T13: eight racers upsert one section_stats row. PostgreSQL ON CONFLICT DO UPDATE calls nextval
         # before the conflict check, so the id the surviving row carries depends on which racer inserted first.
         "ticketing": ({"T13"}, {"section_stats": ["id"]}),
-        "normalizes": ({"N09"}, {"users": ["tax_id"]}),  # D1118: HKDF vs PBKDF2, the raw ciphertext differs by design
         # D1904: defaults F01-F08 let the database fill a random token and the clock; those two columns differ by run.
         "defaults": ({f"F{n:02d}" for n in range(1, 9)}, {"items": ["token", "stamped_at"]}),
         # D1910: Rails writes a Date given to a datetime column as the bare date text; loco-orm writes midnight.
@@ -347,7 +341,7 @@ def main_pg(a, app_dir, exe, steps, wd):
 
 # Steps known to differ until a named decision merges. A listed step that differs is printed as XDIFF and does not fail
 # the run; once it matches, the run fails (XPASS) so the entry is removed and the step becomes a normal gate.
-EXPECTED_DIFF = {("normalizesx", "table:users"): "D1118: HKDF vs PBKDF2 key derivation, the stored ssn ciphertext differs by design; the steps compare the plain values",
+EXPECTED_DIFF = {
                  # XH: a value starting `sqlite: ` applies to the SQLite run only (the PostgreSQL run compares it).
                  ("timestampsx", "table:entries"): "D1943 (accepted, ctx.clock): insert_all/upsert_all stamp with the database clock in Rails (insert_all.rb high_precision_current_timestamp), with the pool's clock in Loco; the dump holds those instants",
                  ("pgtypes", "T10"): "pg: D1881: AR casts inet through IPAddr (host bits masked); the database and loco keep them",

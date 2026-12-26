@@ -65,7 +65,8 @@ def paths(md):
 
 
 def slug(text):
-    t = re.sub(r"[`*_~\[\]()]", "", text.strip().lower())
+    # As GitHub: `_` stays (a heading here has it in code, `has_one`, never as emphasis).
+    t = re.sub(r"[`*~\[\]()]", "", text.strip().lower())
     return re.sub(r"\s", "-", re.sub(r"[^\w\s-]", "", t))
 
 

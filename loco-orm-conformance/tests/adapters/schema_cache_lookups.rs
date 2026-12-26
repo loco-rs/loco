@@ -510,7 +510,7 @@ async fn connection_adapters__schema_cache__test_yaml_load_8_0_dump_without_cast
 }
 
 /// `Marshal.load(Marshal.dump(cache))`: a populated cache written out and read back answers `courses` with no statement
-/// sent. The dump is written against an empty database, so it holds what `add` put in the cache and nothing else.
+/// sent. `dump_to` fills a cache of its own from the database.
 #[tokio::test]
 async fn connection_adapters__schema_cache__test_marshal_dump_and_load() {
     let cx = Cx::new(&[]).await;
@@ -522,7 +522,7 @@ async fn connection_adapters__schema_cache__test_marshal_dump_and_load() {
     assert_answers_without_queries(cx.db(), &mut loaded, "L263", false).await;
 }
 
-/// `#encode_with sorts members`: a cache read from a dump that lists `z`, `y`, `x` writes them in order, with a version.
+/// `#encode_with sorts members`: a cache of the tables `z`, `y`, `x` writes them in order, with a version.
 #[tokio::test]
 async fn connection_adapters__schema_cache__test_encode_with_sorts_members() {
     let _cx = Cx::new(&[]).await;
@@ -535,7 +535,7 @@ async fn connection_adapters__schema_cache__test_encode_with_sorts_members() {
     std::fs::write(&path, coder).unwrap();
     SchemaCache::load(&path).unwrap().write_to(&path).unwrap();
     let dump: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    // The members of a section, their (typed, here empty) values as the test's nil; `None` when they are not sorted.
+    // The members of a section, their values as the test's nil; `None` when they are not sorted.
     let members = |section: &str| {
         let keys: Vec<&String> = dump[section].as_object().unwrap().keys().collect();
         keys.is_sorted().then(|| {

@@ -9,7 +9,7 @@ use syn::ext::IdentExt;
 use syn::spanned::Spanned;
 use syn::{Field, Fields};
 
-pub(crate) struct Struct<'a> {
+pub struct Struct<'a> {
     name: &'a Ident,
     fields: Vec<(&'a Ident, Span)>,
 }

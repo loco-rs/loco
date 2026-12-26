@@ -1376,6 +1376,24 @@ impl Generator<'_> {
                 }
             }
         });
+        let unique: Vec<_> = self
+            .fields
+            .iter()
+            .flat_map(|f| f.rules.iter().filter_map(|r| r.unique.as_ref()))
+            .collect();
+        let unique_rules = (!unique.is_empty()).then(|| {
+            let above = &self.sti_within;
+            let above = (!above.is_empty()).then(|| {
+                quote! {
+                    const UNIQUE_RULES_ABOVE: &'static [&'static [#p::UniqueRule]] =
+                        &[#(<#above as #p::Model>::UNIQUE_RULES),*];
+                }
+            });
+            quote! {
+                const UNIQUE_RULES: &'static [#p::UniqueRule] = &[#(#unique),*];
+                #above
+            }
+        });
         let sti_items = self.sti.map(|(column, kinds)| {
             if kinds.is_empty() {
                 // The base of the hierarchy: no condition, and `becomes_as` into it
@@ -1404,6 +1422,7 @@ impl Generator<'_> {
                 });
                 return quote! {
                     const STI_DEFAULTS: bool = true;
+                    const INHERITANCE_COLUMN: &'static str = #column_name;
                     #[inline]
                     fn __sti_default() -> ::core::option::Option<(&'static str, #p::Bind)> {
                         ::core::option::Option::Some((
@@ -1445,6 +1464,7 @@ impl Generator<'_> {
                 const STI: bool = true;
                 const STI_DEFAULTS: bool = true;
                 #own_base
+                const INHERITANCE_COLUMN: &'static str = #column_name;
                 #[inline]
                 fn __sti_scope(__q: #p::Query<Self>) -> #p::Query<Self> {
                     __q.filter(#condition)
@@ -1523,6 +1543,7 @@ impl Generator<'_> {
                 type OfFixture = #of_fixture_ty;
                 const COLUMN_NAMES: &'static [&'static str] = &[#(#spike_names),*];
                 const NAME: &'static str = #model_name;
+                #unique_rules
                 const TABLE: &'static str = #table;
                 const COLUMNS: &'static [#p::ColumnInfo] = &[#(#infos,)*];
                 const ATTRIBUTES: &'static [&'static str] = &[#(#attribute_names),*];

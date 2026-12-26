@@ -67,10 +67,10 @@ Every driver is built by a plain constructor function under `loco_rs::storage::d
 
 | Driver | Feature | Constructor | Notes |
 |---|---|---|---|
-| Local filesystem | none | `drivers::local::new()` — rooted at the current working directory<br>`drivers::local::new_with_prefix(prefix) -> StorageResult<Box<dyn StoreDriver>>` | `new_with_prefix` errors if the prefix path doesn't exist |
+| Local filesystem | none | `drivers::local::new()` — rooted at the current working directory<br>`drivers::local::new_with_prefix(prefix) -> StorageResult<Box<dyn StoreDriver>>` | `new_with_prefix` creates the directory, and errors if it can't |
 | In-memory | none | `drivers::mem::new()` | Good for tests; data doesn't survive process exit |
 | Null | none | `drivers::null::new()` | The framework default; every op errors |
-| AWS S3 | `storage-s3` | `drivers::aws::new(bucket, region) -> StorageResult<...>`<br>`drivers::aws::with_credentials(bucket, region, cred) -> StorageResult<...>`<br>`drivers::aws::with_credentials_and_endpoint(bucket, region, endpoint, cred) -> StorageResult<...>` | `Credential { key_id, secret_key, token: Option<String> }` |
+| AWS S3 | `storage-s3` | `drivers::aws::new(bucket, region) -> StorageResult<...>`<br>`drivers::aws::with_endpoint(bucket, region, endpoint) -> StorageResult<...>`<br>`drivers::aws::with_credentials(bucket, region, cred) -> StorageResult<...>`<br>`drivers::aws::with_credentials_and_endpoint(bucket, region, endpoint, cred) -> StorageResult<...>` | `Credential { key_id, secret_key, token: Option<String> }` |
 | Azure Blob | `storage-azure` | `drivers::azure::new(container, account_name, access_key, endpoint) -> StorageResult<...>` | |
 | Google Cloud Storage | `storage-gcs` | `drivers::gcp::new(bucket, credential_path) -> StorageResult<...>` | `credential_path` points to a service-account JSON key file |
 
@@ -151,7 +151,7 @@ let strategy: Box<dyn StorageStrategy> = Box::new(ReplicatedStrategy::backup(
 ));
 ```
 
-Mirror and backup are both `ReplicatedStrategy`, differing only in the constructor used (`mirror` vs `backup`) and the `FailurePolicy` you pick. It exposes a `_with_policy`/`_with_strategy` variant on every `Storage` method (`upload_with_strategy`, `download_with_policy`, ...) if you need to override the strategy for a single call.
+Mirror and backup are both `ReplicatedStrategy`, differing only in the constructor used (`mirror` vs `backup`) and the `FailurePolicy` you pick. Every `Storage` method has a `_with_policy`/`_with_strategy` variant (`upload_with_strategy`, `download_with_policy`, ...) if you need to override the strategy for a single call.
 
 ## 5. Upload and download in a controller
 
@@ -184,17 +184,15 @@ async fn upload_file(
 }
 ```
 
-(Requires the `multipart` feature on the `axum` crate.)
-
 The local driver refuses keys containing `..`, `.`, a drive prefix (`C:`, on
 every platform), a backslash or a NUL byte, so a key cannot leave the configured root. Symlinks
 inside the root are still followed, so don't put one there that points out.
 
 ## 6. Stream large files instead of buffering them
 
-For files too large to comfortably hold in memory, use the streaming API — `download_stream`/`upload_stream` return/accept a `BytesStream`, which converts directly to/from an axum `Body`. This is undocumented in earlier Loco releases but is a stable, full public feature.
+For files too large to comfortably hold in memory, use the streaming API — `download_stream`/`upload_stream` return/accept a `BytesStream`, which converts directly to/from an axum `Body`.
 
-Streaming a download straight into an HTTP response, with zero extra buffering:
+Streaming a download straight into an HTTP response, without holding the whole file in memory:
 
 ```rust
 use axum::response::IntoResponse;
@@ -225,7 +223,7 @@ async fn upload_video(State(ctx): State<AppContext>, body: axum::body::Body) -> 
 
 If you need the whole payload as one `Bytes` buffer anyway, `BytesStream::collect()` gives you that — but at that point you've given up the memory benefit of streaming.
 
-**Strategy caveat:** streaming isn't uniformly "true streaming" once a strategy other than `SingleStrategy` is involved. `ReplicatedStrategy` unifies the former mirror/backup behavior: reads (both the buffered `download` and `download_stream`) fall back to secondaries when `read_from_secondaries` is set — i.e. constructed via `ReplicatedStrategy::mirror` — and are served from the primary only when constructed via `ReplicatedStrategy::backup`. Either way, `upload_stream` buffers the whole payload once via `collect()` and then fans out concurrently to secondaries. If you need guaranteed zero-buffering streaming to a single store, stick to `SingleStrategy` (the default).
+**Strategy caveat:** streaming isn't uniformly "true streaming" once a strategy other than `SingleStrategy` is involved. `ReplicatedStrategy` unifies the former mirror/backup behavior: reads (both the buffered `download` and `download_stream`) fall back to secondaries when `read_from_secondaries` is set — i.e. constructed via `ReplicatedStrategy::mirror` — and are served from the primary only when constructed via `ReplicatedStrategy::backup`. Either way, `upload_stream` buffers the whole payload once via `collect()` and then fans out concurrently to secondaries. If uploads must not be held in memory as a whole, stick to `SingleStrategy` (the default).
 
 ## 7. Check existence, list, and stat
 
@@ -289,15 +287,15 @@ as returned.
 On `ReplicatedStrategy`, presign is **primary-only** — presigned URLs are tied
 to one backend's credentials and never fall back to secondaries.
 
-To exercise presign against a real S3-compatible endpoint in tests (ignored in
-normal CI; set the env vars and pass `-- --ignored`):
+To run Loco's own presign test against a real S3-compatible endpoint, from a
+checkout of the Loco repository:
 
 ```sh
 LOCO_TEST_S3_ENDPOINT=http://127.0.0.1:9000 \
 LOCO_TEST_S3_BUCKET=loco-presign-test \
 LOCO_TEST_S3_ACCESS_KEY_ID=minio \
 LOCO_TEST_S3_SECRET_ACCESS_KEY=minio123 \
-cargo test -p loco-rs presign_s3_roundtrip --features storage-s3 -- --ignored
+cargo test -p loco-core presign_s3_roundtrip --features storage-s3 -- --ignored
 ```
 
 ## 9. Verify

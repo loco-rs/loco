@@ -361,7 +361,7 @@ impl Database {
     /// Best effort when a write calls it (a failure is logged), so inside an
     /// app's block it runs in a savepoint: a failed purge cannot abort the
     /// block on Postgres.
-    fn purge_expired_boxed<'a>(&'a self, now: i64) -> BoxFuture<'a, Result<u64>> {
+    fn purge_expired_boxed(&self, now: i64) -> BoxFuture<'_, Result<u64>> {
         Box::pin(async move {
             own::contained(&self.db, "session_purge", async || {
                 let mut deleted = 0;

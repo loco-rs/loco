@@ -12,7 +12,8 @@ is exact.
 
 ## Setting up a new app
 
-Six templates. Picking one answers between one and three follow-up questions:
+Six templates. After picking one you answer the questions its row says "asks" for, and, with
+serverside assets, whether to embed them:
 
 | Template | DB | Background | Assets |
 |---|---|---|---|
@@ -39,7 +40,7 @@ loco new --name blog --db sqlite --bg async --assets none
 ```
 
 `--embedded-assets` bakes static files into the binary. Serverside only — it is
-**silently ignored** for the others.
+**silently ignored** for the others. `--kamal` also writes `config/deploy.yml`.
 
 ### What to ask the user before running it
 
@@ -84,7 +85,7 @@ src/
 db/seeds/users.yaml         seed data for `cargo loco db seed`
 tests/
   requests/sessions.rs      request tests for signing in
-  requests/prepare_data.rs  sign_in_ann: creates a user and signs the test client in
+  requests/prepare_data.rs  sign_in_ann: signs the `ann` fixture (tests/fixtures/users.yml) in
   tasks/user_create.rs      task tests (and user_delete.rs)
 config/{development,test,production}.yaml
 ```
@@ -103,7 +104,8 @@ Conditional pieces:
 Auth and mailers are tied to the database: a db app always has both, a `--db
 none` app has neither. There is no flag to separate them.
 
-**`cargo loco start` works immediately.** So does `cargo test`. If either fails
+**`cargo loco start` works immediately**, on PostgreSQL once `cargo loco db prepare` has
+created the database. So does `cargo test`, which makes its own. If either fails
 on a freshly generated app, the problem is the environment, not your code.
 
 ---
@@ -157,6 +159,7 @@ model. See `recipes/auth.md`.
 
 ```sh
 cd <app>
+cargo loco db prepare      # creates the database and its tables; `doctor` fails without them
 cargo loco doctor          # confirms DB reachability and config before you write anything
 cargo loco routes          # what is already served
 cargo test                 # the baseline is green; keep it that way

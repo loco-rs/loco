@@ -37,9 +37,10 @@ on the write's own executor, so inside its transaction, and an update leaves the
 out. `uniqueness(scope = org)` or `uniqueness(scope = (org, kind))` narrows it to rows that agree on
 the scope columns, `uniqueness(case_insensitive)` compares `LOWER(..)` on both sides, and
 `uniqueness(allow_null)` skips a `None`. A taken value is `ErrorKind::Taken`
-("has already been taken"). On a type of a shared table (`sti(..)`) the rule looks at the rows of that type and
-the types under it, as Rails looks from the class that declares it; `uniqueness(within = Base)` looks at the rows of
-the model `Base` instead. `validate()` stays synchronous and skips `uniqueness`;
+("has already been taken"). On a type of a shared table (`sti(..)`) the rule looks, as in Rails, at the rows of the class that
+declares it and the types under it. A type repeats the rules of its base here, so a rule that a model of its
+`within = [..]` list has too (the same column, `scope` and case) is that model's rule, and looks at that model's rows; a rule none of them has is
+the type's own. `uniqueness(within = Model)` says where to look instead, the type itself included. `validate()` stays synchronous and skips `uniqueness`;
 `validate_with(&db)` is the same check with the queries.
 
 The rule alone does not keep a value unique. Two writes at once can both look, both find nothing and
@@ -108,7 +109,7 @@ An update through `change()` on a loaded record validates the whole merged recor
 on every `save`: the stored values and the ones the changeset sets, every rule of the update context
 (`on = update` included) over columns the changeset leaves alone too, so a stored row that breaks a
 rule cannot be saved until it is fixed. The one query rule, `uniqueness`, leaves its query out when the
-changeset sets neither the value nor a scope column, none of them is `NULL` and a unique index already covers them; with
+changeset changes neither the value nor a scope column, none of them is `NULL` and a unique index already covers them; with
 `conditions`, `case_sensitive` or `case_insensitive` it always asks (Rails `validation_needed?`). A bulk
 write with no record in hand (`update_all`) validates nothing.
 

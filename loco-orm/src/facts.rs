@@ -10,7 +10,7 @@ use crate::error::{Error, Result};
 use crate::model::{ColumnInfo, Model, StaticSql};
 
 /// The constants of a model the shared helpers read.
-pub(crate) struct Facts {
+pub struct Facts {
     pub(crate) name: &'static str,
     pub(crate) table: &'static str,
     pub(crate) columns: &'static [ColumnInfo],
@@ -102,6 +102,6 @@ impl Facts {
 
 /// The facts of `M`, built by the compiler.
 #[inline(always)]
-pub(crate) const fn facts<M: Model>() -> &'static Facts {
+pub const fn facts<M: Model>() -> &'static Facts {
     const { &Facts::new::<M>() }
 }

@@ -37,18 +37,19 @@ A job queued in a database transaction follows that transaction: see [inside a t
 Postgres and SQLite queueing used to be two independent, parallel implementations that had to be kept in sync by hand. As of the 1.0 line they're de-duplicated behind one internal `Driver` trait:
 
 ```rust no-syntax-check="trait sketch with `...` standing in for the real types"
-pub(crate) trait Driver {
+trait Driver {
     type Pool;
-    fn idle_count(&self) -> ...;
-    async fn dequeue(pool: &Self::Pool, tags: &[String]) -> ...;
-    async fn complete_job(pool: &Self::Pool, id: ..., interval: ...) -> ...;
-    async fn fail_job(pool: &Self::Pool, id: ..., error: ...) -> ...;
+    fn idle_count(pool: &Self::Pool) -> ...;
+    async fn dequeue(pool: &Self::Pool, tags: &[String], claim: ...) -> ...;
+    async fn complete_job(pool: &Self::Pool, id: ..., interval: ..., claim: ...) -> ...;
+    async fn fail_job(pool: &Self::Pool, id: ..., error: ..., claim: ...) -> ...;
+    // + complete_and_dequeue(), record_attempt(), retry_job(), heartbeat()
 }
 ```
 
-The `Job` model, the polling/registration loop (`JobRegistry`), panic-catching around `perform`, and the run-loop machinery all live once, generic over `Driver`. `PgDriver` and `SqliteDriver` only need to supply the three DB operations above plus a pool type — everything else (worker registration, tag filtering, graceful cancellation) is shared code, not two copies that can drift. This is why Postgres and SQLite have identical *behavior* (same admin operations, same priority semantics, same job lifecycle) even though the underlying SQL is necessarily different — one uses `FOR UPDATE SKIP LOCKED` for concurrent dequeue, the other simulates it with a lock table since SQLite has no equivalent. Redis, being architecturally different (no SQL, no row locking), keeps its own independent run loop rather than implementing `Driver` — but is still held to the same external contract (the same `Queue` API, the same job lifecycle, the same admin operations) from the outside.
+The `Job` model, the polling/registration loop (`JobRegistry`), panic-catching around `perform`, and the run-loop machinery all live once, generic over `Driver`. `PgDriver` and `SqliteDriver` only need to supply the database operations above plus a pool type — everything else (worker registration, tag filtering, graceful cancellation) is shared code, not two copies that can drift. This is why Postgres and SQLite have identical *behavior* (same admin operations, same priority semantics, same job lifecycle) even though the underlying SQL is necessarily different — one uses `FOR UPDATE SKIP LOCKED` for concurrent dequeue, the other claims a job with a single `UPDATE`, which SQLite runs one at a time. Redis, being architecturally different (no SQL, no row locking), keeps its own independent run loop rather than implementing `Driver` — but is still held to the same external contract (the same `Queue` API, the same job lifecycle, the same admin operations) from the outside.
 
-That shared contract is what lets `cargo loco jobs cancel|tidy|purge|dump|import|requeue` work identically regardless of which backend is configured — including Redis, which historically lagged the SQL backends on admin-operation support but is now at parity.
+That shared contract is what lets `cargo loco jobs list|show|cancel|tidy|purge|dump|import|retry|requeue` work regardless of which backend is configured, Redis included. A few options need a SQL queue: unique jobs, automatic retries (`max_retries`) and `retention`.
 
 ## Priority: one semantic, three storage strategies
 
@@ -57,7 +58,7 @@ All three backends dequeue by priority first, then by age: a higher `i32` priori
 - **Postgres / SQLite** add a `priority` column and an `ORDER BY priority DESC, run_at, id` on dequeue (existing pre-1.0 tables are auto-migrated to add the column). This is a natural fit for a row store with a query planner.
 - **Redis** has no query planner to lean on, so priority is encoded structurally: jobs live in a sorted set (ZSET) scored by *negative* priority, so the highest-priority job sorts first under `ZRANGE`'s ascending order — with `run_at`/id used as an explicit tie-break in the dequeue logic, since the score alone can't carry three levels of ordering.
 
-Redis additionally supports **named queues** (`queue.queues: [high, low, ...]`, first = most important) with two independent workers backed by the default `["default", "mailer"]` queues, and a `Job::queue()` override to route a job into one. This is a coarser-grained tool than per-job priority — named queues partition *which pool of workers* picks up a job, while `priority` decides ordering *within* that pool — and the two compose (a named queue can still be priority-ordered internally).
+Redis additionally reads **named queues** in order: `default`, `mailer` and `notifications` first, then those you list in `queue.queues`. `Job::queue()` routes a job into one. This is a coarser-grained tool than per-job priority: every worker takes jobs from the first queue that has one ready, while `priority` decides the order *within* that queue. The Postgres and SQLite queues keep the name with the job and order by `priority` alone.
 
 ## Worker modes: trading durability for simplicity
 
@@ -69,7 +70,9 @@ Redis additionally supports **named queues** (`queue.queues: [high, low, ...]`, 
 | `ForegroundBlocking` | n/a — runs inline | the calling request/task, synchronously | tests, where you want deterministic execution before asserting on side effects |
 | `BackgroundAsync` | no — lost on restart | `tokio::spawn` in the same process | low-stakes, best-effort work where standing up a queue backend isn't worth it |
 
-A `BackgroundAsync` job lives only as long as its process. A process that ends, be it the server or a `cargo loco task`, waits up to [`shutdown_timeout`](/docs/reference/configuration#shutdown_timeout) (25 seconds by default) for the jobs that are running, then logs an error `job lost` with the name of each job it did not finish, delayed ones included. After a crash or a `SIGKILL` there is no such line.
+At most [`workers.max_concurrent_jobs`](/docs/reference/configuration#workers) `BackgroundAsync` jobs run at once in a process, and any number may wait for their turn, as with Rails' async adapter. A delayed job lines up when its time comes. Rails runs one job per processor. Loco's default is five for each, because a job that waits for a mail server or the database holds no thread, and on a machine with one processor a single slow answer would otherwise stop every other job.
+
+A `BackgroundAsync` job lives only as long as its process. A process that ends, be it the server or a `cargo loco task`, waits up to [`shutdown_timeout`](/docs/reference/configuration#shutdown_timeout) (25 seconds by default) for the jobs that are running or waiting for their turn, then logs an error `job lost` with the name of each job it did not finish, delayed ones included. After a crash or a `SIGKILL` there is no such line.
 
 The reason this is a mode switch rather than a code difference is the same reason the backend is a config switch: `perform_later` and `perform` don't change, so a job written and tested under `ForegroundBlocking` behaves identically once the app is switched to `BackgroundQueue` in production — the only thing that changes is *when* and *where* `perform` actually executes, not its logic.
 
@@ -94,8 +97,8 @@ Inside a `transaction(..)` block the spawned task gets the pool behind the trans
 
 There's no universally correct choice — the three backends trade off along real infrastructure axes:
 
-- **Redis** — lowest latency, named/priority queues, no schema to manage; the right default if Redis is already part of your stack.
-- **Postgres** — no new infrastructure if your app's primary database is already Postgres, and `FOR UPDATE SKIP LOCKED` gives solid concurrent-worker throughput.
-- **SQLite** — zero extra infrastructure at all, good for small deployments or local development; the lock-table fallback for concurrency makes it less suited to a large number of concurrent workers than the other two.
+- **Redis** — named queues, no schema to manage; a good default if Redis is already part of your stack.
+- **Postgres** — no new infrastructure if your app's primary database is already Postgres, and `FOR UPDATE SKIP LOCKED` lets many workers claim jobs at the same time.
+- **SQLite** — zero extra infrastructure at all, good for small deployments or local development; one connection writes at a time, which makes it less suited to a large number of concurrent workers than the other two.
 
 See [Choose a queue backend](/docs/how-to/choose-queue-backend) for the concrete config for each, and the [Configuration reference](/docs/reference/configuration#queue) for every field and its default.

@@ -6,9 +6,9 @@ use crate::secure::{apply_encrypts, inject_secure_fields, parse_secure_password,
 use crate::{
     crate_tokens, dangerous_name, format_ident, inject_implied_fields, parse_delegated,
     parse_field, parse_model_args, parse_relation, pluralize, quote, quote_spanned,
-    replace_self_type, snake_case, static_sql, DelegatedDecl, Error, Expr, Extras, FieldInfo,
-    FieldKind, Fields, Ident, IdentExt, ItemStruct, ModelArgs, RelationDecl, RelationKind, Result,
-    Spanned, Stamp, ToTokens, Tokens, Type, Visibility,
+    replace_self_type, snake_case, static_sql, string_value, DelegatedDecl, Error, Expr, Extras,
+    FieldInfo, FieldKind, Fields, Ident, IdentExt, ItemStruct, ModelArgs, RelationDecl,
+    RelationKind, Result, Spanned, Stamp, ToTokens, Tokens, Type, Visibility,
 };
 
 pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
@@ -98,6 +98,32 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                 ));
             }
             fields[at].alias_of = Some(primary);
+        }
+    }
+    // The user names the key enum; a type the macro writes for this model may have that name.
+    let model_name = syn::ext::IdentExt::unraw(&item.ident).to_string();
+    for field in &fields {
+        let FieldKind::Morph(morph) = &field.kind else {
+            continue;
+        };
+        let taken = [
+            format!("New{model_name}"),
+            format!("Loaded{model_name}"),
+            format!("{model_name}Changes"),
+            format!("{model_name}Changeset"),
+            format!("{model_name}Context"),
+            format!("{model_name}Params"),
+            format!("{model_name}Scopes"),
+        ];
+        if taken.iter().any(|name| morph.key_enum == name) {
+            return Err(Error::new(
+                morph.key_enum.span(),
+                format!(
+                    "`#[model]` writes a type named `{0}` for `{model_name}`: \
+                     give the key enum another name, such as `{0}Key`",
+                    morph.key_enum
+                ),
+            ));
         }
     }
     // A key column of `id = (..)` that is also an ordinary field is read from the field.
@@ -235,7 +261,7 @@ pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                     format!("The query constraints on the `{owner}` model does not include the primary key so loco-orm is unable to derive the foreign key constraints for the association `{}`. You need to explicitly define the query constraints for this association.", relation.name),
                 ));
             };
-            let derived = format_ident!("{}_id", snake_case(&owner));
+            let derived = format_ident!("{}_id", key_stem(&args, &owner));
             let fks: Vec<Ident> = args
                 .constraints
                 .iter()
@@ -448,12 +474,25 @@ fn alias_relative_targets(model: &syn::Ident, relations: &mut [RelationDecl]) ->
     })
 }
 
+/// What a foreign key that points at a model is named by (Rails `model_name.to_s.foreign_key`): the
+/// last part of `model_name = ".."`, else the struct. A `model_name` that is a function is not known
+/// here.
+fn key_stem(args: &ModelArgs, model: &str) -> String {
+    let named = args.extras.model_name.as_ref();
+    let named = named.and_then(|name| string_value(name).ok());
+    let last = named.as_deref().and_then(|name| name.rsplit("::").next());
+    let is_name = |name: &&str| syn::parse_str::<Ident>(name).is_ok();
+    snake_case(last.map(str::trim).filter(is_name).unwrap_or(model))
+}
+
 pub struct Generator<'a> {
     pub(crate) vis: &'a Visibility,
     pub(crate) model: &'a Ident,
     pub(crate) model_name: String,
     pub(crate) table: String,
     pub(crate) module: Ident,
+    /// `post` of the foreign key `post_id` that points at this model.
+    pub(crate) key_stem: Ident,
     pub(crate) changes_trait: Ident,
     pub(crate) loaded: Ident,
     pub(crate) fields: &'a [FieldInfo],
@@ -578,7 +617,8 @@ impl<'a> Generator<'a> {
             model,
             model_name: model_name.clone(),
             table,
-            module: Ident::new(&snake, model.span()),
+            module: crate::module_ident(model, model.span()),
+            key_stem: Ident::new(&key_stem(args, &model_name), model.span()),
             changes_trait: format_ident!("{}Changeset", model_name, span = model.span()),
             loaded: format_ident!("Loaded{}", model_name, span = model.span()),
             fields,

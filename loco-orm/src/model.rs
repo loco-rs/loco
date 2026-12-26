@@ -215,6 +215,22 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// carries it (Rails reads `id` as nil when `select` left it out).
     #[doc(hidden)]
     const SINGLE_KEY: Option<&'static str> = None;
+    /// The column that names the subtype (Rails `inheritance_column`): `sti(column = ..)`, else `type`.
+    #[doc(hidden)]
+    const INHERITANCE_COLUMN: &'static str = "type";
+
+    /// Rails `content_columns`: the columns without the primary key, the inheritance column and
+    /// those named `.._id` or `.._count`.
+    #[must_use]
+    fn content_columns() -> Vec<&'static ColumnInfo> {
+        let content = |c: &&ColumnInfo| {
+            !c.primary_key
+                && c.name != Self::INHERITANCE_COLUMN
+                && !c.name.ends_with("_id")
+                && !c.name.ends_with("_count")
+        };
+        Self::COLUMNS.iter().filter(content).collect()
+    }
 
     /// `#[model(filter_attributes = [..])]`: the model's own filters, replacing the default.
     /// Rails `has_attribute?`: a column, a `#[transient]` attribute or an `alias_attribute`
@@ -885,6 +901,14 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// Whether `__sti_default` or `__sti_create_default` names a discriminator.
     #[doc(hidden)]
     const STI_DEFAULTS: bool = false;
+
+    /// The model's `uniqueness` rules.
+    #[doc(hidden)]
+    const UNIQUE_RULES: &'static [crate::validate::UniqueRule] = &[];
+
+    /// The `uniqueness` rules of the types above this one (`sti(.., within = [Base, Parent])`), in that order.
+    #[doc(hidden)]
+    const UNIQUE_RULES_ABOVE: &'static [&'static [crate::validate::UniqueRule]] = &[];
 
     /// The name of the family's base model, for a subtype (`sti(.., within = [Base])`).
     #[doc(hidden)]
@@ -2896,6 +2920,12 @@ pub trait Morph: Copy + Send + Sync + 'static {
     /// Which of `ID_COLUMNS` an ordinary field of the model writes itself.
     #[doc(hidden)]
     const SHARED: &'static [bool] = &[];
+    /// `id_text`: the key column holds the text of a key that is no text.
+    #[doc(hidden)]
+    const TEXT_KEY: bool = false;
+    /// `primary_key = column`: the key column holds a column of the target, not its key.
+    #[doc(hidden)]
+    const BY_COLUMN: bool = false;
     /// The logical type of the key, for the NULL an unset reference writes.
     #[doc(hidden)]
     const NULL_ID: crate::types::LogicalType;
@@ -2936,6 +2966,9 @@ pub struct CountedParent {
 pub trait MorphTo<T: Keyed>: Morph {
     /// The text stored in the type column for `T`.
     const STORED: &'static str;
+    /// The column of `T` a `primary_key = column` reference holds; `None` is its key.
+    #[doc(hidden)]
+    const LINK_COLUMN: Option<&'static str> = None;
     /// What the key columns store for `record`: its key, or its `primary_key` column.
     #[doc(hidden)]
     fn __link(record: &T) -> Bind;
@@ -3297,15 +3330,21 @@ pub trait Record: Keyed {
     }
 
     /// Rails `delete`: one `DELETE` of this row by key, with none of what
-    /// [`destroy`](Self::destroy) runs (no callbacks, `dependent` relations, counter caches,
-    /// touches or lock check). A `#[soft_delete]` model marks the row instead, as
-    /// `delete_all` does. A row that is already gone is `Ok(())`, as Rails answers it.
+    /// [`destroy`](Self::destroy) runs (no callbacks, `dependent` relations, counter caches or
+    /// touches). With a `#[lock_version]` the statement names the version the record holds. A
+    /// `#[soft_delete]` model marks the row instead. As in Rails, a row that is already gone is
+    /// `Ok(())`, and so is one somebody else wrote in the meantime, which stays:
+    /// [`destroy`](Self::destroy) answers `Error::Stale` for it.
     fn delete<E>(self, db: &E) -> impl Future<Output = Result<()>> + Send
     where
         Self: Writable,
         E: Executor + Suits<Self::Write>,
     {
-        async move { crate::write::delete_row::<Self, E>(&self, db).await }
+        async move {
+            crate::write::delete_row::<Self, E>(&self, db)
+                .await
+                .map(|_| ())
+        }
     }
 
     /// Rails `destroy` as a boolean: `Ok(true)` when the row went, `Ok(false)` when a

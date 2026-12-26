@@ -33,6 +33,13 @@ impl Blank for String {
         self.trim().is_empty()
     }
 }
+/// The rules of an `#[encrypts]` field read its clear text, as in Rails.
+#[cfg(feature = "encryption")]
+impl<S: crate::encryption::Scheme> Blank for crate::encryption::Encrypted<S> {
+    fn is_blank(&self) -> bool {
+        self.0.is_blank()
+    }
+}
 impl<T> Blank for Vec<T> {
     fn is_blank(&self) -> bool {
         self.is_empty()
@@ -80,6 +87,13 @@ impl Measure for String {
         self.chars().count()
     }
 }
+#[cfg(feature = "encryption")]
+impl<S: crate::encryption::Scheme> Measure for crate::encryption::Encrypted<S> {
+    fn measure(&self) -> usize {
+        self.0.measure()
+    }
+}
+
 impl<T> Measure for Vec<T> {
     fn measure(&self) -> usize {
         self.len()
@@ -829,6 +843,34 @@ pub struct UniqueSpec<'a> {
     pub allow_null: bool,
     /// `conditions = f`: only rows matching this count.
     pub conditions: Option<crate::ast::Node>,
+    /// `within = Base`: the rows of that model. Without it the rule belongs to the first type above that has it too.
+    pub rows: Option<UniqueRows>,
+}
+
+/// The rows a `uniqueness` rule looks among.
+#[doc(hidden)]
+pub type UniqueRows = fn() -> crate::ast::SelectAst;
+
+/// A `uniqueness` rule of a model, for the types below it that repeat it.
+#[doc(hidden)]
+#[derive(Clone, Copy)]
+pub struct UniqueRule {
+    pub column: &'static str,
+    pub scope: &'static [&'static str],
+    pub case_insensitive: bool,
+    pub conditional: bool,
+    /// Where the rule looks.
+    pub rows: UniqueRows,
+}
+
+impl UniqueRule {
+    /// Whether `spec` is this rule, written again.
+    pub(crate) fn is(&self, spec: &UniqueSpec<'_>) -> bool {
+        self.column == spec.column
+            && self.scope == spec.scope
+            && self.case_insensitive == spec.case_insensitive
+            && self.conditional == spec.conditions.is_some()
+    }
 }
 
 /// A condition as the node a [`UniqueSpec`] carries.

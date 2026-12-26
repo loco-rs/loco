@@ -1342,7 +1342,14 @@ pub fn unique_value(
     column: &'static str,
 ) -> Option<serde_json::Value> {
     Some(match draft.effective(column)? {
-        Bind::Text(t) | Bind::Numeric(t) | Bind::Enum(_, t) => serde_json::Value::String(t),
+        // The clear text of an encrypted column.
+        Bind::Text(t) => serde_json::Value::String(
+            crate::model::column_info(draft.facts.columns, column)
+                .and_then(|info| info.encryption.as_ref())
+                .and_then(|encryption| (encryption.open)(&t))
+                .unwrap_or(t),
+        ),
+        Bind::Numeric(t) | Bind::Enum(_, t) => serde_json::Value::String(t),
         Bind::I16(n) => n.into(),
         Bind::I32(n) => n.into(),
         Bind::I64(n) => n.into(),
@@ -1363,18 +1370,31 @@ pub fn unique_value(
     })
 }
 
-/// The check of `#[validate(uniqueness)]`: how many of its queries find a row. They look among the rows of
-/// `B`, the model the rule belongs to: a subtype's own rule sees that subtype's rows (Rails
-/// `find_finder_class_for`).
+/// The rows of `B`, a type `M` is or is within.
 #[doc(hidden)]
-pub async fn unique_taken<M, B, E>(
+#[must_use]
+pub fn unique_rows<M: Model + crate::model::StiWithin<B>, B: Model>() -> SelectAst {
+    let mut ast = if B::STI {
+        B::__sti_scope(crate::query::Query::<B>::raw()).into_ast()
+    } else {
+        SelectAst::new(M::TABLE, Vec::new())
+    };
+    // The name of the statement in the log and in events.
+    ast.model = Some(B::NAME);
+    ast
+}
+
+/// The check of `#[validate(uniqueness)]`: how many of its queries find a row. They look among the rows of the
+/// model the rule belongs to (Rails `find_finder_class_for`): the highest type that has the rule, for a type
+/// repeats what a Rails class inherits.
+#[doc(hidden)]
+pub async fn unique_taken<M, E>(
     draft: &Draft<'_, M>,
     db: &E,
     spec: &crate::validate::UniqueSpec<'_>,
 ) -> Result<usize>
 where
-    M: crate::model::StiWithin<B> + Model,
-    B: Model,
+    M: Model,
     E: Executor,
 {
     let Some(value) = draft.__core.effective(spec.column) else {
@@ -1393,7 +1413,7 @@ where
         let mut settled = true;
         for name in std::iter::once(&spec.column).chain(spec.scope) {
             let filled = matches!(draft.__core.effective(name), Some(bind) if !matches!(bind, Bind::Null(_)));
-            if draft.__core.sets(name) || !filled {
+            if draft.__core.changes(name) || !filled {
                 settled = false;
             }
         }
@@ -1429,13 +1449,11 @@ where
             .and_then(|e| (e.open)(stored).map(|plain| (e.unique_forms)(&plain))),
         _ => None,
     };
-    let rows = || {
-        if B::STI {
-            B::__sti_scope(crate::query::Query::<B>::raw()).into_ast()
-        } else {
-            SelectAst::new(M::TABLE, Vec::new())
-        }
+    let above = || {
+        let mut rules = M::UNIQUE_RULES_ABOVE.iter().copied().flatten();
+        rules.find(|rule| rule.is(spec)).map(|rule| rule.rows)
     };
+    let rows = spec.rows.or_else(above).unwrap_or(unique_rows::<M, M>);
     let mut asts: Vec<SelectAst> = match forms {
         Some(forms) if forms.len() > 1 => forms
             .into_iter()
@@ -3473,7 +3491,8 @@ impl<M: Writable> InsertMany<M> {
     }
 
     const fn label(&self) -> (&'static str, crate::ast::StatementKind) {
-        let kind = if self.single {
+        // Rails: `"Bulk " if inserts.many?`.
+        let kind = if self.single || self.rows.len() < 2 {
             crate::ast::StatementKind::Insert
         } else {
             crate::ast::StatementKind::BulkInsert
@@ -5116,12 +5135,13 @@ impl<M: Writable> Changes<M, ManyRows> {
             touch_rows,
             ..
         } = self;
-        let Target::Query(query) = target else {
+        let Target::Query(mut query) = target else {
             return Err(Error::UnfilteredWrite {
                 operation: "update_all",
             });
         };
         db.__report(&query.reports)?;
+        crate::query::resolve_written(&mut query, db).await?;
         let mut sets = Self::into_sets(sets, hashed);
         if !M::PASSWORDS.is_empty() {
             sets = crate::password::settled::<M, _>(sets).await?;
@@ -5554,7 +5574,7 @@ fn destroy_refused(
             ..
         } => Error::NotDestroyed {
             model,
-            key: format!("{}={}", key_columns.join(", "), assoc::key_text(&key())),
+            key: assoc::key_named(key_columns, &key()),
         },
         other => other,
     }
@@ -5661,6 +5681,14 @@ async fn delete_body(
     if checked {
         let mut ast = SelectAst::new(model.table, Vec::new());
         ast.and_filter(record_filter(record));
+        // The `DELETE` below no longer names the version, so nobody may write the row in between.
+        // SQLite's write transaction already keeps them out.
+        if db.dialect() == Dialect::Postgres {
+            ast.lock = Some(crate::ast::LockAst {
+                strength: crate::ast::LockStrength::Update,
+                wait: crate::ast::LockWait::Wait,
+            });
+        }
         if !crate::query::exists_rows::<Erased<'_>>(ast, false, db).await? {
             if let Some(own) = callbacks.as_mut() {
                 own.unwind_marked();
@@ -6121,19 +6149,31 @@ pub(crate) async fn delete_matching<M: Model, E: Executor>(
     delete_matching_mode::<M, E>(query, db, false).await
 }
 
-/// Rails `delete` of one loaded record: `delete_all` of its key (with an `all_queries` default
-/// scope), so no callbacks, `dependent` relations, counter caches, touches or lock check. A
-/// `#[soft_delete]` model marks the row, as its `delete_all` does. A row already gone is `Ok`.
-pub(crate) async fn delete_row<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<()> {
+/// Rails `delete` of one loaded record: one statement by key (with an `all_queries` default
+/// scope) and by the lock version the record holds, so no callbacks, `dependent` relations,
+/// counter caches or touches. A `#[soft_delete]` model marks the row. How many rows went: 0 for a
+/// row that is gone or that somebody else wrote since (Rails' `delete` is silent about both).
+pub(crate) async fn delete_row<M: Keyed, E: Executor>(record: &M, db: &E) -> Result<u64> {
     delete_held(record, Erased::new(db)).await
 }
 
 /// [`delete_row`] without its model.
-fn delete_held<'a>(record: &'a dyn Destroys, db: Erased<'a>) -> TxFuture<'a> {
+fn delete_held<'a>(
+    record: &'a dyn Destroys,
+    db: Erased<'a>,
+) -> std::pin::Pin<Box<dyn Future<Output = Result<u64>> + Send + 'a>> {
     let model = record.kind().facts;
-    let mut query = SelectAst::new(model.table, Vec::new());
-    query.filter = Some(filter_of(record, None, false));
-    Box::pin(async move { delete_rows(model, query, &db, false).await.map(|_| ()) })
+    Box::pin(async move {
+        let statement = destroy_statement(
+            model,
+            model.soft_delete,
+            model.soft_delete.and_then(|_| lock_value(record)),
+            filter_of(record, None, true),
+            db.now(),
+            db.dialect(),
+        )?;
+        db.__execute(statement).await
+    })
 }
 
 /// `force_delete_all`: a real `DELETE` on a `#[soft_delete]` model. The query's own
@@ -6156,11 +6196,12 @@ async fn delete_matching_mode<M: Model, E: Executor>(
 /// [`delete_matching_mode`], for the table `model` names.
 async fn delete_rows(
     model: &'static crate::facts::Facts,
-    query: SelectAst,
+    mut query: SelectAst,
     db: &Erased<'_>,
     force: bool,
 ) -> Result<u64> {
     db.__report(&query.reports)?;
+    crate::query::resolve_written(&mut query, db).await?;
     let notes = query.annotations.clone();
     let never = query.none || query.filter.as_ref().is_some_and(Node::matches_nothing);
     if never {
@@ -7311,6 +7352,7 @@ mod tests {
             case_option: false,
             allow_null: false,
             conditions: None,
+            rows: None,
         };
         // `(name, items_count)` is unique, but a rule on `name` alone is not covered by it
         assert!(!covered_by_unique_index::<KillCat, _>(&k.db, &spec("name")).await?);

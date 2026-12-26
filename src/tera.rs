@@ -67,6 +67,7 @@ fn record(variable: Variable, value: &str) {
 
 /// What `variable` holds while a config file renders again: `None` when none
 /// does, `Some(None)` when the variable was not read the first time.
+#[allow(clippy::option_option, reason = "both kinds of `None` are used")]
 fn replayed(variable: &Variable) -> Option<Option<String>> {
     REPLAY.with_borrow(|reads| reads.as_ref().map(|reads| reads.get(variable).cloned()))
 }
