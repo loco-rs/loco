@@ -1461,6 +1461,8 @@ A nested child of a relation that has an inverse ([declared or found](associatio
 already has its owner when its rules run (Rails sets the inverse while building), so
 `#[validate(presence)]` on the child's foreign key holds although the owner has no key yet; the same
 relation with `inverse_of = false` fails with `Plain items owner can't be blank` (filed under the relation's name). A key (`Id<M>`) is never blank, only a missing one.
+A record attached with `Graph::has_many` or `has_one` follows the same rule, at every level. Under a stored owner the
+child gets its key either way, so the rule holds.
 
 `tests/suite_c/grp_m2_q5/na_features.rs` runs this page on SQLite and Postgres (`guide_na_page`).
 

@@ -28,15 +28,15 @@ use super::assoc::{
     with_scope_defaults, write_columns,
 };
 use super::graph::{
-    after_add, before_add, moved_by, Assignment, Kid, Kids, Lent, Member, Moved, NewValues,
-    RawTarget, Sibling, Sized,
+    after_add, before_add, moved_by, sees_owner, Assignment, Kid, Kids, Lent, Member, Moved,
+    NewValues, RawTarget, Sibling, Sized,
 };
 use super::{delete_record, insert_in, validate_new, Dependent, Graph};
 use crate::ast::Node;
 use crate::error::{Error, Result, ValidationErrors};
 use crate::exec::Executor;
 use crate::load::Hop;
-use crate::load::{Inverse, Relation};
+use crate::load::Relation;
 use crate::model::{Keyed, Model, Writable};
 use crate::query::{fetch_models, related_query};
 use crate::types::{Bind, SqlType};
@@ -532,32 +532,9 @@ where
         R::REJECT_OF.is_some_and(|reject| reject(self.owner.as_ref(), params))
     }
 
-    /// The values of a new record as its rules see them. A `has_one` / `has_many` declared
-    /// with `inverse_of` hands the child its owner before `valid?` (Rails sets the inverse
-    /// while building), so the link's own column counts as present although the owner's key
-    /// is not known until it is written. The stand-in is the integer 0, meant for integer keys:
-    /// a presence rule accepts it, a rule on the key's value (`range`, `format`) is not meaningful here.
-    fn as_validated(mut values: Vec<(&'static str, Bind)>) -> Vec<(&'static str, Bind)> {
-        if R::KIND != "belongs_to" && <R::Inv as Inverse<R>>::info().is_some() {
-            for column in one_hop::<R>().to_cols() {
-                if !values.iter().any(|(name, _)| *name == column) {
-                    // The stand-in has the column's own width: a rule reads the value back as the field's type.
-                    let logical = <R::Target as Model>::COLUMNS
-                        .iter()
-                        .find(|c| c.name == column)
-                        .map(|c| c.logical);
-                    values.push((
-                        column,
-                        match logical {
-                            Some(crate::types::LogicalType::Integer) => Bind::I32(0),
-                            Some(crate::types::LogicalType::SmallInt) => Bind::I16(0),
-                            _ => Bind::I64(0),
-                        },
-                    ));
-                }
-            }
-        }
-        values
+    /// [`seen_by_rules`] for an entry of this relation.
+    fn as_validated(&self, values: Vec<(&'static str, Bind)>) -> Vec<(&'static str, Bind)> {
+        seen_by_rules::<R>(values, self.owner.is_some())
     }
 
     fn will_destroy(params: &<R::Target as NestedModel>::Params) -> bool {
@@ -759,7 +736,7 @@ where
         for (index, op) in ops {
             let own = match op {
                 Op::Create(values) if creates => {
-                    validate_new::<R::Target>(&Self::as_validated(values.clone()))
+                    validate_new::<R::Target>(&self.as_validated(values.clone()))
                 }
                 Op::Create(_) | Op::Destroy(_) => continue,
                 Op::Update(record, values) => {
@@ -1116,7 +1093,7 @@ where
             let mut own = if self.is_adopted(index) {
                 ValidationErrors::new()
             } else {
-                validate_new::<R::Target>(&Self::as_validated(params.__values()))
+                validate_new::<R::Target>(&self.as_validated(params.__values()))
                     .err()
                     .unwrap_or_default()
             };
@@ -1427,6 +1404,39 @@ impl<M: Keyed + Writable, S, K: super::graph::Kids<M>> ScopedGraph<M, S, K> {
     }
 }
 
+/// The values of a new record as its rules see them. A `has_one` / `has_many` child that has its owner
+/// by then ([`sees_owner`]; `stored` says whether the owner is) counts the link's own column as
+/// present, although the key is written with the child. The stand-in is the integer 0, meant for integer
+/// keys: a presence rule accepts it, a rule on the key's value (`range`, `format`) is not meaningful here.
+fn seen_by_rules<R: NestedRel>(
+    mut values: Vec<(&'static str, Bind)>,
+    stored: bool,
+) -> Vec<(&'static str, Bind)>
+where
+    R::Target: NestedModel,
+{
+    if sees_owner::<R>(stored) {
+        for column in one_hop::<R>().to_cols() {
+            if !values.iter().any(|(name, _)| *name == column) {
+                // The stand-in has the column's own width: a rule reads the value back as the field's type.
+                let logical = <R::Target as Model>::COLUMNS
+                    .iter()
+                    .find(|c| c.name == column)
+                    .map(|c| c.logical);
+                values.push((
+                    column,
+                    match logical {
+                        Some(crate::types::LogicalType::Integer) => Bind::I32(0),
+                        Some(crate::types::LogicalType::SmallInt) => Bind::I16(0),
+                        _ => Bind::I64(0),
+                    },
+                ));
+            }
+        }
+    }
+    values
+}
+
 /// The rules of the new records among `entries` (a nested relation inside a nested record), filed
 /// on `errors` as the owner's graph files its own: `relation[i].column`. Existing records wait for
 /// the write, as at the first level.
@@ -1448,7 +1458,7 @@ pub fn __validate_entries<R: NestedRel>(
         if !blank_id || rejected {
             continue;
         }
-        let mut own = validate_new::<R::Target>(&params.__values())
+        let mut own = validate_new::<R::Target>(&seen_by_rules::<R>(params.__values(), false))
             .err()
             .unwrap_or_default();
         <R::Target as NestedModel>::__validate_children(params, &mut own);

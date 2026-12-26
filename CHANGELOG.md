@@ -294,6 +294,7 @@ Every entry here can need an edit in a 1.x app. The [upgrade guide](https://loco
 - `Graph::belongs_to_both` with a stored record links it. It wrote neither key.
 - `Graph::has_many` with the same stored record twice counts it once in a `counter_cache`.
 - `size(..)` on a relation counts what `Graph` attaches with `set_ids`, `through` and `habtm`; a new owner was refused as too short. A stored record that joins the owner counts as one more.
+- `Graph::has_many` and `has_one` of a new owner refuse a child whose foreign key has `validate(presence)` when the relation has no inverse, as Rails does; it was saved. The attributes of a nested child follow the inverse at every level, and under a stored owner they pass without one. Write `inverse_of = ..` on the relation if the child should see its unsaved owner: naming a `foreign_key` turns the automatic inverse off.
 - `mark_for_destruction` on an attached record without `autosave` says nothing, as in Rails: the record is validated and saved.
 - `replace` and `push` on a `has_many` that alone names its `counter_cache` move it.
 - `reload` of a record, a collection or an association empties the query cache before it reads. A write through a cached handle also empties the caches of the enclosing blocks over other pools.

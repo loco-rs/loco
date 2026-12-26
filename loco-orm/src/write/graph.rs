@@ -1044,6 +1044,7 @@ impl<M: Keyed + Writable, K> Graph<M, K> {
         K: Kids<M>,
     {
         let mut has = Has::new(child);
+        has.sees_owner = sees_owner::<R>(matches!(self.root, Root::Existing(_)));
         has.again = has
             .child
             .as_ref()
@@ -2714,8 +2715,20 @@ macro_rules! kid_after_at {
     };
 }
 
-fn check_validity<R, T, G>(child: &G, errors: &mut ValidationErrors, index: Option<usize>)
-where
+/// Whether a new `has_one` / `has_many` child has its owner when its rules run: a stored owner gives it
+/// the key, one that is not saved is reached through the inverse (Rails `set_inverse_instance`).
+pub(super) fn sees_owner<R: Relation>(stored: bool) -> bool {
+    R::KIND != "belongs_to"
+        && !R::THROUGH
+        && (stored || <R::Inv as crate::load::Inverse<R>>::declared())
+}
+
+fn check_validity<R, T, G>(
+    child: &G,
+    errors: &mut ValidationErrors,
+    index: Option<usize>,
+    sees_owner: bool,
+) where
     R: Relation,
     T: Keyed + Writable,
     G: Pending<T>,
@@ -2725,7 +2738,7 @@ where
     }
     let mut own = ValidationErrors::new();
     child.__validate(&mut own);
-    file_child::<R>(errors, own, index);
+    file_child::<R>(errors, own, index, sees_owner);
 }
 
 /// File a child's failures under its relation: nested by name when the relation autosaves, else
@@ -2734,13 +2747,11 @@ fn file_child<R: Relation>(
     errors: &mut ValidationErrors,
     mut own: ValidationErrors,
     index: Option<usize>,
+    sees_owner: bool,
 ) {
-    // The owner gives a has_many / has_one child its foreign key when it saves it, so the
-    // child is not blank on it (Rails' `inverse_of` sets the parent on the built child).
-    if R::KIND != "belongs_to"
-        && !R::THROUGH
-        && let Some(hop) = R::hops().first()
-    {
+    // The owner gives the child its foreign key when it saves it, so a child that has its owner is
+    // not blank on it.
+    if sees_owner && let Some(hop) = R::hops().first() {
         for column in hop.to_cols() {
             own.forgive(column, &ErrorKind::Blank);
         }
@@ -2846,6 +2857,8 @@ pub struct Has<R, G> {
     joined: i64,
     /// An earlier attachment of the graph saves the same row.
     again: bool,
+    /// See [`sees_owner`].
+    sees_owner: bool,
     _relation: PhantomData<fn() -> R>,
 }
 
@@ -2856,6 +2869,7 @@ impl<R, G> Has<R, G> {
             attached: false,
             joined: 0,
             again: false,
+            sees_owner: true,
             _relation: PhantomData,
         }
     }
@@ -2919,7 +2933,7 @@ where
         }
         let mut own = ValidationErrors::new();
         child.__resolve(&mut own, db).await?;
-        file_child::<R>(errors, own, None);
+        file_child::<R>(errors, own, None, self.sees_owner);
         Ok(())
     }
     fn __detach(&mut self, name: &str, shape: &[(&'static str, Bind)]) -> bool {
@@ -2995,6 +3009,7 @@ where
             child,
             errors,
             (indexed && R::KIND == "has_many").then_some(index),
+            self.sees_owner,
         );
     }
 
@@ -3443,7 +3458,7 @@ where
                 own.forgive(name, &ErrorKind::Required);
             }
         }
-        file_child::<R>(errors, own, None);
+        file_child::<R>(errors, own, None, false);
     }
 
     async fn __before<E: Executor>(
@@ -3587,9 +3602,9 @@ where
     ) {
         if let Some(parent) = &self.parent {
             if self.first.on {
-                check_validity::<R1, R1::Target, G>(parent, errors, None);
+                check_validity::<R1, R1::Target, G>(parent, errors, None, false);
             } else {
-                check_validity::<R2, R2::Target, G>(parent, errors, None);
+                check_validity::<R2, R2::Target, G>(parent, errors, None, false);
             }
         }
     }
@@ -3891,7 +3906,7 @@ where
     ) {
         let Some(child) = &self.child else { return };
         let index = next_index::<R>(seen);
-        check_validity::<R, R::Target, G>(child, errors, indexed.then_some(index));
+        check_validity::<R, R::Target, G>(child, errors, indexed.then_some(index), false);
     }
 
     async fn __after<E: Executor>(
@@ -4080,7 +4095,7 @@ where
     ) {
         let Some(child) = &self.child else { return };
         let index = next_index::<R>(seen);
-        check_validity::<R, R::Target, G>(child, errors, indexed.then_some(index));
+        check_validity::<R, R::Target, G>(child, errors, indexed.then_some(index), false);
         if validates::<R>()
             && !doomed::<R, R::Target>(child)
             && validate_new_rules::<R::Join>(&self.join).is_err()
