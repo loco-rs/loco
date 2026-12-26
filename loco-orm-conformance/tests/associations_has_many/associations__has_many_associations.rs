@@ -3818,6 +3818,8 @@ async fn associations__has_many_associations__test_build_from_association_sets_i
         "L311",
         &graph.inverse_loaded(XiBulbCar::bulbs).then_some(&car),
     );
+    // Until then the checks above hold only a part of the row.
+    unreachable!("the gap is built: read the owner from the built bulb (L311)");
 }
 
 /// `post.taggings.build` sets the tagging's polymorphic `taggable` to the post in hand (`:2662`).
@@ -3846,6 +3848,8 @@ async fn associations__has_many_associations__test_build_from_polymorphic_associ
         "L2666",
         &graph.inverse_loaded(XiInvPost::taggings).then_some(&post),
     );
+    // Until then the checks above hold only a part of the row.
+    unreachable!("the gap is built: read the owner from the built tagging (L2666)");
 }
 
 /// `Firm.first` as the firm of `has_many :clients, -> { order "id" }`.

@@ -1401,6 +1401,8 @@ async fn associations__has_many_associations__test_loading_association_in_valida
         .on(&tx)
         .await;
     check("L3173", &relation("Bulb", &bulbs));
+    // Until then the checks above hold only a part of the row.
+    unreachable!("the gap is built: load the association in the validation callback");
 }
 
 // A row that was `na(R04)` (unit XN, D3302): the id given as text is cast to the key first.
