@@ -1399,6 +1399,14 @@ Graph::create(Chef::new()).belongs_to_morph(Chef::employable, DrinkDesigner::new
 # Ok(()) }
 ```
 
+Calling a method again is assigning again. A relation that reaches one record (`belongs_to`,
+`belongs_to_both`, `belongs_to_morph`, `has_one`, `through_one`, `through_parent`) holds the last one attached,
+and the one it replaces is not saved. `set_ids` replaces what was attached to a collection before it and is
+added to by what comes after. `through_parent` and `through_one` share the one join record of the owner: two
+relations through the same `belongs_to` or `has_one` fill two columns of one row, which is the row the owner
+has already, the one attached before, or a new one. Attaching another join record afterwards replaces the
+row together with the targets.
+
 `tests/suite_j/grp_fixtures_ij/i3_features.rs` runs this page on SQLite and Postgres (`guide_88`, `record_timestamps`,
 `greatest_and_least`, `graph_parents`).
 
@@ -1547,6 +1555,8 @@ A nested child of a relation that has an inverse ([declared or found](associatio
 already has its owner when its rules run (Rails sets the inverse while building), so
 `#[validate(presence)]` on the child's foreign key holds although the owner has no key yet; the same
 relation with `inverse_of = false` fails with `Plain items owner can't be blank` (filed under the relation's name). A key (`Id<M>`) is never blank, only a missing one.
+A record attached with `Graph::has_many` or `has_one` follows the same rule, at every level. Under a stored owner the
+child gets its key either way, so the rule holds.
 
 `tests/suite_c/grp_m2_q5/na_features.rs` runs this page on SQLite and Postgres (`guide_na_page`).
 
