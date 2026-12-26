@@ -52,7 +52,7 @@ mod any_name {
         )*};
     }
     attached! {
-        a A file b B record c Option name d Result db e Vec key f String blob g E value
+        a A file b B record c Option name d Result db e Vec record_type f String blob g E value
         h T ctx i Some error j Box storage k S attachment l Attachment files
     }
 }
