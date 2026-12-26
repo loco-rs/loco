@@ -1175,6 +1175,23 @@ pub(crate) fn owner_scope_ast<R: Relation>(owner: &R::Source) -> (SelectAst, Sel
     (blank.ast, scoped.ast)
 }
 
+/// The query `M::query()` answers, which a `#[scope]` over `Query<M>` takes.
+#[cfg(feature = "console")]
+pub(crate) type Start<M> = Query<M, <M as Model>::QueryScope, <M as Model>::DefaultLoads>;
+
+#[cfg(feature = "console")]
+impl<M: Model> Start<M> {
+    /// A finished select as the query a scope takes. Only its statement is read afterwards.
+    pub(crate) fn started(ast: SelectAst) -> Self {
+        Self {
+            ast,
+            loads: M::__default_loads(),
+            create_with: Vec::new(),
+            _marker: PhantomData,
+        }
+    }
+}
+
 impl<M: Model> Query<M, M, ()> {
     /// A query from a finished select (the batch relations of `in_batches`).
     #[inline(always)]
