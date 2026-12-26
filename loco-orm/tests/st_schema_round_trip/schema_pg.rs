@@ -5,6 +5,7 @@
 use loco_orm::migrate::prelude::*;
 
 pub fn schema(s: &mut Schema) {
+    s.compat(Compat::V8_1);
     // The migrations this schema holds.
     s.versions([
         20260101000001,
@@ -234,7 +235,7 @@ END $function$
         t.bigint("review_id").null();
         t.string("owner_type").null();
         t.bigint("owner_id").null();
-        t.index(["owner_type", "owner_id"]).name("index_scratch_on_owner_type_and_owner_id");
+        t.index(["owner_type", "owner_id"]).name("index_scratch_on_owner");
         t.index("review_id").name("index_scratch_on_review_id");
     });
 

@@ -428,6 +428,7 @@ async fn read_preload<E: Executor>(
     let mut columns = t.columns_nodes();
     columns.extend(last.key_cols.iter().map(|c| Node::column(last.table, c)));
     let mut ast = SelectAst::new(t.table, columns);
+    ast.model = hops.last().and_then(|hop| hop.model);
     ast.and_filter(key_filter(&last.key_cols, last.table, &current));
     if let Some(f) = &last.filter {
         ast.and_filter(f.clone());

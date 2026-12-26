@@ -7,7 +7,7 @@ use std::{
 };
 
 use loco_orm::{
-    migrate::{Direction, Event, InternalMetadata, Mark, MigrationState, Migrator, Status},
+    migrate::{Direction, Event, Mark, MigrationState, Migrator, Status},
     Db,
 };
 
@@ -116,18 +116,18 @@ impl Failure {
 
     /// The failure of the last run on `db`; none when it succeeded, or nothing is known.
     async fn last(db: &Db) -> Result<Option<Self>> {
-        let stored = InternalMetadata::new().get(db, FAILED_MIGRATION).await?;
+        let stored = db.internal_metadata().get(db, FAILED_MIGRATION).await?;
         Ok(stored.as_deref().and_then(Self::parse))
     }
 
     async fn remember(&self, db: &Db) -> loco_orm::Result<()> {
-        let metadata = InternalMetadata::new();
+        let metadata = db.internal_metadata();
         metadata.create_table(db).await?;
         metadata.set(db, FAILED_MIGRATION, &self.stored()).await
     }
 
     async fn forget(db: &Db) -> loco_orm::Result<()> {
-        let metadata = InternalMetadata::new();
+        let metadata = db.internal_metadata();
         match metadata.get(db, FAILED_MIGRATION).await? {
             Some(stored) if !stored.is_empty() => metadata.set(db, FAILED_MIGRATION, "").await,
             _ => Ok(()),
@@ -189,11 +189,13 @@ impl<'a> Runs<'a> {
             .iter()
             .all(|s| s.state == MigrationState::Pending)
             .then(|| {
-                "`schema_migrations` records no migration, but this database is not empty. If \
-                 Loco 1.x migrated it, restore its `seaql_migrations` table and run `cargo loco \
-                 db migrations import`. If migrations of 2.0 built it, restore the rows of \
-                 `schema_migrations`"
-                    .to_string()
+                let ledger = self.migrator.ledger_table_name();
+                format!(
+                    "`{ledger}` records no migration, but this database is not empty. If \
+                     Loco 1.x migrated it, restore its `seaql_migrations` table and run `cargo \
+                     loco db migrations import`. If migrations of 2.0 built it, restore the rows \
+                     of `{ledger}`"
+                )
             })
     }
 

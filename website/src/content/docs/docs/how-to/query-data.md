@@ -29,12 +29,12 @@ let user = User::find_by(User::email.eq("user1@example.com")).on(&db).await?;
 
 The samples on this page run outside a request, so they name the database with `.on(&db)`. In a handler, a worker or a task, leave `.on(..)` out: the statement runs on the database in scope (see [how a query finds its database](/docs/explanation/finding-the-database)).
 
-`find_by` returns `Option<User>`: not finding a row is an ordinary outcome. Add `.required()` to turn `None` into a not-found error (a 404 in a handler). This is the pattern the starter app's `users` model uses for all of its lookups, e.g. `User::find_by_email` in `src/models/user.rs`:
+`find_by` returns `Option<User>`: not finding a row is an ordinary outcome. Add `.required()` after the `.await` to turn `None` into a not-found error (a 404 in a handler). A lookup you use often belongs on the model, like `User::find_by_email` in the starter's `src/models/user.rs`:
 
 ```rust
 impl User {
-    pub async fn find_by_email(email: &str, db: &Db) -> orm::Result<Option<Self>> {
-        Self::find_by(Self::email.eq(email)).on(db).await
+    pub async fn find_by_email(email: &str) -> orm::Result<Option<Self>> {
+        Self::find_by(Self::email.eq(email)).await
     }
 }
 ```
@@ -54,7 +54,7 @@ let published = Post::filter(Post::title.contains("loco") | Post::title.contains
 
 Available operators (see the [reference](/docs/reference/query-pagination#operators) for the full table): `eq`/`ne`, `gt`/`ge`/`lt`/`le`, `between`, `in_list`/`not_in_list`, `is_null`/`is_not_null`, and on text columns `like`/`not_like`, `ilike`/`not_ilike`, `starts_with`/`ends_with`/`contains`. Note the spelling: `ge` and `le`, not `gte`/`lte`.
 
-`contains`, `starts_with` and `ends_with` escape `%` and `_` in the value for you, and are **case-sensitive** on every database. For a case-insensitive search on user input, escape it yourself and use `ilike`:
+`contains`, `starts_with` and `ends_with` take the value literally, `%` and `_` included, and are **case-sensitive** on every database. For a case-insensitive search on user input, escape it yourself and use `ilike`:
 
 ```rust
 let pattern = format!("%{}%", orm::sanitize_like(term, '!'));

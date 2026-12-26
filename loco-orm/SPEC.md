@@ -1815,7 +1815,7 @@ query is dropped from the subquery.
   (`clear_attribute_change`) drops the pending write and keeps the value readable through `attribute(col)`.
   `Keyed::query_constraints_list()` (`None` for a one-column key; a model with composite keys overrides it) is the reflection reader. `will_change` is not offered for a readonly column.
 - `has_one … through` over a `has_many` source (guide §139): the first row, and a through preload keeps the first row of a `has_one` link per owner before the next hop.
-- `Changes::cascade(rel)` (guide §139): carries an owner key change into the rows of a `has_one` / `has_many` in the same save (`UPDATE child SET fk = new WHERE fk = old`, only when a linked column moved). Only a direct `has_one` / `has_many` (the relation must be `Owns`; a `belongs_to` or `through` does not compile, trybuild `kq_cascade_belongs_to` / `kq_cascade_through`); a NULL old key sends nothing (it would match every orphan); a polymorphic link (`as =`) also matches the type column and a scoped link its scope.
+- `Changes::cascade(rel)` (guide §139): carries an owner key change into the rows of a `has_one` / `has_many` in the same save (`UPDATE child SET fk = new WHERE fk = old`, only when a linked column moved). Only a direct `has_one` / `has_many` (the relation must be `Owns`; a `belongs_to` or `through` does not compile, trybuild `kq_cascade_belongs_to` / `kq_cascade_through`); a NULL old key sends nothing (it would match every orphan); a polymorphic link (`as =`) also matches the type column and a scoped link its scope. `update_cascading(rel, children)` is `cascade(rel).update()` that also sets the new key (and the next lock version) in the children passed to it that held the old one.
 - Dirty-tracking remainders (guide §131): `change().rekey(key)` assigns the key (`UPDATE .. SET key = new WHERE key = stored`; a composite key takes its tuple; `attribute_was` reads the stored key); a changeset is `Clone`; `Saved::rolled_back(original)` is the changeset a rolled-back write leaves (each changed column at the value the write gave it, managed `updated_at` and lock version left to the retry) and `Saved::and_then(later)` takes two saves of one transaction together; a create shape answers `changes()`, `will_save_change_to(col)` and `attribute_change(col)` (`(None, Some(v))`); `Changes::association_changed(rel)` / `Saved::association_previously_changed(rel)` read a relation's link columns (foreign key, and a polymorphic type); `BelongsToOf::set_saved` and `Model::touch_saved` answer the `Saved`. `Db::raw_connection()` switches lazy transactions off for the pool (`enable_lazy_transactions()` back on); `Transaction::raw_connection()` sends the `BEGIN` and `SAVEPOINT`s first. `Query::optimizer_hints(..)` renders `/*+ .. */` after `SELECT` (deduplicated across `merge`, sanitised as `annotate`); `sanitize_like(text, escape)` and `LikePattern::literal(text, escape)`; `t.timestamps().index()`; `foreign_key_columns(rel)`; `query_constraints` on a `has_many` / `has_one` is a compile error.
 - `create_with`: `Query::create_with(shape)` (later calls replace per column),
   `without_create_with()`, `scope_for_create()` (typed `get(col)`), `create(new, db)` and
@@ -1872,7 +1872,7 @@ reads `None`, not 0. A create that does not give the field inserts 0, so a recor
 made starts at 0 and never holds NULL. The field may have any name: a legacy `version` column is `#[lock_version]
 pub version: i32` and `Error::Stale` names the record by its key.
 
-`change().expect_lock_version(n)` makes an update expect the row to hold `n` instead of the version the record was read with (Rails `record.lock_version = n; record.save`); another version is `Error::Stale`. `#[polymorphic(A, B, touch)]` touches the target row of a write, and the old and the new target when the reference moves, as `belongs_to(.., touch)` does. A model with hooks has its managed `created_at` / `updated_at` set before `before_create` runs. A `counter_cache` count up or down moves the parent's `#[lock_version]`; a parent deleted with its `dependent` children checks its version first and is then deleted by key.
+`change().expect_lock_version(n)` makes an update expect the row to hold `n` instead of the version the record was read with (Rails `record.lock_version = n; record.save`); another version is `Error::Stale`. One that differs from the record's is a change (`changes()`, `will_save_change_to`), and an update that sets nothing else is sent; 0 matches a NULL. `#[polymorphic(A, B, touch)]` touches the target row of a write, and the old and the new target when the reference moves, as `belongs_to(.., touch)` does. A model with hooks has its managed `created_at` / `updated_at` set before `before_create` runs. A `counter_cache` count up or down moves the parent's `#[lock_version]`; a parent deleted with its `dependent` children checks its version first and is then deleted by key.
 
 ### 6.6 Delete, dependents, counter caches, touch — and when a transaction is required
 
@@ -2352,7 +2352,7 @@ level, else the handle's default, else `None`; a savepoint answers its transacti
 A handle that carries a default isolation level (`with_default_isolation`, `ConnectOptions::default_isolation`) runs every
 implicit write (a single `INSERT` / `UPDATE` / `DELETE` on the `Db`) in a transaction at that level, as Rails wraps `create!`;
 a handle without one sends the bare statement (§12.10). `Db::with_lock(&record, options, |tx, locked| ..)` is
-`record.with_lock(isolation:)`: begin with `options`, re-read the row `FOR UPDATE`, run the block.
+`record.with_lock(isolation:)`: begin with `options`, re-read the row `FOR UPDATE` (`lock_for_share()`: `FOR SHARE`; `lock_nowait()`: `NOWAIT`), run the block.
 
 **Lazy transactions.** `transaction` / `transaction_with` send `BEGIN` (and the `SET LOCAL`s
 of the options) with the block's first statement; a block that runs none, a savepoint block
@@ -2605,7 +2605,7 @@ pub enum Error {
     // -- capability
     Unsupported { feature: &'static str, dialect: Dialect },
     // -- migrations
-    Irreversible { version: i64, operation: String },
+    Irreversible { version: i64, operation: String, reason: Option<&'static str> },
     MigrationLocked,
     MigrationDirty { version: i64, completed_operations: u32 },
     // -- anything else the database said
@@ -2826,7 +2826,7 @@ model it once described has changed or gone. Models are not importable from
 | `add_index(table, cols)` / `remove_index(table, cols)` | each other (remove needs the same definition) |
 | `add_foreign_key(table, ref_table)` / `remove_foreign_key(..)` | each other (columns inferred, `.column(..)` / `.primary_key(..)` to name them, §10.3) |
 | `add_reference(table, name, ref_table)` / `remove_reference(..)` | each other (column + index + foreign key) |
-| `add_morph(table, name, \|r\| …)` / `remove_morph(..)` | each other (`<name>_type` string + `<name>_id` + index on both; `r.uuid()` / `r.string()` key, `r.null()`, `r.type_default(v)`, `r.index(false)`) — Rails `add_reference polymorphic: true` |
+| `add_morph(table, name, \|r\| …)` / `remove_morph(..)` | each other (`<name>_type` string + `<name>_id` + index on both; `r.uuid()` / `r.string()` key, `r.null()`, `r.type_default(v)`, `r.index(false)`, `r.index_with(\|i\| ..)`) — Rails `add_reference polymorphic: true` |
 | `add_timestamps(table)` / `remove_timestamps(table)` | each other (`created_at` + `updated_at`, `timestamptz NOT NULL`); `_with(table, \|c\| …)` applies the closure to both columns |
 | `add_check_constraint(table, name, sql)` / `remove_check_constraint(table, name, sql)` | each other; `remove_check_constraint_if_exists(..)` skips a missing one |
 | `create_enum(name, values)` / `drop_enum(name, values)` | each other |
@@ -2841,7 +2841,8 @@ model it once described has changed or gone. Models are not importable from
 | `revert_migration(&m)` | `m`'s `up`; records `m`'s `down`, one operation each when they all invert, else one `Reversible` of `m.down` and `m.up` |
 
 Running `down` on a migration with a non-invertible operation fails **before any
-statement** with `Error::Irreversible { version, operation }`. `operation` is the
+statement** with `Error::Irreversible { version, operation, reason }`. `reason` says what would
+give the operation an inverse, when something does. `operation` is the
 operation's description (`drop_table tags`, `remove_column tags.label`); the same
 descriptions are listed by `Schema::operations()` and `Migrations::operations(version,
 direction)`, and `change_table` records each of its calls as its own operation.
@@ -2879,7 +2880,7 @@ Table builder `t`: `id()` (`bigint` identity primary key), `uuid_id()`,
 `.precision(n)`), `soft_delete()`, `lock_version()`, `references(name, table)`,
 `morph(name)` (`<name>_type` + `<name>_id` + an index named
 `index_<table>_on_<name>`; a builder: `.null()`, `.default(v)` for the type column,
-`.key(|c| …)` / `.uuid()` for the id column's type, `.index(false)`),
+`.key(|c| …)` / `.uuid()` for the id column's type, `.index(false)`, `.index_with(|i| …)`),
 `index(cols)` (`.unique()` for a unique one), `unique(cols)`, `check_constraint(name, sql)`,
 `foreign_key(table)` (`.column(..)` / `.primary_key(..)`), and one method per logical type: `boolean`,
 `small_integer`, `integer`, `bigint`, `float`, `double`, `decimal(name, p, s)`,
@@ -2920,7 +2921,8 @@ Reference/foreign-key builder: `on_delete(OnDelete)`, `on_update(OnDelete)` with
 `Restrict | Cascade | SetNull | NoAction | SetDefault`, `deferrable()` (`DEFERRABLE INITIALLY DEFERRED`),
 `deferrable_immediate()` (`DEFERRABLE INITIALLY IMMEDIATE`), both on both dialects
 (SQLite writes them in the table's foreign key clause), `name(n)`, `null()`,
-`index(false)`, `foreign_key(true)` (references only: without it the column and its index, no
+`index(false)`, `index_with(|i| …)` (the index builder's options), `primary_key(column)`,
+`foreign_key(true)` (references only: without it the column and its index, no
 constraint, as Rails). Foreign keys only: `validate(false)` (PostgreSQL `NOT VALID`; SQLite
 has no such state and ignores it, as Rails does), `if_not_exists()` (adding) and
 `if_exists()` (removing).
@@ -2983,7 +2985,9 @@ impl<'a> Migrator<'a> {
     pub async fn down(&self, steps: u32) -> Result<Vec<Applied>>;
     pub async fn down_to(&self, version: i64) -> Result<Vec<Applied>>;
     pub async fn run(&self, version: i64, direction: Direction) -> Result<Option<Applied>>;  // one migration (Rails db:migrate:up/down VERSION=x)
-    pub async fn check_pending(&self) -> Result<()>;           // Error::PendingMigrations { versions } (Rails check_all_pending!)
+    pub async fn check_pending(&self) -> Result<()>;           // Error::PendingMigrations { versions } (Rails check_pending!)
+    pub async fn check_all_pending(migrators: &[Migrator<'_>]) -> Result<()>;   // the same for several databases, one error
+    pub async fn forward(&self, steps: u32) -> Result<Vec<Applied>>;   // Rails db:forward STEP=n
     pub async fn redo(&self, steps: u32) -> Result<Vec<Applied>>;      // down then up
     pub async fn reset(&self) -> Result<Vec<Applied>>;         // drop every table, view and enum type in the current schema, then up
     pub async fn status(&self) -> Result<Vec<Status>>;
@@ -3005,12 +3009,12 @@ pub enum MigrationState { Pending, Applied, Dirty, Missing }   // Missing: recor
 pub struct Applied { pub version: i64, pub name: String, pub direction: Direction, pub elapsed: Duration }
 ```
 
-- **Versions table** `schema_migrations(version bigint primary key, name varchar(255)
+- **Versions table** `schema_migrations` (another name: `ConnectOptions::ledger_table`, `DbConfig::ledger_table` or
+  `Migrator::ledger_table`; locks, messages, dumps and tasks use the name in use): `(version bigint primary key, name varchar(255)
   not null, applied_at timestamp not null, dirty boolean not null default false,
   completed_operations integer not null default 0)`, created on first use.
 - **Lock.** One runner at a time per database: PostgreSQL session advisory lock on a
-  dedicated connection, key `hashtext(current_database() || '.' || current_schema()
-  || '.schema_migrations')` so two schemas of one database migrate independently,
+  dedicated connection, Rails' key (`advisory_lock_id`), so two migrators of one database wait for each other,
   polled every 100 ms. SQLite takes `BEGIN IMMEDIATE` **per migration** on a
   dedicated connection whose `busy_timeout` is `lock_timeout` for the run, and
   re-reads the version's row inside that transaction, skipping it when another runner
@@ -3105,7 +3109,8 @@ constraints and foreign keys, plus PostgreSQL extensions and enum types. `Schema
 writes it as one `pub fn schema(s: &mut Schema)` of migration DSL (columns NOT NULL unless
 `.null()`, `t.id()` for the `id` key, foreign keys last as `s.add_foreign_key(..)`), the same
 text on both dialects for the same schema. `Db::dump_schema_versions()` is the
-`INSERT INTO "schema_migrations" (version) VALUES ..` statement, newest first. The catalog SQL is
+`INSERT INTO "schema_migrations" (version) VALUES ..` statement (the ledger's own name), newest first.
+The function starts with `s.compat(Compat::V8_1)`, the release whose defaults it leaves out (Rails `Schema[8.1]`). The catalog SQL is
 in `render/reflect.rs`, one statement per kind that takes an optional table filter as its first bind. `DumpOptions` has `ignore`, `ignore_where`, `only`, `without_foreign_keys`,
 `table_name(prefix, suffix)` and `fk_ignore_where`. A column whose type the DSL cannot name (`interval`, `oid`, an array of `char` or enum) is
 never dropped: it is added after its table by `s.execute("ALTER TABLE .. ADD COLUMN ..")`, as
@@ -3146,8 +3151,10 @@ migrations of that scope, none selects the unscoped ones), `migrate_status`, `tr
 a `VERSION` too large for a version is `Error::Configuration`; `truncate_all` (SQLite with
 foreign keys off and `sqlite_sequence` cleared, PostgreSQL one `TRUNCATE .. RESTART IDENTITY
 CASCADE`); `schema_dump_path` / `dump_schema` / `dump_all` (one file written once), and `create` / `drop` /
-`purge` / `create_all` / `drop_all` for a SQLite file or a PostgreSQL database, leaving a database
-on a remote host alone with Rails' warning. `Migrator::verbose(true)` collects the banner lines
+`purge` / `create_all` / `drop_all` for a SQLite file or a PostgreSQL database. The `_all` forms leave a database
+on a remote host alone with Rails' warning; the others act on it. `drop_current_checked`, `purge_current_checked`,
+`truncate_current_checked`, `drop_all_checked`, `purge_all_checked` read the stored environment of every database first
+and change none unless all pass. `Migrator::verbose(true)` collects the banner lines
 (`messages`, `take_messages`).
 
 ---
@@ -3283,7 +3290,7 @@ Eloquent (and the Rust framework modelled on it).
 | `reload` / `refresh`, `fresh` | `post.reload(&db)` | shipped | returns a new value |
 | `with` (CTE), `with_recursive` | `#[cte]`, `X::from`, `X::recursive`; `rel.ancestors`, `rel.descendants` | shipped |  |
 | `annotate`, `optimizer_hints` | not provided | not provided | |
-| `strict_loading`, `strict_loading!`, `strict_loading?` | `Query::strict_loading()`, `Record::strict_loading()`, `Record::is_strict_loading()`, `with(rel.strict_loading())`, `Record::strict_loading_n_plus_one()` (Rails `strict_loading!(mode: :n_plus_one_only)`), the query mark propagating into nested includes, those added after the call and the `under` loads of a polymorphic reference; lazy `related*` on a strict row returns `Error::StrictLoading { model, association }` with no statement sent | shipped; the mark is a `StrictMark` / `NPlusOneMark` in the load list; declaration-level `#[has_many(x: T, strict_loading)]` and `#[model(strict_loading_by_default)]`; assoc() writers read nothing, so there is nothing to block | |
+| `strict_loading`, `strict_loading!`, `strict_loading?` | `Query::strict_loading()`, `Record::strict_loading()`, `Record::is_strict_loading()`, `with(rel.strict_loading())`, `Record::strict_loading_n_plus_one()` (Rails `strict_loading!(mode: :n_plus_one_only)`), the query mark propagating into nested includes, those added after the call and the `under` loads of a polymorphic reference; lazy `related*` on a strict row returns `Error::StrictLoading { model, association }` with no statement sent | shipped; the mark is a `StrictMark` / `NPlusOneMark` in the load list; declaration-level `#[has_many(x: T, strict_loading)]` and `#[model(strict_loading_by_default)]`; `assoc(..)` of a strict row refuses what loads the association (D4863) | |
 
 ### 11.2 Writing
 
@@ -3435,7 +3442,7 @@ The methods of the types above that no row of §§11.1–11.3 spells out, groupe
 | 36 | an unconstrained `decimal` keeps every digit, and a created record holds the assigned `BigDecimal` | on SQLite an unconstrained `decimal` is stored as REAL, so the value read back (and a created record's, which is read back) is the float's shortest form (`sqlite-real-decimal-readback`) | SQLite has no exact decimal type; PostgreSQL's `numeric` keeps every digit |
 | 90 | `record.id = 2; save!` rewrites a primary key, `UPDATE … WHERE id = <id_in_database>` | a changeset has no key setter: a record's key is its identity, so a key never changes through `update`; move a row with `update_all` | an in-memory record, its loaded relations and every foreign key that points at it would all go stale at once |
 | 91 | a failed `save` leaves the unsaved record with its `changed` list (`pirate.save` → false; `pirate.changed == ["parrot_id"]`) | `create` and `update` consume the shape or changeset and return `Err`; keep what you need with `.clone()` first, and a changeset on a stored row reads `changed()` as before | there is no half-saved object: a new record is not a row, and a value that was consumed cannot be read afterwards |
-| 92 | a model's schema is read from the database at first use and cached (`schema_cache`, `load_schema!`, `assert_no_queries(include_schema: true)`); a scope may name a table that does not exist yet | the schema is the `#[model]` struct, so there is nothing to load, cache or load lazily; `DatabaseTasks::dump_schema_cache` / `clear_schema_cache` remain for a file a tool may read; a scope is a function evaluated at call time | follows row 1: the compile-time struct replaces run-time discovery, so no query reads a schema and no cache can be stale |
+| 92 | a model's schema is read from the database at first use and cached (`schema_cache`, `load_schema!`, `assert_no_queries(include_schema: true)`); a scope may name a table that does not exist yet | the schema is the `#[model]` struct, so a query loads nothing. Column defaults, `columns_hash` and `column_names` read the table once and keep it, or take it from a dump (`ConnectOptions::schema_cache_path`, `Db::load_schema_cache`) of the database's own schema version; a scope is a function evaluated at call time | follows row 1: the compile-time struct replaces run-time discovery |
 | 45 | `touch_later` queues every parent touch for the end of the transaction, whatever callbacks the parent has | a parent with no callbacks queues its touch (`Executor::__later`); a parent with `before_save`/`after_*` hooks or its own `touch` parents is touched at once, inside the write's statements | the touch must run the parent's callbacks and touch its own parents; routing that behind the write's other statements would reorder every verified touch row |
 | 75 | `insert_all` / `upsert_all` without a unique index raises "No unique index found for id" (`type-guaranteed:unique-by-columns`) | the conflict target is typed columns, `.on_conflict((Cart::shop_id, Cart::id))`; a plain `insert_many` has no target to miss | the target is chosen by the caller, as columns of the model |
 | 76 | `where(id: relation)` with no `select` on a composite-key model raises "Cannot map composite primary key to a single column" (`type-guaranteed:in-query-single-column`) | `in_query` takes a one-column select; a whole `Query<M>` does not compile (probe `ck_subquery_no_select`) | a sub-select is one typed column |
@@ -3617,7 +3624,7 @@ What Rails refuses, loco-orm refuses (guide §120): `first`, `last`, `first_n`, 
 
 ### 10.14 The schema cache file
 
-`DatabaseTasks::cache_dump_filename(config, arg)` picks the path: the argument, else `DbConfig::schema_cache_path` (an empty string is a path, as in Ruby's `||`), else `<db_dir>/schema_cache.yml` (`<db_dir>/<name>_schema_cache.yml` off the primary). `dump_schema_cache(db, path)` writes loco-orm's own YAML (not Rails' Marshal-shaped file): `version: 1`, then `tables:` keyed by quoted table name, each with `primary_key`, `columns` (`name`, `type`, `null`) and `indexes`. `clear_schema_cache(path)` removes the file; a missing file is fine. File errors are `Error::Io { path, kind, message }` (code `io`).
+`DatabaseTasks::cache_dump_filename(config, arg)` picks the path: the argument, else `DbConfig::schema_cache_path` (an empty string is a path, as in Ruby's `||`), else `<db_dir>/schema_cache.yml` (`<db_dir>/<name>_schema_cache.yml` off the primary). `dump_schema_cache(db, path)` writes loco-orm's own YAML (not Rails' Marshal-shaped file): `version:` (the schema version of the database), then `tables:` keyed by quoted table name, each with `primary_key`, `columns` (`name`, `type`, `null`) and `indexes`. `clear_schema_cache(path)` removes the file; a missing file is fine. File errors are `Error::Io { path, kind, message }` (code `io`).
 
 ### 10.15 `remove_column` and indexes
 
@@ -3625,7 +3632,7 @@ What Rails refuses, loco-orm refuses (guide §120): `first`, `last`, `first_n`, 
 
 ### 10.16 Compatibility levels
 
-`Change::compat()` (default `Compat::Current`) and `Schema::compat` select a Rails `Migration[x]` level, `V4_2` to `V8_0`; each level also applies the older levels' overrides (`migration/compatibility.rb`): 4.2 timestamps null and `references` unindexed, 5.0 integer `id`/`references`, 5.2 timestamps without precision, 6.1 no default datetime precision, 7.0 unchecked long names, unshortened index names and immediate foreign keys, 8.0 `remove_foreign_key(to_table)` skips the column match.
+`Change::compat()` (default `Compat::Current`) and `Schema::compat` select a Rails `Migration[x]` level, `V4_2` to `V8_0`; each level also applies the older levels' overrides (`migration/compatibility.rb`): 4.2 timestamps null and `references`/`morph` unindexed, 5.0 integer `id`/`references`/`morph`, 6.0 a polymorphic reference's index named after its columns, 5.2 timestamps without precision, 6.1 no default datetime precision, 7.0 unchecked long names, unshortened index names and immediate foreign keys, 8.0 `remove_foreign_key(to_table)` skips the column match.
 
 ### 10.17 Adapter tasks
 
@@ -3685,7 +3692,7 @@ Database tasks (guide §177): create/drop return acted-or-not, Postgres create o
 PostgreSQL intervals (guide section "PostgreSQL intervals"): `loco_orm::pg::PgInterval` (months, days, microseconds) is an `interval` column type with `t.interval(..)`; PostgreSQL only, `Error::Unsupported` on SQLite.
 Schema-qualified enum types (guide section "Schema-qualified enum types"): enum DDL and `enum_native` columns accept `"schema.type"` names; PostgreSQL only, nothing on SQLite.
 Range functions and set operators (guide section "Range functions and set operators"): `RangeOps` adds `is_empty`, `lower_bound`, `upper_bound`, `union`, `intersection`, `difference` and `merge` over any `PgRange<T>` expression; PostgreSQL only, `Unsupported` on SQLite.
-Infinity and BC dates (guide section "Infinity and BC dates"): `Infinitable<Date | NaiveDateTime | Timestamp>` writes years before 1 as `... BC` (chrono year 0 is 1 BC); float infinities and NaN round-trip; `between`, `eq` and `update_all` take `Infinitable` values. PostgreSQL only.
+Infinity and BC dates (guide section "Infinity and BC dates"): `Infinitable<Date | NaiveDateTime | Timestamp>`, and `InfinitableZoned` for a zone-aware column, write years before 1 as `... BC` (chrono year 0 is 1 BC); float infinities and NaN round-trip; `between`, `eq` and `update_all` take `Infinitable` values. PostgreSQL only.
 
 Money sums and defaults (guide section "Money sums and defaults"): `sum(col)` over a `Money` column returns `Option<Money>`; `t.money(..).default(Money(..))` renders a typed default. PostgreSQL only.
 
@@ -3735,7 +3742,7 @@ PG partial rows: reset on a text key, cursors under preventing_writes, Option<Ci
 - `#[column(normalize = f, apply_to_nil)]` on an `Option` column: `f: fn(Option<T>) -> Option<T>` also runs for an explicit NULL write and for `Model::normalize_<field>(None)`; finders normalize through it as `Some`. Test `tests/suite_k/grp_xf_z1/xj_trial.rs`; guide querying §119.
 - `#[model(alias_attribute(a = "col"))]` generates the const `Model::a` (the column's type, so conditions, order, group, select and dirty tracking take it) and the setter `a(..)` on the create shape and the changeset; no reader method (it would clash with the const). Test `tests/suite_k/grp_xf_z1/xj_trial.rs`; guide querying §68, §165.
 - `Error::Stale { model, key, action }` (`update`, `destroy`, `touch`: Rails `attempted_action`); `Connection::advisory_lock_wait(key)` (`pg_advisory_lock`, PostgreSQL only, `Unsupported` on SQLite). Tests `tests/suite_k/grp_xf_z1/xj_trial.rs`, `tests/suite_d/grp_st_w4/w2c_locking.rs`; guide querying §12.1, §228.
-- `has_many x, strict_loading` guards the association (Rails): a lazy `related(..)` fails with `Error::StrictLoading`, a `with(..)` preload reads and its rows are not marked (`Relation::STRICT_LAZY`); `strict_loading_by_default` models are strict as plain records (`Model::STRICT_BY_DEFAULT`); `Db::set_action_on_strict_loading_violation(StrictLoadingAction::{Raise,Log})` and `Db::on_strict_loading_violation`. The query-level `strict_loading_n_plus_one()` is removed; `Record::strict_loading_n_plus_one()` is Rails' `strict_loading!(mode: :n_plus_one_only)` (lazy reads allowed, a lazily read has_many's rows strict; `NPlusOneRecord`). Tests `tests/suite_b/grp_a1_au/ar_strict_declared.rs`, `tests/suite_k/grp_xf_z1/xj_trial.rs`; guide querying §353.
+- `has_many x, strict_loading` guards the association (Rails): a lazy `related(..)` fails with `Error::StrictLoading`, a `with(..)` preload reads and its rows are not marked (`Relation::STRICT_LAZY`); `strict_loading_by_default` models are strict as plain records (`Model::STRICT_BY_DEFAULT`: `None` follows `set_strict_loading_by_default`, `Some` wins over it); `Db::set_action_on_strict_loading_violation(StrictLoadingAction::{Raise,Log})` and `Db::on_strict_loading_violation`. The query-level `strict_loading_n_plus_one()` is removed; `Record::strict_loading_n_plus_one()` is Rails' `strict_loading!(mode: :n_plus_one_only)` (lazy reads allowed, a has_many's rows strict however they are read, a belongs_to's or has_one's row in the same mode; `NPlusOneRecord`). Tests `tests/suite_b/grp_a1_au/ar_strict_declared.rs`, `tests/suite_k/grp_xf_z1/xj_trial.rs`; guide querying §353.
 - a row read lazily through a relation declared `inverse_of = other` (`record.related(rel)`) carries the record it was read through in the inverse slot, as a preload does, so `child.parent()` sends no statement (`Inverse::lazy(owner, ..)`, `Cardinality::lazy_seed`); `with_owner` is no longer needed. Automatic inverse detection and a filled polymorphic inverse need cross-model knowledge a macro lacks: explicit `inverse_of` stays the form. Test `tests/suite_g/grp_in_m/inverse_related_find.rs`; corpus app `inverses`.
 - the polymorphic inverse is filled: rows read through an `as =` relation carry their `#[polymorphic]` reference (`MorphSeed`, `SeededMorph`, `PolymorphicSeeded`), so `note.subject()` after loading notes through the owner sends no statement.
 - `belongs_to(x: X, required)` with no `foreign_key` checks `x_id` (it checked no column, so never failed). `Query::unloaded()` drops a load list; `first_or_create` works over any load list. Corpus app `hasone`; test `tests/suite_k/grp_xf_z1/xj_required.rs`.

@@ -96,7 +96,7 @@ impl<M: Model> InsertSelect<M> {
                 "insert_select names the column `{name}` twice"
             )));
         }
-        if self.select.is_empty_set() {
+        if self.select.answers_nothing() {
             return Ok(None);
         }
         let (mut columns, mut select) = (self.columns.clone(), self.select.clone());

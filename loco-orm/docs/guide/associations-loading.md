@@ -1146,8 +1146,11 @@ column, one statement finds them, `NotFound` when one has no row. `related` writ
 
 Rails' `Post.includes(:comments).order("comments.id").count` is one statement that counts posts, not joined rows, and
 `Company.eager_load(:contracts).ids` lists each company once. `eager_load` over a `has_many` repeats the parent in the
-join, so `count` and `ids` count and list the parent keys once; a distinct `count` (no limit, offset or grouping) is
-`COUNT(DISTINCT "t"."id")`, as Rails sends it. `left_joins` without `eager_load` keeps the joined rows:
+join, so `count`, `size`, `many`, `exactly_one`, `ids`, a page's total and `group(..).count()` count and list the
+parent keys once: `COUNT(DISTINCT "t"."id")`, as Rails sends it, and so does a distinct `count`. `many` and
+`exactly_one` always agree with `count`; in Rails `eager_load(:items).order("items.id").many?` is false when the
+first two joined rows are of one record. The rows of a
+`select(..)` on such a query are one per parent too, and its `limit` is of parents; `pluck` returns the joined rows. `left_joins` without `eager_load` keeps the joined rows:
 
 ```rust
 # use loco_orm::{prelude::*, guide::bookstore::*};
@@ -1349,7 +1352,8 @@ the walk is `batch_size(n).in_batches().load(true).start(key).finish(key)`, and 
 
 Rails lets a record say which lock version the row must hold (`car.lock_version = 42; car.save`):
 here the changeset of a `#[lock_version]` model takes `expect_lock_version`, and a row holding
-another version is `Error::Stale`. A `#[polymorphic(A, B, touch)]` field touches its target the way
+another version is `Error::Stale`. A version other than the record's is a change: `changes()` has it, and an
+update that sets nothing else is sent. 0 is the version of a row that holds NULL. A `#[polymorphic(A, B, touch)]` field touches its target the way
 `belongs_to(.., touch)` does, and a move to another target (or another class) touches both. And
 a model with hooks gets `created_at` and `updated_at` set before `before_create` runs, so a hook
 can read them (`self.born_at = created_at`).
@@ -3189,6 +3193,12 @@ aggregates, `ids`, `find` and `find_by` still run, and so does a query built on 
 `author.related(Author::books).filter(..)`, `.order(..)`, `.limit(..)` or `.select(..)` is a relation of its
 own (Rails `AssociationRelation`), and only the load of the association itself is refused. The same holds
 for a `belongs_to` or `has_one`, whose `related(..)` is a query here and has no counterpart in Rails.
+An association read through a NULL key sends nothing, so it answers no row on a strict record too; a `has_one` or
+`has_many` through a `belongs_to` whose key is NULL is refused, as in Rails.
+`author.assoc(Author::books)` of a strict record follows the same rule. What Rails loads the association for is
+refused: `load`, `reload`, `query()`, `nth`, `take`, `destroy_all`, and every write of a `has_one` (`create`, `set`,
+`clear`), which looks for the row it replaces. What it does not load is allowed: `create` and `push` on a collection,
+`replace`, `size`, `ids`, `contains`, and `set` on a `belongs_to`.
 Rails reads the rows of such a query as not strict when the record is not `n_plus_one_only`, even for a
 target declared `strict_loading_by_default`; here the target's own declaration keeps deciding.
 
@@ -3227,7 +3237,9 @@ section 358.
 `db.on_strict_loading_violation(|e| ..)` receives each one (`e.owner()`, `e.association()`: Rails'
 `strict_loading_violation.active_record` with `owner` and `reflection`). `Raise` is the default and is what the
 examples above show. The setting belongs to the pool handle. A model declared `strict_loading_by_default` is
-strict as a plain record too (`Tag::find(id).on(db)?.is_strict_loading()`). Corpus app `nplusone`.
+strict as a plain record too (`Tag::find(id).on(db)?.is_strict_loading()`). What a model declares wins over the
+process-wide `load::set_strict_loading_by_default(true)`: with `#[model(strict_loading_by_default = false)]` its
+records are never strict; a model that declares nothing follows the default. Corpus app `nplusone`.
 
 Declared on the association (Rails `has_many :books, strict_loading: true`) the option guards the association:
 a lazy `related(Author::books)` is `Error::StrictLoading` and sends no statement, a `includes(Author::books)` preload
@@ -3433,6 +3445,7 @@ statements and the rows.
 `strict_loading()` refuses every lazy association read. Rails' `strict_loading!(mode: :n_plus_one_only)` is
 `record.strict_loading_n_plus_one()`: the record may lazy-load anything, and the rows a lazily read `has_many`
 returns come back strict, so the N+1 one level down (reading an association of each of them) is the violation.
+Every read of the collection marks what it returns, `first`, `find` and a query built on it included.
 It is a form of one record, as in Rails (there is no query-level mode):
 
 ```rust
@@ -3449,7 +3462,25 @@ assert!(matches!(
 # Ok(()) }
 ```
 
-A `belongs_to` or `has_one` read is as ever. `strict_loading_n_plus_one()` replaced a query-level form of the same
+The row a `belongs_to` or `has_one` read returns is not strict, and it carries the mode on (Rails
+`strict_loading!(false, mode: owner.strict_loading_mode)`), so the N+1 is caught however many single rows are
+read on the way:
+
+```rust
+# use loco_orm::{prelude::*, guide::bookstore::*};
+# async fn f(db: &Db, review: Review) -> Result<(), Error> {
+let review = review.strict_loading_n_plus_one();
+let book = review.related(Review::book).sole().on(db).await?;   // one row: allowed, not strict
+assert!(!book.is_strict_loading());
+assert!(book.is_strict_loading_n_plus_one_only());              // the mode went along
+let reviews = book.related(Book::reviews).all().on(db).await?;  // a collection of it: strict rows
+assert!(reviews.iter().all(|r| r.is_strict_loading()));
+# Ok(()) }
+```
+
+A row that was preloaded with `includes(..)` before the record was marked does not carry the mode, as in Rails.
+
+`strict_loading_n_plus_one()` replaced a query-level form of the same
 name that marked the rows of a multi-row read (not Rails; removed).
 
 **Propagation.** `Query::strict_loading()` also marks the nested includes the
@@ -3645,7 +3676,7 @@ SQLite and PostgreSQL. What they added:
 
 ## 527. Association extensions through the proxy, `size` of any collection
 
-A `has_many :posts do def recent .. end` block is a trait implemented for the proxy of that one relation, `HasManyOf<'_, author::posts>`; `self.owner()` is Rails' `proxy_association.owner` and `self.query()` the scoped collection. `collection.size` is `size()` for every `has_many`: the owner's counter column when the relation has `counter_cache` and the column holds a number, a `COUNT` otherwise. An owner-reading scope (`scope_with = |q, author| q.filter(raw::condition("views > ?").bind(author.threshold))`) renders `(views > 5)` as Rails' `->(author) { where("views > ?", ..) }` does. `loco-orm-corpus/apps/assocext` runs it against ActiveRecord on SQLite and Postgres (0 differences); `tests/suite_f/grp_d1838_dy/d1927_assoc_ext.rs` pins `size` and `owner`.
+A `has_many :posts do def recent .. end` block is a trait implemented for the proxy of that one relation, `HasManyOf<'_, author::posts>`; `self.owner()` is Rails' `proxy_association.owner` and `self.query()` the scoped collection. The proxies of a `has_many .. through` and of a `has_and_belongs_to_many` have `owner()` and `proxy_association()` too. `collection.size` is `size()` for every `has_many`: the owner's counter column when the relation has `counter_cache` and the column holds a number, a `COUNT` otherwise. An owner-reading scope (`scope_with = |q, author| q.filter(raw::condition("views > ?").bind(author.threshold))`) renders `(views > 5)` as Rails' `->(author) { where("views > ?", ..) }` does. `loco-orm-corpus/apps/assocext` runs it against ActiveRecord on SQLite and Postgres (0 differences); `tests/suite_f/grp_d1838_dy/d1927_assoc_ext.rs` pins `size` and `owner`.
 
 ## 556. `reload` keeps strict loading
 
@@ -3655,9 +3686,7 @@ A record read through `strict_loading()` (a relation or `record.strict_loading()
 
 `record.strict_loading_off()` is Rails' `strict_loading!(false)`: it answers the loaded form with strictness switched off, whose `related(..)` lazy-loads like a plain record's, also for a model declared `strict_loading_by_default` and for a record that was `.strict_loading()`. What was preloaded with `includes(..)` stays readable. `Book::query().strict_loading_off()` is the relation's `strict_loading(false)`: its rows are not strict (after `.strict_loading()` too; what the query preloads keeps the marks it had). `is_strict_loading()` answers `false` on both.
 
-The class-level mode is `#[model(strict_loading_by_default, strict_loading_mode = "n_plus_one_only")]` (Rails `strict_loading_mode = :n_plus_one_only`; `"all"` is the default). A row of such a model reads any association lazily, the rows a lazily read `has_many` returns come back strict (so the N+1 one level down is the violation), and `is_strict_loading()` is `true`; the model's own `related(..)` is the `n_plus_one_only` one (the inherent method shadows `Record::related`; `related_unscoped(..)` and `related_through(..)` stay the plain ones). `loco-orm-corpus/apps/nplusonex` (N06) matches ActiveRecord on SQLite and PostgreSQL.
-
-A record read through `strict_loading()` (a relation or `record.strict_loading()`) stays strict after `reload()`: Rails keeps `strict_loading?` across `reload`, and so does the loaded form (`reload` answers a strict record). What was preloaded with `includes(..)` is gone after a reload, as Rails replaces the association cache. A lazy `related(..)` on the reloaded record is still `Error::StrictLoading`. `strict_loading!(false)` and the class-level `strict_loading_mode` are not provided (strictness is part of the record's type). `loco-orm-corpus/apps/nplusonex` matches ActiveRecord on SQLite and PostgreSQL.
+The class-level mode is `#[model(strict_loading_by_default, strict_loading_mode = "n_plus_one_only")]` (Rails `strict_loading_mode = :n_plus_one_only`; `"all"` is the default). A row of such a model reads any association lazily, the rows a lazily read `has_many` returns come back strict (so the N+1 one level down is the violation), and `is_strict_loading()` is `true`; the model's own `related(..)`, `related_unscoped(..)` and `related_through(..)` are the `n_plus_one_only` ones (the inherent methods shadow those of `Record`). `loco-orm-corpus/apps/nplusonex` (N06) matches ActiveRecord on SQLite and PostgreSQL.
 
 ## 567. `counter_cache` with `touch` touches in the counter's `UPDATE`
 
@@ -3745,7 +3774,7 @@ Public names the topics of this page use that no earlier section names. Each is 
 
 | Name | What it is |
 |---|---|
-| `CollectionMark` | The strict mark of a collection a record in `n_plus_one_only` mode read (Rails `Association#set_strict_loading` runs in `load_target`): every row of the loaded  |
+| `CollectionMark` | The strict mark of the rows a record in `n_plus_one_only` mode read from a `has_many` (Rails `Association#set_strict_loading`). |
 | `CountAlias` | A marker type naming one `with_count_as` count. |
 | `LooseMark` | The off switch of strict loading (Rails `strict_loading!(false)` on a record, `strict_loading(false)` on a relation): a set with it at its head is not st |
 | `before_add_count` | How many `before_add` callbacks the relation declares (Rails `Model.before_add_for_&lt;name>.length`): a relation with the same name on another model has |

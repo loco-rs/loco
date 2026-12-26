@@ -3,9 +3,10 @@
 //! with the change applied, and the old definition is only known from the migrations.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write as _;
 
 use crate::ast::ddl::{
-    ColType, ColumnDef, DdlOp, ExclusionDef, ForeignKeyDef, IndexDef, TableDef, UniqueDef,
+    ColType, ColumnDef, DdlOp, ExclusionDef, FkAction, ForeignKeyDef, IndexDef, TableDef, UniqueDef,
 };
 use crate::error::{DatabaseError, Dialect, Error, Result};
 
@@ -203,27 +204,175 @@ fn derived_name(index: &IndexDef) -> String {
     index_name(&index.table, &index.columns, index.expression.as_deref())
 }
 
-/// The same foreign key: the same name, or the same columns to the same table.
-fn same_foreign_key(a: &ForeignKeyDef, b: &ForeignKeyDef) -> bool {
-    a.name == b.name || (a.columns == b.columns && a.ref_table == b.ref_table)
+/// The same table: a schema counts when both name one (PostgreSQL leaves out the one it finds
+/// the table in).
+fn same_table(a: &str, b: &str) -> bool {
+    use crate::render::ddl::split_table_name;
+    if a == b {
+        return true;
+    }
+    let ((a_schema, a), (b_schema, b)) = (split_table_name(a), split_table_name(b));
+    a == b && (a_schema.is_none() || b_schema.is_none() || a_schema == b_schema)
+}
+
+/// `held` has everything `wanted` was given but its columns (Rails `defined_for?`).
+fn has_given(held: &ForeignKeyDef, wanted: &ForeignKeyDef) -> bool {
+    let action = |a: Option<FkAction>| a.filter(|a| *a != FkAction::NoAction);
+    let given = wanted.given;
+    (wanted.ref_table.is_empty() || same_table(&held.ref_table, &wanted.ref_table))
+        && (!given.name || held.name == wanted.name)
+        && (!given.primary_key || held.ref_columns == wanted.ref_columns)
+        && (!given.validate || held.validate == wanted.validate)
+        && wanted
+            .on_delete
+            .is_none_or(|a| action(Some(a)) == action(held.on_delete))
+        && wanted
+            .on_update
+            .is_none_or(|a| action(Some(a)) == action(held.on_update))
+        && (!wanted.deferrable || (held.deferrable && held.immediate == wanted.immediate))
+}
+
+/// Where the key a removal or `validate_foreign_key` means is in `keys` (Rails `foreign_key_for`):
+/// one with every option given. With the columns inferred, a table with no key on them gives any
+/// of its keys, and so does a name. Of several, the one that has the default name, else the first.
+pub(super) fn find_foreign_key(keys: &[ForeignKeyDef], wanted: &ForeignKeyDef) -> Option<usize> {
+    let any_column = wanted.columns.is_empty()
+        || (wanted.any_column
+            && (wanted.given.name || !keys.iter().any(|k| k.columns == wanted.columns)));
+    let meant =
+        |k: &ForeignKeyDef| (any_column || k.columns == wanted.columns) && has_given(k, wanted);
+    keys.iter()
+        .position(|k| k.name == wanted.name && meant(k))
+        .or_else(|| keys.iter().position(meant))
+}
+
+/// Whether `if_exists` finds a key to remove: it asks for the table and the columns alone, so a
+/// key there with other options is an error, as in Rails.
+pub(super) fn foreign_key_is_there(keys: &[ForeignKeyDef], wanted: &ForeignKeyDef) -> bool {
+    keys.iter().any(|k| {
+        same_table(&k.ref_table, &wanted.ref_table)
+            && (wanted.any_column || k.columns == wanted.columns)
+    })
+}
+
+/// Rails' `ArgumentError` for a key the table does not have.
+pub(super) fn no_foreign_key(wanted: &ForeignKeyDef) -> String {
+    let mut message = format!("Table '{}' has no foreign key for ", wanted.table);
+    message.push_str(if wanted.ref_table.is_empty() {
+        &wanted.name
+    } else {
+        &wanted.ref_table
+    });
+    let mut given = Vec::new();
+    if !wanted.columns.is_empty() && !wanted.any_column {
+        given.push(wanted.columns.join(", "));
+    }
+    if wanted.given.name && !wanted.ref_table.is_empty() {
+        given.push(format!("name: {}", wanted.name));
+    }
+    if wanted.given.primary_key {
+        given.push(format!("primary_key: {}", wanted.ref_columns.join(", ")));
+    }
+    if let Some(action) = wanted.on_delete {
+        given.push(format!("on_delete: {action:?}"));
+    }
+    if let Some(action) = wanted.on_update {
+        given.push(format!("on_update: {action:?}"));
+    }
+    if wanted.deferrable {
+        given.push("deferrable".to_owned());
+    }
+    if wanted.given.validate {
+        given.push(format!("validate: {}", wanted.validate));
+    }
+    if !given.is_empty() {
+        let _ = write!(message, " ({})", given.join("; "));
+    }
+    message
 }
 
 /// `add_foreign_key(.., if_not_exists: true)` finds the key it would add: the same
-/// columns to the same table's same keys (Rails `foreign_key_exists?` with the
-/// `primary_key` option), or the same name.
-fn same_added_key(a: &ForeignKeyDef, b: &ForeignKeyDef) -> bool {
-    a.name == b.name || (same_foreign_key(a, b) && a.ref_columns == b.ref_columns)
+/// columns to the same table, and the same referenced key when one was given.
+fn same_added_key(held: &ForeignKeyDef, added: &ForeignKeyDef) -> bool {
+    held.columns == added.columns
+        && same_table(&held.ref_table, &added.ref_table)
+        && (!added.given.primary_key || held.ref_columns == added.ref_columns)
 }
 
-/// Where the key a removal means is in `keys`: the same key, else (columns
-/// inferred) the first one to the same table.
-fn removed_foreign_key(keys: &[ForeignKeyDef], fk: &ForeignKeyDef) -> Option<usize> {
-    keys.iter()
-        .position(|f| same_foreign_key(f, fk))
-        .or_else(|| {
-            keys.iter()
-                .position(|f| fk.any_column && f.ref_table == fk.ref_table)
-        })
+/// Where the index a `remove_index` means is in `indexes` (Rails `index_name_for_remove`): the
+/// name when one was given, the columns when some were, and the options an index is told apart by
+/// (`unique`, `include`, `nulls_not_distinct`). `Err` names the indexes when several fit.
+pub(super) fn find_index(
+    indexes: &[IndexDef],
+    wanted: &IndexDef,
+) -> std::result::Result<Option<usize>, Vec<String>> {
+    let by_name = wanted.named || wanted.columns.is_empty() || wanted.expression.is_some();
+    let name = crate::render::ddl::split_table_name(&wanted.name).1;
+    let meant = |i: &IndexDef| {
+        (!by_name || i.name == wanted.name || i.name == name)
+            && (wanted.columns.is_empty()
+                || wanted.expression.is_some()
+                // Rails compares the names the columns give, so `"a_and_b"` is `["a", "b"]`.
+                || (i.columns.join("_and_") == wanted.columns.join("_and_")
+                    && i.expression.is_none()))
+            && (!wanted.unique || i.unique)
+            && (!wanted.nulls_not_distinct || i.nulls_not_distinct)
+            && (wanted.include.is_empty() || i.include == wanted.include)
+    };
+    let found: Vec<usize> = (0..indexes.len()).filter(|n| meant(&indexes[*n])).collect();
+    match found[..] {
+        [] => Ok(None),
+        [at] => Ok(Some(at)),
+        _ if wanted.made && found.iter().any(|n| indexes[*n].name == wanted.name) => {
+            Ok(indexes.iter().position(|i| i.name == wanted.name))
+        }
+        _ => Err(found.iter().map(|n| indexes[*n].name.clone()).collect()),
+    }
+}
+
+/// The name of an index as it is dropped: `found`, in the schema `given` names it in.
+pub(super) fn index_name_in(given: &str, found: &str) -> String {
+    match crate::render::ddl::split_table_name(given).0 {
+        Some(_) if crate::render::ddl::split_table_name(given).1 == found => given.to_owned(),
+        _ => found.to_owned(),
+    }
+}
+
+/// Where the constraint a `remove_unique_constraint` means is in `uniques` (Rails
+/// `unique_constraint_for`): the name and the columns, each when given (an empty one was not), and
+/// the options. Of several, the one that has the default name, else the first.
+fn find_unique(uniques: &[UniqueDef], wanted: &UniqueDef) -> Option<usize> {
+    let meant = |u: &UniqueDef| {
+        (wanted.name.is_empty() || u.name == wanted.name)
+            && (wanted.columns.is_empty() || u.columns == wanted.columns)
+            && (!wanted.nulls_not_distinct || u.nulls_not_distinct)
+            && (wanted.deferrable.is_none() || u.deferrable == wanted.deferrable)
+    };
+    let default = super::schema::unique_constraint_name(&wanted.table, &wanted.columns);
+    uniques
+        .iter()
+        .position(|u| u.name == default && meant(u))
+        .or_else(|| uniques.iter().position(meant))
+}
+
+/// Where the constraint a `remove_exclusion_constraint` means is in `exclusions`: the one of the
+/// name given or of the expression's default name (Rails `exclusion_constraint_for`), else one
+/// under another name with the whole definition given.
+fn find_exclusion(exclusions: &[ExclusionDef], wanted: &ExclusionDef) -> Option<usize> {
+    if !wanted.name.is_empty() {
+        return exclusions.iter().position(|e| e.name == wanted.name);
+    }
+    let default = super::schema::exclusion_constraint_name(&wanted.table, &wanted.expression);
+    let meant = |e: &ExclusionDef| {
+        e.expression == wanted.expression
+            && (wanted.using.is_none() || e.using == wanted.using)
+            && (wanted.where_.is_none() || e.where_ == wanted.where_)
+            && (wanted.deferrable.is_none() || e.deferrable == wanted.deferrable)
+    };
+    exclusions
+        .iter()
+        .position(|e| e.name == default)
+        .or_else(|| exclusions.iter().position(meant))
 }
 
 /// The table SQLite has to rebuild for `op`, when `ALTER TABLE` cannot do it.
@@ -239,6 +388,32 @@ const fn rebuilt_table(op: &DdlOp) -> Option<&String> {
         DdlOp::AddForeignKey(fk) | DdlOp::RemoveForeignKey(fk) => Some(&fk.table),
         _ => None,
     }
+}
+
+/// The table `op` cannot be planned without: rebuilt by SQLite (`true`), or asked which of its
+/// indexes, keys or constraints is meant.
+fn read_table(op: &DdlOp, dialect: Dialect) -> Option<(&String, bool)> {
+    if dialect == Dialect::Sqlite
+        && let Some(table) = rebuilt_table(op)
+    {
+        return Some((table, true));
+    }
+    let table = match op {
+        DdlOp::RemoveIndex(index) => &index.table,
+        DdlOp::RemoveConstraint { table, .. } => {
+            return Some((table, dialect == Dialect::Sqlite));
+        }
+        _ if dialect == Dialect::Sqlite => return None,
+        DdlOp::RemoveForeignKey(fk) | DdlOp::ValidateForeignKey(fk) => &fk.table,
+        // Asked whether it is there; `ADD CONSTRAINT` has no `IF NOT EXISTS`.
+        DdlOp::AddForeignKey(fk) if fk.if_exists => &fk.table,
+        DdlOp::AddCheck { table, check } if check.if_exists => table,
+        DdlOp::RemoveUnique(unique) => &unique.table,
+        DdlOp::RemoveExclusion(exclusion) => &exclusion.table,
+        DdlOp::RemoveCheck { table, .. } | DdlOp::ValidateCheck { table, .. } => table,
+        _ => return None,
+    };
+    Some((table, false))
 }
 
 #[derive(Clone, Debug)]
@@ -396,6 +571,24 @@ impl Catalog {
                     using: using.clone(),
                 }
             }
+            // SQLite has no unvalidated key to tell from the others.
+            DdlOp::RemoveForeignKey(fk) if dialect == Dialect::Sqlite && fk.given.validate => {
+                let mut fk = fk.clone();
+                fk.given.validate = false;
+                DdlOp::RemoveForeignKey(fk)
+            }
+            DdlOp::ValidateForeignKey(fk) if dialect == Dialect::Sqlite && fk.given.validate => {
+                let mut fk = fk.clone();
+                fk.given.validate = false;
+                DdlOp::ValidateForeignKey(fk)
+            }
+            DdlOp::Bulk { table, ops } => DdlOp::Bulk {
+                table: table.clone(),
+                ops: ops
+                    .iter()
+                    .map(|op| Self::redefined_for(op, dialect))
+                    .collect(),
+            },
             other => other.clone(),
         }
     }
@@ -435,6 +628,11 @@ impl Catalog {
             | DdlOp::RenameIndexTo { .. } => self.apply_index_op(op),
             DdlOp::AddForeignKey(_) | DdlOp::RemoveForeignKey(_) | DdlOp::ValidateForeignKey(_) => {
                 self.apply_foreign_key_op(op);
+            }
+            DdlOp::RemoveConstraint { table, name } => {
+                if let Some(op) = self.removal_of(table, name) {
+                    self.apply(&op);
+                }
             }
             DdlOp::ValidateConstraint { .. }
             | DdlOp::AddCheck { .. }
@@ -633,8 +831,11 @@ impl Catalog {
                 }
             }
             DdlOp::RemoveIndex(index) => {
-                if let Some(t) = self.table_mut(&index.table) {
-                    t.indexes.retain(|i| i.name != index.name);
+                if let Some(t) = self.table_mut(&index.table)
+                    && let Some(at) = find_index(&t.indexes, index)
+                        .unwrap_or_else(|_| t.indexes.iter().position(|i| i.name == index.name))
+                {
+                    t.indexes.remove(at);
                 }
             }
             DdlOp::RenameIndexTo { table, from, to } => {
@@ -660,16 +861,16 @@ impl Catalog {
             }
             DdlOp::RemoveForeignKey(fk) => {
                 if let Some(t) = self.table_mut(&fk.table)
-                    && let Some(at) = removed_foreign_key(&t.def.foreign_keys, fk)
+                    && let Some(at) = find_foreign_key(&t.def.foreign_keys, fk)
                 {
                     t.def.foreign_keys.remove(at);
                 }
             }
             DdlOp::ValidateForeignKey(fk) => {
-                if let Some(t) = self.table_mut(&fk.table) {
-                    for key in t.def.foreign_keys.iter_mut().filter(|k| k.name == fk.name) {
-                        key.validate = true;
-                    }
+                if let Some(t) = self.table_mut(&fk.table)
+                    && let Some(at) = find_foreign_key(&t.def.foreign_keys, fk)
+                {
+                    t.def.foreign_keys[at].validate = true;
                 }
             }
             _ => {}
@@ -715,12 +916,25 @@ impl Catalog {
         match op {
             DdlOp::AddUnique(u) => {
                 if let Some(t) = self.table_mut(&u.table) {
-                    t.uniques.push(u.clone());
+                    let mut u = u.clone();
+                    // The index becomes the constraint, under the constraint's name.
+                    if let Some(at) = u
+                        .using_index
+                        .as_ref()
+                        .and_then(|name| t.indexes.iter().position(|i| i.name == *name))
+                    {
+                        let index = t.indexes.remove(at);
+                        u.columns = index.columns;
+                        u.nulls_not_distinct = index.nulls_not_distinct;
+                    }
+                    t.uniques.push(u);
                 }
             }
             DdlOp::RemoveUnique(u) => {
-                if let Some(t) = self.table_mut(&u.table) {
-                    t.uniques.retain(|x| x.name != u.name);
+                if let Some(t) = self.table_mut(&u.table)
+                    && let Some(at) = find_unique(&t.uniques, u)
+                {
+                    t.uniques.remove(at);
                 }
             }
             DdlOp::AddExclusion(e) => {
@@ -729,8 +943,10 @@ impl Catalog {
                 }
             }
             DdlOp::RemoveExclusion(e) => {
-                if let Some(t) = self.table_mut(&e.table) {
-                    t.exclusions.retain(|x| x.name != e.name);
+                if let Some(t) = self.table_mut(&e.table)
+                    && let Some(at) = find_exclusion(&t.exclusions, e)
+                {
+                    t.exclusions.remove(at);
                 }
             }
             _ => {}
@@ -812,10 +1028,9 @@ impl Catalog {
         if !errors.is_empty() {
             return Err(Error::Configuration(errors.join("; ")));
         }
-        let Some(op) = self.checked(op)? else {
+        let Some(op) = self.checked(&Self::redefined_for(op, dialect))? else {
             return Ok(Vec::new());
         };
-        let op = Self::redefined_for(&op, dialect);
         let op = &op;
         let renamed = match op {
             DdlOp::RenameColumn { table, .. } => Some((table.clone(), self.index_names(table))),
@@ -925,15 +1140,35 @@ impl Catalog {
         if fk.name != derived {
             return None;
         }
-        let held = self
-            .replayed(&fk.table)?
-            .def
-            .foreign_keys
-            .iter()
-            .find(|f| same_foreign_key(f, fk) && f.name != fk.name)?;
+        let keys = &self.replayed(&fk.table)?.def.foreign_keys;
+        let held = &keys[find_foreign_key(keys, fk)?];
+        if held.name == fk.name || held.columns != fk.columns {
+            return None;
+        }
         let mut restored = fk.clone();
         restored.name.clone_from(&held.name);
         Some(DdlOp::AddForeignKey(restored))
+    }
+
+    /// `remove_constraint`: the removal of the constraint the table has under this name.
+    fn removal_of(&self, table: &str, name: &str) -> Option<DdlOp> {
+        let t = self.replayed(table)?;
+        if let Some(key) = t.def.foreign_keys.iter().find(|k| k.name == name) {
+            let mut key = key.clone();
+            key.given.name = true;
+            return Some(DdlOp::RemoveForeignKey(key));
+        }
+        if let Some(check) = t.def.checks.iter().find(|c| c.name == name) {
+            return Some(DdlOp::RemoveCheck {
+                table: table.to_owned(),
+                check: check.clone(),
+            });
+        }
+        if let Some(unique) = t.uniques.iter().find(|u| u.name == name) {
+            return Some(DdlOp::RemoveUnique(unique.clone()));
+        }
+        let exclusion = t.exclusions.iter().find(|e| e.name == name)?;
+        Some(DdlOp::RemoveExclusion(exclusion.clone()))
     }
 
     fn replayed(&self, table: &str) -> Option<&Table> {
@@ -964,6 +1199,10 @@ impl Catalog {
             DdlOp::AddCheck { .. } | DdlOp::RemoveCheck { .. } | DdlOp::ValidateCheck { .. } => {
                 self.checked_check(op)
             }
+            // One the catalog does not know (a primary key's) is the database's to find.
+            DdlOp::RemoveConstraint { table, name } => {
+                self.removal_of(table, name).map(|op| Ok(Some(op)))
+            }
             DdlOp::RemoveUnique(u) => self.checked_unique(u),
             DdlOp::RemoveExclusion(e) => self.checked_exclusion(e),
             _ => None,
@@ -978,24 +1217,26 @@ impl Catalog {
     fn checked_index(&self, op: &DdlOp) -> Option<Checked> {
         match op {
             DdlOp::RemoveIndex(index) => {
-                if let Some(t) = self.replayed(&index.table) {
-                    // Rails' `index_name_for_remove`: the name, and the columns when given, must name one index.
-                    let found = t.indexes.iter().find(|i| i.name == index.name);
-                    let matches = found.is_some_and(|i| {
-                        index.columns.is_empty()
-                            || index.expression.is_some()
-                            || i.columns == index.columns
-                    });
-                    if !matches {
-                        return Some(missing(
-                            index.if_exists,
-                            format!(
-                                "No indexes found on {} with the options provided.",
-                                index.table
-                            ),
-                        ));
-                    }
-                }
+                let t = self.replayed(&index.table)?;
+                return Some(match find_index(&t.indexes, index) {
+                    Ok(Some(at)) => Ok(Some(DdlOp::RemoveIndex(IndexDef {
+                        name: index_name_in(&index.name, &t.indexes[at].name),
+                        ..index.clone()
+                    }))),
+                    Ok(None) => missing(
+                        index.if_exists,
+                        format!(
+                            "No indexes found on {} with the options provided.",
+                            index.table
+                        ),
+                    ),
+                    Err(names) => Err(Error::Configuration(format!(
+                        "Multiple indexes found on {} columns {}. Specify an index name from {}",
+                        index.table,
+                        index.columns.join(", "),
+                        names.join(", ")
+                    ))),
+                });
             }
             DdlOp::AddIndex(index) if index.if_exists => {
                 if let Some(t) = self.replayed(&index.table)
@@ -1072,20 +1313,17 @@ impl Catalog {
         match op {
             DdlOp::RemoveForeignKey(fk) => {
                 let t = self.replayed(&fk.table)?;
-                let Some(at) = removed_foreign_key(&t.def.foreign_keys, fk) else {
-                    return Some(missing(
-                        fk.if_exists,
-                        format!(
-                            "Table '{}' has no foreign key for {} ({})",
-                            fk.table,
-                            fk.ref_table,
-                            fk.columns.join(", ")
-                        ),
-                    ));
-                };
-                Some(Ok(Some(DdlOp::RemoveForeignKey(
-                    t.def.foreign_keys[at].clone(),
-                ))))
+                let keys = &t.def.foreign_keys;
+                Some(match find_foreign_key(keys, fk) {
+                    Some(at) => Ok(Some(DdlOp::RemoveForeignKey(ForeignKeyDef {
+                        name: keys[at].name.clone(),
+                        ..fk.clone()
+                    }))),
+                    None => missing(
+                        fk.if_exists && !foreign_key_is_there(keys, fk),
+                        no_foreign_key(fk),
+                    ),
+                })
             }
             DdlOp::AddForeignKey(fk) if fk.if_exists => {
                 if let Some(t) = self.replayed(&fk.table)
@@ -1103,28 +1341,14 @@ impl Catalog {
     /// `checked` for `validate_foreign_key`: the key, by name or by the table it points at.
     fn checked_validate_foreign_key(&self, fk: &ForeignKeyDef) -> Option<Checked> {
         let t = self.replayed(&fk.table)?;
-        let found = if fk.ref_table.is_empty() {
-            t.def.foreign_keys.iter().position(|k| k.name == fk.name)
-        } else {
-            removed_foreign_key(&t.def.foreign_keys, fk)
-        };
-        let Some(at) = found else {
-            return Some(missing(
-                false,
-                format!(
-                    "Table '{}' has no foreign key for {}",
-                    fk.table,
-                    if fk.ref_table.is_empty() {
-                        fk.name.clone()
-                    } else {
-                        fk.ref_table.clone()
-                    }
-                ),
-            ));
-        };
-        Some(Ok(Some(DdlOp::ValidateForeignKey(
-            t.def.foreign_keys[at].clone(),
-        ))))
+        let keys = &t.def.foreign_keys;
+        Some(match find_foreign_key(keys, fk) {
+            Some(at) => Ok(Some(DdlOp::ValidateForeignKey(ForeignKeyDef {
+                name: keys[at].name.clone(),
+                ..fk.clone()
+            }))),
+            None => missing(false, no_foreign_key(fk)),
+        })
     }
 
     /// `checked` for check constraints; `None` is "the operation as given".
@@ -1165,14 +1389,7 @@ impl Catalog {
     /// `checked` for `remove_unique_constraint`: the constraint the table holds, or Rails' default name.
     fn checked_unique(&self, u: &UniqueDef) -> Option<Checked> {
         if let Some(t) = self.replayed(&u.table) {
-            // By name when one was given (an empty name is "by columns").
-            let found = t.uniques.iter().find(|x| {
-                if u.name.is_empty() {
-                    x.columns == u.columns
-                } else {
-                    x.name == u.name
-                }
-            });
+            let found = find_unique(&t.uniques, u).map(|at| &t.uniques[at]);
             let Some(found) = found else {
                 return Some(missing(
                     false,
@@ -1203,13 +1420,7 @@ impl Catalog {
     /// `checked` for `remove_exclusion_constraint`: the constraint the table holds, or Rails' default name.
     fn checked_exclusion(&self, e: &ExclusionDef) -> Option<Checked> {
         if let Some(t) = self.replayed(&e.table) {
-            let found = t.exclusions.iter().find(|x| {
-                if e.name.is_empty() {
-                    x.expression == e.expression
-                } else {
-                    x.name == e.name
-                }
-            });
+            let found = find_exclusion(&t.exclusions, e).map(|at| &t.exclusions[at]);
             let Some(found) = found else {
                 return Some(missing(
                     false,
@@ -1240,6 +1451,12 @@ impl Catalog {
         if dialect != Dialect::Sqlite {
             self.apply(op);
             return Ok(vec![op.clone()]);
+        }
+        if let DdlOp::RemoveConstraint { table, name } = op {
+            self.known(table)?;
+            return Err(Error::Configuration(format!(
+                "Table '{table}' has no constraint {name}"
+            )));
         }
         let rebuild_table = rebuilt_table(op);
         if let DdlOp::RenameEnumValue { name, .. } = op
@@ -1324,28 +1541,30 @@ impl Catalog {
         Ok(out)
     }
 
-    /// The tables `steps` rebuild on SQLite that the catalog cannot describe: none
-    /// created them, or `execute()` changed them. The runner reads these from the
-    /// live database (`adopt`) before the migration is planned.
-    pub(super) fn unknown_rebuilds<'a>(
+    /// The tables `steps` rebuild (SQLite) or remove an index, key or constraint from that the
+    /// catalog cannot describe: none created them, or `execute()` changed them. The runner reads
+    /// these from the live database (`adopt`) before the migration is planned. `true` for a table
+    /// that is rebuilt.
+    pub(super) fn unknown_tables<'a>(
         &self,
         steps: impl Iterator<Item = &'a DdlOp>,
-    ) -> Vec<String> {
-        fn collect<'a>(op: &'a DdlOp, out: &mut Vec<&'a String>) {
+        dialect: Dialect,
+    ) -> BTreeMap<String, bool> {
+        fn collect<'a>(op: &'a DdlOp, dialect: Dialect, out: &mut Vec<(&'a String, bool)>) {
             if let DdlOp::Bulk { ops, .. } = op {
                 for o in ops {
-                    collect(o, out);
+                    collect(o, dialect, out);
                 }
-            } else if let Some(t) = rebuilt_table(op) {
-                out.push(t);
+            } else if let Some(found) = read_table(op, dialect) {
+                out.push(found);
             }
         }
         let mut found = Vec::new();
-        steps.for_each(|s| collect(s, &mut found));
-        let mut out: Vec<String> = Vec::new();
-        for table in found {
-            if self.tables.get(table).is_none_or(|t| t.tainted) && !out.contains(table) {
-                out.push(table.clone());
+        steps.for_each(|s| collect(s, dialect, &mut found));
+        let mut out = BTreeMap::new();
+        for (table, rebuilt) in found {
+            if self.replayed(table).is_none() {
+                *out.entry(table.clone()).or_default() |= rebuilt;
             }
         }
         out
@@ -1357,14 +1576,14 @@ impl Catalog {
     }
 
     /// Record a table read from the live database as what the catalog knows of it.
-    pub(super) fn adopt(&mut self, def: TableDef, indexes: Vec<IndexDef>) {
+    pub(super) fn adopt(&mut self, live: super::live::Live) {
         self.tables.insert(
-            def.name.clone(),
+            live.def.name.clone(),
             Table {
-                def,
-                indexes,
-                uniques: Vec::new(),
-                exclusions: Vec::new(),
+                def: live.def,
+                indexes: live.indexes,
+                uniques: live.uniques,
+                exclusions: live.exclusions,
                 tainted: false,
             },
         );
@@ -1388,6 +1607,7 @@ impl Catalog {
                 dialect: Dialect::Sqlite,
                 statement: None,
                 connection_pool: None,
+                binds: None,
             })),
         }
     }

@@ -282,3 +282,70 @@ async fn bulk_inserts_do_not_borrow_each_others_statement() {
         assert_eq!(b.count().on(&db).await.unwrap(), 20);
     }
 }
+
+/// PostgreSQL takes `coalesce(name, $1)` and `coalesce(name, $2)` for two expressions (42P10, 42803): what a
+/// `DISTINCT` or grouped select repeats is written with the same placeholder.
+#[tokio::test]
+async fn an_expression_with_a_value_can_be_repeated() {
+    use loco_orm::sql::coalesce;
+    for db in shops("own_qy_repeated").await {
+        let db = &db;
+        let name = || coalesce(Item::name, "none");
+        let distinct = Item::query().select(name()).distinct().order(name().desc());
+        assert_eq!(
+            distinct.all().on(db).await.unwrap(),
+            ["Tea", "Mug", "Coffee"]
+        );
+        let limited = Item::query()
+            .filter(Item::name.ne("none"))
+            .select(name())
+            .distinct()
+            .order(name())
+            .limit(1)
+            .offset(1);
+        assert_eq!(limited.all().on(db).await.unwrap(), ["Mug"]);
+        let grouped = Item::query()
+            .group(name())
+            .having(name().ne("Mug"))
+            .count()
+            .on(db)
+            .await
+            .unwrap();
+        assert_eq!(grouped.len(), 2);
+        assert_eq!(grouped["Tea"], 1);
+        let rows = Item::query()
+            .group(name())
+            .select((name(), loco_orm::sql::count()))
+            .order(name())
+            .all()
+            .on(db)
+            .await
+            .unwrap();
+        assert_eq!(rows.len(), 3);
+        if db.dialect() == Dialect::Postgres {
+            let firsts = Item::query()
+                .distinct_on(name())
+                .order(name())
+                .all()
+                .on(db)
+                .await
+                .unwrap();
+            assert_eq!(firsts.len(), 3);
+        }
+    }
+}
+
+/// Rails `Table.new(:shops, as: "shops")`: an alias with the name of the table is none.
+#[tokio::test]
+async fn an_alias_with_the_tables_own_name_is_none() {
+    loco_orm::alias!(Same = Shop as "shops");
+    loco_orm::alias!(Other = Shop as "others");
+    for db in shops("own_qy_same_alias").await {
+        let dialect = db.dialect();
+        let plain = Shop::query().to_sql(dialect).unwrap();
+        let same = Shop::query().from_alias::<Same>();
+        assert_eq!(same.to_sql(dialect).unwrap(), plain);
+        let other = Shop::query().from_alias::<Other>();
+        assert!(other.to_sql(dialect).unwrap().contains("\"others\""));
+    }
+}

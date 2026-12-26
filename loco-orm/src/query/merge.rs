@@ -110,20 +110,13 @@ fn or_terms(left: Option<Node>, right: Option<Node>) -> Option<Node> {
         left.map(Node::terms).unwrap_or_default(),
         right.map(Node::terms).unwrap_or_default(),
     );
-    let only_left: Vec<Node> = left
-        .iter()
-        .filter(|t| !right.contains(t))
-        .cloned()
-        .collect();
     let only_right: Vec<Node> = right
         .iter()
         .filter(|t| !left.contains(t))
         .cloned()
         .collect();
-    let mut common: Vec<Node> = left
-        .into_iter()
-        .filter(|t| !only_left.contains(t))
-        .collect();
+    let (mut common, only_left): (Vec<Node>, Vec<Node>) =
+        left.into_iter().partition(|t| right.contains(t));
     if !only_left.is_empty() && !only_right.is_empty() {
         let join = |terms: Vec<Node>| Node::from_terms(terms);
         if let (Some(a), Some(b)) = (join(only_left), join(only_right)) {
@@ -159,6 +152,7 @@ fn tables_of(node: &Node, out: &mut Vec<&'static str>) {
             tables_of(a, out);
             tables_of(b, out);
         }
+        Node::Logic(long) => long.items.iter().for_each(|n| tables_of(n, out)),
         Node::Not(a)
         | Node::BitNot(a)
         | Node::IsNull(a)
@@ -229,6 +223,7 @@ fn merge_joins(ast: &mut SelectAst, joins: Vec<JoinAst>, filter_tables: &[&'stat
 fn merge_ast(ast: &mut SelectAst, other: SelectAst) {
     ast.joins_collection |= other.joins_collection;
     ast.separate.extend(&other.separate);
+    let other_repeats = other.repeated().is_some();
     // Rails `relation.none! if other.null_relation?`.
     ast.none |= other.none;
     // Rails `relation.extending!(*other.extensions)`: a union, in order.
@@ -247,7 +242,12 @@ fn merge_ast(ast: &mut SelectAst, other: SelectAst) {
     }
     ast.filter = merge_terms(ast.filter.take(), other.filter);
     ast.having = merge_terms(ast.having.take(), other.having);
+    let theirs = other.eager_parent.map(|parent| (parent, other_repeats));
+    let before = ast.join_count();
     merge_joins(ast, other.joins, &other_filter_tables);
+    if let Some((parent, repeats)) = theirs {
+        ast.eager_merged(parent, ast.join_count() - before, repeats);
+    }
     push_new(&mut ast.group_by, other.group_by);
     if other.reordering {
         ast.order = other.order;

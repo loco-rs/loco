@@ -1,6 +1,6 @@
 //! `validations/validations_context_test.rb`. A validator is a type of its own, shared by the models.
 
-use loco_orm_conformance::oracle::Dialect as OracleDialect;
+use loco_orm::validate::Context;
 use loco_orm_conformance::prelude::*;
 
 use crate::am__validations__inclusion_validation::{invalid, valid};
@@ -56,13 +56,7 @@ struct TopicOnEach {
 async fn am__validations__validations_context__test_with_a_class_that_adds_errors_on_create_and_validating_a_new_model_with_no_arguments(
 ) {
     let _cx = Cx::active_model().await;
-    let topic = TopicOnCreate::new().validate();
-    // A plain `validate()` of a new record is Active Record's: in the create context.
-    if known_gap(OracleDialect::Sqlite, "validate-without-context")
-        || known_gap(OracleDialect::Postgres, "validate-without-context")
-    {
-        return;
-    }
+    let topic = TopicOnCreate::new().context(Context::None).validate();
     valid("L30", &topic);
 }
 

@@ -472,6 +472,22 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const REQUIRED_RELATIONS: &'static [&'static str] = &[];
 
+    /// The `has_many` relations with `size(..)` or `presence`.
+    #[doc(hidden)]
+    const SIZED_RELATIONS: &'static [crate::write::Size] = &[];
+
+    /// The `size(..)` and `presence` rules of this stored record, over the children the table holds, but for the
+    /// relations named in `_but`.
+    #[doc(hidden)]
+    fn __stored_sizes<E: Executor>(
+        &self,
+        _db: &E,
+        _but: &[&'static str],
+        _errors: &mut crate::error::ValidationErrors,
+    ) -> impl Future<Output = Result<()>> + Send {
+        async { Ok(()) }
+    }
+
     /// The `#[validate(..)]` rules over what a write sets.
     #[doc(hidden)]
     fn __validate(_draft: &Draft<'_, Self>, _errors: &mut crate::error::ValidationErrors) {}
@@ -489,12 +505,10 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         _db: &E,
         errors: &mut crate::error::ValidationErrors,
     ) -> impl Future<Output = Result<()>> + Send {
-        async move {
-            if Self::VALIDATED {
-                Self::__validate(draft, errors);
-            }
-            Ok(())
+        if Self::VALIDATED {
+            Self::__validate(draft, errors);
         }
+        std::future::ready(Ok(()))
     }
 
     /// Whether a `belongs_to .. default = f` runs before validation.
@@ -507,7 +521,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         _draft: &mut Draft<'_, Self>,
         _db: &E,
     ) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
 
     /// The key column and this record's key, when the model has one.
@@ -539,7 +553,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// The callback chain of a `#[model(callbacks)]` model (`None` for the others).
     #[doc(hidden)]
     #[must_use]
-    fn __chain() -> Option<&'static crate::write::callbacks::Chain<Self>> {
+    fn __chain() -> Option<&'static crate::write::callbacks::ChainCore> {
         None
     }
     /// Decode a row a query loaded and run the chain's `after_find` / `after_initialize`:
@@ -568,8 +582,12 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         for (name, bind) in sets {
             row.__set_bind(name, bind);
         }
+        row.__set_references(sets);
         row
     }
+    /// Set the polymorphic references of this row whose columns are among `sets`, in memory only.
+    #[doc(hidden)]
+    fn __set_references(&mut self, _sets: &[(&'static str, Bind)]) {}
     /// Set one column of this row to `bind`, in memory only.
     #[doc(hidden)]
     fn __set_bind(&mut self, _name: &str, _bind: &Bind) {}
@@ -583,6 +601,12 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     #[must_use]
     fn __initial() -> Vec<(&'static str, Bind)> {
+        Vec::new()
+    }
+
+    /// The `#[transient]` attributes with `#[column(initial = f)]`, by name.
+    #[doc(hidden)]
+    fn __transient_initial() -> Vec<(&'static str, Bind)> {
         Vec::new()
     }
 
@@ -672,7 +696,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         _op: Op,
         _db: &E,
     ) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
     #[doc(hidden)]
     fn __before_delete(&self) -> Result<()> {
@@ -680,7 +704,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     }
     #[doc(hidden)]
     fn __before_delete_in<E: Primary>(&self, _db: &E) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
     #[doc(hidden)]
     fn __after_write<E: Executor>(
@@ -688,7 +712,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         _op: Op,
         _db: &E,
     ) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
     #[doc(hidden)]
     fn __after_write_in<E: Primary + Lockable>(
@@ -696,7 +720,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         _op: Op,
         _db: &E,
     ) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
     #[doc(hidden)]
     fn __before_commit_in(
@@ -704,7 +728,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         _op: Op,
         _tx: &crate::exec::Transaction<'_>,
     ) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
     #[doc(hidden)]
     fn __after_commit_in(
@@ -712,7 +736,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         _op: Op,
         _db: &crate::exec::Db,
     ) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
     #[doc(hidden)]
     fn __before_commit(&self, _op: Op) -> Result<()> {
@@ -733,17 +757,17 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     const TOUCHES: bool = false;
 
     /// Touch the parents of the `touch` relations: this record's, and `old`'s when it
-    /// pointed elsewhere before an update. `counted`: a `__count_parents` call follows for this
-    /// write (create or delete), and it carries the stamp of a relation with both `touch` and
-    /// `counter_cache` (one `UPDATE`).
+    /// pointed elsewhere before an update. `counted`: `Some(true)` when a `__count_parents` call
+    /// follows for this write (create or delete), and it carries the stamp of a relation with both
+    /// `touch` and `counter_cache` (one `UPDATE`); `None` for a touch, which moves no counter.
     #[doc(hidden)]
     fn __touch_parents<E: Executor>(
         &self,
         _old: Option<&Self>,
-        _counted: bool,
+        _counted: Option<bool>,
         _db: &E,
     ) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
 
     /// Whether a `belongs_to(.., counter_cache = field)` relation keeps a count on a parent.
@@ -777,7 +801,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         _merge: bool,
         _db: &E,
     ) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
 
     /// Whether a `has_many`/`has_one` relation has a `dependent` option.
@@ -789,10 +813,21 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     const DESTROY_ASYNC_BATCH_SIZE: Option<usize> = None;
 
-    /// `#[model(strict_loading_by_default)]` (Rails `strict_loading_by_default = true`): every
-    /// record of the model is strict, however it was read (`find` answers the plain record).
+    /// `#[model(strict_loading_by_default = ..)]` (Rails `self.strict_loading_by_default = ..`): `true` makes every
+    /// record of the model strict, however it was read (`find` answers the plain record), `false` none of them.
+    /// `None`, the model says nothing: [`set_strict_loading_by_default`](crate::load::set_strict_loading_by_default)
+    /// decides.
     #[doc(hidden)]
-    const STRICT_BY_DEFAULT: bool = false;
+    const STRICT_BY_DEFAULT: Option<bool> = None;
+
+    /// What a record of a fixture is ([`Fixture`](crate::fixtures::Fixture)): the model, or for a model that is
+    /// strict by default the loaded form with strict loading off (Rails `FixtureSet#find`).
+    type OfFixture: crate::fixtures::FixtureRecord<Model = Self>;
+
+    /// The strict-loading mode of a plain record (Rails `self.strict_loading_mode`): what
+    /// `#[model(strict_loading_by_default, strict_loading_mode = "n_plus_one_only")]` declares.
+    #[doc(hidden)]
+    type StrictMode: crate::load::StrictMode;
 
     /// Run the `dependent` options of the relations, before the record's own `DELETE`.
     /// `force` is false for a soft delete: a `has_and_belongs_to_many` join row stays.
@@ -802,7 +837,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
         _db: &E,
         _force: bool,
     ) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
 
     /// Whether a `belongs_to` has a `dependent` option (Rails `dependent: :destroy` / `:delete`).
@@ -812,7 +847,7 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     /// Run the `dependent` options of the `belongs_to` relations, after the record's own `DELETE`.
     #[doc(hidden)]
     fn __dependents_after<E: Executor>(&self, _db: &E) -> impl Future<Output = Result<()>> + Send {
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
 
     /// Whether the model declared `#[model(default_scope = ..)]`.
@@ -1062,6 +1097,13 @@ pub trait Model: Clone + Debug + Send + Sync + Sized + 'static {
     #[doc(hidden)]
     fn __transient_binds(&self) -> Vec<(&'static str, Bind)> {
         Vec::new()
+    }
+
+    /// What the record holds in the `#[transient]` attribute `~name`; `None` when nothing was assigned: Rails'
+    /// attribute is nil on a loaded record, and a field that is no `Option` then holds its type's default.
+    #[doc(hidden)]
+    fn __transient_held(&self, _name: &str) -> Option<Bind> {
+        None
     }
 
     /// The column called `name`, looked up at run time (Rails `find_by("name" => ..)`); see
@@ -1431,6 +1473,14 @@ pub trait Callbacks: Record {
     /// Register callbacks: any number per point (`before_validation`, `before_save`,
     /// `around_save`, `after_commit`, ..), in Rails' order. See [`crate::write::callbacks`].
     fn callbacks(_chain: &mut crate::write::callbacks::Chain<Self>) {}
+    /// What [`callbacks`](Self::callbacks) registers.
+    #[doc(hidden)]
+    #[must_use]
+    fn __registered() -> crate::write::callbacks::ChainCore {
+        let mut chain = crate::write::callbacks::Chain::new();
+        Self::callbacks(&mut chain);
+        chain.into_core()
+    }
 
     /// Normalise or reject a row about to be inserted. `Err` halts the write: no
     /// statement is sent and the call returns the error unchanged; `Error::Aborted` is
@@ -1456,7 +1506,7 @@ pub trait Callbacks: Record {
         _db: &E,
     ) -> impl Future<Output = Result<()>> + Send {
         crate::write::probe::ran::<Self>(crate::write::probe::Hook::BeforeWriteIn);
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
 
     /// Stop or allow a delete.
@@ -1470,7 +1520,7 @@ pub trait Callbacks: Record {
     /// the call holds. Runs after `before_destroy` and before the `before_destroy` chain.
     fn before_destroy_in<E: Primary>(&self, _db: &E) -> impl Future<Output = Result<()>> + Send {
         crate::write::probe::ran::<Self>(crate::write::probe::Hook::BeforeDeleteIn);
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
 
     /// After the statement, on the same transaction: an `Err` fails the call, so the
@@ -1487,7 +1537,7 @@ pub trait Callbacks: Record {
         _db: &E,
     ) -> impl Future<Output = Result<()>> + Send {
         crate::write::probe::ran::<Self>(crate::write::probe::Hook::AfterWrite);
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
 
     /// [`after_write`](Self::after_write) that may take a row lock: it receives a
@@ -1500,7 +1550,7 @@ pub trait Callbacks: Record {
         _db: &E,
     ) -> impl Future<Output = Result<()>> + Send {
         crate::write::probe::ran::<Self>(crate::write::probe::Hook::AfterWriteIn);
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
 
     /// After the enclosing transaction commits, in the order the writes were made. It
@@ -1525,7 +1575,7 @@ pub trait Callbacks: Record {
         _tx: &crate::exec::Transaction<'_>,
     ) -> impl Future<Output = Result<()>> + Send {
         crate::write::probe::ran::<Self>(crate::write::probe::Hook::BeforeCommitIn);
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
 
     /// After the outermost transaction committed, on the pool, once per row, in the order the
@@ -1543,7 +1593,7 @@ pub trait Callbacks: Record {
         _db: &crate::exec::Db,
     ) -> impl Future<Output = Result<()>> + Send {
         crate::write::probe::ran::<Self>(crate::write::probe::Hook::AfterCommitIn);
-        async { Ok(()) }
+        std::future::ready(Ok(()))
     }
 
     /// After the write was undone: the transaction rolled back or failed to commit, or a
@@ -1554,13 +1604,28 @@ pub trait Callbacks: Record {
 
 /// A stored record as a draft reads it: its columns by position.
 #[doc(hidden)]
-pub trait Bound: Send + Sync {
+pub trait Bound: std::any::Any + Send + Sync {
     fn bound(&self, at: usize) -> Option<Bind>;
+    /// Every column.
+    fn binds(&self) -> Vec<Bind>;
+    /// [`Model::__transient_held`].
+    fn transient(&self, name: &str) -> Option<Bind>;
+    /// [`Model::__transient_binds`].
+    fn transients(&self) -> Vec<(&'static str, Bind)>;
 }
 
 impl<M: Model> Bound for M {
     fn bound(&self, at: usize) -> Option<Bind> {
         self.__bind_at(at)
+    }
+    fn binds(&self) -> Vec<Bind> {
+        self.__binds()
+    }
+    fn transient(&self, name: &str) -> Option<Bind> {
+        self.__transient_held(name)
+    }
+    fn transients(&self) -> Vec<(&'static str, Bind)> {
+        self.__transient_binds()
     }
 }
 
@@ -1646,6 +1711,34 @@ impl<'a> DraftCore<'a> {
         }
     }
 
+    /// The stored record of an update.
+    pub(crate) const fn stored(&self) -> Option<&'a dyn Bound> {
+        self.stored
+    }
+
+    /// The same write, for a callback to read and change.
+    pub(crate) const fn lend(&mut self) -> DraftCore<'_> {
+        let slot = match &mut self.slot {
+            DraftSlot::Create(values) => DraftSlot::Create(values),
+            DraftSlot::Update(sets) => DraftSlot::Update(sets),
+            DraftSlot::Read(given) => DraftSlot::Read(*given),
+        };
+        DraftCore {
+            slot,
+            stored: self.stored,
+            facts: self.facts,
+            contexts: self.contexts,
+            full: self.full,
+            attached: self.attached,
+            owner: self.owner,
+        }
+    }
+
+    /// The same write, for a callback to read.
+    pub(crate) const fn lend_to_read(&self) -> DraftCore<'_> {
+        self.seen_as(DraftSlot::Read(self.given()), self.stored, self.facts)
+    }
+
     /// Check the rules of these contexts instead of the write's own.
     pub(crate) const fn in_contexts(mut self, contexts: u64) -> Self {
         self.attached = contexts & ATTACHED_BIT != 0;
@@ -1667,6 +1760,13 @@ impl<'a> DraftCore<'a> {
     /// Whether a graph attached the children (so `has_many .. presence` is not a plain create's failure).
     pub(crate) const fn attached(&self) -> bool {
         self.attached
+    }
+
+    /// Whether a check of this write counts the children of a stored record: a graph counts them with those it
+    /// attached.
+    #[must_use]
+    pub const fn counts_children(&self) -> bool {
+        self.stored.is_some() && !self.attached
     }
 
     /// Whether a rule that runs in `rule` (a set of contexts; 0 for every context)
@@ -1725,9 +1825,11 @@ impl<'a> DraftCore<'a> {
     /// [`effective`](Self::effective), without a copy of a value the write sets.
     pub(crate) fn held(&self, name: &str) -> Option<Cow<'_, Bind>> {
         let Some(at) = crate::model::column_index(self.facts.columns, name) else {
-            // A `#[transient]` attribute has no column and no stored value: only what the write
-            // sets.
-            return self.bind_of(name).map(Cow::Borrowed);
+            // A `#[transient]` attribute has no column: what the write sets, or the record holds.
+            return self
+                .bind_of(name)
+                .map(Cow::Borrowed)
+                .or_else(|| self.stored.and_then(|r| r.transient(name)).map(Cow::Owned));
         };
         match self.given() {
             // A nullable column the write leaves unset is stored as NULL.
@@ -1783,6 +1885,21 @@ impl<'a> DraftCore<'a> {
                 .iter()
                 .any(|(n, node)| *n == name && !matches!(node, Node::Bind(_))),
         }
+    }
+
+    /// Whether the decimal this write gives the column came as a float.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn floated(&self, name: &str) -> bool {
+        let floated = crate::validate::FLOATED;
+        // Few writes hold the marker.
+        self.is_set(floated)
+            && self.bind_of(name).is_some_and(|value| match self.given() {
+                Given::Create(values) => values.iter().any(|(n, b)| *n == floated && b == value),
+                Given::Update(sets) => sets
+                    .iter()
+                    .any(|(n, node)| matches!(node, Node::Bind(b) if *n == floated && b == value)),
+            })
     }
 
     fn is_set(&self, name: &str) -> bool {
@@ -1913,6 +2030,8 @@ impl<'a, M: Model> Draft<'a, M> {
     }
 
     /// A draft over `core`, whose stored record is `record`.
+    // Compiled into its callers: a copy per model would sit in one unit with every other model's.
+    #[inline(always)]
     pub(crate) const fn over(core: DraftCore<'a>, record: Option<&'a M>) -> Self {
         Self {
             __core: core,
@@ -2182,6 +2301,18 @@ pub(crate) fn values_not_found(
     found: usize,
     conditions: Option<String>,
 ) -> Error {
+    values_missing(model, columns, asked, found, &[], conditions)
+}
+
+/// [`values_not_found`], naming the `missing` ones (Rails' `not_found_ids`).
+pub(crate) fn values_missing(
+    model: &'static str,
+    columns: Vec<&'static str>,
+    asked: &[Bind],
+    found: usize,
+    missing: &[Bind],
+    conditions: Option<String>,
+) -> Error {
     fn inspect(bind: &Bind) -> String {
         match bind {
             Bind::Text(t) => format!("{t:?}"),
@@ -2202,6 +2333,7 @@ pub(crate) fn values_not_found(
             columns,
             ids: asked.iter().map(inspect).collect(),
             found,
+            missing: missing.iter().map(inspect).collect(),
             conditions,
         })),
     }
@@ -2474,7 +2606,7 @@ fn static_find<M: Keyed>(
 }
 
 /// `keys` with each one once, in the order given.
-fn without_repeats<K: Hash + Eq + Clone>(keys: Vec<K>) -> Vec<K> {
+pub(crate) fn without_repeats<K: Hash + Eq + Clone>(keys: Vec<K>) -> Vec<K> {
     let mut seen = std::collections::HashSet::with_capacity(keys.len());
     let first: Vec<&K> = keys.iter().filter(|key| seen.insert(*key)).collect();
     if first.len() < keys.len() {
@@ -2849,7 +2981,11 @@ pub trait Record: Keyed {
     where
         Self: Sized,
     {
-        R::__proxy(self)
+        crate::write::Strictly::strictly(
+            R::__proxy(self),
+            crate::load::strict_by_default::<Self>()
+                && !<Self::StrictMode as crate::load::StrictMode>::N_PLUS_ONE,
+        )
     }
 
     /// Whether the stored record passes every rule (Rails `valid?` on a loaded record: all
@@ -2873,7 +3009,7 @@ pub trait Record: Keyed {
 
     /// `valid` and the owner's children (Rails `valid?` with `validates_associated` and
     /// `validates_size_of` over the loaded or built children): the record's own failures, then the
-    /// children's filed under their relation.
+    /// children's filed under their relation. The context is `update`, as for every stored record.
     fn valid_with(
         &self,
         children: impl crate::validate::ChildCheck,
@@ -2882,7 +3018,12 @@ pub trait Record: Keyed {
         Self: Writable,
     {
         let mut errors = self.valid_without_queries().err().unwrap_or_default();
-        errors.children(children);
+        errors.children_in(
+            children,
+            Some(crate::validate::ValidationContext::context_name(
+                crate::validate::Context::Update,
+            )),
+        );
         if errors.is_empty() {
             Ok(())
         } else {
@@ -3148,7 +3289,8 @@ pub trait Record: Keyed {
         async move {
             crate::write::delete_record::<Self, E>(&self, db).await?;
             if R::COUNTER_TOUCH {
-                crate::write::touch_inner::<R::Target, E>(parent, Vec::new(), None, db).await?;
+                crate::write::touch_inner::<R::Target, E>(parent, Vec::new(), None, None, db)
+                    .await?;
             }
             Ok(())
         }
@@ -3225,14 +3367,7 @@ pub trait Record: Keyed {
     {
         async move {
             let stored = crate::write::touch_record::<Self, E>(self, Vec::new(), db).await?;
-            let changes = crate::write::dirty::diff::<Self>(
-                &self.__binds(),
-                Self::COLUMNS
-                    .iter()
-                    .map(|c| c.name)
-                    .zip(stored.__binds().into_iter().map(Some)),
-            );
-            Ok(crate::write::dirty::Saved::new(stored, changes))
+            Ok(crate::write::touched(self, stored))
         }
     }
 
@@ -3368,10 +3503,10 @@ pub trait Record: Keyed {
     where
         R: Relation<Source = Self>,
     {
-        related_of(
+        related_of::<crate::load::ModeAll, _, _>(
             self,
             relation,
-            Self::STRICT_BY_DEFAULT || crate::load::strict_loading_by_default(),
+            crate::load::strict_by_default::<Self>(),
         )
     }
 
@@ -3394,10 +3529,10 @@ pub trait Record: Keyed {
     where
         R: Relation<Source = Self>,
     {
-        related_unscoped_of(
+        related_unscoped_of::<crate::load::ModeAll, _, _>(
             self,
             relation,
-            Self::STRICT_BY_DEFAULT || crate::load::strict_loading_by_default(),
+            crate::load::strict_by_default::<Self>(),
         )
     }
 
@@ -3424,7 +3559,7 @@ pub trait Record: Keyed {
     /// Whether the record is strict-loading (Rails `strict_loading?`): never a plain record;
     /// the loaded form answers for the mark it carries.
     fn is_strict_loading(&self) -> bool {
-        Self::STRICT_BY_DEFAULT || crate::load::strict_loading_by_default()
+        crate::load::strict_by_default::<Self>()
     }
 
     /// Rails `strict_loading_all?`: the mode of the record is `:all`, the default, whether or not the record
@@ -3440,9 +3575,10 @@ pub trait Record: Keyed {
 }
 
 /// A record in Rails' `strict_loading!(mode: :n_plus_one_only)`. It may lazy-load any
-/// association; the rows a lazily read `has_many` returns come back strict, so the N+1 one level down
-/// (reading an association of each of them) is the violation. Rails has no query-level form of this
-/// mode. Reads like the record it wraps (`Deref`), and answers `is_strict_loading()` `true`.
+/// association; the rows read through a `has_many` come back strict, so the N+1 one level down
+/// (reading an association of each of them) is the violation. The row of a `belongs_to` or `has_one` is not
+/// strict and is in the mode itself, so a `has_many` read further down gives strict rows too. Rails
+/// has no query-level form of this mode. Reads like the record it wraps (`Deref`), and answers `is_strict_loading()` `true`.
 #[derive(Clone, Debug)]
 pub struct NPlusOneRecord<T>(pub T);
 
@@ -3476,88 +3612,135 @@ where
         true
     }
 
-    /// [`Record::related`] for this mode: a collection comes back with every row strict.
+    /// [`Record::related`] for this mode: a collection comes back with every row strict, a single row
+    /// in the mode.
     pub fn related<R>(&self, relation: R) -> <R::Card as crate::load::Cardinality>::RowsInN<R>
     where
         R: Relation<Source = M>,
     {
-        use crate::load::Cardinality;
-        let model: &M = &self.0;
-        let query = match R::source_key(model) {
-            Some(key) => crate::query::related_query_of::<R>(model, &key),
-            None => Query::<R::Target>::new().none(),
-        };
-        let _ = relation;
-        R::Card::rows_in_n::<R>(query, Some(model))
+        related_of::<crate::load::ModeNPlusOne, M, R>(&self.0, relation, false)
+    }
+
+    /// [`Record::related_unscoped`] for this mode.
+    pub fn related_unscoped<R>(
+        &self,
+        relation: R,
+    ) -> <R::Card as crate::load::Cardinality>::RowsInN<R>
+    where
+        R: Relation<Source = M>,
+    {
+        related_unscoped_of::<crate::load::ModeNPlusOne, M, R>(&self.0, relation, false)
+    }
+
+    /// [`Record::related_through`] for this mode.
+    pub fn related_through<R>(
+        &self,
+        relation: R,
+    ) -> Query<R::Target, R::Scope, (crate::load::CollectionMark, crate::load::LazyLoads<R>)>
+    where
+        R: crate::load::ThroughScope<Source = M, Card = crate::load::Many>,
+    {
+        related_through_of::<crate::load::ModeNPlusOne, M, R>(&self.0, relation, false)
     }
 }
 
-/// The lazy read of `R` from `model`, its query shaped by `shape` (the default scope kept or lifted).
-fn related_scoped<M, R>(
+#[loco_orm_macros::terminals]
+impl<T, M> NPlusOneRecord<T>
+where
+    T: std::ops::Deref<Target = M>,
+    M: Record,
+{
+    /// Rails `reload`: the row read again, in the mode, with nothing loaded.
+    pub async fn reload<E: Executor>(&self, db: &E) -> Result<NPlusOneRecord<M::Loaded<()>>> {
+        let model: &M = &self.0;
+        let row = model.__in_reload(db).await?;
+        Ok(row.strict_loading_n_plus_one())
+    }
+}
+
+/// Whether a lazy read of `R` is refused for a record that is `strict` or not (Rails
+/// `Association#violates_strict_loading?`).
+pub(crate) fn refuses_lazy<R: Relation>(strict: bool) -> bool {
+    use crate::load::Inverse;
+    let strict = strict || <R::Inv as Inverse<R>>::strict_lazy();
+    (strict && !R::STRICT_LAZY_OFF) || R::STRICT_LAZY
+}
+
+/// Whether Rails answers a read of `R` through a NULL key before it looks at strict loading: a
+/// `belongs_to` (`BelongsToAssociation#find_target?`), and a `has_many` through one
+/// (`HasManyThroughAssociation#find_target`). A `has_one` is refused, through a `belongs_to` too.
+fn reads_nothing<R: Relation>() -> bool {
+    if R::THROUGH {
+        !<R::Card as crate::load::Cardinality>::SINGLE
+            && R::chain()
+                .last()
+                .is_some_and(|link| link.kind == "belongs_to")
+    } else {
+        R::KIND == "belongs_to"
+    }
+}
+
+/// The lazy read of `R` from `model`, a record in the mode `X`, its query shaped by `shape` (the
+/// default scope kept or lifted).
+fn related_scoped<X, M, R>(
     model: &M,
     strict: bool,
     shape: impl FnOnce(Query<R::Target>) -> Query<R::Target>,
-) -> <R::Card as crate::load::Cardinality>::RowsIn<R>
+) -> X::Rows<R>
 where
+    X: crate::load::StrictMode,
     M: Model,
     R: Relation<Source = M>,
 {
-    use crate::load::{Cardinality, Inverse};
-    let strict = strict || <R::Inv as Inverse<R>>::strict_lazy();
+    let mut refused = refuses_lazy::<R>(strict);
     let query = match R::source_key(model) {
         Some(key) => shape(crate::query::related_query_of::<R>(model, &key)),
-        None => Query::<R::Target>::new().none(),
+        None => {
+            refused = refused && !reads_nothing::<R>();
+            Query::<R::Target>::new().none()
+        }
     };
-    R::Card::rows_in::<R>(
-        if (strict && !R::STRICT_LAZY_OFF) || R::STRICT_LAZY {
+    X::rows::<R>(
+        if refused {
             query.strict_violation(M::NAME, R::NAME, <R::Target as Model>::NAME)
         } else {
             query
         },
-        Some(model),
+        model,
     )
 }
 
-/// [`Record::related`], refusing to run when `strict` (a strict-loading record).
+/// [`Record::related`] of a record in the mode `X`, refusing to run when `strict`.
 #[doc(hidden)]
-pub fn related_of<M, R>(
-    model: &M,
-    _relation: R,
-    strict: bool,
-) -> <R::Card as crate::load::Cardinality>::RowsIn<R>
+pub fn related_of<X, M, R>(model: &M, _relation: R, strict: bool) -> X::Rows<R>
 where
+    X: crate::load::StrictMode,
     M: Model,
     R: Relation<Source = M>,
 {
-    related_scoped::<M, R>(model, strict, |q| q)
+    related_scoped::<X, M, R>(model, strict, |q| q)
 }
 
-/// [`Record::related_unscoped`], refusing to run when `strict`.
+/// [`Record::related_unscoped`] of a record in the mode `X`, refusing to run when `strict`.
 #[doc(hidden)]
-pub fn related_unscoped_of<M, R>(
-    model: &M,
-    _relation: R,
-    strict: bool,
-) -> <R::Card as crate::load::Cardinality>::RowsIn<R>
+pub fn related_unscoped_of<X, M, R>(model: &M, _relation: R, strict: bool) -> X::Rows<R>
 where
+    X: crate::load::StrictMode,
     M: Model,
     R: Relation<Source = M>,
 {
-    related_scoped::<M, R>(model, strict, Query::unscoped_default)
+    related_scoped::<X, M, R>(model, strict, Query::unscoped_default)
 }
 
-/// [`Record::related_through`], refusing to run when `strict`.
+/// [`Record::related_through`] of a record in the mode `X`, refusing to run when `strict`.
 #[doc(hidden)]
-pub fn related_through_of<M, R>(
-    model: &M,
-    relation: R,
-    strict: bool,
-) -> Query<R::Target, R::Scope, crate::load::LazyLoads<R>>
+pub fn related_through_of<X, M, R>(model: &M, relation: R, strict: bool) -> X::Through<R>
 where
+    X: crate::load::StrictMode,
     M: Model,
     R: crate::load::ThroughScope<Source = M, Card = crate::load::Many>,
 {
-    related_of(model, relation, strict).rescope()
+    X::through::<R>(related_of::<X, M, R>(model, relation, strict))
 }
 
 impl<M: Keyed> Record for M {}
@@ -3586,6 +3769,24 @@ pub trait SoftDelete: Record {
     {
         async move { crate::write::force_delete_record::<Self, E>(&self, db).await }
     }
+}
+
+/// What `sets` makes of the polymorphic reference kept in `kind` and `id`: the two binds, a column not
+/// among them as `row` holds it. `None` when neither is.
+#[doc(hidden)]
+pub fn reference_set<M: Model>(
+    row: &M,
+    sets: &[(&'static str, Bind)],
+    kind: &str,
+    id: &str,
+) -> Option<(Bind, Bind)> {
+    let given = |name: &str| sets.iter().rev().find(|(set, _)| *set == name);
+    if given(kind).is_none() && given(id).is_none() {
+        return None;
+    }
+    let of =
+        |name: &str| given(name).map_or_else(|| bind_of(row, name), |(_, bind)| Some(bind.clone()));
+    Some((of(kind)?, of(id)?))
 }
 
 /// The stored value of the column named `name` in a record (`None` for an unknown name).
@@ -3789,7 +3990,7 @@ pub struct DelegatedInfo {
 impl crate::exec::Transaction<'_> {
     /// Rails `record.with_lock(requires_new: true, joinable: ..) { .. }` inside this
     /// transaction: a savepoint block with `options` that re-reads `record`'s row `FOR UPDATE`
-    /// (`lock!`) and runs `f` with the savepoint and the row it got back.
+    /// (`lock!`; `options.lock_for_share()` for `FOR SHARE`) and runs `f` with the savepoint and the row it got back.
     pub async fn with_lock<M, F, T, Er>(
         &self,
         record: &M,
@@ -3801,8 +4002,24 @@ impl crate::exec::Transaction<'_> {
         F: AsyncFnOnce(&crate::exec::Savepoint<'_>, M) -> std::result::Result<T, Er>,
         Er: From<Error>,
     {
+        self.lock_guarded(record, options, false, f).await
+    }
+
+    /// `with_lock`; under a write guard (`prevent`) the locking read is refused, as a write is.
+    async fn lock_guarded<M, F, T, Er>(
+        &self,
+        record: &M,
+        options: crate::exec::TxOptions,
+        prevent: bool,
+        f: F,
+    ) -> std::result::Result<T, Er>
+    where
+        M: Keyed + Send + Sync,
+        F: AsyncFnOnce(&crate::exec::Savepoint<'_>, M) -> std::result::Result<T, Er>,
+        Er: From<Error>,
+    {
         self.core.check_nested(&options)?;
-        lock_in(&self.core, record, 1, options.is_joinable(), f).await
+        lock_in(&self.core, record, 1, &options, prevent, f).await
     }
 }
 
@@ -3833,13 +4050,18 @@ impl crate::exec::Current {
             .await
         };
         if let Some(at) = self.__tx_ref() {
-            return at.view().with_lock(record, options, block).await;
+            return at
+                .view()
+                .lock_guarded(record, options, prevent, block)
+                .await;
         }
         self.transaction(async |c| {
             let at = c.__tx_ref().ok_or_else(|| {
                 Error::Configuration("with_lock found no transaction to lock in".into())
             })?;
-            at.view().with_lock(record, options, block).await
+            at.view()
+                .lock_guarded(record, options, prevent, block)
+                .await
         })
         .await
     }
@@ -3859,7 +4081,7 @@ impl crate::exec::Savepoint<'_> {
         Er: From<Error>,
     {
         self.core.check_nested(&options)?;
-        lock_in(&self.core, record, self.depth + 1, options.is_joinable(), f).await
+        lock_in(&self.core, record, self.depth + 1, &options, false, f).await
     }
 }
 
@@ -3867,7 +4089,8 @@ async fn lock_in<M, F, T, Er>(
     core: &std::sync::Arc<crate::exec::TxCore>,
     record: &M,
     depth: u32,
-    joinable: bool,
+    options: &crate::exec::TxOptions,
+    prevent: bool,
     f: F,
 ) -> std::result::Result<T, Er>
 where
@@ -3877,11 +4100,13 @@ where
 {
     core.savepoint(
         async |sp: &crate::exec::Savepoint<'_>| {
-            let locked = Query::<M>::new().lock().__in_find(record.key(), sp).await?;
+            let guarded = crate::exec::PreventWrites::over_if(sp, prevent);
+            let row = Query::<M>::new().lock_as(options.row_lock());
+            let locked = row.__in_find(record.key(), &guarded).await?;
             f(sp, locked).await
         },
         depth,
-        joinable,
+        options.is_joinable(),
     )
     .await
 }

@@ -122,13 +122,13 @@ pub(super) fn watched(model: TypeId) -> bool {
 }
 
 /// `record` with what was written to its row since the write around it began, when that is anything.
-pub(super) fn refreshed<M: Model>(record: &M) -> Option<M> {
+pub(super) fn refreshed(record: &dyn Row) -> Option<Box<dyn Row>> {
     let written = WATCH.try_with(|watch| watch.written(record)).ok()?;
     if written.is_empty() {
         return None;
     }
-    let mut record = record.clone();
-    put_all(&mut record, &written);
+    let mut record = record.copy();
+    put_all(&mut *record, &written);
     Some(record)
 }
 

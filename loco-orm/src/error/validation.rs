@@ -26,6 +26,28 @@ pub(super) struct Extras {
     options: Vec<(usize, Map<String, Value>)>,
     /// The caller's message before `%{..}` was filled in, by index.
     templates: Vec<(usize, String)>,
+    /// The new record a create refused.
+    refused: Refused,
+}
+
+/// The model of a refused new record, and its values.
+#[derive(Clone, Default)]
+struct Refused(Option<(std::any::TypeId, RefusedValues)>);
+type RefusedValues = std::sync::Arc<Vec<(&'static str, crate::types::Bind)>>;
+
+/// Two sets of the same failures are equal whatever record they are about.
+impl PartialEq for Refused {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+impl Eq for Refused {}
+
+/// It may hold a password.
+impl fmt::Debug for Refused {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("..")
+    }
 }
 
 /// A failure: its name, its kind and its message. A column's name and the message of
@@ -34,7 +56,7 @@ type Entry = (Cow<'static, str>, ErrorKind, Cow<'static, str>);
 
 /// Validation failures, one entry per column or, for a rule that is not about one
 /// column, per name given to `add_base`.
-#[derive(Clone, PartialEq, Eq, Default)]
+#[derive(Clone, Default)]
 pub struct ValidationErrors {
     pub(super) errors: Vec<Entry>,
     /// Indices of the entries whose message the rule or caller wrote (`message = ".."`, `add`):
@@ -60,8 +82,56 @@ impl fmt::Debug for ValidationErrors {
             .finish_non_exhaustive()
     }
 }
+/// The failures are compared, not the record they are about.
+impl PartialEq for ValidationErrors {
+    fn eq(&self, other: &Self) -> bool {
+        fn marks(errors: &ValidationErrors) -> Option<&Extras> {
+            let extras = errors.extras.as_deref();
+            extras.filter(|extras| **extras != Extras::default())
+        }
+        self.errors == other.errors
+            && self.explicit == other.explicit
+            && self.values == other.values
+            && self.attempts == other.attempts
+            && marks(self) == marks(other)
+    }
+}
+impl Eq for ValidationErrors {}
 
 impl ValidationErrors {
+    /// The new record a create refused, as Rails' `invalid.record` answers it: correct it and create it again.
+    /// `None` when `M` is not its model, and for an update or a row of `create_all` or a graph.
+    ///
+    /// ```no_run
+    /// # use loco_orm::prelude::*;
+    /// # #[model]
+    /// # pub struct Post { pub id: Id<Post>, #[validate(presence)] pub title: String }
+    /// # fn main() {}
+    /// # async fn f(db: &Db) -> loco_orm::Result<()> {
+    /// let created = Post::new().set(Post::title, "").create().on(db).await;
+    /// if let Err(Error::Validation(invalid)) = created
+    ///     && let Some(post) = invalid.record::<Post>()
+    /// {
+    ///     post.set(Post::title, "Untitled").create().on(db).await?;
+    /// }
+    /// # Ok(()) }
+    /// ```
+    #[must_use]
+    pub fn record<M: crate::model::Model>(&self) -> Option<crate::write::Build<M>> {
+        let (model, values) = self.extras.as_deref()?.refused.0.as_ref()?;
+        (*model == std::any::TypeId::of::<M>())
+            .then(|| crate::write::Build::__start(values.to_vec()))
+    }
+
+    /// Hold the refused record for [`record`](Self::record).
+    pub(crate) fn refuse(
+        &mut self,
+        model: std::any::TypeId,
+        values: Vec<(&'static str, crate::types::Bind)>,
+    ) {
+        self.extras_mut().refused = Refused(Some((model, std::sync::Arc::new(values))));
+    }
+
     /// Rails `errors.attribute_names`: the attributes that have an error, each once, in the order they were first
     /// found.
     #[must_use]
@@ -265,7 +335,8 @@ impl ValidationErrors {
 
     /// No entry has extras any more: compare equal to a set that never had any.
     fn drop_empty_extras(&mut self) {
-        if self.extras.as_deref() == Some(&Extras::default()) {
+        let empty = |extras: &Extras| *extras == Extras::default() && extras.refused.0.is_none();
+        if self.extras.as_deref().is_some_and(empty) {
             self.extras = None;
         }
     }

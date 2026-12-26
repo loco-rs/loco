@@ -201,40 +201,52 @@ impl<M: Model, S, L> Query<M, S, L> {
     /// The Graphviz text of this query's node tree (Rails `Arel::Visitors::Dot`).
     #[must_use]
     pub fn to_dot(&self) -> String {
-        crate::render::dot::write(&crate::render::dot::select(&self.ast))
+        let ast = &self.ast;
+        crate::render::dot::text(ast.filter.iter().chain(&ast.having), || {
+            crate::render::dot::select(ast)
+        })
     }
 
     /// The Graphviz text of the `DELETE` that `delete_all` would send for this query.
     #[must_use]
     pub fn delete_all_dot(&self) -> String {
-        crate::render::dot::write(&crate::render::dot::delete(&crate::ast::DeleteAst {
-            table: self.ast.table,
-            filter: self.ast.filter.clone(),
-        }))
+        let ast = &self.ast;
+        crate::render::dot::text(&ast.filter, || {
+            crate::render::dot::delete(&crate::ast::DeleteAst {
+                table: ast.table,
+                filter: ast.filter.clone(),
+            })
+        })
     }
 
     /// The Graphviz text of an `UPDATE` of this query's rows (no assignments yet).
     #[must_use]
     pub fn update_all_dot(&self) -> String {
-        crate::render::dot::write(&crate::render::dot::update(&crate::ast::UpdateAst {
-            table: self.ast.table,
-            sets: Vec::new(),
-            filter: self.ast.filter.clone(),
-            returning: Vec::new(),
-        }))
+        let ast = &self.ast;
+        crate::render::dot::text(&ast.filter, || {
+            crate::render::dot::update(&crate::ast::UpdateAst {
+                table: ast.table,
+                sets: Vec::new(),
+                filter: ast.filter.clone(),
+                returning: Vec::new(),
+            })
+        })
     }
 
     /// The Graphviz text of an `INSERT` into this query's table (no values yet).
     #[must_use]
     pub fn insert_dot(&self) -> String {
-        crate::render::dot::write(&crate::render::dot::insert(&crate::ast::InsertAst {
-            table: self.ast.table,
-            columns: Vec::new(),
-            rows: crate::ast::InsertRows::default(),
-            conflict: None,
-            returning: Vec::new(),
-            returning_exprs: Vec::new(),
-        }))
+        let ast = &self.ast;
+        crate::render::dot::text([], || {
+            crate::render::dot::insert(&crate::ast::InsertAst {
+                table: ast.table,
+                columns: Vec::new(),
+                rows: crate::ast::InsertRows::default(),
+                conflict: None,
+                returning: Vec::new(),
+                returning_exprs: Vec::new(),
+            })
+        })
     }
 
     /// The SQL this query sends to `all`, for logs and tests. Binds stay
@@ -314,6 +326,13 @@ impl<M: Model, S, L> Query<M, S, L> {
             strength,
             wait: LockWait::Wait,
         });
+        Locked { query: self }
+    }
+
+    /// The rows locked as `lock` says (`with_lock`).
+    pub(crate) const fn lock_as(mut self, lock: LockAst) -> Locked<M, S, L> {
+        self.ast.refined();
+        self.ast.lock = Some(lock);
         Locked { query: self }
     }
 
@@ -758,7 +777,10 @@ impl<S, T> Select<S, T> {
     /// The Graphviz text of this select's node tree (Rails `Arel::Visitors::Dot`).
     #[must_use]
     pub fn to_dot(&self) -> String {
-        crate::render::dot::write(&crate::render::dot::select(&self.ast))
+        let ast = &self.ast;
+        crate::render::dot::text(ast.filter.iter().chain(&ast.having), || {
+            crate::render::dot::select(ast)
+        })
     }
 
     /// The SQL this select sends, for logs and tests.
@@ -897,6 +919,13 @@ impl<M: Model, S, L> Locked<M, S, L> {
         Locked {
             query: self.query.merge(other),
         }
+    }
+
+    /// The query without its lock (Rails `lock(false)`).
+    pub fn unlocked(self) -> Query<M, S, L> {
+        let mut query = self.query;
+        query.ast.lock = None;
+        query
     }
 
     /// Whether the query carries a row lock (Rails `locked?`).
@@ -1143,7 +1172,7 @@ impl<S, T: SqlType> OneValue for Select<S, Option<T>> {
 }
 
 fn in_query_node(expr: Node, mut query: SelectAst, negated: bool) -> Node {
-    if query.is_empty_set() {
+    if query.answers_nothing() {
         return Node::Const(negated);
     }
     if query.limit.is_none() && query.offset.is_none() && query.set_ops.is_empty() {

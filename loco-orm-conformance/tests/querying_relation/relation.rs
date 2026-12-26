@@ -324,11 +324,6 @@ async fn relation__test_no_queries_when_using_pick_with_any_non_aggregate_expres
 /// is `0`.
 #[tokio::test]
 async fn relation__test_runs_queries_when_using_pick_with_aggregate_expression_despite_empty_in() {
-    if known_gap(OracleDialect::Sqlite, "raw-aggregate-empty-in")
-        || known_gap(OracleDialect::Postgres, "raw-aggregate-empty-in")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let none: [Id<Post>; 0] = [];

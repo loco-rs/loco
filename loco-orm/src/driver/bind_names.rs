@@ -323,7 +323,7 @@ pub fn hide_quoted(error: Error, sql: &str) -> Error {
 
 const fn dialect_of(error: &Error) -> Option<Dialect> {
     match error {
-        Error::Database(e) => Some(e.dialect),
+        Error::Database(e) | Error::PreparedStatementCacheExpired(e) => Some(e.dialect),
         _ => None,
     }
 }
@@ -339,7 +339,7 @@ const fn message_of(error: &Error) -> Option<&String> {
         | Error::NotNullViolation(v)
         | Error::CheckViolation(v)
         | Error::ExclusionViolation(v) => Some(&v.message),
-        Error::Database(e) => Some(&e.message),
+        Error::Database(e) | Error::PreparedStatementCacheExpired(e) => Some(&e.message),
         Error::ValueOutOfRange { message, .. }
         | Error::ValueTooLong { message, .. }
         | Error::UnstorableValue { message, .. }
@@ -355,7 +355,7 @@ fn in_message(mut error: Error, clean: impl Fn(String) -> String) -> Error {
         | Error::NotNullViolation(v)
         | Error::CheckViolation(v)
         | Error::ExclusionViolation(v) => &mut v.message,
-        Error::Database(e) => &mut e.message,
+        Error::Database(e) | Error::PreparedStatementCacheExpired(e) => &mut e.message,
         Error::ValueOutOfRange { message, .. }
         | Error::ValueTooLong { message, .. }
         | Error::UnstorableValue { message, .. }

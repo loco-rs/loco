@@ -22,7 +22,7 @@ use chrono::{
 };
 
 use crate::error::Result;
-use crate::pg_value::PgRange;
+use crate::pg_value::{Infinitable, PgRange};
 use crate::types::{Attr, AttributeInput, AttributeType, Timestamp};
 use std::ops::Bound;
 
@@ -514,7 +514,10 @@ impl crate::types::Precision for TimeWithZone {
     }
 }
 
-impl<T: AttributeType<Value = TimeWithZone>> crate::types::Precision for Attr<T> {
+impl<T: AttributeType> crate::types::Precision for Attr<T>
+where
+    T::Value: crate::types::Precision,
+{
     fn truncated(self, digits: u32) -> Self {
         Self(crate::types::Precision::truncated(self.0, digits))
     }
@@ -523,6 +526,16 @@ impl<T: AttributeType<Value = TimeWithZone>> crate::types::Precision for Attr<T>
 impl From<TimeWithZone> for AttributeInput {
     fn from(t: TimeWithZone) -> Self {
         Self::Text(t.instant.to_rfc3339())
+    }
+}
+
+impl From<Infinitable<TimeWithZone>> for AttributeInput {
+    fn from(t: Infinitable<TimeWithZone>) -> Self {
+        match t {
+            Infinitable::NegInfinity => Self::Float(f64::NEG_INFINITY),
+            Infinitable::Finite(t) => t.into(),
+            Infinitable::Infinity => Self::Float(f64::INFINITY),
+        }
     }
 }
 
@@ -548,12 +561,16 @@ pub fn with_zone_sync<T>(zone: TimeZone, f: impl FnOnce() -> T) -> T {
 
 /// A time-zone-aware `datetime` attribute (`time_zone_aware_attributes`): a `timestamp` column
 /// read and assigned as a [`TimeWithZone`] in the current zone. A blank or invalid string is nil.
+///
+/// PostgreSQL's `infinity` is no [`TimeWithZone`]: casting it is an error, and so is reading it. A column that may
+/// hold it is a [`ZonedInfinitableAttr`].
 pub struct ZonedAttr;
 
 impl AttributeType for ZonedAttr {
     type Value = TimeWithZone;
     type Db = Timestamp;
     fn cast(input: AttributeInput) -> Result<Option<TimeWithZone>> {
+        crate::types::cast::refuse_infinity(&input, "InfinitableZoned")?;
         let zone = current();
         Ok(match input {
             AttributeInput::Text(t) => zone.parse(&t),
@@ -566,6 +583,27 @@ impl AttributeType for ZonedAttr {
     }
     fn serialize(value: &TimeWithZone) -> Timestamp {
         value.instant
+    }
+}
+
+/// A time-zone-aware `datetime` attribute that may be PostgreSQL's `infinity` or `-infinity`: as [`ZonedAttr`], and
+/// the strings `"infinity"` and `"-infinity"` and the infinite floats are the infinities, as in Rails.
+pub struct ZonedInfinitableAttr;
+
+impl AttributeType for ZonedInfinitableAttr {
+    type Value = Infinitable<TimeWithZone>;
+    type Db = Infinitable<Timestamp>;
+    fn cast(input: AttributeInput) -> Result<Option<Self::Value>> {
+        if let Some(infinite) = crate::types::cast::infinity(&input) {
+            return Ok(Some(infinite));
+        }
+        Ok(ZonedAttr::cast(input)?.map(Infinitable::Finite))
+    }
+    fn deserialize(db: Infinitable<Timestamp>) -> Self::Value {
+        db.map(ZonedAttr::deserialize)
+    }
+    fn serialize(value: &Self::Value) -> Infinitable<Timestamp> {
+        value.map(|t| t.instant)
     }
 }
 
@@ -623,6 +661,9 @@ impl AttributeType for ZonedTimeOfDayAttr {
 
 /// A zone-aware `datetime` field.
 pub type Zoned = Attr<ZonedAttr>;
+
+/// A zone-aware `datetime` field that may be `infinity` or `-infinity`.
+pub type InfinitableZoned = Attr<ZonedInfinitableAttr>;
 
 /// A range of zone-aware times (`self.time_zone_aware_types += [:tsrange, :tstzrange]`): each
 /// bound is a [`TimeWithZone`] in [`current`], and an open end stays open.

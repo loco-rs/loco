@@ -585,6 +585,9 @@ impl<M: Model> Deref for Saved<M> {
 
 /// The value a record holds in a column, at its Rust type; `None` for NULL.
 pub(crate) fn attribute<M: Model, C: Column<Model = M>>(record: &M, _column: C) -> Option<C::Type> {
+    if C::NAME.starts_with('~') {
+        return C::Type::from_bind(&record.__transient_held(C::NAME)?);
+    }
     let at = M::COLUMNS.iter().position(|c| c.name == C::NAME)?;
     record.__bind_at(at).as_ref().and_then(C::Type::from_bind)
 }

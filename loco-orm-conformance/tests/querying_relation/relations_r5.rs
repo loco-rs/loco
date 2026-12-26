@@ -157,17 +157,15 @@ async fn relations__test_reload() {
     check_sql("L159", &sql);
     let topics = first.unwrap();
     check_held("L163", &["assert_predicate"], topics.loaded());
-    let (second, sql) = Box::pin(capture(async {
-        Topic::new()
-            .set(Topic::title, "fake")
-            .create()
-            .on(&tx)
-            .await
-            .unwrap();
-        Topic::query().load().on(&tx).await
-    }))
-    .await;
-    check_sql("L168", &sql);
+    Topic::new()
+        .set(Topic::title, "fake")
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
+    let (second, sql) = capture(Topic::query().load().on(&tx)).await;
+    let count = i64::try_from(sql.statements.len()).unwrap();
+    check("L168/1:assert_equal", &count);
     let topics = second.unwrap();
     check("L169", &topics.size());
     check_held("L170", &["assert_predicate"], topics.loaded());

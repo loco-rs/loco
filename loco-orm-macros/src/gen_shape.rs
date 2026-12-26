@@ -1,5 +1,6 @@
 //! The create shape (`NewPost`) and the params struct.
 
+use crate::model::structure;
 use crate::plain_impls::Struct;
 use crate::{
     format_ident, quote, FieldInfo, FieldKind, Generate, Generator, Ident, IdentExt, RelationKind,
@@ -111,7 +112,7 @@ impl Generator<'_> {
         let krate = &self.krate;
         let p = &self.private;
         let (vis, model) = (self.vis, self.model);
-        let name = format_ident!("New{}", self.model_name);
+        let name = self.named("New", "");
         let columns = self.fields.iter().filter(|f| {
             !f.key
                 && !f.managed
@@ -178,13 +179,14 @@ impl Generator<'_> {
             }
         }
         let de = self.de_impl(&name, &reads, &de_bounds);
+        let item = structure(&name, None, &quote!(#(#fields)*));
         quote! {
             /// The columns of a new row (Rails `Post.new(title: ..)`): `Post::create(NewPost { .. }).on(&db)`,
             /// or deserialized from request params. `validate` checks the model's rules without the database.
             /// A `None` field is left out of the `INSERT`: the column's database default applies,
             /// or NULL where it has none.
             #[allow(dead_code)]
-            #vis struct #name { #(#fields)* }
+            #vis #item
             #de
             impl ::core::default::Default for #name where #(for<'__d> #bounds,)* {
                 #[inline]
@@ -264,7 +266,7 @@ impl Generator<'_> {
     pub(crate) fn changes_struct(&self) -> Tokens {
         let p = &self.private;
         let (vis, model) = (self.vis, self.model);
-        let name = format_ident!("{}Changes", self.model_name);
+        let name = self.named("", "Changes");
         let columns = self.fields.iter().filter(|f| {
             !f.key
                 && !f.lock_version
@@ -298,7 +300,8 @@ impl Generator<'_> {
             }
         }
         let de = self.de_impl(&name, &reads, &bounds);
-        let item: syn::ItemStruct = syn::parse_quote!(#vis struct #name { #(#fields)* });
+        let shape = structure(&name, None, &quote!(#(#fields)*));
+        let item: syn::ItemStruct = syn::parse_quote!(#vis #shape);
         let default = Struct::new(&name, &item.fields).default();
         quote! {
             /// The columns an update sets (Rails `post.update(title: ..)`): `post.update(PostChanges { .. }).on(&db)`,
@@ -331,7 +334,7 @@ impl Generator<'_> {
         let nested_flag = format!("{root_text}::__private::nested_flag");
         let vis = self.vis;
         let model = self.model;
-        let name = format_ident!("{}Params", self.model_name);
+        let name = self.named("", "Params");
         let key_ty = quote!(<#model as #p::Keyed>::Key);
         let mut fields = Vec::new();
         let mut setters = Vec::new();
@@ -478,19 +481,24 @@ impl Generator<'_> {
                 }
             }
         };
+        let shape = structure(
+            &name,
+            None,
+            &quote! {
+            #[serde(default, deserialize_with = #nested_key)]
+            pub id: ::core::option::Option<#key_ty>,
+            #[serde(default, rename = "_destroy", deserialize_with = #nested_flag)]
+            pub destroy: ::core::option::Option<bool>,
+            #(#fields)*
+            #(#child_fields)*
+            },
+        );
         let item: syn::ItemStruct = syn::parse_quote! {
             /// One nested record as it arrives from a form or JSON: its `id` (an existing
             /// record), `_destroy`, and the columns to set. Unknown keys are an error.
             #[derive(#p::serde::Deserialize)]
             #[serde(crate = #serde_crate, deny_unknown_fields)]
-            #vis struct #name {
-                #[serde(default, deserialize_with = #nested_key)]
-                pub id: ::core::option::Option<#key_ty>,
-                #[serde(default, rename = "_destroy", deserialize_with = #nested_flag)]
-                pub destroy: ::core::option::Option<bool>,
-                #(#fields)*
-                #(#child_fields)*
-            }
+            #vis #shape
         };
         let plain = Struct::new(&name, &item.fields);
         let (clone, debug) = (plain.clone(), plain.debug(p, model, &quote!()));

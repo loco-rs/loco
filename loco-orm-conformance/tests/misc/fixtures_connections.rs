@@ -15,9 +15,7 @@ async fn fixtures__test_only_existing_connections_are_replaced() {
     let reg = Registry::new()
         .connect(BASE, ShardKey::DEFAULT, cx.db().clone())
         .connect_writing_only(BASE, ShardKey("two"), cx.db().clone());
-    let scope = Scope::new()
-        .on(&[BASE])
-        .connected_to(Role::Reading, ShardKey("two"));
+    let scope = Scope::new().connected_to(Role::Reading, ShardKey("two"));
     check_err("L1747", &reg.route(BASE, &scope).map(|_| ()));
 }
 
@@ -56,7 +54,7 @@ async fn same_then_different(shard: ShardKey, keys: [&str; 2]) {
     let cx = Cx::new(&["dogs"]).await;
     let shared = Registry::new().connect(BASE, shard, cx.db().clone());
     let pool = |reg: &Registry, role| {
-        reg.route(BASE, &Scope::new().on(&[BASE]).connected_to(role, shard))
+        reg.route(BASE, &Scope::new().connected_to(role, shard))
             .unwrap()
             .pool_id()
     };

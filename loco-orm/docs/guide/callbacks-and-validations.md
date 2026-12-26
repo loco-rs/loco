@@ -25,7 +25,9 @@ on the write's own executor, so inside its transaction, and an update leaves the
 out. `uniqueness(scope = org)` or `uniqueness(scope = (org, kind))` narrows it to rows that agree on
 the scope columns, `uniqueness(case_insensitive)` compares `LOWER(..)` on both sides, and
 `uniqueness(allow_null)` skips a `None`. A taken value is `ErrorKind::Taken`
-("has already been taken"). `validate()` stays synchronous and skips `uniqueness`;
+("has already been taken"). On a type of a shared table (`sti(..)`) the rule looks at the rows of that type and
+the types under it, as Rails looks from the class that declares it; `uniqueness(within = Base)` looks at the rows of
+the model `Base` instead. `validate()` stays synchronous and skips `uniqueness`;
 `validate_with(&db)` is the same check with the queries.
 
 The rule alone does not keep a value unique. Two writes at once can both look, both find nothing and
@@ -36,6 +38,10 @@ a `409` in a Loco app. Keep the rule for its message on the field.
 `on = create`, `on = update` or `on = import` limits a rule to a context. A write runs the
 rules without `on`, plus the ones of its context: `create` for an insert, `update` for an
 update. `.context(UserContext::Import)` adds a named one (Rails `valid?(:import)`).
+`.context(validate::Context::None)` runs the rules without `on` alone, as Active Model's `valid?` does.
+
+A refused create gives its record back: `invalid.record::<User>()` on the `ValidationErrors` is Rails'
+`invalid.record`, a new record to correct and create again.
 
 ```rust
 # fn main() {}
@@ -540,8 +546,13 @@ shape.validate_children(Owner::pets.holding(&pets))?;           // a new one
 # Ok(()) }
 ```
 
-A failure is filed under the relation: `is invalid`, `too_short`, `too_long`. A `Graph` checks `size(..)`
-over what is attached when it validates. `declarative_children` in `tests/suite_d/grp_st_w4/va_features.rs` runs it.
+A failure is filed under the relation: `is invalid`, `too_short`, `too_long`.
+
+Every save checks `size(..)` and the `presence` of a `has_many`, as Rails does. `create` counts what is attached, so
+`Owner::new().create()` is refused when `size(min = 1)` holds: create the owner with its children, in a `Graph`.
+`update` counts the stored rows with one `SELECT COUNT(*)`, and a `Graph` the stored rows with what it adds and
+removes. `skip_validation()` skips the rule with the others. `validate_children(..)` checks the children in the
+create context and `valid_with(..)` in the update context, so rules with `on = create` or `on = update` count there too. `declarative_children` in `tests/suite_d/grp_st_w4/va_features.rs` runs it.
 
 ## 121. Model-level validation, `valid()` and `validates_associated`
 
@@ -636,7 +647,9 @@ An empty `Cond::any_of([])` renders `1 = 0` (`where(author: [])`); `Cond::never(
 `validates_associated :notes, on: :audit`: the check runs only when the owner is validated in that context
 (`owner.valid_in_with(OwnerContext::Audit, children)`, `shape.validate_children_in(ctx, children)`), and the
 children are then validated in the same context by name (`Valid::check_in(&child, Some("audit"))`), so a child
-rule `on = audit` fires. `:create` and `:update` are not passed along (Rails does not either). `.message("..")`
+rule `on = audit` fires. Without a named context the owner is validated in `Context::Create` when it is new
+(`validate_children`) and in `Context::Update` when it is stored (`valid_with`), and a check `.on(..)` that one runs.
+`:create` and `:update` are not passed along (Rails does not either). `.message("..")`
 is `message:`; naming `.on(..)` or `.message(..)` makes the check explicit, so it runs whether or not the relation
 declares `validate`. `Valid` is public: any type that names the model it stands for and answers `check()` can be
 held (Rails' duck-typed `valid?`).
@@ -783,7 +796,8 @@ skips a `None`; without it a NULL is `not_a_number`, with the rule's `message` i
 
 - **Bounds** are any number, whatever the column's type (`greater_than = 1.5` on an integer), a constant, or a function
   of the record or of nothing (`greater_than = least`, `|d| d.get(Offer::floor).unwrap_or(1)`). They are compared exactly;
-  a float counts 15 significant digits, as in Rails.
+  a float counts 15 significant digits, as in Rails. So does a decimal column's value set from a float or a text
+  (`DecimalInput`); a `Decimal` is compared as it is.
 - **Text.** On a `String`, `"10"`, `" 1.5 "`, `"1e3"` and `"1_000"` are numbers; `""`, `"12a"` and `"0x1f"` are
   `not_a_number`. `only_integer` accepts `"+10"` and refuses `"10.0"`; `only_numeric` refuses every text.
 - **Your own type** is checked once it implements `validate::Numeric`, which answers a `validate::Number`. An `Attr<T>` column is

@@ -61,11 +61,6 @@ pub(crate) fn func_expr<S, T, N>(func: Func, args: Vec<Node>) -> Expr<S, T, N> {
 }
 
 impl<S, T, N> Expr<S, T, N> {
-    /// The same expression type over another node.
-    pub(crate) fn replace_node(&mut self, node: Node) {
-        self.node = node;
-    }
-
     /// Whether this is `COUNT(*)`, a calculation on no column.
     pub(crate) const fn is_count_star(&self) -> bool {
         matches!(self.node, Node::CountStar)
@@ -82,7 +77,7 @@ impl<S, T, N> Expr<S, T, N> {
     /// The Graphviz text of this expression's node tree (Rails `Arel::Visitors::Dot`).
     #[must_use]
     pub fn to_dot(&self) -> String {
-        crate::render::dot::write(&crate::render::dot::node(&self.node))
+        crate::render::dot::text([&self.node], || crate::render::dot::node(&self.node))
     }
 }
 
@@ -173,7 +168,7 @@ impl<S> Cond<S> {
     /// The Graphviz text of this expression's node tree (Rails `Arel::Visitors::Dot`).
     #[must_use]
     pub fn to_dot(&self) -> String {
-        crate::render::dot::write(&crate::render::dot::node(&self.node))
+        crate::render::dot::text([&self.node], || crate::render::dot::node(&self.node))
     }
 
     /// The condition split for `filter`: what stays a `WHERE`, and what becomes a join.
@@ -1068,7 +1063,7 @@ where
     fn into_orders(self, out: &mut Vec<OrderAst>) {
         let expr = self.into_node();
         // Rails `order_values.compact_blank`: blank order text adds nothing.
-        if matches!(&expr, Node::Fragment { text, .. } if text.trim().is_empty()) {
+        if expr.is_blank() {
             return;
         }
         let bare = matches!(&expr, Node::Fragment { binds, .. } if binds.is_empty());

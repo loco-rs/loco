@@ -42,11 +42,6 @@ loco_orm_conformance::ser_model!(BecomesLargeClient);
 
 #[tokio::test]
 async fn persistence__test_becomes_initializes_missing_attributes() {
-    if known_gap(OracleDialect::Sqlite, "becomes-unsaved-transient")
-        || known_gap(OracleDialect::Postgres, "becomes-unsaved-transient")
-    {
-        return;
-    }
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `Company.new(name: "GrowingCompany")`

@@ -12,10 +12,10 @@ Goal: snapshot a model, request response, or rendered HTML with [insta](https://
 ```toml
 [dev-dependencies]
 loco-rs = { version = "*", features = ["testing"] }
-insta = { version = "*", features = ["redactions"] }
+insta = { version = "*", features = ["filters"] }
 ```
 
-Loco does **not** re-export `insta` — it's a regular dev-dependency of your app. What Loco provides is the *filter tables* (`facade/testing/redaction.rs`) you feed into insta's `filters` setting.
+Apps made by `loco new` already have both. Loco does **not** re-export `insta`. What Loco provides is the *filter tables* you feed into insta's `filters` setting.
 
 ## 2. Snapshot a value with `assert_debug_snapshot!`
 
@@ -86,11 +86,9 @@ async fn can_find_by_email() {
 }
 ```
 
-`cargo loco generate model`/`scaffold` already scaffold this macro (without the suffix line) into the generated `tests/models/<name>.rs` — see [Using generators](/docs/how-to/use-generators).
-
 ## HTML assertions with `select()`
 
-For server-rendered (HTML/HTMX) views, don't snapshot or string-match raw markup — parse it with Loco's `scraper`-backed selector helpers (`facade/testing/selector.rs`) instead. All of them panic with a descriptive message on failure, so they read like normal assertions. They need the `testing-html` feature: in `[dev-dependencies]`, give `loco-rs` `features = ["testing-html"]` in place of `["testing"]`:
+For server-rendered (HTML/HTMX) views, don't snapshot or string-match raw markup — parse it with Loco's `scraper`-backed selector helpers instead. All of them panic with a descriptive message on failure, so they read like normal assertions. They need the `testing-html` feature: in `[dev-dependencies]`, give `loco-rs` `features = ["testing-html"]` in place of `["testing"]`:
 
 ```rust
 use loco_rs::testing::prelude::*;

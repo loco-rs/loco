@@ -626,7 +626,8 @@ async fn declarative_children() -> Result<()> {
     )
     .run().on(&db)
     .await?;
-    let team = Team::new().set(Team::name, "red").create().on(&db).await?;
+    let red = Team::new().set(Team::name, "red");
+    let team = red.skip_validation().create().on(&db).await?;
     let member = |nick: &str| {
         Member::new()
             .set(Member::team_id, team.id)

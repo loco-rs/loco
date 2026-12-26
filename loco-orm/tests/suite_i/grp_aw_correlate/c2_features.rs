@@ -374,7 +374,7 @@ async fn through_and_counters(db: &Db) -> Result<()> {
         members.replace(&[ann.clone(), ann.clone()]).on(db).await?,
         0
     );
-    // `[ann, ann]` to `[ann]` leaves one link, as Rails does.
+    // Listed once, it is linked once: Rails' `difference` counts occurrences, so the other link goes.
     members.replace(std::slice::from_ref(&ann)).on(db).await?;
     assert_eq!(club.related(Club::members).count().on(db).await?, 1);
     members.replace(std::slice::from_ref(&bob)).on(db).await?;

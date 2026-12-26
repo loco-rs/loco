@@ -1,5 +1,5 @@
-//! A SQLite table no migration created: read from the live database so a
-//! rebuild has something to rebuild from. Rails does the same, `copy_table` takes the
+//! A table no migration created: read from the live database so a removal knows what the table
+//! has, and a SQLite rebuild has something to rebuild from. Rails does the same, `copy_table` takes the
 //! table's columns, indexes and keys from `PRAGMA table_xinfo`, `index_list` and
 //! `foreign_key_list`, and its checks from the `sqlite_master` text.
 //!
@@ -9,8 +9,8 @@
 use loco_orm_macros::boxed;
 
 use crate::ast::ddl::{
-    CheckDef, ColType, CollationDef, ColumnDef, DefaultDef, FkAction, ForeignKeyDef, IndexDef,
-    Precision, TableDef,
+    CheckDef, ColType, CollationDef, ColumnDef, DefaultDef, Deferral, ExclusionDef, FkAction,
+    ForeignKeyDef, ForeignKeyGiven, IndexDef, Precision, TableDef, UniqueDef,
 };
 use crate::ast::Statement;
 use crate::error::{Dialect, Error, Result};
@@ -20,12 +20,18 @@ use crate::render::quote::ident;
 use crate::types::Bind;
 
 use super::catalog::{index_name, mentions};
-use super::reflect::{DbAction, DbColumn, DbColumnType, DbDefault, DbForeignKey, DbIndex, DbTable};
+use super::reflect::{
+    DbAction, DbColumn, DbColumnType, DbDefault, DbExclusion, DbForeignKey, DbIndex, DbTable,
+    DbUnique,
+};
 
-/// What the live database says about a rebuilt table.
+/// What the live database says about a table.
 pub(super) struct Live {
     pub def: TableDef,
     pub indexes: Vec<IndexDef>,
+    /// PostgreSQL's constraints of the two kinds.
+    pub uniques: Vec<UniqueDef>,
+    pub exclusions: Vec<ExclusionDef>,
 }
 
 /// The views and triggers that go with a SQLite table, or that name it: a rebuild drops them
@@ -127,15 +133,25 @@ pub(super) fn text_stmt(sql: &str, binds: Vec<Bind>) -> Statement {
     }
 }
 
-/// `table` as the live database has it; `None` when there is no such table.
+/// `table` as the live database has it, to be `rebuilt` or only asked what it has; `None` when
+/// there is no such table.
 #[boxed]
-pub(super) async fn read(exec: Erased<'_>, table: &str) -> Result<Option<Live>> {
+pub(super) async fn read(exec: Erased<'_>, table: &str, rebuilt: bool) -> Result<Option<Live>> {
     let Some(db) = crate::migrate::reflect::SchemaReader::internal(exec)
         .table(table)
         .await?
     else {
         return Ok(None);
     };
+    if !rebuilt {
+        let reader = crate::migrate::reflect::SchemaReader::internal(exec);
+        let (mut uniques, mut exclusions) = (Vec::new(), Vec::new());
+        if exec.dialect() == Dialect::Postgres {
+            uniques = reader.unique_constraints(table).await?;
+            exclusions = reader.exclusion_constraints(table).await?;
+        }
+        return Ok(Some(described(table, &db, uniques, exclusions)));
+    }
     let sql = exec
         .__fetch(text_stmt(
             "SELECT sql FROM (SELECT type, name, sql FROM sqlite_master \
@@ -160,40 +176,104 @@ pub(super) async fn read(exec: Erased<'_>, table: &str) -> Result<Option<Live>> 
     let mut indexes: Vec<IndexDef> = db
         .indexes
         .iter()
-        .map(|i| index_def(table, i, false))
+        .map(|i| {
+            if !i.columns.is_empty() && !i.expressions.is_empty() {
+                return Err(unsupported(
+                    "rebuilding a SQLite table with an index on columns and expressions",
+                ));
+            }
+            Ok(index_def(table, i, false))
+        })
         .collect::<Result<_>>()?;
     for u in &automatic {
         if u.columns.len() > 1 {
             // Several columns: it has no column to carry `UNIQUE`; a unique index
             // keeps the rule.
-            indexes.push(index_def(table, u, true)?);
+            indexes.push(index_def(table, u, true));
         }
     }
-    Ok(Some(Live { def, indexes }))
+    Ok(Some(Live {
+        def,
+        indexes,
+        uniques: Vec::new(),
+        exclusions: Vec::new(),
+    }))
 }
 
-fn index_def(table: &str, i: &DbIndex, force_unique: bool) -> Result<IndexDef> {
-    if !i.columns.is_empty() && !i.expressions.is_empty() {
-        return Err(unsupported(
-            "rebuilding a SQLite table with an index on columns and expressions",
-        ));
+/// What a removal can ask of the table: its columns by name, its indexes, keys and constraints.
+fn described(
+    table: &str,
+    db: &DbTable,
+    uniques: Vec<DbUnique>,
+    exclusions: Vec<DbExclusion>,
+) -> Live {
+    let deferral = |deferrable: bool, deferred: bool| {
+        deferrable.then_some(if deferred {
+            Deferral::Deferred
+        } else {
+            Deferral::Immediate
+        })
+    };
+    let columns = db.columns.iter().map(|c| {
+        let mut def = ColumnDef::new(&c.name, ColType::Raw(c.sql_type.clone()));
+        def.null = c.null;
+        def
+    });
+    Live {
+        def: TableDef {
+            columns: columns.collect(),
+            foreign_keys: foreign_keys(table, db),
+            checks: checks(db),
+            name: table.to_owned(),
+            ..Default::default()
+        },
+        indexes: db
+            .indexes
+            .iter()
+            .map(|i| index_def(table, i, false))
+            .collect(),
+        uniques: uniques
+            .into_iter()
+            .map(|u| UniqueDef {
+                table: table.to_owned(),
+                name: u.name,
+                columns: u.columns,
+                using_index: None,
+                nulls_not_distinct: u.nulls_not_distinct,
+                deferrable: deferral(u.deferrable, u.initially_deferred),
+            })
+            .collect(),
+        exclusions: exclusions
+            .into_iter()
+            .map(|e| ExclusionDef {
+                table: table.to_owned(),
+                name: e.name,
+                expression: e.expression,
+                using: Some(e.using),
+                where_: e.where_clause,
+                deferrable: deferral(e.deferrable, e.initially_deferred),
+            })
+            .collect(),
     }
+}
+
+pub(super) fn index_def(table: &str, i: &DbIndex, force_unique: bool) -> IndexDef {
     let name = if i.name.starts_with("sqlite_autoindex") {
         index_name(table, &i.columns, None)
     } else {
         i.name.clone()
     };
-    Ok(IndexDef {
+    IndexDef {
         name,
         table: table.to_owned(),
         columns: i.columns.clone(),
         expression: (!i.expressions.is_empty()).then(|| i.expressions.join(", ")),
         unique: i.unique || force_unique,
         where_: i.where_clause.clone(),
-        nulls_not_distinct: false,
+        nulls_not_distinct: i.nulls_not_distinct,
         concurrently: false,
         using: None,
-        include: Vec::new(),
+        include: i.include.clone(),
         desc: i.desc.clone(),
         order_text: Vec::new(),
         order_all: None,
@@ -202,7 +282,33 @@ fn index_def(table: &str, i: &DbIndex, force_unique: bool) -> Result<IndexDef> {
         comment: None,
         if_exists: false,
         undo: false,
-    })
+        named: false,
+        made: false,
+    }
+}
+
+fn foreign_keys(table: &str, db: &DbTable) -> Vec<ForeignKeyDef> {
+    db.foreign_keys
+        .iter()
+        .map(|f| foreign_key(table, f))
+        .collect()
+}
+
+fn checks(db: &DbTable) -> Vec<CheckDef> {
+    db.checks
+        .iter()
+        .enumerate()
+        .map(|(n, c)| CheckDef {
+            name: c
+                .name
+                .clone()
+                .unwrap_or_else(|| format!("chk_{}_{}", db.name, n + 1)),
+            sql: c.expression.clone(),
+            if_exists: false,
+            undo: false,
+            validate: c.validated,
+        })
+        .collect()
 }
 
 fn table_def(db: &DbTable, sql: &str, automatic: &[DbIndex]) -> Result<TableDef> {
@@ -219,26 +325,8 @@ fn table_def(db: &DbTable, sql: &str, automatic: &[DbIndex]) -> Result<TableDef>
         } else {
             Vec::new()
         },
-        foreign_keys: db
-            .foreign_keys
-            .iter()
-            .map(|f| foreign_key(&db.name, f))
-            .collect(),
-        checks: db
-            .checks
-            .iter()
-            .enumerate()
-            .map(|(n, c)| CheckDef {
-                name: c
-                    .name
-                    .clone()
-                    .unwrap_or_else(|| format!("chk_{}_{}", db.name, n + 1)),
-                sql: c.expression.clone(),
-                if_exists: false,
-                undo: false,
-                validate: true,
-            })
-            .collect(),
+        foreign_keys: foreign_keys(&db.name, db),
+        checks: checks(db),
         temporary: false,
         unlogged: false,
         options: table_options(sql),
@@ -273,7 +361,7 @@ const fn action(a: DbAction) -> Option<FkAction> {
     }
 }
 
-fn foreign_key(table: &str, f: &DbForeignKey) -> ForeignKeyDef {
+pub(super) fn foreign_key(table: &str, f: &DbForeignKey) -> ForeignKeyDef {
     ForeignKeyDef {
         name: f
             .name
@@ -287,10 +375,11 @@ fn foreign_key(table: &str, f: &DbForeignKey) -> ForeignKeyDef {
         on_update: action(f.on_update),
         deferrable: f.deferrable,
         immediate: f.deferrable && !f.initially_deferred,
-        validate: true,
+        validate: f.validated,
         if_exists: false,
         undo: false,
         any_column: false,
+        given: ForeignKeyGiven::default(),
     }
 }
 

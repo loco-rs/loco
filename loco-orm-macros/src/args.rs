@@ -48,8 +48,8 @@ pub struct ModelArgs {
     /// `#[model(default_eager_load = [a, b])]`: relations every `Model::query()` reads from its own
     /// statement's `LEFT JOIN` (Rails `default_scope { includes(..).references(..) }`).
     pub(crate) default_eager: Vec<Ident>,
-    /// `#[model(strict_loading_by_default)]` (Rails `self.strict_loading_by_default = true`).
-    pub(crate) strict_by_default: bool,
+    /// `#[model(strict_loading_by_default)]`, `= true` or `= false` (Rails `self.strict_loading_by_default = ..`).
+    pub(crate) strict_by_default: Option<bool>,
     /// `#[model(lock_optimistically = false)]` (Rails `self.lock_optimistically = false`): the
     /// `#[lock_version]` field is a plain column.
     pub(crate) lock_off: bool,
@@ -466,12 +466,12 @@ pub fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                     ))
                 }
             },
-            ("strict_loading_by_default", Meta::Path(_)) => out.strict_by_default = true,
+            ("strict_loading_by_default", Meta::Path(_)) => out.strict_by_default = Some(true),
             ("strict_loading_by_default", Meta::NameValue(pair)) => match &pair.value {
                 Expr::Lit(syn::ExprLit {
                     lit: syn::Lit::Bool(b),
                     ..
-                }) => out.strict_by_default = b.value,
+                }) => out.strict_by_default = Some(b.value),
                 _ => {
                     return Err(Error::new(
                         pair.value.span(),

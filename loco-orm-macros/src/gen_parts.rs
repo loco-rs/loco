@@ -9,18 +9,13 @@ impl Generator<'_> {
     /// The `#[model(callbacks)]` hooks: the chain the application's `Callbacks` implementation runs on each write.
     pub(crate) fn callback_items(&self) -> Option<Tokens> {
         let p = &self.private;
-        let model = self.model;
         self.callbacks.then(|| {
             quote! {
                 const HOOKED: bool = true;
                 #[inline]
-                fn __chain() -> ::core::option::Option<&'static #p::Chain<Self>> {
-                    static CHAIN: ::std::sync::OnceLock<#p::Chain<#model>> = ::std::sync::OnceLock::new();
-                    ::core::option::Option::Some(CHAIN.get_or_init(|| {
-                        let mut chain = #p::Chain::new();
-                        <Self as #p::Callbacks>::callbacks(&mut chain);
-                        chain
-                    }))
+                fn __chain() -> ::core::option::Option<&'static #p::ChainCore> {
+                    static CHAIN: ::std::sync::OnceLock<#p::ChainCore> = ::std::sync::OnceLock::new();
+                    #p::registered_once(&CHAIN, <Self as #p::Callbacks>::__registered)
                 }
                 #[inline]
                 fn __before_create(new: &mut #p::Draft<'_, Self>) -> #p::Result<()> {
@@ -342,7 +337,24 @@ impl Generator<'_> {
                     }
                 });
             }
+            // `size(..)` and `presence` of a `has_many`: a stored owner's children are counted.
+            let sized: Vec<&Ident> = self
+                .relations
+                .iter()
+                .filter(|r| r.size.is_some() || r.presence)
+                .map(|r| &r.name)
+                .collect();
+            let count_block = (!sized.is_empty()).then(|| {
+                quote! {
+                    if __d.__core.counts_children() {
+                        if let ::core::option::Option::Some(__record) = __d.record() {
+                            Self::__stored_sizes(__record, __db, &[], __e).await?;
+                        }
+                    }
+                }
+            });
             let asks_database = !parent_blocks.is_empty()
+                || !sized.is_empty()
                 || self.fields.iter().any(|f| self.morph_required(f).is_some())
                 || self
                     .fields
@@ -354,6 +366,7 @@ impl Generator<'_> {
                 .iter()
                 .chain(ordered_field_blocks.iter())
                 .chain(sync_blocks[sync_field_blocks..].iter())
+                .chain(count_block.iter())
                 .cloned()
                 .collect();
             let queries = asks_database.then(|| {
@@ -384,8 +397,27 @@ impl Generator<'_> {
                 .filter(|r| r.required_one)
                 .map(|r| r.name.to_string())
                 .collect();
+            let module = &self.module;
+            let sizes = (!sized.is_empty()).then(|| {
+                quote! {
+                    const SIZED_RELATIONS: &'static [#p::Size] = &[#(#p::Size::of::<#module::#sized>()),*];
+                    #[inline]
+                    fn __stored_sizes<E: #p::Executor>(
+                        &self,
+                        __db: &E,
+                        __but: &[&'static str],
+                        __e: &mut #krate::error::ValidationErrors,
+                    ) -> impl #p::Future<Output = #p::Result<()>> + ::core::marker::Send {
+                        async move {
+                            #(#p::stored_size::<#module::#sized, _>(self, __db, __but, __e).await?;)*
+                            ::core::result::Result::Ok(())
+                        }
+                    }
+                }
+            });
             quote! {
                 const VALIDATED: bool = true;
+                #sizes
                 const PRESENT_RELATIONS: &'static [&'static str] = &[#(#present),*];
                 const REQUIRED_RELATIONS: &'static [&'static str] = &[#(#required_one),*];
                 const RULES: &'static [#krate::validate::RuleInfo] = &[#(#rule_infos),*];
@@ -583,6 +615,55 @@ impl Generator<'_> {
             .collect::<Vec<_>>()
     }
 
+    /// A polymorphic reference set in memory from the binds of its two columns; a composite key is left as it is.
+    pub(crate) fn set_reference(&self, field: &FieldInfo) -> Option<Tokens> {
+        let p = &self.private;
+        let FieldKind::Morph(morph) = &field.kind else {
+            return None;
+        };
+        if morph.key_columns(&field.column).len() != 1 || morph.shared_mask().contains(&true) {
+            return None;
+        }
+        let (type_column, id_column) = morph.columns(&field.column);
+        let (ident, key_enum) = (&field.ident, &morph.key_enum);
+        let arms = morph.targets.iter().map(|target| {
+            let (stored, variant) = (&target.stored, &target.variant);
+            let (key, column) = (crate::field_info::MorphInfo::variant_ty(p, target), morph.column_ty(p, &target.ty));
+            let read = if morph.id_text {
+                quote!(<#column as #p::SqlType>::from_bind(__id).and_then(|text| text.parse::<#key>().ok()))
+            } else {
+                quote!(<#key as #p::SqlType>::from_bind(__id))
+            };
+            let made = if field.nullable {
+                quote!(::core::option::Option::Some(#key_enum::#variant(__key)))
+            } else {
+                quote!(#key_enum::#variant(__key))
+            };
+            quote! {
+                #stored => if let ::core::option::Option::Some(__key) = #read {
+                    self.#ident = #made;
+                }
+            }
+        });
+        let cleared = field.nullable.then(|| {
+            quote! {
+                ::core::option::Option::Some((#p::Bind::Null(_), _)) => {
+                    self.#ident = ::core::option::Option::None;
+                }
+            }
+        });
+        Some(quote! {
+            match #p::reference_set(self, __sets, #type_column, #id_column).as_ref().map(|(k, i)| (k, i)) {
+                #cleared
+                ::core::option::Option::Some((#p::Bind::Text(__kind), __id)) => match __kind.as_str() {
+                    #(#arms)*
+                    _ => {}
+                },
+                _ => {}
+            }
+        })
+    }
+
     /// The `touch` arms of the record's `belongs_to` relations: the parents a write stamps (`Model::__touch_parents`).
     pub(crate) fn touch_parent_items(&self) -> Vec<Tokens> {
         let p = &self.private;
@@ -684,7 +765,7 @@ impl Generator<'_> {
                 }
                 })();
                 if merged {
-                    quote! { if !(__counted || #moved) { #body } }
+                    quote! { if !__counted.is_some_and(|counted| counted || #moved) { #body } }
                 } else {
                     body
                 }
@@ -762,7 +843,9 @@ impl Generator<'_> {
                 };
                 Some(if morph.counter_cache.is_some() {
                     quote! {
-                        if !(__counted || __old.is_some_and(|old| old.#ident != self.#ident)) { #body }
+                        if !__counted.is_some_and(|counted| {
+                            counted || __old.is_some_and(|old| old.#ident != self.#ident)
+                        }) { #body }
                     }
                 } else {
                     body

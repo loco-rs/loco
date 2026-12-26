@@ -14,7 +14,7 @@ use std::fmt::Write as _;
 use crate::error::{Error, Result};
 use crate::load::{
     Cardinality, CollectionMark, CountName, Include, Inverse, JoinedNested, Load, LoadSet,
-    LooseMark, Relation, Seeded, StrictMark, WireRow, WithCount,
+    LooseMark, NPlusOneMark, Relation, Seeded, StrictMark, WireRow, WithCount,
 };
 use crate::model::Model;
 use crate::types::{Bind, Date, Decimal, LogicalType, NaiveDateTime, Time, Timestamp, Uuid};
@@ -813,17 +813,20 @@ impl<M: Model> WireLoad<M> for LooseMark {
 }
 
 impl<M: Model> WireLoad<M> for CollectionMark {
-    fn write(strict: bool, to: &mut Associations) -> Result<()> {
-        let mut bytes = Vec::new();
-        write_cell(&mut bytes, &Cell::Bool(strict));
-        to.push(("~strict".to_owned(), bytes));
+    fn write((): (), _to: &mut Associations) -> Result<()> {
         Ok(())
     }
-    fn read(from: &[(String, Vec<u8>)]) -> Result<bool> {
-        match association(from, M::NAME, "~strict")?.cell() {
-            Some(Cell::Bool(strict)) => Ok(strict),
-            _ => Err(not_a_record(M::NAME, "the strict mark is not a boolean")),
-        }
+    fn read(_from: &[(String, Vec<u8>)]) -> Result<()> {
+        Ok(())
+    }
+}
+
+impl<M: Model> WireLoad<M> for NPlusOneMark {
+    fn write((): (), _to: &mut Associations) -> Result<()> {
+        Ok(())
+    }
+    fn read(_from: &[(String, Vec<u8>)]) -> Result<()> {
+        Ok(())
     }
 }
 

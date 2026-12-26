@@ -242,6 +242,7 @@ impl Generator<'_> {
                                     key: ::core::option::Option::None,
                                     from_col: #first,
                                     to_table: <#target as #p::Model>::TABLE,
+                                    model: ::core::option::Option::Some(<#target as #p::Model>::NAME),
                                     to_col: #to_first,
                                     extra: ::core::option::Option::None,
                                     scope: #p::default_hop_scope::<#target>(),
@@ -304,6 +305,7 @@ impl Generator<'_> {
                                     key: ::core::option::Option::None,
                                     from_col: #first,
                                     to_table: <#target as #p::Model>::TABLE,
+                                    model: ::core::option::Option::Some(<#target as #p::Model>::NAME),
                                     to_col: <#target as #p::Keyed>::KEY_COLUMNS[0],
                                     extra: ::core::option::Option::None,
                                     scope: #p::default_hop_scope::<#target>(),
@@ -389,6 +391,7 @@ impl Generator<'_> {
                                 key: ::core::option::Option::None,
                                 from_col: #from_first,
                                 to_table: <#target as #p::Model>::TABLE,
+                                model: ::core::option::Option::Some(<#target as #p::Model>::NAME),
                                 to_col: #first_to,
                                 extra: ::core::option::Option::None,
                                 scope: #p::default_hop_scope::<#target>(),
@@ -441,6 +444,7 @@ impl Generator<'_> {
                                     key: ::core::option::Option::None,
                                     from_col: #column,
                                     to_table: <#target as #p::Model>::TABLE,
+                                    model: ::core::option::Option::Some(<#target as #p::Model>::NAME),
                                     to_col: #to_col,
                                     extra: ::core::option::Option::None,
                                     scope: #p::default_hop_scope::<#target>(),
@@ -500,6 +504,7 @@ impl Generator<'_> {
                                         key: ::core::option::Option::None,
                                         from_col: <#model as #p::Keyed>::KEY_COLUMN,
                                         to_table: #join,
+                                        model: ::core::option::Option::None,
                                         to_col: #self_col,
                                         extra: ::core::option::Option::None,
                                         scope: #p::HopScope::default(),
@@ -510,6 +515,7 @@ impl Generator<'_> {
                                         key: ::core::option::Option::None,
                                         from_col: #other_col,
                                         to_table: <#target as #p::Model>::TABLE,
+                                        model: ::core::option::Option::Some(<#target as #p::Model>::NAME),
                                         to_col: <#target as #p::Keyed>::KEY_COLUMN,
                                         extra: ::core::option::Option::None,
                                         scope: #p::default_hop_scope::<#target>(),
@@ -579,6 +585,7 @@ impl Generator<'_> {
                                     key: ::core::option::Option::None,
                                     from_col: #from_col,
                                     to_table: <#target as #p::Model>::TABLE,
+                                    model: ::core::option::Option::Some(<#target as #p::Model>::NAME),
                                     to_col: #column,
                                     extra: ::core::option::Option::None,
                                     scope: #p::default_hop_scope::<#target>(),
@@ -724,6 +731,10 @@ impl Generator<'_> {
                 .scope_with
                 .as_ref()
                 .map(|_| quote! { const OWNER_SCOPED: bool = true; });
+            let has_scope = (relation.scope.is_some()
+                || relation.scope_with.is_some()
+                || relation.scope_on.is_some())
+            .then(|| quote! { const HAS_SCOPE: bool = true; });
             let through_flag = relation.through.is_some();
             let kind_name = match (relation.kind, relation.through.is_some()) {
                 (RelationKind::BelongsTo, _) => "belongs_to",
@@ -1026,6 +1037,7 @@ impl Generator<'_> {
                     fn source_key(__source: &#model) -> ::core::option::Option<Self::Key> {
                         #source_key
                     }
+                    #has_scope
                     #owner_scoped_const
                     #owner_scope
                     #through_merge
@@ -1104,7 +1116,18 @@ impl Generator<'_> {
                                 quote! { const SOURCE_NAME: &'static str = #text; }
                             };
                         let via = if relation.source_type.is_some() {
-                            quote!(#p::MorphVia)
+                            let field =
+                                relation
+                                    .source
+                                    .clone()
+                                    .unwrap_or_else(|| match relation.kind {
+                                        RelationKind::HasMany => {
+                                            format_ident!("{}", singular(&name.unraw().to_string()))
+                                        }
+                                        _ => name.clone(),
+                                    });
+                            let hash = rel_hash(&field.unraw().to_string());
+                            quote!(#p::MorphVia<<<#through as #p::Relation>::Target as #p::MorphOf<#hash>>::Field>)
                         } else {
                             let source_name =
                                 relation

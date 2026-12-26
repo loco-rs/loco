@@ -747,7 +747,9 @@ with `inverse_of = false`; and none that is a plural name (`Comment::post` needs
 `has_inverse(..)` and `inverse_of(..)` report the one found, a nested child counts its owner as present, and
 a `Graph` counts through it. **Unlike Rails, only a written `inverse_of` fills the slot**: the slot is part of
 the loaded row's type, and a macro cannot read the other model. Only an inverse that reaches one
-row is filled. A polymorphic inverse (`as = subject`) is filled too: a note loaded through its author reads `note.subject()` from the author, with no statement.
+row is filled, and it is filled with the row's own owner: when the query returns rows of another one
+(`author.related(Author::books).unscope(Clause::Where)`), their owners are read with one more statement, and a row
+without an owner holds none. A polymorphic inverse (`as = subject`) is filled too: a note loaded through its author reads `note.subject()` from the author, with no statement.
 Corpus app `inverses`.
 
 ```rust

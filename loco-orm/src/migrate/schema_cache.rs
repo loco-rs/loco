@@ -6,9 +6,109 @@ use std::sync::Arc;
 
 use loco_orm_macros::boxed;
 
+use super::ledger::LEDGER;
+use crate::ast::Statement;
 use crate::error::Result;
-use crate::exec::CachedColumn;
-use crate::exec::Db;
+use crate::exec::{CachedColumn, Db, Erased, Executor, SchemaCacheDump};
+
+/// Rails `connection.schema_version`: the newest migration the database has, `0` when none ran.
+async fn schema_version(db: &Erased<'_>) -> Result<i64> {
+    async fn number(db: &Erased<'_>, sql: &str) -> Result<i64> {
+        let rows = db
+            .__fetch(Statement {
+                skip_cache: true,
+                internal: true,
+                ..Statement::raw(sql.to_owned(), Vec::new())
+            })
+            .await?;
+        let first = rows.first().map(|row| row.get_i64(0)).transpose()?;
+        Ok(first.flatten().unwrap_or(0))
+    }
+    let ledgers = db.__hooks().map_or_else(
+        || vec![LEDGER.to_owned()],
+        |hooks| hooks.own_tables.ledgers(),
+    );
+    let postgres = db.dialect() == crate::error::Dialect::Postgres;
+    for ledger in ledgers {
+        let (name, table) = (
+            crate::render::quote::text(&ledger),
+            crate::render::ddl::quote(&ledger),
+        );
+        let exists = if postgres {
+            format!("SELECT count(*)::int8 FROM information_schema.tables WHERE table_name = {name} AND table_schema = ANY (current_schemas(false))")
+        } else {
+            format!("SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = {name}")
+        };
+        if number(db, &exists).await? > 0 {
+            let version = if postgres {
+                "version::int8"
+            } else {
+                "CAST(version AS INTEGER)"
+            };
+            return number(db, &format!("SELECT MAX({version}) FROM {table}")).await;
+        }
+    }
+    Ok(0)
+}
+
+/// Whether a dump made at `version` is of the schema the database has now. A warning says why not. A dump
+/// without a version is taken as current.
+async fn is_current(db: &Erased<'_>, version: Option<i64>, name: &str) -> bool {
+    let Some(version) = version else {
+        return true;
+    };
+    match schema_version(db).await {
+        Ok(current) if current == version => true,
+        Ok(current) => {
+            tracing::warn!(
+                "Ignoring {name} because it has expired. The current schema version is {current}, but the one in the schema cache file is {version}."
+            );
+            false
+        }
+        Err(e) => {
+            tracing::warn!("Failed to validate the schema cache because of {e}");
+            false
+        }
+    }
+}
+
+/// Load the pool's `schema_cache_path`, unless that was done: a missing, blank, unreadable or expired
+/// file leaves the cache to fill from the database.
+pub async fn load_schema_file(db: &Erased<'_>) {
+    let Some(hooks) = db.__hooks() else { return };
+    let Some(path) = hooks.schema_file.take() else {
+        return;
+    };
+    let name = path.display().to_string();
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) if text.trim().is_empty() => return,
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return,
+        Err(e) => return tracing::warn!("Ignoring {name}: {e}"),
+    };
+    let dump = match SchemaCacheDump::read(&text) {
+        Ok(dump) => dump,
+        Err(e) => return tracing::warn!("Ignoring {name}: {e}"),
+    };
+    if hooks.schema_file.checked() && !is_current(db, dump.version, &name).await {
+        return;
+    }
+    hooks.load_schema_cache(dump);
+    let changed = std::mem::take(&mut *hooks.schema_file.forgotten());
+    for table in changed {
+        hooks.forget_table(&table);
+    }
+}
+
+/// After a miss: load the schema cache's file when that was not done yet, and say whether to look again.
+#[inline]
+pub async fn schema_file_read<E: Executor>(db: &E) -> bool {
+    if db.__hooks().is_none_or(|hooks| hooks.schema_file.loaded()) {
+        return false;
+    }
+    Box::pin(load_schema_file(&Erased::new(db))).await;
+    true
+}
 
 impl Db {
     /// Rails `schema_cache.columns_hash(table)`: the table's columns, read once and kept until
@@ -19,20 +119,15 @@ impl Db {
         if let Some(hit) = self.cached_table_columns(table) {
             return Ok(hit);
         }
+        if schema_file_read(self).await
+            && let Some(hit) = self.cached_table_columns(table)
+        {
+            return Ok(hit);
+        }
         let read = super::reflect::Reflect::schema(self).columns(table).await?;
-        let columns: Vec<CachedColumn> = read
-            .into_iter()
-            .map(|c| CachedColumn {
-                name: c.name,
-                sql_type: c.sql_type,
-                null: c.null,
-                default: c.default.map(|d| match d {
-                    super::reflect::DbDefault::Literal(t)
-                    | super::reflect::DbDefault::Expression(t) => t,
-                }),
-                primary_key: c.primary_key,
-            })
-            .collect();
+        let dialect = self.dialect();
+        let columns = read.into_iter().map(|c| cached_column(c, dialect));
+        let columns: Vec<CachedColumn> = columns.collect();
         let columns = Arc::new(columns);
         self.store_table_columns(table, Arc::clone(&columns));
         Ok(columns)
@@ -42,30 +137,46 @@ impl Db {
     /// answers the schema version the database is at (`0` when no migration ran).
     #[boxed]
     pub async fn schema_cache_version(&self) -> Result<i64> {
-        self.load_schema_cache_file();
-        let (exists, newest) = if self.dialect() == crate::error::Dialect::Postgres {
-            (
-                "SELECT count(*)::int8 FROM information_schema.tables WHERE table_name = 'schema_migrations' AND table_schema = ANY (current_schemas(false))",
-                "SELECT MAX(version::int8) FROM schema_migrations",
-            )
-        } else {
-            (
-                "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'",
-                "SELECT MAX(CAST(version AS INTEGER)) FROM schema_migrations",
-            )
+        schema_file_read(self).await;
+        schema_version(&Erased::new(self)).await
+    }
+
+    /// Rails `schema_cache.dump_to`: the schema this pool has read for itself (the columns, the unique
+    /// indexes a validation checks and the column defaults `unsaved` reads) as JSON text, to keep in a
+    /// file and hand to [`Db::load_schema_cache`] at boot, or to name as `ConnectOptions::schema_cache_path`.
+    /// It is marked with the schema version the database is at.
+    #[boxed]
+    pub async fn dump_schema_cache(&self) -> Result<String> {
+        let version = schema_version(&Erased::new(self)).await?;
+        Ok(self
+            .__hooks()
+            .map(|hooks| hooks.dump_schema_cache(version))
+            .unwrap_or_default())
+    }
+
+    /// Rails `schema_cache` loaded from a dump (`config.active_record.schema_cache_path`): the
+    /// tables in `text` are answered from it, so the first write to each sends no reflection
+    /// statement. `false`, with a warning in the log, when the dump is of another schema version than the
+    /// database's: nothing is loaded then. `ConnectOptions::check_schema_cache_dump_version(false)`
+    /// loads it unseen.
+    ///
+    /// # Errors
+    /// `Error::Configuration` when `text` is not a dump.
+    #[boxed]
+    pub async fn load_schema_cache(&self, text: &str) -> Result<bool> {
+        let dump = SchemaCacheDump::read(text)?;
+        let Some(hooks) = self.__hooks() else {
+            return Ok(false);
         };
-        let has = crate::raw::query::<(i64,)>(exists)
-            .__in_first(self)
-            .await?
-            .is_some_and(|(n,)| n > 0);
-        if !has {
-            return Ok(0);
+        if hooks.schema_file.checked()
+            && !is_current(&Erased::new(self), dump.version, "a schema cache dump").await
+        {
+            return Ok(false);
         }
-        Ok(crate::raw::query::<(Option<i64>,)>(newest)
-            .__in_first(self)
-            .await?
-            .and_then(|(v,)| v)
-            .unwrap_or(0))
+        // This is the pool's cache now: a file it was to be read from is not looked at any more.
+        hooks.schema_file.take();
+        hooks.load_schema_cache(dump);
+        Ok(true)
     }
 
     /// Rails `schema_cache.columns_hash?(table)`: whether [`Db::columns_hash`] has read `table` already
@@ -117,7 +228,8 @@ pub struct CachedIndex {
 /// The dump a [`SchemaCache`] reads and writes (Rails writes YAML or Marshal; this is the same content in JSON).
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct CacheFile {
-    version: u32,
+    #[serde(default)]
+    version: Option<i64>,
     columns: BTreeMap<String, Vec<CachedColumn>>,
     primary_keys: BTreeMap<String, Option<Vec<String>>>,
     data_sources: BTreeMap<String, bool>,
@@ -142,6 +254,13 @@ impl SchemaCache {
         Self::default()
     }
 
+    /// Rails `schema_cache.schema_version`: the schema version the cache was dumped at, for one that came from
+    /// a file or was written to one.
+    #[must_use]
+    pub const fn version(&self) -> Option<i64> {
+        self.file.version
+    }
+
     /// Rails `ActiveRecord.schema_cache_ignored_tables`: tables a dump leaves out and the cache answers as if
     /// they did not exist.
     #[must_use]
@@ -163,8 +282,9 @@ impl SchemaCache {
     }
 
     /// Rails `column.fetch_cast_type(connection)` of a cached column: the type symbol the adapter's type map gives its
-    /// declared type (`string` for `varchar`). SQLite looks the string up with no statement; PostgreSQL resolves the
-    /// declared type against the catalog first (one `SCHEMA` statement, as Rails' `lookup_cast_type` does).
+    /// declared type (`string` for `varchar`). A dump holds it. For a column of a dump written without it (Rails 8.0's),
+    /// PostgreSQL resolves the declared type against the catalog (one `SCHEMA` statement, as Rails' `lookup_cast_type`
+    /// does); SQLite needs no statement.
     #[boxed]
     pub async fn fetch_cast_type(
         &mut self,
@@ -176,14 +296,16 @@ impl SchemaCache {
         let Some(found) = columns.iter().find(|c| c.name == column) else {
             return Ok(None);
         };
+        if found.cast_type.is_some() {
+            return Ok(found.cast_type.clone());
+        }
         if db.dialect() == crate::error::Dialect::Postgres {
             crate::raw::query::<(i64,)>("SELECT $1::text::regtype::oid::int8")
                 .bind(found.sql_type.clone())
                 .__in_first(db)
                 .await?;
-            return Ok(Some(super::reflect::rails_type_of(&found.sql_type)));
         }
-        Ok(super::reflect::sqlite_lookup_type(&found.sql_type).map(str::to_owned))
+        Ok(cast_type(&found.sql_type, db.dialect()))
     }
 
     /// Rails `size`: how many entries the cache holds.
@@ -225,10 +347,12 @@ impl SchemaCache {
                 dialect: db.dialect(),
                 statement: None,
                 connection_pool: None,
+                binds: None,
             }));
         }
         let read = super::reflect::Reflect::schema(db).columns(table).await?;
-        let columns: Vec<CachedColumn> = read.into_iter().map(cached_column).collect();
+        let columns = read.into_iter().map(|c| cached_column(c, db.dialect()));
+        let columns: Vec<CachedColumn> = columns.collect();
         self.file.columns.insert(table.to_owned(), columns.clone());
         Ok(columns)
     }
@@ -315,13 +439,15 @@ impl SchemaCache {
         Ok(())
     }
 
-    /// Rails `dump_to(filename)`: fill the cache from `db` ([`add_all`](Self::add_all)) and write it to `path`,
-    /// creating the directory; gzip when the path ends in `.gz` (the same bytes every time).
+    /// Rails `dump_to(filename)`: fill a fresh cache from `db` ([`add_all`](Self::add_all)) and write it to `path`
+    /// with the schema version the database is at, creating the directory; gzip when the path ends in `.gz` (the
+    /// same bytes every time).
     #[boxed]
     pub async fn dump_to(&mut self, db: &Db, path: &Path) -> Result<()> {
+        self.clear();
+        self.file.version = Some(schema_version(&Erased::new(db)).await?);
         self.add_all(db).await?;
         let mut file = self.file.clone();
-        file.version = 1;
         for table in &self.ignored {
             file.columns.remove(table);
             file.primary_keys.remove(table);
@@ -347,7 +473,21 @@ impl SchemaCache {
         std::fs::write(path, bytes).map_err(|e| super::files::io(path, &e))
     }
 
-    /// Rails `load!` of a dump file (gunzipped when the path ends in `.gz`).
+    /// [`load`](Self::load) for `db`, as Rails' `load!` with `check_schema_cache_dump_version`: `None`, with a
+    /// warning in the log, when the file was dumped at another schema version than the database is at.
+    ///
+    /// # Errors
+    /// The file cannot be read or is not a schema cache dump.
+    #[boxed]
+    pub async fn load_current(db: &Db, path: &Path) -> Result<Option<Self>> {
+        let cache = Self::load(path)?;
+        let name = path.display().to_string();
+        let current = is_current(&Erased::new(db), cache.file.version, &name).await;
+        Ok(current.then_some(cache))
+    }
+
+    /// Rails `load!` of a dump file (gunzipped when the path ends in `.gz`), whatever schema version it was
+    /// dumped at ([`version`](Self::version), [`load_current`](Self::load_current)).
     ///
     /// # Errors
     /// The file cannot be read or is not a schema cache dump.
@@ -380,8 +520,19 @@ fn is_gzip(path: &Path) -> bool {
     path.extension().is_some_and(|e| e == "gz")
 }
 
-fn cached_column(c: super::reflect::DbColumn) -> CachedColumn {
+/// The type symbol the adapter's type map gives a declared type.
+fn cast_type(declared: &str, dialect: crate::error::Dialect) -> Option<String> {
+    match dialect {
+        crate::error::Dialect::Postgres => Some(super::reflect::rails_type_of(declared)),
+        crate::error::Dialect::Sqlite => {
+            super::reflect::sqlite_lookup_type(declared).map(str::to_owned)
+        }
+    }
+}
+
+fn cached_column(c: super::reflect::DbColumn, dialect: crate::error::Dialect) -> CachedColumn {
     CachedColumn {
+        cast_type: cast_type(&c.sql_type, dialect),
         name: c.name,
         sql_type: c.sql_type,
         null: c.null,
@@ -401,7 +552,7 @@ fn rails_yaml(_text: &[u8]) -> crate::error::Result<CacheFile> {
 }
 
 /// A dump Rails wrote as YAML (`!ruby/object:ActiveRecord::ConnectionAdapters::SchemaCache`): the object tags are
-/// dropped and the members read as plain data. `columns_hash` and `version` are ignored (a 5.1 dump has no indexes;
+/// dropped and the members read as plain data. `columns_hash` is ignored (a 5.1 dump has no indexes;
 /// that table then misses the cache and is read from the database).
 #[cfg(feature = "yaml")]
 #[allow(clippy::too_many_lines, reason = "one flat sequence of steps")]
@@ -435,7 +586,7 @@ fn rails_yaml(text: &[u8]) -> crate::error::Result<CacheFile> {
             .unwrap_or_default()
     };
     let mut file = CacheFile {
-        version: 1,
+        version: text_of(root.get("version")).and_then(|v| v.parse().ok()),
         ..CacheFile::default()
     };
     for (table, v) in member("primary_keys") {
@@ -476,6 +627,7 @@ fn rails_yaml(text: &[u8]) -> crate::error::Result<CacheFile> {
                             .unwrap_or_default(),
                             null: c.get("null").and_then(Value::as_bool).unwrap_or(true),
                             default: text_of(c.get("default")),
+                            cast_type: None,
                             name,
                         })
                     })

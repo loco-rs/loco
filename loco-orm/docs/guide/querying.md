@@ -334,6 +334,9 @@ with the operators of [section 3.3](#33-and-or-not) and nothing else. A list is 
 `Cond::any_of(list)` (OR; an empty list is `Cond::never()`, so the query matches
 nothing and sends no statement).
 
+A chain of `&` or `|` may be of any length. Conditions nested more than 1000 levels deep (`((a | b) & c) | d ..`), and arithmetic more than 250 levels deep, are
+`Error::Configuration` when the query runs.
+
 Conditions on the same model keep its type through `&` and `|`, so a named
 condition is an ordinary function returning `Cond<Book>`:
 
@@ -545,7 +548,8 @@ let one: Option<String> = Book::filter(Book::views.gt(1000)).select(Book::title)
 # Ok(()) }
 ```
 
-This is Rails' `select`, and `pluck` and `pick` of a query without `includes`. Rails `select(:isbn)` returns `Book`
+This is Rails' `select`, and `pluck` and `pick` of a query without `includes` or `eager_load`: `select(..)` has one row per
+record there and `pluck` one per joined row. Rails `select(:isbn)` returns `Book`
 objects whose other attributes raise `MissingAttributeError` when read; Loco returns
 `Vec<String>`.
 
@@ -1811,8 +1815,8 @@ let once: Option<i64> = Line::query()
 ```
 
 Rails' `limit(4).count(:firm_id)` counts the non-NULL values of the first four rows. Select the
-column and call `count_values`: the window (`order`, `limit`, `offset`) is applied first and
-`COUNT(column)` runs over the result. `count` counts the rows of the window, NULLs included.
+column and call `count_values` or `count`: the window (`order`, `limit`, `offset`) is applied first and
+`COUNT(column)` runs over the result. `size` counts the rows of the window, NULLs included.
 
 ```rust
 # use loco_orm::prelude::*;
@@ -1927,7 +1931,8 @@ equality conditions of a scope are the default values of a new row, as in Rails.
 `Model::unscoped()` is a query without the scope. `.unscope(..)` removes part of what the
 query holds, the scope's included: a `Clause` (`Where`, `Order`, `Limit`, `Offset`,
 `Distinct`, `Lock`, `Having`), a column (every condition on it), or a tuple of up to four
-of these. `unscope_joins()` and `unscope_loads()` drop the joins and the preloads.
+of these. `unscope_joins()` drops the joins, one written as text included, and leaves an `eager_load` its own;
+`unscope_loads()` drops the preloads, and the joins that `eager_load` added.
 `Query::raw()` is the query the scope never touches.
 
 ```rust
@@ -2117,7 +2122,8 @@ statement.
 A `Query` is a description, not a collection: it holds no rows, so it is never `loaded?` and each
 predicate is one statement. `size` is `COUNT(*)` (a `limit` is respected), `is_empty` and `has_none`
 are one `SELECT 1 .. LIMIT 1` (and none at all after `limit(0)`), `many` and `exactly_one` count at
-most two rows. `take` is `LIMIT 1` without the primary-key order `first` adds.
+most two rows. All of them count records: under the `eager_load` of a `has_many`, whose join repeats a
+record, `size` is `COUNT(DISTINCT "posts"."id")`. `take` is `LIMIT 1` without the primary-key order `first` adds.
 
 `load(db)` is Rails' `load`: it returns a `Loaded` handle holding the rows. Its predicates read
 them and send nothing; `reset()` forgets them.
@@ -2188,6 +2194,8 @@ let names = groups()
     .await?;
 let locked = Item::query().lock().merge(Item::query().limit(2));
 assert!(locked.locked());
+let plain = locked.unlocked(); // Rails `lock(false)`
+# let _ = plain.to_sql(db.dialect())?;
 # Ok(()) }
 ```
 
@@ -2257,7 +2265,9 @@ so Rails' behaviour for it is guaranteed by the type.
 
 Rails' `size`, `empty?` and `many?` also work on a relation that carries a `select(..)`; a typed
 select has the same three predicates (`COUNT(*)` over the select as it is, a distinct included;
-`SELECT 1 .. LIMIT 1`; a count capped at two). A subquery condition is `in_query` over a one-column
+`SELECT 1 .. LIMIT 1`; a count capped at two). As in Rails, `count` differs from `size` when one column
+is selected: `Thing::query().select(Thing::kind).count()` is `COUNT("things"."kind")`, which leaves a
+NULL out, and `many` and `exactly_one` count the same way. A subquery condition is `in_query` over a one-column
 select, and Rails' `relation.first_or_create { block }` is `first_or_create_with(|| shape, db)`:
 
 ```rust
@@ -2624,6 +2634,9 @@ does not compile). The columns must include the primary key or cover a full uniq
 expression index does not count), or the walk fails with `Error::Configuration` ("`:cursor` must include a
 primary key or other unique column(s)"). The indexes are read once per pool; `db.clear_schema_cache()`
 makes the next walk read them again after you change one.
+
+`in_batches().record_count()` and `.batch_count()` say how many rows and how many batches the walk hands over, with one
+`COUNT`: Rails' `find_each.size` and `find_in_batches.size`.
 
 The condition for the next batch is Rails' own: `a > ? OR a = ? AND b < ?` (strict on every column
 but the last, each in its column's direction), on both databases. A query that carries an order of its
@@ -3819,7 +3832,7 @@ Public names the topics of this page use that no earlier section names. Each is 
 | `group_values` | Rails `group_values`: the columns the query groups by, by name. |
 | `ids_async` | Start reading the keys in the background (Rails `async_ids`). |
 | `insert_dot` | The Graphviz text of an `INSERT` into this query's table (no values yet). |
-| `is_empty_scope` | Rails `empty_scope?`: the query has nothing the model's own scope does not. |
+| `is_empty_scope` | Rails `empty_scope?`: the query says nothing, as `unscoped()`; `false` for a model with a default scope. |
 | `last_or_fail` | The last row by key order, or `Error::NotFound` (Rails `last!`). |
 | `limit_value` | The row limit (Rails `limit_value`, Arel `taken`): `None` without one. |
 | `maximum_async` | Start `MAX(expr)` in the background (Rails `async_maximum`). |

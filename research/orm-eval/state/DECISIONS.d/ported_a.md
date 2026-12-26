@@ -9,3 +9,4 @@
 | D4902 | the time of `authenticate_by` is compared as Rails compares it | [D4902](../decisions/D4902.md) |
 | D4903 | `use_transactional_tests` is `na(R14)` | [D4903](../decisions/D4903.md) |
 | D4904 | `Model.new` with a default scope is read from the unsaved record | [D4904](../decisions/D4904.md) |
+| D4940 | small differences from Rails, and what stays a gap | [D4940](../decisions/D4940.md) |

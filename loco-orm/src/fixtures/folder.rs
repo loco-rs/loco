@@ -21,13 +21,14 @@ use loco_orm_macros::boxed;
 
 use super::{
     bind_of, check_foreign_keys, collect_yml, disable_referential_integrity, identify,
-    identify_uuid, interpolate, parse, plain, restore_referential_integrity, scalar_text, Row,
+    identify_uuid, interpolate, parse, plain, restore_referential_integrity, scalar_text,
+    FixtureRecord, Row,
 };
 use crate::ast::Statement;
 use crate::error::{Error, Result};
 use crate::exec::{atomically, Dialect, Erased, Executor, Primary};
 use crate::migrate::reflect::{DbColumn, DbColumnType, DbForeignKey, Reflect};
-use crate::model::{ColumnInfo, Keyed};
+use crate::model::{ColumnInfo, Keyed, Model};
 use crate::render::quote::{ident, ident_list};
 use crate::types::{Bind, Element, Id, LogicalType, Timestamp};
 
@@ -173,38 +174,40 @@ impl FixtureFolder {
         Ok(())
     }
 
-    /// The `M` row labelled `label` (Rails' `posts(:hello)`): found by the `id` the row gives,
+    /// The row labelled `label` (Rails' `posts(:hello)`): found by the `id` the row gives,
     /// else by `identify(label)`.
     ///
     /// # Errors
-    /// No such label in `M`'s file, or no such row in the database.
-    pub async fn get<M, E>(&self, label: &str, db: &E) -> Result<M>
+    /// No such label in the model's file, or no such row in the database.
+    pub async fn get<R, E>(&self, label: &str, db: &E) -> Result<R>
     where
-        M: Keyed<Key = Id<M>>,
+        R: FixtureRecord,
+        R::Model: Keyed<Key = Id<R::Model>>,
         E: Executor,
     {
         let row = self
             .tables
             .iter()
-            .filter(|t| t.table == M::TABLE)
+            .filter(|t| t.table == <R::Model>::TABLE)
             .find_map(|t| t.rows.iter().find(|r| r.label == label));
         let Some(row) = row else {
             return Err(Error::not_found_where(
-                M::NAME,
+                <R::Model>::NAME,
                 Some(format!(
                     "No fixture named '{label}' found for fixture set '{}'",
-                    M::TABLE
+                    <R::Model>::TABLE
                 )),
             ));
         };
         let given = row
             .values
-            .get(M::KEY_COLUMN)
+            .get(<R::Model>::KEY_COLUMN)
             .and_then(scalar_text)
             .and_then(|text| text.parse::<i64>().ok());
-        M::unscoped()
+        <R::Model>::unscoped()
             .__in_find(Id::new(given.unwrap_or_else(|| identify(label))), db)
             .await
+            .map(R::of_fixture)
     }
 }
 

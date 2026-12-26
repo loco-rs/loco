@@ -6,6 +6,10 @@ use loco_orm_macros::SharedClone;
 use crate::types::{Bind, LogicalType};
 
 pub mod ddl;
+mod logic;
+
+pub use logic::Logic;
+pub(crate) use logic::{DEEPEST, TALLEST};
 
 /// A binary operator.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -279,6 +283,10 @@ pub enum Node {
     /// A function the caller names, written as given with its arguments (Rails `Arel::Nodes::NamedFunction`).
     Call(String, Vec<Self>),
     Binary(Box<Self>, BinOp, Box<Self>),
+    /// A long chain of `AND` or `OR`, which [`Node::and`] and [`Node::or`] make of many conditions.
+    Logic(Box<Logic>),
+    /// Conditions or arithmetic nested deeper than a statement can be; an error when it is written.
+    TooDeep,
     Not(Box<Self>),
     /// Bitwise complement, `~expr`.
     BitNot(Box<Self>),
@@ -387,6 +395,11 @@ pub enum Node {
 }
 
 impl Node {
+    /// A text with nothing in it (`raw_expr("")`), which Rails' `compact_blank` drops from a list.
+    pub fn is_blank(&self) -> bool {
+        matches!(self, Self::Fragment { text, .. } if text.trim().is_empty())
+    }
+
     /// `expr IN (list)`, or `NOT IN` when `negated`.
     pub(crate) fn within(expr: Self, list: Vec<Self>, negated: bool) -> Self {
         Self::In {
@@ -422,6 +435,55 @@ impl Node {
         }
     }
 
+    /// Whether the value of an expression may be computed over all rows.
+    fn may_aggregate(&self) -> bool {
+        let any = |nodes: &[Self]| nodes.iter().any(Self::may_aggregate);
+        self.is_aggregate()
+            || match self {
+                Self::Fragment { text, .. } => text.contains('('),
+                Self::Call(..) => true,
+                Self::Func(_, args) | Self::Row(args) => any(args),
+                Self::Binary(a, _, b)
+                | Self::Distinct {
+                    left: a, right: b, ..
+                } => a.may_aggregate() || b.may_aggregate(),
+                Self::Logic(long) => long.items.iter().any(Self::may_aggregate),
+                Self::Not(a)
+                | Self::BitNot(a)
+                | Self::IsNull(a)
+                | Self::IsNotNull(a)
+                | Self::Flat(a)
+                | Self::Cast(a, _)
+                | Self::Aliased(a, _)
+                | Self::Keyed(a, _)
+                | Self::Collate(a, _)
+                | Self::StartsWith { expr: a, .. }
+                | Self::EndsWith { expr: a, .. }
+                | Self::Contains { expr: a, .. } => a.may_aggregate(),
+                Self::Like { expr, pattern, .. } | Self::Regexp { expr, pattern, .. } => {
+                    expr.may_aggregate() || pattern.may_aggregate()
+                }
+                Self::In { expr, list, .. } => expr.may_aggregate() || any(list),
+                Self::Between { expr, low, high } => {
+                    expr.may_aggregate() || low.may_aggregate() || high.may_aggregate()
+                }
+                Self::Case {
+                    operand,
+                    arms,
+                    otherwise,
+                } => {
+                    [operand, otherwise]
+                        .into_iter()
+                        .flatten()
+                        .any(|n| n.may_aggregate())
+                        || arms
+                            .iter()
+                            .any(|(when, then)| when.may_aggregate() || then.may_aggregate())
+                }
+                _ => false,
+            }
+    }
+
     /// Apply `wrap` to the function call inside the casts and names around it, so
     /// `CAST(SUM(x) AS BIGINT)` becomes `CAST(SUM(x) OVER (…) AS BIGINT)`.
     #[must_use]
@@ -439,7 +501,7 @@ impl Node {
         match (self.truth(), other.truth()) {
             (Some(true), _) | (_, Some(false)) => other,
             (Some(false), _) | (_, Some(true)) => self,
-            (None, None) => Self::Binary(Box::new(self), BinOp::And, Box::new(other)),
+            (None, None) => self.joined(BinOp::And, other),
         }
     }
 
@@ -459,6 +521,7 @@ impl Node {
                     .collect::<Option<_>>()?,
             ),
             Self::Binary(l, op, r) => Self::Binary(sub(l)?, *op, sub(r)?),
+            Self::Logic(long) => Self::Logic(Box::new(long.try_map(|n| n.retable(from, to))?)),
             Self::Not(e) => Self::Not(sub(e)?),
             Self::IsNull(e) => Self::IsNull(sub(e)?),
             Self::IsNotNull(e) => Self::IsNotNull(sub(e)?),
@@ -546,10 +609,15 @@ impl Node {
                     left.without_conditions_on(table, column),
                     right.without_conditions_on(table, column),
                 ) {
-                    (Some(a), Some(b)) => Some(Self::Binary(Box::new(a), BinOp::And, Box::new(b))),
+                    (Some(a), Some(b)) => Some(a.joined(BinOp::And, b)),
                     (a, b) => a.or(b),
                 }
             }
+            Self::Logic(long) if long.op == BinOp::And => long
+                .items
+                .into_iter()
+                .filter_map(|n| n.without_conditions_on(table, column))
+                .reduce(|a, b| a.joined(BinOp::And, b)),
             other if other.tests_column(table, column) => None,
             other => Some(other),
         }
@@ -586,6 +654,9 @@ impl Node {
             Self::Binary(left, BinOp::Or, right) => {
                 left.tests_column(table, column) && right.tests_column(table, column)
             }
+            Self::Logic(long) if long.op == BinOp::Or || long.items.len() == 1 => {
+                long.items.iter().all(|n| n.tests_column(table, column))
+            }
             _ => false,
         }
     }
@@ -605,6 +676,9 @@ impl Node {
                 let mut all = left.terms();
                 all.extend(right.terms());
                 all
+            }
+            Self::Logic(long) if long.op == BinOp::And => {
+                long.items.into_iter().flat_map(Self::terms).collect()
             }
             other => vec![other],
         }
@@ -649,6 +723,7 @@ impl Node {
                 a.collect_columns(out);
                 b.collect_columns(out);
             }
+            Self::Logic(long) => long.items.iter().for_each(|n| n.collect_columns(out)),
             Self::Not(a) | Self::BitNot(a) | Self::IsNull(a) | Self::IsNotNull(a) => {
                 a.collect_columns(out);
             }
@@ -687,7 +762,7 @@ impl Node {
         match (self.truth(), other.truth()) {
             (Some(false), _) | (_, Some(true)) => other,
             (Some(true), _) | (_, Some(false)) => self,
-            (None, None) => Self::Binary(Box::new(self), BinOp::Or, Box::new(other)),
+            (None, None) => self.joined(BinOp::Or, other),
         }
     }
 
@@ -695,14 +770,14 @@ impl Node {
     #[must_use]
     pub fn or_flat(self, other: Self) -> Self {
         let flat = |n: Self| {
-            if matches!(n, Self::Binary(_, BinOp::And, _)) {
+            if n.is_logic(BinOp::And) {
                 Self::Flat(Box::new(n))
             } else {
                 n
             }
         };
         match (self.truth(), other.truth()) {
-            (None, None) => Self::Binary(Box::new(flat(self)), BinOp::Or, Box::new(flat(other))),
+            (None, None) => flat(self).joined(BinOp::Or, flat(other)),
             _ => self.or(other),
         }
     }
@@ -721,7 +796,7 @@ impl Node {
                 list,
                 negated: !negated,
             },
-            other => Self::Not(Box::new(other)),
+            other => other.not(),
         }
     }
 
@@ -745,6 +820,9 @@ impl Node {
             Self::Const(false) | Self::NoRows => true,
             Self::Binary(left, BinOp::And, right) => {
                 left.matches_nothing() || right.matches_nothing()
+            }
+            Self::Logic(long) if long.op == BinOp::And => {
+                long.items.iter().any(Self::matches_nothing)
             }
             _ => self.truth() == Some(false),
         }
@@ -772,6 +850,14 @@ impl Node {
                     a && b
                 }
             }
+            Self::Logic(long) => {
+                let mut items = long.items.iter();
+                if matches!(long.op, BinOp::And) == holds {
+                    items.any(|n| n.narrows_when(holds))
+                } else {
+                    items.all(|n| n.narrows_when(holds))
+                }
+            }
             _ => self
                 .truth()
                 .map_or_else(|| self.reads_the_row(), |truth| truth != holds),
@@ -784,6 +870,7 @@ impl Node {
         match self {
             Self::Const(_) | Self::NoRows | Self::Bind(_) => false,
             Self::Binary(a, _, b) => a.reads_the_row() || b.reads_the_row(),
+            Self::Logic(long) => long.items.iter().any(Self::reads_the_row),
             Self::Distinct { left, right, .. } => left.reads_the_row() || right.reads_the_row(),
             Self::Not(a)
             | Self::BitNot(a)
@@ -810,6 +897,12 @@ impl Node {
     /// A binary comparison or arithmetic node.
     #[must_use]
     pub fn binary(self, op: BinOp, other: Self) -> Self {
+        if matches!(self, Self::TooDeep) || matches!(other, Self::TooDeep) {
+            return Self::TooDeep;
+        }
+        if !matches!(op, BinOp::And | BinOp::Or) && self.height().max(other.height()) >= TALLEST {
+            return Self::TooDeep;
+        }
         Self::Binary(Box::new(self), op, Box::new(other))
     }
 
@@ -859,6 +952,10 @@ pub struct JoinAst {
     /// (`None` for an explicit `join_on`); an alias for a taken table is built from it.
     pub assoc: Option<&'static str>,
     pub on: Node,
+    /// A `joins` or `left_joins` asked for it; `unscope_joins` takes that back.
+    pub asked: bool,
+    /// An `eager_load` reads its rows; `unscope_loads` takes that back. One join can be both.
+    pub eager: bool,
 }
 
 /// The strength of a row lock.
@@ -907,6 +1004,40 @@ pub struct CteAst {
     pub text_named: bool,
     /// The body is SQL text written as is, in place of `query`.
     pub raw_body: Option<String>,
+}
+
+/// The model an `eager_load` reads, and how many of the statement's joins cannot repeat its rows.
+#[derive(Clone, Copy)]
+pub struct EagerParent {
+    pub(crate) model: &'static crate::facts::Facts,
+    single: usize,
+}
+
+impl EagerParent {
+    /// The nodes of the model's primary key; none for a model without one.
+    pub(crate) fn key(self) -> Vec<Node> {
+        self.model
+            .columns
+            .iter()
+            .filter(|c| c.primary_key)
+            .map(|c| Node::column(self.model.table, c.name))
+            .collect()
+    }
+}
+
+impl std::fmt::Debug for EagerParent {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("EagerParent")
+            .field(&self.model.name)
+            .field(&self.single)
+            .finish()
+    }
+}
+
+impl PartialEq for EagerParent {
+    fn eq(&self, other: &Self) -> bool {
+        self.model.type_id == other.model.type_id && self.single == other.single
+    }
 }
 
 /// A `SELECT`.
@@ -968,9 +1099,9 @@ pub struct SelectAst {
     pub irreversible: Option<&'static str>,
     /// A raw order text `reverse_order` could not reverse (`Error::IrreversibleOrderText`).
     pub irreversible_text: Option<String>,
-    /// The key column of a query that eager-loads a `has_many` (its join repeats each parent): a counted select reads
-    /// distinct keys (Rails counts `DISTINCT` primary keys of an eager-loading relation).
-    pub eager_key: Option<&'static str>,
+    /// The model of a query that eager-loads a relation: a record its joins repeat is counted and read once
+    /// (Rails counts `DISTINCT` primary keys of an eager-loading relation). See [`SelectAst::repeated`].
+    pub eager_parent: Option<EagerParent>,
     /// Tables named with `references` (Rails `references_values`); the others are read from the conditions and order.
     pub references: Vec<String>,
     /// The polymorphic references a `preload` keeps out of the statement.
@@ -1094,9 +1225,10 @@ pub enum Clause {
     From,
 }
 
-/// Add an `annotate` note to `notes` unless it is there already.
+/// Add an `annotate` note or an optimizer hint to `notes` unless it is there already. A blank one is
+/// dropped (Rails `compact_blank!`), so it never writes an empty comment.
 pub fn add_note(notes: &mut Vec<&'static str>, note: &'static str) {
-    if !notes.contains(&note) {
+    if !note.trim().is_empty() && !notes.contains(&note) {
         notes.push(note);
     }
 }
@@ -1171,7 +1303,7 @@ impl SelectAst {
             pending: None,
             irreversible: None,
             irreversible_text: None,
-            eager_key: None,
+            eager_parent: None,
             references: Vec::new(),
             separate: Vec::new(),
             value_joins: None,
@@ -1224,22 +1356,29 @@ impl SelectAst {
     /// True when the filter is the constant false: the statement can return nothing,
     /// so it is not sent.
     pub fn is_empty_set(&self) -> bool {
+        // A read that strict loading refuses is refused, though it would find nothing.
+        if self.none && self.strict_violation.is_some() {
+            return false;
+        }
         self.none
             || self.limit == Some(0)
             || (self.set_ops.is_empty() && self.filter.as_ref().is_some_and(Node::matches_nothing))
     }
 
-    /// True when the select list is aggregates only, with no `GROUP BY`, `HAVING` or set
-    /// operation and no limit of zero: the statement returns exactly one row whatever the
-    /// filter (`SELECT COUNT(*) .. WHERE 1=0` is `0`), so an empty set must still be sent.
-    pub fn is_aggregate_row(&self) -> bool {
-        !self.none
+    /// True when the statement returns no row, so it need not be sent: the filter lets none
+    /// through and the select list holds no aggregate. One has a row whatever the filter
+    /// (`SELECT COUNT(*) .. WHERE 1=0` is `0`), and SQL text with a `(` may be one. A plain column
+    /// beside it says there is none (Rails `possible_aggregation?`).
+    pub fn answers_nothing(&self) -> bool {
+        let one_row = !self.none
             && self.limit != Some(0)
             && self.group_by.is_empty()
-            && self.having.is_none()
-            && self.set_ops.is_empty()
-            && !self.columns.is_empty()
-            && self.columns.iter().all(Node::is_aggregate)
+            && self.columns.iter().any(Node::may_aggregate)
+            && self
+                .columns
+                .iter()
+                .all(|c| c.may_aggregate() || !c.reads_the_row());
+        self.is_empty_set() && !one_row
     }
 
     /// Match nothing. Kept as a term beside the others (Rails `where("1=0")`): `to_sql` shows
@@ -1248,7 +1387,7 @@ impl SelectAst {
         self.none = true;
         self.filter = Some(match self.filter.take() {
             Some(existing) if existing.matches_nothing() => existing,
-            Some(existing) => Node::Binary(Box::new(existing), BinOp::And, Box::new(Node::NoRows)),
+            Some(existing) => existing.joined(BinOp::And, Node::NoRows),
             None => Node::NoRows,
         });
     }
@@ -1269,6 +1408,77 @@ impl SelectAst {
         if !one_group {
             self.cap(n);
         }
+    }
+
+    /// The joins of an `eager_load` of `model` were added after the first `before`; `many` when
+    /// one of them can match several rows.
+    pub(crate) fn eager_joined(
+        &mut self,
+        model: &'static crate::facts::Facts,
+        before: usize,
+        many: bool,
+    ) {
+        let added = self.join_count() - before;
+        if added == 0 {
+            return;
+        }
+        let single = self.eager_parent.map_or(0, |parent| parent.single);
+        self.eager_parent = Some(EagerParent {
+            model,
+            single: single + if many { 0 } else { added },
+        });
+    }
+
+    /// A query that eager-loads for `parent` is merged in, `added` joins of it; `repeats` when they
+    /// can match several rows. Another model's eager load is only joins here.
+    pub(crate) fn eager_merged(&mut self, parent: EagerParent, added: usize, repeats: bool) {
+        if parent.model.table == self.table {
+            let own = self.eager_parent.map_or(0, |own| own.single);
+            self.eager_parent = Some(EagerParent {
+                model: parent.model,
+                single: own + if repeats { 0 } else { added },
+            });
+        }
+    }
+
+    pub(crate) fn join_count(&self) -> usize {
+        self.joins.len() + self.raw_joins.len()
+    }
+
+    /// The model whose rows an eager-loading select repeats: one of its joins can match several
+    /// rows of another table. `None` when each row is a record of its own.
+    pub(crate) fn repeated(&self) -> Option<EagerParent> {
+        self.eager_parent
+            .filter(|parent| self.join_count() > parent.single)
+    }
+
+    /// Put `COUNT(<last column>)` of this select's rows in place of the select (Rails
+    /// `build_count_subquery`, which names the last selected value).
+    pub(crate) fn counted_last(mut self, distinct: bool) -> Self {
+        let counted = match self.columns.last_mut() {
+            Some(Node::Aliased(_, name)) => Node::AliasRef(name),
+            Some(last) => {
+                let inner = std::mem::replace(last, Node::Star);
+                *last = Node::Keyed(Box::new(inner), 0);
+                Node::Key(0)
+            }
+            None => Node::Star,
+        };
+        let func = if distinct {
+            Func::CountDistinct
+        } else {
+            Func::Count
+        };
+        self.counted_as(Node::Func(func, vec![counted]))
+    }
+
+    /// `SELECT <count> FROM (self) AS "__counted"`, the optimizer hints on the outer select (Rails
+    /// `build_subquery`: `except(:optimizer_hints)` inside, the hints on the counting statement).
+    pub(crate) fn counted_as(mut self, count: Node) -> Self {
+        let hints = std::mem::take(&mut self.optimizer_hints);
+        let mut outer = self.wrapped("__counted", vec![count]);
+        outer.optimizer_hints = hints;
+        outer
     }
 
     /// `SELECT COUNT(<first column>) FROM …` for a select without a window, else
@@ -1821,5 +2031,7 @@ pub const fn plain_join(table: &'static str, on: Node) -> JoinAst {
         lateral: false,
         assoc: None,
         on,
+        asked: true,
+        eager: false,
     }
 }

@@ -78,6 +78,7 @@ const DUMP: &str = r#"// This file is auto-generated from the current state of t
 use loco_orm::migrate::prelude::*;
 
 pub fn schema(s: &mut Schema) {
+    s.compat(Compat::V8_1);
     s.create_table("x1_authors", |t| {
         t.id();
         t.string("name").limit(40).default("anon");
@@ -113,10 +114,7 @@ async fn dump_text(db: &Db) -> Result<String> {
         })
         .collect::<Vec<_>>()
         .join("\n")
-        .replace(
-            "pub fn schema(s: &mut Schema) {\n\n",
-            "pub fn schema(s: &mut Schema) {\n",
-        )
+        .replace("s.compat(Compat::V8_1);\n\n", "s.compat(Compat::V8_1);\n")
         + "\n")
 }
 

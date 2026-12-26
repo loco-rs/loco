@@ -1016,12 +1016,10 @@ async fn calculations__test_pluck_type_cast_with_eager_load_without_table_name_q
     let tx = cx.tx().await;
     // `eager_load` pluck reads the same LEFT OUTER JOINs; no records are built.
     let actual = EnAuthorAddress::query()
-        .eager_load(EnAuthorAddress::author)
-        .eager_load(EnAuthor::books)
+        .eager_load(EnAuthorAddress::author.eager_load(EnAuthor::books))
         .filter(EnBook::last_read.in_list(READ_STATES))
         .order(EnBook::last_read.asc())
-        .select((EnBook::format, EnBook::last_read))
-        .all()
+        .pluck((EnBook::format, EnBook::last_read))
         .on(&tx)
         .await;
     check("L980", &actual);

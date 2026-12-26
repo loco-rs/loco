@@ -9,9 +9,7 @@ use loco_orm::raw;
 use loco_orm::write::tracked::Tracked;
 use loco_orm::Key;
 use loco_orm_conformance::mig::{Mig, Sym};
-use loco_orm_conformance::oracle::{
-    check_held, check_match, known_gap, rails_skipped, Dialect as TestDialect,
-};
+use loco_orm_conformance::oracle::{check_held, check_match, rails_skipped};
 use loco_orm_conformance::prelude::*;
 
 /// `PostgresqlHstoreTest::Hstore` over `hstores`.

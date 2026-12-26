@@ -3,12 +3,13 @@ use std::time::Duration;
 
 use loco_orm::prelude::*;
 use loco_orm::{
-    exec::Deferred, raw, Base, ConnectOptions, DatabaseSelector, Db, DeprecatedAssociations,
-    DeprecationMode, Error, Executor, FixedClock, Registry, Resolver, Role, RoleConfig, Scope,
-    SelectorContext, Session, ShardKey, ShardSelector,
+    exec::Deferred, raw, Base, ConnectOptions, Current, DatabaseSelector, Db,
+    DeprecatedAssociations, DeprecationMode, Error, Executor, FixedClock, Registry, Resolver, Role,
+    RoleConfig, Scope, SelectorContext, Session, ShardKey, ShardSelector, TxOptions,
 };
 
 use super::blocks::{carts, Cart};
+use super::handles::Entry;
 use super::{count, dbs, run, statements, targets, Log};
 
 const ONE: ShardKey = ShardKey("one");
@@ -410,4 +411,125 @@ async fn a_route_says_what_it_refuses() {
     let scope = Scope::new().preventing_writes(true);
     let quiet = registry.route(Base::ROOT, &scope).unwrap();
     assert!(prevents(&quiet));
+}
+
+/// Rails `connects_to database: { main: .., spare: .. }` under `writing_role = :main; reading_role = :spare`: each role runs
+/// on the database connected under its name.
+#[tokio::test]
+async fn a_renamed_role_runs_on_the_database_connected_under_its_name() {
+    let (main, spare) = (Role::Named("main"), Role::Named("spare"));
+    let dbs = [memory().await, memory().await];
+    let ids = dbs.each_ref().map(|db| db.pool_id(Role::Writing));
+    let [first, second] = dbs;
+    let registry = Registry::new()
+        .with_default_roles(main, spare)
+        .connect_named(Base::ROOT, ONE, "main", first)
+        .connect_named(Base::ROOT, ONE, "spare", second);
+    let writing = registry.route(Base::ROOT, &Scope::new()).unwrap();
+    assert_eq!((writing.role(), writing.pool_id()), (main, ids[0]));
+    assert!(!writing.is_preventing_writes());
+    let reading = Scope::new().role(spare);
+    let reading = registry.route(Base::ROOT, &reading).unwrap();
+    assert_eq!((reading.role(), reading.pool_id()), (spare, ids[1]));
+    assert!(reading.is_preventing_writes());
+    assert_eq!(registry.pool_ids(Some(main)), [ids[0]]);
+    assert_eq!(registry.pool_ids(Some(spare)), [ids[1]]);
+    assert_eq!(registry.pool_ids(None), ids);
+
+    // `connect` gives the writing role its database, `connect_named` the reading one.
+    let (first, second) = (memory().await, memory().await);
+    let id = second.pool_id(Role::Writing);
+    let registry = Registry::new()
+        .with_default_roles(Role::Writing, spare)
+        .connect(Base::ROOT, ONE, first)
+        .connect_named(Base::ROOT, ONE, "spare", second)
+        .connect(Base::ROOT, TWO, memory().await);
+    let on = |shard| registry.route(Base::ROOT, &Scope::new().shard(shard).role(spare));
+    assert_eq!(on(ONE).unwrap().pool_id(), id);
+    // A shard where nothing is connected under the name does not read the writing database instead.
+    let refused = on(TWO).err().unwrap();
+    assert!(
+        matches!(&refused, Error::ConnectionNotDefined { role, shard, .. } if role == "spare" && shard == "two"),
+        "{refused:?}"
+    );
+}
+
+/// `disconnect_all!` closes the databases of named roles too.
+#[tokio::test]
+async fn a_named_roles_pool_is_disconnected_with_the_others() {
+    let db = memory().await;
+    count_one(&db).await;
+    let registry = Registry::new().connect_named(Base::ROOT, ONE, "secondary", db);
+    assert_eq!(registry.disconnect_all().await, 1);
+}
+
+async fn count_one(db: &Db) {
+    raw::execute("SELECT 1").run().on(db).await.unwrap();
+}
+
+/// Rails `connected_to_many([ActiveRecord::Base], ..)` is a `NotImplementedError`: the root has every base under it.
+#[tokio::test]
+async fn a_scope_cannot_name_the_root_among_its_bases() {
+    let animals = Base("Animals");
+    let registry = Registry::new()
+        .connect(Base::ROOT, ShardKey::DEFAULT, memory().await)
+        .connect(animals, ShardKey::DEFAULT, memory().await);
+    let scopes = [
+        Scope::new().on(&[Base::ROOT]).role(Role::Reading),
+        Scope::new().on(&[animals, Base::ROOT]).shard(ONE),
+        Scope::new()
+            .on(&[Base::ROOT])
+            .preventing_writes(true)
+            .role(Role::Writing),
+    ];
+    for scope in &scopes {
+        for base in [Base::ROOT, animals] {
+            let refused = registry.route(base, scope).err().unwrap();
+            assert!(
+                matches!(&refused, Error::Configuration(text) if text.contains("connected_to(role, shard)")),
+                "{refused:?}"
+            );
+        }
+    }
+    // Rails `ActiveRecord::Base.prohibit_shard_swapping` holds for every class.
+    let locked = Scope::new().on(&[Base::ROOT]).prohibit_shard_swapping();
+    registry.route(animals, &locked).unwrap();
+    registry.route(animals, &locked.shard(ONE)).err().unwrap();
+    // The selector's `class_name: "ActiveRecord::Base"` is Rails' default: every base.
+    let selector = ShardSelector::new(|| ShardKey::DEFAULT).on(&[Base::ROOT]);
+    assert!(selector.scope().shard_swapping_prohibited(animals));
+    registry.route(animals, &selector.scope()).unwrap();
+}
+
+/// Rails `with_lock` under `while_preventing_writes`: a locking read is refused as a write is.
+#[tokio::test]
+async fn with_lock_is_refused_where_writes_are() {
+    for db in dbs("own_rt_lock").await {
+        run(&db, ADD).await;
+        let entry = Entry::query().first().on(&db).await.unwrap().unwrap();
+        let registry = Registry::new().connect(Base::ROOT, ShardKey::DEFAULT, db.clone());
+        let scope = Scope::new().preventing_writes(true);
+        let guarded = registry.route(Base::ROOT, &scope).unwrap();
+        let sent = statements(&db);
+        let (in_block, nested) = guarded
+            .transaction::<_, _, Error>(async |_| {
+                let ran = async |_: &Current, _: Entry| Ok::<_, Error>(());
+                let current = Current::get()?;
+                let in_block = current.with_lock(&entry, TxOptions::new(), ran).await;
+                let nested = current
+                    .transaction(async |inner| inner.with_lock(&entry, TxOptions::new(), ran).await)
+                    .await;
+                Ok((in_block, nested))
+            })
+            .await
+            .unwrap();
+        for refused in [in_block, nested] {
+            assert!(
+                matches!(refused, Err(Error::ReadOnly { .. })),
+                "{:?}: {refused:?}",
+                db.dialect()
+            );
+        }
+        assert_eq!(sent.count("SELECT"), 0, "{:?}", sent.all());
+    }
 }

@@ -46,16 +46,13 @@ and a guessed name fails as "no method named X". Check this table, then
 | `change.is_changed()` | `post.change().set(..).has_changes_to_save()`: a predicate drops `?`, not adds `is_` |
 | `post.delete()` expecting callbacks | `post.destroy()`; `delete` is one `DELETE` with no callbacks or `dependent`, as in Rails |
 
-A few Rails names are answered by the compiler itself: the message is not
+Two Rails names are answered by the compiler itself: the message is not
 "no method named", it says what to write.
 
 | Compiler says | Write |
 |---|---|
 | a record has no `save`: it is a value, and a change is a statement | `post.change().set(Post::title, "x").update().await?`; `Post::new().set(Post::title, "x").create()` for a new row |
-| a record has no `update()`: say what changes first | `post.change().set(Post::title, "x").update().await?` |
-| `destroy_all` is not a method of the model | `Post::filter(..).delete_all()` (see §6 for deleting every row) |
-| `pluck` takes no column name text here | `Post::query().select(Post::title).all()`; `ids()` for ids |
-| a query has no `update_all()`: say what to set | `Post::filter(..).change().set(Post::votes, 0).update_all()` |
+| a query has no `update_all(db)`: say what to set | `Post::filter(..).change().set(Post::votes, 0).update_all()` |
 
 The column operators (`eq`, `like`, `in_list`, `asc`, ...) are trait methods,
 and `loco_rs::prelude::*` imports those traits. Every file the generators write
@@ -68,7 +65,7 @@ hunting for trait names.
 Not a compile error, but the most common wrong query:
 
 ```rust
-Post::title.contains(&term);         // LIKE %term%, literal, CASE-SENSITIVE on both databases
+Post::title.contains(&term);         // literal, no wildcards, CASE-SENSITIVE on both databases
 Post::title.like("%rust%");          // database LIKE: case-sensitive on PostgreSQL, not on SQLite
 Post::title.ilike("%rust%");         // case-insensitive on both
 
@@ -272,8 +269,8 @@ this table:
 |---|---|
 | `X` does not implement `Hooks` | one `impl Hooks for App` in `src/app.rs`; pass that type to `create_app` |
 | `X` does not implement `Initializer` | implement it, return it from `Hooks::initializers` |
-| the trait bound `X: JobArgs` is not satisfied | job args are a model or `Json<T>`; wrap a plain value: `type Args = Json<MyArgs>`, `perform_later(&ctx, &Json(args))` |
-| `X: Job` is not satisfied | `cargo loco generate job <name>`; `type Args` is a model or `Json<T>` |
+| `X` cannot be a job's argument | job args are a model or `Json<T>`; wrap a plain value: `type Args = Json<MyArgs>`, `perform_later(&ctx, &Json(args))` |
+| `X` is not a `Job` | `cargo loco generate job <name>`; `type Args` is a model or `Json<T>` |
 | cannot find `BackgroundWorker`, or `connect_workers` is not a member of trait `Hooks` | 1.x names: `impl Job for X`, registered in `Hooks::jobs` (`recipes/background-job.md`) |
 | `X` does not implement `Task` | `cargo loco generate task <name>`, register in `Hooks::tasks` |
 | `X` does not implement `SessionUser` | implement `find_by_session_id` on the user model |
@@ -302,7 +299,7 @@ conversion (it is what makes `?` work). Delete the hand-written `From` impl
 and put the status in `HttpError::status` (and the word in `code`) instead.
 If the error is not yours to change, wrap it in a local enum.
 
-## 14. `path(..)` / `url_for(..)` returns an error, or the boot fails with "route conflicts"
+## 14. `path(..)` / `url_for(..)` returns an error, or the boot fails with "route errors"
 
 All of these are runtime `Err`s (or one boot error) with the cause in the text:
 
@@ -312,10 +309,10 @@ All of these are runtime `Err`s (or one boot error) with the cause in the text:
 | `the handler ... is routed at N paths` | The same handler answers several paths. Give one a `.name(..)` and use `ctx.routes.path_named("<name>", params)`. |
 | `no route runs a handler named ...` / `names N handlers` (Tera) | `to=` matched nothing, or more than one handler. Write more of the path: `to='admin::posts::show'`. |
 | `route ... has N parameters` / `has no ... parameter` / `needs a value for ...` / `the value for ... is empty` | The params do not match the `{..}` of the route. With several params pass `[(name, value), ..]`. An empty value (an unset `Option` unwrapped to `""`) is refused rather than linked. |
-| `the route table is empty: it is filled at boot` | The context was not booted: it was made with `AppContext::builder` (set `.routes(..)`), or the call is inside `Hooks::routes` / `Hooks::after_context`, which run before the table is filled. Every booted process (server, worker, task, seed, scheduler) has a filled table. |
-| `path() reads the route table of the request being served` | The free `path()` ran outside a request (a worker, a task, a mailer): use `ctx.path` / `ctx.url_for`. |
+| `the route table is empty: it is filled when the app boots` | The context was not booted: it was made with `AppContext::builder` (set `.routes(..)`), or the call is inside `Hooks::routes` / `Hooks::after_context`, which run before the table is filled. Every booted process (server, worker, task, seed, scheduler) has a filled table. |
+| `path() reads the route table of the request, job or task that is running, and there is none here` | The free `path()` ran in none of them, such as in a `tokio::spawn`ed task: use `ctx.path` / `ctx.url_for`. |
 | `` has an empty, `.` or `..` path segment `` | A param value of `.` or `..` (or such a segment inside a `{*rest}` value) would be resolved away by the browser and link to another route. Validate the value before linking to it. |
-| boot: `route conflicts (N): ...` | Every conflict is listed. Two controllers route the same method and path, two patterns overlap (`/{id}` vs `/{slug}`), or a segment uses the axum 0.7 syntax (`/:id`, `/*rest`; write `/{id}`, `/{*rest}`). Fix them all in one pass; `cargo loco routes` prints the same list without booting. |
+| boot: `route errors (N): ...` | Every error is listed. Two controllers route the same method and path, two patterns overlap (`/{id}` vs `/{slug}`), or a segment uses the axum 0.7 syntax (`/:id`, `/*rest`; write `/{id}`, `/{*rest}`). Fix them all in one pass; `cargo loco routes` prints the same list without booting. |
 
 A *compile* error at a `path(posts::show, ..)` call is the feature working:
 the handler was renamed, removed, or is private to its module (make it
@@ -357,7 +354,7 @@ At run time:
 | `migration .. failed and was undone` from `db rollback` | Nothing of the failed migration is left. Correct it and run `cargo loco db migrate`. `cargo loco db rollback 1` reverts the migration before it. |
 | `cannot decode User.pid: invalid utf-8 sequence` | A UUID that 1.x stored on SQLite as bytes. Add the conversion migration of the guide's step 3; without it, date ranges are wrong too. |
 | `fixture is not a hash` | `tests/fixtures/users.yml` is `user1: {..}`, not a list. |
-| `No handler registered for job` / `no handler found for job` | A queued 1.x job whose name no job has. Name the struct as before or return the old name from `Job::job_name`, register it, then `cargo loco jobs requeue`. |
+| ``no job named `X` is registered`` | A queued 1.x job whose name no job has. Name the struct as before or return the old name from `Job::job_name`, register it, then `cargo loco jobs requeue`. |
 
 ## 16. A write that did not happen, or did not roll back
 
@@ -409,6 +406,8 @@ client or driver, hashing, image work, a long loop.
 | `` `console` needs the `console` cargo feature `` | Put `console` in `default` under `[features]`, or build with that feature on. |
 | `could not decrypt the production credentials` | `LOCO_MASTER_KEY` or `config/credentials/<env>.key` is not the key the file was written with. The variable wins over the file. |
 | `` `Post` is marked for strict_loading `` | The code reads an association that was not loaded. Add `.preload(Post::comments)` to the query. |
+| `Environment data not found in the schema` from `db drop`, `reset`, `truncate`, `seed --reset` or `schema load` | The database has migrations and does not say which environment it belongs to. Run `cargo loco db migrate` on it once. |
+| `You are attempting to modify a database that was last run in ..` | The config points at a database of another environment. Check `database.uri` before you go on; `DISABLE_DATABASE_ENVIRONMENT_CHECK=1` runs the command anyway. |
 | `400`, `415` or `422` with `{"error":"Bad Request"}` | The body could not be parsed. In development `debug.exception` in the answer says why (``missing field `title` ``); in production `error` in the request's log line does. |
 | `403` and `blocked host` in the log | Add the host to `server.hosts` in `config/<env>.yaml`. |
 

@@ -5,10 +5,10 @@ use crate::plain_impls::Struct;
 use crate::secure::{apply_encrypts, inject_secure_fields, parse_secure_password, SecureDecl};
 use crate::{
     crate_tokens, dangerous_name, format_ident, inject_implied_fields, parse_delegated,
-    parse_field, parse_model_args, parse_relation, pluralize, quote, replace_self_type, snake_case,
-    static_sql, DelegatedDecl, Error, Expr, Extras, FieldInfo, FieldKind, Fields, Ident, IdentExt,
-    ItemStruct, ModelArgs, RelationDecl, RelationKind, Result, Spanned, Stamp, ToTokens, Tokens,
-    Type, Visibility,
+    parse_field, parse_model_args, parse_relation, pluralize, quote, quote_spanned,
+    replace_self_type, snake_case, static_sql, DelegatedDecl, Error, Expr, Extras, FieldInfo,
+    FieldKind, Fields, Ident, IdentExt, ItemStruct, ModelArgs, RelationDecl, RelationKind, Result,
+    Spanned, Stamp, ToTokens, Tokens, Type, Visibility,
 };
 
 pub fn model_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
@@ -495,7 +495,9 @@ pub struct Generator<'a> {
     pub(crate) scopes: Vec<(Expr, bool)>,
     pub(crate) default_load: Vec<Ident>,
     pub(crate) default_eager: Vec<Ident>,
-    pub(crate) strict_by_default: bool,
+    /// The record itself refuses lazy reads, or does not whatever the process-wide default; a model in the
+    /// `n_plus_one_only` mode reads its own relations.
+    pub(crate) strict_by_default: Option<bool>,
     /// `#[model(strict_loading_mode = "n_plus_one_only")]` (Rails `self.strict_loading_mode`).
     pub(crate) n_plus_one: bool,
     pub(crate) implicit: Vec<Ident>,
@@ -531,6 +533,14 @@ pub struct Parts<'a> {
     pub(crate) key: Option<&'a FieldInfo>,
     pub(crate) composite: Vec<&'a FieldInfo>,
     pub(crate) sti: Option<(&'a Ident, &'a [Expr])>,
+}
+
+/// `struct Name<generics> { fields }`, spanned at `name`. The compiler puts the span of a type into
+/// the code that drops it, and a span the macro makes changes with the arguments of `#[model]`:
+/// every unit that drops the type, shared ones included, would compile again after an edit of those.
+pub(crate) fn structure(name: &Ident, generics: Option<&Tokens>, fields: &Tokens) -> Tokens {
+    let generics = generics.map(|inside| quote_spanned!(name.span()=> <#inside>));
+    quote_spanned!(name.span()=> struct #name #generics { #fields })
 }
 
 impl<'a> Generator<'a> {
@@ -569,8 +579,8 @@ impl<'a> Generator<'a> {
             model_name: model_name.clone(),
             table,
             module: Ident::new(&snake, model.span()),
-            changes_trait: format_ident!("{}Changeset", model_name),
-            loaded: format_ident!("Loaded{}", model_name),
+            changes_trait: format_ident!("{}Changeset", model_name, span = model.span()),
+            loaded: format_ident!("Loaded{}", model_name, span = model.span()),
             fields,
             transients,
             relations,
@@ -598,8 +608,8 @@ impl<'a> Generator<'a> {
             scopes: args.scopes.clone(),
             default_load: args.default_load.clone(),
             default_eager: args.default_eager.clone(),
-            strict_by_default: args.strict_by_default && !args.n_plus_one,
-            n_plus_one: args.strict_by_default && args.n_plus_one,
+            strict_by_default: args.strict_by_default.map(|on| on && !args.n_plus_one),
+            n_plus_one: args.strict_by_default == Some(true) && args.n_plus_one,
             implicit: args.implicit.clone(),
             implicit_only: args.implicit_only,
             no_record_timestamps: args.no_record_timestamps,
@@ -820,6 +830,15 @@ impl<'a> Generator<'a> {
         })
     }
 
+    /// The name of a type generated next to the model, at the model's own name in the source.
+    pub(crate) fn named(&self, before: &str, after: &str) -> Ident {
+        format_ident!(
+            "{before}{}{after}",
+            self.model_name,
+            span = self.model.span()
+        )
+    }
+
     pub(crate) fn context_enum_name(&self) -> Ident {
         format_ident!("{}Context", self.model_name)
     }
@@ -856,7 +875,7 @@ impl<'a> Generator<'a> {
             || self
                 .relations
                 .iter()
-                .any(|r| r.required.is_some() || r.presence || r.required_one)
+                .any(|r| r.required.is_some() || r.presence || r.required_one || r.size.is_some())
             || self
                 .fields
                 .iter()
@@ -918,6 +937,7 @@ impl<'a> Generator<'a> {
                     match name.__as_str() {
                         "create" => 1,
                         "update" => 2,
+                        "" => #p::NO_CONTEXT,
                         #(#snakes => 1u64 << #indexes,)*
                         _ => 0,
                     }

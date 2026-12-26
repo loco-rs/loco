@@ -1353,6 +1353,11 @@ anything else parses as `T`, which is Rails' string cast on a date or datetime c
 `"Infinity"`, `"-Infinity"` and `"NaN"` through `str::parse::<f64>()`. `timestamp` and `timestamptz` columns
 (`Infinitable<NaiveDateTime>`, `Infinitable<Timestamp>`) round trip, filter and `update_all` like dates.
 
+A time-zone-aware column that may be infinite is a `zone::InfinitableZoned`, an `Infinitable<TimeWithZone>`:
+`InfinitableZoned::cast("infinity")` is the infinity, any other text is read in the current zone. `Zoned`,
+`DateAttr` and `DateTimeAttr` have no infinity: casting `"infinity"`, `"-infinity"` or an infinite float to one of
+them is `Error::ValueOutOfRange`, not NULL. These casts take the words in lower case only, as Rails does.
+
 ## 502. Money casts, network dirty tracking
 
 `Money::cast("$12.345.678,12")` is Rails' money string cast: either decimal mark, `$`, a leading `-` or

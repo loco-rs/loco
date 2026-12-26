@@ -92,11 +92,11 @@ async fn connection_adapters__connection_handler__test_establish_connection_usin
     for name in ["common", "primary", "readonly"] {
         handler = establish(handler, &configs, (name, "default_env"), Base(name)).await;
     }
-    check("L53", &pool(&handler, "readonly"));
+    check_held("L53", &["refute_nil"], pool(&handler, "readonly").is_some());
     check("L54", &database(&handler, "readonly"));
-    check("L56", &pool(&handler, "primary"));
+    check_held("L56", &["refute_nil"], pool(&handler, "primary").is_some());
     check("L57", &database(&handler, "primary"));
-    check("L59", &pool(&handler, "common"));
+    check_held("L59", &["refute_nil"], pool(&handler, "common").is_some());
     check("L60", &database(&handler, "common"));
 }
 
@@ -153,7 +153,7 @@ async fn connection_adapters__connection_handler__test_establish_connection_usin
 /// its `db_config`.
 async fn established(configs: &DatabaseConfigs, name: &str, owner: &'static str, keys: [&str; 3]) {
     let handler = establish(Registry::new(), configs, (name, "arunit"), Base(owner)).await;
-    check(keys[0], &pool(&handler, owner));
+    check_held(keys[0], &["refute_nil"], pool(&handler, owner).is_some());
     let routed = handler.route(Base(owner), &Scope::new()).unwrap();
     check(keys[1], &!routed.is_preventing_writes());
     check(keys[2], &database(&handler, owner));
@@ -338,7 +338,7 @@ async fn connection_adapters__connection_handler__test_active_connections() {
     let busy = |db: &loco_orm::Db| db.pool_status().busy() > 0;
     check("L263", &busy(&db));
     let held = db.acquire().await.unwrap();
-    check("L264", &Some(Conn));
+    check_held("L264", &["assert"], db.pool_status().busy() == 1);
     check("L265", &busy(&db));
     // `clear_active_connections!`: the lease goes back to the pool.
     drop(held);

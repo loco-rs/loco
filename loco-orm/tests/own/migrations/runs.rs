@@ -106,7 +106,7 @@ async fn a_refused_run_keeps_the_connection() {
         .await;
         let refused = up(&db, 1, |_| {}).await.unwrap_err();
         assert!(
-            matches!(refused, Error::UnimportedMigrations { count: 1 }),
+            matches!(refused, Error::UnimportedMigrations { count: 1, .. }),
             "{refused}"
         );
         assert_eq!(number(&db, "SELECT count(*) FROM kept").await, 0);
@@ -244,7 +244,7 @@ async fn preparing_a_database_with_foreign_tables_is_refused() {
         let migrator = Migrator::new(&db, Migrations::new().add(1, "one", F(|_| {})));
         let refused = migrator.prepare(None, &["known"]).await.unwrap_err();
         assert!(
-            matches!(&refused, Error::UnrecordedDatabase { tables } if tables == &["strangers"]),
+            matches!(&refused, Error::UnrecordedDatabase { tables, .. } if tables == &["strangers"]),
             "{refused:?}"
         );
         migrator
@@ -523,4 +523,58 @@ async fn a_migrator_can_be_printed() {
         printed.starts_with("Migrator") && printed.contains("7 make_books"),
         "{printed}"
     );
+}
+
+fn steps(versions: &[i64]) -> Migrations {
+    let nothing: fn(&mut Schema) = |s| s.execute("SELECT 1");
+    versions
+        .iter()
+        .fold(Migrations::new(), |all, v| all.add(*v, "step", F(nothing)))
+}
+
+/// `forward` applies the next ones after the latest applied, the first ones when there is none.
+#[tokio::test]
+async fn forward_counts_from_the_latest_migration() {
+    for db in dbs("own_mg_forward").await {
+        let all = Migrator::new(&db, steps(&[1, 2, 5, 7, 9]));
+        let ran = async |n: u32| -> Vec<i64> {
+            let applied = all.forward(n).await.unwrap();
+            applied.iter().map(|a| a.version).collect()
+        };
+        assert_eq!(ran(0).await, [0_i64; 0], "{:?}", db.dialect());
+        assert_eq!(ran(1).await, [1], "{:?}", db.dialect());
+        assert_eq!(ran(1).await, [2]);
+        assert_eq!(ran(0).await, [0_i64; 0]);
+        assert_eq!(ran(1).await, [5]);
+        assert_eq!(ran(u32::MAX).await, [7, 9]);
+        assert_eq!(ran(1).await, [0_i64; 0]);
+        let behind = Migrator::new(&db, steps(&[1, 2])).forward(1).await;
+        assert!(
+            matches!(behind, Err(Error::UnknownMigrationVersion { version: 9 })),
+            "{behind:?}"
+        );
+    }
+}
+
+/// One error for several databases names what is pending in each.
+#[tokio::test]
+async fn pending_migrations_of_several_databases_are_one_error() {
+    let (one, two) = (sqlite().await, sqlite().await);
+    let migrators = [
+        Migrator::new(&one, steps(&[1, 3])),
+        Migrator::new(&two, steps(&[2])),
+    ];
+    let pending = Migrator::check_all_pending(&migrators).await;
+    assert!(
+        matches!(&pending, Err(Error::PendingMigrations { versions }) if *versions == [1, 3, 2]),
+        "{pending:?}"
+    );
+    migrators[0].up().await.unwrap();
+    let pending = Migrator::check_all_pending(&migrators).await;
+    assert!(
+        matches!(&pending, Err(Error::PendingMigrations { versions }) if *versions == [2]),
+        "{pending:?}"
+    );
+    migrators[1].up().await.unwrap();
+    Migrator::check_all_pending(&migrators).await.unwrap();
 }
