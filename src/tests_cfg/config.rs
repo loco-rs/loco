@@ -40,6 +40,7 @@ pub fn test_config() -> Config {
         auth: None,
         workers: config::Workers {
             mode: config::WorkerMode::ForegroundBlocking,
+            max_concurrent_jobs: None,
         },
         mailer: None,
         notifications: None,

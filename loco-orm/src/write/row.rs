@@ -81,7 +81,7 @@ trait RowSteps: Model {
         Box::pin(crate::password::settled::<Self, _>(values))
     }
 
-    fn hashed_change<'a>(record: &'a dyn Row, sets: Sets) -> DynFuture<'a, Sets> {
+    fn hashed_change(record: &dyn Row, sets: Sets) -> DynFuture<'_, Sets> {
         Box::pin(
             async move { crate::password::settled_change::<Self, _>(own(record)?, sets).await },
         )
@@ -498,7 +498,7 @@ impl<K> Creating<K> {
 }
 
 fn any_of(stored: Option<Box<dyn Row>>) -> Option<Box<dyn Any>> {
-    stored.map(|row| row.into_any())
+    stored.map(Row::into_any)
 }
 
 #[inline(always)]

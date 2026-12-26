@@ -4,6 +4,7 @@ use crate::{initializers, jobs::download_job::DownloadJob, models::user::User, r
 use loco_rs::{
     app::{AppContext, Hooks, Initializer},
     boot::{create_app, BootResult, StartMode},
+    cli,
     config::Config,
     controller::RouteSet,
     db,
@@ -90,4 +91,11 @@ impl Hooks for App {
         db::seed::<User>(&ctx.db, &base.join("users.yaml")).await?;
         Ok(())
     }
+}
+
+/// The program, which `src/bin/main.rs` runs. It is compiled here, with the app, so a change
+/// to the app leaves only the binary to link.
+#[must_use]
+pub fn main() -> cli::Main {
+    Box::pin(cli::main::<App>())
 }

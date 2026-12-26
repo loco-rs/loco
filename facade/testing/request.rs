@@ -39,7 +39,7 @@ impl RequestConfigBuilder {
 
     /// Sets whether cookies should be saved for future requests.
     #[must_use]
-    pub fn save_cookies(mut self, save: bool) -> Self {
+    pub const fn save_cookies(mut self, save: bool) -> Self {
         self.save_cookies = save;
         self
     }

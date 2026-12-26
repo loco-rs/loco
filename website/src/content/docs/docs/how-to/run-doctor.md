@@ -17,9 +17,9 @@ Each check prints one line with a status icon, and a description on the line(s) 
 
 ```
 ✅ DB connection: success
-✅ queue connection: success
-❌ DB connection: fails
-   <the connection error>
+❌ migrations: not all applied
+   <the migrations that are missing>
+✅ sqlite queue: queue connection: success
 ```
 
 - ✅ = `Ok`
@@ -36,7 +36,8 @@ Before the first `cargo loco db prepare`, the database, its tables or the queue'
 
 | Check | Condition | What it does |
 |---|---|---|
-| Database | `sqlite` or `postgres` enabled | Connects, pings, and verifies access using `config.database`. |
+| Database | `sqlite` or `postgres` enabled | Connects and pings, using `config.database`, and reports column values that Loco 1.x wrote and 2.0 does not read. |
+| Migrations | `sqlite` or `postgres` enabled | Names the migrations of the code that the database does not have. |
 | Schema | `sqlite` or `postgres` enabled | Compares every model of `Hooks::models` with its table: a missing table or column, and a nullable column behind a field that is not an `Option`. `cargo loco db migrate` and a boot in development log the same. |
 | Queue | `workers.mode` is `BackgroundQueue` | Creates the queue provider and pings it; reports `NotConfigure` if no queue is set up. |
 | Initializer checks | any registered `Initializer` implements `check()` | Runs each one, prefixing its message with `Initializer {name}: `. |
@@ -50,6 +51,8 @@ Before the first `cargo loco db prepare`, the database, its tables or the queue'
 | Deps | Reads the nearest `Cargo.lock`, in the app's folder or above it, and flags any "blessed" dependency below its minimum version. A missing file is a failed check. |
 | PublishedLocoVersion | Compares your `loco-rs` version against what's published on crates.io. |
 | Spawn | With a database: scans `src/` for a bare `tokio::spawn` whose future reaches the ORM (it names `ctx`, `db`, `Current`, a transaction or a model). The spawned task loses the request's database scope, so it warns (⚠️) with each `file:line` and suggests `loco_rs::spawn`. A future that reaches the ORM only through a helper function is not found. |
+| Unscoped | With a database: scans `src/`, `tests/` and `examples/` for ORM statements that have no database in scope: in a `std::thread::spawn`, or bare in a `#[tokio::main]` or `#[tokio::test]` function. |
+| Linker | On x86-64 Linux with a Rust older than 1.90: warns that the default linker is slow. |
 
 Blessed minimum versions: `tokio 1.33.0`, `validator 0.20.0`, `axum 0.8.1`. There is no external ORM CLI to check: migrations and the schema are handled by `cargo loco db` itself.
 
@@ -76,11 +79,11 @@ cargo loco doctor --config
 Environment: development
 ```
 
-This complements the [configuration reference](/docs/reference/configuration#loading-precedence) — if a setting doesn't look like what you expect, `doctor --config` shows you the config *after* file precedence, environment resolution, and Tera templating have all been applied, not just what's on disk. Secrets print as `[secret]`.
+This complements the [configuration reference](/docs/reference/configuration#loading--precedence) — if a setting doesn't look like what you expect, `doctor --config` shows you the config *after* file precedence, environment resolution, and Tera templating have all been applied, not just what's on disk. Secrets print as `[secret]`.
 
 ## 5. Find what was never registered
 
-Rust has no autoloading, so a file no list names is never reached. `--wiring` reads `src/` and the lists of `src/app.rs`, and prints the line to add for each controller, job, task, model and migration it finds unlisted. Run it from the project root:
+Rust has no autoloading, so a file no list names is never reached. `--wiring` reads `src/` and the lists of `src/app.rs`, and prints the line to add for each controller, job, task, mailer, initializer, model and migration it finds unlisted. Run it from the project root:
 
 ```sh
 cargo loco doctor --wiring
@@ -131,4 +134,4 @@ cargo loco doctor --environment production
 cargo loco doctor --config
 ```
 
-See the [CLI reference](/docs/reference/cli#2-1-top-level-subcommands) for the exact flag list alongside every other `cargo loco` subcommand.
+See the [CLI reference](/docs/reference/cli#21-top-level-subcommands) for the exact flag list alongside every other `cargo loco` subcommand.

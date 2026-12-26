@@ -133,7 +133,7 @@ A callback gets no `ctx`. `AppContext::current()` is the app of the request, job
 #[model(crate = loco_rs::orm, callbacks)]
 pub struct Comment {
     pub id: Id<Comment>,
-    // ..
+    pub body: String,
 }
 
 impl Callbacks for Comment {

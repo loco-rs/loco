@@ -89,7 +89,7 @@ pub struct LoggerFileAppender {
 
     /// Set the logger file appender format.
     ///
-    /// * options: `compact` | `pretty` | `json`
+    /// * options: `compact` | `pretty` | `json` | `rails`
     pub format: logger::Format,
 
     /// Set the logger file appender rotation.

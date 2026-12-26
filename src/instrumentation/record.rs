@@ -33,6 +33,7 @@ impl Millis {
         let (whole, part) = (self.0 / 1000, self.0 % 1000);
         let _ = serde_json::to_writer(&mut *out, &whole);
         out.push(b'.');
+        #[allow(clippy::cast_possible_truncation, reason = "each is one digit")]
         let digits = [part / 100, part / 10 % 10, part % 10].map(|digit| b'0' + digit as u8);
         let shown = digits.iter().rposition(|digit| *digit != b'0').unwrap_or(0);
         out.extend_from_slice(&digits[..=shown]);
@@ -386,7 +387,7 @@ impl RequestRecord {
 }
 
 /// The names a record's line has, also those of its statements.
-pub(crate) const FIELDS: [&str; 30] = [
+pub const FIELDS: [&str; 30] = [
     "timestamp",
     "level",
     "event",

@@ -527,6 +527,15 @@ fn overlay(from: &Path, app: &Path) -> eyre::Result<()> {
                 &dir,
                 &app.join("src").join(dir.file_name().unwrap_or_default()),
             )?;
+        } else if dir.extension().is_some_and(|e| e == "rs") {
+            fs::copy(
+                &dir,
+                app.join("src").join(dir.file_name().unwrap_or_default()),
+            )?;
+            let lib = app.join("src/lib.rs");
+            let stem = dir.file_stem().unwrap_or_default().to_string_lossy();
+            let mods = fs::read_to_string(&lib)?;
+            fs::write(&lib, format!("{mods}\npub mod {stem};\n"))?;
         }
     }
     Ok(())
