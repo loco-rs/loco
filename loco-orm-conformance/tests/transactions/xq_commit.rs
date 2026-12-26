@@ -252,17 +252,37 @@ async fn transactions__test_connection_removed_from_pool_when_thread_killed_in_b
     fifth_title(cx.db()).await;
     // `connection.disable_lazy_transactions!`
     let _ = cx.db().raw_connection();
-    let mut block = Box::pin(cx.db().transaction::<_, _, Error>(async |_| Ok(())));
-    let ended = std::future::poll_fn(|context| {
-        std::task::Poll::Ready(block.as_mut().poll(context).is_ready())
-    })
-    .await;
-    let pool = cx.db().connection_pool();
-    let held = pool.connections().iter().find(|c| c.in_use).map(|c| c.id);
-    let slot = held
-        .filter(|_| !ended)
-        .expect("the block holds a connection and waits for its BEGIN");
-    drop(block);
+    let held = || {
+        let pool = cx.db().connection_pool();
+        let connections = pool.connections();
+        connections.iter().find(|c| c.in_use).map(|c| c.id)
+    };
+    // Its body runs once the `BEGIN` is answered, and never ends. The poll that takes the connection also sends
+    // the `BEGIN`; when the answer is there at once, the block is past it and another one is started.
+    let slot = loop {
+        while held().is_some() {
+            tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+        }
+        let began = std::cell::Cell::new(false);
+        let mut block = Box::pin(cx.db().transaction::<_, (), Error>(async |_| {
+            began.set(true);
+            std::future::pending().await
+        }));
+        let slot = loop {
+            std::future::poll_fn(|context| {
+                std::task::Poll::Ready(block.as_mut().poll(context).is_ready())
+            })
+            .await;
+            if let Some(slot) = held() {
+                break slot;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+        };
+        drop(block);
+        if !began.get() {
+            break slot;
+        }
+    };
     for _ in 0..200 {
         if !in_pool(cx.db(), slot) {
             break;
