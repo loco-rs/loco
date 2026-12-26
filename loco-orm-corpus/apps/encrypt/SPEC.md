@@ -1,6 +1,6 @@
 # Corpus app: encrypt (XF, D1863)
 
-Cov: Active Record Encryption where vault and secrets stop: the stored message shape, uniqueness VALIDATIONS on encrypted attributes (also against previous-scheme and clear-text rows), dirty tracking on encrypted attributes, nil / empty / unicode / long (compressed) values, `without_encryption` and `protecting_encrypted_data`. Random-IV ciphertext is never compared; deterministic ciphertext differs until D1838 (HKDF vs PBKDF2) and is tracked by `EXPECTED_DIFF` (`EN15`, `table:people`). Steps print decrypted values, booleans, and structure (key names, decoded payload length, compression flag).
+Cov: Active Record Encryption where vault and secrets stop: the stored message shape, uniqueness VALIDATIONS on encrypted attributes (also against previous-scheme and clear-text rows), dirty tracking on encrypted attributes, nil / empty / unicode / long (compressed) values, `without_encryption` and `protecting_encrypted_data`. Random-IV ciphertext is never compared; deterministic ciphertext is (`EN15` and the `people` table). Steps print decrypted values, booleans, and structure (key names, decoded payload length, compression flag).
 
 Keys: primary `encrypt-primary`, deterministic `encrypt-det`, salt `encrypt-salt`, `support_unencrypted_data`; rotation key `encrypt-old`. Seed (clear text): people 100 and 101.
 
