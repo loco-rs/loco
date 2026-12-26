@@ -78,38 +78,23 @@ async fn transactions__test_successful_with_return_outside_inner_transaction() {
 }
 
 /// `Topic.transaction { materialize_transactions }` with `commit_db_transaction` stubbed to raise: the
-/// `BEGIN` goes out once, the failing `COMMIT` raises, and the transaction is rolled back once. Here the
-/// `COMMIT` fails for real: a deferred foreign key, which only the `COMMIT` reports.
+/// `BEGIN` goes out once, the failing `COMMIT` raises, and the transaction is rolled back once.
 #[tokio::test]
 async fn transactions__test_rollback_when_commit_raises() {
-    let cx = Cx::isolated(FIXTURES).await;
-    for sql in [
-        "DROP TABLE IF EXISTS xq_cr_children",
-        "DROP TABLE IF EXISTS xq_cr_parents",
-        "CREATE TABLE xq_cr_parents (id INTEGER PRIMARY KEY)",
-        "CREATE TABLE xq_cr_children (id INTEGER PRIMARY KEY, parent_id INTEGER NOT NULL \
-         REFERENCES xq_cr_parents(id) DEFERRABLE INITIALLY DEFERRED)",
-    ] {
-        loco_orm::raw::execute(sql).run().on(cx.db()).await.unwrap();
-    }
+    let cx = Cx::isolated_file(FIXTURES).await;
     let seen = record_statements(cx.db());
+    cx.db().fail_next_tx(TxStep::Commit, "OH NOES");
     let outcome = cx
         .db()
         .transaction::<_, _, Error>(async |tx| {
-            loco_orm::raw::execute("INSERT INTO xq_cr_children (id, parent_id) VALUES (1, 99)")
-                .run()
-                .on(tx)
-                .await?;
+            tx.materialize().await?;
             Ok(())
         })
         .await;
     check_held("L1044", &["assert_raises"], outcome.is_err());
-    // L1049 (the stub's message `OH NOES`) has no counterpart: the failure is the database's own.
+    check("L1049", &message(&outcome));
     check("L1041", &count(&seen, "BEGIN"));
     check("L1043", &count(&seen, "ROLLBACK"));
-    for sql in ["DROP TABLE xq_cr_children", "DROP TABLE xq_cr_parents"] {
-        loco_orm::raw::execute(sql).run().on(cx.db()).await.unwrap();
-    }
 }
 
 // ---- a failing BEGIN / COMMIT / ROLLBACK (Rails stubs the connection's `*_db_transaction`) ----

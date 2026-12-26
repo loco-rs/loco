@@ -2,6 +2,7 @@
 use chrono::NaiveDateTime;
 use loco_orm::model::Model;
 use loco_orm::prelude::*;
+use loco_orm::NewRow as _;
 use loco_orm_conformance::oracle::{check_held, rails_skipped};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::c::Company;
@@ -75,26 +76,23 @@ pub struct XqAllDeveloper {
 async fn base__test_default_values_are_deeply_dupped() {
     let cx = Cx::new(&["companies"]).await;
     let tx = cx.tx().await;
+    // Rails changes the string in place; a new record owns its values, so the change is a value set on the first.
     let first = Company::new()
-        .set(Company::name, "a")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    first
-        .change()
         .set(Company::description, Some("foo".to_owned()))
-        .update()
-        .on(&tx)
+        .unsaved(&tx)
         .await
         .unwrap();
-    let second = Company::new()
-        .set(Company::name, "b")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L1710", &second.description);
+    let changed = first.get(Company::description).as_deref() == Some("foo");
+    let second = Company::new().unsaved(&tx).await.unwrap();
+    let untouched = second.get(Company::description);
+    check(
+        "L1710",
+        &if changed {
+            untouched
+        } else {
+            Some("the first never changed".to_owned())
+        },
+    );
 }
 
 /// `LoosePerson`: an abstract class over `people`; the table has no `type` column to filter by.
@@ -108,18 +106,31 @@ pub struct XqLoosePerson {
     pub updated_at: NaiveDateTime,
 }
 
+/// `LooseDescendant < LoosePerson`.
+#[model(table_name = "people")]
+pub struct XqLooseDescendant {
+    pub id: Id<XqLooseDescendant>,
+    pub first_name: String,
+    #[timestamp(created)]
+    pub created_at: NaiveDateTime,
+    #[timestamp(updated)]
+    pub updated_at: NaiveDateTime,
+}
+
 /// `LooseDescendant.create!(first_name: "bob")`; `LoosePerson.find(id)` on the abstract parent finds it (no type condition).
 #[tokio::test]
 async fn base__test_find_on_abstract_base_class_doesnt_use_type_condition() {
     let cx = Cx::new(&["people"]).await;
     let tx = cx.tx().await;
-    let created = XqLoosePerson::new()
-        .set(XqLoosePerson::first_name, "bob")
+    let created = XqLooseDescendant::new()
+        .set(XqLooseDescendant::first_name, "bob")
         .create()
         .on(&tx)
         .await
         .unwrap();
-    let found = XqLoosePerson::find(created.id).on(&tx).await;
+    let found = XqLoosePerson::find(Id::new(created.id.into_inner()))
+        .on(&tx)
+        .await;
     check_held(
         "L1452",
         &["refute_nil"],

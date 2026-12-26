@@ -710,7 +710,7 @@ async fn type__time__test_default_year_is_correct() {
     .expect("assign")
     .expect("a time");
     let time = stamp.wall().time();
-    check("L13", &time);
+    check("L13", &stamp.wall());
     check("L14", &TimeClass);
     let saved = Topic::new()
         .set(Topic::bonus_time, time)

@@ -6,14 +6,15 @@ use loco_orm::raw;
 use loco_orm_conformance::oracle::check_passes;
 use loco_orm_conformance::prelude::*;
 
-/// The title of the one `zines` row.
-async fn title<E: loco_orm::Executor>(db: &E) -> String {
-    let (title,) = raw::query::<(String,)>("SELECT title FROM zines")
-        .one()
-        .on(db)
-        .await
-        .unwrap();
-    title
+#[model(table_name = "zines")]
+pub struct Zine {
+    pub id: Id<Zine>,
+    pub title: String,
+}
+
+/// `Zine.first`.
+async fn first(db: &loco_orm::Db) -> Zine {
+    Zine::first().on(db).await.unwrap().unwrap()
 }
 
 /// A `zines` row titled `Hello` (the fixture `going_out`), then `Zine.first.update!(title: "Goodbye")`
@@ -26,23 +27,31 @@ async fn run(transactional: bool, keys: [&str; 4]) {
         .on(cx.db())
         .await
         .unwrap();
-    raw::execute("INSERT INTO zines (id, title) VALUES (1, 'Hello')")
-        .run()
+    let going_out = Zine::new()
+        .set(Zine::id, Id::new(1))
+        .set(Zine::title, "Hello")
+        .create()
         .on(cx.db())
         .await
         .unwrap();
-    check(keys[0], &title(cx.db()).await);
-    check(keys[1], &title(cx.db()).await);
-    let update = "UPDATE zines SET title = 'Goodbye' WHERE id = 1";
+    check(keys[0], &first(cx.db()).await.title);
+    // `zines(:going_out)`: the row by the fixture's key.
+    let named = Zine::find(going_out.id).on(cx.db()).await.unwrap();
+    check(keys[1], &named.title);
+    let update = first(cx.db())
+        .await
+        .change()
+        .set(Zine::title, "Goodbye")
+        .update();
     let updated = if transactional {
         let tx = cx.tx().await;
-        raw::execute(update).run().on(&tx).await
+        update.on(&tx).await
         // dropped here: rolled back
     } else {
-        raw::execute(update).run().on(cx.db()).await
+        update.on(cx.db()).await
     };
-    check_passes(keys[2], updated.is_ok_and(|rows| rows == 1));
-    check(keys[3], &title(cx.db()).await);
+    check_passes(keys[2], updated.is_ok_and(|zine| zine.title == "Goodbye"));
+    check(keys[3], &first(cx.db()).await.title);
 }
 
 #[tokio::test]

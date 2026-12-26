@@ -155,3 +155,53 @@ async fn encryption__scheme__test_should_create_a_encryptor_well_when_compress_i
     let _cx = Cx::new(&[]).await;
     check("L37", &<NotCompressing as Scheme>::encryptor().compress());
 }
+
+/// `example_of_valid_values` of `properties_test.rb` as far as a header can hold them: there is no
+/// header for a float (`123.5`) or for `nil`.
+fn valid_headers() -> Vec<Header> {
+    vec![
+        "a string".into(),
+        123.into(),
+        true.into(),
+        false.into(),
+        "a_symbol".into(),
+        Header::Message(Box::new(Message::new(None))),
+    ]
+}
+
+fn no_float_or_null_header() -> bool {
+    use loco_orm_conformance::oracle::{known_gap, Dialect};
+    known_gap(Dialect::Sqlite, "header-float-null")
+        || known_gap(Dialect::Postgres, "header-float-null")
+}
+
+/// `Properties.new(some_value: value)` for each valid value. The forbidden class (L46) is the
+/// compile-fail probe of the same name.
+#[tokio::test]
+async fn encryption__properties__test_validate_allowed_types_on_creation() {
+    if no_float_or_null_header() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    for value in valid_headers() {
+        Properties::new()
+            .add("some_value", value)
+            .expect("a valid header");
+    }
+}
+
+/// `properties["some_value_0"] = value` for each valid value. The forbidden class (L56) is the
+/// compile-fail probe of the same name.
+#[tokio::test]
+async fn encryption__properties__test_validate_allowed_types_setting_headers() {
+    if no_float_or_null_header() {
+        return;
+    }
+    let _cx = Cx::new(&[]).await;
+    let mut properties = Properties::new();
+    for (index, value) in valid_headers().into_iter().enumerate() {
+        properties
+            .add(&format!("some_value_{index}"), value)
+            .expect("a valid header");
+    }
+}

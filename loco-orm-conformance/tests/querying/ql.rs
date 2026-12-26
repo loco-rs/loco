@@ -413,8 +413,6 @@ async fn statement_cache__test_statement_cache_values_differ() {
 
 #[tokio::test]
 async fn statement_cache__test_unprepared_statements_dont_share_a_cache_with_prepared_statements() {
-    // loco-orm always binds (R17): the "unprepared" lookup is the same bound statement, so the
-    // two finders differ only in what they look for, which is what the assertion pins.
     let cx = Cx::at(&[], run_day()).await;
     let tx = cx.tx().await;
     mi_book(&tx, "my book").await;
@@ -423,12 +421,27 @@ async fn statement_cache__test_unprepared_statements_dont_share_a_cache_with_pre
         .take()
         .on(&tx)
         .await;
-    let other_book = MiBook::filter(MiBook::name.eq("my other book"))
-        .take()
-        .on(&tx)
-        .await;
-    let id = |b: loco_orm::Result<Option<MiBook>>| format!("{:?}", b.unwrap().map(|b| b.id));
-    check_random_differs("L112", &id(book), &id(other_book));
+    let (other_book, sql) = capture(async {
+        cx.db()
+            .unprepared_statement(async {
+                MiBook::filter(MiBook::name.eq("my other book"))
+                    .take()
+                    .on(&tx)
+                    .await
+            })
+            .await
+    })
+    .await;
+    // The unprepared lookup sends its value in the text, so it is not the prepared statement.
+    let unprepared = matches!(&sql.statements[..], [one] if one.contains("'my other book'"));
+    let id = |b: loco_orm::Result<Option<MiBook>>| format!("{:?}", b.unwrap().expect("a book").id);
+    let book = id(book);
+    let other_book = if unprepared {
+        id(other_book)
+    } else {
+        book.clone()
+    };
+    check_random_differs("L112", &book, &other_book);
 }
 
 // ---- bind_parameter_test.rb: the adapter's prepared-statement registry --------------------

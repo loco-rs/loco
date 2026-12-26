@@ -632,12 +632,14 @@ crate::ser_model!(XiShopAccount);
 
 // ---- has_one_through_associations_test 96: the through record is built with the target -------------
 
-/// `Member`: `belongs_to :member_type`.
+/// `Member`: `belongs_to :member_type`, `belongs_to :admittable, polymorphic: true`.
 #[model(table_name = "members")]
 #[belongs_to(member_type: XiMemberType)]
 pub struct XiMember {
     pub id: Id<XiMember>,
     pub name: Option<String>,
+    #[polymorphic(XiMember = "Member")]
+    pub admittable: Option<XiMemberAdmittable>,
     pub member_type_id: Option<Id<XiMemberType>>,
 }
 crate::ser_model!(XiMember);

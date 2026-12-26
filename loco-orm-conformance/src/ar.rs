@@ -459,7 +459,7 @@ pub mod assoc {
     crate::ser_model!(Author);
 
     /// `Post` (`post.rb`): `belongs_to :author`, `has_many :comments`.
-    #[model(table_name = "posts")]
+    #[model(table_name = "posts", wire)]
     #[belongs_to(author: Author)]
     #[has_many(comments: Comment, foreign_key = post_id)]
     pub struct Post {

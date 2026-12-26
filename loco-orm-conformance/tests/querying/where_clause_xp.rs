@@ -381,15 +381,14 @@ pub struct WcNamedPost {
 async fn relation__test_merging_a_hash_into_a_relation() {
     let _cx = Cx::new(&[]).await;
     // `relation.merge(where: { name: :lol }, readonly: true)`: the hash is a query with the same condition.
-    let merged = WcNamedPost::query().merge(WcNamedPost::filter(WcNamedPost::name.eq("lol")));
+    let merged =
+        WcNamedPost::query().merge(WcNamedPost::filter(WcNamedPost::name.eq("lol")).readonly());
+    let readonly = merged.readonly_value();
     // `where_clause.to_h`. Rails keeps the Symbol it was given; the value here is the bound text.
-    let name = merged.where_values_hash().get(WcNamedPost::name).unwrap();
+    let hash = merged.writable().where_values_hash();
+    let name = hash.get(WcNamedPost::name).unwrap();
     check("L175", &json!({ "name": { "__sym": name } }));
-    let readonly = WcNamedPost::filter(WcNamedPost::name.eq("lol")).readonly();
-    check(
-        "L176",
-        &WcNamedPost::query().merge(readonly).readonly_value(),
-    );
+    check("L176", &readonly);
 }
 
 #[tokio::test]
@@ -412,4 +411,17 @@ async fn relation__test_merging_a_hash_interpolates_conditions() {
     let text = sql.split_once(" WHERE ").unwrap().1;
     let bound = binds == [loco_orm::Value::Text("bar".into())];
     check("L226", &bound.then(|| json!({ "__where_clause": text })));
+}
+
+/// `relation.values` is a copy: changing it leaves the query as it is.
+#[tokio::test]
+async fn relation__test_values_returns_a_dup_of_the_values() {
+    let cx = Cx::new(&[]).await;
+    let q = WcNamedPost::filter(WcNamedPost::name.eq("foo"));
+    let before = clause(&q, &cx);
+    let mut values = q.values();
+    values.none = true;
+    values.limit = Some(3);
+    let unchanged = q.values().limit.is_none() && !q.values().none && clause(&q, &cx) == before;
+    check("L208", &unchanged.then_some(before));
 }

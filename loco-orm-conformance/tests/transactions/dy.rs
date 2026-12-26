@@ -91,20 +91,17 @@ async fn transactions__test_rollback_dirty_changes_then_retry_save_on_new_record
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `topic = Topic.new(title: "Ruby on Rails")`: a create shape, still new after the rollback.
-    let draft = || Topic::new().set(Topic::title, "Ruby on Rails");
+    let topic = Topic::new().set(Topic::title, "Ruby on Rails");
     tx.transaction(async |sp| {
-        draft().create().on(sp).await?;
+        topic.clone().create().on(sp).await?;
         sp.set_rollback_only();
         Ok::<_, Error>(())
     })
     .await
     .unwrap();
-    check(
-        "L377",
-        &title_change(draft().attribute_change(Topic::title)),
-    );
+    check("L377", &title_change(topic.attribute_change(Topic::title)));
     // `assert topic.save`.
-    let created = draft().create_saved().on(&tx).await.unwrap();
+    let created = topic.create_saved().on(&tx).await.unwrap();
     check("L379", &created.has_saved_changes());
     check("L381", &title_change(created.saved_change_to(Topic::title)));
     let reloaded = Topic::find(created.id).on(&tx).await.unwrap();

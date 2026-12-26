@@ -848,7 +848,7 @@ ruby = "test_transaction_rollback_with_primarykeyless_tables"
 class = "TransactionTest"
 kind = "def"
 status = "port"
-decision = "D404"
+decision = "D4052"
 
 [[test]]
 id = "transactions__test_empty_transaction_is_not_materialized"
@@ -948,7 +948,7 @@ ruby = "test_checking_in_connection_reenables_lazy_transactions"
 class = "TransactionTest"
 kind = "def"
 status = "port"
-decision = "D3017"
+decision = "D4052"
 tags = ["t1e:was:na(R07)", "to:was:deferred(lazy-transactions)", "spec:type-guaranteed:no-raw-connection"]
 
 [[test]]

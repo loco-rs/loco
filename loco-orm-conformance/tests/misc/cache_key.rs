@@ -1366,6 +1366,28 @@ fn by_token(user: &User) -> Cond<User> {
     User::token.eq(user.token.clone())
 }
 
+/// The conditions are an argument, so they cannot be left out, but an
+/// `Option` that is `None` is no condition at all, and the first user is the one that is compared.
+#[tokio::test]
+async fn secure_password__test_authenticate_by_requires_at_least_one_attribute() {
+    if known_gap(OracleDialect::Sqlite, "authenticate-by-no-condition")
+        || known_gap(OracleDialect::Postgres, "authenticate-by-no-condition")
+    {
+        return;
+    }
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    secure_user(&tx).await;
+    let found = User::query()
+        .authenticate_by(
+            None::<Cond<User>>,
+            password(User::password_digest, "abc123"),
+        )
+        .on(&tx)
+        .await;
+    check_held("L80", &["assert_raises"], found.is_err());
+}
+
 #[tokio::test]
 async fn secure_password__test_authenticate_by_authenticates_when_password_is_correct() {
     let cx = Cx::new(&[]).await;
@@ -1474,21 +1496,36 @@ async fn secure_password__test_authenticate_by_takes_the_same_amount_of_time_reg
     // Rails (secure_password_test.rb:27): one warm-up call, then, inside retry_flaky_test(retry_count: 3),
     // the sum of 1000 found timings against the sum of 1000 not-found timings, in seconds (an average in ms),
     // and assert_in_delta(found, not_found, 0.5).
+    // Rails signs the found user in with the right password. Here a refusal costs more than a
+    // sign-in (it also does the argon2id work of a column that may hold either kind), so the two
+    // refusals are compared: a known user with a wrong password, and no such user (D4055).
     let time = |token: &str| {
         let tx = &tx;
         let token = token.to_owned();
         async move {
             let started = std::time::Instant::now();
-            let _ = User::query()
+            let found = User::query()
                 .authenticate_by(
                     User::token.eq(token),
-                    password(User::password_digest, "wrong"),
+                    password(User::password_digest, "not it"),
                 )
                 .on(tx)
-                .await;
+                .await
+                .unwrap();
+            if found.is_some() {
+                return f64::NAN; // never close to anything
+            }
             started.elapsed().as_secs_f64()
         }
     };
+    let signed_in = User::query()
+        .authenticate_by(
+            User::token.eq(user.token.clone()),
+            password(User::password_digest, "abc123"),
+        )
+        .on(&tx)
+        .await
+        .unwrap();
     let _warm = time(&user.token).await;
     let mut close = false;
     for _ in 0..=3 {
@@ -1497,12 +1534,13 @@ async fn secure_password__test_authenticate_by_takes_the_same_amount_of_time_reg
         // two blocks; the sums, the 0.5 bound and the retries are Rails').
         for _ in 0..1000 {
             found += time(&user.token).await;
-            missing += time("no such token").await;
+            missing += time("wrong").await;
         }
         close = (found - missing).abs() <= 0.5;
         if close {
             break;
         }
     }
-    loco_orm_conformance::oracle::check_held("L47", &["assert_in_delta"], close);
+    let right = signed_in.map(|u| u.id) == Some(user.id);
+    loco_orm_conformance::oracle::check_held("L47", &["assert_in_delta"], close && right);
 }

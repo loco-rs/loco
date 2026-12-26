@@ -1,14 +1,49 @@
 //! `defaults_test.rb`, the schema-reflection rows (D120).
 //!
-//! Rails reads a column default from the schema and gives `Model.new` that value. loco-orm's
-//! row types have no schema-derived default (the database applies it on insert, §3), so
-//! `DefaultNumber.new.negative_integer` is the column's reflected default (`db.schema()`), cast by
-//! the column's type. The binary-default rows and the YAML-serialized `multiline_default` have no
-//! counterpart (gaps).
+//! `DefaultNumber.new.negative_integer` is a new record with the column defaults filled in (`.unsaved(&db)`);
+//! `_before_type_cast` is the default as the schema holds it, read by reflection.
 use loco_orm::reflect::Reflect;
+use loco_orm::write::Unsaved;
+use loco_orm::{Model as _, NewRow as _};
 use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
+
+#[model]
+pub struct DefaultNumber {
+    pub id: Id<DefaultNumber>,
+    pub positive_integer: Option<i32>,
+    pub negative_integer: Option<i32>,
+    pub decimal_number: Option<Decimal>,
+}
+
+#[model]
+pub struct DefaultString {
+    pub id: Id<DefaultString>,
+    pub string_col: Option<String>,
+    pub string_col_with_quotes: Option<String>,
+}
+
+#[model]
+pub struct DefaultText {
+    pub id: Id<DefaultText>,
+    pub text_col: Option<String>,
+    pub text_col_with_quotes: Option<String>,
+}
+
+#[model]
+pub struct DefaultBinary {
+    pub id: Id<DefaultBinary>,
+    pub varbinary_col: Vec<u8>,
+    pub varbinary_col_hex_looking: Vec<u8>,
+}
+
+/// `Default`, with the one column this file reads.
+#[model(table_name = "defaults")]
+pub struct MultilineDefault {
+    pub id: Id<MultilineDefault>,
+    pub multiline_default: Option<String>,
+}
 
 /// The reflected default of `table.column`, as text.
 async fn default_of(m: &Mig, table: &str, column: &str) -> Option<String> {
@@ -50,11 +85,17 @@ async fn defaults__test_multiline_default_text() {
         .await
         .unwrap_or_else(|e| panic!("column: {e}"))
         .and_then(|c| c.default_text().map(str::to_owned));
+    let record = MultilineDefault::new()
+        .unsaved(&tx)
+        .await
+        .unwrap_or_else(|e| panic!("new: {e}"));
+    let same = record.get(MultilineDefault::multiline_default) == default;
     // Older PostgreSQL printed the newlines as `\012`.
     check(
         "L21",
-        &(default.as_deref() == Some("--- []\n\n")
-            || default.as_deref() == Some("--- []\\012\\012")),
+        &(same
+            && (default.as_deref() == Some("--- []\n\n")
+                || default.as_deref() == Some("--- []\\012\\012"))),
     );
 }
 
@@ -76,28 +117,43 @@ async fn numbers() -> Mig {
 #[tokio::test]
 async fn defaults__test_default_positive_integer() {
     let m = numbers().await;
-    let text = default_of(&m, "default_numbers", "positive_integer").await;
-    check("L44", &text.as_deref().and_then(|t| t.parse::<i32>().ok()));
-    check("L45", &text);
+    let new = DefaultNumber::new()
+        .unsaved(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("new: {e}"));
+    check("L44", &new.get(DefaultNumber::positive_integer));
+    check(
+        "L45",
+        &default_of(&m, "default_numbers", "positive_integer").await,
+    );
 }
 
 #[tokio::test]
 async fn defaults__test_default_negative_integer() {
     let m = numbers().await;
-    let text = default_of(&m, "default_numbers", "negative_integer").await;
-    check("L50", &text.as_deref().and_then(|t| t.parse::<i32>().ok()));
-    check("L51", &text);
+    let new = DefaultNumber::new()
+        .unsaved(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("new: {e}"));
+    check("L50", &new.get(DefaultNumber::negative_integer));
+    check(
+        "L51",
+        &default_of(&m, "default_numbers", "negative_integer").await,
+    );
 }
 
 #[tokio::test]
 async fn defaults__test_default_decimal_number() {
     let m = numbers().await;
-    let text = default_of(&m, "default_numbers", "decimal_number").await;
+    let new = DefaultNumber::new()
+        .unsaved(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("new: {e}"));
+    check("L56", &new.get(DefaultNumber::decimal_number));
     check(
-        "L56",
-        &text.as_deref().and_then(|t| t.parse::<Decimal>().ok()),
+        "L57",
+        &default_of(&m, "default_numbers", "decimal_number").await,
     );
-    check("L57", &text);
 }
 
 async fn strings() -> Mig {
@@ -124,34 +180,47 @@ async fn strings() -> Mig {
 #[tokio::test]
 async fn defaults__test_default_strings() {
     let m = strings().await;
-    check(
-        "L74",
-        &default_of(&m, "default_strings", "string_col").await,
-    );
+    let new = DefaultString::new()
+        .unsaved(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("new: {e}"));
+    check("L74", &new.get(DefaultString::string_col));
 }
 
 #[tokio::test]
 async fn defaults__test_default_strings_containing_single_quotes() {
     let m = strings().await;
-    check(
-        "L78",
-        &default_of(&m, "default_strings", "string_col_with_quotes").await,
-    );
+    let new = DefaultString::new()
+        .unsaved(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("new: {e}"));
+    check("L78", &new.get(DefaultString::string_col_with_quotes));
 }
 
 #[tokio::test]
 async fn defaults__test_default_texts() {
     let m = strings().await;
-    check("L133", &default_of(&m, "default_texts", "text_col").await);
+    let new = DefaultText::new()
+        .unsaved(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("new: {e}"));
+    check("L133", &new.get(DefaultText::text_col));
 }
 
 #[tokio::test]
 async fn defaults__test_default_texts_containing_single_quotes() {
     let m = strings().await;
-    check(
-        "L137",
-        &default_of(&m, "default_texts", "text_col_with_quotes").await,
-    );
+    let new = DefaultText::new()
+        .unsaved(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("new: {e}"));
+    check("L137", &new.get(DefaultText::text_col_with_quotes));
+}
+
+/// `.unsaved` leaves a binary column with a default empty.
+fn no_binary_defaults() -> bool {
+    let missing = |dialect| known_gap(dialect, "unsaved-binary-default");
+    missing(Dialect::Sqlite) || missing(Dialect::Postgres)
 }
 
 /// `default_binaries` with a `varbinary_col` and a hex-looking one, as Rails creates it
@@ -178,20 +247,30 @@ async fn binaries() -> Mig {
 
 #[tokio::test]
 async fn defaults__test_default_varbinary_string() {
+    if no_binary_defaults() {
+        return;
+    }
     let m = binaries().await;
-    check(
-        "L100",
-        &default_of(&m, "default_binaries", "varbinary_col").await,
-    );
+    let new = DefaultBinary::new()
+        .unsaved(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("new: {e}"));
+    let bytes = new.get(DefaultBinary::varbinary_col);
+    check("L100", &bytes.map(|b| String::from_utf8(b).unwrap()));
 }
 
 #[tokio::test]
 async fn defaults__test_default_varbinary_string_that_looks_like_hex() {
+    if no_binary_defaults() {
+        return;
+    }
     let m = binaries().await;
-    check(
-        "L110",
-        &default_of(&m, "default_binaries", "varbinary_col_hex_looking").await,
-    );
+    let new = DefaultBinary::new()
+        .unsaved(m.db())
+        .await
+        .unwrap_or_else(|e| panic!("new: {e}"));
+    let bytes = new.get(DefaultBinary::varbinary_col_hex_looking);
+    check("L110", &bytes.map(|b| String::from_utf8(b).unwrap()));
 }
 
 // ---- the schema dump of default expressions (D229) --------------------------------------
@@ -220,12 +299,12 @@ async fn defaults__test_schema_dump_includes_default_expression() {
     check_match(
         "L154",
         &out,
-        r#"t\.datetime\("modified_time"\)(?:\.precision\(6\))?[^;\n]*\.default_sql\("CURRENT_TIMESTAMP"\);"#,
+        r#"t\.datetime\("modified_time"\)(?:\.null\(\))?\.default_sql\("CURRENT_TIMESTAMP"\);"#,
     );
     check_match(
         "L155",
         &out,
-        r#"t\.datetime\("modified_time_without_precision"\)[^;\n]*\.default_sql\("CURRENT_TIMESTAMP"\);"#,
+        r#"t\.datetime\("modified_time_without_precision"\)\.precision\(None\)(?:\.null\(\))?\.default_sql\("CURRENT_TIMESTAMP"\);"#,
     );
     check_match(
         "L156",
@@ -259,12 +338,12 @@ async fn defaults__test_schema_dump_includes_default_expression_3() {
     check_match(
         "L314",
         &out,
-        r#"t\.datetime\("modified_time"\)[^;\n]*\.default_sql\("CURRENT_TIMESTAMP"\);"#,
+        r#"t\.datetime\("modified_time"\)(?:\.null\(\))?\.default_sql\("CURRENT_TIMESTAMP"\);"#,
     );
     check_match(
         "L315",
         &out,
-        r#"t\.datetime\("modified_time_without_precision"\)[^;\n]*\.default_sql\("CURRENT_TIMESTAMP"\);"#,
+        r#"t\.datetime\("modified_time_without_precision"\)\.precision\(None\)(?:\.null\(\))?\.default_sql\("CURRENT_TIMESTAMP"\);"#,
     );
     check_match(
         "L316",

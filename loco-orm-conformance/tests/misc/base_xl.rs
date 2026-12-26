@@ -18,7 +18,12 @@ async fn base__test_arel_attribute_normalization() {
         C::NAME
     }
     // `Post.arel_table[:text]` is the `body` attribute (`alias_attribute :text, :body`); the string and symbol spellings of
-    // `:body` are one Rust column (L124 is opaque).
+    // `:body` are one Rust column.
+    check_held(
+        "L124",
+        &["assert_equal"],
+        column_name(DsPost::body) == "body",
+    );
     check_held(
         "L125",
         &["assert_equal"],

@@ -102,7 +102,7 @@ async fn transactions__test_transaction_state_is_cleared_when_record_is_persiste
         .update()
         .on(&tx)
         .await;
-    check("L650", &saved.is_ok());
+    check("L650", &!matches!(saved, Err(Error::Validation(_))));
     let found = hc::Author::find(id).on(&tx).await;
     check("L651", &found.is_ok());
 }

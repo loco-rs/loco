@@ -10,6 +10,7 @@ use loco_orm::migrate::{
     class_name, Applied, Direction, MigrationState, Migrations, Migrator, Status,
 };
 use loco_orm_conformance::mig::{self, Mig, Step};
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
 /// `sensors(count)`: migrations that do nothing but run.
@@ -446,10 +447,18 @@ async fn migrator__test_migrator_verbosity_off() {
 async fn migrator__test_migrator_output_when_running_multiple_migrations() {
     let m = Mig::new().await;
     let migrator = Migrator::new(m.db(), sensors(3));
-    check("L429", &migrator.up().await.map_or(0, |a| a.len()));
+    let ran = |applied: loco_orm::Result<Vec<Applied>>| {
+        applied.unwrap_or_else(|e| panic!("migrate: {e}")).len()
+    };
+    check("L429", &ran(migrator.up().await));
     // Nothing migrated from a duplicate run.
-    check("L433", &migrator.up().await.map_or(0, |a| a.len()));
-    check("L436", &migrator.down(1).await.map_or(0, |a| a.len()));
+    check("L433", &ran(migrator.up().await));
+    let undone = migrator
+        .down(1)
+        .await
+        .unwrap_or_else(|e| panic!("rollback: {e}"));
+    let down = undone.iter().filter(|a| a.direction == Direction::Down);
+    check("L436", &down.count());
 }
 
 #[tokio::test]
@@ -604,4 +613,27 @@ async fn migration__logger__test_migration_should_be_run_without_logger() {
     // runner's log events go nowhere.
     let migrated = Migrator::new(m.db(), sensors(3)).up().await;
     check_holds("L34", migrated.is_ok());
+}
+
+/// Two migrations of one name. `migrations!` lists modules, so the duplicate comes from two files.
+#[tokio::test]
+async fn migrator__test_migrator_with_duplicate_names() {
+    let _m = Mig::new().await;
+    let tree = mig::FixtureTree::new(&[]);
+    for file in ["1_chunky.rb", "2_chunky.rb"] {
+        std::fs::write(tree.path(file), "").unwrap();
+    }
+    let refused = Migrations::from_dir(tree.root()).map(|_| ());
+    check_held(
+        "L51",
+        &["assert_raises"],
+        matches!(refused, Err(loco_orm::Error::Configuration(_))),
+    );
+    // Rails: "Multiple migrations have the name Chunky.".
+    let message = refused.unwrap_err().to_string();
+    check_held(
+        "L55",
+        &["assert_match"],
+        message.contains("two migrations are named Chunky"),
+    );
 }

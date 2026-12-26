@@ -102,7 +102,20 @@ async fn base__test_count_with_join() {
         .on(&tx)
         .await
         .expect("count");
-    check("L1382", &res2);
+    let raw_count = async |sql: &str| {
+        raw::query::<(i64,)>(sql)
+            .one()
+            .on(&tx)
+            .await
+            .expect("count_by_sql")
+            .0
+    };
+    let res = raw_count(
+        "SELECT COUNT(*) FROM posts LEFT JOIN comments ON posts.id=comments.post_id \
+         WHERE posts.type = 'Post'",
+    )
+    .await;
+    check("L1382", &(res == res2).then_some(res2));
     let res5 = Post::filter(raw::condition("p.type = 'Post' AND p.id=co.post_id"))
         .joins_sql("p, comments co")
         .select(raw_expr::<i64>("p.id"))
@@ -110,7 +123,11 @@ async fn base__test_count_with_join() {
         .on(&tx)
         .await
         .expect("count");
-    check("L1386", &res5);
+    let res4 = raw_count(
+        "SELECT COUNT(p.id) FROM posts p, comments co WHERE p.type = 'Post' AND p.id=co.post_id",
+    )
+    .await;
+    check("L1386", &(res4 == res5).then_some(res5));
     let res7 = Post::filter(raw::condition("p.type = 'Post' AND p.id=co.post_id"))
         .joins_sql("p, comments co")
         .select(raw_expr::<i64>("p.id"))
@@ -119,7 +136,12 @@ async fn base__test_count_with_join() {
         .on(&tx)
         .await
         .expect("count");
-    check("L1390", &res7);
+    let res6 = raw_count(
+        "SELECT COUNT(DISTINCT p.id) FROM posts p, comments co \
+         WHERE p.type = 'Post' AND p.id=co.post_id",
+    )
+    .await;
+    check("L1390", &(res6 == res7).then_some(res7));
 }
 
 const COMMENT_FIXTURES: &[&str] = &["posts", "comments", "authors", "author_addresses"];
