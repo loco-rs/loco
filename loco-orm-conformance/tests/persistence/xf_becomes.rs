@@ -1,7 +1,9 @@
 //! `persistence_test.rb`: `becomes` of an unsaved record carries its values and its changes (D2530).
 
 use loco_orm::NewRow;
+use loco_orm::error::ErrorKind;
 use loco_orm_conformance::ar::assoc::t2::{Client, Company};
+use loco_orm_conformance::oracle::check_holds;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -84,4 +86,46 @@ async fn persistence__test_becomes_includes_errors() {
             .map(loco_orm_conformance::mig::Sym::new)
             .collect::<Vec<_>>(),
     );
+}
+
+/// `Admin::User`, whose rule files an error under `token`, which is no column of the table.
+#[model(
+    table_name = "admin_users",
+    validate(with = |t: &Validator<TokenUser>| t.add("token", ErrorKind::Invalid))
+)]
+pub struct TokenUser {
+    pub id: Id<TokenUser>,
+    pub name: Option<String>,
+}
+
+/// `Admin::ChildUser`: `store_accessor :settings, :foo`.
+#[model(table_name = "admin_users")]
+pub struct ChildUser {
+    pub id: Id<ChildUser>,
+    pub name: Option<String>,
+    pub settings: Option<Json<ChildSettings>>,
+}
+
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct ChildSettings {
+    pub foo: Option<String>,
+}
+
+#[tokio::test]
+async fn persistence__test_becomes_errors_base() {
+    let cx = Cx::new(&[]).await;
+    let tx = cx.tx().await;
+    let mut admin = TokenUser::new().unsaved(&tx).await.unwrap();
+    admin.validate();
+    let mut errors = admin.becomes::<ChildUser>().errors();
+    check(
+        "L489",
+        &errors
+            .attribute_names()
+            .into_iter()
+            .map(loco_orm_conformance::mig::Sym::new)
+            .collect::<Vec<_>>(),
+    );
+    errors.add_kind_named("foo", ErrorKind::Invalid);
+    check_holds("L490", errors.attribute_names() == ["token", "foo"]);
 }

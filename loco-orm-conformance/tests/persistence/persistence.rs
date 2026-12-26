@@ -6,8 +6,10 @@
 //! mutates `topic` in place and reads it back, a port keeps the row `update`
 //! returned, or `reload`s.
 
+use loco_orm::reflect::{DbDefault, Reflect};
 use loco_orm_conformance::ar::assoc::ck::CkOrder;
 use loco_orm_conformance::ar::assoc::p1::PrefetchedPost;
+use loco_orm_conformance::ar::assoc::t1::Dashboard;
 use loco_orm_conformance::ar::{
     Account, HookedTopic, Minivan, TouchTopic, ValidDeveloper, WrongReply,
 };
@@ -16,6 +18,7 @@ use loco_orm_conformance::models::{
     AutoIdTest, ChatMessage, ChatMessagesCustomPk, Company, CpkBook, Default, Developer,
     Minimalistic, Topic,
 };
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 
 /// `fixtures :topics, :companies, :developers, :accounts, ...` (`persistence_test.rb:33`).
@@ -180,9 +183,8 @@ async fn persistence__test_increment_attribute() {
     let account = Account::find(Id::new(accounts::SIGNALS37)).on(&tx).await;
     check("L292", &account.map(|a| a.credit_limit));
     check("L295", &bump(&tx, 1).await.map(|a| a.credit_limit));
-    // `increment(:credit_limit).increment!(:credit_limit)`: two steps, +2.
-    let _ = bump(&tx, 1).await;
-    check("L298", &bump(&tx, 1).await.map(|a| a.credit_limit));
+    // `increment(:credit_limit).increment!(:credit_limit)`: one save of both steps.
+    check("L298", &bump(&tx, 2).await.map(|a| a.credit_limit));
 }
 
 #[tokio::test]
@@ -462,8 +464,20 @@ async fn persistence__test_populates_autoincremented_id_pk_regardless_of_its_pos
 ) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // Left out: L47 / L48 read the column reflection (`auto_populated?`), which has no
-    // loco-orm counterpart. The row's `published_at` default sits before the key.
+    // `auto_populated?`: the database fills the column with a key or an expression.
+    let columns = tx.schema().columns("auto_id_tests").await.unwrap();
+    let auto_populated: Vec<&str> = columns
+        .iter()
+        .filter(|c| {
+            c.auto_increment
+                || c.serial
+                || c.identity
+                || matches!(c.default, Some(DbDefault::Expression(_)))
+        })
+        .map(|c| c.name.as_str())
+        .collect();
+    check("L47", &(auto_populated.len() > 1));
+    check("L48", &auto_populated.first());
     let record = AutoIdTest::new().create().on(&tx).await.unwrap();
     let last = AutoIdTest::query()
         .order(AutoIdTest::auto_id.desc())
@@ -1476,14 +1490,9 @@ mod sti {
             .on(&tx)
             .await
             .unwrap();
-        // `original.dup.becomes(Reply).save!`: the copy is a new Reply row with the
-        // original's title.
-        let copy = Reply::new()
-            .set(Reply::title, original.title.clone().unwrap())
-            .create()
-            .on(&tx)
-            .await
-            .unwrap();
+        // `original.dup.becomes(Reply).save!`: the copy holds what the original held.
+        let reply: Reply = original.becomes_as().unwrap();
+        let copy = Reply::new_from(&reply).create().on(&tx).await.unwrap();
         let found = StiTopic::find(Id::new(copy.id.into_inner()))
             .on(&tx)
             .await
@@ -1575,10 +1584,25 @@ mod sti {
 
     #[tokio::test]
     async fn persistence__test_becomes_default_sti_subclass() {
-        let cx = Cx::new(FIXTURES).await;
+        let cx = Cx::isolated(FIXTURES).await;
+        use loco_orm::migrate::{Migrations, Migrator};
+        // Rails' own `schema_migrations`, a table of versions only.
+        raw::execute("DROP TABLE schema_migrations")
+            .run()
+            .on(cx.db())
+            .await
+            .unwrap();
+        let reply_by_default = loco_orm_conformance::mig::Step::new(|s| {
+            s.change_column_default_to("topics", "type", "Reply");
+        });
+        Migrator::new(
+            cx.db(),
+            Migrations::new().add(1, "reply_by_default", reply_by_default),
+        )
+        .up()
+        .await
+        .unwrap();
         let tx = cx.tx().await;
-        // Rails changes the column default of `topics.type` to "Reply" around the test; the
-        // reads do not depend on it, so the migration is left out.
         check(
             "L831",
             &AnyTopic::find(Id::new(topics::SECOND)).on(&tx).await,
@@ -1617,14 +1641,24 @@ mod sti {
         check("L1588", &last.unwrap().name);
     }
 
-    /// `company.save; company.becomes(Client)`: the becomes of a saved row is a persisted
-    /// record that was a new record. The `new_record?` half on an unsaved `Company.new` is a
-    /// draft (R17, D123); `previously_new_record?` is a change to the key in the insert.
+    /// `company.becomes(Client)` of a new record is a new record, that of a saved one is persisted
+    /// and was a new record: its insert wrote the key.
     #[tokio::test]
     async fn persistence__test_becomes_preserve_record_status() {
+        use loco_orm::NewRow;
         use loco_orm_conformance::ar::assoc::t2::{Client, Company as StiCompany};
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
+        let new = StiCompany::new()
+            .set(StiCompany::name, "37signals")
+            .unsaved(&tx)
+            .await
+            .unwrap();
+        check_held(
+            "L523",
+            &["assert_predicate"],
+            !new.becomes::<Client>().primary_key_values_present(),
+        );
         let saved = StiCompany::new()
             .set(StiCompany::name, "37signals")
             .create_saved()
@@ -1700,16 +1734,54 @@ async fn persistence__test_delete_isnt_affected_by_scoping() {
 
 // ---- unit D2 (D163): aliases, callbacks that write, default scopes ---------------------------
 
+/// `Account` with `alias_attribute :available_credit, :credit_limit`.
+#[model(
+    table_name = "accounts",
+    alias_attribute(available_credit = "credit_limit")
+)]
+struct AliasedAccount {
+    id: Id<AliasedAccount>,
+    credit_limit: Option<i32>,
+}
+
 #[tokio::test]
 async fn persistence__test_increment_aliased_attribute() {
-    // `alias_attribute :available_credit, :credit_limit` is one column with two Rust names.
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let account = Account::find(Id::new(accounts::SIGNALS37)).on(&tx).await;
-    check("L302", &account.map(|a| a.credit_limit));
-    check("L305", &bump(&tx, 1).await.map(|a| a.credit_limit));
-    let _ = bump(&tx, 1).await;
-    check("L308", &bump(&tx, 1).await.map(|a| a.credit_limit));
+    let credit = async || {
+        AliasedAccount::find(Id::new(accounts::SIGNALS37))
+            .on(&tx)
+            .await
+            .unwrap()
+    };
+    let raise = async |by: i32| {
+        credit()
+            .await
+            .change()
+            .set(
+                AliasedAccount::available_credit,
+                AliasedAccount::available_credit + by,
+            )
+            .update()
+            .on(&tx)
+            .await
+            .unwrap()
+    };
+    let available = async || {
+        AliasedAccount::query()
+            .filter(AliasedAccount::id.eq(Id::new(accounts::SIGNALS37)))
+            .pick(AliasedAccount::available_credit)
+            .on(&tx)
+            .await
+            .unwrap()
+            .flatten()
+    };
+    check("L302", &available().await);
+    raise(1).await;
+    check("L305", &available().await);
+    // `increment(:available_credit).increment!(:available_credit)`: one save of both steps.
+    raise(2).await;
+    check("L308", &available().await);
 }
 
 #[tokio::test]
@@ -1811,8 +1883,7 @@ async fn persistence__test_query_constraints_list_is_nil_for_non_cpk_model() {
         "L1760",
         &loco_orm_conformance::ar::assoc::r1::Post::query_constraints_list(),
     );
-    // `Dashboard` is keyed like `Topic`: one column.
-    check("L1761", &Topic::query_constraints_list());
+    check("L1761", &Dashboard::query_constraints_list());
     let _ = cx;
 }
 
@@ -1826,7 +1897,7 @@ async fn persistence__test_query_constraints_list_equals_to_composite_primary_ke
 
 /// `Topic.find(1)`, `delete`, then `Topic.find` raises. `delete` consumes the record, so
 /// "returns self" is the row as it stood and `frozen?` holds by construction.
-async fn delete_returns_the_row_and_removes_it(keys: [&str; 2]) {
+async fn delete_returns_the_row_and_removes_it(keys: [&str; 3]) {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let topic = first_topic(&tx).await.unwrap();
@@ -1835,23 +1906,28 @@ async fn delete_returns_the_row_and_removes_it(keys: [&str; 2]) {
     check(keys[0], &shown);
     let id = topic.id;
     topic.destroy().on(&tx).await.unwrap();
+    unchecked(
+        keys[1],
+        &["assert_predicate"],
+        "the record was moved into the call: there is no object left to freeze",
+    );
     let found = Topic::find(id).on(&tx).await;
-    check_err(keys[1], &found);
+    check_err(keys[2], &found);
 }
 
 #[tokio::test]
 async fn persistence__test_delete() {
-    delete_returns_the_row_and_removes_it(["L918", "L920"]).await;
+    delete_returns_the_row_and_removes_it(["L918", "L919", "L920"]).await;
 }
 
 #[tokio::test]
 async fn persistence__test_destroy() {
-    delete_returns_the_row_and_removes_it(["L937", "L939"]).await;
+    delete_returns_the_row_and_removes_it(["L937", "L938", "L939"]).await;
 }
 
 #[tokio::test]
 async fn persistence__test_destroy_2() {
-    delete_returns_the_row_and_removes_it(["L944", "L946"]).await;
+    delete_returns_the_row_and_removes_it(["L944", "L945", "L946"]).await;
 }
 
 /// `record.persisted?` / `record.destroyed?`: a value has no flag; the row is the truth.

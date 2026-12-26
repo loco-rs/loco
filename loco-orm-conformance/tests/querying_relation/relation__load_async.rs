@@ -10,6 +10,7 @@
 
 use loco_orm_conformance::ar::assoc::l1::{AnyPost, PostBase as Post};
 use loco_orm_conformance::ar::assoc::q2;
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Value};
 
@@ -76,48 +77,82 @@ async fn relation__load_async__test_reset() {
 
 #[tokio::test]
 async fn relation__load_async__test_load_async_has_many_association() {
-    // The recorded `["Comment Load", true]` is Rails' instrumentation event name (gap
-    // `async-event-names`); the scheduling of the association load is what is checked.
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
+    if known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "async-event-names") {
+        return;
+    }
+    if known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "async-event-names",
+    ) {
+        return;
+    }
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
     let post = q2::Post::query()
         .order(q2::Post::id)
         .first()
-        .on(&tx)
+        .on(db)
         .await
         .unwrap()
         .unwrap();
+    let events = watch_names(db);
     let mut deferred = post
         .related(q2::Post::comments)
         .load_async()
-        .on(&tx)
+        .on(db)
         .await
         .unwrap();
     check("L56", &deferred.is_scheduled());
     deferred.get().await.unwrap();
+    check(
+        "L68",
+        &events.lock().map(|list| list.clone()).unwrap_or_default(),
+    );
+    unchecked(
+        "L69",
+        &["refute_predicate"],
+        "`post` has the type of a row without loaded comments; reading them does not compile",
+    );
 }
 
 #[tokio::test]
 async fn relation__load_async__test_load_async_has_many_through_association() {
-    // The recorded `["Category Load", true]` is Rails' instrumentation event name (gap
-    // `async-event-names`); the scheduling of the association load is what is checked.
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
+    if known_gap(loco_orm_conformance::oracle::Dialect::Sqlite, "async-event-names") {
+        return;
+    }
+    if known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "async-event-names",
+    ) {
+        return;
+    }
+    let cx = Cx::isolated(FIXTURES).await;
+    let db = cx.db();
     let post = q2::Post::query()
         .order(q2::Post::id)
         .first()
-        .on(&tx)
+        .on(db)
         .await
         .unwrap()
         .unwrap();
+    let events = watch_names(db);
     let mut deferred = post
         .related(q2::Post::categories)
         .load_async()
-        .on(&tx)
+        .on(db)
         .await
         .unwrap();
     check("L76", &deferred.is_scheduled());
     deferred.get().await.unwrap();
+    check(
+        "L88",
+        &events.lock().map(|list| list.clone()).unwrap_or_default(),
+    );
+    unchecked(
+        "L89",
+        &["refute_predicate"],
+        "`post` has the type of a row without loaded categories; reading them does not compile",
+    );
 }
 
 #[tokio::test]
@@ -215,7 +250,7 @@ async fn relation__load_async__test_contradiction() {
     })
     .await;
     check("L261", &sql.statements.len());
-    rows.unwrap();
+    check("L261/0:assert_equal", &records(&rows.unwrap()));
     let mut none = Post::filter(Post::id.in_list([] as [Id<Post>; 0]))
         .load_async()
         .on(&tx)
@@ -404,8 +439,12 @@ async fn relation__load_async__test_eager_loading_query_2() {
     })
     .await;
     check("L388", &sql.statements.len());
-    // L392/L393 read the `sql.active_record` subscriber's `status[:async]`, which Rails records
-    // as nil here (no event of that name fires): no value of ours.
+    unchecked(
+        "L392",
+        &["assert_predicate"],
+        "asks which database runs the test, not the relation; both have more than one connection here",
+    );
+    check_held("L393", &["refute"], !posts.is_async());
 }
 
 #[tokio::test]
@@ -421,7 +460,7 @@ async fn relation__load_async__test_contradiction_2() {
     }))
     .await;
     check("L399", &sql.statements.len());
-    let _ = rows.unwrap();
+    check("L399/0:assert_equal", &rows.unwrap().get().await.unwrap());
 }
 
 #[tokio::test]
@@ -573,7 +612,7 @@ async fn relation__load_async__test_contradiction_3() {
     })
     .await;
     check("L541", &sql.statements.len());
-    rows.unwrap();
+    check("L541/0:assert_equal", &records(&rows.unwrap()));
 }
 
 #[tokio::test]
@@ -700,6 +739,22 @@ fn watch_posts(db: &loco_orm::Db) -> Seen {
     seen
 }
 
+/// `events.map { |e| [e.payload[:name], e.payload[:async]] }`, without the `SCHEMA` events.
+type Names = std::sync::Arc<std::sync::Mutex<Vec<(Option<String>, bool)>>>;
+
+fn watch_names(db: &loco_orm::Db) -> Names {
+    let names = Names::default();
+    let sink = std::sync::Arc::clone(&names);
+    db.on_statement(move |event| {
+        if event.name().as_deref() != Some("SCHEMA")
+            && let Ok(mut list) = sink.lock()
+        {
+            list.push((event.name(), event.is_async()));
+        }
+    });
+    names
+}
+
 /// The events of statements that did not run for a `load_async` handle.
 fn foreground_events(seen: &Seen) -> usize {
     seen.lock()
@@ -724,8 +779,11 @@ async fn relation__load_async__test_notification_forwarding() {
         .map(|list| list.last().copied())
         .unwrap_or_default();
     check("L111", &last.map(|(asynchronous, _, _)| asynchronous));
-    // L112 (`status[:thread_id]` is the caller's `Thread.current.object_id`, a Ruby object id):
-    // a statement here is reported on the thread that ran it, not forwarded; no value to compare.
+    unchecked(
+        "L112",
+        &["assert_equal"],
+        "a Ruby thread id; the hook runs in the task that sent the statement, there is no other thread",
+    );
     check(
         "L114",
         &last.and_then(|(_, _, wait)| wait).map(|_| ClassOf("Float")),

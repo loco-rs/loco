@@ -418,8 +418,8 @@ area = "persistence"
 ruby = "test_becomes_errors_base"
 class = "PersistenceTest"
 kind = "def"
-status = "compile-fail"
-decision = "D126"
+status = "port"
+decision = "D4152"
 tags = ["was:na(R05)", "t3:was:deferred(sti)"]
 
 [[test]]
