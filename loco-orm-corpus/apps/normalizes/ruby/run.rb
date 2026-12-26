@@ -11,7 +11,8 @@ require_relative "../../../scripts/ar_connect"
 DIALECT = ar_connect(path)
 
 ActiveRecord::Encryption.configure(primary_key: "primary-secret", deterministic_key: "det-secret",
-                                   key_derivation_salt: "salt", support_unencrypted_data: true)
+                                   key_derivation_salt: "salt", support_unencrypted_data: true,
+                                   hash_digest_class: OpenSSL::Digest::SHA256) # load_defaults 7.1+, what Loco derives with
 
 class User < ActiveRecord::Base
   normalizes :email, with: ->(e) { e.strip.downcase }
