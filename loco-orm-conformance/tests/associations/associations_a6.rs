@@ -154,7 +154,10 @@ async fn associations__test_preload_with_scope() {
         .on(&tx)
         .await
         .unwrap();
-    let comments: loco_orm::Result<Vec<PComment>> = Ok(loaded[0].comments().to_vec());
+    // `post.comments.loaded?`: reading them sends no statement.
+    let (comments, reads) = capture(async { loaded[0].comments().to_vec() }).await;
+    check("L838", &reads.statements.is_empty());
+    let comments: loco_orm::Result<Vec<PComment>> = Ok(comments);
     check("L839", &relation("Comment", &comments));
 }
 
