@@ -57,8 +57,8 @@ async fn comment__test_default_primary_key_comment() {
         .schema()
         .column("commenteds", "id")
         .await
-        .unwrap_or(None);
-    check("L57", &col.and_then(|c| c.comment));
+        .unwrap_or_else(|e| panic!("column: {e}"));
+    check("L57", &col.expect("commenteds.id").comment);
 }
 
 #[tokio::test]
@@ -72,7 +72,7 @@ async fn comment__test_column_created_in_block() {
         .schema()
         .column("commenteds", "name")
         .await
-        .unwrap_or(None);
+        .unwrap_or_else(|e| panic!("column: {e}"));
     check("L62", &col.as_ref().map(|c| Sym::new(rails_type(c.ty))));
     check("L63", &col.and_then(|c| c.comment));
 }
@@ -94,9 +94,10 @@ async fn comment__test_blank_columns_created_in_block() {
             .schema()
             .column("blank_comments", field)
             .await
-            .unwrap_or(None);
-        check("L69", &col.as_ref().map(|c| Sym::new(rails_type(c.ty))));
-        check("L70", &col.and_then(|c| c.comment));
+            .unwrap_or_else(|e| panic!("column: {e}"));
+        let col = col.unwrap_or_else(|| panic!("blank_comments.{field}"));
+        check("L69", &Sym::new(rails_type(col.ty)));
+        check("L70", &col.comment);
     }
 }
 
@@ -111,10 +112,12 @@ async fn comment__test_blank_indexes_created_in_block() {
         .schema()
         .indexes("blank_comments")
         .await
-        .unwrap_or_default();
-    for index in indexes {
-        check("L76", &index.comment);
+        .unwrap_or_else(|e| panic!("indexes: {e}"));
+    // The four indexes of the table, one by one: a fifth or a missing one has no recorded value.
+    for n in 0..4 {
+        check(&format!("L76#{n}"), &indexes[n].comment);
     }
+    check("L76#3", &indexes.get(4).map(|extra| &extra.name));
 }
 
 #[tokio::test]
@@ -137,7 +140,7 @@ async fn comment__test_add_column_with_comment_later() {
         .schema()
         .column("commenteds", "rating")
         .await
-        .unwrap_or(None);
+        .unwrap_or_else(|e| panic!("column: {e}"));
     check("L85", &col.as_ref().map(|c| Sym::new(rails_type(c.ty))));
     check("L86", &col.and_then(|c| c.comment));
 }
@@ -181,7 +184,7 @@ async fn comment__test_add_index_with_comment_later() {
         .schema()
         .indexes("commenteds")
         .await
-        .unwrap_or_default()
+        .unwrap_or_else(|e| panic!("indexes: {e}"))
         .into_iter()
         .find(|i| i.name == "idx_obvious");
     check("L92", &index.and_then(|i| i.comment));

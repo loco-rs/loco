@@ -9,6 +9,7 @@ use loco_orm_conformance::ar::assoc::a6::{
 };
 use loco_orm_conformance::ar::assoc::f1::{Author, AuthorFavorite, Person, Post, Reader};
 use loco_orm_conformance::prelude::*;
+use loco_orm_conformance::sql::capture_counted;
 
 /// `PreloaderTest`'s fixtures (`associations_test.rb:827`) that the ported rows read.
 const PRELOAD_FIXTURES: &[&str] = &[
@@ -64,14 +65,19 @@ async fn associations__test_subselect() {
 async fn associations__test_should_construct_new_finder_sql_after_create() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // L111 reads `readers` of an unsaved `Person.new` (empty): an unsaved owner has no typed
-    // form (D128, R17), so only the finder after the create (L114) is asserted.
-    let person = Person::new()
-        .set(Person::first_name, "clark")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
+    // `Person.new(..).readers.to_a`: the person has no key yet, so there is nothing to read.
+    let person = Person::new().set(Person::first_name, "clark");
+    check(
+        "L111",
+        &person
+            .clone()
+            .related(Person::readers)
+            .all()
+            .on(&tx)
+            .await
+            .unwrap(),
+    );
+    let person = person.create().on(&tx).await.unwrap();
     let post = Post::new()
         .set(Post::title, "foo")
         .set(Post::body, "bar")
@@ -218,14 +224,26 @@ async fn associations__test_first_works_on_loaded_associations() {
     let david = FirstAuthor::find(1).on(&tx).await.unwrap();
     let first = david
         .related(FirstAuthor::first_posts)
-        .order(FirstPost::id.asc())
         .first()
         .on(&tx)
         .await
         .unwrap();
     check("L657", &first);
-    // L658/L659 (`loaded?`, `assert_no_queries { first! }`): the block holds no value of ours,
-    // only the zero-statement count of a sync accessor on loaded data (D178).
+    let mut held = david.assoc(FirstAuthor::first_posts).collection();
+    held.reload().on(&tx).await.unwrap();
+    check("L657#0", &held.first().cloned());
+    check("L658", &held.loaded());
+    // The rows are in memory: a further `load` and the read send nothing.
+    let (again, sql, control) = Box::pin(capture_counted(async {
+        held.load().on(&tx).await.unwrap();
+        held.first().cloned()
+    }))
+    .await;
+    check("L657#0", &again);
+    check(
+        "L659/1:assert_equal",
+        &i64::try_from(sql.statements.len() + control).unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -241,8 +259,24 @@ async fn associations__test_pluck_uses_loaded_target() {
         .await
         .unwrap();
     check("L664", &titles);
-    // L665/L666: `loaded?` and the zero-statement count of the loaded accessor (D178); the
-    // block holds no value of ours.
+    let mut held = david.assoc(FirstAuthor::first_posts).collection();
+    held.load().on(&tx).await.unwrap();
+    check(
+        "L664#0",
+        &held.iter().map(|p| p.title.clone()).collect::<Vec<_>>(),
+    );
+    check("L665", &held.loaded());
+    // The rows are in memory: a further `load` and the read send nothing.
+    let (again, sql, control) = Box::pin(capture_counted(async {
+        held.load().on(&tx).await.unwrap();
+        held.iter().map(|p| p.title.clone()).collect::<Vec<_>>()
+    }))
+    .await;
+    check("L664#0", &again);
+    check(
+        "L666/1:assert_equal",
+        &i64::try_from(sql.statements.len() + control).unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -258,8 +292,21 @@ async fn associations__test_pick_uses_loaded_target() {
         .await
         .unwrap();
     check("L671", &title);
-    // L672/L673: `loaded?` and the zero-statement count of the loaded accessor (D178); the
-    // block holds no value of ours.
+    let mut held = david.assoc(FirstAuthor::first_posts).collection();
+    held.load().on(&tx).await.unwrap();
+    check("L671#0", &held.first().map(|p| p.title.clone()));
+    check("L672", &held.loaded());
+    // The rows are in memory: a further `load` and the read send nothing.
+    let (again, sql, control) = Box::pin(capture_counted(async {
+        held.load().on(&tx).await.unwrap();
+        held.first().map(|p| p.title.clone())
+    }))
+    .await;
+    check("L671#0", &again);
+    check(
+        "L673/1:assert_equal",
+        &i64::try_from(sql.statements.len() + control).unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -274,13 +321,13 @@ async fn associations__test_loading_the_association_target_should_load_most_rece
         .await
         .unwrap();
     let part = ship
-        .related(Ship::plain_parts)
+        .related(Ship::parts)
         .create(ShipPart::new().set(ShipPart::name, "Mast"))
         .on(&tx)
         .await
         .unwrap();
-    // `mark_for_destruction` is an in-memory flag; the row asserts that the target read after
-    // an out-of-band `update_columns` shows the stored attributes.
+    // `ship.parts.last.mark_for_destruction`, then `update_columns` behind its back.
+    let graph = Graph::of(&ship).has_many(Ship::parts, Destroy(part.clone()));
     ShipPart::query()
         .filter(ShipPart::id.eq(part.id))
         .change()
@@ -289,14 +336,10 @@ async fn associations__test_loading_the_association_target_should_load_most_rece
         .on(&tx)
         .await
         .unwrap();
-    let parts = ship
-        .related(Ship::plain_parts)
-        .order(ShipPart::id.asc())
-        .all()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L85", &parts[0].name);
+    let target = graph.load_target(Ship::parts).on(&tx).await.unwrap();
+    let (stored, marked) = &target.stored[0];
+    // The row that was read keeps the mark.
+    check("L85", &marked.then_some(&stored.name));
 }
 
 #[tokio::test]
@@ -335,19 +378,20 @@ async fn associations__test_inverses_get_set_of_subsets_of_the_association() {
         .await
         .unwrap();
     let human = AHuman::find(*human.id.get()).on(&tx).await.unwrap();
-    // `human.interests.where("1=1").first`: the interests of the held human, in one statement;
-    // the declared inverse fills each interest's `human` without another.
-    let (loaded, sql) = capture(async {
-        AHuman::query()
-            .includes(AHuman::interests.order(AInterest::id.asc()))
-            .preload_onto(vec![human])
+    // `human.interests.where("1=1").first.human`: the declared inverse fills it without another statement.
+    let (interest, sql) = capture(async {
+        human
+            .related(AHuman::interests)
+            .filter(loco_orm::raw::condition("1=1"))
+            .first()
             .on(&tx)
             .await
+            .unwrap()
             .unwrap()
     })
     .await;
     check("L650/3:assert_equal", &sql.statements.len());
-    check("L650/0:assert_equal", &loaded[0].interests()[0].human());
+    check("L650/0:assert_equal", &interest.human());
 }
 
 #[tokio::test]

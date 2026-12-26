@@ -1,6 +1,7 @@
 //! `adapter_test.rb` (D2211): the rows the trace recorded that need no Rails connection machinery (retries,
 //! reconnects, prepared-statement switches). The statements are raw SQL on the fixture schema's `subscribers`, `posts`
 //! and `events`.
+use super::adapter_connection::{connected, reconnected};
 use loco_orm::raw::{self, Cast};
 use loco_orm_conformance::oracle::{check_completes, check_err, check_held, rails_skipped};
 use loco_orm_conformance::prelude::*;
@@ -120,11 +121,20 @@ async fn adapter__test_database_related_exceptions_are_translated_to_statement_i
     let r = raw::execute("This is a syntax error").run().on(&tx).await;
     check_err("L288", &r);
     // `assert_instance_of StatementInvalid, error` and `assert_kind_of Exception, error.cause`: the driver's error is the cause.
-    check("L292", &Class("ActiveRecord::StatementInvalid"));
-    let driver = match tx.dialect() {
-        loco_orm::Dialect::Postgres => "PG::SyntaxError",
-        _ => "SQLite3::SQLException",
+    // No narrower variant than the general database error, and the driver's own code says which failure it was
+    // (`42601` is PostgreSQL's `syntax_error`, `1` SQLite's `SQLITE_ERROR`).
+    let (class, driver) = match r.unwrap_err() {
+        loco_orm::Error::Database(e) => (
+            "ActiveRecord::StatementInvalid",
+            match (e.dialect, e.code.as_deref()) {
+                (loco_orm::Dialect::Postgres, Some("42601")) => "PG::SyntaxError",
+                (loco_orm::Dialect::Sqlite, Some("1")) => "SQLite3::SQLException",
+                _ => "another code",
+            },
+        ),
+        _ => ("another variant", "another variant"),
     };
+    check("L292", &Class(class));
     check("L293", &Class(driver));
 }
 
@@ -195,20 +205,32 @@ async fn adapter__test_table_alias() {
     );
 }
 
-use loco_orm_conformance::models::{Author, Post};
+use loco_orm_conformance::ar::ij;
+use loco_orm_conformance::models::Post;
 
-/// `select_one` / `select_all` / `select_value` / `select_values` of a relation: the one column of its rows.
-async fn select_methods(
+/// `select_one` / `select_all` / `select_value` / `select_values` of a relation, each its own statement.
+async fn select_methods<S>(
     tx: &impl loco_orm::Executor,
-    relation: loco_orm::Query<Post>,
+    query: loco_orm::Select<S, String>,
     keys: [&str; 4],
 ) {
-    let titles = relation.select(Post::title).all().on(tx).await;
-    let titles = titles.unwrap();
-    check(keys[0], &json!({ "title": titles.first().cloned() }));
-    check(keys[1], &!titles.is_empty());
-    check(keys[2], &titles.first().cloned());
-    check(keys[3], &titles);
+    let sql = query.to_sql_inline(tx.dialect()).unwrap();
+    let text = |cell: &Cast| match cell {
+        Cast::Text(text) => json!(text),
+        other => panic!("not a text: {other:?}"),
+    };
+    let one = raw::select_all(&sql).run().on(tx).await.unwrap();
+    let one = one.first().unwrap();
+    let row: serde_json::Map<_, _> = one
+        .cells()
+        .iter()
+        .map(|(column, cell)| (column.clone(), text(cell)))
+        .collect();
+    check(keys[0], &Value::Object(row));
+    let all = raw::select_all(&sql).run().on(tx).await.unwrap();
+    check(keys[1], &(all.columns() == ["title"] && all.len() == 1));
+    check(keys[2], &query.clone().first().on(tx).await.unwrap());
+    check(keys[3], &query.all().on(tx).await.unwrap());
 }
 
 #[tokio::test]
@@ -224,7 +246,7 @@ async fn adapter__test_select_methods_passing_a_relation() {
         .unwrap();
     select_methods(
         &tx,
-        Post::filter(Post::title.eq("foo")),
+        Post::filter(Post::title.eq("foo")).select(Post::title),
         ["L356", "L357", "L358", "L359"],
     )
     .await;
@@ -234,23 +256,26 @@ async fn adapter__test_select_methods_passing_a_relation() {
 async fn adapter__test_select_methods_passing_a_association_relation() {
     let cx = Cx::new(&["posts", "authors", "author_addresses"]).await;
     let tx = cx.tx().await;
-    let author = Author::new()
-        .set(Author::name, "john")
+    let author = ij::Author::new()
+        .set(ij::Author::name, "john")
         .create()
         .on(&tx)
         .await
         .unwrap();
-    Post::new()
-        .set(Post::author_id, *author.id.get())
-        .set(Post::title, "foo")
-        .set(Post::body, "bar")
+    ij::Post::new()
+        .set(ij::Post::author_id, author.id)
+        .set(ij::Post::title, "foo")
+        .set(ij::Post::body, "bar")
         .create()
         .on(&tx)
         .await
         .unwrap();
     select_methods(
         &tx,
-        Post::filter(Post::author_id.eq(*author.id.get())).filter(Post::title.eq("foo")),
+        author
+            .related(ij::Author::posts)
+            .filter(ij::Post::title.eq("foo"))
+            .select(ij::Post::title),
         ["L347", "L348", "L349", "L350"],
     )
     .await;
@@ -280,10 +305,7 @@ async fn adapter__test_not_null_violations_are_translated_to_specific_exception(
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `Post.create`: no title, and the column is NOT NULL.
-    let r = raw::execute("INSERT INTO posts DEFAULT VALUES")
-        .run()
-        .on(&tx)
-        .await;
+    let r = PostWithoutRules::new().create().on(&tx).await;
     check_err("L250", &r);
     check("L254", &cause(CONSTRAINT, r.as_ref().unwrap_err()));
 }
@@ -451,6 +473,7 @@ async fn retry_flags(db: &loco_orm::Db, f: impl std::future::Future<Output = ()>
 #[tokio::test]
 async fn adapter__test_queries_containing_sql_functions_do_not_allow_retries() {
     let cx = Cx::new(&["posts"]).await;
+    connected(&cx.db().acquire().await.unwrap()).await;
     let db = cx.db();
     let flags = Box::pin(retry_flags(db, async {
         Post::filter(loco_orm::sql::abs(Post::tags_count).eq(2))
@@ -462,6 +485,7 @@ async fn adapter__test_queries_containing_sql_functions_do_not_allow_retries() {
     .await;
     check("L805", &n(flags.len()));
     check("L808", &flags.iter().any(|f| *f));
+    reconnected(&cx.db().acquire().await.unwrap()).await;
 }
 
 use loco_orm::Retry;
@@ -490,6 +514,7 @@ async fn flaky(db: &loco_orm::Db, retry: Option<Retry>, pause: Duration) -> loco
 #[tokio::test]
 async fn adapter__test_can_reconnect_and_retry_queries_under_limit_when_retry_deadline_is_set() {
     let cx = Cx::new(&[]).await;
+    connected(&cx.db().acquire().await.unwrap()).await;
     let r = flaky(
         cx.db(),
         Some(Retry::times(1).deadline(Duration::from_millis(100))),
@@ -497,18 +522,22 @@ async fn adapter__test_can_reconnect_and_retry_queries_under_limit_when_retry_de
     )
     .await;
     check_completes(r.is_ok());
+    reconnected(&cx.db().acquire().await.unwrap()).await;
 }
 
 #[tokio::test]
 async fn adapter__test_does_not_reconnect_and_retry_queries_when_retries_are_disabled() {
     let cx = Cx::new(&[]).await;
+    connected(&cx.db().acquire().await.unwrap()).await;
     let r = flaky(cx.db(), None, Duration::ZERO).await;
     check_err("L875", &r);
+    reconnected(&cx.db().acquire().await.unwrap()).await;
 }
 
 #[tokio::test]
 async fn adapter__test_does_not_reconnect_and_retry_queries_that_exceed_retry_deadline() {
     let cx = Cx::new(&[]).await;
+    connected(&cx.db().acquire().await.unwrap()).await;
     let r = flaky(
         cx.db(),
         Some(Retry::times(1).deadline(Duration::from_millis(100))),
@@ -516,6 +545,7 @@ async fn adapter__test_does_not_reconnect_and_retry_queries_that_exceed_retry_de
     )
     .await;
     check_err("L887", &r);
+    reconnected(&cx.db().acquire().await.unwrap()).await;
 }
 
 #[tokio::test]
@@ -538,6 +568,14 @@ async fn adapter__test_advisory_locks_enabled() {
     check("L1022", &on.advisory_locks_enabled());
 }
 
+/// Rails' `Post`: nothing in the model requires a title, so its absence reaches the database.
+#[loco_orm::model(table_name = "posts")]
+pub struct PostWithoutRules {
+    pub id: loco_orm::Id<PostWithoutRules>,
+    pub title: Option<String>,
+    pub body: Option<String>,
+}
+
 #[loco_orm::model(table_name = "authors")]
 #[has_many(books: AuthorBook, foreign_key = author_id)]
 pub struct AuthorWithBooks {
@@ -556,6 +594,7 @@ pub struct AuthorBook {
 #[tokio::test]
 async fn adapter__test_idempotent_select_queries_allow_retries() {
     let cx = Cx::new(&["posts", "authors", "author_addresses"]).await;
+    connected(&cx.db().acquire().await.unwrap()).await;
     let hooked = cx.db().clone();
     let tx = cx.tx().await;
     let db = &tx;
@@ -594,22 +633,22 @@ async fn adapter__test_idempotent_select_queries_allow_retries() {
     check("L745", &p.unwrap());
     check("L746", &Post::query().exists().on(db).await.unwrap());
     let author = a.unwrap();
-    let books = AuthorBook::filter(
+    AuthorBook::filter(
         AuthorBook::author_id.eq(loco_orm::Id::<AuthorWithBooks>::new(*author.id.get())),
     )
     .all()
     .on(db)
     .await
     .unwrap();
-    let _ = books;
-    let _ = AuthorWithBooks::query()
+    AuthorWithBooks::query()
         .joins(AuthorWithBooks::books)
         .group(loco_orm::sql::unqualified_column::<String>("status"))
         .select(loco_orm::sql::unqualified_column::<String>("status"))
         .all()
         .on(db)
-        .await;
-    let _ = loco_orm_conformance::models::Author::query()
+        .await
+        .unwrap();
+    loco_orm_conformance::models::Author::query()
         .group(loco_orm_conformance::models::Author::name)
         .select((
             loco_orm_conformance::models::Author::name,
@@ -624,12 +663,15 @@ async fn adapter__test_idempotent_select_queries_allow_retries() {
     for f in flags {
         check("L755", &f);
     }
+    drop(tx);
+    reconnected(&cx.db().acquire().await.unwrap()).await;
 }
 
 /// The same nine idempotent statements under `enable_query_cache!`: every miss is retryable.
 #[tokio::test]
 async fn adapter__test_query_cacheable_idempotent_select_queries_allow_retries() {
     let cx = Cx::new(&["posts", "authors", "author_addresses"]).await;
+    connected(&cx.db().acquire().await.unwrap()).await;
     let hooked = cx.db().clone();
     let tx = cx.tx().await;
     let cached = loco_orm::Cached::new(&tx);
@@ -676,13 +718,14 @@ async fn adapter__test_query_cacheable_idempotent_select_queries_allow_retries()
     .on(db)
     .await
     .unwrap();
-    let _ = AuthorWithBooks::query()
+    AuthorWithBooks::query()
         .joins(AuthorWithBooks::books)
         .group(loco_orm::sql::unqualified_column::<String>("status"))
         .select(loco_orm::sql::unqualified_column::<String>("status"))
         .all()
         .on(db)
-        .await;
+        .await
+        .unwrap();
     loco_orm_conformance::models::Author::query()
         .group(loco_orm_conformance::models::Author::name)
         .select((
@@ -698,12 +741,15 @@ async fn adapter__test_query_cacheable_idempotent_select_queries_allow_retries()
     for f in flags {
         check("L777", &f);
     }
+    drop(tx);
+    reconnected(&cx.db().acquire().await.unwrap()).await;
 }
 
 /// A raw SQL condition or select list is not retryable (`Post.where("1 = 1")`, `Post.select("title AS custom_title")`).
 #[tokio::test]
 async fn adapter__test_queries_containing_sql_fragments_do_not_allow_retries() {
     let cx = Cx::new(&["posts"]).await;
+    connected(&cx.db().acquire().await.unwrap()).await;
     let hooked = cx.db().clone();
     let tx = cx.tx().await;
     let db = &tx;
@@ -737,6 +783,8 @@ async fn adapter__test_queries_containing_sql_fragments_do_not_allow_retries() {
     for f in flags {
         check("L793", &f);
     }
+    drop(tx);
+    reconnected(&cx.db().acquire().await.unwrap()).await;
 }
 
 /// Rails `remote_disconnect`: end the server backend of `conn` from another connection.
@@ -764,6 +812,7 @@ async fn adapter__test_querying_after_a_failed_non_retryable_query_restores_and_
     let cx = Cx::isolated(&["posts", "authors", "author_addresses"]).await;
     let db = cx.db();
     let conn = db.acquire().await.unwrap();
+    connected(&conn).await;
     Post::query().first().on(&conn).await.unwrap();
     remote_disconnect(db, &conn).await;
     let r = raw::execute("INSERT INTO posts(title, body) VALUES ('foo', 'bar')")
@@ -771,9 +820,10 @@ async fn adapter__test_querying_after_a_failed_non_retryable_query_restores_and_
         .on(&conn)
         .await;
     check_err("L731", &r);
-    let post = Post::query().first().on(db).await.unwrap();
+    let post = Post::query().first().on(&conn).await.unwrap();
     check("L735", &post.unwrap());
-    check("L736", &db.ping().await.is_ok());
+    check("L736", &conn.is_active().await);
+    reconnected(&conn).await;
 }
 
 /// `execute("SELECT 1", allow_retry: true)` after the server killed the connection: the statement runs on a new one.
@@ -785,6 +835,7 @@ async fn adapter__test_execute_is_retryable() {
     let cx = Cx::isolated(&["posts"]).await;
     let db = cx.db();
     let conn = db.acquire().await.unwrap();
+    connected(&conn).await;
     let initial = raw::query::<(i32,)>("SELECT pg_backend_pid()")
         .one()
         .on(&conn)
@@ -792,18 +843,24 @@ async fn adapter__test_execute_is_retryable() {
         .unwrap()
         .0;
     remote_disconnect(db, &conn).await;
-    let retried = db
-        .with_raw_connection(Some(Retry::times(1)), || async {
-            raw::query::<(i32,)>("SELECT pg_backend_pid()")
-                .one()
-                .on(db)
-                .await
-                .map(|r| r.0)
-        })
+    let attempts = AtomicU32::new(0);
+    db.with_raw_connection(Some(Retry::times(1)), || async {
+        attempts.fetch_add(1, Ordering::SeqCst);
+        raw::execute("SELECT 1").run().on(&conn).await
+    })
+    .await
+    .unwrap();
+    let retried = raw::query::<(i32,)>("SELECT pg_backend_pid()")
+        .one()
+        .on(&conn)
         .await
-        .unwrap();
+        .unwrap()
+        .0;
     // `assert_not_equal initial_connection_id, connection_id_from_server`: Rails records the new id; a process id is volatile.
-    check_held("L908", &["refute_equal"], retried != initial);
+    // The first attempt met the dead connection, the second ran.
+    let twice = attempts.load(Ordering::SeqCst) == 2;
+    check_held("L908", &["refute_equal"], twice && retried != initial);
+    reconnected(&conn).await;
 }
 
 #[tokio::test]

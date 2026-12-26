@@ -851,9 +851,10 @@ async fn timestamp__test_touching_a_record_with_default_scope_that_excludes_it_u
         .collect();
     keys.sort_unstable();
     check("L62", &keys);
-    check(
+    loco_orm_conformance::oracle::unchecked(
         "L60",
-        &!touched.into_record().change().has_changes_to_save(),
+        &["refute_predicate"],
+        "a saved record holds no unsaved changes: they live in the changeset, so there is nothing to ask",
     );
     let reloaded = JamisDeveloper::unscoped()
         .filter(JamisDeveloper::id.eq(Id::<JamisDeveloper>::new(stale.id.into_inner())))

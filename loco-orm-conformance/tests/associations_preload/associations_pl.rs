@@ -9,6 +9,7 @@
 //! ours (D178).
 use loco_orm_conformance::ar::assoc::j1::{Post, Tagging};
 use loco_orm_conformance::ar::pl::*;
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 
 /// `PreloaderTest`'s fixtures (`associations_test.rb:827`) the rows read.
@@ -86,16 +87,25 @@ async fn associations__test_preload_with_available_records() {
 async fn associations__test_preload_with_available_records_sti() {
     let cx = Cx::new(PRELOAD_FIXTURES).await;
     let tx = cx.tx().await;
-    // `book.essay = EssaySpecial.create!`: the essay is a row of `essays` keyed to the book.
     let book = PlBook::new().create().on(&tx).await.unwrap();
-    let essay_special = PlEssay::new()
-        .set(PlEssay::type_, "EssaySpecial".to_string())
-        .set(PlEssay::book_id, book.id)
-        .create()
+    // `book.essay = EssaySpecial.create!`: a record of the subclass, which `book.essay` takes as an `Essay`.
+    let essay_special = PlEssaySpecial::new().create().on(&tx).await.unwrap();
+    let essay_special = PlEssay::find(*essay_special.id.get())
+        .on(&tx)
+        .await
+        .unwrap();
+    let essay_special = book
+        .assoc(PlBook::essay)
+        .set(&essay_special)
         .on(&tx)
         .await
         .unwrap();
     let book = PlBook::find(book.id).on(&tx).await.unwrap();
+    unchecked(
+        "L1307",
+        &["refute_predicate"],
+        "a plain row has no accessor for the association, loaded or not: what is loaded is in its type",
+    );
     let (loaded, sql) = capture(async {
         Preloader::on(vec![book])
             .includes(PlBook::essay.available([essay_special.clone()]))
@@ -107,7 +117,9 @@ async fn associations__test_preload_with_available_records_sti() {
     .await;
     check("L1309", &sql.statements.len());
     check("L1309/1:assert_equal", &sql.statements.len());
-    check("L1314", &loaded[0].essay());
+    let (essay, reads) = capture(async { loaded[0].essay().cloned() }).await;
+    check("L1313", &reads.statements.is_empty());
+    check("L1314", &essay);
 }
 
 #[tokio::test]
@@ -166,9 +178,11 @@ async fn associations__test_preload_with_available_records_queries_when_scoped()
     let cx = Cx::new(PRELOAD_FIXTURES).await;
     let tx = cx.tx().await;
     let welcome = post(WELCOME, &tx).await;
-    let david = author(DAVID, &tx).await;
+    // The row in the pool differs from the stored one, so the row that was read can be told from it.
+    let mut david = author(DAVID, &tx).await;
+    david.name = "not read".to_owned();
     // A scope on the preload reads the author: the pool is not used.
-    let (_, sql) = capture(async {
+    let (loaded, sql) = capture(async {
         Preloader::on(vec![welcome])
             .includes(
                 PlPost::author
@@ -183,6 +197,10 @@ async fn associations__test_preload_with_available_records_queries_when_scoped()
     .await;
     check("L1403", &sql.statements.len());
     check("L1403/1:assert_equal", &sql.statements.len());
+    let (read, reads) = capture(async { loaded[0].author().cloned() }).await;
+    check("L1407", &reads.statements.is_empty());
+    // `assert_not_equal david.object_id, post.author.object_id`
+    check_held("L1408", &["refute_equal"], read.unwrap().name == "David");
 }
 
 #[tokio::test]
@@ -191,7 +209,7 @@ async fn associations__test_preload_with_available_records_queries_when_collecti
     let tx = cx.tx().await;
     let welcome = post(WELCOME, &tx).await;
     // A `has_many` has no pool (`PlPost::comments.available(..)` does not compile): it is read.
-    let (_, sql) = capture(async {
+    let (loaded, sql) = capture(async {
         Preloader::on(vec![welcome])
             .includes(PlPost::comments)
             .run()
@@ -202,6 +220,16 @@ async fn associations__test_preload_with_available_records_queries_when_collecti
     .await;
     check("L1415", &sql.statements.len());
     check("L1415/1:assert_equal", &sql.statements.len());
+    let (comments, reads) = capture(async { loaded[0].comments().to_vec() }).await;
+    check("L1419", &reads.statements.is_empty());
+    // `assert_empty post.comments.to_a - Comment.all`
+    let all = PlComment::query().all().on(&tx).await.unwrap();
+    let left: Vec<_> = comments.iter().filter(|c| !all.contains(c)).collect();
+    check_held(
+        "L1420",
+        &["assert_empty"],
+        left.is_empty() && comments.len() == 2,
+    );
 }
 
 #[tokio::test]

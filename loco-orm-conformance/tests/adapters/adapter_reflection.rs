@@ -106,7 +106,7 @@ async fn adapter__test_returns_empty_indexes_for_non_existing_table() {
     let names: Vec<String> = Reflect::schema(cx.db())
         .indexes("nonexistingtable")
         .await
-        .unwrap_or_default()
+        .unwrap()
         .into_iter()
         .map(|i| i.name)
         .collect();

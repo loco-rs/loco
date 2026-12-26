@@ -86,6 +86,7 @@ async fn associations__test_push_does_not_load_target() {
     let tx = cx.tx().await;
     let david = Author::find(1).on(&tx).await.unwrap();
     let posts = david.assoc(Author::posts);
+    let mut held = posts.collection();
     let post = Post::new()
         .set(Post::title, "New on Edge")
         .set(Post::body, "More cool stuff!")
@@ -94,16 +95,13 @@ async fn associations__test_push_does_not_load_target() {
         .await
         .unwrap();
     let post = posts.push(&post).on(&tx).await.unwrap();
-    check("L519", &!posts.collection().loaded());
-    // Rails records the collection\'s unloaded SQL for `assert_includes`, which no value of ours
-    // can equal; the membership itself is asserted here.
-    posts
-        .contains(&post)
-        .on(&tx)
-        .await
-        .unwrap()
-        .then_some(())
-        .expect("the collection includes it");
+    held.append(post.clone());
+    check("L519", &!held.loaded());
+    // `assert_includes david.posts, post`
+    check(
+        "L520/1:assert",
+        &posts.contains(&post).on(&tx).await.unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -112,6 +110,7 @@ async fn associations__test_push_has_many_through_does_not_load_target() {
     let tx = cx.tx().await;
     let david = Author::find(1).on(&tx).await.unwrap();
     let categories = david.assoc(Author::categories);
+    let mut held = categories.collection();
     let technology = Category::query()
         .filter(Category::name.eq("Technology"))
         .first()
@@ -120,16 +119,12 @@ async fn associations__test_push_has_many_through_does_not_load_target() {
         .unwrap()
         .unwrap();
     categories.push(&technology).on(&tx).await.unwrap();
-    check("L527", &!categories.collection().loaded());
-    // Rails records the collection\'s unloaded SQL for `assert_includes`, which no value of ours
-    // can equal; the membership itself is asserted here.
-    categories
-        .contains(&technology)
-        .on(&tx)
-        .await
-        .unwrap()
-        .then_some(())
-        .expect("the collection includes it");
+    held.append(technology.clone());
+    check("L527", &!held.loaded());
+    check(
+        "L528/1:assert",
+        &categories.contains(&technology).on(&tx).await.unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -138,6 +133,7 @@ async fn associations__test_push_followed_by_save_does_not_load_target() {
     let tx = cx.tx().await;
     let david = Author::find(1).on(&tx).await.unwrap();
     let posts = david.assoc(Author::posts);
+    let mut held = posts.collection();
     let post = Post::new()
         .set(Post::title, "New on Edge")
         .set(Post::body, "More cool stuff!")
@@ -146,18 +142,15 @@ async fn associations__test_push_followed_by_save_does_not_load_target() {
         .await
         .unwrap();
     let post = posts.push(&post).on(&tx).await.unwrap();
-    check("L535", &!posts.collection().loaded());
-    // `david.save` with nothing changed is no write at all; the collection stays unloaded.
-    check("L537", &!posts.collection().loaded());
-    // Rails records the collection\'s unloaded SQL for `assert_includes`, which no value of ours
-    // can equal; the membership itself is asserted here.
-    posts
-        .contains(&post)
-        .on(&tx)
-        .await
-        .unwrap()
-        .then_some(())
-        .expect("the collection includes it");
+    held.append(post.clone());
+    check("L535", &!held.loaded());
+    // `david.save` with nothing changed.
+    david.clone().change().update().on(&tx).await.unwrap();
+    check("L537", &!held.loaded());
+    check(
+        "L538/1:assert",
+        &posts.contains(&post).on(&tx).await.unwrap(),
+    );
 }
 
 #[tokio::test]
@@ -176,8 +169,8 @@ async fn associations__test_save_on_parent_does_not_load_target() {
     let cx = Cx::new(PROXY_FIXTURES).await;
     let tx = cx.tx().await;
     let david = CDeveloper::find(1).on(&tx).await.unwrap();
-    let projects = david.assoc(CDeveloper::projects);
-    check("L563", &!projects.collection().loaded());
+    let projects = david.assoc(CDeveloper::projects).collection();
+    check("L563", &!projects.loaded());
     let salary = david.salary.unwrap_or(0);
     david
         .clone()
@@ -187,7 +180,7 @@ async fn associations__test_save_on_parent_does_not_load_target() {
         .on(&tx)
         .await
         .unwrap();
-    check("L565", &!projects.collection().loaded());
+    check("L565", &!projects.loaded());
 }
 
 #[tokio::test]
@@ -320,21 +313,24 @@ async fn associations__test_append_behaves_like_push() {
 async fn associations__test_preload_with_unpersisted_records_no_ops() {
     use loco_orm_conformance::sql::capture_counted;
     let cx = Cx::new(&[]).await;
-    let _tx = cx.tx().await;
-    let (out, sql, control) = capture_counted(async {
-        let with = Graph::create(Post::new()).belongs_to(Post::author, Author::new());
-        let without = Graph::create(Post::new());
+    let tx = cx.tx().await;
+    let with = Graph::create(Post::new()).belongs_to(Post::author, Author::new());
+    let without = Graph::create(Post::new());
+    let ((given, none), sql, control) = Box::pin(capture_counted(async {
         (
-            with.targets(Post::author).len(),
-            without.targets(Post::author).len(),
+            with.load_target(Post::author).on(&tx).await.unwrap(),
+            without.load_target(Post::author).on(&tx).await.unwrap(),
         )
-    })
+    }))
     .await;
-    // `assert_same author, post.author`: the attached draft is the author given.
-    check("L1444/1:assert", &(out.0 == 1));
+    // `assert_same author, post.author`: the draft the post was given, still a new record.
+    check(
+        "L1444/1:assert",
+        &(given.stored.is_empty() && given.built.len() == 1),
+    );
     check(
         "L1444/2:assert_nil",
-        &Option::<i64>::None.filter(|_| out.1 > 0),
+        &(!none.is_empty()).then_some("an author"),
     );
     check(
         "L1444/5:assert_equal",
@@ -348,8 +344,20 @@ async fn associations__test_reload_returns_association() {
     let tx = cx.tx().await;
     let david = CDeveloper::find(1).on(&tx).await.unwrap();
     let mut projects = david.assoc(CDeveloper::projects).collection();
-    let twice = projects.reload().on(&tx).await.is_ok() && projects.reload().on(&tx).await.is_ok();
-    check("L611", &twice);
+    let once = projects.reload().on(&tx).await.map(|_| ());
+    // `reload` answers the collection it read, so it can be read again and still equals `david.projects`.
+    let twice = projects.reload().on(&tx).await.map(<[_]>::to_vec);
+    let raised_nothing = once.is_ok() && twice.is_ok();
+    check_unordered(
+        "L611/0:assert_equal",
+        &crate::common::relation("Project", &twice),
+    );
+    let read = david.related(CDeveloper::projects).all().on(&tx).await;
+    check_unordered(
+        "L611/0:assert_equal",
+        &crate::common::relation("Project", &read),
+    );
+    check("L611", &raised_nothing);
 }
 
 #[tokio::test]
@@ -377,7 +385,7 @@ fn limitable(reflections: &[loco_orm::RelationInfo]) -> bool {
 async fn associations__test_using_limitable_reflections_helper() {
     use loco_orm::RelationInfo;
     use loco_orm_conformance::ar::assoc::t3::{Developer, Tag, Tagging};
-    let _cx = Cx::new(&[]).await;
+    let cx = Cx::new(&[]).await;
     let belongs_to = [
         RelationInfo::describe(Tagging::tag),
         RelationInfo::describe(Tagging::super_tag),
@@ -392,8 +400,20 @@ async fn associations__test_using_limitable_reflections_helper() {
             mixed.push(*info);
         }
     }
-    check_held("L141", &["assert"], limitable(&belongs_to));
-    check_held("L142", &["refute"], !limitable(&has_many));
+    // What Rails asks the helper for: a limit over a joined `belongs_to` is the statement's own; over a
+    // joined collection the keys of the limited parents are read first.
+    let dialect = cx.db().dialect();
+    let to_one = Sql::of(&Tagging::query().eager_load(Tagging::tag).limit(1), dialect).statements;
+    let one_statement =
+        to_one.len() == 1 && to_one[0].contains("LIMIT") && !to_one[0].contains("DISTINCT");
+    let many = Tag::query().eager_load(Tag::taggings).limit(1);
+    let (_, to_many) = capture(many.all().on(cx.db())).await;
+    let keys_first = to_many
+        .statements
+        .first()
+        .is_some_and(|sql| sql.contains("SELECT DISTINCT"));
+    check_held("L141", &["assert"], limitable(&belongs_to) && one_statement);
+    check_held("L142", &["refute"], !limitable(&has_many) && keys_first);
     check_held("L143", &["refute"], !limitable(&mixed));
 }
 
@@ -521,4 +541,36 @@ async fn associations__test_has_one_association_redefinition_reflections_should_
     );
     let differ = reflections_differ(base, own);
     check("L789", &differ.then(|| reflection(own)));
+}
+
+/// Rails reads it on a `has_and_belongs_to_many`; here a `has_many` answers `proxy_association` (D4405).
+#[tokio::test]
+async fn associations__test_proxy_association_accessor() {
+    let cx = Cx::new(PROXY_FIXTURES).await;
+    let tx = cx.tx().await;
+    let david = Author::find(1).on(&tx).await.unwrap();
+    let mary = Author::find(2).on(&tx).await.unwrap();
+    let association = david.assoc(Author::posts);
+    let scoped = david.assoc(Author::posts).scoped(|q| q);
+    check(
+        "L618/0:assert",
+        &(association == association.proxy_association()
+            && association == scoped.proxy_association()
+            && mary.assoc(Author::posts) != association.proxy_association()),
+    );
+}
+
+#[tokio::test]
+async fn associations__test_association_methods_override_attribute_methods_of_same_name() {
+    use loco_orm_conformance::ar::assoc::b2::BComputer;
+    let cx = Cx::new(&["developers", "computers"]).await;
+    let tx = cx.tx().await;
+    // `computers.developer` is the column and the association: the constant and `related` are the
+    // association, the field is the attribute.
+    let computer = BComputer::find(1).on(&tx).await.unwrap();
+    for key in ["L1645", "L1648"] {
+        let developer = computer.related(BComputer::developer).first().on(&tx).await;
+        check(key, &developer.unwrap());
+    }
+    check("L1649", &computer.developer_id);
 }

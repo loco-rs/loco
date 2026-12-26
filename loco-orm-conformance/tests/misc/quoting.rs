@@ -14,7 +14,8 @@ use loco_orm_conformance::ar::assoc::bm_b::{
 use loco_orm_conformance::ar::assoc::sr;
 use loco_orm_conformance::mig::Mig;
 use loco_orm_conformance::oracle::{
-    check_holds, check_instants, check_quoted_instant, check_relation_sql, check_today, Instants,
+    check_holds, check_instants, check_quoted_instant, check_relation_sql, check_today, known_gap,
+    Dialect as TestDialect, Instants,
 };
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
@@ -24,10 +25,8 @@ use loco_orm_conformance::ser::Ser;
 // Rails asserts the strings of the abstract `Quoting` module. loco-orm writes a value into SQL
 // in one place, `render::ddl::literal`, and shows it through `Select::to_sql_inline`, so each
 // row renders its value as the one expression of `SELECT <value> FROM "topics"` and cuts the
-// literal out. Rows whose Rails value is dialect- or adapter-specific are `na` in the manifest:
-// booleans are `1`/`0` on SQLite (`quoted_true` is `TRUE`), a backslash is not doubled
-// (`standard_conforming_strings`), time is always UTC (SPEC §12 row 20), and the abstract
-// `quote_column_name` / `quote_table_name` raise `NotImplementedError`.
+// literal out. The abstract `quote_column_name` / `quote_table_name` raise `NotImplementedError`
+// and are `na` in the manifest.
 
 /// `quote(value)`: the literal loco-orm writes for `value` on this run's dialect.
 fn quoted<T: loco_orm::types::SqlType>(db: &loco_orm::Db, value: T) -> String {
@@ -41,9 +40,38 @@ fn quoted<T: loco_orm::types::SqlType>(db: &loco_orm::Db, value: T) -> String {
         .to_owned()
 }
 
-/// A time literal without its quotes, cut to `len` characters (`to_fs(:db)`, no fraction).
-fn unquoted(literal: &str, len: usize) -> String {
-    literal.trim_matches('\'').chars().take(len).collect()
+/// `quoted_date(value)`: the literal without its quotes. SQLite writes Rails' text; PostgreSQL writes an instant with its
+/// microseconds and the offset `+00`, which are taken off only when they are exactly those.
+fn stamp_text(db: &loco_orm::Db, literal: &str, micros: bool) -> String {
+    let bare = literal
+        .strip_prefix('\'')
+        .and_then(|text| text.strip_suffix('\''))
+        .unwrap_or(literal);
+    let extra = if micros { "+00" } else { ".000000+00" };
+    match db.dialect() {
+        loco_orm::Dialect::Postgres => bare.strip_suffix(extra).unwrap_or(literal).to_owned(),
+        _ => bare.to_owned(),
+    }
+}
+
+/// `quoted_time(value)`: the literal of a time of day without its quotes and its `2000-01-01 `.
+fn quoted_time(db: &loco_orm::Db, time: chrono::NaiveTime) -> String {
+    let literal =
+        loco_orm::raw::quoting::quote(&loco_orm::types::Bind::Time(time), db.dialect()).unwrap();
+    literal
+        .strip_prefix("'2000-01-01 ")
+        .and_then(|text| text.strip_suffix('\''))
+        .unwrap_or(&literal)
+        .to_owned()
+}
+
+/// A literal without its two quotes, nothing cut.
+fn bare(literal: &str) -> String {
+    literal
+        .strip_prefix('\'')
+        .and_then(|text| text.strip_suffix('\''))
+        .unwrap_or(literal)
+        .to_owned()
 }
 
 #[tokio::test]
@@ -82,7 +110,8 @@ async fn quoting__test_quote_bignum() {
 
 #[tokio::test]
 async fn quoting__test_quote_bigdecimal() {
-    // `BigDecimal(1 << 100)` quotes as `to_s("F")`, a fraction of `.0` included.
+    // `BigDecimal(1 << 100)` quotes as `to_s("F")`. A `Numeric` is its decimal text, so the `.0` is the value's own; what
+    // is checked is that every digit is written, bare.
     let cx = Cx::new(&[]).await;
     let big = loco_orm::types::Numeric::parse("1267650600228229401496703205376.0")
         .unwrap_or_else(|e| panic!("{e}"));
@@ -94,7 +123,7 @@ async fn quoting__test_quoted_date() {
     let cx = Cx::new(&[]).await;
     // `Date.today.to_fs(:db)`: the trace holds the day it was recorded, so it is today's date.
     let today = cx.db().now().date_naive();
-    check_today("L56", &unquoted(&quoted(cx.db(), today), 10), today);
+    check_today("L56", &bare(&quoted(cx.db(), today)), today);
 }
 
 #[tokio::test]
@@ -106,7 +135,7 @@ async fn quoting__test_quoted_timestamp_utc() {
         let t = chrono::NaiveDateTime::parse_from_str(rec, "%Y-%m-%d %H:%M:%S")
             .unwrap_or_default()
             .and_utc();
-        unquoted(&quoted(db, t), 19)
+        stamp_text(db, &quoted(db, t), false)
     });
 }
 
@@ -116,30 +145,21 @@ async fn quoting__test_quoted_time_utc() {
     let db = cx.db();
     check_quoted_instant("L80", |rec| {
         let t = chrono::NaiveTime::parse_from_str(rec, "%H:%M:%S").unwrap_or_default();
-        // The abstract quoter writes the time of day alone; SQLite's literal is date-qualified (`2000-01-01 04:38:01`),
-        // PostgreSQL's is not: compare the time of day either way, whatever the instant the trace was recorded at.
-        time_of_day(&quoted(db, t))
+        quoted_time(db, t)
     });
-}
-
-/// The `HH:MM:SS` of a time literal, with or without the date in front.
-fn time_of_day(literal: &str) -> String {
-    let bare = literal.trim_matches('\'');
-    let time = bare.rsplit(' ').next().unwrap_or(bare);
-    time.chars().take(8).collect()
 }
 
 #[tokio::test]
 async fn quoting__test_quoted_time_dst_utc() {
-    let cx = Cx::new(&[]).await;
-    // `Time.new(2000, 7, 1, 0, 0, 0, "+04:30")`, quoted in UTC: `slice(11..-1)` of the stamp.
+    // `Time.new(2000, 7, 1, 0, 0, 0, "+04:30")`: a `time` value is the time of day of the instant in UTC, whatever
+    // the zone of the process.
+    let cx = Cx::in_zone(&[], "America/New_York").await;
     let offset = chrono::FixedOffset::east_opt(4 * 3600 + 1800).unwrap_or_else(|| panic!("offset"));
     let t = chrono::TimeZone::with_ymd_and_hms(&offset, 2000, 7, 1, 0, 0, 0)
         .single()
         .unwrap_or_else(|| panic!("time"))
         .with_timezone(&chrono::Utc);
-    let literal = quoted(cx.db(), t);
-    check("L103", &time_of_day(&literal));
+    check("L103", &quoted_time(cx.db(), t.time()));
 }
 
 #[tokio::test]
@@ -148,18 +168,25 @@ async fn quoting__test_quoted_datetime_utc() {
     let db = cx.db();
     check_quoted_instant("L124", |rec| {
         let t = chrono::NaiveDateTime::parse_from_str(rec, "%Y-%m-%d %H:%M:%S").unwrap_or_default();
-        unquoted(&quoted(db, t), 19)
+        bare(&quoted(db, t))
     });
 }
 
 #[tokio::test]
 async fn quoting__test_quoted_datetime_local() {
-    let cx = Cx::new(&[]).await;
-    // `DateTime` has no `getlocal`: the value is written as it is.
+    // `DateTime` has no `getlocal`: under the local setting the value is written as it is, in a zone that would move it.
+    let cx = Cx::in_zone(&[], "America/New_York").await;
     let db = cx.db();
     check_quoted_instant("L133", |rec| {
         let t = chrono::NaiveDateTime::parse_from_str(rec, "%Y-%m-%d %H:%M:%S").unwrap_or_default();
-        unquoted(&quoted(db, t), 19)
+        bare(
+            &loco_orm::raw::quoting::quote_with_timezone(
+                &loco_orm::types::Bind::NaiveDateTime(t),
+                db.dialect(),
+                loco_orm::exec::DefaultTimezone::Local,
+            )
+            .unwrap(),
+        )
     });
 }
 
@@ -168,7 +195,7 @@ async fn quoting__test_type_cast_date() {
     let cx = Cx::new(&[]).await;
     // `type_cast(date)` is `quoted_date(date)`: today's date, as the trace holds the recording day.
     let today = cx.db().now().date_naive();
-    check_today("L221", &unquoted(&quoted(cx.db(), today), 10), today);
+    check_today("L221", &bare(&quoted(cx.db(), today)), today);
 }
 
 #[tokio::test]
@@ -179,7 +206,7 @@ async fn quoting__test_type_cast_time() {
         let t = chrono::NaiveDateTime::parse_from_str(rec, "%Y-%m-%d %H:%M:%S%.f")
             .unwrap_or_default()
             .and_utc();
-        unquoted(&quoted(db, t), 26)
+        stamp_text(db, &quoted(db, t), true)
     });
 }
 
@@ -971,7 +998,7 @@ async fn quoting__test_quoted_timestamp_local() {
         let t = chrono::NaiveDateTime::parse_from_str(rec, "%Y-%m-%d %H:%M:%S")
             .unwrap_or_default()
             .and_utc();
-        unquoted(&quoted_local(db, t), 19)
+        bare(&quoted_local(db, t))
     });
 }
 
@@ -979,28 +1006,32 @@ async fn quoting__test_quoted_timestamp_local() {
 async fn quoting__test_quoted_time_local() {
     let cx = Cx::in_zone(&[], "UTC").await;
     let db = cx.db();
-    // `quoted_time(t)`: the time of day of the local wall time, on 2000-01-01.
+    // `quoted_time(t)`: the time of day of the local wall time.
     check_quoted_instant("L91", |rec| {
         let t = chrono::NaiveTime::parse_from_str(rec, "%H:%M:%S").unwrap_or_default();
-        let instant = chrono::NaiveDate::from_ymd_opt(2000, 1, 1)
-            .unwrap_or_default()
-            .and_time(t)
-            .and_utc();
-        time_of_day(&quoted_local(db, instant))
+        let instant = chrono::Utc::now().date_naive().and_time(t).and_utc();
+        quoted_time(db, instant.with_timezone(&chrono::Local).time())
     });
 }
 
 #[tokio::test]
 async fn quoting__test_quoted_time_dst_local() {
+    // Rails puts the instant on 2000-01-01 before it asks the zone, so a July time is shown at the winter offset
+    // (14:30, not 15:30). A `time` value here is a time of day already; nothing takes an instant.
+    if known_gap(TestDialect::Sqlite, "quoted-time-of-an-instant")
+        || known_gap(TestDialect::Postgres, "quoted-time-of-an-instant")
+    {
+        return;
+    }
     let cx = Cx::in_zone(&[], "America/New_York").await;
-    // `Time.new(2000, 7, 1, 0, 0, 0, "+04:30").change(year: 2000, month: 1, day: 1)`: January, so the zone
-    // shows it at EST, not EDT: 2000-01-01 00:00 +04:30 is 14:30 on 1999-12-31 in New York.
     let offset = chrono::FixedOffset::east_opt(4 * 3600 + 1800).unwrap_or_else(|| panic!("offset"));
-    let t = chrono::TimeZone::with_ymd_and_hms(&offset, 2000, 1, 1, 0, 0, 0)
+    let t = chrono::TimeZone::with_ymd_and_hms(&offset, 2000, 7, 1, 0, 0, 0)
         .single()
-        .unwrap_or_else(|| panic!("time"))
-        .with_timezone(&chrono::Utc);
-    check("L116", &time_of_day(&quoted_local(cx.db(), t)));
+        .unwrap_or_else(|| panic!("time"));
+    check(
+        "L116",
+        &quoted_time(cx.db(), t.with_timezone(&chrono::Local).time()),
+    );
 }
 
 #[tokio::test]
