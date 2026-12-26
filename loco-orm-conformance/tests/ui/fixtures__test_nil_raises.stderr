@@ -11,7 +11,7 @@ error[E0308]: mismatched types
 note: method defined here
   --> $WORKSPACE/loco-orm/src/fixtures.rs
    |
-   |     pub async fn get<M, E>(&self, label: &str, db: &E) -> Result<M>
+   |     pub async fn get<R, E>(&self, label: &str, db: &E) -> Result<R>
    |                  ^^^
 
 error[E0308]: mismatched types

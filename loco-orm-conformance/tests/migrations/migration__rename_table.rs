@@ -2,7 +2,7 @@
 //!
 //! Setup: the migration helper's `test_models`, plus `url`, minus the timestamps
 //! (`rename_table_test.rb:12`).
-use loco_orm_conformance::mig::Mig;
+use loco_orm_conformance::mig::{self, Mig};
 use loco_orm_conformance::oracle::Dialect;
 use loco_orm_conformance::prelude::*;
 
@@ -110,11 +110,6 @@ async fn migration__rename_table__test_rename_table() {
 
 #[tokio::test]
 async fn migration__rename_table__test_rename_table_raises_for_long_table_names() {
-    if known_gap(Dialect::Sqlite, "table-name-too-long-message")
-        || known_gap(Dialect::Postgres, "table-name-too-long-message")
-    {
-        return;
-    }
     let mut m = setup().await;
     let limit = name_limit(&m);
     let long_name = "a".repeat(limit + 1);
@@ -122,12 +117,7 @@ async fn migration__rename_table__test_rename_table_raises_for_long_table_names(
         .apply(move |s| s.rename_table("test_models", &long_name))
         .await;
     check_err("L56", &r);
-    let message = r
-        .as_ref()
-        .err()
-        .map(ToString::to_string)
-        .unwrap_or_default();
-    check("L59", &message);
+    check("L59", &mig::call_message(&r));
     let short_name = "a".repeat(limit);
     let target = short_name.clone();
     m.apply(move |s| s.rename_table("test_models", &target))

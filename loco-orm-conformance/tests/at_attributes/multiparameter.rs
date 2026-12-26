@@ -4,6 +4,7 @@ use chrono::{Datelike, Timelike};
 use loco_orm::multiparameter::{self, Tz, Zone};
 use loco_orm::{DefaultTimezone, Error};
 use loco_orm_conformance::models::Topic;
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 use std::ops::Not;
 
@@ -336,7 +337,11 @@ async fn multiparameter_attributes__test_multiparameter_attributes_on_time_with_
     .expect("a time");
     check("L199", &written_on.instant());
     check("L200", &written_on.wall().and_utc());
-    check("L201", &ZoneIs(written_on.time_zone() == Some(pacific())));
+    check_held(
+        "L201",
+        &["assert_equal"],
+        written_on.time_zone() == Some(pacific()),
+    );
 }
 
 #[tokio::test]

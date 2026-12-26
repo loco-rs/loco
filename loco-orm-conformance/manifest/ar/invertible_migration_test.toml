@@ -241,6 +241,7 @@ ruby = "test_migrate_revert_add_unique_constraint_with_invalid_option"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
 status = "port"
+decision = "D5000"
 dialects = ["postgres"]
 
 [[test]]
@@ -251,6 +252,7 @@ ruby = "test_migrate_revert_add_foreign_key_with_invalid_option"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
 status = "port"
+decision = "D5000"
 
 [[test]]
 id = "invertible_migration__test_migrate_revert_add_check_constraint_with_invalid_option"
@@ -260,3 +262,4 @@ ruby = "test_migrate_revert_add_check_constraint_with_invalid_option"
 class = "ActiveRecord::InvertibleMigrationTest"
 kind = "def"
 status = "port"
+decision = "D5000"

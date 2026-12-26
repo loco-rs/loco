@@ -52,6 +52,13 @@ use loco_rs::storage::{self, Storage};
 {{hooks}}
 {{snippet}}
 }
+=== docs/how-to/model-validations-callbacks.md: NotifyCommentersJob
+struct NotifyCommentersJob;
+impl Job for NotifyCommentersJob {
+    type Args = Comment;
+    async fn perform(_ctx: &AppContext, _comment: Comment) -> Result<()> { Ok(()) }
+}
+{{snippet}}
 === docs/reference/generators.md: pub enum DeploymentKind
 use std::path::PathBuf;
 {{snippet}}

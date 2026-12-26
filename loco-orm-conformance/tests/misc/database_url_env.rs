@@ -4,7 +4,7 @@
 //! over it alone.
 use loco_orm::database_url::{Adapters, ConfigsFor, DatabaseConfigs, DatabaseUrl};
 use loco_orm::Dialect;
-use loco_orm_conformance::oracle::{known_gap, Dialect as OracleDialect};
+use loco_orm_conformance::oracle::Dialect as OracleDialect;
 use loco_orm_conformance::prelude::*;
 use serde_json::{json, Map, Value};
 
@@ -356,12 +356,6 @@ async fn connection_adapters__merge_and_resolve_default_url_config__test_merge_n
 #[tokio::test]
 async fn connection_adapters__merge_and_resolve_default_url_config__test_tiered_configs_with_database_url(
 ) {
-    if known_gap(OracleDialect::Sqlite, "database-url-tiered") {
-        return;
-    }
-    if known_gap(OracleDialect::Postgres, "database-url-tiered") {
-        return;
-    }
     let _cx = Cx::new(&[]).await;
     // `default_env` holds two configurations; `DATABASE_URL` is laid over the primary one only.
     let config = DatabaseConfigs::new()
@@ -389,12 +383,6 @@ async fn connection_adapters__merge_and_resolve_default_url_config__test_tiered_
 #[tokio::test]
 async fn connection_adapters__merge_and_resolve_default_url_config__test_separate_database_env_vars(
 ) {
-    if known_gap(OracleDialect::Sqlite, "database-url-tiered") {
-        return;
-    }
-    if known_gap(OracleDialect::Postgres, "database-url-tiered") {
-        return;
-    }
     let _cx = Cx::new(&[]).await;
     // `PRIMARY_DATABASE_URL` and `ANIMALS_DATABASE_URL` are each configuration's own URL, over `DATABASE_URL`.
     let config = DatabaseConfigs::new()
@@ -408,20 +396,23 @@ async fn connection_adapters__merge_and_resolve_default_url_config__test_separat
             "animals",
             five_connections(abstract_adapter()),
         );
-    let named = |name: &str, url: &str| {
-        let resolved = config.resolve_all("default_env", Some(url)).unwrap();
-        let mut all = DatabaseConfigs::new();
-        for own in config.configurations() {
-            all = all.named(&own.env_name, &own.name, own.url);
-        }
-        for (env, url) in resolved {
-            all = all.env(&env, url);
-        }
-        let found = all.find_db_config(name, "default_env").unwrap();
+    let config = config
+        .with_urls("default_env", |variable| {
+            let url = match variable {
+                "DATABASE_URL" => "postgres://localhost/foo",
+                "PRIMARY_DATABASE_URL" => "postgres://localhost/primary",
+                "ANIMALS_DATABASE_URL" => "postgres://localhost/animals",
+                _ => return None,
+            };
+            Some(url.to_owned())
+        })
+        .unwrap();
+    let named = |name: &str| {
+        let found = config.find_db_config(name, "default_env").unwrap();
         found.database().map(str::to_owned)
     };
-    check("L425", &named("primary", "postgres://localhost/primary"));
-    check("L429", &named("animals", "postgres://localhost/animals"));
+    check("L425", &named("primary"));
+    check("L429", &named("animals"));
 }
 
 #[tokio::test]

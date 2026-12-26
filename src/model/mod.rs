@@ -1,6 +1,6 @@
 //! # Model support for loco-orm models
 //!
-//! The model error type ([`ModelError`]) and (with the `multi-tenancy` feature) explicit tenant scoping.
+//! The model error type ([`ModelError`]) and explicit tenant scoping.
 
 #[cfg(loco_db)]
 mod tenant;

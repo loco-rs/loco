@@ -3,7 +3,10 @@
 
 use std::time::Duration;
 
-use crate::{common, scratch};
+#[cfg(feature = "postgres")]
+use crate::common;
+#[cfg(feature = "sqlite")]
+use crate::scratch;
 use loco_orm::{raw, ConnectOptions, Db};
 
 fn runtime() -> tokio::runtime::Runtime {

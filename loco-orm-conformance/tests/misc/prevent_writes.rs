@@ -40,13 +40,8 @@ async fn refused(key: &str, db: &Db, sql: &str) {
 
 async fn rows_through_guard(db: &Db, sql: &str) -> i64 {
     let g = db.preventing_writes();
-    let rows = raw::query::<(String,)>(sql)
-        .all()
-        .on(&g)
-        .await
-        .unwrap()
-        .len();
-    i64::try_from(rows).unwrap()
+    let result = raw::select_all(sql).run().on(&g).await.unwrap();
+    i64::try_from(result.rows().len()).unwrap()
 }
 
 #[tokio::test]
@@ -122,7 +117,7 @@ async fn adapter_prevent_writes__test_doesnt_error_when_a_select_query_is_called
     seed(cx.db()).await;
     let n = rows_through_guard(
         cx.db(),
-        "SELECT subscribers.nick FROM subscribers WHERE nick = '138853948594'",
+        "SELECT subscribers.* FROM subscribers WHERE nick = '138853948594'",
     )
     .await;
     check("L80", &n);
@@ -139,7 +134,7 @@ async fn adapter_prevent_writes__test_doesnt_error_when_a_read_query_with_a_cte_
     seed(cx.db()).await;
     let n = rows_through_guard(
         cx.db(),
-        "WITH matching_subscribers AS (SELECT subscribers.nick FROM subscribers WHERE nick = '138853948594')\nSELECT * FROM matching_subscribers\n",
+        "WITH matching_subscribers AS (SELECT subscribers.* FROM subscribers WHERE nick = '138853948594')\nSELECT * FROM matching_subscribers\n",
     )
     .await;
     check("L93", &n);
@@ -156,7 +151,7 @@ async fn adapter_prevent_writes__test_doesnt_error_when_a_select_query_starting_
     seed(cx.db()).await;
     let n = rows_through_guard(
         cx.db(),
-        "/* some comment */ SELECT subscribers.nick FROM subscribers WHERE nick = '138853948594'",
+        "/* some comment */ SELECT subscribers.* FROM subscribers WHERE nick = '138853948594'",
     )
     .await;
     check("L103", &n);
@@ -182,7 +177,7 @@ async fn adapter_prevent_writes__test_doesnt_error_when_a_select_query_starting_
     let cx = Cx::new(&[]).await;
     let _serial = SERIAL.lock().await;
     seed(cx.db()).await;
-    let n = rows_through_guard(cx.db(), "-- some comment\n-- comment about INSERT\nSELECT subscribers.nick FROM subscribers WHERE nick = '138853948594'").await;
+    let n = rows_through_guard(cx.db(), "-- some comment\n-- comment about INSERT\nSELECT subscribers.* FROM subscribers WHERE nick = '138853948594'").await;
     check("L120", &n);
 }
 
@@ -205,13 +200,19 @@ async fn adapter_prevent_writes__test_errors_when_an_insert_query_prefixed_by_a_
     }
     let cx = Cx::new(&[]).await;
     let _serial = SERIAL.lock().await;
-    // Rails wraps this in `Timeout.timeout(0.1)`: classifying the statement must not be a slow parse.
-    refused(
-        "L134",
-        cx.db(),
-        &format!("{}{SUBSCRIBER}", "-- comment\n".repeat(50)),
-    )
-    .await;
+    let db = cx.db();
+    let sql = format!("{}{SUBSCRIBER}", "-- comment\n".repeat(50));
+    let guard = db.preventing_writes();
+    let started = std::time::Instant::now();
+    let refused = raw::execute(&sql).run().on(&guard).await;
+    let took = started.elapsed();
+    // `Timeout.timeout(0.1)`: a slow parse is another error.
+    let refused = if took < std::time::Duration::from_millis(100) {
+        refused
+    } else {
+        Err(Error::Configuration(format!("Timeout::Error: {took:?}")))
+    };
+    check_err("L134", &refused);
 }
 
 #[tokio::test]

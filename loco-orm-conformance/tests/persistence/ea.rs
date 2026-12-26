@@ -128,11 +128,6 @@ async fn locking__test_lock_with_custom_column_without_default_should_work_with_
 #[tokio::test]
 async fn locking__test_update_with_lock_version_without_default_should_work_on_dirty_value_before_type_cast(
 ) {
-    if known_gap(Dialect::Sqlite, "lock-assignment-over-null")
-        || known_gap(Dialect::Postgres, "lock-assignment-over-null")
-    {
-        return;
-    }
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     raw::execute("INSERT INTO lock_without_defaults(title) VALUES('title1')")
@@ -168,11 +163,6 @@ async fn locking__test_update_with_lock_version_without_default_should_work_on_d
 #[tokio::test]
 async fn locking__test_destroy_with_lock_version_without_default_should_work_on_dirty_value_before_type_cast(
 ) {
-    if known_gap(Dialect::Sqlite, "lock-assignment-over-null")
-        || known_gap(Dialect::Postgres, "lock-assignment-over-null")
-    {
-        return;
-    }
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     raw::execute("INSERT INTO lock_without_defaults(title) VALUES('title1')")
@@ -194,7 +184,11 @@ async fn locking__test_destroy_with_lock_version_without_default_should_work_on_
         &assigned.attribute(LockedWithoutDefault::lock_version),
     );
     // The id depends on the rows earlier tests left in Rails' table.
-    let copy = t1.clone();
+    // Rails' record holds the assigned version.
+    let copy = LockedWithoutDefault {
+        lock_version: assigned.attribute(LockedWithoutDefault::lock_version),
+        ..t1.clone()
+    };
     check_sequence_ids(
         "L399",
         &t1.destroy().on(&tx).await.map(|()| copy.clone()),

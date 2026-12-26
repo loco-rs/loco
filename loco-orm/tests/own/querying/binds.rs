@@ -202,3 +202,37 @@ async fn a_moment_is_stored_as_the_server_reads_its_text() {
         db.close().await;
     }
 }
+
+/// A NULL given to a raw condition fits a column of any type.
+#[tokio::test]
+async fn a_null_in_a_raw_condition_has_no_type() {
+    for db in shops("own_qb_raw_null").await {
+        for column in ["id", "name", "rank"] {
+            let same = format!("{column} = ? OR rank = ?");
+            let found = Shop::filter(raw::condition(&same).bind_null().bind(1_i64));
+            assert_eq!(found.all().on(&db).await.unwrap().len(), 1, "{column}");
+            let named = format!("COALESCE(:none, {column}) = {column}");
+            let found = Shop::filter(raw::condition(&named).bind_named_null("none"));
+            assert_eq!(found.all().on(&db).await.unwrap().len(), 2, "{column}");
+        }
+        db.close().await;
+    }
+}
+
+/// A polymorphic field answers `is_null` as a column does, optional or not.
+#[tokio::test]
+async fn a_polymorphic_field_is_null_when_it_refers_to_nothing() {
+    #[allow(dead_code)]
+    fn sql<M: loco_orm::Model<QueryScope = M>>(cond: Cond<M>) -> String {
+        M::filter(cond).to_sql(Dialect::Sqlite).unwrap()
+    }
+    let none = sql(super::morphs::Loose::subject.is_null());
+    assert!(
+        none.ends_with(r#"WHERE "loose_notes"."subject_id" IS NULL"#),
+        "{none}"
+    );
+    let some = sql(super::morphs::Loose::subject.is_not_null());
+    assert!(some.ends_with(r#""subject_id" IS NOT NULL"#), "{some}");
+    let bound = sql(super::morphs::Bound::about.is_null());
+    assert!(bound.ends_with(r#""about_id" IS NULL"#), "{bound}");
+}

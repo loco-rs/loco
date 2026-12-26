@@ -28,3 +28,7 @@ proc-macro2 = "1.0.107"
 # search fast, which loco-orm would otherwise wait for in every first build.
 regex = { version = "1", default-features = false, features = ["std", "unicode"] }
 loco-inflector = { path = "../loco-inflector", version = "0.1.0" }
+
+[dev-dependencies]
+# The tests check which spans the generated code carries.
+proc-macro2 = { version = "1.0.107", features = ["span-locations"] }

@@ -29,6 +29,7 @@ mod xb_password_algorithm;
 mod xb_password_cost;
 mod xb_password_no_condition;
 mod xb_reset_token;
+mod xb_small_gaps;
 mod xb_sqlite_config;
 mod xb_transient_validate;
 mod xb_truncate;

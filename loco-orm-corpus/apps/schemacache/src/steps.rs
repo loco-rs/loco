@@ -69,7 +69,7 @@ async fn k05(db: &Db) -> Value {
     }
     // Rails' `dump_to` runs `add_all` first: the dump holds every table.
     db.add_all_to_schema_cache().await.unwrap();
-    let dump: Value = serde_json::from_str(&db.dump_schema_cache()).unwrap();
+    let dump: Value = serde_json::from_str(&db.dump_schema_cache().await.unwrap()).unwrap();
     let columns = dump["columns"].as_object().unwrap();
     let mut tables: Vec<&String> = columns.keys().collect();
     tables.sort();
@@ -91,7 +91,7 @@ async fn k05(db: &Db) -> Value {
 /// K06 a dump loaded into a fresh pool answers without a statement.
 async fn k06(db: &Db) -> Value {
     db.add_all_to_schema_cache().await.unwrap();
-    let dump = db.dump_schema_cache();
+    let dump = db.dump_schema_cache().await.unwrap();
     let url = URL.get().expect("url").clone();
     let fresh = Db::connect(&url).await.unwrap();
     let seen = Arc::new(AtomicU64::new(0));
@@ -99,7 +99,7 @@ async fn k06(db: &Db) -> Value {
     fresh.on_statement(move |_| {
         counter.fetch_add(1, Ordering::SeqCst);
     });
-    fresh.load_schema_cache(&dump).unwrap();
+    fresh.load_schema_cache(&dump).await.unwrap();
     let names = fresh.column_names("items").await.unwrap();
     let loaded = seen.load(Ordering::SeqCst);
     // A table the dump does not hold is read from the database.

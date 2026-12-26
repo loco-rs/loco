@@ -85,9 +85,9 @@ None listed in `Hooks::jobs`.
 ## Tasks
 
 {% if settings.db -%}
-- `user:create`: Create a user who can sign in.
+- `user:create`: Create a user who can sign in. `password:-` reads the password from standard input, which keeps it out of the shell's history.
 Usage:
-cargo loco task user:create email:user@example.com password:securepassword
+cargo loco task user:create email:user@example.com password:-
 - `user:delete`: Delete a user and end their sessions. Asks first unless --yes is given.
 Usage:
 cargo loco task user:delete email:user@example.com --yes

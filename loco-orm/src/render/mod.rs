@@ -69,11 +69,20 @@ pub fn limited_ids(
     key: crate::ast::Node,
     dialect: Dialect,
 ) -> Result<(Statement, usize)> {
+    let (inner, key_at) = limited_ids_select(ast.clone(), key, dialect);
+    Ok((select(&inner, dialect)?, key_at))
+}
+
+/// The select [`limited_ids`] renders. The key is its last column.
+pub(crate) fn limited_ids_select(
+    mut inner: SelectAst,
+    key: crate::ast::Node,
+    dialect: Dialect,
+) -> (SelectAst, usize) {
     use crate::ast::Node;
     const ALIASES: [&str; 8] = [
         "alias_0", "alias_1", "alias_2", "alias_3", "alias_4", "alias_5", "alias_6", "alias_7",
     ];
-    let mut inner = ast.clone();
     let (columns, key_at) = if dialect == Dialect::Postgres {
         let mut columns: Vec<Node> = inner
             .order
@@ -90,7 +99,7 @@ pub fn limited_ids(
     inner.columns = columns;
     inner.group_by = Vec::new();
     inner.distinct = true;
-    Ok((select(&inner, dialect)?, key_at))
+    (inner, key_at)
 }
 
 /// Render a `SELECT` with literals in place of its placeholders (Rails `to_sql`).
@@ -154,11 +163,6 @@ pub fn insert_select_ignore(
     dml::insert_select_with(table, columns, select, true, dialect)
 }
 
-/// Write each bind into `sql` as a literal where its placeholder stands (`?` on SQLite, `$n` on
-/// PostgreSQL), skipping quoted text: what Rails sends with `prepared_statements: false`.
-///
-/// # Errors
-/// A value with no literal form; the caller then sends the statement as it was.
 /// The digits after a `$` placeholder as a number; the iterator stops after them.
 fn dollar_number(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) -> usize {
     let mut n = 0usize;
@@ -169,6 +173,11 @@ fn dollar_number(chars: &mut std::iter::Peekable<std::str::Chars<'_>>) -> usize 
     n
 }
 
+/// Write each bind into `sql` as a literal where its placeholder stands (`?` on SQLite, `$n` on
+/// PostgreSQL), skipping quoted text: what Rails sends with `prepared_statements: false`.
+///
+/// # Errors
+/// A value with no literal form; the caller then sends the statement as it was.
 pub fn inline_binds(
     sql: &str,
     binds: &[crate::types::Bind],

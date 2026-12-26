@@ -82,6 +82,7 @@ impl Wait {
         Error::PoolTimeout {
             timeout: self.timeout,
             waited: self.started.elapsed(),
+            pool: crate::error::NamedPool::default(),
         }
     }
 }
@@ -1937,7 +1938,10 @@ impl<C: SlotConn> SlotPool<C> {
                 drop(state);
             }
             if started.elapsed() >= timeout {
-                return Err(Error::ExclusiveConnectionTimeout { timeout });
+                return Err(Error::ExclusiveConnectionTimeout {
+                    timeout,
+                    pool: crate::error::NamedPool::default(),
+                });
             }
             tokio::time::sleep(Duration::from_millis(2)).await;
         }
@@ -2033,7 +2037,10 @@ impl<C: SlotConn> SlotPool<C> {
             let mut state = self.inner.state();
             self.make_room(&mut state);
             drop(state);
-            return Err(Error::ExclusiveConnectionTimeout { timeout });
+            return Err(Error::ExclusiveConnectionTimeout {
+                timeout,
+                pool: crate::error::NamedPool::default(),
+            });
         }
         let mut closing: Vec<(u64, C)> = Vec::new();
         let mut removed: Vec<u64> = Vec::new();
@@ -2487,7 +2494,7 @@ pub enum End {
 impl<C: SlotConn> Flight<'_, C> {
     /// Dropping this statement leaves the connection out of step for good.
     #[must_use]
-    #[cfg(any(feature = "postgres", test))]
+    #[cfg(feature = "postgres")]
     pub(crate) const fn fatal(mut self) -> Self {
         self.fatal = true;
         self
@@ -2642,6 +2649,17 @@ impl<C: SlotConn> Lease<C> {
         };
         self.conn = Some(conn);
         Ok(())
+    }
+
+    /// Close the connection, and keep the slot without one until [`reopen`](Self::reopen).
+    #[cfg_attr(not(feature = "sqlite"), allow(dead_code))]
+    pub(crate) async fn close_now(&mut self) {
+        // A statement left running is stopped first, as in `reopen`.
+        self.recover().await;
+        self.adrift = None;
+        if let Some(old) = self.conn.take() {
+            old.close().await;
+        }
     }
 
     /// Run one statement on the connection, connecting it first.

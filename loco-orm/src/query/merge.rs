@@ -3,7 +3,7 @@
 
 use std::marker::PhantomData;
 
-use super::{Clause, Query, ReadonlyQuery, Select};
+use super::{Clause, Grouped, Query, ReadonlyQuery, Select};
 use crate::ast::{JoinAst, Node, OrderAst, SelectAst};
 use crate::expr::IntoCond;
 use crate::model::Model;
@@ -110,20 +110,13 @@ fn or_terms(left: Option<Node>, right: Option<Node>) -> Option<Node> {
         left.map(Node::terms).unwrap_or_default(),
         right.map(Node::terms).unwrap_or_default(),
     );
-    let only_left: Vec<Node> = left
-        .iter()
-        .filter(|t| !right.contains(t))
-        .cloned()
-        .collect();
     let only_right: Vec<Node> = right
         .iter()
         .filter(|t| !left.contains(t))
         .cloned()
         .collect();
-    let mut common: Vec<Node> = left
-        .into_iter()
-        .filter(|t| !only_left.contains(t))
-        .collect();
+    let (mut common, only_left): (Vec<Node>, Vec<Node>) =
+        left.into_iter().partition(|t| right.contains(t));
     if !only_left.is_empty() && !only_right.is_empty() {
         let join = |terms: Vec<Node>| Node::from_terms(terms);
         if let (Some(a), Some(b)) = (join(only_left), join(only_right)) {
@@ -159,6 +152,7 @@ fn tables_of(node: &Node, out: &mut Vec<&'static str>) {
             tables_of(a, out);
             tables_of(b, out);
         }
+        Node::Logic(long) => long.items.iter().for_each(|n| tables_of(n, out)),
         Node::Not(a)
         | Node::BitNot(a)
         | Node::IsNull(a)
@@ -228,6 +222,8 @@ fn merge_joins(ast: &mut SelectAst, joins: Vec<JoinAst>, filter_tables: &[&'stat
 /// Merge `other` into `ast` (Rails `Relation::Merger#merge`).
 fn merge_ast(ast: &mut SelectAst, other: SelectAst) {
     ast.joins_collection |= other.joins_collection;
+    ast.separate.extend(&other.separate);
+    let other_repeats = other.repeated().is_some();
     // Rails `relation.none! if other.null_relation?`.
     ast.none |= other.none;
     // Rails `relation.extending!(*other.extensions)`: a union, in order.
@@ -246,7 +242,12 @@ fn merge_ast(ast: &mut SelectAst, other: SelectAst) {
     }
     ast.filter = merge_terms(ast.filter.take(), other.filter);
     ast.having = merge_terms(ast.having.take(), other.having);
+    let theirs = other.eager_parent.map(|parent| (parent, other_repeats));
+    let before = ast.join_count();
     merge_joins(ast, other.joins, &other_filter_tables);
+    if let Some((parent, repeats)) = theirs {
+        ast.eager_merged(parent, ast.join_count() - before, repeats);
+    }
     push_new(&mut ast.group_by, other.group_by);
     if other.reordering {
         ast.order = other.order;
@@ -284,6 +285,68 @@ fn merge_ast(ast: &mut SelectAst, other: SelectAst) {
     }
     if ast.invalid.is_none() {
         ast.invalid = other.invalid;
+    }
+}
+
+/// [`merge_ast`] of a query over the same model.
+fn merge_same_model(ast: &mut SelectAst, mut other: SelectAst) {
+    // Rails `Merger#merge_single_values`: the merged relation's `from` is taken when this
+    // one has none. (`merge_joined` is another class: its `from` is never taken.)
+    let from = other.from.take();
+    let from_table = other.from_table.take();
+    let from_raw = other.from_raw.take();
+    merge_ast(ast, other);
+    if ast.from.is_none() {
+        ast.from = from;
+    }
+    if ast.from_table.is_none() {
+        ast.from_table = from_table;
+    }
+    if ast.from_raw.is_none() {
+        ast.from_raw = from_raw;
+    }
+}
+
+/// What [`Grouped::merge`] takes: a [`Query`] over the same model, or a [`Grouped`] with the same
+/// type of key.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` cannot be merged into this grouped query",
+    label = "expected a query over the same model, plain or grouped by the same key"
+)]
+pub trait MergedIntoGroup<M, K> {
+    #[doc(hidden)]
+    fn merged_ast(self) -> SelectAst;
+}
+
+impl<M, K, S2, L2> MergedIntoGroup<M, K> for Query<M, S2, L2> {
+    fn merged_ast(self) -> SelectAst {
+        self.ast
+    }
+}
+
+impl<M, K, S2> MergedIntoGroup<M, K> for Grouped<S2, M, K> {
+    fn merged_ast(self) -> SelectAst {
+        self.ast
+    }
+}
+
+impl<S, M, K> Grouped<S, M, K> {
+    /// Combine another query over the same model into this one (Rails `group(..).merge(other)`), by
+    /// the rules of [`Query::merge`]. The grouping is this query's: merging a query grouped by the
+    /// same key keeps the key once (Rails repeats it, to the same result), and merging one
+    /// grouped by another key is an error when the query runs, since each result is under one key
+    /// of the type `K`. Group by a tuple for both.
+    #[must_use]
+    pub fn merge<O: MergedIntoGroup<M, K>>(mut self, other: O) -> Self {
+        let grouped = self.ast.group_by.clone();
+        merge_same_model(&mut self.ast, other.merged_ast());
+        if self.ast.group_by != grouped {
+            self.ast.invalid = Some(
+                "`merge` would change the key of a grouped query: group by a tuple of both keys"
+                    .to_owned(),
+            );
+        }
+        self
     }
 }
 
@@ -392,22 +455,7 @@ impl<M: Model, S, L> Query<M, S, L> {
         L: LoadJoin<L2>,
     {
         self.ast.refined();
-        // Rails `Merger#merge_single_values`: the merged relation's `from` is taken when this
-        // one has none. (`merge_joined` is another class: its `from` is never taken.)
-        let mut other_ast = other.ast;
-        let from = other_ast.from.take();
-        let from_table = other_ast.from_table.take();
-        let from_raw = other_ast.from_raw.take();
-        merge_ast(&mut self.ast, other_ast);
-        if self.ast.from.is_none() {
-            self.ast.from = from;
-        }
-        if self.ast.from_table.is_none() {
-            self.ast.from_table = from_table;
-        }
-        if self.ast.from_raw.is_none() {
-            self.ast.from_raw = from_raw;
-        }
+        merge_same_model(&mut self.ast, other.ast);
         // Rails: the merged relation's `create_with` values win over the receiver's.
         let mut create_with = self.create_with;
         create_with.extend(other.create_with);

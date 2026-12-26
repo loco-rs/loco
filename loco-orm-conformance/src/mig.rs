@@ -338,6 +338,20 @@ pub async fn current_version(m: &Migrator<'_>) -> loco_orm::Result<i64> {
     Ok(m.current_version().await?.unwrap_or(0))
 }
 
+/// `error.message` of a schema call Rails' test makes on the connection, empty when nothing was
+/// raised. The port runs the call in a migration, whose name loco-orm's message starts with.
+pub fn call_message<T>(result: &loco_orm::Result<T>) -> String {
+    let message = result
+        .as_ref()
+        .err()
+        .map(ToString::to_string)
+        .unwrap_or_default();
+    message
+        .strip_prefix("configuration: migration ")
+        .and_then(|rest| rest.split_once(": "))
+        .map_or_else(|| message.clone(), |(_, text)| text.to_owned())
+}
+
 /// The migrator's `calls` log of Rails' `sensors`: `[[:up, 1], …]` per migration
 /// run, from what the runner reports it applied.
 #[must_use]

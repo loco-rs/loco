@@ -30,7 +30,7 @@ calculations__test_should_group_by_multiple_fields	weaker	another call than Rail
 calculations__test_should_group_by_multiple_fields_when_table_name_is_too_long	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
 calculations__test_should_group_by_summed_field	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
 calculations__test_should_group_by_distinct_summed_field	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
-calculations__test_group_by_multiple_same_field	missing	grouped-merge
+calculations__test_group_by_multiple_same_field	built	grouped-merge
 calculations__test_should_generate_valid_sql_with_joins_and_group	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
 calculations__test_should_calculate_against_given_relation	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
 calculations__test_should_not_use_alias_for_grouped_field	ok	
@@ -47,7 +47,7 @@ calculations__test_offset_is_kept	weaker	an assertion was not asked
 calculations__test_limit_with_offset_is_kept	weaker	an assertion was not asked
 calculations__test_no_limit_no_offset	weaker	an assertion was not asked
 calculations__test_no_order_by_when_counting_all	weaker	an assertion was not asked
-calculations__test_apply_distinct_in_count	missing	grouped-distinct-count
+calculations__test_apply_distinct_in_count	built	grouped-distinct-count
 calculations__test_count_with_eager_loading_and_custom_order	ok	
 calculations__test_count_with_eager_loading_and_custom_select_and_order	ok	
 calculations__test_count_with_eager_loading_and_custom_order_and_distinct	ok	
@@ -57,8 +57,8 @@ calculations__test_distinct_count_with_order_and_limit_and_offset	ok
 calculations__test_distinct_joins_count_with_order_and_limit	ok	
 calculations__test_distinct_joins_count_with_order_and_offset	ok	
 calculations__test_distinct_joins_count_with_order_and_limit_and_offset	ok	
-calculations__test_distinct_joins_count_with_group_by	missing	grouped-distinct-count
-calculations__test_distinct_count_with_group_by_and_order_and_limit	missing	grouped-distinct-count
+calculations__test_distinct_joins_count_with_group_by	built	grouped-distinct-count
+calculations__test_distinct_count_with_group_by_and_order_and_limit	built	grouped-distinct-count
 calculations__test_count_for_a_composite_primary_key_model	ok	
 calculations__test_group_by_count_for_a_composite_primary_key_model	weaker	an assertion was not asked
 calculations__test_count_for_a_composite_primary_key_model_with_includes_and_references	weaker	an assertion was not asked
@@ -181,7 +181,7 @@ calculations__test_pick_two	weaker	the async_* assertion was dropped or asked of
 calculations__test_pick_delegate_to_all	ok	
 calculations__test_pick_loaded_relation_aliased_attribute	ok	
 calculations__test_grouped_calculation_with_polymorphic_relation	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
-calculations__test_calculation_grouped_by_association_doesnt_error_when_no_records_have_association	missing	group-by-relation-nil
+calculations__test_calculation_grouped_by_association_doesnt_error_when_no_records_have_association	built	group-by-relation-nil
 calculations__test_should_reference_correct_aliases_while_joining_tables_of_has_many_through_association	ok	
 calculations__test_having_with_strong_parameters	weaker	L1508 left out silently
 calculations__test_group_by_attribute_with_custom_type	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
@@ -254,7 +254,7 @@ connection_adapters__merge_and_resolve_default_url_config__test_resolver_with_da
 connection_adapters__merge_and_resolve_default_url_config__test_http_url	ok	
 connection_adapters__merge_and_resolve_default_url_config__test_https_url	ok	
 connection_adapters__merge_and_resolve_default_url_config__test_environment_does_not_exist_in_config_url_does_exist	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
-connection_adapters__merge_and_resolve_default_url_config__test_url_with_hyphenated_scheme	missing	gap url-over-adapter
+connection_adapters__merge_and_resolve_default_url_config__test_url_with_hyphenated_scheme	built	gap url-over-adapter
 connection_adapters__merge_and_resolve_default_url_config__test_string_connection	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
 connection_adapters__merge_and_resolve_default_url_config__test_url_sub_key	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
 connection_adapters__merge_and_resolve_default_url_config__test_url_removed_from_hash	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
@@ -271,8 +271,8 @@ connection_adapters__merge_and_resolve_default_url_config__test_merge_no_conflic
 connection_adapters__merge_and_resolve_default_url_config__test_merge_conflicts_with_database_url	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
 connection_adapters__merge_and_resolve_default_url_config__test_merge_no_conflicts_with_database_url_and_adapter	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
 connection_adapters__merge_and_resolve_default_url_config__test_merge_no_conflicts_with_database_url_and_numeric_max_connections	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
-connection_adapters__merge_and_resolve_default_url_config__test_tiered_configs_with_database_url	missing	gap database-url-tiered
-connection_adapters__merge_and_resolve_default_url_config__test_separate_database_env_vars	missing	gap database-url-tiered
+connection_adapters__merge_and_resolve_default_url_config__test_tiered_configs_with_database_url	built	gap database-url-tiered
+connection_adapters__merge_and_resolve_default_url_config__test_separate_database_env_vars	built	gap database-url-tiered
 connection_adapters__merge_and_resolve_default_url_config__test_does_not_change_other_environments	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
 connection_adapters__merge_and_resolve_default_url_config__test_protocol_adapter_mapping_is_used_and_can_be_updated	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
 connection_adapters__merge_and_resolve_default_url_config__test_protocol_adapter_mapping_translates_underscores_to_dashes	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
@@ -284,7 +284,7 @@ connection_pool__test_released_connection_moves_between_threads	ok
 connection_pool__test_with_connection	weaker	held(true) for the block argument; unchecked with a reason
 connection_pool__test_new_connection_no_query	ok	
 connection_pool__test_active_connection_in_use	ok	
-connection_pool__test_full_pool_exception	missing	gap error-connection-pool
+connection_pool__test_full_pool_exception	built	gap error-connection-pool
 connection_pool__test_reap_and_active	ok	
 connection_pool__test_reap_inactive	ok	
 connection_pool__test_inactive_are_returned_from_dead_thread	ok	
@@ -318,7 +318,7 @@ connection_pool__test_connection_notification_is_called	weaker	payload keys and 
 connection_pool__test_connection_notification_is_called_for_shard	weaker	payload keys and class name were not compared with the record
 connection_pool__test_sets_pool_schema_reflection	weaker	one table forgotten instead of a new cache
 connection_pool__test_pool_sets_connection_schema_cache	weaker	same columns object was only cached?
-connection_pool__test_non_bang_disconnect_and_clear_reloadable_connections_throw_exception_if_threads_dont_return_their_conns	missing	gap error-connection-pool
+connection_pool__test_non_bang_disconnect_and_clear_reloadable_connections_throw_exception_if_threads_dont_return_their_conns	built	gap error-connection-pool
 connection_pool__test_bang_versions_of_disconnect_and_clear_reloadable_connections_if_unable_to_acquire_all_connections_proceed_anyway	ok	
 connection_pool__test_connection_pool_stat	ok	
 connection_pool__test_public_connections_access_threadsafe	ok	
@@ -402,10 +402,10 @@ database_configurations__hash_config__test_lazy_schema_cache_path_uses_default_i
 database_configurations__hash_config__test_validate_checks_the_adapter_exists	weaker	parsed a URL; now resolves the adapter name
 database_configurations__hash_config__test_inspect_does_not_show_secrets	weaker	another type (ConnectOptions), shown parts not checked
 database_configurations__hash_config__test_seeds_defaults_to_primary	ok	
-database_configurations__resolver__test_url_invalid_adapter	missing	gap connect-adapter-message (L19)
+database_configurations__resolver__test_url_invalid_adapter	built	gap connect-adapter-message (L19)
 database_configurations__resolver__test_url_from_environment	weaker	adapter came from the input; production entry not resolved
 database_configurations__resolver__test_url_sub_key	weaker	adapter came from the input; production entry not resolved
-database_configurations__resolver__test_url_sub_key_merges_correctly	missing	gap url-over-adapter
+database_configurations__resolver__test_url_sub_key_merges_correctly	built	gap url-over-adapter
 database_configurations__resolver__test_url_sub_key_merges_correctly_when_query_param	weaker	adapter came from the input; production entry not resolved
 database_configurations__resolver__test_url_host_no_db	weaker	adapter came from the input; production entry not resolved
 database_configurations__resolver__test_url_missing_scheme	ok	
@@ -534,7 +534,7 @@ encryption__encryptable_record__test_reading_a_not_encrypted_value_won_t_raise_a
 encryption__encryptable_record__test_track_previous_changes_properly_for_encrypted_attributes	weaker	updated format instead of created_at
 encryption__encryptable_record__test_forced_encoding_for_deterministic_attributes_will_replace_invalid_characters	ok	
 encryption__encryptable_record__test_support_encrypted_attributes_defined_on_columns_with_default_values	weaker	assert_encrypted_attribute compared the expected text with itself and never the record in memory; now value, stored text and decryption, before and after reload
-encryption__encryptable_record__test_loading_records_with_encrypted_attributes_defined_on_columns_with_default_values	missing	encrypted-column-default: the port used raw SQL and a scheme that supports clear text, which hid the error
+encryption__encryptable_record__test_loading_records_with_encrypted_attributes_defined_on_columns_with_default_values	built	encrypted-column-default: the port used raw SQL and a scheme that supports clear text, which hid the error
 encryption__encryptable_record__test_supports_decrypting_data_encrypted_non_deterministically_with_sha1_when_digest_class_is_sha256	weaker	find by id for last
 encryption__encryptable_record__test_encryption_schemes_are_resolved_when_used_not_when_declared	weaker	counted a fixed list; now the list is set after the declaration
 encryption__encryptable_record__test_binary_data_can_be_encrypted	ok	
@@ -542,7 +542,7 @@ encryption__encryptable_record__test_binary_data_can_be_encrypted_uncompressed	w
 encryption__encryptable_record__test_serialized_binary_data_can_be_encrypted	weaker	assert_encrypted_attribute compared the expected text with itself and never the record in memory; now value, stored text and decryption, before and after reload
 encryption__encryptable_record__test_can_compress_data_with_custom_compressor	weaker	read only after a reload
 encryption__encryptable_record__test_type_method_returns_cast_type	ok	
-encryption__encryptable_record__test_encrypts_normalized_data	missing	normalize-encrypted-bytes: L436, L437 (logo) were left out silently, the scheme was deterministic
+encryption__encryptable_record__test_encrypts_normalized_data	built	normalize-encrypted-bytes: L436, L437 (logo) were left out silently, the scheme was deterministic
 encryption__encryptable_record__test_encrypts_attribute_data	weaker	assert_encrypted_attribute compared the expected text with itself and never the record in memory; now value, stored text and decryption, before and after reload
 encryption__encrypted_fixtures__test_fixtures_get_encrypted_automatically	weaker	fixture of another scheme (downcase)
 encryption__encrypted_fixtures__test_preserved_columns_due_to_ignore_case_true_gets_encrypted_automatically	weaker	assert_encrypted_attribute compared the expected text with itself and never the record in memory; now value, stored text and decryption, before and after reload
@@ -679,7 +679,7 @@ explain__test_relation_explain_with_pluck_with_args	ok
 explain__test_exec_explain_with_no_binds	ok	
 explain__test_exec_explain_with_binds	ok	
 finder__test_find	ok	
-finder__test_find_with_custom_select_excluding_id	missing	gap partial-find-many: `select(:title).find(ids)` was ported as a find over whole rows
+finder__test_find_with_custom_select_excluding_id	built	gap partial-find-many: `select(:title).find(ids)` was ported as a find over whole rows
 finder__test_find_with_ids_returning_ordered	weaker	string keys L94-L101 left out; missing rows would have skipped lines
 finder__test_find_with_ids_and_order_clause	weaker	a short result skipped assertion lines silently
 finder__test_find_with_ids_with_limit_and_order_clause	ok	
@@ -729,7 +729,7 @@ finder__test_find_with_order_limit_and_offset_matches_unordered_path	ok
 finder__test_find_an_empty_array	weaker	assert_not_same left out or not named with unchecked
 finder__test_find_doesnt_have_implicit_ordering	ok	
 finder__test_find_by_ids_missing_one	ok	
-finder__test_find_with_entire_select_statement	missing	gap raw-query-async: the Promise assertion of L759 / L1663 was left out
+finder__test_find_with_entire_select_statement	built	gap raw-query-async: the Promise assertion of L759 / L1663 was left out
 finder__test_find_with_prepared_select_statement	ok	
 finder__test_find_by_association_subquery	weaker	subquery read any company, not a Firm; has_one read with an added order
 finder__test_find_by_and_where_consistency_with_active_record_instance	ok	
@@ -819,7 +819,7 @@ finder__test_hash_condition_find_with_array	ok
 finder__test_hash_condition_find_with_nil	ok	
 finder__test_hash_condition_find_with_aggregate_having_one_mapping	ok	
 finder__test_hash_condition_find_with_aggregate_having_three_mappings_array	ok	
-finder__test_hash_condition_find_with_aggregate_having_one_mapping_array	missing	gap composed-in-list: L1535 (equal to_sql) was left out
+finder__test_hash_condition_find_with_aggregate_having_one_mapping_array	built	gap composed-in-list: L1535 (equal to_sql) was left out
 finder__test_hash_condition_find_with_aggregate_attribute_having_same_name_as_field_and_key_value_being_aggregate	ok	
 finder__test_hash_condition_find_with_aggregate_having_one_mapping_and_key_value_being_attribute_value	ok	
 finder__test_hash_condition_find_with_aggregate_attribute_having_same_name_as_field_and_key_value_being_attribute_value	ok	
@@ -830,7 +830,7 @@ finder__test_hash_condition_find_nil_with_aggregate_having_multiple_mappings	wea
 finder__test_hash_condition_find_empty_array_with_aggregate_having_multiple_mappings	ok	
 finder__test_condition_local_time_interpolation_with_default_timezone_utc	weaker	getlocal was converted to UTC by hand; now a TimeWithZone is bound (text condition for the first)
 finder__test_hash_condition_local_time_interpolation_with_default_timezone_utc	weaker	getlocal was converted to UTC by hand; now a TimeWithZone is bound (text condition for the first)
-finder__test_count_by_sql	missing	gap raw-query-async: the Promise assertion of L759 / L1663 was left out
+finder__test_count_by_sql	built	gap raw-query-async: the Promise assertion of L759 / L1663 was left out
 finder__test_find_with_bad_sql	ok	
 finder__test_find_by_id_with_conditions_with_or	weaker	typed condition for the text condition with a bind; now raw::condition
 finder__test_find_ignores_previously_inserted_record	ok	
@@ -880,7 +880,7 @@ fixture_set__file__test_removes_fixture_config_row	ok
 fixture_set__file__test_extracts_model_class_from_config_row	ok	
 fixtures__test_broken_yaml_exception	ok	
 fixtures__test_create_fixtures	weaker	an assertion was not asked
-fixtures__test_create_symbol_fixtures	missing	fixture-set-names
+fixtures__test_create_symbol_fixtures	built	fixture-set-names
 fixtures__test_attributes	ok	
 fixtures__test_no_args_returns_all	weaker	own rows or finders in place of the loader and its accessor
 fixtures__test_no_args_record_returns_all_without_array	weaker	own rows or finders in place of the loader and its accessor
@@ -905,8 +905,8 @@ fixtures__test_accessor_methods	weaker	own rows or finders in place of the loade
 fixtures__test_accessor_methods_with_multiple_args	ok	
 fixtures__test_destroy	ok	
 fixtures__test_destroy_just_kidding	ok	
-fixtures__test_fixture_table_names	missing	fixture-set-names
-fixtures__test_fixture_table_names_2	missing	fixture-set-names
+fixtures__test_fixture_table_names	built	fixture-set-names
+fixtures__test_fixture_table_names_2	built	fixture-set-names
 fixtures__test_number1	ok	
 fixtures__test_number2	ok	
 fixtures__test_does_not_raise_if_no_fk_violations	ok	
@@ -926,7 +926,7 @@ fixtures__test_proper_escaped_fixture	ok
 fixtures__test_all_there	ok	
 fixtures__test_all_there_2	ok	
 fixtures__test_all_there_3	ok	
-fixtures__test_cache	missing	fixture-cache-one-set
+fixtures__test_cache	built	fixture-cache-one-set
 fixtures__test_identifies_strings	ok	
 fixtures__test_identifies_symbols	ok	
 fixtures__test_identifies_consistently	ok	

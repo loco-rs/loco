@@ -1342,14 +1342,10 @@ async fn associations__has_one_through_associations__test_building_multiple_asso
         &["assert_predicate"],
         through.len() == 1 && through[0].key_text().is_none(),
     );
-    // `admittable` is polymorphic and goes `through: :member` as well. `through_parent` does not take
-    // a relation with a `source_type`, so the one through record is written out with both targets.
-    let two = Graph::create(XiMemberDetail::new()).belongs_to(
-        XiMemberDetail::member,
-        Graph::create(XiMember::new())
-            .belongs_to(XiMember::member_type, Graph::of(&member_type))
-            .belongs_to_morph(XiMember::admittable, Graph::of(&member)),
-    );
+    // `admittable` goes `through: :member` as well: both targets are on one through record.
+    let two = Graph::create(XiMemberDetail::new())
+        .through_parent(XiMemberDetail::member_type, Graph::of(&member_type))
+        .through_parent(XiMemberDetail::admittable, Graph::of(&member));
     let through = two.targets(XiMemberDetail::member);
     let one_new = through.len() == 1 && through[0].key_text().is_none();
     // Both targets are on that one record.

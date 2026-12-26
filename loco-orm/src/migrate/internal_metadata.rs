@@ -81,6 +81,7 @@ impl InternalMetadata {
         if !self.enabled {
             return Ok(());
         }
+        self.note(db.__hooks());
         let timestamp = if db.dialect() == Dialect::Postgres {
             "timestamp(6)"
         } else {
@@ -147,11 +148,19 @@ impl InternalMetadata {
         self.set_on(Erased::new(db), key, value).await
     }
 
+    /// The tasks on the database leave the table alone from now on, whatever its name.
+    fn note(&self, hooks: Option<&std::sync::Arc<crate::exec::Hooks>>) {
+        if let Some(hooks) = hooks {
+            hooks.own_tables.note_written(&self.table);
+        }
+    }
+
     #[boxed]
     async fn set_on(&self, db: Erased<'_>, key: &str, value: &str) -> Result<()> {
         if !self.enabled {
             return Ok(());
         }
+        self.note(db.__hooks());
         let dialect = db.dialect();
         let table = quote(&self.table);
         let now = chrono::Utc::now().naive_utc();

@@ -35,9 +35,9 @@ async fn schema_loading__test_schema_loading_doesnt_query_when_schema_cache_is_l
         .on(db)
         .await;
     // `schema_cache.load!; schema_cache.add("tasks")`, then the class forgets what it knew.
-    let dump = db.dump_schema_cache();
+    let dump = db.dump_schema_cache().await.unwrap();
     db.clear_schema_cache();
-    db.load_schema_cache(&dump).unwrap();
+    db.load_schema_cache(&dump).await.unwrap();
     let (loaded, none) = check_queries_count(Some(0), true, load_schema(db))
         .on(db)
         .await;

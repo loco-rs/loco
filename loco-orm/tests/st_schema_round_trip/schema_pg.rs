@@ -5,6 +5,7 @@
 use loco_orm::migrate::prelude::*;
 
 pub fn schema(s: &mut Schema) {
+    s.compat(Compat::V8_1);
     // The migrations this schema holds.
     s.versions([
         20260101000001,
@@ -55,9 +56,9 @@ END $function$
         t.datetime("updated_at");
         t.index(Vec::<&str>::new()).expression("lower(name::text)").name("authors_lower_name");
         t.index(["name", "email"]).name("index_authors_on_name_and_email").unique();
-        t.check_constraint("name_or_mail", "((name)::text <> ''::text) OR ((email)::text ~~ '%@%'::text)");
+        t.check_constraint("name_or_mail", "name::text <> ''::text OR email::text ~~ '%@%'::text");
     });
-    s.add_check_constraint_not_valid("authors", "bio_len", "length((bio)::text) < 1000");
+    s.add_check_constraint_not_valid("authors", "bio_len", "length(bio::text) < 1000");
     s.execute("ALTER TABLE \"authors\" ADD CONSTRAINT \"authors_email_key\" UNIQUE (\"email\")");
 
     s.create_table("books", |t| {
@@ -107,9 +108,9 @@ END $function$
         t.index("sold").name("index_books_on_sold");
         t.index(["title", "published_on"]).name("index_books_on_title_and_published_on").desc("published_on");
         t.check_constraint("books_level_check", "level = ANY (ARRAY[1, 2, 3])");
-        t.check_constraint("books_price_check", "price >= 0");
-        t.check_constraint("books_status_check", "(status)::text = ANY ((ARRAY['draft'::character varying, 'published'::character varying])::text[])");
-        t.check_constraint("pages_ok", "(pages >= 0) AND (pages < 100000)");
+        t.check_constraint("books_price_check", "price >= 0::numeric");
+        t.check_constraint("books_status_check", "status::text = ANY (ARRAY['draft'::character varying, 'published'::character varying]::text[])");
+        t.check_constraint("pages_ok", "pages >= 0 AND pages < 100000");
     });
 
     s.create_table("books_tags", |t| {
@@ -168,7 +169,7 @@ END $function$
         t.string("slug").null();
         t.index("caption").name("index_new_name_on_caption");
         t.index("slug").name("index_new_name_on_slug").unique();
-        t.check_constraint("slug_ok", "(slug)::text <> ''::text");
+        t.check_constraint("slug_ok", "slug::text <> ''::text");
     });
 
     s.create_table("pg_things", |t| {
@@ -234,7 +235,7 @@ END $function$
         t.bigint("review_id").null();
         t.string("owner_type").null();
         t.bigint("owner_id").null();
-        t.index(["owner_type", "owner_id"]).name("index_scratch_on_owner_type_and_owner_id");
+        t.index(["owner_type", "owner_id"]).name("index_scratch_on_owner");
         t.index("review_id").name("index_scratch_on_review_id");
     });
 

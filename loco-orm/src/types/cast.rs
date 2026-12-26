@@ -18,6 +18,7 @@ use chrono::{DateTime, Datelike, NaiveDate, TimeZone, Utc};
 use rust_decimal::Decimal;
 
 use super::date_parse;
+use crate::pg_value::Infinitable;
 
 use crate::types::{AttributeInput, AttributeType, Date, IntegerAttr, Precision};
 
@@ -44,6 +45,35 @@ impl RangeError {
             message: self.0,
         }
     }
+}
+
+/// What a PostgreSQL date or time column takes for its infinities: the words as PostgreSQL writes them and the
+/// infinite floats (Rails `OID::Timestamp#cast_value`, `OID::Date#cast_value`).
+pub(crate) fn infinity<T>(input: &AttributeInput) -> Option<Infinitable<T>> {
+    let above = match input {
+        AttributeInput::Text(t) if t == "infinity" => true,
+        AttributeInput::Text(t) if t == "-infinity" => false,
+        AttributeInput::Float(f) if f.is_infinite() => *f > 0.0,
+        _ => return None,
+    };
+    Some(if above {
+        Infinitable::Infinity
+    } else {
+        Infinitable::NegInfinity
+    })
+}
+
+/// An error for an infinity assigned to a type that has none, which would be NULL in the column; `holds` is the
+/// type to use.
+pub(crate) fn refuse_infinity(
+    input: &AttributeInput,
+    holds: &'static str,
+) -> crate::error::Result<()> {
+    if infinity::<()>(input).is_none() {
+        return Ok(());
+    }
+    let message = format!("this attribute cannot hold an infinite time; `{holds}` can");
+    Err(RangeError(message).into_error())
 }
 
 fn blank(text: &str) -> bool {
@@ -812,13 +842,14 @@ impl AttributeType for BooleanAttr {
 }
 
 /// `attribute :x, :date` over a date column: a string reads as Rails' `fast_string_to_date` / `fallback_string_to_date` do
-/// (`date`), a time keeps its day, anything else is nil.
+/// (`date`), a time keeps its day, anything else is nil. PostgreSQL's `infinity` is an error: `Infinitable<Date>` holds it.
 pub struct DateAttr;
 
 impl AttributeType for DateAttr {
     type Value = Date;
     type Db = Date;
     fn cast(input: AttributeInput) -> crate::error::Result<Option<Date>> {
+        refuse_infinity(&input, "pg::Infinitable<Date>")?;
         Ok(match input {
             AttributeInput::Date(d) => Some(d),
             AttributeInput::Time(t) => Some(t.date()),

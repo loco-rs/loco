@@ -91,6 +91,55 @@ futures-util = "0.3"
 # counting allocator needs `unsafe`, which is not written here).
 allocation-counter = "0.8.1"
 
+# These cover the optional features too: a build without them has its unit tests and the other targets.
+[[test]]
+name = "allocations"
+required-features = ["encryption", "fixtures", "msgpack"]
+
+[[test]]
+name = "own"
+required-features = ["encryption", "fixtures", "msgpack"]
+
+[[test]]
+name = "suite_b"
+required-features = ["encryption", "fixtures", "msgpack"]
+
+[[test]]
+name = "suite_c"
+required-features = ["encryption", "fixtures", "msgpack"]
+
+[[test]]
+name = "suite_d"
+required-features = ["encryption", "fixtures", "msgpack"]
+
+[[test]]
+name = "suite_e"
+required-features = ["encryption", "fixtures", "msgpack"]
+
+[[test]]
+name = "suite_f"
+required-features = ["encryption", "fixtures", "msgpack"]
+
+[[test]]
+name = "suite_h"
+required-features = ["encryption", "fixtures", "msgpack"]
+
+[[test]]
+name = "suite_i"
+required-features = ["encryption", "fixtures", "msgpack"]
+
+[[test]]
+name = "suite_j"
+required-features = ["encryption", "fixtures", "msgpack"]
+
+[[test]]
+name = "suite_k"
+required-features = ["encryption", "fixtures", "msgpack"]
+
+[[test]]
+name = "suite_l"
+required-features = ["encryption", "fixtures", "msgpack"]
+
 [[bench]]
 name = "kpi17"
 harness = false

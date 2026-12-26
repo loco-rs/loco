@@ -1,11 +1,23 @@
 error: relation `new` collides with a field or a model verb
- --> tests/ui/associations__has_many_associations__test_dangerous_association_name_raises_argumenterror.rs:9:12
+ --> tests/ui/associations__has_many_associations__test_dangerous_association_name_raises_argumenterror.rs:8:12
   |
-9 | #[has_many(new: Thing)]
+8 | #[has_many(new: Thing)]
   |            ^^^
 
 error: relation `update` collides with a field or a model verb
-  --> tests/ui/associations__has_many_associations__test_dangerous_association_name_raises_argumenterror.rs:15:12
+  --> tests/ui/associations__has_many_associations__test_dangerous_association_name_raises_argumenterror.rs:14:12
    |
-15 | #[has_many(update: Thing)]
+14 | #[has_many(update: Thing)]
    |            ^^^^^^
+
+error: relation `destroy` collides with a field or a model verb
+  --> tests/ui/associations__has_many_associations__test_dangerous_association_name_raises_argumenterror.rs:20:12
+   |
+20 | #[has_many(destroy: Thing)]
+   |            ^^^^^^^
+
+error: relation `valid` collides with a field or a model verb
+  --> tests/ui/associations__has_many_associations__test_dangerous_association_name_raises_argumenterror.rs:26:12
+   |
+26 | #[has_many(valid: Thing)]
+   |            ^^^^^

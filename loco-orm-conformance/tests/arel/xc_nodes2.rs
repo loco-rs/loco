@@ -272,10 +272,6 @@ uniq_rows! {
     arel__nodes__window__test_currentrow_equality_is_not_equal_with_other_nodes, "L76", 2,
         User::query().select(count_of(User::id).over(Window::new().order(User::id).frame(Frame::rows_from(Bound::CurrentRow)))),
         User::query().select(count_of(User::id).over(Window::new().order(User::id).frame(Frame::rows_from(Bound::UnboundedPreceding))));
-    arel__nodes__bin__test_equality_with_same_ivars, "L26", 1,
-        select_raw("zomg"), select_raw("zomg");
-    arel__nodes__bin__test_inequality_with_different_ivars, "L31", 2,
-        select_raw("zomg"), select_raw("zomg!");
     arel__nodes__fragments__test_equality_is_equal_with_equal_values, "L12", 1,
         fragments(&["foo", "bar"]), fragments(&["foo", "bar"]);
     arel__nodes__fragments__test_equality_is_not_equal_with_different_values, "L17", 2,

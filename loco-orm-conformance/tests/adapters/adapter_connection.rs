@@ -287,10 +287,11 @@ async fn pool_of(like: &loco_orm::Db, max: u32, timeout: Duration) -> loco_orm::
 
 #[tokio::test]
 async fn disconnected__test_reconnects_to_execute_statements_when_disconnected() {
-    if rails_skipped() || known_gap(OracleDialect::Sqlite, "sqlite-disconnect-keeps-connection") {
+    if rails_skipped() {
         return;
     }
-    let cx = Cx::isolated(&["products"]).await;
+    // A file: an in-memory SQLite database goes with its connection.
+    let cx = Cx::isolated_file(&["products"]).await;
     let conn = cx.db().acquire().await.unwrap();
     raw::query::<(i64,)>("SELECT count(*) FROM products")
         .one()
@@ -818,10 +819,6 @@ async fn adapter__test_disconnect_and_recover_on_configure_connection_failure() 
     if rails_skipped() {
         return;
     }
-    // A statement on a connection whose `reconnect` failed panics on SQLite.
-    if known_gap(TestDialect::Sqlite, "sqlite-query-after-failed-reconnect") {
-        return;
-    }
     let cx = Cx::isolated(&["posts"]).await;
     let held = cx.db().acquire().await.unwrap();
     connected(&held).await;
@@ -864,10 +861,6 @@ async fn adapter__test_disconnect_and_recover_on_configure_connection_timeout() 
     use std::sync::atomic::{AtomicBool, Ordering};
     use std::sync::{Arc, Mutex};
     if rails_skipped() {
-        return;
-    }
-    // A statement on a connection whose `reconnect` failed panics on SQLite.
-    if known_gap(TestDialect::Sqlite, "sqlite-query-after-failed-reconnect") {
         return;
     }
     let cx = Cx::isolated(&["posts"]).await;

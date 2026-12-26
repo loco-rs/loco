@@ -433,6 +433,21 @@ fn check_years(first_line: u32, years: [Option<i32>; 4]) {
     }
 }
 
+/// `assert_equal Time.now.utc.year, ship.created_at.year`, which the trace masks; `nil` is compared.
+fn check_this_year(first_line: u32, years: [Option<i32>; 4]) {
+    for (line, y) in (first_line..).zip(years) {
+        let key = format!("L{line}");
+        match y {
+            Some(y) => check_held(
+                &key,
+                &["assert_equal"],
+                Some(y) == year(Some(now().naive_utc())),
+            ),
+            None => check(&key, &y),
+        }
+    }
+}
+
 #[tokio::test]
 async fn insert_all__test_upsert_all_does_not_implicitly_set_timestamps_on_create_when_model_record_timestamps_is_true_but_overridden(
 ) {
@@ -492,7 +507,7 @@ async fn insert_all__test_upsert_all_implicitly_sets_timestamps_on_create_when_m
     .await
     .unwrap();
     let ship = ShipOff::find(Id::new(101)).on(&tx).await.unwrap();
-    check_years(655, ship_years(&ship));
+    check_this_year(655, ship_years(&ship));
 }
 
 /// `travel_to(Date.new(2016, 4, 17)) { Ship.create! id: 101, name: "RSS Boaty McBoatface" }`.
@@ -586,7 +601,7 @@ async fn insert_all__test_upsert_all_implicitly_sets_timestamps_on_update_when_m
     .await
     .unwrap();
     let ship = ShipOff::find(Id::new(101)).on(&tx).await.unwrap();
-    check_years(731, ship_years(&ship));
+    check_this_year(731, ship_years(&ship));
 }
 
 #[tokio::test]
@@ -605,10 +620,10 @@ async fn insert_all__test_upsert_all_implicitly_sets_timestamps_even_when_column
     .await
     .unwrap();
     let alice = StampedDeveloper::find(Id::new(101)).on(&tx).await.unwrap();
-    check("L744", &alice.legacy_created_at.is_some());
-    check("L745", &alice.legacy_created_on.is_some());
-    check("L746", &alice.legacy_updated_at.is_some());
-    check("L747", &alice.legacy_updated_on.is_some());
+    check_held("L744", &["refute_nil"], alice.legacy_created_at.is_some());
+    check_held("L745", &["refute_nil"], alice.legacy_created_on.is_some());
+    check_held("L746", &["refute_nil"], alice.legacy_updated_at.is_some());
+    check_held("L747", &["refute_nil"], alice.legacy_updated_on.is_some());
     // `alice.update!(created_at: nil, created_on: nil, updated_at: nil, updated_on: nil)`
     let none = None::<loco_orm::NaiveDateTime>;
     alice
@@ -637,8 +652,8 @@ async fn insert_all__test_upsert_all_implicitly_sets_timestamps_even_when_column
     let alice = StampedDeveloper::find(alice.id).on(&tx).await.unwrap();
     check("L754", &alice.legacy_created_at);
     check("L755", &alice.legacy_created_on);
-    check("L756", &alice.legacy_updated_at.is_some());
-    check("L757", &alice.legacy_updated_on.is_some());
+    check_held("L756", &["refute_nil"], alice.legacy_updated_at.is_some());
+    check_held("L757", &["refute_nil"], alice.legacy_updated_on.is_some());
 }
 
 // ---- bulk writes on a relation ----------------------------------------------------------

@@ -130,9 +130,9 @@ async fn q04(db: &Db) -> Value {
         .await
         .unwrap();
     let cold = ALL_STATEMENTS.load(Ordering::SeqCst);
-    let dump = db.dump_schema_cache();
+    let dump = db.dump_schema_cache().await.unwrap();
     db.clear_schema_cache();
-    db.load_schema_cache(&dump).unwrap();
+    db.load_schema_cache(&dump).await.unwrap();
     reset();
     Item::upsert(Item::new().set(Item::code, "q4b").set(Item::qty, 4))
         .on_conflict(Item::code)

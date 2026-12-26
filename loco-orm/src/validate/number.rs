@@ -123,7 +123,7 @@ impl From<f32> for Number {
 }
 
 /// `/\A[+-]?\d+\z/`, what Rails calls an integer.
-fn integer_text(text: &str) -> bool {
+pub(super) fn integer_text(text: &str) -> bool {
     let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
     !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit())
 }
@@ -315,6 +315,8 @@ pub struct NumberRules<'a> {
     pub odd: bool,
     pub even: bool,
     pub within: Option<NumberRange>,
+    /// The value was given as a float: it is read at 15 significant digits, as a float bound is.
+    pub floated: bool,
 }
 
 /// `numericality`: the value is a number. NULL is not one.
@@ -348,6 +350,10 @@ pub fn numeric_errors<T: Numeric>(
     if rules.only_integer && !value.is_integer() {
         return vec![(ErrorKind::NotAnInteger, None)];
     }
+    let n = match n {
+        Number::Decimal(d) if rules.floated => d.to_string().parse::<f64>().map_or(n, Number::from),
+        _ => n,
+    };
     let compared = rules
         .bounds
         .iter()

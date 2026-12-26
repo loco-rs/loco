@@ -14,6 +14,7 @@
 use crate::ast::{BinOp, Node, OrderAst, SelectAst};
 use crate::error::{Error, Result};
 use crate::exec::{Executor, Suits};
+use crate::load::LoadSet;
 use crate::model::Column;
 use crate::model::{Keyed, Record, Writable};
 use crate::query::{fetch_models, Query};
@@ -225,7 +226,11 @@ impl<M: Keyed, S, L> Query<M, S, L> {
     /// [`each_record`](InBatches::each_record), [`delete_all`](InBatches::delete_all) and so
     /// on. The query's own order is ignored (see
     /// [`error_on_ignore`](InBatches::error_on_ignore)); a limit bounds the total.
-    pub fn in_batches(mut self) -> InBatches<M, S, L> {
+    pub fn in_batches(mut self) -> InBatches<M, S, L>
+    where
+        L: LoadSet<M>,
+    {
+        self = self.resolved();
         self.ast.refined();
         InBatches {
             of: self.ast.batch_size.take().unwrap_or(1000),
@@ -246,6 +251,25 @@ impl<M: Keyed, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L,
     /// The batch size (`batch_size`).
     pub const fn batch_size(&self) -> u64 {
         self.of
+    }
+
+    /// How many rows the walk hands over (Rails `find_each.size`): one `COUNT`, no batch is read.
+    pub async fn record_count<E: Executor>(self, db: &E) -> Result<u64> {
+        let directions = self.directions()?;
+        let mut counted = self.query.ast.clone();
+        for (bound, key) in [(Bound::From, &self.start), (Bound::Through, &self.finish)] {
+            if let Some(key) = key {
+                counted.and_filter(self.bound_node(bound, key, &directions));
+            }
+        }
+        Ok(crate::query::count_rows(counted, db).await?.unsigned_abs())
+    }
+
+    /// How many batches the walk hands over (Rails `find_in_batches.size`): one `COUNT`, no batch
+    /// is read.
+    pub async fn batch_count<E: Executor>(self, db: &E) -> Result<u64> {
+        let of = self.of.max(1);
+        Ok(self.__in_record_count(db).await?.div_ceil(of))
     }
 
     /// The first key walked, inclusive (`start:`).
@@ -392,6 +416,10 @@ impl<M: Keyed, S, L: Send + Sync, C: Cursor<M> + Send + Sync> InBatches<M, S, L,
         let mut relation = original.clone();
         relation.offset = None;
         relation.limit = Some(batch_limit);
+        // A walk goes by its own order, not by the ids of a `disable_joins` link.
+        if let Some(disabled) = relation.disabled.as_mut() {
+            disabled.memory_order = false;
+        }
         // Every key column in turn: SQLite has no row value in `ORDER BY`.
         relation.order = C::columns()
             .iter()
@@ -850,6 +878,8 @@ async fn pluck_cursor<M: Keyed, C: Cursor<M>, E: Executor>(
     }
     let columns = C::columns();
     ast.columns = columns.iter().map(|c| Node::column(M::TABLE, c)).collect();
+    // An eager load's join repeats a record. The order is of these columns too, so it is allowed.
+    ast.distinct |= ast.repeated().is_some();
     let statement = crate::render::select(&ast, db.dialect())?;
     let rows = db.__fetch(statement).await?;
     let mut out = Vec::with_capacity(rows.len());

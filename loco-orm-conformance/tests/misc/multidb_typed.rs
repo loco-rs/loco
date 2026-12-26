@@ -272,18 +272,14 @@ async fn connection_adapters__connection_handlers_sharding_db__test_retrieves_pr
             .db_config(&reg)
             .map(|c| c.name)
     };
-    let outer = Scope::new().on(&[BASE]).connected_to(Role::Reading, one);
+    let outer = Scope::new().connected_to(Role::Reading, one);
     check("L248", &name(&outer));
     // The shard in use stays when only the role changes.
-    check("L252", &name(&outer.on(&[BASE]).role(Role::Writing)));
+    check("L252", &name(&outer.role(Role::Writing)));
     // The shard can be overridden as well.
     check(
         "L257",
-        &name(
-            &outer
-                .on(&[BASE])
-                .connected_to(Role::Reading, ShardKey::DEFAULT),
-        ),
+        &name(&outer.connected_to(Role::Reading, ShardKey::DEFAULT)),
     );
     // The outer scope is untouched.
     check("L261", &name(&outer));

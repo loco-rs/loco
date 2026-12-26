@@ -277,7 +277,7 @@ impl std::fmt::Debug for ConfigureHook {
 }
 
 /// What the driver needs to open a pool.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 // Each backend reads only its own settings; a single-backend build leaves the others unread.
 #[cfg_attr(not(all(feature = "sqlite", feature = "postgres")), allow(dead_code))]
 #[allow(clippy::struct_excessive_bools, reason = "independent on/off switches")]
@@ -396,6 +396,12 @@ pub fn dialect_of(url: &str) -> Result<Dialect> {
         Ok(Dialect::Sqlite)
     } else if url.starts_with("postgres:") || url.starts_with("postgresql:") {
         Ok(Dialect::Postgres)
+    } else if let Some((scheme, _)) = url.split_once("://")
+        && scheme != "sqlite3"
+    {
+        Err(crate::database_url::adapter_not_found(
+            &scheme.replace('-', "_"),
+        ))
     } else {
         Err(Error::Configuration(
             "unsupported database URL scheme; expected sqlite: or postgres:".to_string(),
@@ -708,7 +714,7 @@ impl Pool {
                 let mut conn = sqlite_acquire(pool).await?;
                 sqlite::note_session_state(pool.marks(), statement.sql.as_str());
                 let _turn = pool.turn_for(&statement).await?;
-                sqlite::fetch(&mut **conn, statement).await
+                sqlite::fetch(&mut **conn, statement, sqlite::Answer::Checked).await
             }
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, o) => {
@@ -740,7 +746,10 @@ impl Pool {
                 let waited = started.elapsed();
                 sqlite::note_session_state(pool.marks(), statement.sql.as_str());
                 let _turn = pool.turn_for(&statement).await?;
-                Ok((sqlite::fetch(&mut **conn, statement).await?, waited))
+                Ok((
+                    sqlite::fetch(&mut **conn, statement, sqlite::Answer::Checked).await?,
+                    waited,
+                ))
             }
             #[cfg(feature = "postgres")]
             Self::Postgres(pool, o) => {
@@ -1080,6 +1089,17 @@ impl Conn {
         }
     }
 
+    /// [`discard`](Self::discard), with a SQLite connection closed by the time this returns.
+    pub(crate) async fn close_now(&mut self) {
+        self.discard();
+        match self {
+            #[cfg(feature = "sqlite")]
+            Self::Sqlite(conn, _) => conn.close_now().await,
+            #[cfg(feature = "postgres")]
+            Self::Postgres(..) => {}
+        }
+    }
+
     /// A SQLite connection opened again in its own slot (the pool may hold only this one).
     #[cfg(feature = "sqlite")]
     pub(crate) async fn reopen_sqlite(&mut self) -> Option<Result<()>> {
@@ -1121,6 +1141,9 @@ impl Conn {
         match self {
             #[cfg(feature = "sqlite")]
             Self::Sqlite(conn, _) => {
+                if !conn.connected() {
+                    return None;
+                }
                 let key = sqlx::query_scalar("SELECT loco_orm_interrupt_token()");
                 key.fetch_one(&mut ***conn).await.ok()
             }
@@ -1138,7 +1161,7 @@ impl Conn {
             Self::Sqlite(conn, writer) => {
                 sqlite::note_session_state(conn.marks(), statement.sql.as_str());
                 let joined = writer.join(statement.sql.as_str()).await?;
-                let out = sqlite::fetch(&mut ***conn, statement).await;
+                let out = sqlite::fetch(&mut ***conn, statement, sqlite::Answer::Checked).await;
                 writer.ran(&joined, out.is_ok());
                 out
             }
@@ -1219,8 +1242,12 @@ impl Tx {
                 let started = std::time::Instant::now();
                 // A `BEGIN` that fails drops the writer, and its turn, with the connection.
                 let _ = writer.join(&sql).await?;
+                let keep = sqlite::is_the_database(conn.marks());
+                // The transaction begins here: a caller dropped from now on takes the connection with it.
+                conn.set_unfinished(!keep);
                 conn.attach().await;
-                let tx = opentx::SqliteTx::begin(conn, sql, None, writer)
+                conn.set_unfinished(false);
+                let tx = opentx::SqliteTx::begin(conn, sql, None, writer, keep)
                     .await
                     .map_err(|e| {
                         locked_for(
@@ -1240,7 +1267,7 @@ impl Tx {
                     copy_at.timeout,
                     Phase::InTransaction,
                     pin!(async {
-                        opentx::PgTx::begin(conn, sql, deadline, ())
+                        opentx::PgTx::begin(conn, sql, deadline, (), false)
                             .await
                             .map_err(|e| begin_error(translate(e, Dialect::Postgres)))
                     }),
@@ -1336,7 +1363,12 @@ impl Tx {
                     })
                 } else {
                     let sql = statement.sql.clone();
-                    let out = sqlite::fetch(&mut ***tx, statement).await;
+                    let answer = if is_read(&sql) {
+                        sqlite::Answer::Checked
+                    } else {
+                        sqlite::Answer::AsIs
+                    };
+                    let out = sqlite::fetch(&mut ***tx, statement, answer).await;
                     tx.answered(&sql, out.is_ok());
                     out
                 };
@@ -1530,20 +1562,23 @@ pub fn attach(
     sql: &std::sync::Arc<str>,
     binds: Option<&[crate::types::Bind]>,
 ) -> Error {
-    let error = match binds {
+    let mut error = match binds {
         Some(binds) => bind_names::hide_values(error, sql, binds),
         None => bind_names::hide_quoted(error, sql),
     };
-    match error {
-        Error::Database(mut e) => {
+    match &mut error {
+        Error::Database(e) | Error::PreparedStatementCacheExpired(e) => {
             e.statement = Some(match literals::loggable(sql, Some(e.dialect)) {
                 std::borrow::Cow::Borrowed(_) => std::sync::Arc::clone(sql),
                 std::borrow::Cow::Owned(hidden) => hidden.into(),
             });
-            Error::Database(e)
+            if let Some(binds) = binds {
+                e.sent_with(binds.iter().filter_map(crate::types::Bind::to_value));
+            }
         }
-        other => other,
+        _ => {}
     }
+    error
 }
 
 fn commit_error(error: sqlx::Error, dialect: Dialect) -> Error {
@@ -1577,12 +1612,13 @@ pub fn translate_for(error: sqlx::Error, dialect: Dialect, read: bool) -> Error 
     match error {
         sqlx::Error::Database(db) => {
             let code = db.code().map(std::borrow::Cow::into_owned);
-            let violation = Violation {
+            let violation = Box::new(Violation {
                 constraint: db.constraint().map(str::to_string),
                 table: db.table().map(str::to_string),
                 column: None,
                 message: db.message().to_string(),
-            };
+                connection_pool: None,
+            });
             match db.kind() {
                 sqlx::error::ErrorKind::UniqueViolation => Error::UniqueViolation(violation),
                 sqlx::error::ErrorKind::ForeignKeyViolation => {
@@ -1608,12 +1644,18 @@ pub fn translate_for(error: sqlx::Error, dialect: Dialect, read: bool) -> Error 
                 }
                 sqlx::error::ErrorKind::CheckViolation => Error::CheckViolation(violation),
                 sqlx::error::ErrorKind::ExclusionViolation => Error::ExclusionViolation(violation),
+                #[cfg(feature = "postgres")]
+                _ if is_stale_plan(&*db) => Error::PreparedStatementCacheExpired(DatabaseError {
+                    code,
+                    ..DatabaseError::new(dialect, violation.message)
+                }),
                 _ => by_code(code, violation.message, dialect),
             }
         }
         sqlx::Error::PoolTimedOut => Error::PoolTimeout {
             timeout: Duration::ZERO,
             waited: Duration::ZERO,
+            pool: crate::error::NamedPool::default(),
         },
         sqlx::Error::PoolClosed => Error::PoolClosed,
         // The phase is not tracked per call site; the conservative
@@ -1632,8 +1674,17 @@ pub fn translate_for(error: sqlx::Error, dialect: Dialect, read: bool) -> Error 
             dialect,
             statement: None,
             connection_pool: None,
+            binds: None,
         }),
     }
+}
+
+/// Whether the plan of a prepared statement no longer fits its table (Rails `is_cached_plan_failure?`).
+#[cfg(feature = "postgres")]
+fn is_stale_plan(error: &dyn sqlx::error::DatabaseError) -> bool {
+    error
+        .try_downcast_ref::<sqlx::postgres::PgDatabaseError>()
+        .is_some_and(|e| e.code() == "0A000" && e.routine() == Some("RevalidateCachedQuery"))
 }
 
 // One arm per dialect and code, so the table reads like the SPEC's.
@@ -1689,12 +1740,10 @@ fn by_code(code: Option<String>, message: String, dialect: Dialect) -> Error {
         // `ON DELETE RESTRICT` / `NO ACTION` raise SQLITE_CONSTRAINT_TRIGGER (1811), which
         // sqlx files under `Other`; the message is the only thing that says it is a foreign key.
         (Dialect::Sqlite, Some("1811")) if message.contains("FOREIGN KEY constraint failed") => {
-            Some(Error::ForeignKeyViolation(Violation {
-                constraint: None,
-                table: None,
-                column: None,
+            Some(Error::ForeignKeyViolation(Box::new(Violation {
                 message: message.clone(),
-            }))
+                ..Violation::default()
+            })))
         }
         _ => None,
     };
@@ -1704,6 +1753,7 @@ fn by_code(code: Option<String>, message: String, dialect: Dialect) -> Error {
         dialect,
         statement: None,
         connection_pool: None,
+        binds: None,
     }))
 }
 
@@ -1719,9 +1769,10 @@ pub enum RowInner {
 /// A row straight from the driver is owned (no allocation beyond the driver's own); the
 /// query cache turns the rows it keeps into shared ones, the only place a row is cloned.
 ///
-/// The last field maps a position in the select list as built to the one that was sent
-/// (`query/listed.rs`); `None` when they agree.
-pub struct Row(Repr, bool, Option<std::sync::Arc<[usize]>>);
+/// The third field maps a position in the select list as built to the one that was sent
+/// (`query/listed.rs`, `names.rs`); `None` when they agree. The last says that the caller wrote the
+/// statement ([`Row::written`]).
+pub struct Row(Repr, bool, Option<std::sync::Arc<[usize]>>, bool);
 
 enum Repr {
     Owned(RowInner),
@@ -1730,7 +1781,7 @@ enum Repr {
 
 impl Row {
     pub(crate) const fn new(inner: RowInner) -> Self {
-        Self(Repr::Owned(inner), false, None)
+        Self(Repr::Owned(inner), false, None, false)
     }
 
     /// The row came from a pool with `default_timezone(Local)`: SQLite `timestamp` text is local wall time.
@@ -1743,6 +1794,13 @@ impl Row {
     /// built at `i` is read at `positions[i]`.
     pub(crate) fn listed(mut self, positions: std::sync::Arc<[usize]>) -> Self {
         self.2 = Some(positions);
+        self
+    }
+
+    /// The row of a statement the caller wrote, read into named fields: an integer it returns for a text
+    /// field is written out, as Rails casts it and as SQLite reads it.
+    pub(crate) fn written(mut self) -> Self {
+        self.3 = true;
         self
     }
 
@@ -1798,7 +1856,7 @@ impl Row {
 
     /// A row over a shared inner value.
     pub(crate) const fn from_shared(inner: std::sync::Arc<RowInner>, local: bool) -> Self {
-        Self(Repr::Shared(inner), local, None)
+        Self(Repr::Shared(inner), local, None, false)
     }
 }
 
@@ -1821,6 +1879,25 @@ impl Row {
 }
 
 impl Row {
+    #[doc(hidden)]
+    #[inline]
+    pub fn get_string(&self, index: usize) -> Result<Option<String>> {
+        match self.inner() {
+            #[cfg(feature = "sqlite")]
+            RowInner::Sqlite(row) => sqlite::get_string(row, self.at(index)),
+            #[cfg(feature = "postgres")]
+            RowInner::Postgres(row) => postgres::get_string(row, self.at(index)).or_else(|error| {
+                if !self.3 {
+                    return Err(error);
+                }
+                match postgres::get_i64(row, self.at(index)) {
+                    Ok(value) => Ok(value.map(|value| value.to_string())),
+                    Err(_) => Err(error),
+                }
+            }),
+        }
+    }
+
     /// The label of a native enum column: PostgreSQL sends it as the UTF-8 text of the label
     /// (binary format), which sqlx will not read as `String`; SQLite stores it as text.
     #[doc(hidden)]
@@ -1922,7 +1999,6 @@ getters! {
     get_i64 -> i64;
     get_f32 -> f32;
     get_f64 -> f64;
-    get_string -> String;
     get_bytes -> Vec<u8>;
     get_naive_datetime -> NaiveDateTime;
     get_date -> Date;
@@ -1993,6 +2069,11 @@ impl Row {
         null.map_err(|e| Error::decode(index, e))
     }
 
+    /// Whether the statement returned no column for the one built at `index`.
+    pub(crate) fn lacks(&self, index: usize) -> bool {
+        self.at(index) >= self.len()
+    }
+
     /// True when the row has no columns.
     pub fn is_empty(&self) -> bool {
         self.len() == 0
@@ -2001,7 +2082,12 @@ impl Row {
     /// The position of the first column called `name`: a reader of a `"t".*` select finds a key by name.
     pub(crate) fn index_of(&self, name: &str) -> Option<usize> {
         let names = self.column_names();
-        (0..names.len()).find(|index| names[self.at(*index)] == name)
+        let slots = self.2.as_ref().map_or(0, |places| places.len());
+        (0..names.len().max(slots)).find(|index| {
+            names
+                .get(self.at(*index))
+                .is_some_and(|known| known == name)
+        })
     }
 
     /// The declared type of each column as the driver names it (SQLite `INTEGER`, `DATE`, `DATETIME`; PostgreSQL `INT4`, `TEXT`).
@@ -2017,6 +2103,23 @@ impl Row {
                 .columns()
                 .iter()
                 .map(|c| c.type_info().name().to_owned())
+                .collect(),
+        }
+    }
+
+    /// Whether each column is of a PostgreSQL enum type.
+    #[doc(hidden)]
+    pub fn enum_columns(&self) -> Vec<bool> {
+        #[cfg(feature = "postgres")]
+        use sqlx::{postgres::PgTypeKind, Column as _, Row as _};
+        match self.inner() {
+            #[cfg(feature = "sqlite")]
+            RowInner::Sqlite(_) => Vec::new(),
+            #[cfg(feature = "postgres")]
+            RowInner::Postgres(row) => row
+                .columns()
+                .iter()
+                .map(|c| matches!(c.type_info().kind(), PgTypeKind::Enum(_)))
                 .collect(),
         }
     }
@@ -2070,7 +2173,11 @@ pub fn keeps_prepared(sql: &str, has_binds: bool) -> bool {
 /// timeout and how long the caller waited.
 pub fn with_wait(error: Error, timeout: Duration, waited: Duration) -> Error {
     match error {
-        Error::PoolTimeout { .. } => Error::PoolTimeout { timeout, waited },
+        Error::PoolTimeout { pool, .. } => Error::PoolTimeout {
+            timeout,
+            waited,
+            pool,
+        },
         other => other,
     }
 }

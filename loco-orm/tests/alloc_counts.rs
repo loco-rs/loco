@@ -258,3 +258,48 @@ fn sqlite_does_not_count_its_memory() {
         }
     });
 }
+
+#[model(table_name = "alloc_hooked", callbacks)]
+pub struct Hooked {
+    pub id: Id<Hooked>,
+    pub votes: i32,
+}
+
+impl Callbacks for Hooked {
+    fn callbacks(chain: &mut Chain<Self>) {
+        chain.after_save(|_| Ok(()));
+    }
+}
+
+/// The hooks a model leaves at their defaults cost a write nothing, once they have run.
+#[test]
+fn a_write_with_a_callback_allocates_little() {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let db = runtime.block_on(async {
+        let db = Db::connect("sqlite::memory:").await.unwrap();
+        raw::execute("CREATE TABLE alloc_hooked (id INTEGER PRIMARY KEY, votes INTEGER NOT NULL)")
+            .run()
+            .on(&db)
+            .await
+            .unwrap();
+        db
+    });
+    let create = || async {
+        let row = Hooked::new().set(Hooked::votes, 1).create().on(&db).await;
+        row.unwrap()
+    };
+    let created = count(&runtime, create);
+    let updated = count(&runtime, || async {
+        let row = create().await.change().set(Hooked::votes, 2);
+        row.update().on(&db).await.unwrap()
+    }) - created;
+    let destroyed = count(&runtime, || async {
+        create().await.destroy().on(&db).await.unwrap()
+    }) - created;
+    let found = format!("create {created}, update {updated}, destroy {destroyed}");
+    eprintln!("{found}");
+    assert!(created <= 40 && updated <= 40 && destroyed <= 38, "{found}");
+}

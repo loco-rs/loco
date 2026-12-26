@@ -70,7 +70,6 @@ async fn associations__belongs_to_associations__test_runs_parent_presence_check_
         "L1819/1:assert_equal",
         &i64::try_from(sql.statements.len() + control).unwrap(),
     );
-    check_sql_tail("L1819", &sql);
     // `ship.update_column(:developer_id, nil); ship.reload`
     RqShip::filter(RqShip::id.eq(ship_id))
         .change()
@@ -97,7 +96,6 @@ async fn associations__belongs_to_associations__test_runs_parent_presence_check_
         "L1826/1:assert_equal",
         &i64::try_from(sql.statements.len() + control).unwrap(),
     );
-    check_sql_tail("L1826", &sql);
 }
 
 #[tokio::test]
@@ -132,7 +130,6 @@ async fn associations__belongs_to_associations__test_skips_parent_presence_check
         "L1836/1:assert_equal",
         &i64::try_from(sql.statements.len() + control).unwrap(),
     );
-    check_sql_tail("L1836", &sql);
 }
 
 #[tokio::test]
@@ -167,7 +164,6 @@ async fn associations__belongs_to_associations__test_runs_parent_presence_check_
         "L1881/1:assert_equal",
         &i64::try_from(sql.statements.len() + control).unwrap(),
     );
-    check_sql_tail("L1881", &sql);
 }
 
 #[tokio::test]

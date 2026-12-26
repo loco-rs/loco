@@ -1,10 +1,10 @@
 //! `transactions_test.rb` rows about the `COMMIT` statement (D3621): a block left early still
 //! commits; a `COMMIT` that fails rolls the transaction back.
 use loco_orm::exec::TxStep;
-use loco_orm::Db;
+use loco_orm::{ConnectOptions, Db};
 use loco_orm_conformance::fixtures::topics;
 use loco_orm_conformance::models::Topic;
-use loco_orm_conformance::oracle::{check_held, check_passes, known_gap, Dialect};
+use loco_orm_conformance::oracle::{check_held, check_passes, Dialect};
 use loco_orm_conformance::prelude::*;
 use std::future::Future as _;
 
@@ -240,57 +240,169 @@ async fn transactions__test_connection_removed_from_pool_when_begin_raises_after
     cx.db().enable_lazy_transactions();
 }
 
-/// The thread that is in `BEGIN` is killed: here the task's future is dropped while the `BEGIN` waits for its answer.
+/// SQLite's write lock on the file of a test, taken and given back at will.
+struct WriteLock {
+    connection: loco_orm::exec::Connection,
+    own: String,
+}
+
+impl WriteLock {
+    /// loco-orm lets the writers of one file go one after the other. This connection is out of that turn: its own
+    /// file is another one, and the test's is attached.
+    async fn on(db: &Db) -> Self {
+        let sql = "SELECT file FROM pragma_database_list WHERE name = 'main'";
+        let (file,) = raw::query::<(String,)>(sql).one().on(db).await.unwrap();
+        let own = format!("{file}-lock");
+        let options = ConnectOptions::new(format!("sqlite://{own}?mode=rwc")).max_connections(1);
+        let connection = Db::connect_with(options)
+            .await
+            .unwrap()
+            .acquire()
+            .await
+            .unwrap();
+        for sql in [
+            "PRAGMA busy_timeout = 0".to_owned(),
+            format!("ATTACH '{file}' AS file"),
+        ] {
+            raw::execute(&sql).run().on(&connection).await.unwrap();
+        }
+        Self { connection, own }
+    }
+
+    /// Whether nobody else had it.
+    async fn take(&self) -> bool {
+        let taken = raw::execute("BEGIN IMMEDIATE")
+            .run()
+            .on(&self.connection)
+            .await;
+        match taken {
+            Ok(_) => true,
+            Err(Error::StatementTimeout { .. }) => false,
+            Err(other) => panic!("{other:?}"),
+        }
+    }
+
+    async fn give_back(&self) {
+        raw::execute("ROLLBACK")
+            .run()
+            .on(&self.connection)
+            .await
+            .unwrap();
+    }
+}
+
+impl Drop for WriteLock {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.own);
+    }
+}
+
+/// Another pool on the test's PostgreSQL database, through a relay on this thread: no answer arrives while the
+/// thread is polling something else.
+async fn relayed(cx: &Cx) -> Db {
+    let sql = "SELECT current_database()::text";
+    let (name,) = raw::query::<(String,)>(sql)
+        .one()
+        .on(cx.db())
+        .await
+        .unwrap();
+    let url = std::env::var("ORM_PG_URL").expect("ORM_PG_URL");
+    let (user, rest) = url.split_once('@').expect("a user in ORM_PG_URL");
+    let host = rest.split('/').next().unwrap_or(rest);
+    let server = if host.contains(':') {
+        host.to_owned()
+    } else {
+        format!("{host}:5432")
+    };
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        while let Ok((mut client, _)) = listener.accept().await {
+            let mut server = tokio::net::TcpStream::connect(&server).await.unwrap();
+            tokio::spawn(async move {
+                let _ = tokio::io::copy_bidirectional(&mut client, &mut server).await;
+            });
+        }
+    });
+    let url = format!("{user}@127.0.0.1:{port}/{name}?sslmode=disable");
+    Db::connect_with(ConnectOptions::new(url).max_connections(2))
+        .await
+        .unwrap()
+}
+
+/// Whether a transaction is open in the database, waited for up to a fifth of a second.
+async fn transaction_opens(cx: &Cx, lock: Option<&WriteLock>) -> bool {
+    for _ in 0..40 {
+        if let Some(lock) = lock {
+            if !lock.take().await {
+                return true;
+            }
+            lock.give_back().await;
+        } else {
+            let sql = "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() \
+                       AND state = 'idle in transaction'";
+            let (open,) = raw::query::<(i64,)>(sql).one().on(cx.db()).await.unwrap();
+            if open > 0 {
+                return true;
+            }
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    }
+    false
+}
+
+/// The thread that is in `BEGIN` is killed: here the task's future is dropped when the database has begun the
+/// transaction and the task has not heard.
 #[tokio::test]
 async fn transactions__test_connection_removed_from_pool_when_thread_killed_in_begin_after_successfully_beginning_a_transaction(
 ) {
-    if known_gap(Dialect::Sqlite, "cancelled-begin-keeps-connection") {
-        return;
-    }
     let cx = Cx::isolated_file(FIXTURES).await;
+    // The `BEGIN` is not answered while the block is polled: on SQLite somebody else has the write lock then, on
+    // PostgreSQL the answer has to pass a task of this thread.
+    let (db, lock) = match Dialect::current() {
+        Dialect::Sqlite => (cx.db().clone(), Some(WriteLock::on(cx.db()).await)),
+        Dialect::Postgres => (relayed(&cx).await, None),
+    };
     // The connection is open before the transaction, so the first thing the block waits for is its `BEGIN`.
-    fifth_title(cx.db()).await;
+    fifth_title(&db).await;
     // `connection.disable_lazy_transactions!`
-    let _ = cx.db().raw_connection();
-    let held = || {
-        let pool = cx.db().connection_pool();
-        let connections = pool.connections();
-        connections.iter().find(|c| c.in_use).map(|c| c.id)
-    };
-    // Its body runs once the `BEGIN` is answered, and never ends. The poll that takes the connection also sends
-    // the `BEGIN`; when the answer is there at once, the block is past it and another one is started.
-    let slot = loop {
-        while held().is_some() {
-            tokio::time::sleep(std::time::Duration::from_millis(1)).await;
-        }
-        let began = std::cell::Cell::new(false);
-        let mut block = Box::pin(cx.db().transaction::<_, (), Error>(async |_| {
-            began.set(true);
-            std::future::pending().await
-        }));
-        let slot = loop {
-            std::future::poll_fn(|context| {
-                std::task::Poll::Ready(block.as_mut().poll(context).is_ready())
-            })
-            .await;
-            if let Some(slot) = held() {
-                break slot;
+    let _ = db.raw_connection();
+    let began = std::cell::Cell::new(false);
+    let mut block = Box::pin(db.transaction::<_, (), Error>(async |_| {
+        began.set(true);
+        std::future::pending().await
+    }));
+    // Until the database has begun the transaction and the block, not polled again, does not know.
+    loop {
+        if let Some(lock) = &lock {
+            if !lock.take().await {
+                panic!("the file is locked before the `BEGIN`");
             }
-            tokio::time::sleep(std::time::Duration::from_millis(1)).await;
-        };
-        drop(block);
-        if !began.get() {
-            break slot;
         }
-    };
+        let polled =
+            std::future::poll_fn(|context| std::task::Poll::Ready(block.as_mut().poll(context)))
+                .await;
+        if polled.is_ready() || began.get() {
+            panic!("the `BEGIN` was answered");
+        }
+        if let Some(lock) = &lock {
+            lock.give_back().await;
+        }
+        if transaction_opens(&cx, lock.as_ref()).await {
+            break;
+        }
+    }
+    let connections = db.connection_pool().connections();
+    let slot = connections.iter().find(|c| c.in_use).unwrap().id;
+    drop(block);
     for _ in 0..200 {
-        if !in_pool(cx.db(), slot) {
+        if !in_pool(&db, slot) {
             break;
         }
         tokio::time::sleep(std::time::Duration::from_millis(10)).await;
     }
     // `assert_not connection.active?` and `assert_not pool.connections.include?(connection)`.
-    check_held("L331", &["refute"], !in_pool(cx.db(), slot));
-    check_held("L332", &["refute"], !in_pool(cx.db(), slot));
-    cx.db().enable_lazy_transactions();
+    check_held("L331", &["refute"], !in_pool(&db, slot));
+    check_held("L332", &["refute"], !in_pool(&db, slot));
+    db.enable_lazy_transactions();
 }

@@ -27,11 +27,6 @@ pub struct CountApplied {
 
 #[tokio::test]
 async fn normalized_attribute__test_minimizes_number_of_times_normalization_is_applied() {
-    if known_gap(OracleDialect::Sqlite, "changeset-reads-unnormalized")
-        || known_gap(OracleDialect::Postgres, "changeset-reads-unnormalized")
-    {
-        return;
-    }
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let aircraft = CountApplied::new()

@@ -3,7 +3,7 @@
 use loco_orm::raw;
 use loco_orm_conformance::ar::{assoc, Account, Minivan};
 use loco_orm_conformance::models::{Book, Company, NumericData, Post, Topic};
-use loco_orm_conformance::oracle::{unchecked, Dialect as OracleDialect};
+use loco_orm_conformance::oracle::unchecked;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::sql::capture_counted;
 
@@ -295,25 +295,18 @@ async fn calculations__test_should_group_by_distinct_summed_field() {
 
 #[tokio::test]
 async fn calculations__test_group_by_multiple_same_field() {
-    // A grouped query has no `merge`, so `accounts.merge!(accounts).uniq!(:group)` cannot be asked.
-    if known_gap(OracleDialect::Sqlite, "grouped-merge")
-        || known_gap(OracleDialect::Postgres, "grouped-merge")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let accounts = || Account::query().group(Account::firm_id);
     let sums = accounts().sum(Account::credit_limit).on(&tx).await;
     check("L232", &sums.map(grouped::map));
-    let sums = accounts().sum(Account::credit_limit).on(&tx).await;
+    let merged = || accounts().merge(accounts());
+    let sums = merged().sum(Account::credit_limit).on(&tx).await;
     check("L233", &sums.map(grouped::map));
-    let max = accounts().maximum(Account::credit_limit).on(&tx).await;
+    let max = merged().maximum(Account::credit_limit).on(&tx).await;
     check("L243", &max.map(grouped::map));
-    let min = accounts().minimum(Account::credit_limit).on(&tx).await;
+    let min = merged().minimum(Account::credit_limit).on(&tx).await;
     check("L253", &min.map(grouped::map));
-    // Until then the checks above hold only a part of the row.
-    unreachable!("the gap is built: merge the grouped relation with itself (L233, L243, L253)");
 }
 
 #[tokio::test]

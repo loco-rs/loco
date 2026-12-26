@@ -29,12 +29,19 @@ fn cache_in_mem_max_capacity() -> u64 {
     32 * 1024 * 1024
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct RedisCacheConfig {
     pub uri: String,
     /// Sets the maximum number of connections managed by the pool.
     pub max_size: u32,
+}
+
+/// The secrets do not show.
+impl std::fmt::Debug for RedisCacheConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        crate::credentials::masked_debug(f, "RedisCacheConfig", self)
+    }
 }
 
 /// Settings of the database cache (`cache.kind: Database`). Both fields have

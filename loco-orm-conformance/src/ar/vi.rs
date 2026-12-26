@@ -8,18 +8,12 @@
 use loco_orm::prelude::*;
 use loco_orm::validate::Validator;
 
-/// `1_000_000_000.123454`. The raw value is a float, which Rails reads at 15 significant digits;
-/// `digits = 15` is that rounding for a `Decimal` field.
-fn bound() -> Decimal {
-    Decimal::new(1_000_000_000_123_454, 6)
-}
-
 /// `attribute :virtual_decimal_number, :decimal`, `equal_to: 1_000_000_000.123454`.
 #[model(table_name = "numeric_data")]
 pub struct ViVirtual {
     pub id: Id<ViVirtual>,
     #[transient(decimal)]
-    #[validate(range(min = bound(), max = bound(), digits = 15))]
+    #[validate(numericality(equal_to = 1_000_000_000.123_454))]
     pub virtual_decimal_number: Decimal,
 }
 

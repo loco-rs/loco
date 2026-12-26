@@ -3,8 +3,8 @@
 //! The console registers them for every model an app has, called or not, so what is here is
 //! compiled once: only the constructors and the `into_record`s know the model.
 
-use super::row::{Destroys, Edit, New, Sets, Values};
-use super::{delete_boxed, delete_held, insert_row, started, update_boxed, Plan};
+use super::row::{Create as _, Destroys, Edit, New, Sets, Values};
+use super::{declared, delete_boxed, delete_held, insert_steps, started, update_boxed, Plan};
 use crate::ast::Node;
 use crate::error::Result;
 use crate::exec::{Current, Erased};
@@ -28,7 +28,7 @@ impl Doomed {
     /// Rails `delete`, on the executor in scope: no callbacks, no cascade.
     pub(crate) async fn delete(self) -> Result<()> {
         let db = Current::get()?;
-        delete_held(&*self.0, Erased::new(&db)).await
+        delete_held(&*self.0, Erased::new(&db)).await.map(|_| ())
     }
 }
 
@@ -77,7 +77,8 @@ impl Made {
             None => given,
         };
         started(kind, &mut given);
-        insert_row(&mut *self.0, given, tx).await?;
+        declared(&self.0, &tx)?;
+        insert_steps(&mut self.0, given, tx).await?;
         Ok(self)
     }
 

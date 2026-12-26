@@ -48,8 +48,8 @@ pub struct ModelArgs {
     /// `#[model(default_eager_load = [a, b])]`: relations every `Model::query()` reads from its own
     /// statement's `LEFT JOIN` (Rails `default_scope { includes(..).references(..) }`).
     pub(crate) default_eager: Vec<Ident>,
-    /// `#[model(strict_loading_by_default)]` (Rails `self.strict_loading_by_default = true`).
-    pub(crate) strict_by_default: bool,
+    /// `#[model(strict_loading_by_default)]`, `= true` or `= false` (Rails `self.strict_loading_by_default = ..`).
+    pub(crate) strict_by_default: Option<bool>,
     /// `#[model(lock_optimistically = false)]` (Rails `self.lock_optimistically = false`): the
     /// `#[lock_version]` field is a plain column.
     pub(crate) lock_off: bool,
@@ -82,9 +82,6 @@ pub struct ModelArgs {
     pub(crate) sti: Option<StiArgs>,
     /// `#[model(filter_attributes = [..])]`: the model's own `filter_attributes`.
     pub(crate) filter: Option<Vec<Expr>>,
-    /// `#[model(filter_attributes)]` or `filter_attributes = [..]`: `Debug` is generated to redact
-    /// (opt-in: any other model keeps the derived `Debug`).
-    pub(crate) filter_debug: bool,
     /// Cache keys, `to_param` and the param delimiter.
     pub(crate) extras: Extras,
 }
@@ -118,11 +115,19 @@ pub struct StiArgs {
     pub(crate) within: Vec<syn::Path>,
     /// `base = Product`: the root of the hierarchy, whose name a polymorphic reference to this
     /// subtype stores (Rails `polymorphic_name` is the `base_class` name, so `book.reviews`
-    /// asks for `reviewable_type = 'Product'`).
+    /// asks for `reviewable_type = 'Product'`). `base = Self` for a subtype below an abstract class, which Rails makes
+    /// its own `base_class`.
     pub(crate) base: Option<syn::Path>,
     /// `default = Kind::A` on the base: the kind a new row starts with when the create names no
     /// discriminator (Rails' `inheritance_column` default).
     pub(crate) default: Option<Expr>,
+}
+
+impl StiArgs {
+    /// `base = Self`.
+    pub(crate) fn own_base(&self) -> bool {
+        self.base.as_ref().is_some_and(|base| base.is_ident("Self"))
+    }
 }
 
 pub fn parse_sti(list: &syn::MetaList) -> Result<StiArgs> {
@@ -461,12 +466,12 @@ pub fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                     ))
                 }
             },
-            ("strict_loading_by_default", Meta::Path(_)) => out.strict_by_default = true,
+            ("strict_loading_by_default", Meta::Path(_)) => out.strict_by_default = Some(true),
             ("strict_loading_by_default", Meta::NameValue(pair)) => match &pair.value {
                 Expr::Lit(syn::ExprLit {
                     lit: syn::Lit::Bool(b),
                     ..
-                }) => out.strict_by_default = b.value,
+                }) => out.strict_by_default = Some(b.value),
                 _ => {
                     return Err(Error::new(
                         pair.value.span(),
@@ -486,10 +491,9 @@ pub fn parse_model_args(args: Tokens) -> Result<ModelArgs> {
                     ))
                 }
             },
-            // Bare: redact with the process-wide default (`loco_orm::filter::set_default`).
-            ("filter_attributes", Meta::Path(_)) => out.filter_debug = true,
+            // Bare: the process-wide default (`loco_orm::filter::set_default`), as without it.
+            ("filter_attributes", Meta::Path(_)) => {}
             ("filter_attributes", Meta::NameValue(pair)) => {
-                out.filter_debug = true;
                 let Expr::Array(list) = &pair.value else {
                     return Err(Error::new(
                         pair.value.span(),

@@ -433,9 +433,11 @@ async fn am__validations__i18n_validation__test_validates_numericality_of_genera
     common_cases!(
         323,
         title,
-        ErrorKind::NotANumber { value: None },
-        i64,
-        None::<i64>,
+        ErrorKind::NotANumber {
+            value: Some("a".into())
+        },
+        String,
+        "a",
         numericality()
     );
 }
@@ -448,8 +450,8 @@ async fn am__validations__i18n_validation__test_validates_numericality_of_for_on
         335,
         title,
         ErrorKind::NotAnInteger,
-        f64,
-        0.5,
+        String,
+        "0.0",
         numericality(only_integer,)
     );
 }
@@ -497,8 +499,8 @@ macro_rules! every_validation {
         every_validation!(@case concat!("L", $line, "#6"), $catalogue, title, ErrorKind::TooShort { count: 3 }, String, None::<String>, length(within = 3..=5,) $(, $option($($value)*))?);
         every_validation!(@case concat!("L", $line, "#7"), $catalogue, title, ErrorKind::WrongLength { count: 5 }, String, None::<String>, length(is = 5,) $(, $option($($value)*))?);
         every_validation!(@case concat!("L", $line, "#8"), $catalogue, title, ErrorKind::LessThan { count: 0.to_string() }, i64, 1, numericality(only_integer, less_than = 0,) $(, $option($($value)*))?);
-        every_validation!(@case concat!("L", $line, "#9"), $catalogue, title, ErrorKind::NotANumber { value: None }, i64, None::<i64>, numericality() $(, $option($($value)*))?);
-        every_validation!(@case concat!("L", $line, "#10"), $catalogue, title, ErrorKind::NotAnInteger, f64, 1.5, numericality(only_integer,) $(, $option($($value)*))?);
+        every_validation!(@case concat!("L", $line, "#9"), $catalogue, title, ErrorKind::NotANumber { value: Some("a".into()) }, String, "a", numericality() $(, $option($($value)*))?);
+        every_validation!(@case concat!("L", $line, "#10"), $catalogue, title, ErrorKind::NotAnInteger, String, "1.0", numericality(only_integer,) $(, $option($($value)*))?);
         every_validation!(@case concat!("L", $line, "#11"), $catalogue, title, ErrorKind::Odd, i64, 0, numericality(only_integer, odd,) $(, $option($($value)*))?);
         every_validation!(@case concat!("L", $line, "#12"), $catalogue, title, ErrorKind::Blank, String, None::<String>, presence() $(, $option($($value)*))?);
     };

@@ -66,10 +66,7 @@ async fn adapters__postgresql__postgresql_adapter__test_partial_index_on_column_
     if rails_skipped() {
         return;
     }
-    // `where: "primary"`: Rails quotes a condition that is a column's name, `where_` writes it as it is.
-    if known_gap(OracleDialect::Postgres, "index-where-column-name") {
-        return;
-    }
+    // `where: "primary"`: a condition that is a column's name is quoted.
     let mut m = Mig::new().await;
     let index = indexed(
         &mut m,
@@ -275,9 +272,6 @@ async fn adapters__postgresql__postgresql_adapter__test_index_with_comment_on_ta
     if rails_skipped() {
         return;
     }
-    if known_gap(OracleDialect::Postgres, "index-comment-other-schema") {
-        return;
-    }
     let mut m = Mig::new().await;
     run(m.db(), "DROP SCHEMA IF EXISTS second_schema CASCADE").await;
     run(m.db(), "CREATE SCHEMA second_schema").await;
@@ -315,9 +309,6 @@ async fn adapters__postgresql__postgresql_adapter__test_invalid_index() {
         return;
     }
     // L478: `error.connection_pool`, which loco-orm keeps for `Error::Database` only.
-    if known_gap(OracleDialect::Postgres, "error-connection-pool") {
-        return;
-    }
     let mut m = Mig::new().await;
     run(m.db(), &format!("CREATE TABLE ex({DEFAULT_DEFINITION})")).await;
     run(m.db(), "INSERT INTO ex (number) VALUES (1), (1)").await;

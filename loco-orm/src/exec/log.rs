@@ -149,6 +149,85 @@ fn array_item(item: &str) -> String {
     }
 }
 
+/// The binds of `sql` with the columns they belong to, those with hidden values as `[FILTERED]`.
+fn binds_text(
+    sql: &str,
+    binds: &[Value],
+    dialect: Dialect,
+    hide: impl Fn(Option<&str>) -> bool,
+) -> String {
+    if binds.is_empty() {
+        return String::new();
+    }
+    let names = known_names(sql);
+    let mut out = String::with_capacity(binds.len().saturating_mul(BIND_LENGTH));
+    out.push('[');
+    for (i, value) in binds.iter().enumerate() {
+        let name = names.get(i);
+        let column = name.and_then(|name| name.column.as_deref());
+        let separator = if i == 0 { "" } else { ", " };
+        let _ = match column {
+            Some(column) => write!(out, "{separator}[{column:?}, "),
+            None => write!(out, "{separator}[nil, "),
+        };
+        if !matches!(value, Value::Null) && (name.is_some_and(|name| name.hidden) || hide(column)) {
+            let _ = write!(out, "{MASK:?}]");
+        } else {
+            let _ = write!(out, "{}]", Shown(value, dialect));
+        }
+    }
+    out.push(']');
+    out
+}
+
+/// A statement as the `Debug` of a type that holds one shows it: as the log does, without the values
+/// of hidden columns.
+pub(crate) struct Sent<'a>(pub &'a str, pub &'a [Value], pub Dialect);
+
+impl fmt::Debug for Sent<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self(sql, binds, dialect) = *self;
+        write!(
+            f,
+            "{:?}",
+            crate::driver::literals::loggable(sql, Some(dialect))
+        )?;
+        if !binds.is_empty() {
+            write!(f, " {}", binds_text(sql, binds, dialect, |_| false))?;
+        }
+        Ok(())
+    }
+}
+
+/// [`Sent`] of a statement whose database is not known yet.
+pub(crate) struct Unsent<'a>(pub &'a str, pub &'a [crate::types::Bind]);
+
+impl fmt::Debug for Unsent<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // Each keeps its place, one without a plain value included.
+        let binds: Vec<Value> = (self.1.iter())
+            .map(|bind| {
+                bind.to_value()
+                    .unwrap_or_else(|| Value::Text("..".to_owned()))
+            })
+            .collect();
+        Sent(self.0, &binds, Dialect::Postgres).fmt(f)
+    }
+}
+
+impl fmt::Debug for StatementEvent<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("StatementEvent")
+            .field("name", &self.name())
+            .field("statement", &Sent(self.sql(), self.binds(), self.dialect()))
+            .field("dialect", &self.dialect())
+            .field("elapsed", &self.elapsed())
+            .field("cached", &self.cached())
+            .field("error", &self.error())
+            .finish_non_exhaustive()
+    }
+}
+
 impl StatementEvent<'_> {
     /// The binds as Rails' `payload[:type_casted_binds]`, one per placeholder, as JSON: each as
     /// the log shows it (dates and times as strings, a boolean `1`/`0` on SQLite), NULL `null`.
@@ -181,30 +260,7 @@ impl StatementEvent<'_> {
     /// `hide` answers `true` for; `None` is a bind whose column the SQL does not say.
     #[must_use]
     pub fn loggable_binds_hiding(&self, hide: impl Fn(Option<&str>) -> bool) -> String {
-        if self.binds().is_empty() {
-            return String::new();
-        }
-        let names = known_names(self.sql());
-        let mut out = String::with_capacity(self.binds().len().saturating_mul(BIND_LENGTH));
-        out.push('[');
-        for (i, value) in self.binds().iter().enumerate() {
-            let name = names.get(i);
-            let column = name.and_then(|name| name.column.as_deref());
-            let separator = if i == 0 { "" } else { ", " };
-            let _ = match column {
-                Some(column) => write!(out, "{separator}[{column:?}, "),
-                None => write!(out, "{separator}[nil, "),
-            };
-            if !matches!(value, Value::Null)
-                && (name.is_some_and(|name| name.hidden) || hide(column))
-            {
-                let _ = write!(out, "{MASK:?}]");
-            } else {
-                let _ = write!(out, "{}]", Shown(value, self.dialect()));
-            }
-        }
-        out.push(']');
-        out
+        binds_text(self.sql(), self.binds(), self.dialect(), hide)
     }
 
     /// Rails' log line: `Book Load (0.3ms)  SELECT ...  [["id", 1]]`, `CACHE ` first for

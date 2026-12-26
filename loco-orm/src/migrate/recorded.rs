@@ -621,6 +621,13 @@ pub enum RecordedOp {
         /// The constraint's name, as given to `validate_constraint`.
         name: String,
     },
+    /// `remove_constraint`: a constraint of any kind by its name; no inverse.
+    RemoveConstraint {
+        /// The table that holds the constraint.
+        table: String,
+        /// The constraint's name.
+        name: String,
+    },
     /// `add_reference`: the reference column (`t.references`) with its index and foreign key options.
     AddReference(ReferenceSpec),
     /// `remove_reference`: the definition of the reference column it drops.
@@ -952,6 +959,7 @@ impl RecordedOp {
             | Self::RemoveForeignKey(_)
             | Self::ValidateForeignKey(_)
             | Self::ValidateConstraint { .. }
+            | Self::RemoveConstraint { .. }
             | Self::AddUniqueConstraint(_)
             | Self::RemoveUniqueConstraint(_)
             | Self::AddExclusionConstraint(_)
@@ -1038,6 +1046,7 @@ impl RecordedOp {
             Self::RemoveForeignKey(_) => "remove_foreign_key",
             Self::ValidateForeignKey(_) => "validate_foreign_key",
             Self::ValidateConstraint { .. } => "validate_constraint",
+            Self::RemoveConstraint { .. } => "remove_constraint",
             Self::AddUniqueConstraint(_) => "add_unique_constraint",
             Self::RemoveUniqueConstraint(_) => "remove_unique_constraint",
             Self::AddExclusionConstraint(_) => "add_exclusion_constraint",
@@ -1080,6 +1089,48 @@ impl RecordedOp {
             // reason: `verb` routes only the variants above here.
             _ => "",
         }
+    }
+
+    /// What gives an operation without an inverse one (the text of Rails'
+    /// `IrreversibleMigration`); `None` when nothing does.
+    pub(super) const fn irreversible_reason(&self) -> Option<&'static str> {
+        Some(match self {
+            Self::Irreversible(op) => return op.irreversible_reason(),
+            Self::DropTable { .. } => {
+                "To avoid mistakes, drop_table is only reversible if given the table's definition \
+                 (can be empty): use drop_table_with"
+            }
+            Self::RemoveColumn { .. } => {
+                "remove_column is only reversible if given a type: use remove_column_with"
+            }
+            Self::RemoveColumns { .. } => {
+                "remove_columns is only reversible if given a type: use remove_columns_with"
+            }
+            Self::ChangeColumn { .. } => {
+                "change_column is only reversible if given the definition before it: use .from(..)"
+            }
+            Self::ChangeDefault { .. } => {
+                "change_column_default is only reversible if given the value before it: use \
+                 change_column_default, not change_column_default_to"
+            }
+            Self::RemoveUniqueConstraint(_) => {
+                "remove_unique_constraint is only reversible if given the columns"
+            }
+            Self::RemoveExclusionConstraint(_) => {
+                "remove_exclusion_constraint is only reversible if given an expression"
+            }
+            Self::DropVirtualTable { .. } => {
+                "drop_virtual_table is only reversible if given the definition: use \
+                 drop_virtual_table_with"
+            }
+            Self::Execute { .. } => {
+                "execute is only reversible if given the SQL that undoes it: use execute_with_down"
+            }
+            Self::Data { .. } => {
+                "run is only reversible if given the step that undoes it: use run_with_down"
+            }
+            _ => return None,
+        })
     }
 
     /// True for the inverse of an operation that has none.

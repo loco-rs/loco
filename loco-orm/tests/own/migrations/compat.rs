@@ -1,9 +1,10 @@
 //! What a migration written for an older release makes, as `ActiveRecord::Migration[x.y]` does.
 use loco_orm::migrate::prelude::*;
-use loco_orm::migrate::{Compat, DatetimeType};
+use loco_orm::migrate::{DatetimeType, DumpOptions};
 use loco_orm::Dialect;
 
-use super::common::{sqlite, F};
+use super::common::{dbs, sqlite, F};
+use super::run;
 
 /// The statements `call` runs on PostgreSQL.
 async fn plan(call: fn(&mut Schema)) -> String {
@@ -161,7 +162,7 @@ async fn a_long_index_name_is_shortened_since_7_1() {
         }),
     );
     let refused = old.recorded(1, Direction::Up).unwrap_err().to_string();
-    assert!(refused.contains("is too long (79 bytes)"), "{refused}");
+    assert!(refused.contains("is too long (79 characters)"), "{refused}");
     let new = plan(|s| {
         s.compat(Compat::V7_1);
         long(s);
@@ -266,4 +267,17 @@ async fn a_long_index_name_of_a_new_table_is_shortened_since_7_1() {
         new.contains(r#""idx_on_a_column_of_thirty_bytes_or_so_another_"#),
         "{new}"
     );
+}
+
+/// Rails' `ActiveRecord::Schema[8.1]`: the dump names the release, so another release still reads it with those defaults.
+#[tokio::test]
+async fn a_dump_names_the_release_it_is_written_for() {
+    for db in dbs("own_mg_release").await {
+        run(&db, "CREATE TABLE named (id bigint PRIMARY KEY)").await;
+        let dump = db.dump_schema(&DumpOptions::new()).await.unwrap().render();
+        let body = dump.split_once("schema(s: &mut Schema) {\n").unwrap().1;
+        assert!(body.starts_with("    s.compat(Compat::V8_1);\n"), "{dump}");
+        assert_eq!(Compat::find("8.1").unwrap(), Compat::V8_1);
+        assert_eq!(Compat::default(), Compat::Current);
+    }
 }

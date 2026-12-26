@@ -417,18 +417,14 @@ async fn invertible_migration__test_revert_order() {
 
 #[tokio::test]
 async fn invertible_migration__test_migrate_revert_change_table() {
-    if known_gap(OracleDialect::Sqlite, "change-table-remove-options") {
-        return;
-    }
-    if known_gap(OracleDialect::Postgres, "change-table-remove-options") {
-        return;
-    }
     let mut m = with_horses().await;
-    // `t.remove :remind_at, type: :datetime`: `TableBuilder::remove` takes no type.
+    // `t.remove :remind_at, type: :datetime`
     m.apply(|s| {
         s.change_table("horses", |t| {
             t.string("name").null();
-            t.remove("remind_at");
+            t.remove_columns_with(["remind_at"], |c| {
+                c.datetime().null();
+            });
         });
     })
     .await

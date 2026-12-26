@@ -63,12 +63,12 @@ impl Refusal {
             }
         };
         match self {
-            Self::NotANumber => Error::NotNullViolation(Violation {
-                constraint: None,
+            Self::NotANumber => Error::NotNullViolation(Box::new(Violation {
                 table: Some(table.to_owned()),
                 column: Some(column.to_owned()),
                 message: format!("SQLite would store NaN as NULL in {table}.{column}"),
-            }),
+                ..Violation::default()
+            })),
             Self::OutOfRange(message) => Error::ValueOutOfRange {
                 column: Some(column.to_owned()),
                 message: shown(message, "is out of range"),

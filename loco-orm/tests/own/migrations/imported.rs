@@ -34,7 +34,7 @@ async fn an_import_says_what_it_does() {
         seaorm(&db, &["m20220101_000001_users", "m20220101_000002_notes"]).await;
         let refused = migrator.check_imported().await.unwrap_err();
         assert!(
-            matches!(refused, Error::UnimportedMigrations { count: 2 }),
+            matches!(refused, Error::UnimportedMigrations { count: 2, .. }),
             "{refused:?}"
         );
         let pending = "   pending  20240101000000 later  (`db migrate` runs it)";

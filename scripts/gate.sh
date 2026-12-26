@@ -258,6 +258,15 @@ stage_hack() {
   done
   run cargo hack clippy -p loco-orm --lib --feature-powerset --depth 3 --keep-going \
     --at-least-one-of sqlite,postgres --exclude-features default,guide -- -D warnings
+  # The tests too, with one database: the library alone does not show a test or a
+  # helper that needs both.
+  for features in sqlite postgres; do
+    run cargo clippy -p loco-orm --tests --no-default-features --features "$features" -- -D warnings
+    run cargo clippy -p loco-orm --tests --no-default-features \
+      --features "$features,yaml,msgpack,encryption,fixtures" -- -D warnings
+    run cargo clippy -p loco-core -p loco-rs --tests --no-default-features \
+      --features "loco-rs/$features,loco-rs/auth,loco-rs/mailer,loco-rs/cli,loco-rs/testing" -- -D warnings
+  done
   run cargo hack clippy -p loco-gen -p loco-orm-macros --each-feature --keep-going -- -D warnings
 }
 

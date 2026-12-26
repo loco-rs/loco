@@ -6,6 +6,7 @@ pub(crate) mod late;
 mod lines;
 
 use std::{
+    fs::File,
     io::{Stdout, Write as _},
     sync::{Arc, Once, OnceLock},
 };
@@ -126,7 +127,9 @@ const NO_SPANS: &str = "loco_rs::span=off,loco_orm::span=off";
 
 // Keep nonblocking file appender work guard
 static NONBLOCKING_WORK_GUARD_KEEP: OnceLock<WorkerGuard> = OnceLock::new();
-static DEV_LOG_GUARD_KEEP: OnceLock<WorkerGuard> = OnceLock::new();
+
+/// The lines for the development log.
+static DEV_LOG: OnceLock<Arc<lines::Lines<File>>> = OnceLock::new();
 
 /// The lines for the console.
 static CONSOLE: OnceLock<Arc<lines::Lines<Stdout>>> = OnceLock::new();
@@ -135,21 +138,30 @@ fn console() -> &'static Arc<lines::Lines<Stdout>> {
     CONSOLE.get_or_init(|| Arc::new(lines::Lines::new(std::io::stdout())))
 }
 
-/// Leaves writing the console's lines to a thread of its own until the guard is
-/// dropped, which writes the last ones; a panic writes those there are before
-/// its message, since it may abort the process.
-pub(crate) fn batch() -> Option<lines::Batch<Stdout>> {
+/// Threads that write the lines while a server runs.
+pub(crate) struct Batches {
+    _console: Option<lines::Batch<Stdout>>,
+    _dev_log: Option<lines::Batch<File>>,
+}
+
+/// Leaves writing the lines of the console and of the development log to a
+/// thread each until the guard is dropped, which writes the last ones; a panic
+/// writes those there are before its message, since it may abort the process.
+pub(crate) fn batch() -> Batches {
     static FLUSHED: Once = Once::new();
-    // No layer writes to the console.
-    let console = CONSOLE.get()?;
     FLUSHED.call_once(|| {
         let next = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |panic| {
-            let _ = console.flush();
+            let _ = CONSOLE.get().map(|lines| lines.flush());
+            let _ = DEV_LOG.get().map(|lines| lines.flush());
             next(panic);
         }));
     });
-    console.batch()
+    // Neither is there when no layer writes to it.
+    Batches {
+        _console: CONSOLE.get().and_then(lines::Lines::batch),
+        _dev_log: DEV_LOG.get().and_then(lines::Lines::batch),
+    }
 }
 
 ///
@@ -579,18 +591,6 @@ impl<'a, M: MakeWriter<'a>> MakeWriter<'a> for SharedWriter<M> {
     }
 }
 
-/// Writes to `file` on a thread of its own. The default is a queue of 128,000
-/// lines, 4 MB that every start would write to, which then drops lines when it is
-/// full. This one is small and waits for the file.
-fn dev_log_writer(
-    file: impl std::io::Write + Send + 'static,
-) -> (tracing_appender::non_blocking::NonBlocking, WorkerGuard) {
-    tracing_appender::non_blocking::NonBlockingBuilder::default()
-        .buffered_lines_limit(4096)
-        .lossy(false)
-        .finish(file)
-}
-
 /// JSON lines appended to `path`; `None`, with a warning on stderr, when the
 /// file cannot be opened.
 fn dev_log_layer(path: &std::path::Path) -> Option<BoxedLayer> {
@@ -605,9 +605,9 @@ fn dev_log_layer(path: &std::path::Path) -> Option<BoxedLayer> {
     };
     match open() {
         Ok(file) => {
-            let (writer, guard) = dev_log_writer(file);
-            DEV_LOG_GUARD_KEEP.set(guard).ok()?;
-            Some(init_layer(writer, &Format::Json, false))
+            let lines = Arc::new(lines::Lines::new(file));
+            DEV_LOG.set(Arc::clone(&lines)).ok()?;
+            Some(init_layer(lines::Shared(lines), &Format::Json, false))
         }
         Err(err) => {
             crate::say::say_err!("cannot write {}: {err}", path.display());
@@ -660,7 +660,7 @@ mod tests {
             fn write(&mut self, line: &[u8]) -> std::io::Result<usize> {
                 // Waits until the test lets go of the other end.
                 let _ = self.0.recv();
-                *self.1.lock().unwrap() += 1;
+                *self.1.lock().unwrap() += line.len();
                 Ok(line.len())
             }
             fn flush(&mut self) -> std::io::Result<()> {
@@ -669,18 +669,44 @@ mod tests {
         }
         let (disk, waits) = std::sync::mpsc::channel();
         let written = Arc::new(Mutex::new(0));
-        let (mut writer, guard) = dev_log_writer(Slow(waits, written.clone()));
+        let lines = Arc::new(lines::Lines::new(Slow(waits, written.clone())));
+        let batch = lines.batch().unwrap();
         let app = std::thread::spawn(move || {
-            for _ in 0..130_000 {
-                writer.write_all(b"x\n").unwrap();
+            for _ in 0..300_000 {
+                lines.add(b"x\n", false).unwrap();
             }
-            writer.error_counter().dropped_lines()
         });
         std::thread::sleep(std::time::Duration::from_millis(200));
+        let waited = !app.is_finished();
         drop(disk);
-        assert_eq!(app.join().unwrap(), 0);
-        drop(guard);
-        assert_eq!(*written.lock().unwrap(), 130_000);
+        app.join().unwrap();
+        drop(batch);
+        assert!(waited);
+        assert_eq!(*written.lock().unwrap(), 600_000);
+    }
+
+    #[test]
+    fn the_development_log_is_whole_after_a_panic_and_at_the_end() {
+        let dir = tree_fs::TreeBuilder::default().create().unwrap();
+        let path = dir.root.join("log/development.jsonl");
+        let subscriber = Registry::default().with(dev_log_layer(&path).unwrap());
+        let read = || std::fs::read_to_string(&path).unwrap();
+        let batch = batch();
+        tracing::subscriber::with_default(subscriber, || {
+            // More than are written before the pause is over.
+            for n in 0..20 {
+                tracing::info!(n, "one of many");
+            }
+            let _ = std::panic::catch_unwind(|| panic!("the development log is flushed"));
+            assert_eq!(read().lines().count(), 20);
+            tracing::error!("an error is there at once");
+            assert_eq!(read().lines().count(), 21);
+            for n in 0..20 {
+                tracing::info!(n, "one of many");
+            }
+        });
+        drop(batch);
+        assert_eq!(read().lines().count(), 41);
     }
 
     // A `MakeWriter` that captures everything written to it in an in-memory

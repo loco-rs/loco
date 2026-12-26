@@ -173,6 +173,14 @@ fn registry(cx: &Cx) -> String {
     cx.db().prepared_statements().join("\n")
 }
 
+/// `assert_includes statement_cache, to_sql_key(..)`.
+fn is_cached(cx: &Cx, sql: &str) -> bool {
+    cx.db()
+        .prepared_statements()
+        .iter()
+        .any(|held| held.as_str() == sql)
+}
+
 /// `to_sql_key(...)`: the whole statement, as a pattern.
 fn key(sql: &str) -> String {
     format!("^{}$", regex::escape(sql))
@@ -188,7 +196,7 @@ async fn bind_parameter__test_statement_cache() {
     let (rows, sql) = capture(topics.clone().all().on(&tx)).await;
     let ids: Vec<i64> = rows.unwrap().iter().map(|t| *t.id.get()).collect();
     check("L41", &ids);
-    check_match("L42", &registry(&cx), &key(sql.only()));
+    check_held("L42", &["assert_includes"], is_cached(&cx, sql.only()));
 
     cx.db().clear_statement_cache().await;
     check_match("L46", &registry(&cx), &key(sql.only()));
@@ -206,7 +214,7 @@ async fn bind_parameter__test_statement_cache_with_query_cache() {
     let (rows, sql) = capture(topics.clone().all().on(&cached)).await;
     let ids: Vec<i64> = rows.unwrap().iter().map(|t| *t.id.get()).collect();
     check("L54", &ids);
-    check_match("L55", &registry(&cx), &key(sql.only()));
+    check_held("L55", &["assert_includes"], is_cached(&cx, sql.only()));
 }
 
 #[tokio::test]
@@ -221,8 +229,16 @@ async fn bind_parameter__test_statement_cache_with_find() {
     let (missing, reply_sql) = capture(MiSillyReply::find(Id::new(2)).on(&tx)).await;
     check_err("L64", &missing);
 
-    check_match("L67", &registry(&cx), &key(topic_sql.only()));
-    check_match("L70", &registry(&cx), &key(reply_sql.only()));
+    check_held(
+        "L67",
+        &["assert_includes"],
+        is_cached(&cx, topic_sql.only()),
+    );
+    check_held(
+        "L70",
+        &["assert_includes"],
+        is_cached(&cx, reply_sql.only()),
+    );
     // `SillyReply.where(id: 2).limit(1)` is the same statement `find` sent.
     let (_, replies) = capture(
         MiSillyReply::filter(MiSillyReply::id.eq(Id::new(2)))
@@ -231,7 +247,7 @@ async fn bind_parameter__test_statement_cache_with_find() {
             .on(&tx),
     )
     .await;
-    check_match("L73", &registry(&cx), &key(replies.only()));
+    check_held("L73", &["assert_includes"], is_cached(&cx, replies.only()));
 }
 
 #[tokio::test]
@@ -251,8 +267,16 @@ async fn bind_parameter__test_statement_cache_with_find_by() {
         missing.and_then(|row| row.ok_or_else(|| loco_orm::Error::not_found("SillyReply")));
     check_err("L80", &missing);
 
-    check_match("L83", &registry(&cx), &key(topic_sql.only()));
-    check_match("L86", &registry(&cx), &key(reply_sql.only()));
+    check_held(
+        "L83",
+        &["assert_includes"],
+        is_cached(&cx, topic_sql.only()),
+    );
+    check_held(
+        "L86",
+        &["assert_includes"],
+        is_cached(&cx, reply_sql.only()),
+    );
     let (_, replies) = capture(
         MiSillyReply::filter(MiSillyReply::id.eq(Id::new(2)))
             .limit(1)
@@ -260,7 +284,7 @@ async fn bind_parameter__test_statement_cache_with_find_by() {
             .on(&tx),
     )
     .await;
-    check_match("L89", &registry(&cx), &key(replies.only()));
+    check_held("L89", &["assert_includes"], is_cached(&cx, replies.only()));
 }
 
 #[tokio::test]
@@ -274,7 +298,7 @@ async fn bind_parameter__test_statement_cache_with_sql_string_literal() {
     let (rows, sql) = capture(topics.all().on(&tx)).await;
     let ids: Vec<i64> = rows.unwrap().iter().map(|t| *t.id.get()).collect();
     check("L104", &ids);
-    check_match("L105", &registry(&cx), &key(sql.only()));
+    check_held("L105", &["assert_includes"], is_cached(&cx, sql.only()));
 }
 
 /// `Topic.where(id: ids)` and `where.not(id: ids)` over more ids than a statement may bind: the count

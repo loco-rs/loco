@@ -189,11 +189,6 @@ async fn multi_db_migrator__test_migrator_db_has_no_schema_migrations_table() {
 
 #[tokio::test]
 async fn multi_db_migrator__test_migrator_forward() {
-    if known_gap(Dialect::Sqlite, "migrator-forward")
-        || known_gap(Dialect::Postgres, "migrator-forward")
-    {
-        return;
-    }
     let a = Mig::new().await;
     let b = a.secondary().await;
     for (m, keys) in [

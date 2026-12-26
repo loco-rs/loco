@@ -177,16 +177,13 @@ async fn migration__references_statements__test_create_reference_id_index_even_i
 #[tokio::test]
 async fn migration__references_statements__test_does_not_share_options_with_reference_type_column()
 {
-    if known_gap(Dialect::Sqlite, "add-morph-key-type")
-        || known_gap(Dialect::Postgres, "add-morph-key-type")
-    {
-        return;
-    }
     let mut m = setup().await;
     m.apply(|s| {
-        // `type: :integer, limit: 2`: the key of `add_morph` is a bigint, uuid or string.
+        // `type: :integer, limit: 2`
         s.add_morph(TABLE, "taggable", |r| {
-            r.null();
+            r.null().key(|c| {
+                c.small_integer().null();
+            });
         });
     })
     .await
@@ -233,15 +230,14 @@ async fn migration__references_statements__test_creates_polymorphic_index() {
 
 #[tokio::test]
 async fn migration__references_statements__test_creates_named_index() {
-    if known_gap(Dialect::Sqlite, "references-index-options")
-        || known_gap(Dialect::Postgres, "references-index-options")
-    {
-        return;
-    }
     let mut m = setup().await;
     m.apply(|s| {
-        // `index: { .. }`: the index can only be asked for.
-        s.add_reference(TABLE, "tag_id", "tags").null().index(true);
+        // `index: { name: "index_taggings_on_tag_id" }`
+        s.add_reference(TABLE, "tag_id", "tags")
+            .null()
+            .index_with(|i| {
+                i.name("index_taggings_on_tag_id");
+            });
     })
     .await
     .unwrap_or_else(|e| panic!("add_reference: {e}"));
@@ -256,15 +252,14 @@ async fn migration__references_statements__test_creates_named_index() {
 
 #[tokio::test]
 async fn migration__references_statements__test_creates_named_unique_index() {
-    if known_gap(Dialect::Sqlite, "references-index-options")
-        || known_gap(Dialect::Postgres, "references-index-options")
-    {
-        return;
-    }
     let mut m = setup().await;
     m.apply(|s| {
-        // `index: { .. }`: the index can only be asked for.
-        s.add_reference(TABLE, "tag_id", "tags").null().index(true);
+        // `index: { name: "index_taggings_on_tag_id", unique: true }`
+        s.add_reference(TABLE, "tag_id", "tags")
+            .null()
+            .index_with(|i| {
+                i.name("index_taggings_on_tag_id").unique();
+            });
     })
     .await
     .unwrap_or_else(|e| panic!("add_reference: {e}"));

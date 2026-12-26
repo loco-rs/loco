@@ -5,6 +5,7 @@
 use loco_orm::migrate::prelude::*;
 
 pub fn schema(s: &mut Schema) {
+    s.compat(Compat::V8_1);
     s.create_table("rf_all_types", |t| {
         t.id();
         t.boolean("c_bool").default(true);

@@ -315,6 +315,7 @@ ruby = "test_change_column_null_with_non_boolean_arguments_does_not_raise_in_old
 class = "ActiveRecord::Migration::CompatibilityTest"
 kind = "def"
 status = "port"
+decision = "D5000"
 
 [[test]]
 id = "migration__compatibility__test_change_column_null_with_boolean_arguments_does_not_raise_in_old_rails_versions"

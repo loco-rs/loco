@@ -89,8 +89,11 @@ async fn seed(db: &Db, ddl: &[&str]) -> Result<()> {
 /// `Item.group(:shop).count`: the shops with how many items each has.
 async fn guide_group_by_relation(db: &Db) -> Result<()> {
     let mut counts = Item::query().group_by_relation(Item::shop).on(db).await?;
-    counts.sort_by(|a, b| a.0.name.cmp(&b.0.name));
-    let counts: Vec<(String, i64)> = counts.into_iter().map(|(s, n)| (s.name, n)).collect();
+    counts.sort_by(|a, b| a.1.cmp(&b.1).reverse());
+    let counts: Vec<(String, i64)> = counts
+        .into_iter()
+        .map(|(s, n)| (s.unwrap().name, n))
+        .collect();
     assert_eq!(counts, [("North".to_owned(), 2), ("South".to_owned(), 1)]);
     Ok(())
 }
@@ -126,7 +129,10 @@ async fn every_check(db: &Db, ddl: &[&str]) -> Result<()> {
         .on(db)
         .await?;
     assert_eq!(only.len(), 1);
-    assert_eq!((only[0].0.name.as_str(), only[0].1), ("South", 1));
+    assert_eq!(
+        (only[0].0.as_ref().map(|s| s.name.as_str()), only[0].1),
+        (Some("South"), 1)
+    );
     // No rows, no groups, and no statement for the records.
     let none = Item::filter(Item::name.eq("none"))
         .group_by_relation(Item::shop)

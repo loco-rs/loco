@@ -24,6 +24,10 @@ use std::{
 #[cfg(loco_db)]
 /// The key for `PostgreSQL` database options environment variable.
 pub const POSTGRES_DB_OPTIONS: &str = "LOCO_POSTGRES_DB_OPTIONS";
+#[cfg(loco_db)]
+/// Set to run a command that destroys data without asking for which environment
+/// the database was made (Rails' name for it).
+pub const DISABLE_ENVIRONMENT_CHECK: &str = "DISABLE_DATABASE_ENVIRONMENT_CHECK";
 /// The key for the application's environment (e.g., development, production).
 pub const LOCO_ENV: &str = "LOCO_ENV";
 /// The key for the application's environment (e.g., development, production).

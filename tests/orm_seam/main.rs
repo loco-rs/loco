@@ -29,7 +29,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use async_trait::async_trait;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
-use loco_orm::error::{Op, Violation};
+use loco_orm::error::Op;
 use loco_orm::migrate::{Change, MigrationState, Migrations, Schema};
 use loco_rs::{
     app::{AppContext, Hooks, Initializer},
@@ -591,7 +591,7 @@ async fn every_orm_error_maps_to_a_status() {
             "not_found",
         ),
         (
-            E::UniqueViolation(Violation::default()),
+            E::UniqueViolation(Box::default()),
             StatusCode::CONFLICT,
             "conflict",
         ),
@@ -636,6 +636,7 @@ async fn every_orm_error_maps_to_a_status() {
             E::PoolTimeout {
                 timeout: std::time::Duration::from_secs(1),
                 waited: std::time::Duration::from_secs(1),
+                pool: loco_orm::error::NamedPool::default(),
             },
             StatusCode::INTERNAL_SERVER_ERROR,
             "internal_server_error",
@@ -681,7 +682,7 @@ async fn model_error_files_orm_errors_under_its_own_variants() {
         ModelError::EntityNotFound
     ));
     assert!(matches!(
-        ModelError::from(E::UniqueViolation(Violation::default())),
+        ModelError::from(E::UniqueViolation(Box::default())),
         ModelError::EntityAlreadyExists
     ));
     let mut errors = loco_orm::error::ValidationErrors::new();

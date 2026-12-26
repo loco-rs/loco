@@ -19,13 +19,48 @@ use crate::{app::AppContext, errors::Error, Result};
 /// A token such as `C:\data.csv` contains a colon, so it shows up in `cli` as
 /// well as in `args()`. Tasks that take free-form arguments should read only
 /// `args()`.
-#[derive(Default, Debug)]
+#[derive(Default)]
 #[non_exhaustive]
 pub struct Vars {
     /// The `key:value` cli arguments.
     pub cli: BTreeMap<String, String>,
     args: Vec<String>,
     pub(crate) consent: Consent,
+}
+
+/// An argument named like a secret (`password:..`) does not show its value.
+impl std::fmt::Debug for Vars {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let secret = |key: &str| crate::credentials::secret_key(key);
+        let cli: BTreeMap<&str, &str> = self
+            .cli
+            .iter()
+            .map(|(key, value)| (key.as_str(), if secret(key) { "[secret]" } else { value }))
+            .collect();
+        let args: Vec<String> = self
+            .args
+            .iter()
+            .map(|arg| match arg.split_once(':') {
+                Some((key, _)) if secret(key) => format!("{key}:[secret]"),
+                _ => arg.clone(),
+            })
+            .collect();
+        f.debug_struct("Vars")
+            .field("cli", &cli)
+            .field("args", &args)
+            .finish_non_exhaustive()
+    }
+}
+
+/// The secret on a line of standard input. Spaces belong to it; the line's end does not.
+fn secret_line(key: &str, line: &str) -> Result<String> {
+    let secret = line.trim_end_matches(['\n', '\r']);
+    if secret.is_empty() {
+        return Err(Error::Message(format!(
+            "`{key}:-` found no {key} on standard input"
+        )));
+    }
+    Ok(secret.to_string())
 }
 
 /// What [`Vars::confirm`] may do. Only the command line asks: a test or a
@@ -133,6 +168,34 @@ impl Vars {
             .get(key)
             .map(String::as_str)
             .ok_or(Error::Message(format!("the argument {key} does not exist")))
+    }
+
+    /// [`cli_arg`](Self::cli_arg) for a secret: `password:-` reads it from the first line of standard input. The
+    /// arguments of a process are in the shell's history, and any user of the machine can list them.
+    ///
+    /// ```sh
+    /// cargo loco task user:create email:ann@example.com password:- < password.txt
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// When the key does not exist, or `-` finds nothing to read.
+    pub async fn secret_arg(&self, key: &str) -> Result<String> {
+        let given = self.cli_arg(key)?;
+        if given != "-" {
+            return Ok(given.to_string());
+        }
+        if std::io::stdin().is_terminal() {
+            crate::say::say!("{key}:");
+        }
+        // Read on a blocking thread: stdin blocks until the line is there.
+        let line = tokio::task::spawn_blocking(|| {
+            let mut line = String::new();
+            std::io::stdin().read_line(&mut line).map(|_| line)
+        })
+        .await
+        .map_err(|err| Error::string(&err.to_string()))??;
+        secret_line(key, &line)
     }
 
     /// Asks `question` before a task does what cannot be undone, and returns
@@ -292,6 +355,32 @@ impl Tasks {
 mod tests {
     use super::*;
     use crate::tests_cfg;
+
+    #[test]
+    fn debug_shows_no_secret_argument() {
+        let args = ["email:a@b.c", "password:hunter2", "plain"];
+        let vars = Vars::from_args(args.map(String::from).to_vec());
+        let shown = format!("{vars:?}");
+        assert!(!shown.contains("hunter2"), "{shown}");
+        assert!(
+            shown.contains("a@b.c") && shown.contains("plain"),
+            "{shown}"
+        );
+        assert!(shown.contains("password:[secret]"), "{shown}");
+    }
+
+    #[tokio::test]
+    async fn a_secret_argument_is_the_value_or_a_line_of_input() {
+        let vars = Vars::from_args(vec!["password:hunter2".to_string()]);
+        assert_eq!(vars.secret_arg("password").await.unwrap(), "hunter2");
+        assert!(vars.secret_arg("token").await.is_err());
+        assert_eq!(
+            secret_line("password", " two words \r\n").unwrap(),
+            " two words "
+        );
+        assert!(secret_line("password", "\n").is_err());
+        assert!(secret_line("password", "").is_err());
+    }
 
     #[tokio::test]
     async fn test_vars_from_cli_args() {

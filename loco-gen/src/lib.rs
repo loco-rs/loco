@@ -11,6 +11,8 @@ use serde_json::{json, Value};
 mod authentication;
 mod controller;
 mod files;
+#[cfg(feature = "with-db")]
+mod frontend;
 use colored::Colorize;
 use std::fmt::Write;
 use std::{
@@ -350,11 +352,13 @@ pub fn is_inertia(root: &Path) -> bool {
 /// Whether the app has what [`Component::Authentication`] writes: every route
 /// is behind a sign-in there, so a generated handler does not ask for one.
 pub(crate) fn has_authentication(rrgen: &RRgen) -> bool {
-    let model = |name: &str, table: &str| {
-        rrgen.exists(&format!("src/models/{name}.rs"))
-            || rrgen.exists(&format!("src/models/{table}.rs"))
-    };
-    model("session", "sessions") && model("user", "users")
+    has_model(rrgen, "session", "sessions") && has_model(rrgen, "user", "users")
+}
+
+/// Whether the app has a model file called `name`, or `table` as older apps name them.
+pub(crate) fn has_model(rrgen: &RRgen, name: &str, table: &str) -> bool {
+    rrgen.exists(&format!("src/models/{name}.rs"))
+        || rrgen.exists(&format!("src/models/{table}.rs"))
 }
 
 /// The migration list: the `migrations!(..)` macro call that names every

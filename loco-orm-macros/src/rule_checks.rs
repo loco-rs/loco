@@ -324,6 +324,7 @@ pub fn numericality(cx: &RuleCx<'_>, meta: &Meta) -> Result<Tokens> {
             &#p::validate::NumberRules {
                 #(#rules,)*
                 bounds: &[#(#bounds),*],
+                floated: __d.__core.floated(#column),
                 ..::core::default::Default::default()
             },
         ) {

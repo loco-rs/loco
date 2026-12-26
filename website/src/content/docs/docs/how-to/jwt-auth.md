@@ -21,10 +21,10 @@ A new app with a database already has this. It is Rails 8's generator: sign-in w
 | has `src/initializers/view_engine.rs`, or Inertia pages | forms at `/session/new` and `/passwords/new`, and a cookie | `[session]` |
 | any other | JSON at `/api/session` and `/api/passwords`, answering a JWT | `[jwt]` |
 
-There is no registration page. Create a user with `User::register(email, password)`, or, in an app from `loco new`, with the task:
+There is no registration page. Create a user with `User::register(email, password)`, or, in an app from `loco new`, with the task. `password:-` reads the password from standard input, so it stays out of the shell's history:
 
 ```sh
-cargo loco task user:create email:ann@example.com password:securepassword
+cargo loco task user:create email:ann@example.com password:-
 ```
 
 In a JSON app:

@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use loco_orm::error::{Error, ErrorKind, ValidationErrors};
 use loco_orm::validate::{MessageData, RuleInfo};
 use loco_orm::Build;
-use loco_orm_conformance::oracle::check_holds;
+use loco_orm_conformance::oracle::{check_holds, unchecked};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::ser::Ser;
 
@@ -330,26 +330,13 @@ async fn am__validations__test_callback_options_to_validate() {
 // `Topic.validates_presence_of %w(title content)`.
 topic!(TitleAndContent [] #[validate(presence)] title, author_name, #[validate(presence)] content);
 
-/// The JSON text of a hash, in its order.
-fn json_object<'a>(pairs: impl Iterator<Item = (&'a str, Vec<&'a str>)>) -> String {
-    let pairs: Vec<String> = pairs
-        .map(|(name, messages)| format!("{name:?}:{}", serde_json::to_string(&messages).unwrap()))
-        .collect();
-    format!("{{{}}}", pairs.join(","))
-}
-
 #[tokio::test]
 async fn am__validations__test_errors_to_json() {
     let _cx = Cx::active_model().await;
     let t = TitleAndContent::new().validate();
     invalid("L215", &t);
     let errors = t.unwrap_err();
-    // `errors.to_json`: every attribute with its messages.
-    let listed = errors.attribute_names().into_iter().map(|name| {
-        let messages = errors.iter().filter(|(on, _)| *on == name);
-        (name, messages.map(|(_, message)| message).collect())
-    });
-    check("L220", &json_object(listed));
+    check("L220", &serde_json::to_string(&errors).unwrap());
 }
 
 // `validates_presence_of :title`, then `validates_length_of :title, minimum: 2`.
@@ -696,7 +683,11 @@ async fn am__validations__test_validation_with_message_as_proc_that_takes_record
 #[tokio::test]
 async fn am__validations__test_frozen_models_can_be_validated() {
     let _cx = Cx::active_model().await;
-    // `person.frozen?` (L462): a binding that is not `mut`.
+    unchecked(
+        "L462",
+        &["assert_predicate"],
+        "a frozen record is a binding that is not `mut`",
+    );
     let person = TitlePresence::new();
     let t = person.validate();
     check_errors("L463", &t);
