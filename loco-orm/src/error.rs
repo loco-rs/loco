@@ -1061,6 +1061,14 @@ pub enum Error {
         /// The name that no column, alias or attribute answers to.
         name: String,
     },
+    /// A write of a stored record would change a `#[column(readonly)]` column, which keeps the value
+    /// the row was inserted with (Rails `ActiveRecord::ReadonlyAttributeError`).
+    ReadonlyAttribute {
+        /// The model the column belongs to.
+        model: &'static str,
+        /// The column.
+        name: String,
+    },
     /// Ruby `NoMethodError` on an attribute method that is not defined (`undefined method 'x' for an instance of Book`).
     NoMethod {
         /// The model the method was called on.
@@ -1389,6 +1397,7 @@ impl Error {
             Self::UnknownPrimaryKey { .. } => "unknown_primary_key",
             Self::MissingTranslation { .. } => "missing_translation",
             Self::UnknownAttribute { .. } => "unknown_attribute",
+            Self::ReadonlyAttribute { .. } => "readonly_attribute",
             Self::NoMethod { .. } => "no_method",
             Self::MultiparameterAssignment(_) => "multiparameter_assignment",
             Self::InvalidSignature(_) => "invalid_signature",
@@ -1639,6 +1648,7 @@ impl fmt::Display for Error {
             Self::UnknownAttribute { model, name } => {
                 write!(f, "unknown attribute '{name}' for {model}.")
             }
+            Self::ReadonlyAttribute { name, .. } => write!(f, "{name} is marked as readonly"),
             Self::NoMethod { model, name } => {
                 write!(f, "undefined method '{name}' for an instance of {model}")
             }

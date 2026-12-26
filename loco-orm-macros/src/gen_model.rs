@@ -184,7 +184,7 @@ impl Generator<'_> {
                                     nullable: #nullable,
                                     has_default: false,
                                     primary_key: false,
-                                    readonly: false,
+                                    readonly: #readonly_col,
                                     generated: false,
                                     encryption: ::core::option::Option::None,
                                     changed: ::core::option::Option::None,

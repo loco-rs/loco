@@ -53,6 +53,7 @@ mod pool_flood;
 mod proof_pg;
 mod qr_pg_unlogged;
 mod qr_pool_runtime;
+mod readonly_columns;
 mod rollback_callbacks;
 mod rr_features;
 mod runtime_attributes;

@@ -292,7 +292,8 @@ fn statement<M: Writable>(
 
 /// Rails `increment!(column, by)` on one record: the `update_counters` statement of its row
 /// (`col = COALESCE(col, 0) + by`, the lock version moved, no `updated_at`), returning the
-/// row as stored. `Error::NotFound` when the row is gone.
+/// row as stored. `Error::NotFound` when the row is gone, `Error::ReadonlyAttribute` for a
+/// `#[column(readonly)]` counter ([`CounterCache::counters`] moves one).
 pub async fn increment_row<M, E>(record: &M, column: &'static str, by: i64, db: &E) -> Result<M>
 where
     M: Keyed + Writable,
@@ -301,6 +302,7 @@ where
     if db.__suppressed(M::TABLE) {
         return Err(Error::Suppressed { model: M::NAME });
     }
+    crate::facts::facts::<M>().writable([column])?;
     let filter = Some(super::filter_of(record, None, false));
     let Some(mut ast) = statement::<M>(&[(column, by)], &[], None, db.now(), filter)? else {
         return Err(Error::not_found(M::NAME));

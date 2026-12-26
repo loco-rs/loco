@@ -335,7 +335,7 @@ impl<M: Keyed + Writable> JoinRows<M> for KeyedRows {
     }
 
     async fn retarget<E: Executor>(row: &M, sets: Vec<(&'static str, Bind)>, db: &E) -> Result<M> {
-        write_columns::<M, E>(row, sets, false, db).await
+        write_columns::<M, E>(row, sets, false, false, db).await
     }
 }
 
@@ -387,6 +387,7 @@ async fn retarget_unkeyed_row<M: Model + Writable, E: Executor>(
     sets: Vec<(&'static str, Bind)>,
     db: &E,
 ) -> Result<M> {
+    crate::facts::facts::<M>().writable(sets.iter().map(|(name, _)| *name))?;
     remove_unkeyed_rows::<M, E>(std::slice::from_ref(row), db).await?;
     let mut values: Vec<(&'static str, Bind)> = M::COLUMNS
         .iter()
@@ -637,10 +638,12 @@ pub fn link_changed<R: Relation>(columns: &[&'static str]) -> bool {
     columns.iter().any(|c| link.contains(c))
 }
 
+/// `lift`: Rails does this write with `update_all`, which writes a `#[column(readonly)]` column too.
 pub(super) async fn write_columns<M, E>(
     record: &M,
     sets: Vec<(&'static str, Bind)>,
     skip_validation: bool,
+    lift: bool,
     db: &E,
 ) -> Result<M>
 where
@@ -648,6 +651,7 @@ where
     E: Executor,
 {
     let mut changes = Changes::<M, OneRow>::for_record(record.clone());
+    changes.lift_readonly = lift;
     for (column, bind) in sets {
         changes = changes.put_node(column, Node::Bind(bind));
     }
@@ -717,7 +721,7 @@ where
     }
     for child in old {
         let sets = nullify_sets::<R::Target>(hop);
-        write_columns::<R::Target, E>(child, sets, false, db)
+        write_columns::<R::Target, E>(child, sets, false, false, db)
             .await
             .map_err(|e| match e {
                 Error::Validation(_) => Error::HasOneNotSaved {
@@ -759,7 +763,7 @@ where
             }
             _ => {
                 let sets = nullify_sets::<R::Target>(hop);
-                write_columns::<R::Target, E>(child, sets, true, db).await?;
+                write_columns::<R::Target, E>(child, sets, true, !by_association, db).await?;
             }
         }
     }
@@ -1014,7 +1018,7 @@ where
             E: Executor,
         {
             super::graph::before_add::<R>(owner, super::graph::Member::Stored(child))?;
-            let saved = write_columns(child, sets, false, db).await?;
+            let saved = write_columns(child, sets, false, false, db).await?;
             super::graph::after_add::<R>(owner, super::graph::Member::Stored(&saved))?;
             Ok(saved)
         }
@@ -1271,7 +1275,8 @@ where
                 if !current.iter().any(|c| c.key() == child.key()) {
                     let sets = link_values::<R>(hop, key);
                     super::graph::before_add::<R>(owner, super::graph::Member::Stored(child))?;
-                    let saved = write_columns::<R::Target, E>(child, sets, false, db).await?;
+                    let saved =
+                        write_columns::<R::Target, E>(child, sets, false, false, db).await?;
                     super::graph::after_add::<R>(owner, super::graph::Member::Stored(&saved))?;
                     added += 1;
                 }
@@ -1625,6 +1630,10 @@ where
             .into_iter()
             .map(|(name, _, new)| (name, new))
             .collect();
+        if !sets.is_empty() {
+            // Rails assigns the key of a target it is going to save.
+            crate::facts::facts::<R::Target>().writable(links.iter().map(|(name, _)| *name))?;
+        }
         #[allow(clippy::items_after_statements, reason = "helper by its single use")]
         async fn run<R, E>(
             record: &R::Target,
@@ -1639,7 +1648,7 @@ where
             if sets.is_empty() {
                 Ok(record.clone())
             } else {
-                write_columns::<R::Target, E>(record, sets, false, db).await
+                write_columns::<R::Target, E>(record, sets, false, false, db).await
             }
         }
         // The changes are written against the record as it was read, so the `UPDATE` sees them as changes.
@@ -1709,7 +1718,13 @@ where
                 .filter(|c| c.key() != target.key())
                 .collect();
             release_old_one::<R, E>(&hop, &old, db).await?;
-            write_columns::<R::Target, E>(target, link_values::<R>(&hop, key), false, db)
+            let mut link = link_values::<R>(&hop, key);
+            if was_linked {
+                // The target it has already is not assigned again.
+                let model = crate::facts::facts::<R::Target>();
+                link.retain(|(column, _)| !model.is_readonly(column));
+            }
+            write_columns::<R::Target, E>(target, link, false, false, db)
                 .await
                 .map(|stored| (stored, was_linked))
         }
@@ -1749,7 +1764,8 @@ where
             let hop = one_hop::<R>();
             let old: Vec<R::Target> = held.into_iter().cloned().collect();
             remove_children::<R, E>(&hop, &old, R::DEPENDENT, true, db).await?;
-            write_columns::<R::Target, E>(target, link_values::<R>(&hop, key), false, db).await
+            write_columns::<R::Target, E>(target, link_values::<R>(&hop, key), false, false, db)
+                .await
         }
         let key = self.key();
         in_tx!(db, run::<R, _>; &key, held, target)
@@ -1934,10 +1950,10 @@ where
         let sets = linked_sets::<R>(&hop, target);
         match db.__pool() {
             Some(pool) => {
-                pool.transaction(async |tx| write_columns(self.owner, sets, false, tx).await)
+                pool.transaction(async |tx| write_columns(self.owner, sets, false, false, tx).await)
                     .await
             }
-            None => write_columns(self.owner, sets, false, db).await,
+            None => write_columns(self.owner, sets, false, false, db).await,
         }
     }
 
@@ -1987,7 +2003,7 @@ where
         {
             let target = insert_in::<R::Target, E>(values, db).await?;
             let sets = linked_sets::<R>(hop, &target);
-            let owner = write_columns::<R::Source, E>(owner, sets, false, db).await?;
+            let owner = write_columns::<R::Source, E>(owner, sets, false, false, db).await?;
             Ok((owner, target))
         }
         let values = with_scope_defaults::<R>(new.__values());
@@ -2021,10 +2037,10 @@ where
             .collect::<Vec<_>>();
         match db.__pool() {
             Some(pool) => {
-                pool.transaction(async |tx| write_columns(self.owner, sets, false, tx).await)
+                pool.transaction(async |tx| write_columns(self.owner, sets, false, false, tx).await)
                     .await
             }
-            None => write_columns(self.owner, sets, false, db).await,
+            None => write_columns(self.owner, sets, false, false, db).await,
         }
     }
 }
@@ -2397,7 +2413,7 @@ async fn remove_keyed_rows<J: Keyed + Writable, E: Executor>(
                     .map(|&column| (column, null_bind(crate::facts::facts::<J>(), column)))
                     .collect::<Vec<_>>();
                 if !sets.is_empty() {
-                    write_columns::<J, E>(row, sets, true, db).await?;
+                    write_columns::<J, E>(row, sets, true, true, db).await?;
                 }
             }
             _ => {

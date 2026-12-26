@@ -597,6 +597,7 @@ where
                     old,
                     super::assoc::nullify_sets::<R::Target>(hop),
                     true,
+                    false,
                     db,
                 )
                 .await?;
@@ -876,11 +877,12 @@ where
         skip: bool,
         db: &E,
     ) -> Result<R::Target> {
+        crate::facts::facts::<R::Target>().writable(values.iter().map(|(name, _)| *name))?;
         values.retain(|(column, _)| !inject.iter().any(|(c, _)| c == column));
         if let Some(params) = self.entries.get(index) {
             <R::Target as NestedModel>::__assign_transients(params, &mut record);
         }
-        let saved = write_columns::<R::Target, E>(&record, values, skip, db).await?;
+        let saved = write_columns::<R::Target, E>(&record, values, skip, false, db).await?;
         self.children(index, &saved, db).await?;
         Ok(saved)
     }
@@ -1060,7 +1062,8 @@ where
                     values.extend(super::assoc::linked_sets::<R>(&hop, &saved));
                 }
                 Op::Update(record, vals) => {
-                    let saved = write_columns::<R::Target, E>(&record, vals, skip, db).await?;
+                    let saved =
+                        write_columns::<R::Target, E>(&record, vals, skip, false, db).await?;
                     values.extend(super::assoc::linked_sets::<R>(&hop, &saved));
                 }
                 Op::Destroy(record) => {

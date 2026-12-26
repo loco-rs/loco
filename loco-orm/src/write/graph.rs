@@ -1576,7 +1576,20 @@ impl<M: Keyed + Writable, K: Kids<M>> Graph<M, K> {
                 saved_of_insert::<M>(&names, stored)
             }
             Root::Existing(mut changes) => {
+                let model = crate::facts::facts::<M>();
                 for (column, bind) in extra {
+                    // A link that stands is not written again; another one is, and is refused.
+                    if model.is_readonly(column)
+                        && changes.__record().is_some_and(|record| {
+                            crate::model::column_index(M::COLUMNS, column)
+                                .and_then(|at| record.__binds().into_iter().nth(at))
+                                .is_some_and(|was| {
+                                    crate::write::same_value(model, column, &was, &bind)
+                                })
+                        })
+                    {
+                        continue;
+                    }
                     changes = changes.put_node(column, Node::Bind(bind));
                 }
                 if skip {
