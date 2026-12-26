@@ -283,8 +283,27 @@ async fn associations__test_belongs_to_a_model_with_composite_primary_key_sets_i
         .on(&tx)
         .await
         .unwrap();
-    let got = book.related(CrBook::order).first().on(&tx).await.unwrap();
-    check("L163", &got);
+    // `book.order.books.first.order`: the order each book was read through, without a statement of its own.
+    let order = book
+        .related(CrBook::order)
+        .first()
+        .on(&tx)
+        .await
+        .unwrap()
+        .unwrap();
+    let (through, sql) = capture(async {
+        order
+            .related(CrOrder::books)
+            .first()
+            .on(&tx)
+            .await
+            .unwrap()
+            .unwrap()
+    })
+    .await;
+    // One statement, the books: the order is the one in hand.
+    let one_read = sql.statements.len() == 1;
+    check("L163", &through.order().filter(|_| one_read));
 }
 
 /// `order.books_with_composite_primary_key.create!` then `Cpk::BookWithNonCpkOrder.find(book.id)`:
@@ -320,6 +339,18 @@ async fn associations__test_belongs_to_a_model_with_composite_association_primar
         .first()
         .on(&tx)
         .await
+        .unwrap()
         .unwrap();
-    check("L175", &got);
+    // `associated_order.books_with_composite_primary_key.to_a.find { .. }.non_cpk_order`
+    let (books, sql) = capture(async {
+        got.related(KqNonCpkOrder::books_with_composite_primary_key)
+            .all()
+            .on(&tx)
+            .await
+            .unwrap()
+    })
+    .await;
+    let through = books.iter().find(|b| b.id == book.id).unwrap();
+    let one_read = sql.statements.len() == 1;
+    check("L175", &through.non_cpk_order().filter(|_| one_read));
 }

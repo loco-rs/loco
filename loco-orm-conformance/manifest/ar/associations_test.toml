@@ -593,8 +593,9 @@ area = "associations"
 ruby = "test_proxy_association_accessor"
 class = "AssociationProxyTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3611"
+status = "port"
+decision = "D4405"
+tags = ["d4405:was:na(R09)"]
 
 [[test]]
 id = "associations__test_scoped_allows_conditions"
@@ -1322,8 +1323,9 @@ area = "associations"
 ruby = "test_association_methods_override_attribute_methods_of_same_name"
 class = "GeneratedMethodsTest"
 kind = "def"
-status = "na(R09)"
-decision = "D3611"
+status = "port"
+decision = "D4405"
+tags = ["d4405:was:na(R09)"]
 
 [[test]]
 id = "associations__test_model_method_overrides_association_method"

@@ -97,7 +97,8 @@ async fn date__test_date_with_time_value() {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     // `Time.new(2016, 05, 11, 19, 0, 0)` assigned to a date attribute is the date of the time.
-    let day = chrono::NaiveDate::from_ymd_opt(2016, 5, 11).unwrap();
+    let time = chrono::NaiveDate::from_ymd_opt(2016, 5, 11).unwrap();
+    let day = time.and_hms_opt(19, 0, 0).unwrap().date();
     let topic = Topic::new()
         .set(Topic::author_email_address, "test@test.com".to_owned())
         .set(Topic::last_read, day)
@@ -256,8 +257,16 @@ async fn date__test_assign_valid_dates() {
     }
     // An impossible day rolls over as Ruby's `Time.local` does (2007-11-31 is 2007-12-01): no
     // error.
-    for invalid in [[2007, 11, 31], [1993, 2, 29], [2007, 2, 29]] {
+    for (n, invalid) in [[2007, 11, 31], [1993, 2, 29], [2007, 2, 29]]
+        .into_iter()
+        .enumerate()
+    {
         let last_read = loco_orm::multiparameter::assign_date("last_read", parts(invalid));
-        loco_orm_conformance::oracle::check_holds("L30", last_read.is_ok_and(|d| d.is_some()));
+        let raised_nothing = last_read.is_ok();
+        check(
+            &format!("L30#{n}/0:assert_equal"),
+            &last_read.ok().flatten(),
+        );
+        loco_orm_conformance::oracle::check_holds(&format!("L30#{n}"), raised_nothing);
     }
 }

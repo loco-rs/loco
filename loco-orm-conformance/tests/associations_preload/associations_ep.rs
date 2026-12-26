@@ -343,7 +343,8 @@ async fn associations__test_preload_with_available_records_with_through_associat
     .await;
     check("L1356", &sql.statements.len());
     check("L1356/1:assert_equal", &sql.statements.len());
-    let held = loaded[0].essay_category().cloned();
+    let (held, reads) = capture(async { loaded[0].essay_category().cloned() }).await;
+    check("L1361", &(held.is_some() && reads.statements.is_empty()));
     check("L1362", &held.map(|c| categories.contains(&c)));
 }
 
@@ -386,8 +387,16 @@ async fn associations__test_preload_with_only_some_records_available_with_throug
     .await;
     check("L1374", &sql.statements.len());
     check("L1374/1:assert_equal", &sql.statements.len());
-    check("L1378/0:assert_same", &loaded[0].essay_category().cloned());
-    check("L1378/2:assert_equal", &loaded[1].essay_category().cloned());
+    let ((of_mary, of_dave), reads) = capture(async {
+        (
+            loaded[0].essay_category().cloned(),
+            loaded[1].essay_category().cloned(),
+        )
+    })
+    .await;
+    check("L1378", &reads.statements.len());
+    check("L1378/0:assert_same", &of_mary);
+    check("L1378/2:assert_equal", &of_dave);
 }
 
 #[tokio::test]

@@ -194,7 +194,13 @@ async fn autosave_association__test_assign_ids_with_cpk_for_two_models() {
         .on(&tx)
         .await
         .unwrap();
-    check("L1002", &rel_of("Cpk::Book", &before));
+    check(
+        "L1002",
+        &rel_of(
+            "Cpk::Book",
+            &before.iter().map(|b| &**b).collect::<Vec<&CrBook>>(),
+        ),
+    );
     order
         .assoc(CrOrder::books)
         .set_ids(book_ids)
@@ -214,8 +220,20 @@ async fn autosave_association__test_assign_ids_with_cpk_for_two_models() {
         &held.iter().map(|b| (b.author_id, b.id)).collect::<Vec<_>>(),
     );
     check("L1009", &held.len());
-    check("L1010", &rel_of("Cpk::Book", &held));
-    check("L1011", &rel_of("Cpk::Book", &held));
+    check(
+        "L1010",
+        &rel_of(
+            "Cpk::Book",
+            &held.iter().map(|b| &**b).collect::<Vec<&CrBook>>(),
+        ),
+    );
+    check(
+        "L1011",
+        &rel_of(
+            "Cpk::Book",
+            &held.iter().map(|b| &**b).collect::<Vec<&CrBook>>(),
+        ),
+    );
 }
 
 #[tokio::test]
