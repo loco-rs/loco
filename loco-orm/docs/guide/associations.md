@@ -843,8 +843,8 @@ ask of a relation, which is a query; a `Collection` has it ([section 7.1](#71-ca
 | `dependent = delete_all` | the same | one `DELETE`, no hooks | `:delete_all`; `:delete` on a `has_one` or `belongs_to` |
 | `dependent = nullify` | `has_one`, `has_many` | one `UPDATE .. SET NULL` | `:nullify` |
 | `dependent = restrict` | `has_one`, `has_many` | refuse with a foreign-key violation | none |
-| `dependent = restrict_with_error`, `restrict_with_exception` | `has_one`, `has_many` | refuse, see [below](#83-restrict_with_error-and-restrict_with_exception) | the same |
-| `dependent = destroy_async` | all but `has_and_belongs_to_many` | destroy the rows in a job, see [below](#84-dependent--destroy_async) | `:destroy_async` |
+| `dependent = restrict_with_error`, `restrict_with_exception` | `has_one`, `has_many` | refuse, see [below](#85-restrict_with_error-and-restrict_with_exception) | the same |
+| `dependent = destroy_async` | all but `has_and_belongs_to_many` | destroy the rows in a job, see [below](#86-dependent--destroy_async) | `:destroy_async` |
 | `counter_cache = field` | `belongs_to`, `has_many` | the count column on the parent: a `belongs_to` keeps it; a `has_many` names it to read it, to reset it, and to keep it when the `belongs_to` does not | `counter_cache:` |
 | `touch`, `touch = field` | `belongs_to` (`touch` also on `has_one`) | bump the parent's `updated_at`, and `field`, on write | `touch:` |
 | `scope = function` | all | a typed refinement of the target's query, for example a default order | scope lambda |
@@ -1043,7 +1043,7 @@ The `n_plus_one_only` mode and propagation into nested includes are [association
 | `record.assoc(R).push(&target).on(db)`, `.delete(&target).on(db)`, `.replace(&targets).on(db)`, `.set_ids(ids).on(db)` | write a collection ([section 2.7](#27-what-recordassocrel-answers)) |
 | `Query::<M>::ancestors_of(key, parent, root)`, `descendants_of(..)` | recursive queries on a self-relation ([section 4.3](#43-self-joins)) |
 
-### 8.3 `restrict_with_error` and `restrict_with_exception`
+### 8.5 `restrict_with_error` and `restrict_with_exception`
 
 `dependent = restrict_with_error` refuses the delete and files a `base` error ("Cannot delete record because
 dependent locks exist"): `destroy` returns it as `Error::Validation`, and `try_destroy` answers `Ok(false)` as
@@ -1051,7 +1051,7 @@ Rails' `destroy` returns false. `dependent = restrict_with_exception` is `Error:
 (label `delete_restricted`, "Cannot delete record because of dependent docks"), Rails' `DeleteRestrictionError`;
 `try_destroy` does not swallow it. `dependent = restrict` keeps answering a foreign-key violation.
 
-### 8.4 `dependent = destroy_async`
+### 8.6 `dependent = destroy_async`
 
 Rails' `dependent: :destroy_async`: destroying the owner does not destroy its children in the same transaction.
 Once that transaction commits, a `DestroyJob` (the children's model, table and keys; `job.run(&db)` destroys them,
