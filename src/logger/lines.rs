@@ -303,7 +303,8 @@ mod tests {
             self.written
                 .send(String::from_utf8(data.to_vec()).unwrap())
                 .unwrap();
-            self.go.recv().unwrap();
+            // Not for ever: a test that fails would never end.
+            let _ = self.go.recv_timeout(Duration::from_secs(10));
             Ok(data.len())
         }
         fn flush(&mut self) -> io::Result<()> {
