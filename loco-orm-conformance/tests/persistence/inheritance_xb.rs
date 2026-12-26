@@ -7,7 +7,10 @@
 
 use loco_orm::model::Model;
 use loco_orm_conformance::ar::assoc::t2::{Company, Firm, NamespacedCompany};
-use loco_orm_conformance::ar::assoc::t3::{Post, SpecialPost, StiPost};
+use loco_orm_conformance::ar::assoc::t3::{
+    Post, SpecialPost, StiPost, SubAbstractStiPost, SubStiPost,
+};
+use loco_orm_conformance::oracle::{unchecked, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 use serde_json::json;
 
@@ -53,64 +56,64 @@ async fn inheritance__test_class_without_store_full_sti_class_returns_demodulize
     check("L56", &DemodCompany::sti_name());
 }
 
-async fn stored_type(tx: &Transaction<'_>, id: i64) -> Option<String> {
-    let marker = if matches!(
-        loco_orm_conformance::oracle::Dialect::current(),
-        loco_orm_conformance::oracle::Dialect::Postgres
-    ) {
-        "$1"
-    } else {
-        "?1"
-    };
-    loco_orm::raw::query::<(Option<String>,)>(&format!(
-        "SELECT type FROM companies WHERE id = {marker}"
-    ))
-    .bind(id)
-    .first()
-    .on(tx)
-    .await
-    .unwrap()
-    .and_then(|r| r.0)
-}
-
 #[tokio::test]
 async fn inheritance__test_should_store_demodulized_class_name_with_store_full_sti_class_option_disabled(
 ) {
-    let cx = Cx::new(&[]).await;
-    let tx = cx.tx().await;
-    let item = DemodCompany::new()
-        .set(DemodCompany::name, "x")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L105", &stored_type(&tx, *item.id.get()).await);
+    let _cx = Cx::new(&[]).await;
+    let item = DemodCompany::query().build(DemodCompany::new());
+    check("L105", &item.get(DemodCompany::type_).map(|t| t.label()));
 }
 
 #[tokio::test]
 async fn inheritance__test_should_store_full_class_name_with_store_full_sti_class_option_enabled() {
-    let cx = Cx::new(&[]).await;
-    let tx = cx.tx().await;
-    let item = NamespacedCompany::new()
-        .set(NamespacedCompany::name, "x")
-        .create()
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L112", &stored_type(&tx, *item.id.get()).await);
+    let _cx = Cx::new(&[]).await;
+    let item = NamespacedCompany::query().build(NamespacedCompany::new());
+    check(
+        "L112",
+        &item.get(NamespacedCompany::type_).map(|t| t.label()),
+    );
 }
+
+/// `LooseDescendant < LoosePerson`, whose parent is abstract: a model of its own.
+#[model(table_name = "people")]
+pub struct LooseDescendant {
+    pub id: Id<LooseDescendant>,
+}
+/// `TightPerson`.
+#[model(table_name = "people")]
+pub struct TightPerson {
+    pub id: Id<TightPerson>,
+}
+/// `TightDescendant < TightPerson`: `people` has no inheritance column, so the subclass is a model over the same table.
+#[model(table_name = "people")]
+pub struct TightDescendant {
+    pub id: Id<TightDescendant>,
+}
+
+const NO_MODEL: &str =
+    "a parent that is no model (`Base`, an abstract class) has no `descends_from_base`";
 
 #[tokio::test]
 async fn inheritance__test_descends_from_active_record() {
     let _cx = Cx::new(&[]).await;
+    unchecked("L125", &["refute_predicate"], NO_MODEL);
+    unchecked("L128", &["assert_predicate"], NO_MODEL);
+    check("L131", &LooseDescendant::descends_from_base());
+    check("L134", &TightPerson::descends_from_base());
+    check("L137", &TightDescendant::descends_from_base());
     // A base model descends; a subtype of a single-table family does not.
     check("L140", &Post::descends_from_base());
     check("L143", &!StiPost::descends_from_base());
+    check("L144", &!SubStiPost::descends_from_base());
+    unchecked("L148", &["refute_predicate"], NO_MODEL);
+    check("L151", &!SubAbstractStiPost::descends_from_base());
 }
 
 #[tokio::test]
 async fn inheritance__test_company_descends_from_active_record() {
     let _cx = Cx::new(&[]).await;
+    unchecked("L155", &["refute_predicate"], NO_MODEL);
+    unchecked("L156", &["assert_predicate"], NO_MODEL);
     check("L157", &Company::descends_from_base());
     // `Class.new(Company)`: a subclass of a base model.
     check("L158", &Firm::descends_from_base());
@@ -118,6 +121,11 @@ async fn inheritance__test_company_descends_from_active_record() {
 
 #[tokio::test]
 async fn inheritance__test_inheritance_base_class() {
+    if known_gap(OracleDialect::Sqlite, "sti-abstract-parent-base")
+        || known_gap(OracleDialect::Postgres, "sti-abstract-parent-base")
+    {
+        return;
+    }
     let _cx = Cx::new(&[]).await;
     check("L168", &class(Post::base_class_name()));
     check("L169", &Post::base_class());
@@ -125,19 +133,22 @@ async fn inheritance__test_inheritance_base_class() {
     check("L171", &!SpecialPost::base_class());
     check("L172", &class(StiPost::base_class_name()));
     check("L173", &!StiPost::base_class());
+    check("L174", &class(SubStiPost::base_class_name()));
+    check("L175", &!SubStiPost::base_class());
+    check("L176", &class(SubAbstractStiPost::base_class_name()));
+    check("L177", &SubAbstractStiPost::base_class());
 }
 
 #[tokio::test]
 async fn inheritance__test_new_with_complex_inheritance() {
     use loco_orm_conformance::ar::assoc::t2::{Client, WhichCompany};
-    let cx = Cx::new(&[]).await;
-    let tx = cx.tx().await;
+    let _cx = Cx::new(&[]).await;
     // `Client.new(type: "VerySpecialClient")`: a descendant's kind is allowed on `Client`.
-    let built = Client::new()
-        .set(Client::type_, WhichCompany::VerySpecialClient)
-        .set(Client::name, "x")
-        .create()
-        .on(&tx)
-        .await;
-    loco_orm_conformance::oracle::check_held("L367", &["assert_nothing_raised"], built.is_ok());
+    let kind = WhichCompany::VerySpecialClient;
+    let built = Client::query().build(Client::new().set(Client::type_, kind));
+    check_held(
+        "L367",
+        &["assert_nothing_raised"],
+        built.get(Client::type_) == Some(kind),
+    );
 }

@@ -5,7 +5,7 @@ use loco_orm::{Base, Cached};
 use loco_orm::{Db, Registry, ShardKey};
 use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::models::Post;
-use loco_orm_conformance::oracle::{check_held, Dialect};
+use loco_orm_conformance::oracle::{check_held, use_class, Dialect};
 use loco_orm_conformance::prelude::*;
 use std::sync::{Arc, Mutex};
 
@@ -233,31 +233,42 @@ async fn asynchronous_queries__test_multi_thread_pool_is_used_only_by_configurat
 
 // ---- connection_pool_test.rb: connection events, schema cache of a pool ------------------------------
 
-fn events(cx: &Cx, shard: ShardKey) -> Vec<loco_orm::ConnectEvent> {
+/// `@connection_test_model_class.name`: the recorder's class, by its full name.
+const TEST_MODEL: &str =
+    "ActiveRecord::ConnectionAdapters::ConnectionPoolThreadTest::ThreadConnectionTestModel";
+
+/// The payloads of `!connection.active_record` while `connect` registers the test model's database.
+fn events(cx: &Cx, connect: impl FnOnce(Registry, Db) -> Registry) -> Vec<loco_orm::ConnectEvent> {
     let seen = Arc::new(Mutex::new(Vec::new()));
     let sink = seen.clone();
-    let db = cx.db().clone();
-    let _registry = Registry::new()
-        .on_connect(move |event| sink.lock().unwrap().push(event.clone()))
-        .connect(Base("ConnectionTestModel"), shard, db);
-
+    let registry =
+        Registry::new().on_connect(move |event| sink.lock().unwrap().push(event.clone()));
+    let _registry = connect(registry, cx.db().clone());
     seen.lock().unwrap().clone()
+}
+
+/// `payload.keys.sort`: the names of the event's fields, as `Debug` writes them.
+fn keys(event: &loco_orm::ConnectEvent) -> Vec<Sym> {
+    let shown = format!("{event:?}");
+    let mut names: Vec<&str> = regex::Regex::new(r"(\w+): ")
+        .unwrap()
+        .captures_iter(&shown)
+        .map(|c| c.get(1).unwrap().as_str())
+        .collect();
+    names.sort_unstable();
+    names.into_iter().map(Sym::new).collect()
 }
 
 #[tokio::test]
 async fn connection_pool__test_connection_notification_is_called() {
     let cx = Cx::isolated_file(&["posts"]).await;
-    let payloads = events(&cx, ShardKey::DEFAULT);
-    check_held(
-        "L1124",
-        &["assert_equal"],
-        payloads.len() == 1 && !format!("{:?}", payloads[0].config).is_empty(),
-    );
-    check_held(
-        "L1125",
-        &["assert_equal"],
-        payloads[0].connection_name == "ConnectionTestModel",
-    );
+    use_class("ConnectionPoolThreadTest");
+    // `establish_connection :arunit`
+    let payloads = events(&cx, |registry, db| {
+        registry.connect(Base(TEST_MODEL), ShardKey::DEFAULT, db)
+    });
+    check("L1124", &keys(&payloads[0]));
+    check("L1125", &payloads[0].connection_name);
     check("L1126", &Sym::new(payloads[0].shard.0));
     check("L1127", &Sym::new(payloads[0].role));
 }
@@ -265,17 +276,13 @@ async fn connection_pool__test_connection_notification_is_called() {
 #[tokio::test]
 async fn connection_pool__test_connection_notification_is_called_for_shard() {
     let cx = Cx::isolated_file(&["posts"]).await;
-    let payloads = events(&cx, ShardKey::DEFAULT);
-    check_held(
-        "L1140",
-        &["assert_equal"],
-        payloads.len() == 1 && !format!("{:?}", payloads[0].config).is_empty(),
-    );
-    check_held(
-        "L1141",
-        &["assert_equal"],
-        payloads[0].connection_name == "ConnectionTestModel",
-    );
+    use_class("ConnectionPoolThreadTest");
+    // `connects_to shards: { default: { writing: :arunit } }`
+    let payloads = events(&cx, |registry, db| {
+        registry.connect(Base(TEST_MODEL), ShardKey("default"), db)
+    });
+    check("L1140", &keys(&payloads[0]));
+    check("L1141", &payloads[0].connection_name);
     check("L1142", &Sym::new(payloads[0].shard.0));
     check("L1143", &Sym::new(payloads[0].role));
 }
@@ -286,8 +293,8 @@ async fn connection_pool__test_sets_pool_schema_reflection() {
     let db = cx.db();
     db.columns_hash("posts").await.unwrap();
     check_held("L1151", &["assert"], db.columns_hash_cached("posts"));
-    // A pool with another schema reflection starts with an empty cache.
-    db.reset_column_information("posts");
+    // `pool.schema_reflection = SchemaReflection.new("does-not-exist")`: the pool starts over with an empty cache.
+    db.clear_schema_cache();
     check_held("L1154", &["refute"], !db.columns_hash_cached("posts"));
     db.columns_hash("posts").await.unwrap();
     check_held("L1157", &["assert"], db.columns_hash_cached("posts"));
@@ -298,14 +305,23 @@ async fn connection_pool__test_pool_sets_connection_schema_cache() {
     let cx = Cx::isolated_file(&["posts"]).await;
     let db = cx.db();
     let pool = db.connection_pool();
-    db.columns_hash("posts").await.unwrap();
+    let columns = db.columns_hash("posts").await.unwrap();
     let connection = pool.checkout().await.unwrap();
     let size = db.schema_cache_size();
     pool.with_connection(async |conn| {
         // A second, distinct connection sees the cache entry added before.
         check_held("L1166", &["refute_same"], conn.id() != connection.id());
-        check_held("L1170", &["assert_equal"], db.schema_cache_size() == size);
-        check_held("L1171", &["assert_same"], db.columns_hash_cached("posts"));
+        // The cache is the pool's: every connection reads the same one, and the same object from it.
+        check_held(
+            "L1170",
+            &["assert_equal"],
+            size > 0 && db.schema_cache_size() == size,
+        );
+        check_held(
+            "L1171",
+            &["assert_same"],
+            Arc::ptr_eq(&columns, &db.columns_hash("posts").await.unwrap()),
+        );
     })
     .await
     .unwrap();

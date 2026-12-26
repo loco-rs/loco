@@ -1,0 +1,994 @@
+row id	verdict	note
+binary__test_mixed_encoding	weaker	find for reload
+binary__test_load_save	weaker	the value before the save was not read
+bind_parameter__test_bind_from_join_in_subquery	ok	
+bind_parameter__test_bind_params_to_sql_with_unprepared_statements	ok	
+bind_parameter__test_nested_unprepared_statements	ok	
+boolean__test_boolean	weaker	nil was not given
+boolean__test_boolean_without_questionmark	weaker	compared by a panic
+calculations__test_should_sum_field	weaker	the async_* assertion was dropped or asked of the plain call
+calculations__test_should_sum_arel_attribute	weaker	the async_* assertion was dropped or asked of the plain call
+calculations__test_should_sum_with_qualified_name_on_loaded	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_should_average_field	weaker	the async_* assertion was dropped or asked of the plain call
+calculations__test_should_average_arel_attribute	weaker	the async_* assertion was dropped or asked of the plain call
+calculations__test_should_average_distinct_field	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_should_resolve_aliased_attributes	ok	
+calculations__test_should_return_decimal_average_of_integer_field	ok	
+calculations__test_should_return_integer_average_if_db_returns_such	ok	
+calculations__test_should_return_float_average_if_db_returns_such	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_should_return_decimal_average_if_db_returns_such	ok	
+calculations__test_should_return_nil_as_average	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_should_get_maximum_of_field	weaker	the async_* assertion was dropped or asked of the plain call
+calculations__test_should_get_maximum_of_arel_attribute	weaker	the async_* assertion was dropped or asked of the plain call
+calculations__test_should_get_maximum_of_field_with_include	weaker	the async_* assertion was dropped or asked of the plain call
+calculations__test_should_get_maximum_of_arel_attribute_with_include	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_should_get_minimum_of_field	weaker	the async_* assertion was dropped or asked of the plain call
+calculations__test_should_get_minimum_of_arel_attribute	weaker	the async_* assertion was dropped or asked of the plain call
+calculations__test_should_group_by_field	weaker	the async_* assertion was dropped or asked of the plain call
+calculations__test_should_group_by_arel_attribute	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_should_group_by_multiple_fields	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_should_group_by_multiple_fields_when_table_name_is_too_long	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_should_group_by_summed_field	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_should_group_by_distinct_summed_field	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_group_by_multiple_same_field	missing	grouped-merge
+calculations__test_should_generate_valid_sql_with_joins_and_group	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_should_calculate_against_given_relation	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_should_not_use_alias_for_grouped_field	ok	
+calculations__test_should_order_by_grouped_field	ok	
+calculations__test_should_order_by_calculation	ok	
+calculations__test_should_limit_calculation	ok	
+calculations__test_should_limit_calculation_with_offset	ok	
+calculations__test_order_should_apply_before_count	ok	
+calculations__test_limit_should_apply_before_count	ok	
+calculations__test_limit_should_apply_before_count_arel_attribute	ok	
+calculations__test_count_should_shortcut_with_limit_zero	weaker	an assertion was not asked
+calculations__test_limit_is_kept	weaker	an assertion was not asked
+calculations__test_offset_is_kept	weaker	an assertion was not asked
+calculations__test_limit_with_offset_is_kept	weaker	an assertion was not asked
+calculations__test_no_limit_no_offset	weaker	an assertion was not asked
+calculations__test_no_order_by_when_counting_all	weaker	an assertion was not asked
+calculations__test_apply_distinct_in_count	missing	grouped-distinct-count
+calculations__test_count_with_eager_loading_and_custom_order	ok	
+calculations__test_count_with_eager_loading_and_custom_select_and_order	ok	
+calculations__test_count_with_eager_loading_and_custom_order_and_distinct	ok	
+calculations__test_distinct_count_with_order_and_limit	ok	
+calculations__test_distinct_count_with_order_and_offset	ok	
+calculations__test_distinct_count_with_order_and_limit_and_offset	ok	
+calculations__test_distinct_joins_count_with_order_and_limit	ok	
+calculations__test_distinct_joins_count_with_order_and_offset	ok	
+calculations__test_distinct_joins_count_with_order_and_limit_and_offset	ok	
+calculations__test_distinct_joins_count_with_group_by	missing	grouped-distinct-count
+calculations__test_distinct_count_with_group_by_and_order_and_limit	missing	grouped-distinct-count
+calculations__test_count_for_a_composite_primary_key_model	ok	
+calculations__test_group_by_count_for_a_composite_primary_key_model	weaker	an assertion was not asked
+calculations__test_count_for_a_composite_primary_key_model_with_includes_and_references	weaker	an assertion was not asked
+calculations__test_group_by_a_belongs_to_association_with_a_composite_primary_key_model	weaker	an assertion was not asked
+calculations__test_should_group_by_summed_field_having_condition	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_should_group_by_summed_field_having_condition_from_select	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_should_group_by_summed_association	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_should_sum_field_with_conditions	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_should_return_zero_if_sum_conditions_return_nothing	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_sum_should_return_valid_values_for_decimals	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_should_group_by_summed_field_with_conditions	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_should_group_by_summed_field_with_conditions_and_having	weaker	the async_* assertion was dropped or asked of the plain call
+calculations__test_should_group_by_fields_with_table_alias	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_should_calculate_with_invalid_field	ok	
+calculations__test_should_calculate_grouped_with_invalid_field	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_should_calculate_grouped_association_with_invalid_field	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_should_group_by_association_with_non_numeric_foreign_key	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_should_calculate_grouped_association_with_foreign_key_option	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_should_sum_scoped_field	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_should_sum_scoped_field_with_from	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_should_sum_scoped_field_with_conditions	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_should_group_by_scoped_field	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_should_count_selected_field_with_include	ok	
+calculations__test_should_not_perform_joined_include_by_default	ok	
+calculations__test_should_perform_joined_include_when_referencing_included_tables	ok	
+calculations__test_should_count_scoped_select	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_should_count_scoped_select_with_options	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_should_count_manual_select_with_include	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_should_count_manual_select_with_count_all	ok	
+calculations__test_should_count_with_manual_distinct_select_and_distinct	ok	
+calculations__test_should_count_manual_select_with_group_with_count_all	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_should_count_manual_with_count_all	ok	
+calculations__test_count_selected_arel_attribute	ok	
+calculations__test_count_with_column_parameter	ok	
+calculations__test_count_with_arel_attribute	ok	
+calculations__test_count_with_arel_star	ok	
+calculations__test_count_with_distinct	ok	
+calculations__test_count_with_aliased_attribute	ok	
+calculations__test_count_with_column_and_options_parameter	ok	
+calculations__test_should_count_field_in_joined_table	ok	
+calculations__test_count_arel_attribute_in_joined_table_with	ok	
+calculations__test_count_selected_arel_attribute_in_joined_table	ok	
+calculations__test_should_count_field_in_joined_table_with_group_by	ok	
+calculations__test_should_count_field_in_joined_table_with_group_by_when_tables_share_column_names	weaker	an assertion was not asked
+calculations__test_should_count_field_of_root_table_with_conflicting_group_by_column	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_count_with_no_parameters_isnt_deprecated	ok	
+calculations__test_count_with_order	ok	
+calculations__test_count_with_reverse_order	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_count_with_where_and_order	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_count_with_empty_in	weaker	the async_* assertion was dropped or asked of the plain call
+calculations__test_should_sum_expression	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_sum_expression_returns_zero_when_no_records_to_sum	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_no_queries_for_empty_relation_on_count	weaker	an assertion was not asked
+calculations__test_no_queries_for_empty_relation_on_sum	weaker	an assertion was not asked
+calculations__test_no_queries_for_empty_relation_on_average	weaker	an assertion was not asked
+calculations__test_no_queries_for_empty_relation_on_minimum	weaker	an assertion was not asked
+calculations__test_no_queries_for_empty_relation_on_maximum	weaker	an assertion was not asked
+calculations__test_maximum_with_not_auto_table_name_prefix_if_column_included	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_minimum_with_not_auto_table_name_prefix_if_column_included	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_sum_with_not_auto_table_name_prefix_if_column_included	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_sum_with_grouped_calculation	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_distinct_is_honored_when_used_with_count_operation_after_group	ok	
+calculations__test_pluck	weaker	the async_* assertion was dropped or asked of the plain call
+calculations__test_pluck_with_empty_in	weaker	the async_* assertion was dropped or asked of the plain call
+calculations__test_pluck_without_column_names	ok	
+calculations__test_pluck_type_cast	ok	
+calculations__test_pluck_type_cast_with_conflict_column_names	ok	
+calculations__test_pluck_type_cast_with_joins_without_table_name_qualified_column	ok	
+calculations__test_pluck_type_cast_with_left_joins_without_table_name_qualified_column	ok	
+calculations__test_pluck_type_cast_with_eager_load_without_table_name_qualified_column	ok	
+calculations__test_pluck_and_distinct	ok	
+calculations__test_pluck_in_relation	ok	
+calculations__test_pluck_on_aliased_attribute	ok	
+calculations__test_pluck_with_qualified_column_name	ok	
+calculations__test_pluck_auto_table_name_prefix	ok	
+calculations__test_pluck_if_table_included	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_pluck_not_auto_table_name_prefix_if_column_joined	ok	
+calculations__test_pluck_with_selection_clause	ok	
+calculations__test_pluck_with_hash_argument	ok	
+calculations__test_ids	ok	
+calculations__test_ids_for_a_composite_primary_key	ok	
+calculations__test_pluck_for_a_composite_primary_key	ok	
+calculations__test_ids_for_a_composite_primary_key_with_scope	ok	
+calculations__test_ids_with_scope	ok	
+calculations__test_ids_on_relation	ok	
+calculations__test_ids_with_contradicting_scope	weaker	the async_* assertion was dropped or asked of the plain call
+calculations__test_ids_with_join	ok	
+calculations__test_ids_with_polymorphic_relation_join	weaker	the async_* assertion was dropped or asked of the plain call
+calculations__test_ids_with_eager_load	ok	
+calculations__test_ids_with_preload	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_ids_with_includes	ok	
+calculations__test_ids_with_includes_and_non_primary_key_order	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_ids_with_includes_and_scope	ok	
+calculations__test_ids_with_includes_and_table_scope	ok	
+calculations__test_ids_with_includes_limit_and_empty_result	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_ids_with_includes_offset	ok	
+calculations__test_pluck_with_includes_limit_and_empty_result	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_pluck_with_includes_offset	ok	
+calculations__test_pluck_with_join	ok	
+calculations__test_pluck_with_join_alias	ok	
+calculations__test_group_by_with_order_by_virtual_count_attribute	ok	
+calculations__test_group_by_with_limit	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_group_by_with_offset	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_group_by_with_limit_and_offset	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_group_by_with_quoted_count_and_order_by_alias	ok	
+calculations__test_pluck_not_auto_table_name_prefix_if_column_included	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_pluck_multiple_columns	ok	
+calculations__test_pluck_with_multiple_columns_and_selection_clause	ok	
+calculations__test_pluck_with_line_endings	ok	
+calculations__test_pluck_with_multiple_columns_and_includes	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_pluck_with_reserved_words	ok	
+calculations__test_pluck_replaces_select_clause	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_pluck_functions_with_alias	ok	
+calculations__test_pluck_functions_without_alias	ok	
+calculations__test_calculation_with_polymorphic_relation	weaker	the async_* assertion was dropped or asked of the plain call
+calculations__test_pluck_joined_with_polymorphic_relation	weaker	the async_* assertion was dropped or asked of the plain call
+calculations__test_pluck_loaded_relation_aliased_attribute	ok	
+calculations__test_pick_one	weaker	the async_* assertion was dropped or asked of the plain call
+calculations__test_pick_two	weaker	the async_* assertion was dropped or asked of the plain call
+calculations__test_pick_delegate_to_all	ok	
+calculations__test_pick_loaded_relation_aliased_attribute	ok	
+calculations__test_grouped_calculation_with_polymorphic_relation	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_calculation_grouped_by_association_doesnt_error_when_no_records_have_association	missing	group-by-relation-nil
+calculations__test_should_reference_correct_aliases_while_joining_tables_of_has_many_through_association	ok	
+calculations__test_having_with_strong_parameters	weaker	L1508 left out silently
+calculations__test_group_by_attribute_with_custom_type	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_aggregate_attribute_on_enum_type	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_minimum_and_maximum_on_non_numeric_type	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_minimum_and_maximum_on_time_attributes	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+calculations__test_select_avg_with_group_by_as_virtual_attribute_with_sql	ok	
+calculations__test_select_avg_with_group_by_as_virtual_attribute_with_ar	ok	
+calculations__test_select_avg_with_joins_and_group_by_as_virtual_attribute_with_sql	ok	
+calculations__test_select_avg_with_joins_and_group_by_as_virtual_attribute_with_ar	ok	
+calculations__test_group_alias_is_properly_quoted	weaker	another call than Rails' (select(sum(..)), left join for includes, update for update_columns, ..)
+callbacks__test_initialize	ok	
+callbacks__test_find	ok	
+callbacks__test_new_valid	ok	
+callbacks__test_existing_valid	ok	
+callbacks__test_create	ok	
+callbacks__test_validate_on_create	ok	
+callbacks__test_validate_on_contextual_create	ok	
+callbacks__test_update	ok	
+callbacks__test_validate_on_update	ok	
+callbacks__test_validate_on_contextual_update	ok	
+callbacks__test_destroy	ok	
+callbacks__test_delete	ok	
+callbacks__test_before_create_throwing_abort	weaker	valid? was left out; only is_ok() of the write was read; after_* flags were one
+callbacks__test_before_save_throwing_abort	weaker	valid?, the RecordInvalid block and the before_save halt were left out; exc.record is unchecked (Error::Aborted has no record)
+callbacks__test_before_update_throwing_abort	weaker	valid? was left out; only is_ok() of the write was read; after_* flags were one
+callbacks__test_before_destroy_throwing_abort	weaker	exc.record compared the fixture with itself; now model and key of the error
+callbacks__test_callback_throwing_abort	ok	
+callbacks__test_inheritance_of_callbacks	ok	
+coders__json__test_returns_nil_if_nil_given	weaker	through a Json column, not the coder; JsonText added
+coders__json__test_dump_does_not_html_escape	weaker	through a Json column, not the coder; JsonText added
+collection_cache_key__test_cache_key_for_relation_with_custom_select_and_limit	ok	
+column_alias__test_column_alias	ok	
+column_definition__test_should_not_include_default_clause_when_default_is_null	ok	
+column_definition__test_should_include_default_clause_when_default_is_present	ok	
+column_definition__test_should_specify_not_null_if_null_option_is_false	ok	
+comment__test_add_index_with_comment_later	ok	
+comment__test_add_comment_to_column	ok	
+comment__test_remove_comment_from_column	ok	
+comment__test_change_table_comment	ok	
+comment__test_change_table_comment_to_nil	ok	
+comment__test_change_column_comment	ok	
+comment__test_change_column_comment_to_nil	ok	
+comment__test_comment_on_primary_key	ok	
+connection_adapters__connection_handler__test_validates_db_configuration_and_raises_on_invalid_adapter	ok	
+connection_adapters__connection_handlers_multi_db__test_loading_relations_with_multi_db_connections	weaker	raw SQL; now a model relation built in the block and loaded after it
+connection_adapters__connection_handlers_multi_db__test_switching_connections_with_database_symbol_uses_default_role	weaker	configuration was read back as written, opaque values skipped; now the open file and named checks
+connection_adapters__connection_handlers_multi_db__test_switching_connections_with_database_hash_uses_passed_role_and_database	weaker	configuration was read back as written, opaque values skipped; now the open file and named checks
+connection_adapters__connection_handlers_multi_db__test_connects_to_with_single_configuration	weaker	configuration was read back as written, opaque values skipped; now the open file and named checks
+connection_adapters__connection_handlers_multi_db__test_connects_to_using_top_level_key_in_two_level_config	weaker	configuration was read back as written, opaque values skipped; now the open file and named checks
+connection_adapters__connection_handlers_multi_db__test_connects_to_returns_array_of_established_connections	weaker	configuration was read back as written, opaque values skipped; now the open file and named checks
+connection_adapters__connection_handlers_sharding_db__test_establishing_a_connection_in_connected_to_block_uses_current_role_and_shard	weaker	raw SQL for Person.first / create! / where.take / find_by; swap named some bases instead of all
+connection_adapters__connection_handlers_sharding_db__test_retrieves_proper_connection_with_nested_connected_to	ok	
+connection_adapters__connection_handlers_sharding_db__test_default_shard_is_chosen_by_first_key_or_default	ok	
+connection_adapters__connection_handlers_sharding_db__test_same_shards_across_clusters	weaker	raw SQL for Person.first / create! / where.take / find_by; swap named some bases instead of all
+connection_adapters__connection_handlers_sharding_db__test_sharding_separation	weaker	raw SQL for Person.first / create! / where.take / find_by; swap named some bases instead of all
+connection_adapters__connection_swapping_nested__test_prevent_writes_can_be_changed_granularly	weaker	ActiveRecord::Base was the primary base
+connection_adapters__connection_swapping_nested__test_application_record_prevent_writes_can_be_changed	weaker	ApplicationRecord was an ordinary base
+connection_adapters__merge_and_resolve_default_url_config__test_invalid_string_config	ok	
+connection_adapters__merge_and_resolve_default_url_config__test_invalid_symbol_config	ok	
+connection_adapters__merge_and_resolve_default_url_config__test_resolver_with_database_uri_and_current_env_symbol_key	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
+connection_adapters__merge_and_resolve_default_url_config__test_resolver_with_database_uri_and_current_env_symbol_key_and_rails_env	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
+connection_adapters__merge_and_resolve_default_url_config__test_resolver_with_nil_database_url_and_current_env	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
+connection_adapters__merge_and_resolve_default_url_config__test_resolver_with_database_uri_and_current_env_symbol_key_and_rack_env	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
+connection_adapters__merge_and_resolve_default_url_config__test_resolver_with_database_uri_and_known_key	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
+connection_adapters__merge_and_resolve_default_url_config__test_resolver_with_database_uri_and_multiple_envs	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
+connection_adapters__merge_and_resolve_default_url_config__test_resolver_with_database_uri_and_unknown_symbol_key	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
+connection_adapters__merge_and_resolve_default_url_config__test_resolver_with_database_uri_and_supplied_url	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
+connection_adapters__merge_and_resolve_default_url_config__test_resolver_with_database_uri_containing_only_database_name	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
+connection_adapters__merge_and_resolve_default_url_config__test_http_url	ok	
+connection_adapters__merge_and_resolve_default_url_config__test_https_url	ok	
+connection_adapters__merge_and_resolve_default_url_config__test_environment_does_not_exist_in_config_url_does_exist	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
+connection_adapters__merge_and_resolve_default_url_config__test_url_with_hyphenated_scheme	missing	gap url-over-adapter
+connection_adapters__merge_and_resolve_default_url_config__test_string_connection	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
+connection_adapters__merge_and_resolve_default_url_config__test_url_sub_key	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
+connection_adapters__merge_and_resolve_default_url_config__test_url_removed_from_hash	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
+connection_adapters__merge_and_resolve_default_url_config__test_url_with_equals_in_query_value	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
+connection_adapters__merge_and_resolve_default_url_config__test_hash	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
+connection_adapters__merge_and_resolve_default_url_config__test_blank	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
+connection_adapters__merge_and_resolve_default_url_config__test_blank_with_database_url	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
+connection_adapters__merge_and_resolve_default_url_config__test_blank_with_database_url_with_rails_env	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
+connection_adapters__merge_and_resolve_default_url_config__test_blank_with_database_url_with_rack_env	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
+connection_adapters__merge_and_resolve_default_url_config__test_database_url_with_ipv6_host_and_port	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
+connection_adapters__merge_and_resolve_default_url_config__test_url_sub_key_with_database_url	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
+connection_adapters__merge_and_resolve_default_url_config__test_no_url_sub_key_with_database_url_doesnt_trample_other_envs	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
+connection_adapters__merge_and_resolve_default_url_config__test_merge_no_conflicts_with_database_url	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
+connection_adapters__merge_and_resolve_default_url_config__test_merge_conflicts_with_database_url	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
+connection_adapters__merge_and_resolve_default_url_config__test_merge_no_conflicts_with_database_url_and_adapter	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
+connection_adapters__merge_and_resolve_default_url_config__test_merge_no_conflicts_with_database_url_and_numeric_max_connections	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
+connection_adapters__merge_and_resolve_default_url_config__test_tiered_configs_with_database_url	missing	gap database-url-tiered
+connection_adapters__merge_and_resolve_default_url_config__test_separate_database_env_vars	missing	gap database-url-tiered
+connection_adapters__merge_and_resolve_default_url_config__test_does_not_change_other_environments	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
+connection_adapters__merge_and_resolve_default_url_config__test_protocol_adapter_mapping_is_used_and_can_be_updated	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
+connection_adapters__merge_and_resolve_default_url_config__test_protocol_adapter_mapping_translates_underscores_to_dashes	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
+connection_adapters__merge_and_resolve_default_url_config__test_protocol_adapter_mapping_handles_sqlite3_file_urls	weaker	adapter was a constant or from the input, DATABASE_URL / RAILS_ENV / RACK_ENV not all given; now resolved as Rails does
+connection_adapters__schema_cache__test_marshal_dump_and_load	weaker	clone() instead of dump and load
+connection_adapters__schema_cache__test_encode_with_sorts_members	weaker	compared no members, nothing unsorted was given
+connection_pool__test_checkout_after_close	ok	
+connection_pool__test_released_connection_moves_between_threads	ok	
+connection_pool__test_with_connection	weaker	held(true) for the block argument; unchecked with a reason
+connection_pool__test_new_connection_no_query	ok	
+connection_pool__test_active_connection_in_use	ok	
+connection_pool__test_full_pool_exception	missing	gap error-connection-pool
+connection_pool__test_reap_and_active	ok	
+connection_pool__test_reap_inactive	ok	
+connection_pool__test_inactive_are_returned_from_dead_thread	ok	
+connection_pool__test_idle_timeout_configuration	weaker	flush with an explicit limit (or None, which does nothing) instead of the pool's own idle_timeout
+connection_pool__test_min_connections_configuration	ok	
+connection_pool__test_idle_timeout_configuration_with_min_connections	weaker	flush with an explicit limit (or None, which does nothing) instead of the pool's own idle_timeout
+connection_pool__test_disable_flush	weaker	flush with an explicit limit (or None, which does nothing) instead of the pool's own idle_timeout
+connection_pool__test_flush	ok	
+connection_pool__test_flush_bang	ok	
+connection_pool__test_automatic_activation	ok	
+connection_pool__test_prepopulate	ok	
+connection_pool__test_preconnect	ok	
+connection_pool__test_max_age	ok	
+connection_pool__test_max_age_with_jitter	ok	
+connection_pool__test_jitter_evaluation	ok	
+connection_pool__test_explicit_retirement	ok	
+connection_pool__test_keepalive	ok	
+connection_pool__test_keepalive_notices_problems	weaker	same raw connection was only connected?
+connection_pool__test_remove_connection	weaker	in_use? was held(true); the count compared with itself
+connection_pool__test_remove_connection_for_thread	ok	
+connection_pool__test_active_connection	ok	
+connection_pool__test_checkout_behavior	ok	
+connection_pool__test_checkout_order_is_lifo	ok	
+connection_pool__test_automatic_reconnect_restores_after_disconnect	ok	
+connection_pool__test_automatic_reconnect_can_be_disabled	ok	
+connection_pool__test_disconnect_closes_in_use_connections_when_checkin_fails	ok	
+connection_pool__test_disconnect_continues_when_connection_disconnect_fails	ok	
+connection_pool__test_sequential_maintenance_loop_is_incremental	ok	
+connection_pool__test_sequential_maintenance_can_run_inline	ok	
+connection_pool__test_connection_notification_is_called	weaker	payload keys and class name were not compared with the record
+connection_pool__test_connection_notification_is_called_for_shard	weaker	payload keys and class name were not compared with the record
+connection_pool__test_sets_pool_schema_reflection	weaker	one table forgotten instead of a new cache
+connection_pool__test_pool_sets_connection_schema_cache	weaker	same columns object was only cached?
+connection_pool__test_non_bang_disconnect_and_clear_reloadable_connections_throw_exception_if_threads_dont_return_their_conns	missing	gap error-connection-pool
+connection_pool__test_bang_versions_of_disconnect_and_clear_reloadable_connections_if_unable_to_acquire_all_connections_proceed_anyway	ok	
+connection_pool__test_connection_pool_stat	ok	
+connection_pool__test_public_connections_access_threadsafe	ok	
+connection_pool__test_role_and_shard_is_returned	ok	
+connection_pool__test_pin_connection_always_returns_the_same_connection	ok	
+connection_pool__test_pin_connection_connected	ok	
+connection_pool__test_pin_connection_synchronize_the_connection	ok	
+connection_pool__test_pin_connection_opens_a_transaction	ok	
+connection_pool__test_unpin_connection_returns_whether_transaction_has_been_rolledback	ok	
+connection_pool__test_pin_connection_nesting	ok	
+connection_pool__test_pin_connection_nesting_lock	ok	
+connection_pool__test_pin_connection_nesting_lock_inverse	ok	
+connection_pool__test_inspect_does_not_show_secrets	ok	
+connection_pool__test_checkout_callback_error_does_not_affect_permanent_lease_and_active_connection_state	ok	
+connection_pool__test_unlimited_connections_with_nil	ok	
+connection_pool__test_unlimited_connections_with_negative_one	ok	
+connection_pool__test_zero_connections_means_zero_limit	ok	
+connection_pool__test_unlimited_connections_stat_reports_nil_size	ok	
+connection_pool__test_disconnect_and_clear_reloadable_connections_are_able_to_preempt_other_waiting_threads_2	ok	
+connection_pool__test_clear_reloadable_connections_creates_new_connections_for_waiting_threads_if_necessary_2	ok	
+connection_pool__test_full_pool_blocks_2	ok	
+connection_pool__test_removing_releases_latch_2	ok	
+connection_pool__test_checkout_fairness_2	ok	
+connection_pool__test_checkout_fairness_by_group_2	ok	
+connection_pool__test_concurrent_connection_establishment_2	ok	
+connection_pool__test_checkout_queues_behind_maintenance_connections_2	ok	
+connection_pool__test_checkout_queued_behind_maintenance_respects_checkout_timeout	ok	
+connection_pool__test_disconnect_and_clear_reloadable_connections_attempt_to_wait_for_threads_to_return_their_conns_2	ok	
+database_configurations__hash_config__test_pool_config_works_without_deprecation	ok	
+database_configurations__hash_config__test_pool_is_deprecated	weaker	L15 was named in the file header only
+database_configurations__hash_config__test_raises_when_pool_and_max_connections_have_different_values	weaker	match: of the message not checked
+database_configurations__hash_config__test_allows_pool_and_max_connections_when_same_value	ok	
+database_configurations__hash_config__test_raises_when_pool_and_min_connections_are_set	weaker	match: of the message not checked
+database_configurations__hash_config__test_max_age_default_when_nil	ok	
+database_configurations__hash_config__test_max_age_overrides_with_value	ok	
+database_configurations__hash_config__test_when_no_max_age_uses_default	ok	
+database_configurations__hash_config__test_keepalive_default_when_nil	ok	
+database_configurations__hash_config__test_keepalive_overrides_with_value	ok	
+database_configurations__hash_config__test_when_no_keepalive_uses_default	ok	
+database_configurations__hash_config__test_keepalive_false_disables_it	ok	
+database_configurations__hash_config__test_keepalive_zero_disables_it	ok	
+database_configurations__hash_config__test_max_connections_unlimited_when_nil	ok	
+database_configurations__hash_config__test_max_connections_unlimited_when_negative_one	ok	
+database_configurations__hash_config__test_max_connections_zero_means_zero	ok	
+database_configurations__hash_config__test_max_connections_overrides_with_value	ok	
+database_configurations__hash_config__test_when_no_max_connections_uses_default	ok	
+database_configurations__hash_config__test_max_threads_fallback_when_unlimited_connections	ok	
+database_configurations__hash_config__test_max_threads_fallback_when_negative_connections	ok	
+database_configurations__hash_config__test_min_connections_default_when_nil	ok	
+database_configurations__hash_config__test_min_connections_overrides_with_value	ok	
+database_configurations__hash_config__test_when_no_min_connections_uses_default	ok	
+database_configurations__hash_config__test_min_threads_with_value	ok	
+database_configurations__hash_config__test_min_threads_default	ok	
+database_configurations__hash_config__test_max_threads_with_value	ok	
+database_configurations__hash_config__test_max_threads_default_uses_max_connections_default	ok	
+database_configurations__hash_config__test_max_threads_uses_max_connections_when_set	ok	
+database_configurations__hash_config__test_max_queue_is_max_threads_multiplied_by_4	ok	
+database_configurations__hash_config__test_checkout_timeout_default_when_nil	ok	
+database_configurations__hash_config__test_checkout_timeout_overrides_with_value	ok	
+database_configurations__hash_config__test_when_no_checkout_timeout_uses_default	ok	
+database_configurations__hash_config__test_reaping_frequency_default_when_nil	ok	
+database_configurations__hash_config__test_reaping_frequency_overrides_with_value	ok	
+database_configurations__hash_config__test_when_no_reaping_frequency_uses_default	ok	
+database_configurations__hash_config__test_reaping_frequency_is_reduced_for_low_keepalive	ok	
+database_configurations__hash_config__test_idle_timeout_default_when_nil	ok	
+database_configurations__hash_config__test_idle_timeout_overrides_with_value	ok	
+database_configurations__hash_config__test_when_no_idle_timeout_uses_default	ok	
+database_configurations__hash_config__test_idle_timeout_nil_when_less_than_or_equal_to_zero	ok	
+database_configurations__hash_config__test_default_schema_dump_value	weaker	the setting was read back instead of the dump file name
+database_configurations__hash_config__test_schema_dump_value_set_to_filename	weaker	the setting was read back instead of the dump file name
+database_configurations__hash_config__test_schema_dump_value_set_to_nil	ok	
+database_configurations__hash_config__test_schema_dump_value_set_to_false	ok	
+database_configurations__hash_config__test_database_tasks_defaults_to_true	ok	
+database_configurations__hash_config__test_database_tasks_overrides_with_value	ok	
+database_configurations__hash_config__test_schema_cache_path_default_for_primary	ok	
+database_configurations__hash_config__test_schema_cache_path_default_for_custom_name	ok	
+database_configurations__hash_config__test_schema_cache_path_default_for_different_db_dir	ok	
+database_configurations__hash_config__test_schema_cache_path_configuration_hash	ok	
+database_configurations__hash_config__test_lazy_schema_cache_path	ok	
+database_configurations__hash_config__test_lazy_schema_cache_path_uses_default_if_config_is_not_present	ok	
+database_configurations__hash_config__test_validate_checks_the_adapter_exists	weaker	parsed a URL; now resolves the adapter name
+database_configurations__hash_config__test_inspect_does_not_show_secrets	weaker	another type (ConnectOptions), shown parts not checked
+database_configurations__hash_config__test_seeds_defaults_to_primary	ok	
+database_configurations__resolver__test_url_invalid_adapter	missing	gap connect-adapter-message (L19)
+database_configurations__resolver__test_url_from_environment	weaker	adapter came from the input; production entry not resolved
+database_configurations__resolver__test_url_sub_key	weaker	adapter came from the input; production entry not resolved
+database_configurations__resolver__test_url_sub_key_merges_correctly	missing	gap url-over-adapter
+database_configurations__resolver__test_url_sub_key_merges_correctly_when_query_param	weaker	adapter came from the input; production entry not resolved
+database_configurations__resolver__test_url_host_no_db	weaker	adapter came from the input; production entry not resolved
+database_configurations__resolver__test_url_missing_scheme	ok	
+database_configurations__resolver__test_url_host_db	weaker	adapter came from the input; production entry not resolved
+database_configurations__resolver__test_url_port	weaker	adapter came from the input; production entry not resolved
+database_configurations__resolver__test_encoded_password	ok	
+database_configurations__resolver__test_url_with_authority_for_sqlite3	ok	
+database_configurations__resolver__test_url_absolute_path_for_sqlite3	ok	
+database_configurations__resolver__test_url_relative_path_for_sqlite3	ok	
+database_configurations__resolver__test_url_memory_db_for_sqlite3	ok	
+database_configurations__resolver__test_url_sub_key_for_sqlite3	weaker	adapter came from the input; production entry not resolved
+database_configurations__url_config__test_schema_dump_parsing	weaker	the default was compared by enum, not by file name
+database_configurations__url_config__test_query_cache_parsing	ok	
+database_configurations__url_config__test_replica_parsing	ok	
+database_configurations__url_config__test_database_tasks_parsing	ok	
+database_configurations__url_config__test_seeds_parsing	ok	
+database_configurations__url_config__test_use_metadata_table_parsing	ok	
+date_time_precision__test_datetime_data_type_with_precision	ok	
+date_time_precision__test_datetime_precision_is_truncated_on_assignment	ok	
+date_time_precision__test_no_datetime_precision_isnt_truncated_on_assignment	weaker	precision 6 was given where Rails gives none
+date_time_precision__test_timestamps_helper_with_custom_precision	ok	
+date_time_precision__test_passing_precision_to_datetime_does_not_set_limit	ok	
+date_time_precision__test_invalid_datetime_precision_raises_error	ok	
+date_time_precision__test_formatting_datetime_according_to_precision	weaker	first (ordered) for find_by
+date_time_precision__test_formatting_datetime_according_to_precision_using_timestamptz	weaker	t.timestamp instead of datetime_type = :timestamptz; first for find_by
+date_time_precision__test_schema_dump_with_default_precision_is_not_dumped	ok	
+date_time_precision__test_schema_dump_with_without_precision_has_precision_as_nil	ok	
+date_time_precision__test_datetime_precision_with_zero_should_be_dumped	ok	
+date_time__test_high_precision_current_timestamp	weaker	raw query; now a select on the model (the expression is still the port's own)
+date_time__test_saves_both_date_and_time	weaker	the UTC instant was given; now a New York time
+dirty__test_integer_zero_to_string_zero_not_marked_as_changed	ok	
+dirty__test_float_zero_to_string_zero_not_marked_as_changed	ok	
+dirty__test_zero_to_blank_marked_as_changed	ok	
+dirty__test_attribute_should_be_compared_with_type_cast	weaker	a stored record and the value before; now an unsaved record and its value
+dirty__test_string_attribute_should_compare_with_typecast_symbol_after_update	weaker	update for update_column
+dirty__test_changed_attributes_should_be_preserved_if_save_failure	ok	
+dirty__test_reverted_changes_are_not_dirty	ok	
+dirty__test_reverted_changes_are_not_dirty_after_multiple_changes	ok	
+dirty__test_reverted_changes_are_not_dirty_going_from_nil_to_value_and_back	ok	
+dirty__test_partial_insert_with_empty_values	ok	
+dirty__test_changed_in_around_callbacks_after_yield_returns_false	weaker	is_ok() for changed?; the callback checked one of four
+dirty__test_partial_insert_off_with_unchanged_default_function_attribute	weaker	the unsaved values were read after create
+dirty__test_partial_insert_off_with_changed_default_function_attribute	weaker	the unsaved values were read after create
+encryption__cipher__aes256_gcm__test_encrypts_strings	ok	
+encryption__cipher__aes256_gcm__test_works_with_empty_strings	ok	
+encryption__cipher__aes256_gcm__test_uses_non_deterministic_encryption_by_default	ok	
+encryption__cipher__aes256_gcm__test_in_deterministic_mode_it_generates_the_same_ciphertext_for_the_same_inputs	ok	
+encryption__cipher__aes256_gcm__test_it_generates_different_ivs_for_different_ciphertexts	ok	
+encryption__cipher__test_encrypts_returns_a_encrypted_test_that_can_be_decrypted_with_the_same_key	ok	
+encryption__cipher__test_by_default_encrypts_uses_random_initialization_vectors_for_each_encryption_operation	ok	
+encryption__cipher__test_deterministic_encryption_with_deterministic_param	ok	
+encryption__cipher__test_raises_an_argumenterror_when_provided_a_key_with_the_wrong_length	ok	
+encryption__cipher__test_iv_length_returns_the_iv_length_of_the_cipher	ok	
+encryption__cipher__test_generates_different_ciphertexts_on_different_invocations_with_the_same_key_not_deterministic	ok	
+encryption__cipher__test_decrypt_can_work_with_multiple_keys	ok	
+encryption__cipher__test_decrypt_will_raise_an_activerecord_encryption_errors_decryption_error_when_none_of_the_keys_works	ok	
+encryption__cipher__test_keep_encoding_from_the_source_string	ok	
+encryption__cipher__test_can_encode_unicode_strings_with_emojis	ok	
+encryption__config__test_required_keys_will_raise_a_config_error_when_accessed_but_not_set	ok	
+encryption__configurable__test_can_access_context_properties_with_top_level_getters	weaker	compared a value with itself; now the provider in force outside and inside a context
+encryption__configurable__test_configure_configures_initial_config_properties	weaker	L26 counted the previous schemes; now the key provider of the previous scheme decrypts
+encryption__contexts__test_with_encryption_context_lets_you_override_properties	ok	
+encryption__contexts__test_with_encryption_context_will_restore_previous_context_properties_when_there_is_an_error	weaker	assert_encrypted_attribute compared the expected text with itself and never the record in memory; now value, stored text and decryption, before and after reload
+encryption__contexts__test_with_encryption_context_can_be_nested_multiple_times	ok	
+encryption__contexts__test_without_encryption_won_t_decrypt_or_encrypt_data_automatically	ok	
+encryption__contexts__test_without_encryption_doesn_t_raise_on_binary_encoded_data	ok	
+encryption__contexts__test_protecting_encrypted_data_don_t_decrypt_attributes_automatically	ok	
+encryption__contexts__test_protecting_encrypted_data_allows_db_queries_on_deterministic_attributes	weaker	.first() (ORDER BY) for find_by; now find_by
+encryption__contexts__test_can_t_encrypt_or_decrypt_in_protected_mode	ok	
+encryption__contexts__test_protecting_encrypted_data_will_raise_a_validation_error_when_modifying_encrypting_attributes	ok	
+encryption__derived_secret_key_provider__test_will_derive_a_key_with_the_right_length_from_the_given_password	ok	
+encryption__derived_secret_key_provider__test_work_with_multiple_keys_when_config_store_key_references_is_false	ok	
+encryption__derived_secret_key_provider__test_work_with_multiple_keys_when_config_store_key_references_is_true	ok	
+encryption__deterministic_key_provider__test_will_raise_a_configuration_error_when_trying_to_configure_multiple_keys	ok	
+encryption__encryptable_record_api__test_encrypt_encrypts_all_the_encryptable_attributes	weaker	assert_encrypted_attribute compared the expected text with itself and never the record in memory; now value, stored text and decryption, before and after reload
+encryption__encryptable_record_api__test_encrypt_won_t_fail_for_classes_without_attributes_to_encrypt	weaker	created a row, now posts(:welcome)
+encryption__encryptable_record_api__test_decrypt_decrypts_encrypted_attributes	weaker	assert_encrypted_attribute compared the expected text with itself and never the record in memory; now value, stored text and decryption, before and after reload
+encryption__encryptable_record_api__test_decrypt_can_be_invoked_multiple_times	weaker	body read from the record in memory, Rails after the reload
+encryption__encryptable_record_api__test_encrypt_can_be_invoked_multiple_times	weaker	assert_encrypted_attribute compared the expected text with itself and never the record in memory; now value, stored text and decryption, before and after reload
+encryption__encryptable_record_api__test_encrypted_attribute_returns_false_for_regular_attributes	weaker	the model had no created_at column at all
+encryption__encryptable_record_api__test_encrypted_attribute_returns_true_for_encrypted_attributes_which_content_is_encrypted	ok	
+encryption__encryptable_record_api__test_encrypted_attribute_returns_false_for_encrypted_attributes_which_content_is_not_encrypted	ok	
+encryption__encryptable_record_api__test_ciphertext_for_returns_the_ciphertext_for_a_given_attribute	weaker	the record's attribute was never read, only a literal
+encryption__encryptable_record_api__test_ciphertext_for_returns_the_persisted_ciphertext_for_a_non_deterministically_encrypted_attribute	missing	ciphertext-for-persisted: L90 compared only the decrypted texts
+encryption__encryptable_record_api__test_ciphertext_for_returns_the_ciphertext_of_a_new_value	weaker	the record's attribute was never read, only a literal
+encryption__encryptable_record_api__test_ciphertext_for_returns_the_ciphertext_of_a_decrypted_value	weaker	the record's attribute was never read, only a literal
+encryption__encryptable_record_api__test_ciphertext_for_returns_the_ciphertext_of_a_value_when_the_record_is_new	weaker	no record: only Encrypted::ciphertext_for; now the draft
+encryption__encryptable_record_api__test_encrypt_won_t_change_the_encoding_of_strings_even_when_compression_is_used	ok	
+encryption__encryptable_record_api__test_encrypt_will_preserve_case_when_ignore_case_option_is_used	ok	
+encryption__encryptable_record_api__test_re_encrypting_will_preserve_case_when_ignore_case_option_is_used	ok	
+encryption__encryptable_record_api__test_encrypt_attributes_encrypted_with_a_previous_encryption_scheme	weaker	update through another model; now without_encryption as Rails
+encryption__encryptable_record_message_pack_serialized__test_binary_data_can_be_serialized_with_message_pack	weaker	assert_encrypted_attribute compared the expected text with itself and never the record in memory; now value, stored text and decryption, before and after reload
+encryption__encryptable_record_message_pack_serialized__test_binary_data_can_be_encrypted_uncompressed_and_serialized_with_message_pack	weaker	assert_encrypted_attribute compared the expected text with itself and never the record in memory; now value, stored text and decryption, before and after reload
+encryption__encryptable_record__test_encrypts_the_attribute_seamlessly_when_creating_and_updating_records	weaker	assert_encrypted_attribute compared the expected text with itself and never the record in memory; now value, stored text and decryption, before and after reload
+encryption__encryptable_record__test_attribute_is_not_accessible_with_the_wrong_key	weaker	tags_count was not read
+encryption__encryptable_record__test_swapping_key_providers_via_with_encryption_context	ok	
+encryption__encryptable_record__test_ignores_nil_values	ok	
+encryption__encryptable_record__test_ignores_empty_values	ok	
+encryption__encryptable_record__test_encrypts_serialized_attributes	weaker	assert_encrypted_attribute compared the expected text with itself and never the record in memory; now value, stored text and decryption, before and after reload; long_state was encrypted in the model
+encryption__encryptable_record__test_encrypts_serialized_attributes_where_encrypts_is_declared_first	weaker	assert_encrypted_attribute compared the expected text with itself and never the record in memory; now value, stored text and decryption, before and after reload; long_state was encrypted in the model
+encryption__encryptable_record__test_encrypts_store_attributes_with_accessors	weaker	assert_encrypted_attribute compared the expected text with itself and never the record in memory; now value, stored text and decryption, before and after reload; long_state was encrypted in the model
+encryption__encryptable_record__test_can_configure_a_custom_key_provider_on_a_per_record_class_basis_through_the_key_provider_option	weaker	assert_encrypted_attribute compared the expected text with itself and never the record in memory; now value, stored text and decryption, before and after reload
+encryption__encryptable_record__test_can_configure_a_custom_key_on_a_per_record_class_basis_through_the_key_option	weaker	assert_encrypted_attribute compared the expected text with itself and never the record in memory; now value, stored text and decryption, before and after reload
+encryption__encryptable_record__test_encrypts_multiple_attributes_with_different_options_at_the_same_time	weaker	assert_encrypted_attribute compared the expected text with itself and never the record in memory; now value, stored text and decryption, before and after reload
+encryption__encryptable_record__test_encrypted_attributes_returns_the_list_of_encrypted_attributes_in_a_model_each_record_class_holds_their_own_list	ok	
+encryption__encryptable_record__test_deterministic_encrypted_attributes_returns_the_list_of_deterministic_encrypted_attributes_in_a_model_each_record_class_holds_their_own_list	ok	
+encryption__encryptable_record__test_by_default_encryption_is_not_deterministic	ok	
+encryption__encryptable_record__test_deterministic_attributes_can_be_searched_with_active_record_queries	weaker	.first() (ORDER BY) for find_by; now find_by
+encryption__encryptable_record__test_deterministic_attributes_can_be_created_by_passing_deterministic_true	weaker	the first book was not compared
+encryption__encryptable_record__test_deterministic_ciphertexts_remain_constant	ok	
+encryption__encryptable_record__test_encryption_errors_when_saving_records_will_raise_the_error_and_don_t_save_anything	weaker	any error passed; now the encryption error; the scheme was deterministic
+encryption__encryptable_record__test_can_work_with_pre_encryption_nil_values	ok	
+encryption__encryptable_record__test_can_work_with_pre_encryption_empty_values	ok	
+encryption__encryptable_record__test_can_t_modify_encrypted_attributes_when_frozen_encryption_is_true	weaker	created a row instead of the fixture (becomes)
+encryption__encryptable_record__test_can_only_save_unencrypted_attributes_when_frozen_encryption_is_true	weaker	created a row instead of the fixture (becomes)
+encryption__encryptable_record__test_by_default_it_s_case_sensitive	weaker	.first() (ORDER BY) for find_by; now find_by
+encryption__encryptable_record__test_when_using_downcase_true_it_ignores_case_since_everything_will_be_downcase	weaker	.first() (ORDER BY) for find_by; now find_by
+encryption__encryptable_record__test_when_downcase_true_it_creates_content_downcased	weaker	.first() (ORDER BY) for find_by; now find_by
+encryption__encryptable_record__test_when_ignore_case_true_it_ignores_case_in_queries_but_keep_it_when_reading_the_attribute	weaker	.first() (ORDER BY) for find_by; now find_by
+encryption__encryptable_record__test_when_ignore_case_true_it_keeps_both_the_attribute_and_the_original_counterpart_encrypted	weaker	assert_encrypted_attribute compared the expected text with itself and never the record in memory; now value, stored text and decryption, before and after reload
+encryption__encryptable_record__test_when_ignore_case_true_it_lets_you_update_attributes_normally	ok	
+encryption__encryptable_record__test_when_ignore_case_true_it_returns_the_actual_value_when_not_encrypted	weaker	the row had no original_name, so the fallback was tested
+encryption__encryptable_record__test_when_ignore_case_true_users_can_override_accessors_and_call_super	weaker	no overriding class, no reload, another table
+encryption__encryptable_record__test_reading_a_not_encrypted_value_will_raise_a_decryption_error_when_support_unencrypted_data_is_false	ok	
+encryption__encryptable_record__test_reading_a_not_encrypted_value_won_t_raise_a_decryption_error_when_support_unencrypted_data_is_true	weaker	read only after a reload, model without the previous scheme
+encryption__encryptable_record__test_track_previous_changes_properly_for_encrypted_attributes	weaker	updated format instead of created_at
+encryption__encryptable_record__test_forced_encoding_for_deterministic_attributes_will_replace_invalid_characters	ok	
+encryption__encryptable_record__test_support_encrypted_attributes_defined_on_columns_with_default_values	weaker	assert_encrypted_attribute compared the expected text with itself and never the record in memory; now value, stored text and decryption, before and after reload
+encryption__encryptable_record__test_loading_records_with_encrypted_attributes_defined_on_columns_with_default_values	missing	encrypted-column-default: the port used raw SQL and a scheme that supports clear text, which hid the error
+encryption__encryptable_record__test_supports_decrypting_data_encrypted_non_deterministically_with_sha1_when_digest_class_is_sha256	weaker	find by id for last
+encryption__encryptable_record__test_encryption_schemes_are_resolved_when_used_not_when_declared	weaker	counted a fixed list; now the list is set after the declaration
+encryption__encryptable_record__test_binary_data_can_be_encrypted	ok	
+encryption__encryptable_record__test_binary_data_can_be_encrypted_uncompressed	weaker	assert_encrypted_attribute compared the expected text with itself and never the record in memory; now value, stored text and decryption, before and after reload
+encryption__encryptable_record__test_serialized_binary_data_can_be_encrypted	weaker	assert_encrypted_attribute compared the expected text with itself and never the record in memory; now value, stored text and decryption, before and after reload
+encryption__encryptable_record__test_can_compress_data_with_custom_compressor	weaker	read only after a reload
+encryption__encryptable_record__test_type_method_returns_cast_type	ok	
+encryption__encryptable_record__test_encrypts_normalized_data	missing	normalize-encrypted-bytes: L436, L437 (logo) were left out silently, the scheme was deterministic
+encryption__encryptable_record__test_encrypts_attribute_data	weaker	assert_encrypted_attribute compared the expected text with itself and never the record in memory; now value, stored text and decryption, before and after reload
+encryption__encrypted_fixtures__test_fixtures_get_encrypted_automatically	weaker	fixture of another scheme (downcase)
+encryption__encrypted_fixtures__test_preserved_columns_due_to_ignore_case_true_gets_encrypted_automatically	weaker	assert_encrypted_attribute compared the expected text with itself and never the record in memory; now value, stored text and decryption, before and after reload
+encryption__encrypted_fixtures__test_fixtures_for_json_columns_get_encrypted_automatically	weaker	assert_encrypted_attribute compared the expected text with itself and never the record in memory; now value, stored text and decryption, before and after reload
+encryption__encrypting_only_encryptor__test_decrypt_returns_the_passed_data	ok	
+encryption__encrypting_only_encryptor__test_encrypt_encrypts_the_passed_data	ok	
+encryption__encryption_schemes__test_can_decrypt_encrypted_value_encrypted_with_a_different_encryption_scheme	weaker	update through another model; now without_encryption as Rails
+encryption__encryption_schemes__test_when_defining_previous_encryption_schemes_you_still_get_decryption_errors_when_using_invalid_clear_values	weaker	any Error::Decode passed; now only a failed decryption
+encryption__encryption_schemes__test_use_a_custom_encryptor	weaker	read only after a reload
+encryption__encryption_schemes__test_support_previous_contexts	weaker	ids compared instead of records; .first() (ORDER BY) for find_by; now find_by
+encryption__encryption_schemes__test_use_global_previous_schemes_to_decrypt_data_encrypted_with_previous_schemes	ok	
+encryption__encryption_schemes__test_use_global_previous_schemes_to_decrypt_data_encrypted_with_previous_schemes_with_unencrypted_data	ok	
+encryption__encryption_schemes__test_returns_ciphertext_all_the_previous_schemes_fail_to_decrypt_and_support_for_unencrypted_data_is_on	ok	
+encryption__encryption_schemes__test_raise_decryption_error_when_all_the_previous_schemes_fail_to_decrypt	weaker	any Error::Decode passed; now only a failed decryption
+encryption__encryption_schemes__test_deterministic_encryption_is_fixed_by_default_it_will_always_use_the_oldest_scheme_to_encrypt_data	weaker	read only after a reload
+encryption__encryption_schemes__test_don_t_use_global_previous_schemes_with_a_different_deterministic_nature	weaker	read only after a reload
+encryption__encryption_schemes__test_deterministic_encryption_will_use_the_newest_encryption_scheme_to_encrypt_data_when_setting_it_to_fixed_false	weaker	read only after a reload
+encryption__encryption_schemes__test_use_global_previous_schemes_when_performing_queries	weaker	ids compared instead of records; .first() (ORDER BY) for find_by; now find_by
+encryption__encryption_schemes__test_don_t_use_global_previous_schemes_with_a_different_deterministic_nature_when_performing_queries	weaker	ids compared instead of records; .first() (ORDER BY) for find_by; now find_by
+encryption__encryptor__test_encrypt_and_decrypt_a_string	ok	
+encryption__encryptor__test_decrypt_an_invalid_string_will_raise_a_decryption_error	ok	
+encryption__encryptor__test_decrypt_an_encrypted_text_with_an_invalid_key_will_raise_a_decryption_error	weaker	a bare key for the key provider
+encryption__encryptor__test_if_an_encryption_error_happens_when_encrypting_an_encrypted_text_it_should_raise	ok	
+encryption__encryptor__test_content_is_compressed	ok	
+encryption__encryptor__test_content_is_not_compressed_when_disabled	ok	
+encryption__encryptor__test_store_custom_metadata_with_the_encrypted_data_accessible_by_the_key_provider	weaker	no key provider; now one that reads the tag from the message
+encryption__encryptor__test_encrypted_returns_whether_the_passed_text_is_encrypted	ok	
+encryption__encryptor__test_decrypt_respects_encoding_even_when_compression_is_used	ok	
+encryption__encryptor__test_accept_a_custom_compressor	ok	
+encryption__envelope_encryption_key_provider__test_encryption_key_returns_random_encryption_keys	ok	
+encryption__envelope_encryption_key_provider__test_generate_random_encryption_key_generates_keys_of_32_bytes	ok	
+encryption__envelope_encryption_key_provider__test_generated_random_keys_carry_their_secret_encrypted_with_the_primary_key	ok	
+encryption__envelope_encryption_key_provider__test_decryption_key_for_returns_the_decryption_key_for_a_message_that_was_encrypted_with_a_generated_encryption_key	ok	
+encryption__envelope_encryption_key_provider__test_work_with_multiple_keys_when_config_store_key_references_is_false	ok	
+encryption__envelope_encryption_key_provider__test_work_with_multiple_keys_when_config_store_key_references_is_true	ok	
+encryption__extended_deterministic_queries__test_finds_records_when_data_is_unencrypted	weaker	.first() (ORDER BY) for find_by; now find_by
+encryption__extended_deterministic_queries__test_finds_records_when_data_is_encrypted	weaker	.first() (ORDER BY) for find_by; now find_by
+encryption__extended_deterministic_queries__test_works_well_with_downcased_attributes	weaker	.first() (ORDER BY) for find_by; now find_by
+encryption__extended_deterministic_queries__test_find_or_create_by_works	weaker	.first() (ORDER BY) for find_by; now find_by
+encryption__extended_deterministic_queries__test_does_not_mutate_arguments	weaker	L46 compared a literal; now unchecked (ownership)
+encryption__extended_deterministic_queries__test_where_first_or_create_works	ok	
+encryption__extended_deterministic_queries__test_exists_works	ok	
+encryption__extended_deterministic_queries__test_if_support_unencrypted_data_is_opted_out_at_the_attribute_level_cannot_find_unencrypted_data	weaker	.first() (ORDER BY) for find_by; now find_by
+encryption__extended_deterministic_queries__test_if_support_unencrypted_data_is_opted_out_at_the_attribute_level_can_find_encrypted_data	weaker	.first() (ORDER BY) for find_by; now find_by
+encryption__extended_deterministic_queries__test_if_support_unencrypted_data_is_opted_in_at_the_attribute_level_can_find_unencrypted_data	weaker	.first() (ORDER BY) for find_by; now find_by; ran under the configuration of the "config is disabled" rows
+encryption__extended_deterministic_queries__test_if_support_unencrypted_data_is_opted_in_at_the_attribute_level_can_find_encrypted_data	weaker	.first() (ORDER BY) for find_by; now find_by; ran under the configuration of the "config is disabled" rows
+encryption__extended_deterministic_queries__test_if_support_unencrypted_data_config_is_disabled_but_support_unencrypted_data_is_opted_in_at_an_attribute_level_can_find_unencrypted_data	weaker	.first() (ORDER BY) for find_by; now find_by
+encryption__extended_deterministic_queries__test_if_support_unencrypted_data_config_is_disabled_but_support_unencrypted_data_is_opted_in_at_an_attribute_level_can_find_encrypted_data	weaker	.first() (ORDER BY) for find_by; now find_by
+encryption__key_generator__test_generate_random_key_generates_random_keys_with_the_cipher_key_length_by_default	ok	
+encryption__key_generator__test_generate_random_key_generates_random_keys_with_a_custom_length	ok	
+encryption__key_generator__test_generate_random_hex_key_generates_random_hexadecimal_keys_with_the_cipher_key_length_by_default	ok	
+encryption__key_generator__test_generate_random_hex_key_generates_random_hexadecimal_keys_with_a_custom_length	ok	
+encryption__key_generator__test_derive_keys_using_the_configured_digest_algorithm	ok	
+encryption__key_generator__test_derive_key_derives_a_key_with_from_the_provided_password_with_the_cipher_key_length_by_default	ok	
+encryption__key_generator__test_derive_key_derives_a_key_with_a_custom_length	ok	
+encryption__key_provider__test_serves_a_single_key_for_encrypting_and_decrypting	ok	
+encryption__key_provider__test_serves_the_last_key_for_encrypting	ok	
+encryption__key_provider__test_when_store_key_references_is_false_the_encryption_key_contains_a_reference_to_the_key_itself	ok	
+encryption__key_provider__test_when_store_key_references_is_true_the_encryption_key_contains_a_reference_to_the_key_itself	ok	
+encryption__key_provider__test_when_the_message_does_not_contain_any_key_reference_it_returns_all_the_keys	ok	
+encryption__key_provider__test_when_the_message_to_decrypt_contains_a_reference_to_the_key_id_it_will_return_an_array_only_with_that_message	ok	
+encryption__key_provider__test_work_with_multiple_keys_when_config_store_key_references_is_false	ok	
+encryption__key_provider__test_work_with_multiple_keys_when_config_store_key_references_is_true	ok	
+encryption__key__test_a_key_can_store_a_secret_and_public_tags	ok	
+encryption__key__test_derive_from_instantiates_a_key_with_its_secret_derived_from_the_passed_password	ok	
+encryption__message_pack_message_serializer__test_serializes_messages	ok	
+encryption__message_pack_message_serializer__test_serializes_messages_with_nested_messages_in_their_headers	ok	
+encryption__message_pack_message_serializer__test_detects_random_data_and_raises_a_decryption_error	ok	
+encryption__message_pack_message_serializer__test_detects_random_json_hashes_and_raises_a_decryption_error	ok	
+encryption__message_pack_message_serializer__test_raises_decryption_when_trying_to_parse_message_with_more_than_one_nested_message	weaker	another message than Rails'
+encryption__message_serializer__test_serializes_messages	ok	
+encryption__message_serializer__test_serializes_messages_with_nested_messages_in_their_headers	ok	
+encryption__message_serializer__test_won_t_load_classes_from_json	ok	
+encryption__message_serializer__test_detects_random_json_data_and_raises_a_decryption_error	ok	
+encryption__message_serializer__test_detects_random_json_hashes_and_raises_a_decryption_error	ok	
+encryption__message_serializer__test_detects_json_hashes_with_a_p_key_that_is_not_encoded_in_base64	ok	
+encryption__message_serializer__test_raises_decryption_when_trying_to_parse_message_with_more_than_one_nested_message	weaker	loaded hand-written JSON instead of the serialized message
+encryption__message__test_add_header_lets_you_add_headers	ok	
+encryption__message__test_add_headers_lets_you_add_multiple_headers	ok	
+encryption__message__test_headers_can_t_be_overridden	ok	
+encryption__null_encryptor__test_encrypt_returns_the_passed_data	ok	
+encryption__null_encryptor__test_decrypt_returns_the_passed_data	ok	
+encryption__null_encryptor__test_encrypted_returns_false	ok	
+encryption__properties__test_behaves_like_a_hash	ok	
+encryption__properties__test_defines_custom_accessors_for_some_default_properties	ok	
+encryption__properties__test_raises_encryptedcontentintegrity_when_trying_to_override_properties	ok	
+encryption__properties__test_add_will_add_all_the_properties_passed	ok	
+encryption__read_only_null_encryptor__test_decrypt_returns_the_encrypted_message	ok	
+encryption__read_only_null_encryptor__test_encrypt_raises_an_encryption	ok	
+encryption__scheme__test_should_create_a_encryptor_well_when_compressor_is_given	ok	
+encryption__scheme__test_should_create_a_encryptor_well_when_compress_is_false	ok	
+encryption__unencrypted_attributes__test_when_support_unencrypted_data_is_off_it_works_with_unencrypted_attributes_normally	weaker	assert_encrypted_attribute compared the expected text with itself and never the record in memory; now value, stored text and decryption, before and after reload
+encryption__unencrypted_attributes__test_when_support_unencrypted_data_is_on_it_won_t_work_with_unencrypted_attributes	weaker	any Error::Decode passed; now only a failed decryption
+encryption__uniqueness_validations__test_uniqueness_validations_work	weaker	ran with support for clear text, which is off in Rails
+encryption__uniqueness_validations__test_uniqueness_validations_work_when_mixing_encrypted_an_unencrypted_data	ok	
+encryption__uniqueness_validations__test_uniqueness_validations_do_not_work_when_mixing_encrypted_an_unencrypted_data_and_unencrypted_data_is_opted_out_per_attribute	weaker	the model downcased
+encryption__uniqueness_validations__test_uniqueness_validations_work_when_mixing_encrypted_an_unencrypted_data_and_unencrypted_data_is_opted_in_per_attribute	weaker	the model downcased
+encryption__uniqueness_validations__test_uniqueness_validations_work_when_using_old_encryption_schemes	weaker	ran with support for clear text, which is off in Rails
+encryption__uniqueness_validations__test_uniqueness_validation_does_not_revalidate_the_attribute_with_current_encryption_type	weaker	another model (downcase, clear text supported)
+enum__test_enum_methods_are_overwritable	weaker	the method had another name; now set_published itself is the model's (instance_methods = false)
+enum__test_declare_multiple_enums_with_prefix_true	ok	
+enum__test_declare_multiple_enums_with_suffix_true	ok	
+enum__test_enum_methods_with_custom_suffix_defined	ok	
+enum__test_query_state_by_predicate_with_prefix_2	weaker	L924 left out silently, another model
+enum__test_query_state_by_predicate_with_suffix	weaker	L935 asked font_size, not cover; another model
+enum__test_scopes_are_named_like_methods	ok	
+enum__test_enum_logs_a_warning_if_auto_generated_negative_scopes_would_clash_with_other_enum_names	weaker	the two rows had each other's order of values
+enum__test_enum_logs_a_warning_if_auto_generated_negative_scopes_would_clash_with_other_enum_names_regardless_of_order	weaker	the two rows had each other's order of values
+enum__test_enum_doesn_t_log_a_warning_if_no_clashes_detected	ok	
+enum__test_enum_doesn_t_log_a_warning_if_opting_out_of_scopes	ok	
+excluding__test_result_set_does_not_include_single_excluded_record	ok	
+excluding__test_result_set_does_not_include_collection_of_excluded_records	ok	
+excluding__test_result_set_does_not_include_collection_of_excluded_records_from_a_query	ok	
+excluding__test_result_set_does_not_include_collection_of_excluded_records_from_a_loaded_query	ok	
+excluding__test_result_set_does_not_include_collection_of_excluded_records_and_queries	weaker	the record and the query were never given to one call; added
+excluding__test_result_set_through_association_does_not_include_single_excluded_record	ok	
+excluding__test_result_set_through_association_does_not_include_collection_of_excluded_records	ok	
+excluding__test_result_set_through_association_does_not_include_collection_of_excluded_records_from_a_relation	weaker	assert_not_empty @post.comments and records not asked
+excluding__test_result_set_through_association_does_not_include_collection_of_excluded_records_from_a_loaded_relation	ok	
+excluding__test_does_not_exclude_records_when_no_arguments	ok	
+excluding__test_result_set_does_not_include_excluded_records_for_a_composite_primary_key_model	ok	
+excluding__test_result_set_does_not_include_excluded_records_from_a_query_for_a_composite_primary_key_model	weaker	the query was read by hand first; excluding_query on the composite key added
+explain__test_relation_explain	ok	
+explain__test_relation_explain_with_average	ok	
+explain__test_relation_explain_with_count	ok	
+explain__test_relation_explain_with_count_and_argument	ok	
+explain__test_relation_explain_with_minimum	ok	
+explain__test_relation_explain_with_maximum	ok	
+explain__test_relation_explain_with_sum	ok	
+explain__test_relation_explain_with_first	ok	
+explain__test_relation_explain_with_last	ok	
+explain__test_relation_explain_with_pluck	ok	
+explain__test_relation_explain_with_pluck_with_args	ok	
+explain__test_exec_explain_with_no_binds	ok	
+explain__test_exec_explain_with_binds	ok	
+finder__test_find	ok	
+finder__test_find_with_custom_select_excluding_id	missing	gap partial-find-many: `select(:title).find(ids)` was ported as a find over whole rows
+finder__test_find_with_ids_returning_ordered	weaker	string keys L94-L101 left out; missing rows would have skipped lines
+finder__test_find_with_ids_and_order_clause	weaker	a short result skipped assertion lines silently
+finder__test_find_with_ids_with_limit_and_order_clause	ok	
+finder__test_find_with_ids_and_limit	ok	
+finder__test_find_with_ids_where_and_limit	ok	
+finder__test_find_with_ids_and_offset	ok	
+finder__test_exists_with_scope	ok	
+finder__test_exists_uses_existing_scope	ok	
+finder__test_any_with_scope_on_hash_includes	weaker	inner joins for includes; now eager_load of the nested relation
+finder__test_exists_with_string	ok	
+finder__test_exists_with_strong_parameters	weaker	L264 left out silently; now unchecked
+finder__test_exists_does_not_select_columns_without_alias	ok	
+finder__test_exists_returns_true_with_one_record_and_no_args	ok	
+finder__test_exists_with_nil_arg	ok	
+finder__test_exists_with_empty_hash_arg	ok	
+finder__test_exists_with_distinct_and_offset_and_joins	ok	
+finder__test_exists_with_distinct_and_offset_and_select	ok	
+finder__test_exists_with_distinct_and_offset_and_eagerload_and_order	ok	
+finder__test_exists_with_order_and_distinct	ok	
+finder__test_exists_with_order	weaker	typed valid order for the invalid SQL text; now a raw order
+finder__test_exists_with_large_number	weaker	L376, L377 left out; the out-of-range list element was dropped
+finder__test_exists_with_joins	weaker	hand-written ON and a type filter in WHERE; now the relation under its alias
+finder__test_exists_with_left_joins	weaker	hand-written ON and a type filter in WHERE; now the relation under its alias
+finder__test_exists_with_eager_load	ok	
+finder__test_exists_with_includes_limit_and_empty_result	weaker	`id IS NULL` for the text 0 = 1; now a raw condition
+finder__test_exists_with_distinct_association_includes_and_limit	weaker	includes(:special_comments) was missing
+finder__test_exists_with_distinct_association_includes_limit_and_order	weaker	hand-written left join for includes; now eager_load of the relation
+finder__test_exists_should_reference_correct_aliases_while_joining_tables_of_has_many_through_association	weaker	hand-written left join for includes; now eager_load of the relation
+finder__test_exists_with_empty_table_and_no_args_given	ok	
+finder__test_exists_with_aggregate_having_three_mappings	ok	
+finder__test_exists_with_aggregate_having_three_mappings_with_one_difference	ok	
+finder__test_include_on_unloaded_relation_with_match	weaker	the answer of include?/member? was only unwrapped, never compared
+finder__test_include_on_unloaded_relation_without_match	weaker	the answer of include?/member? was only unwrapped, never compared
+finder__test_include_on_unloaded_relation_with_offset	ok	
+finder__test_include_on_unloaded_relation_with_limit	ok	
+finder__test_include_on_unloaded_relation_with_composite_primary_key	ok	
+finder__test_member_on_unloaded_relation_with_match	weaker	the answer of include?/member? was only unwrapped, never compared
+finder__test_member_on_unloaded_relation_without_match	weaker	the answer of include?/member? was only unwrapped, never compared
+finder__test_member_on_unloaded_relation_with_offset	ok	
+finder__test_member_on_unloaded_relation_with_limit	ok	
+finder__test_member_on_unloaded_relation_with_composite_primary_key	ok	
+finder__test_find_by_array_of_one_id	weaker	L634 compared a constant with itself; now unchecked
+finder__test_find_by_ids	ok	
+finder__test_find_by_ids_with_limit_and_offset	ok	
+finder__test_find_with_order_and_offset_past_the_ids_returns_empty	ok	
+finder__test_find_with_order_limit_and_offset_matches_unordered_path	ok	
+finder__test_find_an_empty_array	weaker	assert_not_same left out or not named with unchecked
+finder__test_find_doesnt_have_implicit_ordering	ok	
+finder__test_find_by_ids_missing_one	ok	
+finder__test_find_with_entire_select_statement	missing	gap raw-query-async: the Promise assertion of L759 / L1663 was left out
+finder__test_find_with_prepared_select_statement	ok	
+finder__test_find_by_association_subquery	weaker	subquery read any company, not a Firm; has_one read with an added order
+finder__test_find_by_and_where_consistency_with_active_record_instance	ok	
+finder__test_find_by_with_alias	ok	
+finder__test_take	weaker	take was limit(1).all
+finder__test_take_failing	weaker	take was limit(1).all
+finder__test_take_bang_present	weaker	first() for take!, the record inside the block not compared
+finder__test_take_bang_missing	weaker	match: "Couldn't find Topic" not asked; now *_or_fail with the message
+finder__test_sole	weaker	find_sole_by was filter + sole; now find_sole_by (failing rows: and the message match)
+finder__test_sole_failing_none	weaker	find_sole_by was filter + sole; now find_sole_by (failing rows: and the message match)
+finder__test_sole_failing_many	weaker	find_sole_by was filter + sole; now find_sole_by (failing rows: and the message match)
+finder__test_sole_record_exceeded_record_accessor	missing	gap multiple-rows-relation: the count was taken from the port's own query, not from the error; L839 not asked
+finder__test_first	ok	
+finder__test_first_failing	ok	
+finder__test_first_bang_present	weaker	the record inside the block not compared; now *_or_fail
+finder__test_first_bang_missing	weaker	match: "Couldn't find Topic" not asked; now *_or_fail with the message
+finder__test_first_have_primary_key_order_by_default	weaker	order(nil) was the same call as the first line; now order(())
+finder__test_model_class_responds_to_first_bang	weaker	match: "Couldn't find Topic" not asked
+finder__test_second	ok	
+finder__test_second_with_offset	ok	
+finder__test_second_have_primary_key_order_by_default	weaker	order(nil) was the same call as the first line; now order(())
+finder__test_model_class_responds_to_second_bang	weaker	match: "Couldn't find Topic" not asked
+finder__test_third	ok	
+finder__test_third_with_offset	ok	
+finder__test_third_have_primary_key_order_by_default	weaker	order(nil) was the same call as the first line; now order(())
+finder__test_model_class_responds_to_third_bang	weaker	match: "Couldn't find Topic" not asked
+finder__test_fourth	ok	
+finder__test_fourth_with_offset	ok	
+finder__test_fourth_have_primary_key_order_by_default	weaker	order(nil) was the same call as the first line; now order(())
+finder__test_model_class_responds_to_fourth_bang	weaker	match: "Couldn't find Topic" not asked
+finder__test_fifth	ok	
+finder__test_fifth_with_offset	ok	
+finder__test_fifth_have_primary_key_order_by_default	weaker	order(nil) was the same call as the first line; now order(())
+finder__test_model_class_responds_to_fifth_bang	weaker	match: "Couldn't find Topic" not asked
+finder__test_second_to_last	ok	
+finder__test_second_to_last_have_primary_key_order_by_default	ok	
+finder__test_model_class_responds_to_second_to_last_bang	weaker	match: "Couldn't find Topic" not asked
+finder__test_third_to_last	ok	
+finder__test_third_to_last_have_primary_key_order_by_default	ok	
+finder__test_model_class_responds_to_third_to_last_bang	weaker	match: "Couldn't find Topic" not asked
+finder__test_nth_to_last_with_order_uses_limit	weaker	a failing read was ignored
+finder__test_last_bang_present	weaker	the record inside the block not compared; now *_or_fail
+finder__test_last_bang_missing	weaker	match: "Couldn't find Topic" not asked; now *_or_fail with the message
+finder__test_model_class_responds_to_last_bang	weaker	match: "Couldn't find Topic" not asked
+finder__test_take_and_first_and_last_with_integer_should_use_sql_limit	weaker	take(n) was limit(n).all; results of the reads ignored
+finder__test_last_with_integer_and_order_should_keep_the_order	ok	
+finder__test_last_with_integer_and_order_should_use_sql_limit	weaker	assert_not_predicate :loaded? not named; now unchecked; a failing read was ignored
+finder__test_last_with_integer_and_reorder_should_use_sql_limit	weaker	assert_not_predicate :loaded? not named; now unchecked; a failing read was ignored
+finder__test_first_with_at_least_primary_key	weaker	model had implicit_order_column, not a source_id primary key
+finder__test_first_with_at_least_implict_order_column	ok	
+finder__test_last_with_at_least_primary_key	weaker	model had implicit_order_column, not a source_id primary key
+finder__test_last_with_at_least_implict_order_column	ok	
+finder__test_last_with_at_least_query_constraints	ok	
+finder__test_last_on_relation_with_limit_and_offset	ok	
+finder__test_first_on_relation_with_limit_and_offset	ok	
+finder__test_first_have_determined_order_by_default	weaker	order(nil) was the same call as the first line; now order(())
+finder__test_implicit_order_column_is_configurable_with_a_single_value	ok	
+finder__test_implicit_order_column_is_configurable_with_multiple_values	weaker	a failing read was ignored
+finder__test_ordering_does_not_append_primary_keys_or_query_constraints_if_passed_an_implicit_order_column_array_ending_in_nil	weaker	a failing read was ignored
+finder__test_implicit_order_set_to_primary_key	weaker	a failing read was ignored
+finder__test_implicit_order_for_model_without_primary_key	weaker	a failing read was ignored
+finder__test_implicit_order_column_reorders_query_constraints	weaker	read an empty table and ignored the result; Rails asserts the row (assert_kind_of)
+finder__test_implicit_order_column_prepends_query_constraints	weaker	read an empty table and ignored the result; Rails asserts the row (assert_kind_of)
+finder__test_take_and_first_and_last_with_integer_should_return_an_array	weaker	take(n) was limit(n).all; kind_of Array compared a constant, now unchecked
+finder__test_find_on_array_conditions	weaker	typed condition for the text condition with a bind; now raw::condition
+finder__test_find_on_hash_conditions	ok	
+finder__test_find_on_hash_conditions_with_qualified_attribute_dot_notation_string	ok	
+finder__test_find_on_hash_conditions_with_qualified_attribute_dot_notation_symbol	ok	
+finder__test_find_on_hash_conditions_with_hashed_table_name	ok	
+finder__test_find_on_combined_explicit_and_hashed_table_names	ok	
+finder__test_find_with_hash_conditions_on_joined_table	weaker	count for size
+finder__test_find_with_hash_conditions_on_joined_table_and_with_range	weaker	count for size
+finder__test_find_on_hash_conditions_with_explicit_table_name_and_aggregate	ok	
+finder__test_find_on_association_proxy_conditions	ok	
+finder__test_find_on_hash_conditions_with_range	ok	
+finder__test_find_on_hash_conditions_with_end_exclusive_range	weaker	range written as ge/lt or le; now in_range
+finder__test_find_on_hash_conditions_with_multiple_ranges	ok	
+finder__test_find_on_hash_conditions_with_array_of_integers_and_ranges	ok	
+finder__test_find_on_hash_conditions_with_array_of_ranges	ok	
+finder__test_find_on_hash_conditions_with_open_ended_range	weaker	range written as ge/lt or le; now in_range
+finder__test_find_on_multiple_hash_conditions	ok	
+finder__test_condition_interpolation	weaker	typed condition for the text condition with a bind; now raw::condition
+finder__test_condition_array_interpolation	weaker	typed condition for the text condition with a bind; now raw::condition
+finder__test_condition_hash_interpolation	ok	
+finder__test_hash_condition_find_with_escaped_characters	ok	
+finder__test_hash_condition_find_with_array	ok	
+finder__test_hash_condition_find_with_nil	ok	
+finder__test_hash_condition_find_with_aggregate_having_one_mapping	ok	
+finder__test_hash_condition_find_with_aggregate_having_three_mappings_array	ok	
+finder__test_hash_condition_find_with_aggregate_having_one_mapping_array	missing	gap composed-in-list: L1535 (equal to_sql) was left out
+finder__test_hash_condition_find_with_aggregate_attribute_having_same_name_as_field_and_key_value_being_aggregate	ok	
+finder__test_hash_condition_find_with_aggregate_having_one_mapping_and_key_value_being_attribute_value	ok	
+finder__test_hash_condition_find_with_aggregate_attribute_having_same_name_as_field_and_key_value_being_attribute_value	ok	
+finder__test_hash_condition_find_with_aggregate_having_three_mappings	weaker	unscope was a second, hand-written query
+finder__test_hash_condition_find_with_one_condition_being_aggregate_and_another_not	ok	
+finder__test_hash_condition_find_nil_with_aggregate_having_one_mapping	ok	
+finder__test_hash_condition_find_nil_with_aggregate_having_multiple_mappings	weaker	update(address: nil) wrote the columns one by one; now compose_none
+finder__test_hash_condition_find_empty_array_with_aggregate_having_multiple_mappings	ok	
+finder__test_condition_local_time_interpolation_with_default_timezone_utc	weaker	getlocal was converted to UTC by hand; now a TimeWithZone is bound (text condition for the first)
+finder__test_hash_condition_local_time_interpolation_with_default_timezone_utc	weaker	getlocal was converted to UTC by hand; now a TimeWithZone is bound (text condition for the first)
+finder__test_count_by_sql	missing	gap raw-query-async: the Promise assertion of L759 / L1663 was left out
+finder__test_find_with_bad_sql	ok	
+finder__test_find_by_id_with_conditions_with_or	weaker	typed condition for the text condition with a bind; now raw::condition
+finder__test_find_ignores_previously_inserted_record	ok	
+finder__test_find_by_empty_ids	ok	
+finder__test_find_by_empty_in_condition	weaker	typed condition for the text condition with a bind; now raw::condition
+finder__test_find_by_records	weaker	typed condition for the text condition with a bind; now raw::condition
+finder__test_select_value	ok	
+finder__test_select_values	ok	
+finder__test_select_rows	ok	
+finder__test_find_with_order_on_included_associations_with_construct_finder_sql_for_association_limiting_and_is_distinct	ok	
+finder__test_find_with_eager_loading_collection_and_ordering_by_collection_primary_key	ok	
+finder__test_find_with_nil_inside_set_passed_for_one_attribute	ok	
+finder__test_find_with_nil_inside_set_passed_for_attribute	weaker	an extra empty IN made the query match nothing, so the check could not fail
+finder__test_with_limiting_with_custom_select	weaker	left join and two columns for includes + select; now eager_load with all_with
+finder__test_custom_select_takes_precedence_over_original_value	ok	
+finder__test_eager_load_for_no_has_many_with_limit_and_joins_for_has_many	ok	
+finder__test_eager_load_for_no_has_many_with_limit_and_left_joins_for_has_many	ok	
+finder__test_find_one_message_on_primary_key	ok	
+finder__test_find_one_message_with_custom_primary_key	ok	
+finder__test_find_some_message_with_custom_primary_key	ok	
+finder__test_find_by_with_hash_conditions_returns_the_first_matching_record	ok	
+finder__test_find_by_with_range_conditions_returns_the_first_matching_record	weaker	filter + first (adds an order) for find_by, ge/lt for the range
+finder__test_find_by_returns_nil_if_the_record_is_missing	weaker	typed condition for the text condition with a bind; now raw::condition
+finder__test_find_by_with_associations	weaker	filter + first for find_by, author read by its id; now find_by with the record and the relation
+finder__test_find_by_doesn_t_have_implicit_ordering	weaker	take for find_by / find_by!
+finder__test_find_by_with_hash_conditions_returns_the_first_matching_record_2	weaker	take for find_by / find_by!
+finder__test_find_by_doesn_t_have_implicit_ordering_2	weaker	take for find_by / find_by!
+finder__test_last_for_a_model_with_composite_query_constraints	weaker	read an empty table and ignored the result; Rails asserts the row (assert_kind_of)
+finder__test_first_for_a_model_with_composite_query_constraints	weaker	read an empty table and ignored the result; Rails asserts the row (assert_kind_of)
+finder__test_find_with_a_single_composite_primary_key	ok	
+finder__test_find_with_a_single_composite_primary_key_wrapped_in_an_array	ok	
+finder__test_find_with_an_empty_array_on_a_composite_primary_key	weaker	assert_not_same left out or not named with unchecked
+finder__test_find_with_a_multiple_sets_of_composite_primary_key	ok	
+finder__test_find_with_a_multiple_sets_of_composite_primary_key_wrapped_in_an_array	ok	
+finder__test_find_with_a_multiple_sets_of_composite_primary_key_wrapped_in_an_array_ordered	ok	
+finder__test_find_by_with_composite_primary_key	weaker	filter + first for find_by
+fixture_set__file__test_open	ok	
+fixture_set__file__test_open_with_block	ok	
+fixture_set__file__test_names	ok	
+fixture_set__file__test_values	ok	
+fixture_set__file__test_erb_processing	ok	
+fixture_set__file__test_empty_file	ok	
+fixture_set__file__test_wrong_fixture_format_string	ok	
+fixture_set__file__test_wrong_fixture_format_nested	ok	
+fixture_set__file__test_wrong_config_row	weaker	the message was not asked
+fixture_set__file__test_removes_fixture_config_row	ok	
+fixture_set__file__test_extracts_model_class_from_config_row	ok	
+fixtures__test_broken_yaml_exception	ok	
+fixtures__test_create_fixtures	weaker	an assertion was not asked
+fixtures__test_create_symbol_fixtures	missing	fixture-set-names
+fixtures__test_attributes	ok	
+fixtures__test_no_args_returns_all	weaker	own rows or finders in place of the loader and its accessor
+fixtures__test_no_args_record_returns_all_without_array	weaker	own rows or finders in place of the loader and its accessor
+fixtures__test_insert_with_datetime	weaker	own rows or finders in place of the loader and its accessor
+fixtures__test_insert_with_default_value	weaker	own rows or finders in place of the loader and its accessor
+fixtures__test_instantiation	weaker	own rows or finders in place of the loader and its accessor
+fixtures__test_complete_instantiation	weaker	own rows or finders in place of the loader and its accessor
+fixtures__test_fixtures_from_root_yml_with_instantiation	weaker	own rows or finders in place of the loader and its accessor
+fixtures__test_erb_in_fixtures	ok	
+fixtures__test_empty_yaml_fixture	ok	
+fixtures__test_empty_yaml_fixture_with_a_comment_in_it	ok	
+fixtures__test_nonexistent_fixture_file	ok	
+fixtures__test_dirty_dirty_yaml_file	weaker	an assertion was not asked
+fixtures__test_yaml_file_with_one_invalid_fixture	weaker	an assertion was not asked
+fixtures__test_yaml_file_with_invalid_column	ok	
+fixtures__test_yaml_file_with_symbol_columns	ok	
+fixtures__test_omap_fixtures	weaker	an assertion was not asked
+fixtures__test_fixtures	weaker	own rows or finders in place of the loader and its accessor
+fixtures__test_fixture_method_and_private_alias	weaker	own rows or finders in place of the loader and its accessor
+fixtures__test_fixtures_2	weaker	own rows or finders in place of the loader and its accessor
+fixtures__test_accessor_methods	weaker	own rows or finders in place of the loader and its accessor
+fixtures__test_accessor_methods_with_multiple_args	ok	
+fixtures__test_destroy	ok	
+fixtures__test_destroy_just_kidding	ok	
+fixtures__test_fixture_table_names	missing	fixture-set-names
+fixtures__test_fixture_table_names_2	missing	fixture-set-names
+fixtures__test_number1	ok	
+fixtures__test_number2	ok	
+fixtures__test_does_not_raise_if_no_fk_violations	ok	
+fixtures__test_uses_fixture_class_defined_in_yaml	weaker	the class was a literal, not read from the record
+fixtures__test_loads_the_associations_to_fixtures_with_set_model_class	ok	
+fixtures__test_uses_set_fixture_class	weaker	the class was a literal, not read from the record
+fixtures__test_model_class_in_fixture_file_is_respected	weaker	the class was a literal, not read from the record
+fixtures__test_table_method	weaker	the class was a literal, not read from the record
+fixtures__test_named_accessor	weaker	own rows or finders in place of the loader and its accessor
+fixtures__test_named_accessor_of_differently_named_fixture	weaker	own rows or finders in place of the loader and its accessor
+fixtures__test_named_accessor_of_same_named_fixture	weaker	the class was a literal, not read from the record
+fixtures__test_leaky_destroy	weaker	one database, one run, no accessor
+fixtures__test_it_twice_in_whatever_order_to_check_for_fixture_leakage	weaker	one database, one run, no accessor
+fixtures__test_leaky_destroy_2	weaker	one database, one run, no accessor
+fixtures__test_it_twice_in_whatever_order_to_check_for_fixture_leakage_2	weaker	one database, one run, no accessor
+fixtures__test_proper_escaped_fixture	ok	
+fixtures__test_all_there	ok	
+fixtures__test_all_there_2	ok	
+fixtures__test_all_there_3	ok	
+fixtures__test_cache	missing	fixture-cache-one-set
+fixtures__test_identifies_strings	ok	
+fixtures__test_identifies_symbols	ok	
+fixtures__test_identifies_consistently	ok	
+fixtures__test_populates_timestamp_columns	ok	
+fixtures__test_does_not_populate_timestamp_columns_if_model_has_set_record_timestamps_to_false	ok	
+fixtures__test_populates_all_columns_with_the_same_time	ok	
+fixtures__test_only_populates_columns_that_exist	ok	
+fixtures__test_generates_unique_ids	ok	
+fixtures__test_automatically_sets_primary_key	ok	
+fixtures__test_resolves_belongs_to_symbols	ok	
+fixtures__test_ignores_belongs_to_symbols_if_association_and_foreign_key_are_named_the_same	ok	
+fixtures__test_supports_join_tables	ok	
+fixtures__test_supports_timestamps_in_join_tables	ok	
+fixtures__test_supports_inline_habtm	ok	
+fixtures__test_supports_inline_habtm_with_specified_id	ok	
+fixtures__test_supports_yaml_arrays	ok	
+fixtures__test_strips_defaults_key	ok	
+fixtures__test_supports_label_interpolation	ok	
+fixtures__test_supports_label_string_interpolation	ok	
+fixtures__test_supports_label_interpolation_for_integer_label	ok	
+fixtures__test_supports_polymorphic_belongs_to	ok	
+fixtures__test_only_generates_a_pk_if_necessary	weaker	an assertion was not asked
+fixtures__test_supports_sti	ok	
+fixtures__test_supports_sti_with_respective_files	ok	
+fixtures__test_resolves_enums	ok	
+fixtures__test_foo	weaker	own rows or finders in place of the loader and its accessor
+fixtures__test_named_accessor_for_randomly_named_fixture_and_class	weaker	the class was a literal, not read from the record
+fixtures__test_named_accessor_for_randomly_named_namespaced_fixture_and_class	weaker	the class was a literal, not read from the record
+fixtures__test_table_name_is_defined_in_the_model	ok	
+fixtures__test_ignores_books_fixtures	ok	
+fixtures__test_ignores_parrots_fixtures	ok	
+fixtures__test_inserts_fixtures_excluded_by_a_default_scope	ok	
+fixtures__test_allows_access_to_fixtures_excluded_by_a_default_scope	ok	
+fixtures__test_creates_fixtures_with_belongs_to_associations_defined_in_abstract_base_classes	ok	
+fixtures__test_raises_an_error_when_all_fixtures_loaded	ok	
+fixtures__test_ignores_file_fixtures	ok	
+fixtures__test_generates_the_correct_value	ok	
+fixtures__test_generates_composite_primary_key_for_partially_filled_fixtures	ok	
+fixtures__test_generates_composite_primary_key_ids	ok	
+fixtures__test_generates_composite_primary_key_with_unique_components	ok	
+fixtures__test_resolves_associations_using_composite_primary_keys	ok	
+fixtures__test_resolves_associations_using_composite_primary_keys_with_partially_filled_values	ok	
+fixtures__test_association_with_custom_primary_key	ok	
+fixtures__test_composite_identify_resolves_to_same_values	ok	
+fixtures__test_composite_identify_returns_hash_with_key_names	ok	
+fixtures__test_composite_identify_uses_same_hashing_algorithm_as_identify_for_first_attribute	ok	
+fixtures__test_composite_identify_hashes_one_label_to_same_values_irrespective_of_column_names	ok	
+fixtures__test_composite_identify_hashes_to_same_values_based_on_position_in_key	ok	
+forbidden_attributes_protection__test_permitted_attributes_can_be_used_for_mass_assignment	weaker	read only after a save and a find; now the record as it is assigned
+forbidden_attributes_protection__test_regular_hash_should_still_be_used_for_mass_assignment	weaker	read only after a save and a find; now the record as it is assigned
+forbidden_attributes_protection__test_create_with_works_with_permitted_params	weaker	read only after a save and a find; now the record as it is assigned
+forbidden_attributes_protection__test_create_with_works_with_params_values	weaker	read only after a save and a find; now the record as it is assigned
+forbidden_attributes_protection__test_where_works_with_permitted_params	weaker	read only after a save and a find; now the record as it is assigned
+forbidden_attributes_protection__test_where_works_with_params_values	weaker	read only after a save and a find; now the record as it is assigned
+forbidden_attributes_protection__test_where_not_works_with_permitted_params	weaker	an ORDER BY Rails does not have; the SQL check was a silent skip (removed, Rails asserts no SQL)
+forbidden_attributes_protection__test_strong_params_style_objects_work_with_singular_associations	weaker	read only after a save and a find; now the record as it is assigned
+forbidden_attributes_protection__test_strong_params_style_objects_work_with_collection_associations	weaker	read only after a save and a find; now the record as it is assigned
+inheritance__test_class_with_store_full_sti_class_returns_full_name	ok	
+inheritance__test_class_without_store_full_sti_class_returns_demodulized_name	ok	
+inheritance__test_should_store_demodulized_class_name_with_store_full_sti_class_option_disabled	weaker	read with raw SQL after a create; now the new record
+inheritance__test_should_store_full_class_name_with_store_full_sti_class_option_enabled	weaker	read with raw SQL after a create; now the new record
+inheritance__test_descends_from_active_record	weaker	8 of 10 assertions left out silently; 5 more checked, 3 unchecked with a reason
+inheritance__test_company_descends_from_active_record	weaker	L155, L156 left out silently; now unchecked with a reason
+inheritance__test_inheritance_base_class	missing	sti-abstract-parent-base: L174-L177 left out silently
+inheritance__test_new_with_complex_inheritance	weaker	created a row; now the new record holds the type

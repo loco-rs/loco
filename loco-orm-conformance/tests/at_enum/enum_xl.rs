@@ -136,46 +136,125 @@ async fn enum__test_enum_methods_with_custom_suffix_defined() {
     check_held("L792", &["assert_respond_to"], saved.is_ok());
 }
 
-/// `enum :status, { proposed: 0, written: 1 }, prefix: true` and `enum :last_read, .., prefix: :being`.
+/// `enum :status, { proposed: 0, written: 1 }, prefix: true`.
+#[db_enum(int, on(PrefixBook::status, prefix = true))]
+pub enum ProposedStatus {
+    Proposed = 0,
+    Written = 1,
+}
+
+/// `enum :last_read, { unread: 0, reading: 1, read: 2 }, prefix: :being`.
+#[db_enum(int, on(PrefixBook::last_read, prefix = "being"))]
+pub enum BeingRead {
+    Unread = 0,
+    Reading = 1,
+    Read = 2,
+}
+
+#[model(table_name = "books")]
+pub struct PrefixBook {
+    pub id: Id<PrefixBook, i32>,
+    #[column(default)]
+    pub status: Option<ProposedStatus>,
+    #[column(default)]
+    pub last_read: Option<BeingRead>,
+}
+
 #[tokio::test]
 async fn enum__test_query_state_by_predicate_with_prefix_2() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let book = awdr(&tx).await;
-    // `Book` declares `language` with `prefix: :in` and `author_visibility` with `prefix: true`.
-    let named = book.is_in_english() == (book.language == Some(Language::English))
-        && book.is_author_visibility_visible()
-            == (book.author_visibility == Some(Visibility::Visible));
-    check_held("L923", &["assert_respond_to"], named);
+    let book = PrefixBook::find(1).on(&tx).await.unwrap();
+    check_held(
+        "L923",
+        &["assert_respond_to"],
+        book.is_status_proposed() == (book.status == Some(ProposedStatus::Proposed)),
+    );
+    check_held(
+        "L924",
+        &["assert_respond_to"],
+        book.is_being_unread() == (book.last_read == Some(BeingRead::Unread)),
+    );
+}
+
+/// `enum :cover, { hard: 0, soft: 1 }, suffix: true`. `books.cover` is a text column, so the values are stored as text.
+#[db_enum(text, on(CoverBook::cover, suffix = true))]
+pub enum SuffixedCover {
+    #[stored("0")]
+    Hard,
+    #[stored("1")]
+    Soft,
+}
+
+/// `enum :difficulty, { easy: 0, medium: 1, hard: 2 }, suffix: :to_read`.
+#[db_enum(int, on(CoverBook::difficulty, suffix = "to_read"))]
+pub enum DifficultyToRead {
+    Easy = 0,
+    Medium = 1,
+    Hard = 2,
+}
+
+#[model(table_name = "books")]
+pub struct CoverBook {
+    pub id: Id<CoverBook, i32>,
+    #[column(default)]
+    pub cover: Option<SuffixedCover>,
+    #[column(default)]
+    pub difficulty: Option<DifficultyToRead>,
 }
 
 #[tokio::test]
 async fn enum__test_query_state_by_predicate_with_suffix() {
-    let cx = Cx::new(FIXTURES).await;
+    let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let book = awdr(&tx).await;
-    // `font_size` takes `prefix: :with, suffix: true`; `difficulty` takes `suffix: :to_read`.
+    let book = CoverBook::new()
+        .set(CoverBook::cover, Some(SuffixedCover::Hard))
+        .set(CoverBook::difficulty, Some(DifficultyToRead::Easy))
+        .create()
+        .on(&tx)
+        .await
+        .unwrap();
     check_held(
         "L935",
         &["assert_respond_to"],
-        book.is_with_small_font_size() == (book.font_size == Some(FontSize::Small)),
+        book.is_hard_cover() && !book.is_soft_cover(),
     );
     check_held(
         "L936",
         &["assert_respond_to"],
-        book.is_easy_to_read() == (book.difficulty == Some(Difficulty::Easy)),
+        book.is_easy_to_read() && !book.is_hard_to_read(),
     );
 }
 
-/// `Book.published!` is overwritable: a method of the application's own that stores the value through the generated
-/// setter and returns its own text.
-impl EBook {
-    async fn publish_with_work<X>(&self, db: &X) -> Result<(&'static str, Self)>
+/// `enum :status, [:proposed, :written, :published]` whose methods the model writes itself: without
+/// `instance_methods = false` the generated `set_published` would be a second definition of the name.
+#[db_enum(int, on(OverwritingBook::status, instance_methods = false))]
+pub enum OverwrittenStatus {
+    Proposed = 0,
+    Written = 1,
+    Published = 2,
+}
+
+#[model(table_name = "books")]
+pub struct OverwritingBook {
+    pub id: Id<OverwritingBook, i32>,
+    #[column(default)]
+    pub status: Option<OverwrittenStatus>,
+}
+
+impl OverwritingBook {
+    /// `def published!; super; "do publish work..."; end`.
+    async fn set_published<X>(&mut self, db: &X) -> Result<&'static str>
     where
         X: Executor + loco_orm::__private::Suits<<Self as Model>::Write>,
     {
-        let saved = self.set_published().on(db).await?;
-        Ok(("do publish work...", saved))
+        *self = self
+            .change()
+            .set(Self::status, Some(OverwrittenStatus::Published))
+            .update()
+            .on(db)
+            .await?;
+        Ok("do publish work...")
     }
 }
 
@@ -183,10 +262,9 @@ impl EBook {
 async fn enum__test_enum_methods_are_overwritable() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let book = awdr(&tx).await;
-    let (text, saved) = book.publish_with_work(&tx).await.unwrap();
-    check("L191", &text);
-    check_held("L192", &["assert_predicate"], saved.is_published());
+    let mut book = OverwritingBook::find(1).on(&tx).await.unwrap();
+    check("L191", &book.set_published(&tx).await.unwrap());
+    check("L192", &(book.status == Some(OverwrittenStatus::Published)));
 }
 
 // ---- scopes named like methods ---------------------------------------------------------------------------------------
@@ -225,92 +303,98 @@ async fn enum__test_scopes_are_named_like_methods() {
 
 // ---- warnings of auto-generated negative scopes ---------------------------------------------------------------------
 
+/// Each class of these tests names itself `Book`.
 mod warn {
-    use loco_orm::prelude::*;
+    pub mod clash {
+        use loco_orm::prelude::*;
 
-    #[db_enum(int, on(Book::status))]
-    pub enum Clash {
-        NotSent = 0,
-        Sent = 1,
+        #[db_enum(int, on(Book::status))]
+        pub enum Clash {
+            Sent = 0,
+            NotSent = 1,
+        }
+
+        #[model(table_name = "books")]
+        pub struct Book {
+            pub id: Id<Book, i32>,
+            #[column(default)]
+            pub status: Option<Clash>,
+        }
     }
 
-    #[db_enum(int, on(Book2::status))]
-    pub enum ClashReversed {
-        Sent = 0,
-        NotSent = 1,
+    pub mod reversed {
+        use loco_orm::prelude::*;
+
+        #[db_enum(int, on(Book::status))]
+        pub enum Clash {
+            NotSent = 0,
+            Sent = 1,
+        }
+
+        #[model(table_name = "books")]
+        pub struct Book {
+            pub id: Id<Book, i32>,
+            #[column(default)]
+            pub status: Option<Clash>,
+        }
     }
 
-    #[db_enum(int, on(Book3::status))]
-    pub enum NoClash {
-        NotSent = 0,
+    pub mod alone {
+        use loco_orm::prelude::*;
+
+        #[db_enum(int, on(Book::status))]
+        pub enum NoClash {
+            NotSent = 0,
+        }
+
+        #[model(table_name = "books")]
+        pub struct Book {
+            pub id: Id<Book, i32>,
+            #[column(default)]
+            pub status: Option<NoClash>,
+        }
     }
 
-    #[db_enum(int, on(Book4::status, scopes = false))]
-    pub enum OptedOut {
-        NotSent = 0,
-        Sent = 1,
-    }
+    pub mod without_scopes {
+        use loco_orm::prelude::*;
 
-    #[model(table_name = "books")]
-    pub struct Book {
-        pub id: Id<Book, i32>,
-        #[column(default)]
-        pub status: Option<Clash>,
-    }
+        #[db_enum(int, on(Book::status, scopes = false))]
+        pub enum OptedOut {
+            NotSent = 0,
+            Sent = 1,
+        }
 
-    #[model(table_name = "books")]
-    pub struct Book2 {
-        pub id: Id<Book2, i32>,
-        #[column(default)]
-        pub status: Option<ClashReversed>,
-    }
-
-    #[model(table_name = "books")]
-    pub struct Book3 {
-        pub id: Id<Book3, i32>,
-        #[column(default)]
-        pub status: Option<NoClash>,
-    }
-
-    #[model(table_name = "books")]
-    pub struct Book4 {
-        pub id: Id<Book4, i32>,
-        #[column(default)]
-        pub status: Option<OptedOut>,
+        #[model(table_name = "books")]
+        pub struct Book {
+            pub id: Id<Book, i32>,
+            #[column(default)]
+            pub status: Option<OptedOut>,
+        }
     }
 }
-
-const NOT_SENT: &str = "Enum element 'not_sent' in Book uses the prefix 'not_'. This has caused a conflict with auto generated negative scopes. Avoid using enum elements starting with 'not' where the positive form is also an element.";
 
 #[tokio::test]
 async fn enum__test_enum_logs_a_warning_if_auto_generated_negative_scopes_would_clash_with_other_enum_names(
 ) {
     let _cx = Cx::new(&[]).await;
-    let warned = warn::Book::status_enum_warnings();
-    check("L1069", &warned);
-    let _ = NOT_SENT;
+    check("L1069", &warn::clash::Book::status_enum_warnings());
 }
 
 #[tokio::test]
 async fn enum__test_enum_logs_a_warning_if_auto_generated_negative_scopes_would_clash_with_other_enum_names_regardless_of_order(
 ) {
     let _cx = Cx::new(&[]).await;
-    // The model is `Book2` here; Rails names it `Book`.
-    let warned: Vec<String> = warn::Book2::status_enum_warnings()
-        .into_iter()
-        .map(|w| w.replace("Book2", "Book"))
-        .collect();
-    check("L1093", &warned);
+    check("L1093", &warn::reversed::Book::status_enum_warnings());
 }
 
 #[tokio::test]
 async fn enum__test_enum_doesn_t_log_a_warning_if_no_clashes_detected() {
     let _cx = Cx::new(&[]).await;
-    check("L1111", &warn::Book3::status_enum_warnings());
+    check("L1111", &warn::alone::Book::status_enum_warnings());
 }
 
 #[tokio::test]
 async fn enum__test_enum_doesn_t_log_a_warning_if_opting_out_of_scopes() {
     let _cx = Cx::new(&[]).await;
-    check("L1131", &warn::Book4::status_enum_warnings());
+    check("L1131", &warn::without_scopes::Book::status_enum_warnings());
 }

@@ -5,6 +5,7 @@ use loco_orm::Encrypted;
 use loco_orm_conformance::oracle::check_holds;
 use loco_orm_conformance::prelude::*;
 
+use super::common::*;
 use super::models::*;
 
 fn dec_title(s: &str) -> String {
@@ -40,28 +41,16 @@ async fn encryption__unencrypted_attributes__test_when_support_unencrypted_data_
         .on(&tx)
         .await
         .unwrap();
-    let raw = PostDisk::find(Id::new(*post.id.get()))
-        .on(&tx)
-        .await
-        .unwrap();
-    for round in 0..2 {
-        let base = 4 * round;
-        check_held(
-            &format!("L15#{base}"),
-            &["refute_equal"],
-            raw.title != "Other title",
-        );
-        check_held(
-            &format!("L15#{}", base + 1),
-            &["refute_equal"],
-            raw.title != "Other title",
-        );
-        check(&format!("L15#{}", base + 2), &dec_title(&raw.title));
-        check(
-            &format!("L15#{}", base + 3),
-            &EncPost::find(post.id).on(&tx).await.unwrap().title.0,
-        );
-    }
+    let post = post.reload().on(&tx).await.unwrap();
+    assert_encrypted_attribute!(
+        "L15",
+        &tx,
+        post,
+        PostDisk,
+        |p: &EncPost| p.title.0.clone(),
+        |d: &PostDisk| d.title.clone(),
+        |s: &String| dec_title(s)
+    );
 }
 
 #[tokio::test]
@@ -81,50 +70,27 @@ async fn encryption__unencrypted_attributes__test_when_support_unencrypted_data_
     .await;
     // Reading the attribute of a strict model over the same row decrypts it: the clear text is refused.
     let read = StrictPost::find(Id::new(*post.id.get())).on(&tx).await;
-    let got = matches!(read, Err(loco_orm::error::Error::Decode { .. })).then_some("decryption");
-    check_raised("L23", "ActiveRecord::Encryption::Errors::Decryption", got);
+    check_unreadable("L23", &read);
 }
 
-/// `assert_encrypted_attribute` for a binary column: eight assertions from `occ` of `line`.
-fn aeb(line: &str, occ: usize, clear: &[u8], stored: &[u8], read: &[u8]) {
-    for round in 0..2 {
-        let base = occ + 4 * round;
-        check_held(
-            &format!("{line}#{base}"),
-            &["refute_equal"],
-            clear != stored,
-        );
-        check_held(
-            &format!("{line}#{}", base + 1),
-            &["refute_equal"],
-            clear != stored,
-        );
-        check(&format!("{line}#{}", base + 2), &read.to_vec());
-        check(&format!("{line}#{}", base + 3), &clear.to_vec());
-    }
-}
-
-async fn binary_book(tx: &Transaction<'_>, clear: Vec<u8>) -> (Vec<u8>, Vec<u8>) {
+/// `assert_encrypted_attribute(EncryptedBookWithBinaryMessagePackSerialized.create!(logo: clear), :logo, clear)`.
+async fn assert_encrypted_logo(tx: &Transaction<'_>, line: &str, clear: Vec<u8>) {
     let book = LogoBook::new()
         .set(LogoBook::logo, Some(EncryptedBinary::new(clear)))
         .create()
         .on(tx)
         .await
         .unwrap();
-    let stored = LogoDisk::find(Id::new(*book.id.get()))
-        .on(tx)
-        .await
-        .unwrap()
-        .logo
-        .unwrap();
-    let read = LogoBook::find(book.id)
-        .on(tx)
-        .await
-        .unwrap()
-        .logo
-        .unwrap()
-        .0;
-    (stored, read)
+    let deserialize = |stored: &Vec<u8>| lenient().decrypt_bytes(stored, false, None).unwrap();
+    assert_encrypted_attribute!(
+        line,
+        tx,
+        book,
+        LogoDisk,
+        |b: &LogoBook| b.logo.as_ref().map(|l| l.0.clone()),
+        |d: &LogoDisk| d.logo.clone().unwrap(),
+        deserialize
+    );
 }
 
 #[tokio::test]
@@ -132,9 +98,7 @@ async fn encryption__encryptable_record_message_pack_serialized__test_binary_dat
 ) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let all: Vec<u8> = (0..=255u8).collect();
-    let (stored, read) = binary_book(&tx, all.clone()).await;
-    aeb("L14", 0, &all, &stored, &read);
+    assert_encrypted_logo(&tx, "L14", (0..=255u8).collect()).await;
 }
 
 #[tokio::test]
@@ -142,52 +106,44 @@ async fn encryption__encryptable_record_message_pack_serialized__test_binary_dat
 ) {
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
-    let low: Vec<u8> = (0..=127u8).collect();
-    let high: Vec<u8> = (128..=255u8).collect();
-    let (stored, read) = binary_book(&tx, low.clone()).await;
-    aeb("L22", 0, &low, &stored, &read);
-    let (stored, read) = binary_book(&tx, high.clone()).await;
-    aeb("L23", 0, &high, &stored, &read);
+    assert_encrypted_logo(&tx, "L22", (0..=127u8).collect()).await;
+    assert_encrypted_logo(&tx, "L23", (128..=255u8).collect()).await;
 }
 
-/// The turns the recorded threads took (one digit per unit: an `assert_encrypted_attribute` round is four checks,
-/// an `assert_not_encrypted_attribute` two). Each thread runs `E E N` per post; the interleaving is the scheduler's,
-/// and the recorded keys count in the order the checks happened.
-const TURNS: &str =
-    "012102222222222222222222222222222200000000000000000000000000001111111111111111111111111111";
-/// The same on the PostgreSQL recording, where the scheduler took other turns.
-const TURNS_POSTGRES: &str =
-    "001120020220020220020220020220020220020220020220020220020220211211111111111111111111111111";
-
-/// What one thread saw of its ten posts.
-struct Seen {
-    clear: String,
-    stored: String,
-    decrypted: String,
-    after_value: String,
-    after_stored: String,
+/// What one thread saw of one of its ten posts: the outcome of each assertion, in the order of the test.
+struct Outcomes {
+    /// `assert_encrypted_attribute` (L21): before and after a reload, two `refute_equal` and two `assert_equal`.
+    encrypted: [bool; 8],
+    /// `assert_not_encrypted_attribute` (L23): the value and the stored text.
+    decrypted: [bool; 2],
 }
 
-/// One thread of the Rails test: read the last ten posts it inserted, then check and decrypt each.
+/// One thread of the Rails test: check and decrypt each of its posts.
 async fn thread_encrypting_and_decrypting(
     tx: &Transaction<'_>,
     label: usize,
     posts: Vec<EncPost>,
-) -> Vec<Seen> {
+) -> Vec<Outcomes> {
     let mut seen = Vec::new();
-    for (index, post) in posts.into_iter().enumerate() {
-        let clear = format!("Article {index} (thread {label})");
-        let stored = raw_title(tx, &post).await;
-        let decrypted = Encrypted::<Plain>::decrypt_text(&stored).unwrap();
-        let post = post.decrypt().on(tx).await.unwrap();
-        let after_value = EncPost::find(post.id).on(tx).await.unwrap().title.0;
-        let after_stored = raw_title(tx, &post).await;
-        seen.push(Seen {
-            clear,
-            stored,
-            decrypted,
-            after_value,
-            after_stored,
+    for (index, article) in posts.into_iter().enumerate() {
+        let expected = format!("Article {index} (thread {label})");
+        let mut encrypted = Vec::new();
+        let reloaded = article.reload().on(tx).await.unwrap();
+        for post in [&article, &reloaded] {
+            let (value, stored) = (&post.title.0, raw_title(tx, post).await);
+            let differs = *value != stored;
+            encrypted.extend([
+                differs,
+                differs,
+                *value == dec_title(&stored),
+                *value == expected,
+            ]);
+        }
+        let article = article.decrypt().on(tx).await.unwrap();
+        let stored = raw_title(tx, &article).await;
+        seen.push(Outcomes {
+            encrypted: encrypted.try_into().unwrap(),
+            decrypted: [article.title.0 == expected, stored == expected],
         });
     }
     seen
@@ -246,40 +202,19 @@ async fn encryption__concurrency__test_models_can_be_encrypted_and_decrypted_in_
         thread_encrypting_and_decrypting(tx, 1, b),
         thread_encrypting_and_decrypting(tx, 2, c),
     );
-    let seen = [one, two, three];
-    // The checks, in the order the recorded threads made them.
-    let mut turn = [0usize; 3];
-    let (mut at21, mut at23) = (0usize, 0usize);
-    let turns = if cx.db().dialect() == loco_orm::Dialect::Postgres {
-        TURNS_POSTGRES
-    } else {
-        TURNS
-    };
-    for digit in turns.chars() {
-        let thread = digit.to_digit(10).unwrap() as usize;
-        let unit = turn[thread];
-        turn[thread] += 1;
-        let post = &seen[thread][unit / 3];
-        match unit % 3 {
-            0 | 1 => {
-                let line = "L21";
-                let clear = &post.clear;
-                for (offset, held) in [(0, clear != &post.stored), (1, clear != &post.stored)] {
-                    check_held(
-                        &format!("{line}#{}", at21 + offset),
-                        &["refute_equal"],
-                        held,
-                    );
-                }
-                check(&format!("{line}#{}", at21 + 2), &post.decrypted);
-                check(&format!("{line}#{}", at21 + 3), clear);
-                at21 += 4;
-            }
-            _ => {
-                check(&format!("L23#{at23}"), &post.after_value);
-                check(&format!("L23#{}", at23 + 1), &post.after_stored);
-                at23 += 2;
-            }
+    // Which thread made the n-th recorded assertion is up to the scheduler, so each outcome is the port's own comparison.
+    let posts = [one, two, three].into_iter().flatten();
+    for (at, post) in posts.enumerate() {
+        for (offset, held) in post.encrypted.into_iter().enumerate() {
+            let kind = if offset % 4 < 2 {
+                "refute_equal"
+            } else {
+                "assert_equal"
+            };
+            check_held(&format!("L21#{}", at * 8 + offset), &[kind], held);
+        }
+        for (offset, held) in post.decrypted.into_iter().enumerate() {
+            check_held(&format!("L23#{}", at * 2 + offset), &["assert_equal"], held);
         }
     }
 }

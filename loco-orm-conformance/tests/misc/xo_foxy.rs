@@ -63,6 +63,11 @@ pub fn foxy() -> Fixtures {
         .unwrap()
 }
 
+/// The class of a record (`assert_kind_of`).
+fn class_of<M: Model>(_: &M) -> serde_json::Value {
+    json!({ "__class": M::NAME })
+}
+
 macro_rules! setup {
     ($tx:ident, $fx:ident) => {
         let cx = Cx::new(&[]).await;
@@ -341,11 +346,16 @@ async fn fixtures__test_supports_polymorphic_belongs_to() {
 #[tokio::test]
 async fn fixtures__test_only_generates_a_pk_if_necessary() {
     setup!(tx, fx);
-    // `m = Matey.take; m.pirate = pirates(:blackbeard); m.target = pirates(:redbeard)`: the
-    // table has no primary key and the fixtures wrote none.
-    let _matey = Matey::query().take().on(&tx).await.unwrap();
+    // The table has no primary key and the fixtures wrote none; `m.pirate =` and `m.target =` set the
+    // foreign keys of the record in hand.
+    let mut m = Matey::query().take().on(&tx).await.required().unwrap();
+    let blackbeard: Pirate = fx.get("blackbeard").on(&tx).await.unwrap();
+    m.pirate_id = Some(blackbeard.id.into_inner());
     let redbeard: Pirate = fx.get("redbeard").on(&tx).await.unwrap();
-    check("L1469", &redbeard);
+    m.target_id = Some(redbeard.id.into_inner());
+    // The value of the block is what its last assignment took.
+    let target = Pirate::find(Id::new(m.target_id.unwrap())).on(&tx).await;
+    check("L1469", &target);
 }
 
 // ---- fixtures_test.rb lines 926 to 1670 ---------------------------------------------------
@@ -380,11 +390,7 @@ async fn fixtures__test_model_class_in_fixture_file_is_respected() {
         .unwrap();
     fx.load().on(&tx).await.unwrap();
     let post: Post = fx.get("second_welcome").on(&tx).await.unwrap();
-    let _ = post;
-    check(
-        "L1005",
-        &json!({ "__class": <Post as loco_orm::model::Model>::NAME }),
-    );
+    check("L1005", &class_of(&post));
 }
 
 #[tokio::test]
