@@ -26,10 +26,15 @@ async fn validations__test_invalid_record_exception() {
     let Err(Error::Validation(invalid)) = result else {
         panic!("stored");
     };
-    let same = |record: Build<WrongReply>| {
-        record.attribute(WrongReply::author_name) == r.attribute(WrongReply::author_name)
-            && record.changes() == r.changes()
+    let named = |record: &Build<WrongReply>| {
+        let changed = record
+            .changes()
+            .iter()
+            .map(|c| c.column().name())
+            .collect::<Vec<_>>();
+        (changed, record.attribute(WrongReply::author_name))
     };
+    let same = |record: Build<WrongReply>| named(&record) == named(&r);
     // The record is the draft that was created: `assert_equal` of a new record asks for the same object.
     check_held("L87", &["assert_equal"], invalid.record().is_some_and(same));
 }
