@@ -4,7 +4,7 @@
 logger:
   # Enable or disable logging.
   enable: false
-  # Enable pretty backtrace (sets RUST_BACKTRACE=1)
+  # Enable pretty backtrace (as RUST_BACKTRACE=1)
   pretty_backtrace: true
   # Log level, options: trace, debug, info, warn or error.
   level: debug
@@ -20,6 +20,8 @@ server:
   port: 5150
   # The UI hostname or IP address that mailers will point to.
   host: http://localhost
+  # The largest `page_size` a request can ask for.
+  max_page_size: 100
   # Out of the box middleware configuration. to disable middleware you can changed the `enable` field to `false` of comment the middleware block
   middlewares: 
     static:
@@ -72,8 +74,8 @@ cache:
   # max_capacity: 10000
 
 # Error responses. A failed validation answers `422` with
-# `{ error, description, errors: { field: [messages] } }`. Remove this block
-# for the 1.x shape (`400` with `{ errors: { field: [{ code, message }] } }`).
+# `{ error, description, errors: { field: [messages] } }`. Set it to
+# `bad_request` for the 1.x shape (`400` with `{ errors: { field: [{ code, message }] } }`).
 errors:
   validation_response: unprocessable_entity
 
@@ -91,9 +93,9 @@ database:
   # When enabled, the sql query will be logged.
   enable_logging: false
   # Set the timeout duration when acquiring a connection.
-  connect_timeout: <%= get_env(name="DB_CONNECT_TIMEOUT", default="500") %>
+  connect_timeout: <%= get_env(name="DB_CONNECT_TIMEOUT", default="5000") %>
   # Set the idle duration before closing a connection.
-  idle_timeout: <%= get_env(name="DB_IDLE_TIMEOUT", default="500") %>
+  idle_timeout: <%= get_env(name="DB_IDLE_TIMEOUT", default="300000") %>
   # Minimum number of connections for a pool.
   min_connections: <%= get_env(name="DB_MIN_CONNECTIONS", default="1") %>
   # Maximum number of connections for a pool. One for SQLite: it has a single
@@ -112,8 +114,8 @@ auth:
   # `jwt` or `api_key` (`Authorization: Bearer`).
   strategies: [session, api_key]
   session:
-    # Signs the session cookie. Production reads it from SESSION_SECRET;
-    # generate one with `openssl rand -base64 64`.
+    # Signs the session cookie. Production reads SESSION_SECRET and needs at least
+    # 32 random characters: `openssl rand -hex 64`.
     secret: test-session-secret-change-me-0123456789abcdef
     # Where sessions live: `cookie` (the cookie holds the data), or `database` /
     # `redis` for server-side sessions you can revoke, with remember-me.
