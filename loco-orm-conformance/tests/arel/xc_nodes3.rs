@@ -4,9 +4,11 @@
 use loco_orm::raw::{self, InsertValue};
 use loco_orm::sql::{raw_expr, Cte};
 use loco_orm_conformance::arel::{User, UsersBar, UsersFoo};
-use loco_orm_conformance::oracle::{check_node_sql, check_subject_sql};
+use loco_orm_conformance::oracle::check_node_sql;
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::sql::Renders;
+
+use super::xc_nodes2::text;
 
 const fn pg() -> loco_orm::Dialect {
     loco_orm::Dialect::Postgres
@@ -72,6 +74,7 @@ fn insert_of(x: &str, y: &str, z: &str) -> raw::RawInsertValues {
     ])
 }
 
+/// The statement also has `groups = ["foo"]` in Rails; a raw update has no `GROUP BY`.
 fn update_with_key(key: &str) -> raw::RawUpdate {
     raw::update("zomg")
         .set_sql("false")
@@ -134,9 +137,9 @@ async fn arel__nodes__table_alias__test_to_cte_returns_a_cte_node_using_the_tabl
     let _cx = Cx::arel().await;
     let relation = || User::query().select(raw_expr::<i64>("*"));
     let cte = relation().to_cte("foo").unwrap();
-    check_holds("L34", cte.to_sql_with_binds().0.starts_with("\"foo\" AS ("));
+    check_node_sql("L34", &Sql::of(&cte, pg()));
     check("L35", &loco_orm_conformance::mig::Sym::new(cte.name()));
-    check_subject_sql(1, &Sql::of(&relation(), pg()));
+    check_node_sql("L36", &text(cte.relation_sql().0));
 }
 
 /// `As.new(table, "foo").to_cte`: named for the left side, the right side its body.
@@ -163,6 +166,6 @@ async fn arel__nodes__cte__test_to_cte_returns_self() {
 async fn arel__nodes__cte__test_to_table_returns_an_arel_table_using_the_cte_s_name() {
     let _cx = Cx::arel().await;
     let table = cte(None).to_table();
-    check_subject_sql(0, &Sql::of(&table, pg()));
+    check_node_sql("L40", &Sql::of(&table, pg()));
     check("L41", &table.name());
 }
