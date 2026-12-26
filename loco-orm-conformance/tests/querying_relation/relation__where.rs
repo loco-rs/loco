@@ -825,7 +825,7 @@ async fn relation__where__test_rewhere_on_root() {
 
 #[tokio::test]
 async fn relation__where__test_where_with_emoji_for_binary_column() {
-    let cx = Cx::new(FIXTURES).await;
+    let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     Binary::new()
         .set(Binary::data, "🥦".as_bytes().to_vec())
