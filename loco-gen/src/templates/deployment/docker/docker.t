@@ -19,7 +19,8 @@ RUN curl -fsSL https://deb.nodesource.com/setup_current.x | bash - && \
 RUN cd frontend && npm install && npm run build
 {% endif -%}
 
-RUN cargo build --release
+# The linker flag saves 1 MB of memory. It needs glibc 2.36, which this Debian has.
+RUN cargo rustc --release --bin {{pkg_name}}-cli -- -C link-arg=-Wl,-z,pack-relative-relocs
 
 FROM debian:trixie-slim
 

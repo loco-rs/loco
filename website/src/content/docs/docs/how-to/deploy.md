@@ -42,7 +42,7 @@ For a small app with a database, on four cores:
 
 With `lto = "fat"` every later release build is slow too, because the whole program is optimised again. Measure your own app before you choose.
 
-On Linux with glibc 2.36 or later (Debian 12, Ubuntu 24.04), `RUSTFLAGS="-C link-arg=-Wl,-z,pack-relative-relocs"` makes the file about 1.5 MB smaller. The binary doesn't start on an older glibc.
+On Linux with glibc 2.36 or later (Debian 12, Ubuntu 24.04), `RUSTFLAGS="-C link-arg=-Wl,-z,pack-relative-relocs"` makes the file about 1.5 MB smaller and saves about 1 MB of memory. The binary doesn't start on an older glibc. The generated `Dockerfile` already sets this flag, for its own build only.
 
 ## 2. Build an image (optional)
 
@@ -63,7 +63,7 @@ cargo loco generate deployment docker
 
 This writes two files to your project root:
 
-- `Dockerfile` — multi-stage build: compiles with `cargo build --release` in a `rust:1.95.0-slim-trixie` builder stage, then copies just the compiled binary and `config/` into a slim `debian:trixie-slim` runtime image. If your app has a `frontend/package.json` (client-side rendering), it also installs Node and runs `npm install && npm run build` in the builder stage. If `server.middlewares.static_assets` is configured, the folders it points to are copied into the final image too.
+- `Dockerfile` — multi-stage build: compiles with `cargo rustc --release` in a `rust:1.95.0-slim-trixie` builder stage, then copies just the compiled binary and `config/` into a slim `debian:trixie-slim` runtime image. If your app has a `frontend/package.json` (client-side rendering), it also installs Node and runs `npm install && npm run build` in the builder stage. If `server.middlewares.static_assets` is configured, the folders it points to are copied into the final image too.
 - `.dockerignore` — excludes `target/`, `.git`, every `.env` file and other build artifacts from the Docker build context.
 
 This image runs `start --all` and does not touch the database, so run `db prepare` as a step of your release: `docker run --env-file .env.production myapp db prepare --write`.

@@ -41,6 +41,8 @@ fn assert_dockerfile_stages_share_a_debian(dockerfile: &str) {
         .collect();
     let built_on = images[0].rsplit('-').next().unwrap();
     assert_eq!(images[1], format!("debian:{built_on}-slim"));
+    // That Debian has a glibc that reads packed relocations.
+    assert!(dockerfile.contains("-- -C link-arg=-Wl,-z,pack-relative-relocs\n"));
 }
 
 #[rstest::rstest]
