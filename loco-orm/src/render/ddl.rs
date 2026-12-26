@@ -1,10 +1,7 @@
 //! Renders `ast::ddl` into DDL text, all of it written here as text.
 //! Every statement is literal SQL with no binds, so `Migrator::plan` can print it.
 //!
-//! Quirks kept byte for byte: SQLite drops `CONSTRAINT "name"` before an inline
-//! foreign key (PostgreSQL keeps it); `CREATE TABLE` ends with ` )`; the rebuild's
-//! `DROP`/`RENAME` and `RENAME TABLE` quote `schema.t` as one identifier; a foreign
-//! key name containing `"` is `Unsupported`.
+//! A quirk kept byte for byte: PostgreSQL's `CREATE TABLE` ends with ` )`.
 
 use std::fmt::Write as _;
 
@@ -351,7 +348,7 @@ pub fn type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<
         | ColType::String(None)
         | ColType::EnumText(_)
         | ColType::Array(_)
-        | ColType::Raw(_) => composite_type_sql(ty, dialect),
+        | ColType::Raw(_) => composite_type_sql(ty, precision, dialect),
     }
 }
 
@@ -445,7 +442,7 @@ fn special_type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Res
     })
 }
 
-fn composite_type_sql(ty: &ColType, dialect: Dialect) -> Result<String> {
+fn composite_type_sql(ty: &ColType, precision: Precision, dialect: Dialect) -> Result<String> {
     let pg = dialect == Dialect::Postgres;
     Ok(match ty {
         ColType::EnumNative { type_name, .. } if pg => quote_table(type_name),
@@ -453,7 +450,7 @@ fn composite_type_sql(ty: &ColType, dialect: Dialect) -> Result<String> {
         // of the two float types where it compares them, as it has for single values.
         ColType::Array(element) if pg && matches!(**element, ColType::Float) => "real[]".to_owned(),
         ColType::Array(element) if pg => {
-            format!("{}[]", type_sql(element, Precision::Default, dialect)?)
+            format!("{}[]", type_sql(element, precision, dialect)?)
         }
         ColType::Array(_) => return Err(unsupported("array columns", dialect)),
         ColType::Raw(declared) => declared.clone(),
@@ -602,7 +599,7 @@ fn column_type_sql(column: &ColumnDef, dialect: Dialect) -> Result<String> {
         // Rails: `text` and `bytea` are limitless, but a limit past 1 GB - 1 byte is an error.
         if let (Some(limit), Some(name)) = (
             column.limit,
-            match column.ty {
+            match column.ty.element() {
                 ColType::Text => Some("text"),
                 ColType::Binary => Some("binary"),
                 _ => None,

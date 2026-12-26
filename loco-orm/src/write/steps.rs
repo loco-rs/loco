@@ -294,6 +294,12 @@ async fn after_write(record: &dyn Row, op: Op, db: &Erased<'_>) -> Result<()> {
             hooked.after_write(op, db).await?;
         }
         if !idle.has(Hook::AfterWriteIn) {
+            // Rails' next `after_save` sees what the one before it wrote.
+            if let Some(refreshed) = super::watch::refreshed(record)
+                && let Some(hooked) = record.kind().hooked_row(&*refreshed)?
+            {
+                return hooked.after_write_in(op, &AsPrimary::over(db)).await;
+            }
             hooked.after_write_in(op, &AsPrimary::over(db)).await?;
         }
     }

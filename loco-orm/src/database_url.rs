@@ -48,7 +48,7 @@ impl std::fmt::Debug for DatabaseUrl {
             .field("user", &self.user)
             .field("password", &self.password.as_ref().map(|_| "***"))
             .field("database", &self.database)
-            .field("params", &self.params)
+            .field("params", &crate::exec::without_passwords(&self.params))
             .field(
                 "verbatim",
                 &self.verbatim.as_deref().map(crate::exec::redact_url),
@@ -222,14 +222,16 @@ impl DatabaseUrl {
     }
 
     /// Lay this URL over `base`: every part the URL has replaces the base's, every part it
-    /// leaves out keeps the base's (Rails: the `url` key beats `host`, `adapter`, ..).
+    /// leaves out keeps the base's (Rails: the `url` key beats `host`, `adapter`, ..). The adapter is one part, whether it
+    /// is told by its name or its [`dialect`](Self::dialect).
     #[must_use]
     pub fn over(self, mut base: Self) -> Self {
         if self.verbatim.is_some() {
             base.verbatim = self.verbatim;
         }
-        if self.dialect.is_some() {
+        if self.dialect.is_some() || self.adapter.is_some() {
             base.dialect = self.dialect;
+            base.adapter = self.adapter;
         }
         base.host = self.host.or(base.host);
         base.port = self.port.or(base.port);
@@ -350,7 +352,7 @@ pub struct DatabaseConfigs {
 }
 
 /// One named configuration of one environment (Rails `DatabaseConfigurations::HashConfig`).
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct EnvConfig {
     /// The environment it belongs to (`development`, `test`, ..).
     pub env_name: String,
@@ -366,6 +368,29 @@ pub struct EnvConfig {
     pub extra: Vec<(String, serde_json::Value)>,
     /// The object a registered config handler made for it (Rails `register_db_config_handler`).
     pub custom: Option<CustomConfig>,
+    /// It was given as a URL: no environment variable is laid over it.
+    pub(crate) from_url: bool,
+}
+
+impl std::fmt::Debug for EnvConfig {
+    /// Without the values of passwords.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let extra: Vec<(&str, String)> = (self.extra.iter())
+            .map(|(name, value)| match crate::exec::is_password(name) {
+                true => (name.as_str(), "***".to_owned()),
+                false => (name.as_str(), value.to_string()),
+            })
+            .collect();
+        f.debug_struct("EnvConfig")
+            .field("env_name", &self.env_name)
+            .field("name", &self.name)
+            .field("url", &self.url)
+            .field("replica", &self.replica)
+            .field("database_tasks", &self.database_tasks)
+            .field("extra", &extra)
+            .field("custom", &self.custom)
+            .finish()
+    }
 }
 
 /// What a config handler made for a configuration; read it back with [`CustomConfig::get`].
@@ -405,6 +430,7 @@ impl EnvConfig {
             database_tasks: true,
             extra: Vec::new(),
             custom: None,
+            from_url: false,
         }
     }
 
@@ -620,8 +646,71 @@ impl DatabaseConfigs {
         Ok(self)
     }
 
+    /// [`named`](Self::named) given as a URL (Rails' `url:` sub-key): the whole answer, over which no environment
+    /// variable is laid.
+    ///
+    /// # Errors
+    /// `Error::Configuration` when `url` does not parse.
+    pub fn named_url(mut self, env: &str, name: &str, url: &str) -> Result<Self> {
+        let mut config = EnvConfig::plain(env, name, DatabaseUrl::parse(url)?);
+        config.from_url = true;
+        self.named.push(config);
+        Ok(self)
+    }
+
+    /// The configurations as Rails builds them from `database.yml` and the environment: over each one of the
+    /// environment `current` its own `<NAME>_DATABASE_URL` is laid, and over `primary`, when that is not set,
+    /// `DATABASE_URL`. An environment with no configuration has its `primary` from the URL alone. `variable` answers the
+    /// value of an environment variable (nothing is read from the process here); an empty one counts as unset.
+    ///
+    /// # Errors
+    /// `Error::Configuration` when a URL does not parse.
+    pub fn with_urls(
+        mut self,
+        current: &str,
+        variable: impl Fn(&str) -> Option<String>,
+    ) -> Result<Self> {
+        let url_of = |name: &str| {
+            let own = format!("{}_DATABASE_URL", name.to_uppercase());
+            let shared = (name == "primary").then_some("DATABASE_URL");
+            std::iter::once(own.as_str())
+                .chain(shared)
+                .filter_map(&variable)
+                .find(|url| !url.is_empty())
+        };
+        let known = self.envs.iter().any(|(env, ..)| env == current)
+            || self.named.iter().any(|config| config.env_name == current);
+        if !known {
+            if let Some(url) = url_of("primary") {
+                self.envs
+                    .push((current.to_owned(), DatabaseUrl::parse(&url)?, true));
+            }
+            return Ok(self);
+        }
+        for (env, config, from_url) in &mut self.envs {
+            if env == current
+                && !*from_url
+                && let Some(url) = url_of("primary")
+            {
+                *config = laid_over(&url, std::mem::take(config))?;
+                *from_url = true;
+            }
+        }
+        for config in &mut self.named {
+            if config.env_name == current
+                && !config.from_url
+                && let Some(url) = url_of(&config.name)
+            {
+                config.url = laid_over(&url, std::mem::take(&mut config.url))?;
+                config.from_url = true;
+            }
+        }
+        Ok(self)
+    }
+
     /// Every environment's settings, with `url` (the `DATABASE_URL`) laid over `current`'s
-    /// alone: the other environments keep what they were given.
+    /// alone: the other environments keep what they were given. An environment of
+    /// [`named`](Self::named) configurations answers its `primary`; [`with_urls`](Self::with_urls) answers them all.
     pub fn resolve_all(
         &self,
         current: &str,
@@ -632,6 +721,11 @@ impl DatabaseConfigs {
             .iter()
             .map(|(n, c, _)| (n.clone(), c.clone()))
             .collect();
+        for config in self.named.iter().filter(|c| c.name == "primary") {
+            if !out.iter().any(|(n, _)| *n == config.env_name) {
+                out.push((config.env_name.clone(), config.url.clone()));
+            }
+        }
         if url.is_some() && !out.iter().any(|(n, _)| n == current) {
             out.push((current.to_owned(), self.resolve(current, url)?));
         } else if let Some(entry) = out.iter_mut().find(|(n, _)| n == current) {
@@ -641,7 +735,8 @@ impl DatabaseConfigs {
     }
 
     /// The settings of environment `name` with `url` (the `DATABASE_URL` the caller found, or
-    /// a `url:` key) laid over them. An environment with no entry resolves to the URL alone.
+    /// a `url:` key) laid over them. An environment of [`named`](Self::named) configurations resolves to its `primary`, one
+    /// with no entry to the URL alone.
     ///
     /// # Errors
     /// `Error::Configuration` when `url` does not parse, or when neither an entry nor a URL
@@ -651,7 +746,13 @@ impl DatabaseConfigs {
             .envs
             .iter()
             .find(|(n, ..)| n == name)
-            .map(|(_, c, from_url)| (c.clone(), *from_url));
+            .map(|(_, c, from_url)| (c.clone(), *from_url))
+            .or_else(|| {
+                let mut named = self.named.iter();
+                named
+                    .find(|c| c.env_name == name && c.name == "primary")
+                    .map(|c| (c.url.clone(), c.from_url))
+            });
         // An entry that came from a `url:` sub-key beats `DATABASE_URL`.
         let (base, url) = match base {
             Some((c, true)) => (Some(c), None),
@@ -659,13 +760,7 @@ impl DatabaseConfigs {
             None => (None, url),
         };
         match (base, url) {
-            // `DATABASE_URL=foo`: no scheme but an entry to merge into, so it names the database
-            // (Rails `test_resolver_with_database_uri_containing_only_database_name`).
-            (Some(mut base), Some(url)) if !url.contains(':') && !url.is_empty() => {
-                base.database = Some(url.to_owned());
-                Ok(base)
-            }
-            (Some(base), Some(url)) => Ok(DatabaseUrl::parse(url)?.over(base)),
+            (Some(base), Some(url)) => laid_over(url, base),
             (Some(base), None) => Ok(base),
             (None, Some(url)) => DatabaseUrl::parse(url),
             (None, None) => Err(bad(format!(
@@ -673,6 +768,17 @@ impl DatabaseConfigs {
             ))),
         }
     }
+}
+
+/// `url` over the settings `base` of an entry.
+fn laid_over(url: &str, mut base: DatabaseUrl) -> Result<DatabaseUrl> {
+    // `DATABASE_URL=foo`: no scheme but an entry to merge into, so it names the database
+    // (Rails `test_resolver_with_database_uri_containing_only_database_name`).
+    if !url.contains(':') && !url.is_empty() {
+        base.database = Some(url.to_owned());
+        return Ok(base);
+    }
+    Ok(DatabaseUrl::parse(url)?.over(base))
 }
 
 /// The database adapters a configuration can name (Rails `ActiveRecord::ConnectionAdapters.register` /
@@ -772,7 +878,7 @@ mod adapter_tests {
 
 /// The program, arguments and environment `rails dbconsole` runs for a configuration (Rails
 /// `PostgreSQLAdapter.dbconsole` / `SQLite3Adapter.dbconsole`, which then `exec` the command).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct DbConsoleCommand {
     /// The command line program (`psql`, `sqlite3`, or the configured alternative such as `pgcli`).
     pub program: String,
@@ -780,6 +886,17 @@ pub struct DbConsoleCommand {
     pub args: Vec<String>,
     /// The environment variables it needs (`PGUSER`, `PGHOST`, ..), in the order Rails sets them.
     pub env: Vec<(String, String)>,
+}
+
+impl std::fmt::Debug for DbConsoleCommand {
+    /// Without the password.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DbConsoleCommand")
+            .field("program", &self.program)
+            .field("args", &self.args)
+            .field("env", &crate::exec::without_passwords(&self.env))
+            .finish()
+    }
 }
 
 impl DbConsoleCommand {

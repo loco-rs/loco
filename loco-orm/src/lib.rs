@@ -323,7 +323,7 @@ pub mod prelude {
     pub use crate::types::{
         CompositeKey, Date, Decimal, Id, Json, LenientJson, NaiveDateTime, Time, Timestamp, Uuid,
     };
-    pub use crate::types::{DbEnum, DbFloatEnum, DbIntEnum, EnumLabels};
+    pub use crate::types::{DbBoolEnum, DbEnum, DbFloatEnum, DbIntEnum, EnumLabels};
     pub use crate::validate::{EachValidator, ModelValidator, Validator};
     pub use crate::write::callbacks::Chain;
     pub use crate::write::Dependent;
@@ -403,12 +403,13 @@ pub mod __private {
         split_key_owned, Arith, ArithRhs, Assign, AssignExpr, Cmp, Comparand, Compare, Cond, Expr,
         Fragment, IntoExpr, MorphAssign, Operand, Present, Text, Value,
     };
-    pub use crate::filter::{Active as ActiveFilters, AttrFilter};
+    pub use crate::filter::{debug_record, AttrFilter};
     pub use crate::fixtures::FixtureRecord;
     pub use crate::inspect::Inspect;
-    pub use crate::inspect::{relation_pretty, relation_text, Entry as InspectEntry};
+    pub use crate::inspect::{own_debug, relation_pretty, relation_text, Entry as InspectEntry};
     pub use crate::integration::{CacheFormat, CacheStamp, ParamText};
     pub use crate::load::Frozen;
+    pub use crate::load::WireRow;
     pub use crate::load::{
         association_primary_key_of, chain_of, chained_hops, check_inverse, check_single,
         check_through, check_through_morph, column_name, counter_column, database_of, decode_key,
@@ -457,8 +458,8 @@ pub mod __private {
     pub use crate::types::{
         decode_key_at, decode_nullable, decode_nullable_lenient, decode_nullable_strict,
         decode_required, named_nullable, named_required, unknown_enum_is_null, ArrayItem, Bind,
-        CompositeKey, DbEnum, DbFloatEnum, DbIntEnum, Element, EnumHolds, EnumLabels, LogicalType,
-        NotNull, Nullability, Nullable, SqlType,
+        CompositeKey, DbBoolEnum, DbEnum, DbFloatEnum, DbIntEnum, Element, EnumHolds, EnumLabels,
+        LogicalType, NotNull, Nullability, Nullable, SqlType,
     };
     pub use crate::upsert::{Bulk, Single, Upsert};
     pub use crate::validate::{

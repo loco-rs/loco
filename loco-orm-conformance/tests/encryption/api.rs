@@ -214,11 +214,6 @@ async fn encryption__encryptable_record_api__test_ciphertext_for_returns_the_cip
 #[tokio::test]
 async fn encryption__encryptable_record_api__test_ciphertext_for_returns_the_persisted_ciphertext_for_a_non_deterministically_encrypted_attribute(
 ) {
-    if known_gap(OracleDialect::Sqlite, "ciphertext-for-persisted")
-        || known_gap(OracleDialect::Postgres, "ciphertext-for-persisted")
-    {
-        return;
-    }
     let cx = Cx::new(&[]).await;
     let tx = cx.tx().await;
     let p = post(

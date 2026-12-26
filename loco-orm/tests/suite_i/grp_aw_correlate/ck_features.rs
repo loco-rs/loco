@@ -219,7 +219,7 @@ async fn guide_composite_through(db: &Db, ddl: &[&str], dialect: Dialect) -> Res
         sent,
         [
             format!(
-                r#"SELECT "ck_post_tags"."blog_id", "ck_post_tags"."id", "ck_post_tags"."post_id", "ck_post_tags"."tag_id" FROM "ck_post_tags" WHERE "ck_post_tags"."blog_id" = {ph3}"#
+                r#"SELECT "ck_post_tags"."blog_id", "ck_post_tags"."id", "ck_post_tags"."post_id", "ck_post_tags"."tag_id" FROM "ck_post_tags" WHERE "ck_post_tags"."blog_id" = {ph3} AND EXISTS(SELECT 1 FROM "ck_tags" WHERE "ck_tags"."blog_id" = "ck_post_tags"."blog_id" AND "ck_tags"."id" = "ck_post_tags"."tag_id")"#
             ),
             // Rails' `delete_records`: the leaving tags' join rows in one `DELETE` by key.
             format!(
@@ -270,7 +270,7 @@ async fn guide_composite_through(db: &Db, ddl: &[&str], dialect: Dialect) -> Res
     assert_eq!(
         sent,
         [format!(
-            r#"DELETE FROM "ck_post_tags" WHERE "ck_post_tags"."blog_id" = {} AND "ck_post_tags"."post_id" = {}"#,
+            r#"DELETE FROM "ck_post_tags" WHERE "ck_post_tags"."blog_id" = {} AND "ck_post_tags"."post_id" = {} AND EXISTS(SELECT 1 FROM "ck_tags" WHERE "ck_tags"."blog_id" = "ck_post_tags"."blog_id" AND "ck_tags"."id" = "ck_post_tags"."tag_id")"#,
             ph(1),
             ph(2)
         )]

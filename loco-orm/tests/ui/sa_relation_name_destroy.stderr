@@ -1,0 +1,17 @@
+error: relation `destroy` collides with a field or a model verb
+ --> tests/ui/sa_relation_name_destroy.rs:7:12
+  |
+7 | #[has_many(destroy: Post)]
+  |            ^^^^^^^
+
+error: relation `valid` collides with a field or a model verb
+  --> tests/ui/sa_relation_name_destroy.rs:13:14
+   |
+13 | #[belongs_to(valid: Author, foreign_key = author_id)]
+   |              ^^^^^
+
+error: polymorphic reference `readonly` collides with a model verb
+  --> tests/ui/sa_relation_name_destroy.rs:23:9
+   |
+23 |     pub readonly: Morph,
+   |         ^^^^^^^^

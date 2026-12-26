@@ -1141,11 +1141,6 @@ const WRAP: usize = 2;
 
 #[tokio::test]
 async fn dirty__test_partial_update_with_optimistic_locking() {
-    if known_gap(OracleDialect::Sqlite, "noop-update-savepoint")
-        || known_gap(OracleDialect::Postgres, "noop-update-savepoint")
-    {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // Two `person.save!` with partial writes off: the second writes the row again.

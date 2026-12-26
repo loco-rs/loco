@@ -560,8 +560,9 @@ let again = loaded.reload().on(db).await?.len();    // `reload`: read them again
 author.related(Author::books).batch_size(100).find_each(async |book: Book| { let _ = book.title; Ok(()) }).on(db).await?;
 author.related(Author::books).batch_size(100).find_in_batches(async |rows: Vec<Book>| { let _ = rows.len(); Ok(()) }).on(db).await?;
 
-// `delete_all(:destroy)`: the strategy is an argument, whatever `dependent` says.
-books.delete_all(Dependent::Delete).on(db).await?;
+// `delete_all(:nullify)`: the strategy is an argument, whatever `dependent` says. As in Rails it is
+// `Nullify` or `DeleteAll`, anything else an error; `destroy_all` destroys each record.
+books.delete_all(Dependent::DeleteAll).on(db).await?;
 # assert_eq!((n, any, ids.len(), first.title.as_str(), inside, size, again), (1, true, 1, "One", true, 3, 3));
 # assert_eq!(Book::query().count().on(db).await?, 0); Ok(()) }
 ```
@@ -1162,6 +1163,9 @@ clients.delete(&client).on(&tx).await?;                  // dependent: clear the
 # Ok(()) }
 ```
 
+On a `has_many through`, `destroy` and `destroy_all` destroy the join rows, each through its own `DELETE`, and answer how many. The
+targets stay.
+
 A `before_destroy` that returns `Error::aborted` stops the destroy: the call is `Error::NotDestroyed` (Rails `RecordNotDestroyed`), the row stays.
 `tests/suite_e/grp_correlated_d176/d176_features.rs` runs this page on SQLite and Postgres.
 
@@ -1399,6 +1403,14 @@ Graph::create(Chef::new()).belongs_to_morph(Chef::employable, DrinkDesigner::new
 # Ok(()) }
 ```
 
+Calling a method again is assigning again. A relation that reaches one record (`belongs_to`,
+`belongs_to_both`, `belongs_to_morph`, `has_one`, `through_one`, `through_parent`) holds the last one attached,
+and the one it replaces is not saved. `set_ids` replaces what was attached to a collection before it and is
+added to by what comes after. `through_parent` and `through_one` share the one join record of the owner: two
+relations through the same `belongs_to` or `has_one` fill two columns of one row, which is the row the owner
+has already, the one attached before, or a new one. Attaching another join record afterwards replaces the
+row together with the targets.
+
 `tests/suite_j/grp_fixtures_ij/i3_features.rs` runs this page on SQLite and Postgres (`guide_88`, `record_timestamps`,
 `greatest_and_least`, `graph_parents`).
 
@@ -1547,6 +1559,8 @@ A nested child of a relation that has an inverse ([declared or found](associatio
 already has its owner when its rules run (Rails sets the inverse while building), so
 `#[validate(presence)]` on the child's foreign key holds although the owner has no key yet; the same
 relation with `inverse_of = false` fails with `Plain items owner can't be blank` (filed under the relation's name). A key (`Id<M>`) is never blank, only a missing one.
+A record attached with `Graph::has_many` or `has_one` follows the same rule, at every level. Under a stored owner the
+child gets its key either way, so the rule holds.
 
 `tests/suite_c/grp_m2_q5/na_features.rs` runs this page on SQLite and Postgres (`guide_na_page`).
 
@@ -1817,7 +1831,7 @@ pub struct Pin {
 Pin::new().set(Pin::note, "loose").create().on(db).await?;                   // both columns NULL: `target` is None
 Pin::new().set(Pin::note, "on a post").set(Pin::target, post.id).create().on(db).await?;
 pin.change().set(Pin::target, None).update().on(db).await?;                  // clears kind and key together
-Pin::filter(Pin::target.none()).all().on(db).await?;               // WHERE target_id IS NULL
+Pin::filter(Pin::target.none()).all().on(db).await?;               // WHERE target_id IS NULL, also `is_null()`
 Pin::query().includes(Pin::target).all().on(db).await?;                // pin.target(): Option<&SubjectRecord>; a gone target is None too
 # Ok(()) }
 ```
@@ -3900,7 +3914,13 @@ q.references_values();  // ["comments"]
 # }
 ```
 
-The model's own table is never a reference to load (`order("posts.title")` stays a preload), and a table the query joins itself is already read. `Query::references_values()` and `Query::eager_loading()` answer what Rails' do. An include with a filter, an order, nested loads or an owner-dependent scope stays a preload. `eager_load(..)` is unchanged (always a join).
+Every read, calculation and bulk write takes the join: `first`, `find`, `count`, `exists`, `ids`, `sum`, `group(..)`, `find_each`, `update_all`,
+`delete_all` and `destroy_all` as well as `all`. What counts or lists records takes each one once, and a limit counts records. What is nested in
+the include is joined too. A calculation on a column (`sum`, `average`, `minimum`, `maximum`), `pluck` and `pick` join the includes even when the
+query names none of their tables, as in Rails: `Post::query().includes(Post::comments).sum(Post::views)` adds a post once for each comment. `preload(..)`
+is never joined. `select(..)` does not join the includes: name the table with `left_joins`.
+
+The model's own table is never a reference to load (`order("posts.title")` stays a preload), and a table the query joins itself is already read. `Query::references_values()` and `Query::eager_loading()` answer what Rails' do. An include with a filter, an order or an owner-dependent scope stays a preload. `eager_load(..)` is unchanged (always a join).
 
 ## 588. Raw SQL text in order, joins and `from`
 

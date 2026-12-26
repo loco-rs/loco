@@ -307,7 +307,7 @@ impl<M: Writable, S: CanCopy, R> UpsertOn<M, S, R> {
 
 impl<M: Writable, S: CanSet, R> UpsertOn<M, S, R> {
     /// On a conflict set every column the rows set to its proposed value, except the
-    /// conflict target, the key, `#[column(readonly)]` columns and `created_at` (Rails' default for `upsert_all`).
+    /// conflict target, the key, `#[column(readonly)]` columns and a `created_at` no row gave (Rails' default for `upsert_all`).
     pub fn update_all_columns(mut self) -> UpsertOn<M, Updating, R> {
         self.all = true;
         self.into_state()

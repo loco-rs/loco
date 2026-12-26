@@ -469,11 +469,27 @@ impl ColumnBuilder {
         self.set_type(ColType::Pg(PgKind::Composite(type_name)))
     }
 
-    /// A PostgreSQL array of the element type set in `element`.
+    /// A PostgreSQL array of the element type set in `element`, with its length or digits:
+    /// `c.array(|e| { e.string().limit(10); })` is `varchar(10)[]`. The column's own options
+    /// (`null()`, `default(..)`, `collation(..)`) follow the call; given to the element they are
+    /// refused.
     pub fn array(&mut self, element: impl FnOnce(&mut Self)) -> &mut Self {
         let mut inner = Self::untyped("element");
         element(&mut inner);
+        let mut bare = ColumnDef::new(&inner.def.name, inner.def.ty.clone());
+        (bare.precision, bare.limit) = (inner.def.precision, inner.def.limit);
+        if inner.def != bare || inner.null_given || inner.default_given || inner.index {
+            self.errors.push(format!(
+                "column {}: an array's element takes a type, a length and a precision; the column's other options come after `array(..)`",
+                self.def.name
+            ));
+        }
         self.errors.extend(inner.errors);
+        if inner.def.precision != Precision::Default {
+            self.def.precision = inner.def.precision;
+        }
+        self.def.limit = inner.def.limit;
+        self.datetime_alias = inner.datetime_alias;
         self.set_type(ColType::Array(Box::new(inner.def.ty)))
     }
 
@@ -616,7 +632,7 @@ impl ColumnBuilder {
         }
         if self.def.precision != Precision::Default
             && !matches!(
-                self.def.ty,
+                self.def.ty.element(),
                 ColType::Timestamp
                     | ColType::DateTime
                     | ColType::Time
@@ -958,7 +974,7 @@ impl ForeignKeyBuilder {
         self
     }
 
-    /// The constraint name instead of `fk_<table>_<cols>`.
+    /// The constraint name instead of `fk_rails_<hash>`.
     pub fn name(&mut self, name: &str) -> &mut Self {
         name.clone_into(&mut self.def.name);
         self.named = true;
@@ -1434,7 +1450,7 @@ impl ReferenceBuilder {
     }
 }
 
-/// `timestamps()`: `created_at` and `updated_at`, timestamps with time zone, NOT
+/// `timestamps()`: `created_at` and `updated_at`, `datetime` columns ([`set_datetime_type`]), NOT
 /// NULL, six fractional digits. `null()` and `precision(..)` change both.
 #[derive(Clone, Debug)]
 pub struct TimestampsBuilder {
@@ -1469,6 +1485,14 @@ impl TimestampsBuilder {
     pub fn default(&mut self, value: impl Into<DefaultValue> + Clone) -> &mut Self {
         self.created.default(value.clone());
         self.updated.default(value);
+        self
+    }
+
+    /// A default of both columns computed by SQL (Rails
+    /// `t.timestamps default: -> { "CURRENT_TIMESTAMP" }`).
+    pub fn default_sql(&mut self, expr: &str) -> &mut Self {
+        self.created.default_sql(expr);
+        self.updated.default_sql(expr);
         self
     }
 
@@ -1689,15 +1713,16 @@ impl ColumnBuilder {
         }
         // `Migration[6.1]` and older on PostgreSQL: `:datetime` was `:timestamp`, whatever
         // `datetime_type` says (`PostgreSQLCompat.compatible_timestamp_type`).
+        let ty = self.def.ty.element_mut();
         if self.datetime_alias {
-            self.def.ty = if compat <= Compat::V6_1 {
+            *ty = if compat <= Compat::V6_1 {
                 ColType::DateTime
             } else {
                 datetime_col_for(setting)
             };
         }
         if compat <= Compat::V6_1
-            && matches!(self.def.ty, ColType::DateTime | ColType::Timestamp)
+            && matches!(ty, ColType::DateTime | ColType::Timestamp)
             && self.def.precision == Precision::Default
         {
             self.def.precision = Precision::Unset;
@@ -2069,7 +2094,7 @@ impl TableBuilder {
         self.primary_key = columns.__columns();
     }
 
-    /// `created_at` and `updated_at`, timestamps with time zone, NOT NULL;
+    /// `created_at` and `updated_at`, `datetime` columns, NOT NULL;
     /// `t.timestamps().null().precision(3)` changes both.
     pub fn timestamps(&mut self) -> &mut TimestampsBuilder {
         let at = self.timestamps.len();
@@ -2159,16 +2184,20 @@ impl TableBuilder {
         self.push_column(name, ColType::Text).enum_native(type_name)
     }
 
-    /// A PostgreSQL array: `t.array("tags", |e| { e.text(); })`.
+    /// A PostgreSQL array: `t.array("tags", |e| { e.text(); })`; see [`ColumnBuilder::array`].
     pub fn array(
         &mut self,
         name: &str,
         element: impl FnOnce(&mut ColumnBuilder),
     ) -> &mut ColumnBuilder {
-        self.push_column(name, ColType::Text).array(element)
+        let (compat, setting) = (self.compat, self.datetime_type);
+        let column = self.push_column(name, ColType::Text);
+        column.array(element);
+        column.legacy_precision(compat, setting);
+        column
     }
 
-    /// A reference column `name` to `table(id)`, with an index and a foreign key.
+    /// A reference column `name` to `table(id)`, with an index; `foreign_key(true)` adds the constraint.
     pub fn references(&mut self, name: &str, table: &str) -> &mut ReferenceBuilder {
         let at = self.references.len();
         let mut reference = ReferenceBuilder::new(&self.name, name, table);
@@ -2239,7 +2268,7 @@ impl TableBuilder {
         self.push_index(columns.__columns(), false).unique()
     }
 
-    /// A named table check (`ck_<table>_<name>`; Rails `t.check_constraint`).
+    /// A table check called `name` (Rails `t.check_constraint`); an empty name is `chk_rails_<hash>`.
     pub fn check_constraint(&mut self, name: &str, sql: impl Into<String>) {
         self.items
             .push(TableItem::Check(name.to_owned(), sql.into()));
@@ -2447,8 +2476,12 @@ impl TableBuilder {
         f: impl FnOnce(&mut ColumnBuilder),
     ) -> &mut ChangeColumnBuilder {
         let at = self.changes.len();
-        self.changes
-            .push(ChangeColumnBuilder::new(&self.name, name, self.compat, f));
+        self.changes.push(ChangeColumnBuilder::new(
+            &self.name,
+            name,
+            (self.compat, self.datetime_type),
+            f,
+        ));
         self.items.push(TableItem::Change(at));
         &mut self.changes[at]
     }
@@ -3494,6 +3527,7 @@ fn change_default_op(
 pub struct ChangeColumnBuilder {
     table: String,
     compat: Compat,
+    datetime_type: Option<DatetimeType>,
     to: ColumnBuilder,
     from: Option<ColumnBuilder>,
     using: Option<String>,
@@ -3501,12 +3535,18 @@ pub struct ChangeColumnBuilder {
 }
 
 impl ChangeColumnBuilder {
-    fn new(table: &str, name: &str, compat: Compat, f: impl FnOnce(&mut ColumnBuilder)) -> Self {
+    fn new(
+        table: &str,
+        name: &str,
+        (compat, datetime_type): (Compat, Option<DatetimeType>),
+        f: impl FnOnce(&mut ColumnBuilder),
+    ) -> Self {
         let mut to = ColumnBuilder::untyped(name);
         f(&mut to);
-        to.legacy_precision(compat, None);
+        to.legacy_precision(compat, datetime_type);
         Self {
             compat,
+            datetime_type,
             table: table.to_owned(),
             to,
             from: None,
@@ -3542,6 +3582,7 @@ impl ChangeColumnBuilder {
     pub fn from(&mut self, f: impl FnOnce(&mut ColumnBuilder)) -> &mut Self {
         let mut old = ColumnBuilder::untyped(&self.to.def.name);
         f(&mut old);
+        old.legacy_precision(self.compat, self.datetime_type);
         self.from = Some(old);
         self
     }
@@ -3893,8 +3934,8 @@ impl Schema {
 
     /// Rails `column_exists?(table, column)`: whether the table has the column when the
     /// migration runs. Answers from the live schema read before the body is recorded
-    /// again; `false` where there is no database (`plan`, `recorded`) and for a
-    /// table the migration itself creates, which the live read cannot know yet.
+    /// again, and from what this migration recorded before the call. Where there is no database
+    /// (`plan`, `recorded`) only a table the migration itself creates is known.
     #[must_use]
     pub fn column_exists(&self, table: &str, column: &str) -> bool {
         self.table_state(table)
@@ -4366,8 +4407,12 @@ impl Schema {
         f: impl FnOnce(&mut ColumnBuilder),
     ) -> &mut ChangeColumnBuilder {
         let at = self.changes.len();
-        self.changes
-            .push(ChangeColumnBuilder::new(table, name, self.compat, f));
+        self.changes.push(ChangeColumnBuilder::new(
+            table,
+            name,
+            (self.compat, self.datetime_type),
+            f,
+        ));
         self.items.push(Item::Change(at));
         &mut self.changes[at]
     }
@@ -4492,7 +4537,7 @@ impl Schema {
         &mut self.foreign_keys[at]
     }
 
-    /// `change_table_comment(table, from: .., to: ..)` (PostgreSQL; ignored on SQLite):
+    /// `change_table_comment(table, from: .., to: ..)` (PostgreSQL; `Error::Unsupported` on SQLite):
     /// `None` is no comment. Reversible: the inverse swaps `from` and `to`. (Rails'
     /// one-value form has no inverse; it does not exist here.)
     pub fn change_table_comment(&mut self, table: &str, from: Option<&str>, to: Option<&str>) {
@@ -4728,7 +4773,7 @@ impl Schema {
         &mut self.references[at]
     }
 
-    /// A named check (`ck_<table>_<name>`); inverse `remove_check_constraint`.
+    /// A check called `name`; an empty name is `chk_rails_<hash>`. Inverse `remove_check_constraint`.
     pub fn add_check_constraint(&mut self, table: &str, name: &str, sql: &str) {
         self.push(check_op(table, name, sql, true, false, true));
     }

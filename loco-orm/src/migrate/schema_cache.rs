@@ -447,6 +447,14 @@ impl SchemaCache {
         self.clear();
         self.file.version = Some(schema_version(&Erased::new(db)).await?);
         self.add_all(db).await?;
+        self.write_to(path)
+    }
+
+    /// Write what the cache holds now to `path`, as [`dump_to`](Self::dump_to) does after filling it.
+    ///
+    /// # Errors
+    /// The file cannot be written.
+    pub fn write_to(&self, path: &Path) -> Result<()> {
         let mut file = self.file.clone();
         for table in &self.ignored {
             file.columns.remove(table);

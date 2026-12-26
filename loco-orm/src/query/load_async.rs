@@ -264,6 +264,7 @@ impl<M: Model, S: 'static, L> Query<M, S, L> {
             > + Send,
     >
     where
+        L: LoadSet<M>,
         X: crate::expr::IntoExpr + Send + 'static,
         X::Type: crate::expr::Summable,
         <X::Type as crate::expr::Summable>::Sum: Send + 'static,
@@ -280,6 +281,7 @@ impl<M: Model, S: 'static, L> Query<M, S, L> {
         expr: X,
     ) -> Run<impl Future<Output = Result<Loading<'static, Option<X::Type>>>> + Send>
     where
+        L: LoadSet<M>,
         X: crate::expr::IntoExpr + Send + 'static,
         X::Type: Send + 'static,
         X::Scope: crate::scope::Within<S, I>,
@@ -295,6 +297,7 @@ impl<M: Model, S: 'static, L> Query<M, S, L> {
         expr: X,
     ) -> Run<impl Future<Output = Result<Loading<'static, Option<X::Type>>>> + Send>
     where
+        L: LoadSet<M>,
         X: crate::expr::IntoExpr + Send + 'static,
         X::Type: Send + 'static,
         X::Scope: crate::scope::Within<S, I>,
@@ -310,6 +313,7 @@ impl<M: Model, S: 'static, L> Query<M, S, L> {
         expr: X,
     ) -> Run<impl Future<Output = Result<Loading<'static, Option<f64>>>> + Send>
     where
+        L: LoadSet<M>,
         X: crate::expr::IntoExpr + Send + 'static,
         X::Type: crate::expr::Summable,
         X::Scope: crate::scope::Within<S, I>,

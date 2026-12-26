@@ -4,7 +4,7 @@
 //! compiled once: only the constructors and the `into_record`s know the model.
 
 use super::row::{Create as _, Destroys, Edit, New, Sets, Values};
-use super::{delete_boxed, delete_held, insert_row, started, update_boxed, Plan};
+use super::{declared, delete_boxed, delete_held, insert_steps, started, update_boxed, Plan};
 use crate::ast::Node;
 use crate::error::Result;
 use crate::exec::{Current, Erased};
@@ -77,7 +77,8 @@ impl Made {
             None => given,
         };
         started(kind, &mut given);
-        insert_row(&mut self.0, given, tx).await?;
+        declared(&self.0, &tx)?;
+        insert_steps(&mut self.0, given, tx).await?;
         Ok(self)
     }
 

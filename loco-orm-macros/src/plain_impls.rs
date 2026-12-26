@@ -46,9 +46,14 @@ impl<'a> Struct<'a> {
         }
     }
 
-    pub(crate) fn debug(&self) -> TokenStream {
+    /// The `Debug`: the derived output without the values that the filters of `model` hide. `before` runs first.
+    pub(crate) fn debug(
+        &self,
+        p: &TokenStream,
+        model: &Ident,
+        before: &TokenStream,
+    ) -> TokenStream {
         let name = self.name;
-        let count = self.fields.len();
         let title = name.unraw().to_string();
         let fields = self.fields.iter().map(|(field, at)| {
             let label = field.unraw().to_string();
@@ -59,12 +64,8 @@ impl<'a> Struct<'a> {
             impl ::core::fmt::Debug for #name {
                 #[inline]
                 fn fmt(&self, __f: &mut ::core::fmt::Formatter<'_>) -> ::core::fmt::Result {
-                    let mut __d = __f.debug_struct(#title);
-                    let __fields: [(&str, &dyn ::core::fmt::Debug); #count] = [#(#fields)*];
-                    for (__name, __value) in __fields {
-                        __d.field(__name, __value);
-                    }
-                    __d.finish()
+                    #before
+                    #p::debug_record::<#model>(__f, #title, &[#(#fields)*])
                 }
             }
         }

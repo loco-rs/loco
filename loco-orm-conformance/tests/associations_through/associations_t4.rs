@@ -908,18 +908,6 @@ async fn associations__has_many_through_associations__test_build_then_remove_the
 #[tokio::test]
 async fn associations__has_many_through_associations__test_collection_singular_ids_through_setter_raises_exception_when_invalid_ids_set(
 ) {
-    if known_gap(
-        loco_orm_conformance::oracle::Dialect::Sqlite,
-        "record-not-found-names-missing-id",
-    ) {
-        return;
-    }
-    if known_gap(
-        loco_orm_conformance::oracle::Dialect::Postgres,
-        "record-not-found-names-missing-id",
-    ) {
-        return;
-    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let david = t4::Author::find(1).on(&tx).await.unwrap();

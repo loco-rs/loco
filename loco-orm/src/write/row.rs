@@ -582,6 +582,8 @@ pub(super) trait Update: Send {
     fn apply_in_place(&mut self, sets: &[(&'static str, Node)]) -> bool;
     fn decode(&mut self, rows: &[crate::driver::Row]) -> Result<()>;
     fn put_back(&mut self, values: &[(&'static str, Bind)]);
+    /// [`put_back`](Self::put_back), into the record itself when nothing was stored.
+    fn refresh(&mut self, values: &[(&'static str, Bind)]);
     /// Assign `#[transient]` values to the record itself.
     fn keep(&mut self, values: &[(&'static str, Bind)]);
     /// The row as stored, the record itself before that.
@@ -695,6 +697,12 @@ impl<K: callbacks::Interleaved> Update for Updating<K> {
     fn put_back(&mut self, values: &[(&'static str, Bind)]) {
         if let Some(stored) = &mut self.stored {
             put_all(&mut **stored, values);
+        }
+    }
+    fn refresh(&mut self, values: &[(&'static str, Bind)]) {
+        match &mut self.stored {
+            Some(stored) => put_all(&mut **stored, values),
+            None => put_all(&mut *self.record, values),
         }
     }
     fn keep(&mut self, values: &[(&'static str, Bind)]) {

@@ -278,7 +278,7 @@ pub fn enum_methods(
 
 pub fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
     // The Rails keys of the enum (`EnumLabels`): the stored text for a text or native enum, the
-    // `snake_case` variant name for an integer or float one.
+    // `snake_case` variant name for an integer, float or boolean one.
     let item: ItemEnum = syn::parse2(input)?;
     let mut by_name = false;
     let mut krate_path = None;
@@ -293,7 +293,11 @@ pub fn db_enum_impl(args: Tokens, input: Tokens) -> Result<Tokens> {
                     bindings.push(enum_binding(list)?);
                     continue;
                 }
-                Meta::Path(path) if path.is_ident("int") || path.is_ident("float") => {
+                Meta::Path(path)
+                    if ["int", "float", "bool"]
+                        .iter()
+                        .any(|kind| path.is_ident(kind)) =>
+                {
                     by_name = true;
                 }
                 Meta::NameValue(pair) if pair.path.is_ident("crate") => {
@@ -369,6 +373,7 @@ pub fn db_enum_core(args: Tokens, input: Tokens) -> Result<Tokens> {
     let mut krate = None;
     let mut int = false;
     let mut float = false;
+    let mut boolean = false;
     let mut native: Option<syn::LitStr> = None;
     if !args.is_empty() {
         let metas =
@@ -378,6 +383,7 @@ pub fn db_enum_core(args: Tokens, input: Tokens) -> Result<Tokens> {
                 Meta::Path(path) if path.is_ident("text") => {}
                 Meta::Path(path) if path.is_ident("int") => int = true,
                 Meta::Path(path) if path.is_ident("float") => float = true,
+                Meta::Path(path) if path.is_ident("bool") => boolean = true,
                 Meta::NameValue(pair) if pair.path.is_ident("crate") => {
                     krate = Some(crate_path(&pair.value)?);
                 }
@@ -388,7 +394,7 @@ pub fn db_enum_core(args: Tokens, input: Tokens) -> Result<Tokens> {
                 _ => {
                     return Err(Error::new(
                         meta.span(),
-                        "only `#[db_enum(text)]`, `#[db_enum(int)]`, `#[db_enum(float)]`, `#[db_enum(native = \"type_name\")]` (and `crate = path`) are supported",
+                        "only `#[db_enum(text)]`, `#[db_enum(int)]`, `#[db_enum(float)]`, `#[db_enum(bool)]`, `#[db_enum(native = \"type_name\")]` (and `crate = path`) are supported",
                     ));
                 }
             }
@@ -420,6 +426,9 @@ pub fn db_enum_core(args: Tokens, input: Tokens) -> Result<Tokens> {
     }
     if float {
         return db_enum_float(item, &p);
+    }
+    if boolean {
+        return db_enum_bool(item, &p);
     }
     let mut variants = Vec::new();
     let mut stored = Vec::new();
@@ -753,6 +762,81 @@ pub fn db_enum_float(mut item: ItemEnum, p: &Tokens) -> Result<Tokens> {
             }
             #[inline]
             fn from_float(value: f64) -> ::core::option::Option<Self> {
+                #(if value == #values { return ::core::option::Option::Some(#name::#variants); })*
+                ::core::option::Option::None
+            }
+        }
+
+        #tail
+    })
+}
+
+/// `#[db_enum(bool)]`: a unit-variant enum stored in a boolean column. Every variant names its
+/// stored value with `#[stored(true)]`, like Rails' `enum :status, { enabled: true, disabled: false }`.
+pub fn db_enum_bool(mut item: ItemEnum, p: &Tokens) -> Result<Tokens> {
+    let name = item.ident.clone();
+    let name = &name;
+    let name_text = name.to_string();
+    let mut variants = Vec::new();
+    let mut values: Vec<bool> = Vec::new();
+    for variant in &mut item.variants {
+        if !matches!(variant.fields, Fields::Unit) {
+            return Err(Error::new(
+                variant.span(),
+                "`#[db_enum(bool)]` variants cannot hold data",
+            ));
+        }
+        let mut value = None;
+        let mut kept = Vec::new();
+        for attr in std::mem::take(&mut variant.attrs) {
+            if attr.path().is_ident("stored") {
+                let lit: syn::LitBool = attr.parse_args()?;
+                value = Some(lit.value);
+            } else {
+                kept.push(attr);
+            }
+        }
+        variant.attrs = kept;
+        let Some(value) = value else {
+            return Err(Error::new(
+                variant.span(),
+                "`#[db_enum(bool)]` needs `#[stored(true)]` or `#[stored(false)]` on every variant",
+            ));
+        };
+        if values.contains(&value) {
+            return Err(Error::new(
+                variant.span(),
+                format!("the stored boolean {value} is used by two variants"),
+            ));
+        }
+        values.push(value);
+        variants.push(variant.ident.clone());
+    }
+    let tail = scalar_enum_impls(
+        p,
+        name,
+        &name_text,
+        &quote!(#p::LogicalType::Bool),
+        &quote!(#p::Bind::Bool(#p::DbBoolEnum::as_bool(self))),
+        &quote!(#p::Bind::Bool(value) => <#name as #p::DbBoolEnum>::from_bool(*value)),
+        &quote!(row.get_bool(index)?),
+        &quote!(<#name as #p::DbBoolEnum>::from_bool(stored)),
+        "stored",
+    );
+    Ok(quote! {
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        #item
+
+        impl #p::DbBoolEnum for #name {
+            const VALUES: &'static [bool] = &[#(#values,)*];
+            #[inline]
+            fn as_bool(&self) -> bool {
+                match self {
+                    #(#name::#variants => #values,)*
+                }
+            }
+            #[inline]
+            fn from_bool(value: bool) -> ::core::option::Option<Self> {
                 #(if value == #values { return ::core::option::Option::Some(#name::#variants); })*
                 ::core::option::Option::None
             }

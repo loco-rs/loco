@@ -41,12 +41,12 @@ pub enum SchemaFormat {
     /// Loco migration source, `schema.rs` (Rails `:ruby`, `schema.rb`).
     Source,
     /// The database's own DDL, `structure.sql`. Dumping it needs the database's client
-    /// tools, which loco-orm does not drive: the path is named, the dump is `Unsupported`.
+    /// tools: `dump_schema` names the path and is `Unsupported`; [`structure::dump`](crate::structure::dump) runs them.
     Sql,
 }
 
 /// One configured database.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct DbConfig {
     /// `primary`, or the name of another database.
     pub name: String,
@@ -73,6 +73,24 @@ pub struct DbConfig {
     pub ledger_table: Option<String>,
     /// The internal metadata table, when it is not `ar_internal_metadata`.
     pub internal_metadata_table: Option<String>,
+}
+
+impl std::fmt::Debug for DbConfig {
+    /// Without the password of the URL.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DbConfig")
+            .field("name", &self.name)
+            .field("url", &crate::exec::redact_url(&self.url))
+            .field("schema_dump", &self.schema_dump)
+            .field("schema_cache_path", &self.schema_cache_path)
+            .field("database_tasks", &self.database_tasks)
+            .field("seeds", &self.seeds)
+            .field("replica", &self.replica)
+            .field("query_cache", &self.query_cache)
+            .field("use_metadata_table", &self.use_metadata_table)
+            .field("root", &self.root)
+            .finish()
+    }
 }
 
 /// What a create or drop task reports (the text Rails prints).

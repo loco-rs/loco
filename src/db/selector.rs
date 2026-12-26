@@ -5,7 +5,7 @@ use std::{sync::Arc, time::Duration};
 
 use axum::{
     extract::Request,
-    http::{header, HeaderMap, HeaderValue, Method},
+    http::{header, HeaderMap, HeaderValue},
     middleware::{from_fn, Next},
     response::{IntoResponse, Response},
     Router,
@@ -46,7 +46,9 @@ impl SelectDatabase {
     pub fn new(delay: Duration) -> Self {
         Self {
             delay,
-            reads: Arc::new(|request| matches!(*request.method(), Method::GET | Method::HEAD)),
+            reads: Arc::new(|request| {
+                DatabaseSelector::is_reading_method(request.method().as_str())
+            }),
         }
     }
 
@@ -109,7 +111,11 @@ fn remember(response: &mut Response, now: Timestamp, delay: Duration) {
 
 #[cfg(all(test, feature = "sqlite"))]
 mod tests {
-    use axum::{body::Body, http::StatusCode, routing::any};
+    use axum::{
+        body::Body,
+        http::{Method, StatusCode},
+        routing::any,
+    };
     use loco_orm::{raw, ConnectOptions, Db};
     use tower::ServiceExt as _;
 
