@@ -31,11 +31,11 @@ use serde::*;
 use std::sync::Arc;
 === *: values [test]
 mut app: TestApp
-=== docs/explanation/appcontext-and-di.md: pub struct AppContext {
+=== docs/explanation/appcontext-and-di.md: pub struct AppContext(Arc<Components>);
 use loco_rs::{app::SharedStore, clock::Clock, config::Config, environment::Environment, storage::Storage, *};
 use axum::extract::FromRef;
 {{snippet}}
-=== docs/reference/app-context.md: pub struct AppContext {
+=== docs/reference/app-context.md: pub struct AppContext(Arc<Components>);
 use loco_rs::{app::SharedStore, clock::Clock, config::Config, environment::Environment, storage::Storage, *};
 use axum::extract::FromRef;
 {{snippet}}
@@ -52,6 +52,13 @@ use loco_rs::storage::{self, Storage};
 {{hooks}}
 {{snippet}}
 }
+=== docs/how-to/model-validations-callbacks.md: NotifyCommentersJob
+struct NotifyCommentersJob;
+impl Job for NotifyCommentersJob {
+    type Args = Comment;
+    async fn perform(_ctx: &AppContext, _comment: Comment) -> Result<()> { Ok(()) }
+}
+{{snippet}}
 === docs/reference/generators.md: pub enum DeploymentKind
 use std::path::PathBuf;
 {{snippet}}

@@ -35,7 +35,6 @@ When a statement is awaited, loco-orm takes the first of these that applies:
    In each of them the scope is the app's database, `ctx.db`.
 3. Otherwise, **an error**: see [§6](#6-when-no-database-is-found). There is no process-wide default database, not even when only one pool is open: code outside every scope names its database.
 
-
 So in app code you usually write nothing at all:
 
 ```rust
@@ -175,6 +174,4 @@ In a request that becomes a `500`. The usual causes:
 - a standalone binary or example that connects with `Db::connect`: run its work inside `db.scope(..)`, or name the database with `.on(&db)`;
 - a library function that runs before the app has booted: take a `&Db` and use `.on(db)`.
 
-## Coming from earlier versions
-
-Earlier versions took the database as the last argument of every query and write: `Post::find(id, &ctx.db)`, `.all(&ctx.db)`, `.create(&ctx.db)`. Drop the argument where the code runs in a request, job or task. Where it doesn't, or where you want to be explicit, move it to `.on(..)`: `Post::find(id).on(&ctx.db)`, `.all().on(&ctx.db)`, `.create().on(&ctx.db)`.
+An app that comes from SeaORM drops the `db` argument of its queries: see [the upgrade guide](/docs/extras/upgrades#step-5-queries).

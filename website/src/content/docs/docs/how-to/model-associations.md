@@ -11,7 +11,7 @@ This assumes the models from [Add a model](/docs/how-to/add-model). The many-to-
 
 ## 1. Declare the relation on both sides
 
-`user:references` in the generator already writes `#[belongs_to(user: User)]` on the child. Add the other half by hand on the parent, and import the other model so the attribute can name it:
+`user:references` in the generator writes both halves: `#[belongs_to(user: User)]` on the child and `#[has_many(posts: ..)]` on the parent. By hand, name the other model by its path or import it:
 
 ```rust
 // src/models/post.rs
@@ -124,7 +124,7 @@ pub struct Comment {
 }
 ```
 
-Add the column with a migration. The generator writes `.default(0)` for an `int!` column, but check it — a counter column must be `NOT NULL DEFAULT 0`:
+Add the column with a migration. It must be `NOT NULL DEFAULT 0`, which the generator writes for an integer column whose name ends in `_count`:
 
 ```sh
 $ cargo loco generate migration AddCommentsCountToPosts comments_count:int!
@@ -157,7 +157,13 @@ With `dependent = delete`, `post.destroy()` loads each comment and destroys it (
 
 ## 6. Point at more than one parent (polymorphic)
 
-An attachment can belong to a post *or* a comment. Add the column pair in the migration. `t.morph` has no generator field type, so write the migration by hand:
+An attachment can belong to a post *or* a comment. Generate the model with the possible parents:
+
+```sh
+$ cargo loco generate model attachment name:string! attachable:morph{Post,Comment}
+```
+
+Its migration has the column pair:
 
 ```rust
 s.create_table("attachments", |t| {
@@ -168,11 +174,12 @@ s.create_table("attachments", |t| {
 });
 ```
 
-Declare the model with `#[polymorphic(..)]` listing the possible parents, and the other side with `as = ..`:
+The model has `#[polymorphic(..)]` with the possible parents. Add the other side yourself, with `as = ..` and the full path of the model:
 
 ```rust no-syntax-check="two files; the attribute lines sit on the struct above"
 // src/models/attachment.rs
-use super::{comments::Comment, posts::Post};
+use super::{comment::Comment, post::Post};
+use loco_rs::prelude::*;
 
 #[model(crate = loco_rs::orm, timestamps)]
 pub struct Attachment {
@@ -188,7 +195,7 @@ pub struct Attachment {
 ```
 
 <div class="infobox">
-The <code>Attachable</code> enum that <code>#[polymorphic]</code> generates does not implement <code>Deserialize</code>, so a model with a polymorphic column cannot keep the <code>#[derive(serde::Deserialize)]</code> the generator writes. Remove that derive from the model; map it to a view as usual before sending it over the wire.
+The <code>Attachable</code> enum that <code>#[polymorphic]</code> generates does not implement <code>Deserialize</code>, so a model with a polymorphic column cannot have <code>#[derive(serde::Deserialize)]</code>, and the generator leaves it out. When you add such a column to an existing model, remove the derive.
 </div>
 
 Create with an id (when the type is unambiguous) or the enum, and read in both directions:

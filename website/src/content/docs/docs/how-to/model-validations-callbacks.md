@@ -123,7 +123,7 @@ The hooks and when they run:
 | `after_commit_in` | async, at the same point; for jobs, mail and queries | no: the row stays, and the caller gets the error |
 | `after_rollback` | when the write was undone: an error, a panic, a request cut off, or the savepoint around it rolled back | no |
 
-Put checks that must hold for *every* row in `#[validate]`, and side effects and normalisation in callbacks. Send mail or enqueue jobs from `after_commit_in`, not `after_write`, so a rolled-back write does not announce itself. Bulk operations (`insert_all`, `update_all`, `delete_all`, `upsert_all`) and `touch` skip callbacks; see `loco-orm/docs/guide/basics.md` §7 and `callbacks-and-validations.md` for callback chains.
+Put checks that must hold for *every* row in `#[validate]`, and side effects and normalisation in callbacks. Send mail or enqueue jobs from `after_commit_in`, not `after_write`, so a rolled-back write does not announce itself. Bulk operations (`insert_all`, `update_all`, `delete_all`, `upsert_all`) skip callbacks, and `touch` runs only `after_commit` and `after_rollback`; see `loco-orm/docs/guide/basics.md` §7 and `callbacks-and-validations.md` for callback chains.
 
 ### Queue a job from a callback
 
@@ -131,7 +131,10 @@ A callback gets no `ctx`. `AppContext::current()` is the app of the request, job
 
 ```rust
 #[model(crate = loco_rs::orm, callbacks)]
-pub struct Comment { /* .. */ }
+pub struct Comment {
+    pub id: Id<Comment>,
+    // ..
+}
 
 impl Callbacks for Comment {
     // after the commit, so a rolled-back comment tells nobody
