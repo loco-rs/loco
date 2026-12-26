@@ -432,11 +432,11 @@ async fn assert_body(tx: &Transaction<'_>, line: &str, post: &Post) {
     );
 }
 /// The value `EncryptedSerialized` stores: the encrypted JSON text.
-fn open_json(stored: &String) -> Value {
+fn open_json(stored: &str) -> Value {
     serde_json::from_str(&Encrypted::<Rand>::decrypt_text(stored).unwrap()).unwrap()
 }
 /// The stored bytes of a binary attribute, decrypted.
-fn open_bytes(stored: &Vec<u8>) -> Vec<u8> {
+fn open_bytes(stored: &[u8]) -> Vec<u8> {
     strict()
         .decrypt_json_bytes(stored, false, None, None)
         .unwrap()
@@ -711,7 +711,7 @@ async fn encryption__encryptable_record__test_deterministic_attributes_can_be_se
     check("L147", &none.map(|b| b.id));
     let dunes = Book::filter(Book::name.eq(Encrypted::new("Dune")));
     let count = dunes.count().on(&tx).await.unwrap();
-    check("L149", &i64::try_from(count).unwrap());
+    check("L149", &count);
 }
 
 #[tokio::test]
