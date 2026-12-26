@@ -436,13 +436,17 @@ async fn associations__inner_join_association__test_construct_finder_sql_does_no
                 & AgentsPeople::col(Person::id).gt(AgentsPeople2::col(Person::id)),
         );
     // `expected = people(:susan)` is a read of its own, before the query.
-    let (rows, sql) = Box::pin(capture(async {
-        Person::find(Id::<Person>::new(3)).on(&tx).await.unwrap();
-        q.all().on(&tx).await
+    let ((susan, rows), sql) = Box::pin(capture(async {
+        let susan = Person::find(Id::<Person>::new(3)).on(&tx).await.unwrap();
+        (susan, q.all().on(&tx).await.unwrap())
     }))
     .await;
-    let _ = rows.unwrap();
     check_sql("L60", &sql);
+    loco_orm_conformance::oracle::check_pair_equal(
+        "L60/0:assert_equal",
+        &vec![susan].ser(),
+        &rows.ser(),
+    );
 }
 
 /// `Author.joins(<arel join of posts>).joins(:author_address).merge(where("posts.type": ..))`:
@@ -571,7 +575,14 @@ async fn associations__inner_join_association__test_find_with_implicit_inner_joi
     use loco_orm_conformance::ar::rr::ReadonlyP;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let authors = joined_authors(&tx).await;
+    // `.select("authors.*")`: what a query reads through a join, always.
+    let (authors, sql) = Box::pin(capture(joined_authors(&tx))).await;
+    sql.statements[0]
+        .split(" FROM ")
+        .next()
+        .is_some_and(|list| list.contains(r#""authors"."#) && !list.contains(r#""posts"."#))
+        .then_some(())
+        .unwrap_or_else(|| panic!("only the authors' columns: {}", sql.statements[0]));
     check("L143", &authors.is_empty());
     check("L144", &authors.iter().all(|a| !a.readonly_p()));
 }
@@ -582,7 +593,15 @@ async fn associations__inner_join_association__test_find_with_implicit_inner_joi
     use loco_orm_conformance::ar::rr::ReadonlyP;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    let authors = joined_authors(&tx).await;
+    // `readonly(false)` is `writable()` on a query that was `readonly()`.
+    let authors = Author::query()
+        .joins(Author::posts)
+        .readonly()
+        .writable()
+        .all()
+        .on(&tx)
+        .await
+        .unwrap();
     check("L149", &authors.is_empty());
     check("L150", &authors.iter().all(|a| !a.readonly_p()));
 }

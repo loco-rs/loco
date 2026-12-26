@@ -2558,13 +2558,12 @@ mod sti {
             .on(&tx)
             .await
             .unwrap();
-        NamespacedClient::new()
-            .set(NamespacedClient::name, "Some Client")
-            .set(NamespacedClient::firm_id, firm.id)
-            .create()
+        firm.assoc(NamespacedFirm::clients)
+            .create(NamespacedClient::new().set(NamespacedClient::name, "Some Client"))
             .on(&tx)
             .await
             .unwrap();
+        // The firms and the clients share a table, so the join names the clients' alias.
         let stats = NamespacedFirm::query()
             .join_as::<ClientsCompanies, _, _>(
                 NamespacedFirm::id.eq(ClientsCompanies::col(NamespacedClient::firm_id)),

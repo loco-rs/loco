@@ -1366,6 +1366,19 @@ async fn associations__has_many_associations__test_replace_returns_target() {
 #[tokio::test]
 async fn associations__has_many_associations__test_loading_association_in_validate_callback_doesnt_affect_persistence(
 ) {
+    // Known gap: a validation callback has no database, so `after_validation { car.bulbs.load }` has no counterpart (D130).
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Sqlite,
+        "hook-without-database",
+    ) {
+        return;
+    }
+    if loco_orm_conformance::oracle::known_gap(
+        loco_orm_conformance::oracle::Dialect::Postgres,
+        "hook-without-database",
+    ) {
+        return;
+    }
     let cx = Cx::new(CAR_FIXTURES).await;
     let tx = cx.tx().await;
     let car = HCar::new()

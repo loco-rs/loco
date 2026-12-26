@@ -290,7 +290,10 @@ async fn associations__eager__test_eager_loading_non_readonly_association() {
         .await
         .unwrap()
         .unwrap();
-    check("L1580", &!firm.account().is_some_and(ReadonlyP::readonly_p));
+    check(
+        "L1580",
+        &!firm.account().expect("it is loaded").readonly_p(),
+    );
     let project = RrProject::query()
         .filter(RrProject::id.eq(Id::new(2)))
         .eager_load(RrProject::developers)
@@ -304,7 +307,8 @@ async fn associations__eager__test_eager_loading_non_readonly_association() {
         &!project
             .developers()
             .first()
-            .is_some_and(ReadonlyP::readonly_p),
+            .expect("it is loaded")
+            .readonly_p(),
     );
     let david = RrAuthor::query()
         .filter(RrAuthor::id.eq(Id::new(1)))
@@ -316,7 +320,7 @@ async fn associations__eager__test_eager_loading_non_readonly_association() {
         .unwrap();
     check(
         "L1588",
-        &!david.comments().first().is_some_and(ReadonlyP::readonly_p),
+        &!david.comments().first().expect("it is loaded").readonly_p(),
     );
     let post = RrPost::query()
         .filter(RrPost::id.eq(Id::new(1)))
@@ -326,5 +330,5 @@ async fn associations__eager__test_eager_loading_non_readonly_association() {
         .await
         .unwrap()
         .unwrap();
-    check("L1592", &!post.author().is_some_and(ReadonlyP::readonly_p));
+    check("L1592", &!post.author().expect("it is loaded").readonly_p());
 }

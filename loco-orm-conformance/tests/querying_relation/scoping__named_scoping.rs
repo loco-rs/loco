@@ -67,26 +67,17 @@ fn by_lifo(q: Query<Topic>) -> Query<Topic> {
 
 #[tokio::test]
 async fn scoping__named_scoping__test_should_build_on_top_of_scope() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let topic = approved(Topic::query())
-        .create(Topic::new())
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L313", &topic.approved.is_some_and(|a| a));
+    let _cx = Cx::new(FIXTURES).await;
+    let topic = approved(Topic::query()).build(Topic::new());
+    check("L313", &topic.read(Topic::approved).unwrap());
 }
 
 #[tokio::test]
 async fn scoping__named_scoping__test_should_build_new_on_top_of_scope() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let topic = approved(Topic::query())
-        .create(Topic::new())
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L318", &topic.approved.is_some_and(|a| a));
+    let _cx = Cx::new(FIXTURES).await;
+    // `Topic.approved.new` is `build` with nothing given.
+    let topic = approved(Topic::query()).build(Topic::new());
+    check("L318", &topic.read(Topic::approved).unwrap());
 }
 
 #[tokio::test]
@@ -116,46 +107,21 @@ async fn scoping__named_scoping__test_should_create_with_bang_on_top_of_scope() 
 
 #[tokio::test]
 async fn scoping__named_scoping__test_should_build_on_top_of_chained_scopes() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
-    let topic = by_lifo(approved(Topic::query()))
-        .create(Topic::new())
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L333", &topic.approved.is_some_and(|a| a));
-    check("L334", &topic.author_name);
+    let _cx = Cx::new(FIXTURES).await;
+    let topic = by_lifo(approved(Topic::query())).build(Topic::new());
+    check("L333", &topic.read(Topic::approved).unwrap());
+    check("L334", &topic.read(Topic::author_name).unwrap());
 }
 
 #[tokio::test]
 async fn scoping__named_scoping__test_chaining_applies_last_conditions_when_creating() {
-    let cx = Cx::new(FIXTURES).await;
-    let tx = cx.tx().await;
+    let _cx = Cx::new(FIXTURES).await;
+    let built = |q: Query<Topic>| q.build(Topic::new()).read(Topic::approved).unwrap();
     // `refute_predicate post, :approved?` records `true` (the refutation held).
-    let post = rejected(Topic::query())
-        .create(Topic::new())
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L456", &!post.approved.is_some_and(|a| a));
-    let post = approved(rejected(Topic::query()))
-        .create(Topic::new())
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L459", &post.approved.is_some_and(|a| a));
-    let post = rejected(approved(Topic::query()))
-        .create(Topic::new())
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L462", &!post.approved.is_some_and(|a| a));
-    let post = approved(rejected(approved(Topic::query())))
-        .create(Topic::new())
-        .on(&tx)
-        .await
-        .unwrap();
-    check("L465", &post.approved.is_some_and(|a| a));
+    check("L456", &!built(rejected(Topic::query())));
+    check("L459", &built(approved(rejected(Topic::query()))));
+    check("L462", &!built(rejected(approved(Topic::query()))));
+    check("L465", &built(approved(rejected(approved(Topic::query())))));
 }
 
 // ---- STI rows (unit T3, D126) ----------------------------------------------------------------
@@ -191,10 +157,13 @@ mod sti {
     /// `SpecialComment.where(body: "go wild").created.count`: `created` is `all`.
     #[tokio::test]
     async fn scoping__named_scoping__test_subclass_merges_scopes_properly() {
+        // `comment.rb`: `scope :created, -> { all }`.
+        fn created(q: Query<SpecialComment>) -> Query<SpecialComment> {
+            q
+        }
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let n = SpecialComment::query()
-            .filter(SpecialComment::body.eq("go wild"))
+        let n = created(SpecialComment::query().filter(SpecialComment::body.eq("go wild")))
             .count()
             .on(&tx)
             .await;
@@ -271,16 +240,44 @@ mod r3 {
     }
 
     #[tokio::test]
+    async fn scoping__named_scoping__test_should_not_duplicates_where_values() {
+        // `topic.rb`: `scope :scope_with_lambda, lambda { all }`. The clause is opaque in the trace, so
+        // the two statements stand for the two clauses.
+        fn scope_with_lambda(q: Query<Topic>) -> Query<Topic> {
+            q
+        }
+        let cx = Cx::new(FIXTURES).await;
+        let tx = cx.tx().await;
+        let relation = Topic::filter(loco_orm::raw::condition("1=1"));
+        let scoped = scope_with_lambda(relation.clone())
+            .to_sql(tx.dialect())
+            .unwrap();
+        (scoped.matches("1=1").count() == 1)
+            .then_some(())
+            .expect("the condition is there once");
+        loco_orm_conformance::oracle::check_pair_equal(
+            "L445",
+            &relation.to_sql(tx.dialect()).unwrap(),
+            &scoped,
+        );
+    }
+
+    #[tokio::test]
     async fn scoping__named_scoping__test_found_items_are_cached() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        // `all_posts.collect { true }` twice: the relation loads once.
-        let cache = Cached::new(&tx);
-        let ((), sql) = Box::pin(capture(async {
-            base().all().on(&cache).await.unwrap();
-            base().all().on(&cache).await.unwrap();
+        // `all_posts.collect { true }` twice: the relation, once loaded, answers from its rows.
+        let (counts, sql) = Box::pin(capture(async {
+            let all_posts = base().load().on(&tx).await.unwrap();
+            [
+                all_posts.records().iter().count(),
+                all_posts.records().iter().count(),
+            ]
         }))
         .await;
+        (counts[0] > 0 && counts[0] == counts[1])
+            .then_some(())
+            .expect("both reads answer the rows");
         check("L27", &sql.statements.len());
     }
 
@@ -831,8 +828,18 @@ mod r3 {
     async fn scoping__named_scoping__test_size_should_use_count_when_results_are_not_loaded() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let (_, sql) = capture(base().count().on(&tx)).await;
+        let (size, sql) = capture(base().size().on(&tx)).await;
+        (size.unwrap() == base().all().on(&tx).await.unwrap().len())
+            .then_some(())
+            .expect("the size is the number of rows");
         check("L430", &sql.statements.len());
+        // `assert_queries_match(/COUNT/i)`: how many of the statements match.
+        let counting = sql
+            .statements
+            .iter()
+            .filter(|s| s.to_uppercase().contains("COUNT"))
+            .count();
+        check("L430/1:assert_operator", &counting);
     }
 
     #[tokio::test]
