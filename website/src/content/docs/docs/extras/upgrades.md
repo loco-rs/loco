@@ -194,8 +194,7 @@ lines are those columns. New tables use `t.timestamps()`, which has no default
 and, on PostgreSQL, no time zone. A 1.x reference also deleted the children
 with their parent (`ON DELETE CASCADE`; `SET NULL` for `"user?"`) and had no
 index, which is what the options on `t.references` say. Leave any of these out
-and your tests run against rules that production does not have. A later migration that
-removes such a column says so too: `s.remove_reference("posts", "user_id", "users").index(false)`.
+and your tests run against rules that production does not have.
 
 | 1.x `ColType` | 2.0 |
 |---|---|
@@ -216,7 +215,7 @@ removes such a column says so too: `s.remove_reference("posts", "user_id", "user
 | `Array(..)`, `Enum(name, ..)` | `t.array(.., \|e\| { e.text(); })`, `t.enum_native(.., name)` after `s.create_enum(name, [..])` |
 | `..Null` | `.null()`; without it a column is `NOT NULL` |
 | `..Uniq` | `.unique()` |
-| `..WithDefault(v)` | `.default(v)` |
+| `..WithDefault(v)` | `.default(v)`, and `#[column(default)]` on the field in [step 4](#step-4-models) |
 | reference `("user", "")` | `t.references("user_id", "users")` with the options above |
 | reference `("user?", "")` | the same with `.null()`, `.on_delete(OnDelete::SetNull)` and no `on_update` |
 | `add_column(m, "posts", "slug", ColType::StringNull)` | `s.add_column("posts", "slug", \|c\| { c.string().null(); })` |
@@ -464,7 +463,7 @@ pub struct User {
   `chrono::NaiveTime`, `Json` → `serde_json::Value`, an `i64` key → `Id<User>`.
   `Decimal` and `Uuid` stay, and are in the prelude.
 - A `Decimal` column with a scale says so: `#[column(decimal(10, 2))]`. Values are
-  then rounded to it.
+  then rounded to it. On SQLite a value just written now prints with its scale, `168.00` where 1.x gave `168`.
 - An enum with `DeriveActiveEnum` becomes one of these, where `#[stored("..")]` is the old
   `string_value` if it is not the variant's name in `snake_case`:
 
@@ -997,9 +996,7 @@ impl Hooks for App {
 - `Hooks::models` is new: name every model. `cargo loco doctor`, `describe` and the
   console know only those, and in development the log warns about one that is missing.
 - `truncate_table(&db, users::Entity)` is `db::truncate::<User>(&db)`, and
-  `db::seed` takes the model and a `&Path`. A model with a composite key does not build there (E0080, only from
-  `cargo build`): read its file with `serde_yaml` and pass a `ProductTag::new().set(..)` for each row to
-  `ProductTag::insert_all(rows).run().on(&ctx.db)`. `db::migrate::<Migrator>(&db)`, `reset`,
+  `db::seed` takes the model and a `&Path`. `db::migrate::<Migrator>(&db)`, `reset`,
   `down` and `status` take the app: `db::migrate::<App>(&db)`. `reset_autoincrement`,
   `dump_tables`, `get_tables`, `entities`, `run_app_seed` and `run_app_dump` are gone.
 - `db::dump::<users::ActiveModel>(&ctx.db, "path")` in `Hooks::dump` is
@@ -1118,10 +1115,6 @@ a UUID or of a join table, by hand:
 mkdir -p tests/fixtures
 sed -E '/^---$/d; s/^- id: ([0-9]+)$/user\1:\n  id: \1/' db/seeds/users.yaml > tests/fixtures/users.yml
 ```
-
-On PostgreSQL a fixture cannot fill a column of a native enum. Every test then fails with
-`column .. is of type .. but expression is of type text`. Leave that table out of `tests/fixtures/`, and call `db::seed::<Ticket>(&app.ctx.db, ..)` with
-its file in `db/seeds/` in the tests that need it.
 
 The old test database has 1.x's tables and records. Delete it once, so that it
 is built from the new migrations: remove the `*_test.sqlite*` files, or run
@@ -1386,14 +1379,12 @@ The starters are part of `loco new`, which writes 2.0 apps.
 | `lifetime parameters or bounds on associated function .. do not match the trait declaration` (E0195) | 10 for a task, 11 for `Hooks` |
 | `not all trait items implemented, missing: migrations`; `method register_tasks is not a member of trait Hooks` | 11 |
 | `cannot move out of dereference of AppContext` (E0507) | 11: clone the field |
-| `a composite-key model has no single key column` (E0080) at `reset_key_sequence` | 11: `insert_all` in place of `db::seed` |
 | `cannot find function seed`; `unresolved import serial_test`; `fixture is not a hash` | 12 |
 | `Run<..> is not a future` at `app.scope` | 12: `app.scope(async { .. })` |
 | `Orm(UnimportedMigrations { .. })` in a test | 12: delete the old test database |
 | the same at boot or from a `db` command | 13 |
 | `cannot decode User.pid: invalid utf-8 sequence` | 3 |
 | `can't be blank` for a column with a database default | 4: `#[column(default)]` |
-| `column .. is of type .. but expression is of type text` (42804) in every test | 12: no fixture for a native enum |
 | `the statement returned no column of that name` from `raw::query::<Post>(..)` | 5: select every column of the struct |
 
 `skills/loco/errors.md` has the fix for each one.
