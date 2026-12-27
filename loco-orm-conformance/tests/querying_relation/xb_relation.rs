@@ -7,11 +7,17 @@ use loco_orm_conformance::prelude::*;
 #[tokio::test]
 async fn relation__test_skip_preloading_after_arel_has_been_generated() {
     let cx = Cx::new(&[]).await;
-    // `relation.arel` then `relation.skip_preloading!`: the statement is written, then the loads are dropped.
+    let dialect = cx.db().dialect();
+    // `relation.arel` then `relation.skip_preloading!`: the statement is written, then the loads are dropped. The `!`
+    // changes the relation in place; `unloaded` answers the query without its loads, which must still render.
     let query = Comment::query();
-    let sql = query.to_sql(cx.db().dialect());
-    let _kept = query.unloaded();
-    loco_orm_conformance::oracle::check_held("L450", &["assert_nothing_raised"], sql.is_ok());
+    let before = query.to_sql(dialect);
+    let after = query.unloaded().to_sql(dialect);
+    loco_orm_conformance::oracle::check_held(
+        "L450",
+        &["assert_nothing_raised"],
+        before.is_ok() && after.is_ok(),
+    );
 }
 
 /// `Post.where("author_id = ?", 1).model.find_by_id`: the model has a finder by `id` (a typed column, not a method name).

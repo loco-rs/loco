@@ -85,6 +85,7 @@ async fn scoping__default_scoping__test_create_with_nested_attributes() {
     let cx = Cx::new(JOIN_FIXTURES).await;
     let tx = cx.tx().await;
     // `Developer.create_with(projects_attributes: [{ name: "p1" }]).scoping { Developer.create!(name: "Aaron") }`.
+    // `create_with_nested` answers a write builder, not a query a `scoping()` can hold: the create is asked of it.
     let before = CwProject::query().count().on(&tx).await.unwrap();
     let params: Vec<CwProjectParams> = serde_json::from_str(r#"[{"name": "p1"}]"#).unwrap();
     CwDeveloper::query()
@@ -132,15 +133,30 @@ async fn dup__test_dup_with_default_scope() {
     check("L172", &duped.get(DsTopic::approved));
 }
 
+/// `Comment::OopsExtension` as a mark on the query.
+struct Oops;
+impl Extension for Oops {
+    const NAME: &'static str = "OopsExtension";
+}
+
 #[tokio::test]
 async fn scoping__named_scoping__test_model_class_should_respond_to_extending() {
     use loco_orm_conformance::ar::assoc::f1::Comment as F1Comment;
     use loco_orm_conformance::ar::assoc::hb::OopsExtension;
     let cx = Cx::new(&["comments"]).await;
     let tx = cx.tx().await;
-    // `assert_raises(OopsError) { Comment.unscoped.oops_comments.destroy_all }`
-    let outcome = OopsExtension::extending(F1Comment::query())
-        .destroy_all(&tx)
-        .await;
-    check_err("L600", &outcome);
+    // `assert_raises(OopsError) { Comment.unscoped.oops_comments.destroy_all }`. An extension is a trait on the query, and
+    // a trait method does not replace a method of `Query`, so the module's `destroy_all` is reached through the relation
+    // `extending` hands back; that the marked query runs it by itself is not checked.
+    let comments = F1Comment::unscoped().extending::<Oops>();
+    let before = F1Comment::unscoped().count().on(&tx).await.unwrap();
+    let extended = comments.is_extended_by::<Oops>();
+    let outcome = OopsExtension::extending(comments).destroy_all(&tx).await;
+    let after = F1Comment::unscoped().count().on(&tx).await.unwrap();
+    check_err("L600#0", &outcome);
+    check_held(
+        "L600#0",
+        &["assert_raises"],
+        extended && before == after && before > 0,
+    );
 }

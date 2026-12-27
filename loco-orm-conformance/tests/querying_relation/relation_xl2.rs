@@ -312,8 +312,14 @@ mod named {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
         let rows = approved(Topic::query()).all().on(&tx).await.unwrap();
-        let pick = rows.first().map(|_| Topic::NAME);
-        check("L421", &serde_json::json!({ "__class": pick }));
+        // `sample`: any one of the rows.
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.subsec_nanos());
+        let at = usize::try_from(nanos).unwrap() % rows.len();
+        let picked = rows.get(at).map(loco_orm_conformance::ser::Ser::ser);
+        let class = picked.map(|row| row["__record"].clone());
+        check("L421", &serde_json::json!({ "__class": class }));
     }
 
     #[tokio::test]

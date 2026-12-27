@@ -10,7 +10,7 @@ use loco_orm_conformance::ar::assoc::f1::Edge;
 use loco_orm_conformance::ar::assoc::t3::{Reply, Topic as T3Topic};
 use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::models::{Post, Topic};
-use loco_orm_conformance::oracle::unchecked;
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -36,16 +36,17 @@ async fn relation__where__test_where_with_table_name() {
 async fn relation__where__test_where_with_blank_conditions() {
     let cx = Cx::new(&["edges"]).await;
     let tx = cx.tx().await;
-    // `[[], {}, nil, ""].each { |blank| Edge.where(blank).order("sink_id").to_a.size }`: the four
-    // Ruby blanks are one Rust spelling.
-    for _ in 0..4 {
-        let rows = Edge::filter(condition(""))
-            .order(Edge::sink_id.asc())
-            .all()
-            .on(&tx)
-            .await
-            .unwrap();
-        check("L398", &i64::try_from(rows.len()).unwrap());
+    // `[[], {}, nil, ""].each { |blank| Edge.where(blank).order("sink_id").to_a.size }`: an empty list of conditions is
+    // both `[]` and `{}`, no condition is `nil`, a blank text is `""`.
+    let blanks = [
+        Edge::filter(loco_orm::Cond::<Edge>::all_of([])),
+        Edge::filter(loco_orm::Cond::<Edge>::all_of([])),
+        Edge::filter(None::<loco_orm::Cond<Edge>>),
+        Edge::filter(condition("")),
+    ];
+    for blank in blanks {
+        let rows = blank.order(Edge::sink_id.asc()).all().on(&tx).await;
+        check("L398", &i64::try_from(rows.unwrap().len()).unwrap());
     }
 }
 
@@ -69,49 +70,57 @@ async fn relation__select__test_select_with_hash_argument_without_aliases() {
 
 use loco_orm_conformance::ar::assoc::r3::RPost;
 
-/// `Post.select("posts.id AS field_alias")` read with its key (Rails adds `id` for `includes`).
-#[loco_orm::projection(RPost)]
-pub struct FieldAlias {
-    pub id: Id<RPost>,
-    #[select(raw_expr::<i64>("posts.id"))]
+/// `Post` with `field_alias`, a name only a select list gives.
+#[model(table_name = "posts")]
+#[has_many(comments: loco_orm_conformance::ar::assoc::r3::RComment, foreign_key = post_id)]
+pub struct AliasPost {
+    pub id: Id<AliasPost>,
+    #[transient]
     pub field_alias: Option<i64>,
 }
 
-/// `.joins(:comments).includes(:comments).first.attributes.keys`: the names of the row's fields, when the alias holds
-/// the post's id.
+/// `.joins(:comments).includes(:comments).first.attributes.keys`: the attributes the row holds, its key among them
+/// though the list does not name it, when the alias holds a post's id.
 macro_rules! aliased_keys {
-    ($key:literal, $row:ident) => {
+    ($key:literal, $text:literal) => {
         let cx = Cx::new(&["posts", "comments"]).await;
         let tx = cx.tx().await;
-        let first = RPost::query()
-            .joins(RPost::comments)
-            .select_as::<$row>()
-            .first()
-            .on(&tx)
-            .await
-            .unwrap()
-            .unwrap();
-        let read = first.field_alias == Some(*first.id.get());
-        let keys: &[&str] = if read { $row::ATTRIBUTE_NAMES } else { &[] };
-        check($key, &keys);
+        let (first, sql) = capture(
+            AliasPost::query()
+                .joins(AliasPost::comments)
+                .includes(AliasPost::comments)
+                .select_partial(raw_expr::<i64>($text).read_as(AliasPost::field_alias))
+                .first()
+                .on(&tx),
+        )
+        .await;
+        let first = first.unwrap().unwrap();
+        check_held(
+            $key,
+            &["assert_equal"],
+            first.get(AliasPost::field_alias).unwrap().is_some() && sql.only().contains($text),
+        );
+        check($key, &first.attribute_names());
     };
 }
 
 #[tokio::test]
 async fn relation__select__test_aliased_select_using_as_with_joins_and_includes() {
-    aliased_keys!("L179", FieldAlias);
+    aliased_keys!("L179#0", "posts.id");
 }
 
 #[tokio::test]
 async fn relation__select__test_aliased_select_not_using_as_with_joins_and_includes() {
-    // `"posts.id field_alias"`: the field is the alias, so both spellings of it are this row.
-    aliased_keys!("L184", FieldAlias);
+    // `"posts.id field_alias"`: `read_as` writes the alias, with its `AS`, so the form without it is not sent.
+    aliased_keys!("L184#0", "posts.id");
 }
 
 #[tokio::test]
 async fn relation__select__test_star_select_with_joins_and_includes() {
     let cx = Cx::new(&["posts", "comments"]).await;
     let tx = cx.tx().await;
+    // A record always reads every column of its model, so `select("posts.*")` is no call here, and the keys are the
+    // model's own.
     // `select("posts.*").joins(:comments).includes(:comments).first.attributes.keys`: every column of posts and none of
     // comments, with the comments loaded beside the record.
     let first = RPost::query()
@@ -138,7 +147,7 @@ async fn relation__select__test_select_with_non_field_values() {
         .select((
             raw_expr::<i32>("1"),
             raw_expr::<String>("foo()"),
-            raw_expr::<String>("\"bar\""),
+            raw_expr::<String>(&loco_orm::raw::quoting::quote_table_name("bar")),
         ))
         .to_sql_inline(cx.db().dialect())
         .unwrap();
@@ -166,40 +175,30 @@ async fn relation__select__test_select_with_non_field_hash_values() {
     check("L24", &sql);
 }
 
-/// `Post.select("UPPER(title) AS title")`: a row with this one field.
-#[loco_orm::projection(RPost)]
-pub struct UpperTitle {
-    #[select(raw_expr::<String>("UPPER(title)"))]
-    pub title: Option<String>,
-}
-
 #[tokio::test]
 async fn relation__select__test_non_select_columns_wont_be_loaded() {
     let cx = Cx::new(&["posts", "comments"]).await;
     let tx = cx.tx().await;
+    // `Post.select("UPPER(title) AS title")`: a record with that one attribute.
+    let title = || raw_expr::<String>("UPPER(title)").read_as(RPost::title);
     let posts = || RPost::query().order(RPost::id.asc());
-    let plain = posts().select_as::<UpperTitle>().first().on(&tx).await;
+    let plain = posts().select_partial(title()).first().on(&tx).await;
     let preload = posts()
         .preload(RPost::comments)
-        .select_as::<UpperTitle>()
+        .select_partial(title())
         .first()
         .on(&tx)
         .await;
     let eager = posts()
         .eager_load(RPost::comments)
-        .select_as::<UpperTitle>()
+        .select_partial(title())
         .first()
         .on(&tx)
         .await;
     for post in [plain, preload, eager] {
-        let UpperTitle { title } = post.unwrap().unwrap();
-        check("L151", &title);
-        // `post.body` raises `MissingAttributeError`: the pattern above names every field the row has.
-        unchecked(
-            "L152",
-            &["assert_raises"],
-            "a field the select leaves out is not in the row's type, so reading it does not compile",
-        );
+        let post = post.unwrap().unwrap();
+        check("L151", &post.get(RPost::title));
+        check_err("L152", &post.get(RPost::body));
     }
 }
 
@@ -219,20 +218,19 @@ async fn relation__mutation__test_merge_with_a_proc() {
 #[tokio::test]
 async fn relation__predicate_builder__test_does_not_mutate() {
     let cx = Cx::new(&[]).await;
-    let dialect = cx.db().dialect();
-    // `Topic.where(defaults).to_sql` leaves `defaults` as it was: the conditions are a value
-    // a second query is built from a clone of, and the first query's SQL is unchanged.
-    let defaults = Topic::query()
-        .filter(Topic::title.eq("rails"))
-        .filter(Topic::approved.eq(true));
-    let before = defaults.to_sql(dialect).unwrap();
-    let _second = defaults
-        .clone()
-        .filter(Topic::id.eq(Id::new(1)))
-        .to_sql(dialect)
+    // `Topic.where(defaults).to_sql` leaves `defaults` as it was: the conditions are a value, and a query takes a copy.
+    let defaults = Topic::title.eq("rails") & Topic::approved.eq(true);
+    let _ = Topic::filter(defaults.clone())
+        .to_sql(cx.db().dialect())
         .unwrap();
-    let after = defaults.to_sql(dialect).unwrap();
-    check_held("L43", &["assert_equal"], before == after);
+    let held = Topic::filter(defaults).where_values_hash();
+    check(
+        "L43",
+        &serde_json::json!({
+            ":topics": { ":title": held.get(Topic::title) },
+            "topics.approved": held.get(Topic::approved),
+        }),
+    );
 }
 
 /// `to_sql` of a PostgreSQL-only text on either backend: Rails' regexp handler writes `~`, which
@@ -283,6 +281,7 @@ async fn relation__predicate_builder__test_registering_new_handlers_for_joins() 
     // the association's own scope is the `scope =` of its declaration.
     let sql = Reply::query()
         .joins(Reply::regexp_topic)
+        .references(Reply::regexp_topic)
         .to_sql_inline(PG)
         .unwrap();
     // Rails aliases the join `regexp_topic`; loco-orm names a self-join `<relation plural>_<parent table>`
@@ -293,9 +292,11 @@ async fn relation__predicate_builder__test_registering_new_handlers_for_joins() 
 #[tokio::test]
 async fn relation__predicate_builder__test_references_with_schema() {
     let _cx = Cx::new(&[]).await;
-    // `PredicateBuilder.references(%w{schema.table.column})`: the tables a condition on the
-    // schema-qualified column refers to.
-    let q = SchemaOwner::query().references(SchemaOwner::item);
+    // `PredicateBuilder.references(%w{schema.table.column})`: the table a condition on the schema-qualified column
+    // refers to, read from the condition.
+    let q = SchemaOwner::query()
+        .joins(SchemaOwner::item)
+        .filter(SchemaTable::column.eq("value"));
     check("L33", &q.references_values());
 }
 

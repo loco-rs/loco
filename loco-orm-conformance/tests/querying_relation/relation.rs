@@ -80,12 +80,13 @@ async fn relation__test_relation_merging_with_merged_joins_as_strings() {
     let special_comments_with_ratings = CdSpecialComment::query()
         .joins_sql(r#"LEFT OUTER JOIN "ratings" ON "comments"."id" = "ratings"."comment_id""#);
     let posts_with_special_comments_with_ratings = CdPost::query()
+        .group(CdPost::id)
+        .records()
         .joins(CdPost::special_comments)
         .merge_joined(special_comments_with_ratings);
     let counted = david
         .related(CdAuthor::posts)
         .merge(posts_with_special_comments_with_ratings)
-        .group(CdPost::id)
         .select((CdPost::id, count()))
         .all()
         .on(&tx)
@@ -293,8 +294,7 @@ async fn relation__test_no_queries_when_using_pick_with_non_aggregate_expression
     let none: [Id<Post>; 0] = [];
     let (picked, sql) = capture(
         Post::filter(Post::id.in_list(none))
-            .select(raw_expr::<i64>("id"))
-            .first()
+            .pick(raw_expr::<i64>("id"))
             .on(&tx),
     )
     .await;
@@ -311,8 +311,7 @@ async fn relation__test_no_queries_when_using_pick_with_any_non_aggregate_expres
     let none: [Id<Post>; 0] = [];
     let (picked, sql) = capture(
         Post::filter(Post::id.in_list(none))
-            .select((raw_expr::<i64>("id"), raw_expr::<i64>("LENGTH(title)")))
-            .first()
+            .pick((raw_expr::<i64>("id"), raw_expr::<i64>("LENGTH(title)")))
             .on(&tx),
     )
     .await;
@@ -329,8 +328,7 @@ async fn relation__test_runs_queries_when_using_pick_with_aggregate_expression_d
     let none: [Id<Post>; 0] = [];
     let (picked, sql) = capture(
         Post::filter(Post::id.in_list(none))
-            .select(raw_expr::<i64>("COUNT(*)"))
-            .first()
+            .pick(raw_expr::<i64>("COUNT(*)"))
             .on(&tx),
     )
     .await;
@@ -393,7 +391,18 @@ async fn relation__test_select_quotes_when_using_from_clause() {
             .map(|id| *id.get())
             .collect();
     selected.sort_unstable();
-    check("L314", &selected);
+    // `Post.pluck(:id).sort`, the other side.
+    let mut ids: Vec<i64> = MsPost::query()
+        .pluck(MsPost::id)
+        .on(&tx)
+        .await
+        .unwrap()
+        .iter()
+        .map(|id| *id.get())
+        .collect();
+    ids.sort_unstable();
+    check("L314#0", &ids);
+    check("L314#0", &selected);
 }
 
 /// `Post.where(id: []).unscope(where: :id).load` (`assert_queries_count(1)`): the `IN ()` is gone

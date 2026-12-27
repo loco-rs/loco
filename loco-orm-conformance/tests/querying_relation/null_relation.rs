@@ -1,13 +1,19 @@
 //! `null_relation_test.rb` (D118).
 
 use loco_orm_conformance::ar::assoc::r1::{Comment, Post};
-use loco_orm_conformance::oracle::use_test;
+use loco_orm_conformance::oracle::{check_held, use_test};
 use loco_orm_conformance::prelude::*;
 use loco_orm_conformance::schema::c::Comment as RawComment;
 use loco_orm_conformance::schema::d::Developer;
 
 /// `fixtures :posts, :comments` (`null_relation_test.rb:11`).
 const FIXTURES: &[&str] = &["posts", "comments"];
+
+/// `assert_equal [], relation` inside a query count: the trace holds the relation unloaded (its `WHERE (1=0)` text), so
+/// the rows it loads are what is asked.
+fn check_no_rows(key: &str, rows: loco_orm::Result<Vec<Developer>>) {
+    check_held(key, &["assert_equal"], rows.unwrap().is_empty());
+}
 
 #[tokio::test]
 async fn null_relation__test_null_relation_used_with_constraints() {
@@ -33,8 +39,7 @@ async fn null_relation__test_null_relation_used_with_constraints() {
 }
 
 /// `Developer.none` and `Developer.all.none` (`assert_no_queries`): loading either sends
-/// nothing. Rails' inner values are the relations themselves (recorded as their `WHERE (1=0)`
-/// text, which loco-orm spells `WHERE FALSE`), so the checked value is the statement count.
+/// nothing and answers no row.
 #[tokio::test]
 async fn null_relation__test_none() {
     let cx = Cx::new(FIXTURES).await;
@@ -42,17 +47,21 @@ async fn null_relation__test_none() {
     let (rows, sql) = Box::pin(capture(async {
         (
             Developer::query().none().all().on(&tx).await,
-            // `Developer.all.none`
-            Developer::query().none().all().on(&tx).await,
+            // `Developer.all.none`: `none` of a relation that is already one.
+            Developer::query()
+                .scoping()
+                .all()
+                .none()
+                .all()
+                .on(&tx)
+                .await,
         )
     }))
     .await;
     let (none, all_none) = rows;
-    // No statement and no row: both are `0`.
-    check(
-        "L16",
-        &(sql.statements.len() + none.unwrap().len() + all_none.unwrap().len()),
-    );
+    check("L16", &sql.statements.len());
+    check_no_rows("L16/0:assert_equal", none);
+    check_no_rows("L16/2:assert_equal", all_none);
 }
 
 /// `Developer.none.where(name: "David")` (`assert_queries_count(0)`): the filter after `none`
@@ -69,7 +78,8 @@ async fn null_relation__test_none_chainable() {
             .on(&tx),
     )
     .await;
-    check("L23", &(sql.statements.len() + rows.unwrap().len()));
+    check("L23", &sql.statements.len());
+    check_no_rows("L23/0:assert_equal", rows);
 }
 
 #[tokio::test]
@@ -270,9 +280,16 @@ async fn null_relation__test_async_query_on_null_relation() {
     );
 }
 
+/// What a query started with `load_async` answers.
+async fn read_async<T: Send + 'static>(
+    started: loco_orm::Result<loco_orm::Loading<'_, T>>,
+) -> loco_orm::Result<T> {
+    started?.wait().await
+}
+
 /// `test_null_relation_#{method}_async` for `:count` and `:sum`: Rails asserts the same of
-/// both, and the trace of the first serves the row. A grouped calculation has no `_async`
-/// form of its own: its query is the future. `post_id` stands for `:id` in the sum, as in the average below.
+/// both, and the trace of the first serves the row. The grouped calculation is its select, loaded with
+/// `load_async`. `post_id` stands for `:id` in the sum, as in the average below.
 #[tokio::test]
 async fn null_relation__test_null_relation_method_async() {
     let cx = Cx::new(FIXTURES).await;
@@ -283,7 +300,10 @@ async fn null_relation__test_null_relation_method_async() {
         let grouped = none()
             .group(RawComment::post_id)
             .select((RawComment::post_id, count()));
-        (*total.get().await.unwrap(), grouped.all().on(&tx).await)
+        (
+            *total.get().await.unwrap(),
+            read_async(grouped.load_async().on(&tx).await).await,
+        )
     }))
     .await;
     check("L90#0", &sql.statements.len());
@@ -296,7 +316,10 @@ async fn null_relation__test_null_relation_method_async() {
         let grouped = none()
             .group(RawComment::post_id)
             .select((RawComment::post_id, sum(RawComment::post_id)));
-        (*total.get().await.unwrap(), grouped.all().on(&tx).await)
+        (
+            *total.get().await.unwrap(),
+            read_async(grouped.load_async().on(&tx).await).await,
+        )
     }))
     .await;
     check("L90#0", &sql.statements.len());
@@ -320,7 +343,10 @@ async fn null_relation__test_null_relation_method_async_2() {
             .await
             .unwrap();
         let grouped = by_post().select((RawComment::post_id, avg(RawComment::post_id)));
-        (*average.get().await.unwrap(), grouped.all().on(&tx).await)
+        (
+            *average.get().await.unwrap(),
+            read_async(grouped.load_async().on(&tx).await).await,
+        )
     }))
     .await;
     check("L106#0", &sql.statements.len());
@@ -331,7 +357,10 @@ async fn null_relation__test_null_relation_method_async_2() {
     let (out, sql) = Box::pin(capture(async {
         let mut least = none().minimum_async(RawComment::id).on(&tx).await.unwrap();
         let grouped = by_post().select((RawComment::post_id, min(RawComment::id)));
-        (*least.get().await.unwrap(), grouped.all().on(&tx).await)
+        (
+            *least.get().await.unwrap(),
+            read_async(grouped.load_async().on(&tx).await).await,
+        )
     }))
     .await;
     check("L106#0", &sql.statements.len());
@@ -342,7 +371,10 @@ async fn null_relation__test_null_relation_method_async_2() {
     let (out, sql) = Box::pin(capture(async {
         let mut greatest = none().maximum_async(RawComment::id).on(&tx).await.unwrap();
         let grouped = by_post().select((RawComment::post_id, max(RawComment::id)));
-        (*greatest.get().await.unwrap(), grouped.all().on(&tx).await)
+        (
+            *greatest.get().await.unwrap(),
+            read_async(grouped.load_async().on(&tx).await).await,
+        )
     }))
     .await;
     check("L106#0", &sql.statements.len());

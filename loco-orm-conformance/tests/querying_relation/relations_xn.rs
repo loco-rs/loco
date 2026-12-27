@@ -91,7 +91,15 @@ async fn relations__test_group_with_subquery_string_in_from_does_not_use_origina
         .unwrap();
     let mut values: Vec<f64> = averages.iter().filter_map(|(_, a)| *a).collect();
     values.sort_by(f64::total_cmp);
-    check("L252", &values);
+    check("L252#0", &values);
+    // `relation.map(&:post_count).sort`, the other side.
+    let counted = counts!().all().on(&tx).await.unwrap();
+    let mut counted: Vec<f64> = counted
+        .iter()
+        .map(|(count, _)| f64::from(i32::try_from(*count).unwrap()))
+        .collect();
+    counted.sort_by(f64::total_cmp);
+    check("L252#0", &counted);
 }
 
 #[tokio::test]
@@ -108,13 +116,13 @@ async fn relations__test_finding_with_subquery_without_select_does_not_change_th
     use loco_orm_conformance::models::Topic;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `Topic.from(Topic.where(approved: true))`: a subquery in `FROM` with no alias; the outer select names `topics`, which the
+    // `Topic.from(Topic.where(approved: true))`: a subquery in `FROM` under Rails' name for it, `subquery`; the outer select names `topics`, which the
     // subquery does not provide.
     let inner = Topic::filter(Topic::approved.eq(true))
         .to_sql(tx.dialect())
         .unwrap();
     let read = Topic::query()
-        .from_text(format!("({inner})"))
+        .from_text(format!("({inner}) subquery"))
         .all()
         .on(&tx)
         .await
@@ -127,10 +135,12 @@ async fn relations__test_includes_with_select() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `Post.select("legacy_comments_count AS ranking").order("ranking").includes(:comments).where(comments: { id: 1 })`
+    // The include is read through a join because of the condition on its table (D6100: as text).
     let query = RPost::query()
+        .includes(RPost::comments)
+        .references(RPost::comments)
+        .filter(loco_orm::raw::condition("comments.id = ?").bind(1_i64))
         .select(raw_expr::<i32>("legacy_comments_count AS ranking"))
-        .eager_load(RPost::comments)
-        .filter(RComment::id.eq(Id::new(1)))
         .order(raw_expr::<i32>("ranking"));
     check("L707", &query.select_values());
     check("L708", &query.all().on(&tx).await.unwrap().len());
@@ -138,21 +148,26 @@ async fn relations__test_includes_with_select() {
 
 #[tokio::test]
 async fn relations__test_finding_with_subquery_with_eager_loading_in_from() {
-    use loco_orm_conformance::ar::assoc::r3::{RComment, RPost};
+    use loco_orm_conformance::ar::assoc::r3::RComment;
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     // `relation = Comment.includes(:post).where("posts.type": "Post").order(:id)`, and the same rows
     // read back through `from(relation)`.
-    let relation = || {
+    // The include is read through a join because of the condition on its table (D6100: as text).
+    let included = || {
         RComment::query()
-            .eager_load(RComment::post)
-            .filter(RPost::type_.eq("Post"))
+            .includes(RComment::post)
+            .references(RComment::post)
+            .filter(loco_orm::raw::condition("posts.type = ?").bind("Post".to_owned()))
             .order(RComment::id)
     };
-    let whole = RComment::query().from_query(relation());
-    check("L257", &whole.all().on(&tx).await.unwrap());
+    let rows = included().all().on(&tx).await.unwrap();
+    let rows: Vec<RComment> = rows.iter().map(|c| (**c).clone()).collect();
+    check("L257#0", &rows);
+    let whole = RComment::query().from_query(included());
+    check("L257#0", &whole.all().on(&tx).await.unwrap());
     // `select("subquery.*")` and `select("a.*").from(relation, :a)`: the derived table under a name.
-    let inner = relation()
+    let inner = included()
         .select(raw_expr::<String>("comments.*"))
         .to_sql_inline(tx.dialect())
         .unwrap();

@@ -2,9 +2,9 @@
 //!
 //! `update_all` over joins, a limit or an offset is `WHERE key IN (SELECT key ..)`, one statement
 //! (SPEC §6.3); Rails' own text for the join-only forms is `UPDATE .. FROM`, so these rows check
-//! the counts and stored values and not the statement. `pets.includes(:toys).where(toys: ..)` is
-//! `eager_load`: a condition on an included table makes Rails join it.
+//! the counts and stored values and not the statement.
 
+use loco_orm::raw;
 use loco_orm_conformance::ar::assoc::t1::hmt::{Pet, Toy};
 use loco_orm_conformance::ar::assoc::{Comment, Post};
 use loco_orm_conformance::prelude::*;
@@ -35,10 +35,12 @@ async fn relation__update_all__test_update_all_with_left_joins() {
 async fn relation__update_all__test_update_all_with_includes() {
     let cx = Cx::new(PETS).await;
     let tx = cx.tx().await;
+    // The condition names the included table, so the include is read through a join (D6100: as text).
     let pets = || {
         Pet::query()
-            .eager_load(Pet::toys)
-            .filter(Toy::name.eq("Bone"))
+            .includes(Pet::toys)
+            .references(Pet::toys)
+            .filter(raw::condition("toys.name = ?").bind("Bone".to_owned()))
     };
     check("L246", &pets().exists().on(&tx).await);
     check("L247#0", &pets().count().on(&tx).await);
@@ -138,7 +140,8 @@ async fn relation__update_all__test_update_counters_with_joins() {
         .joins(Pet::toys)
         .filter(Toy::name.eq("Bone"))
         .change()
-        .set(Pet::integer_, coalesce(Pet::integer_, 0) + 1)
+        .add(Pet::integer_, 1)
+        .unwrap()
         .update_all()
         .on(&tx)
         .await

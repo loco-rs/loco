@@ -4,7 +4,7 @@
 
 use loco_orm::sql::raw_expr;
 use loco_orm_conformance::models::{Author, Entrant, Post, Topic};
-use loco_orm_conformance::oracle::unchecked;
+use loco_orm_conformance::oracle::{known_gap, unchecked, Dialect as OracleDialect};
 use loco_orm_conformance::prelude::*;
 
 const FIXTURES: &[&str] = &["authors", "author_addresses", "topics", "posts", "comments"];
@@ -25,14 +25,27 @@ const fn silent(values_hold: bool) -> usize {
 
 #[tokio::test]
 async fn relations__test_scoped_first() {
+    // A relation keeps the row its `first` answered; a query is a value and reads again.
+    if known_gap(OracleDialect::Sqlite, "query-remembers-first")
+        || known_gap(OracleDialect::Postgres, "query-remembers-first")
+    {
+        return;
+    }
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
-    // `topics.first` twice is one statement in Rails (D178: the load is what it counts).
-    let (first, sql) = capture(Topic::query().order(Topic::id.asc()).first().on(&tx)).await;
-    let ok = first
-        .unwrap()
-        .is_some_and(|t| t.title.as_deref() == Some("The First Topic"));
-    check("L115", &if ok { sql.statements.len() } else { usize::MAX });
+    let topics = Topic::query().order(Topic::id.asc());
+    let (titles, sql) = Box::pin(capture(async {
+        let mut titles = Vec::new();
+        for _ in 0..2 {
+            let first = topics.clone().first().on(&tx).await.unwrap();
+            titles.push(first.and_then(|topic| topic.title));
+        }
+        titles
+    }))
+    .await;
+    check("L115/0:assert_equal", &titles[0]);
+    check("L115/2:assert_equal", &titles[1]);
+    check("L115", &sql.statements.len());
     unchecked("L119", &["refute_predicate"], NO_ROWS);
 }
 

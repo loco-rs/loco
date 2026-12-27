@@ -69,6 +69,7 @@ async fn relations__test_already_loaded_relations_don_t_perform_a_new_query_in_i
     let tx = cx.tx().await;
     // `relation.to_a`: the records are loaded; the loaded relation is the `Vec`.
     let loaded = Post::query().limit(2).all().on(&tx).await.unwrap();
+    // `inspect::relation` writes the records of one model; a family's rows go through the text it is made with.
     let (shown, sql) = capture(async {
         let records: Vec<AnyPost> = loaded
             .iter()

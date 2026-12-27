@@ -3,6 +3,7 @@
 //! compile error, which is the "disallows" rows' compile-fail probes); a text with values is `raw::condition(text)
 //! .bind(..).expr::<T>()`.
 use loco_orm::raw;
+use loco_orm::raw::quoting::quote_table_name;
 use loco_orm::sql::raw_expr;
 use loco_orm::types::SqlType;
 use loco_orm_conformance::ar::assoc::Post;
@@ -56,7 +57,7 @@ order_row!(
 order_row!(
     unsafe_raw_sql__test_order_allows_quoted_table_and_column_names,
     "L79",
-    "\"posts\".\"title\""
+    &quote_table_name("posts.title")
 );
 order_row!(
     unsafe_raw_sql__test_order_allows_column_name_and_direction_in_string,
@@ -69,15 +70,24 @@ order_row!(
     "posts.title desc"
 );
 order_row!(
-    unsafe_raw_sql__test_order_allows_valid_array_arguments,
-    "L165",
-    "author_id, length(title)"
-);
-order_row!(
     unsafe_raw_sql__test_order_allows_nested_functions,
     "L188",
     "author_id, length(trim(title))"
 );
+
+/// `Post.order(["author_id", "length(title)"])`: a list of terms.
+#[tokio::test]
+async fn unsafe_raw_sql__test_order_allows_valid_array_arguments() {
+    let cx = Cx::new(FIXTURES).await;
+    let tx = cx.tx().await;
+    let ids = Post::query()
+        .order((
+            raw_expr::<i64>("author_id"),
+            raw_expr::<i64>("length(title)"),
+        ))
+        .pluck(Post::id);
+    check("L165", &ids.on(&tx).await.unwrap());
+}
 
 #[tokio::test]
 async fn unsafe_raw_sql__test_order_allows_valid_arguments_with_collate() {
@@ -181,7 +191,7 @@ pluck_row!(
     unsafe_raw_sql__test_pluck_allows_quoted_table_and_column_names,
     "L260",
     String,
-    "\"posts\".\"title\""
+    &quote_table_name("posts.title")
 );
 pluck_row!(
     unsafe_raw_sql__test_pluck_allows_nested_functions,

@@ -128,8 +128,9 @@ async fn relations__test_multiple_selects() {
     let cx = Cx::new(FIXTURES).await;
     let tx = cx.tx().await;
     let post = Post::query()
-        .select((Post::legacy_comments_count, Post::title))
         .order(Post::id.asc())
+        .select(Post::legacy_comments_count)
+        .merge_select(Post::query().select(Post::title))
         .first()
         .on(&tx)
         .await

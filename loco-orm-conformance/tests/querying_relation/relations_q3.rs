@@ -144,15 +144,17 @@ async fn relations__test_default_scope_order_with_scope_order() {
 async fn relations__test_unscoped_block_style() {
     let cx = Cx::new(&["cars"]).await;
     let tx = cx.tx().await;
-    // `unscoped { .. }` is the scope taken off the starting query.
-    let cool = order_by_name(CoolCar::unscoped())
+    // `CoolCar.unscoped { CoolCar.order_using_new_style .. }`: inside the block the class starts from the scope's query.
+    let cool_cars = CoolCar::unscoped().scoping();
+    let fast_cars = FastCar::unscoped().scoping();
+    let cool = order_by_name(cool_cars.all())
         .limit(1)
         .first()
         .on(&tx)
         .await
         .unwrap();
     check("L1829", &cool.and_then(|c| c.name));
-    let fast = fast_order_using_new_style(FastCar::unscoped())
+    let fast = fast_order_using_new_style(fast_cars.all())
         .limit(1)
         .first()
         .on(&tx)
@@ -191,9 +193,12 @@ async fn relations__test_unscope_grouped_where() {
     let cx = Cx::new(&["posts"]).await;
     let tx = cx.tx().await;
     // `where(title: [a, b, nil])` is `title IN (a, b) OR title IS NULL`.
-    let posts = Post::query().filter(
-        Post::title.in_list(["Welcome to the weblog", "So I was thinking"]) | Post::title.is_null(),
-    );
+    let titles = [
+        Some("Welcome to the weblog"),
+        Some("So I was thinking"),
+        None,
+    ];
+    let posts = Post::query().filter(Post::title.in_list_nullable(titles));
     check("L2389", &posts.clone().count().on(&tx).await);
     check("L2390", &posts.unscope(Post::title).count().on(&tx).await);
 }
@@ -202,7 +207,7 @@ async fn relations__test_unscope_grouped_where() {
 async fn relations__test_unscope_with_double_dot_where() {
     let cx = Cx::new(&["posts"]).await;
     let tx = cx.tx().await;
-    let posts = Post::query().filter(Post::id.ge(Id::new(1)) & Post::id.le(Id::new(2)));
+    let posts = Post::query().filter(Post::id.in_range(Id::new(1)..=Id::new(2)));
     check("L2396", &posts.clone().count().on(&tx).await);
     check("L2397", &posts.unscope(Post::id).count().on(&tx).await);
 }
@@ -211,7 +216,7 @@ async fn relations__test_unscope_with_double_dot_where() {
 async fn relations__test_unscope_with_triple_dot_where() {
     let cx = Cx::new(&["posts"]).await;
     let tx = cx.tx().await;
-    let posts = Post::query().filter(Post::id.ge(Id::new(1)) & Post::id.lt(Id::new(3)));
+    let posts = Post::query().filter(Post::id.in_range(Id::new(1)..Id::new(3)));
     check("L2403", &posts.clone().count().on(&tx).await);
     check("L2404", &posts.unscope(Post::id).count().on(&tx).await);
 }
@@ -302,14 +307,33 @@ impl NamedExtension for Query<Post> {
     }
 }
 
+/// The mark `extending(Post::NamedExtension)` puts on the query.
+struct Named;
+impl Extension for Named {
+    const NAME: &'static str = "Post::NamedExtension";
+}
+
+/// The mark of `extending do .. end`.
+struct Anonymous;
+impl Extension for Anonymous {
+    const NAME: &'static str = "";
+}
+
+/// What the extension's method answers when the query carries the mark `E`: a trait is on every `Query<Post>`, so it is the
+/// mark that tells an extended query.
+fn extended_author<E: Extension>(relation: &Query<Post>) -> Option<&'static str> {
+    relation.is_extended_by::<E>().then(|| relation.author())
+}
+
 #[tokio::test]
 async fn relations__test_anonymous_extension() {
     let _cx = Cx::new(&["posts"]).await;
     let relation = Post::query()
         .filter(Post::author_id.eq(Id::new(1)))
-        .order(Post::id.asc());
-    check("L1797", &relation.author());
-    check("L1798", &relation.limit(1).author());
+        .order(Post::id.asc())
+        .extending::<Anonymous>();
+    check("L1797", &extended_author::<Anonymous>(&relation));
+    check("L1798", &extended_author::<Anonymous>(&relation.limit(1)));
 }
 
 #[tokio::test]
@@ -317,9 +341,10 @@ async fn relations__test_named_extension() {
     let _cx = Cx::new(&["posts"]).await;
     let relation = Post::query()
         .filter(Post::author_id.eq(Id::new(1)))
-        .order(Post::id.asc());
-    check("L1803", &relation.author());
-    check("L1804", &relation.limit(1).author());
+        .order(Post::id.asc())
+        .extending::<Named>();
+    check("L1803", &extended_author::<Named>(&relation));
+    check("L1804", &extended_author::<Named>(&relation.limit(1)));
 }
 
 // ---- unscope over STI `Post` / `Comment` (the `t3` family, records compared whole) ----
@@ -417,7 +442,7 @@ mod sti {
         check("L2314", &posts(p0().all().on(&tx).await));
         check("L2315", &posts(p1().all().on(&tx).await));
         // `Comment.merge(p0).unscope(where: :author_id).where(post: p1)`. A condition on another
-        // model needs its table in the query, so the comments join their post; every comment has one.
+        // model needs its table in the query, so the comments join their post, a join Rails does not write; every comment has one.
         let comments = Comment::query()
             .joins(Comment::post)
             .merge_joined(p0())
@@ -436,7 +461,8 @@ mod sti {
 
     #[tokio::test]
     async fn relations__test_unscope_with_aliased_column() {
-        // `alias_attribute :text, :body` is a second name of the column.
+        // `alias_attribute :text, :body`: a second name of the column, a local one here (a model's own is an associated
+        // const beside its columns).
         let text = Post::body;
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
@@ -461,7 +487,7 @@ async fn relations__test_order_using_scoping() {
     let scope = CoolCar::query().order(CoolCar::id.desc()).scoping();
     let car1 = scope
         .all()
-        .order(CoolCar::id.asc())
+        .merge(CoolCar::query().order(CoolCar::id.asc()))
         .first()
         .on(&tx)
         .await
@@ -470,7 +496,7 @@ async fn relations__test_order_using_scoping() {
     let scope = FastCar::query().order(FastCar::id.desc()).scoping();
     let car2 = scope
         .all()
-        .order(FastCar::id.asc())
+        .merge(FastCar::query().order(FastCar::id.asc()))
         .first()
         .on(&tx)
         .await

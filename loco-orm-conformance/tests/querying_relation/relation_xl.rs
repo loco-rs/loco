@@ -25,6 +25,7 @@ async fn relation__test_where_values_hash_with_in_clause() {
 }
 
 /// `Post.order("title ASC, comments_count DESC")`, `reverse_order!` twice: each term's direction flips, and flips back.
+/// The `!` changes its receiver; a query method answers the changed query, so the change in place is not checked.
 #[tokio::test]
 async fn relation__mutation__test_reverse_order() {
     let _cx = Cx::new(&[]).await;
@@ -89,11 +90,14 @@ mod named {
     async fn scoping__named_scoping__test_any_should_call_proxy_found_if_using_a_block() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let (_, sql) = Box::pin(capture(async {
-            base().all().on(&tx).await.unwrap().iter().any(|_| true)
+        let (any, sql) = Box::pin(capture(async {
+            base().load().on(&tx).await.unwrap().any_of(|_| true)
         }))
         .await;
-        check("L248", &sql.statements.len());
+        // `assert_not_called(topics, :empty?)` is not asked: `empty?` of an unloaded relation is a statement of its own,
+        // and one statement was sent.
+        check("L248#0", &sql.statements.len());
+        check_held("L248#0", &["assert_queries_count"], any);
     }
 
     /// `topics.many? { true }`: one statement, the count of the rows the block accepts.
@@ -101,19 +105,14 @@ mod named {
     async fn scoping__named_scoping__test_many_should_call_proxy_found_if_using_a_block() {
         let cx = Cx::new(FIXTURES).await;
         let tx = cx.tx().await;
-        let (_, sql) = Box::pin(capture(async {
-            base()
-                .all()
-                .on(&tx)
-                .await
-                .unwrap()
-                .iter()
-                .filter(|_| true)
-                .count()
-                > 1
+        let (many, sql) = Box::pin(capture(async {
+            base().load().on(&tx).await.unwrap().many_of(|_| true)
         }))
         .await;
-        check("L278", &sql.statements.len());
+        // `assert_not_called(topics, :size)` is not asked: `size` of an unloaded relation is a `COUNT` of its own, and one
+        // statement was sent.
+        check("L278#0", &sql.statements.len());
+        check_held("L278#0", &["assert_queries_count"], many);
     }
 
     /// `Topic.base.to_a.find_all(&:approved)` is the rows `select(&:approved)` keeps.

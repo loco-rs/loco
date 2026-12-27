@@ -1,9 +1,11 @@
 //! `relation/mutation_test.rb` (D118): `merge!(select: :foo)` and `merge(-> { select(:foo) })`
 //! are Rails' hash and proc spellings of `merge`; both are `na(R03)` and need no port.
 
-//! `relation/mutation_test.rb`.
+//! `relation/mutation_test.rb`. A `!` method changes its receiver; a query method answers the changed query, so the
+//! change in place (`relation.limit!(5).equal?(relation)`) is not checked.
 
 use loco_orm_conformance::models::Post;
+use loco_orm_conformance::oracle::check_held;
 use loco_orm_conformance::prelude::*;
 
 #[tokio::test]
@@ -54,7 +56,13 @@ async fn relation__mutation__test_extending() {
     check("L43", &Modules(relation.extensions().to_vec()));
     check("L44", &relation.is_extended_by::<Mod1>());
     let relation = relation.extending::<Mod2>();
-    check("L47", &Modules(relation.extensions().to_vec()));
+    check("L47#0", &Modules(relation.extensions().to_vec()));
+    // Anonymous modules are all alike in the trace: which two, and in what order.
+    check_held(
+        "L47#0",
+        &["assert_equal"],
+        relation.extensions() == ["Mod1", "Mod2"],
+    );
 }
 
 #[tokio::test]

@@ -35,52 +35,69 @@ loco_orm_conformance::ser_model!(PgAccount);
 use loco_orm_conformance::ar::assoc::t3::{Reply, Topic};
 use loco_orm_conformance::prelude::*;
 
-fn open() -> Query<Account> {
-    Account::query().filter(Account::firm_name.eq("37signals"))
+/// `SubAccount` (`account.rb`).
+#[model(table_name = "accounts")]
+pub struct SubAccount {
+    pub id: Id<SubAccount>,
+    pub firm_name: Option<String>,
 }
 
-fn open_pg() -> Query<PgAccount> {
-    PgAccount::query().filter(PgAccount::firm_name.eq("37signals"))
+#[scopes]
+impl SubAccount {
+    #[scope]
+    pub fn open(q: Query<SubAccount>) -> Query<SubAccount> {
+        q.filter(SubAccount::firm_name.eq("37signals"))
+    }
+    #[scope]
+    pub fn available(q: Query<SubAccount>) -> Query<SubAccount> {
+        q.open()
+    }
+}
+
+fn raw_ids<M>(ids: &[Id<M>]) -> Vec<i64> {
+    ids.iter().map(|id| *id.get()).collect()
 }
 
 #[tokio::test]
 async fn relations__test_relation_with_private_kernel_method() {
+    use loco_orm_conformance::ar::assoc::a5::{self, AccountScopes as _};
     let cx = Cx::new(&["accounts", "topics"]).await;
     let tx = cx.tx().await;
-    // `class SubAccount < Account` over a table without a `type` column reads the same rows as
-    // accounts, through the same scopes.
-    // `scope :available, -> { open }` is the scope `open` again.
-    if loco_orm_conformance::oracle::Dialect::current()
-        == loco_orm_conformance::oracle::Dialect::Postgres
-    {
-        let rows = open_pg().all().on(&tx).await.unwrap();
-        check("L2419", &Relation("Account", rows));
-        let rows = open_pg().all().on(&tx).await.unwrap();
-        check("L2420", &Relation("Account", rows));
-        for key in ["L2423", "L2424"] {
-            let rows = open_pg().all().on(&tx).await.unwrap();
-            check(key, &Relation("SubAccount", rows));
-        }
-    } else {
-        let rows = open().all().on(&tx).await.unwrap();
-        check("L2419", &Relation("Account", rows));
-        let rows = open().all().on(&tx).await.unwrap();
-        check("L2420", &Relation("Account", rows));
-        for key in ["L2423", "L2424"] {
-            let rows = open().all().on(&tx).await.unwrap();
-            check(key, &Relation("SubAccount", rows));
+    // `scope :open` and `scope :available, -> { open }` are scopes of the model. The table's 64-character column is read
+    // by a model of each dialect, so the rows compared are read by the keys the scopes answer.
+    let open = a5::Account::open().ids().on(&tx).await.unwrap();
+    let available = a5::Account::query().available().ids().on(&tx).await;
+    // `class SubAccount < Account`: a model of its own over the same table, with its parent's scopes.
+    let sub_open = SubAccount::query().open().ids().on(&tx).await.unwrap();
+    let sub_available = SubAccount::query().available().ids().on(&tx).await;
+    let by_scope = [
+        ("L2419", "Account", raw_ids(&open)),
+        ("L2420", "Account", raw_ids(&available.unwrap())),
+        ("L2423", "SubAccount", raw_ids(&sub_open)),
+        ("L2424", "SubAccount", raw_ids(&sub_available.unwrap())),
+    ];
+    for (key, class, ids) in by_scope {
+        if loco_orm_conformance::oracle::Dialect::current()
+            == loco_orm_conformance::oracle::Dialect::Postgres
+        {
+            let keys = ids.into_iter().map(Id::new);
+            let rows = PgAccount::filter(PgAccount::id.in_list(keys)).all();
+            check(key, &Relation(class, rows.on(&tx).await.unwrap()));
+        } else {
+            let keys = ids.into_iter().map(Id::new);
+            let rows = Account::filter(Account::id.in_list(keys)).all();
+            check(key, &Relation(class, rows.on(&tx).await.unwrap()));
         }
     }
     // `has_many :open_replies, -> { open }`, with `def self.open = approved` on `Reply`.
     let first = Topic::find(1).on(&tx).await.unwrap();
-    let replies = first.related(Topic::replies);
-    let open = replies.filter(Reply::approved.eq(true)).all().on(&tx).await;
+    let open = first.related(Topic::open_replies).all().on(&tx).await;
     check("L2426", &Relation("Reply", open.unwrap()));
 }
 
 /// `test "#{method} with blank value"`, once per method that takes a list: a blank string adds nothing to the query.
 /// Relations and columns are typed, so `includes`, `eager_load`, `preload`, `left_outer_joins`, `references` and
-/// `unscope` take no string; the other methods take a raw text.
+/// `unscope` take no string: theirs is the empty list, `()`. The other methods take a raw text.
 #[tokio::test]
 async fn relations__test_method_with_blank_value() {
     use loco_orm::sql::raw_expr;
@@ -88,15 +105,37 @@ async fn relations__test_method_with_blank_value() {
     let dialect = cx.db().dialect();
     let plain = Topic::query().to_sql(dialect).unwrap();
     let blank = || raw_expr::<i64>("");
-    let nothing_added = [
-        Topic::query().annotate("").to_sql(dialect),
-        Topic::query().group_records(blank()).to_sql(dialect),
-        Topic::query().joins_sql("").to_sql(dialect),
-        Topic::query().optimizer_hints("").to_sql(dialect),
-        Topic::query().order(blank()).to_sql(dialect),
-        Topic::query().narrow_select(blank()).to_sql(dialect),
-    ];
-    // Rails has a test for each method, all with this one assertion.
-    let nothing_added = nothing_added.into_iter().all(|sql| sql.unwrap() == plain);
-    check_held("L2513", &["assert_empty"], nothing_added);
+    let same = |q: &Query<Topic>| q.to_sql(dialect).unwrap() == plain;
+    let topics = Topic::query;
+    // Each method on the test of its name: its values are empty, and the statement is the plain one.
+    let of = |method: &str, values: usize, statement: bool| {
+        loco_orm_conformance::oracle::use_test(&format!("test_{method}_with_blank_value"));
+        check_held("L2513", &["assert_empty"], values == 0 && statement);
+    };
+    let q = topics().annotate("");
+    of("annotate", q.values().annotate.len(), same(&q));
+    let q = topics().group_records(blank());
+    of("group", 0, same(&q));
+    let q = topics().joins_sql("");
+    of("joins", q.values().joins.len(), same(&q));
+    let q = topics().optimizer_hints("");
+    let hints = q.values().optimizer_hints.len();
+    of("optimizer_hints", hints, same(&q));
+    let q = topics().order(blank());
+    of("order", q.order_values(dialect).unwrap().len(), same(&q));
+    let q = topics().narrow_select(blank());
+    of("select", q.select_values().len(), same(&q));
+    let q = topics().references(());
+    of("references", q.references_values().len(), same(&q));
+    let q = topics().unscope(());
+    of("unscope", q.values().unscope.len(), same(&q));
+    let q = topics().left_outer_joins(());
+    let joined = q.values().left_outer_joins.len();
+    of("left_outer_joins", joined, same(&q));
+    let q = topics().includes(());
+    of("includes", usize::from(q.eager_loading()), same(&q));
+    let q = topics().preload(());
+    of("preload", usize::from(q.eager_loading()), same(&q));
+    let q = topics().eager_load(());
+    of("eager_load", usize::from(q.eager_loading()), same(&q));
 }

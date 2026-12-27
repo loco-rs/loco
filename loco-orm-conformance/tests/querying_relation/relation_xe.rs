@@ -1,7 +1,6 @@
 //! `relation_test.rb`, the rows that read a fresh relation's values (XE sprint): `Query::values` and the
 //! readers beside it. `Relation::SINGLE_VALUE_METHODS` / `MULTI_VALUE_METHODS` are the fields of `QueryValues`;
-//! a value the query does not carry as state (`strict_loading` is a type marker, `includes` / `eager_load` /
-//! `preload` / `includes` are typed loads) reads as none / empty.
+//! a value the query does not carry as state (`includes` / `eager_load` / `preload` are typed loads) reads as none / empty.
 use loco_orm::sql::raw_expr;
 use loco_orm_conformance::mig::Sym;
 use loco_orm_conformance::oracle::Dialect as OracleDialect;
@@ -184,20 +183,13 @@ async fn relation__test_multi_values_deduplication_with_merge() {
     // `extending`: [Module], `unscope`: [:where], `optimizer_hints`, `annotate`, `includes`.
     check_held("L59", &["assert_equal"], own.extending == ["Mod1"]);
     check_held("L60", &["assert_equal"], got.extending == own.extending);
-    check(
-        "L59",
-        &own.unscope
-            .iter()
-            .map(|_| Sym::new("where"))
-            .collect::<Vec<_>>(),
-    );
-    check(
-        "L60",
-        &got.unscope
-            .iter()
-            .map(|_| Sym::new("where"))
-            .collect::<Vec<_>>(),
-    );
+    let clauses = |held: &[loco_orm::Clause]| -> Vec<Sym> {
+        held.iter()
+            .map(|clause| Sym::new(&format!("{clause:?}").to_lowercase()))
+            .collect()
+    };
+    check("L59", &clauses(&own.unscope));
+    check("L60", &clauses(&got.unscope));
     check_held("L59", &["assert_equal"], own.optimizer_hints == ["bar"]);
     check_held(
         "L60",
@@ -206,8 +198,8 @@ async fn relation__test_multi_values_deduplication_with_merge() {
     );
     check_held("L59", &["assert_equal"], own.annotate == ["foo"]);
     check_held("L60", &["assert_equal"], got.annotate == own.annotate);
-    check_held("L59", &["assert_equal"], own.with.len() == 1);
-    check_held("L60", &["assert_equal"], got.with.len() == 1);
+    check_held("L59", &["assert_equal"], own.with == ["posts_with_tags"]);
+    check_held("L60", &["assert_equal"], got.with == own.with);
 }
 
 #[tokio::test]
