@@ -27,5 +27,8 @@ compares loco-orm with SeaORM, Diesel and plain sqlx, so it depends on them. It 
 a separate workspace that is not published: nothing you install depends on SeaORM
 or Diesel.
 
+Its behaviour is tested with tests ported from Rails 8.1. [SCOPE.md](https://github.com/loco-rs/loco/blob/master/loco-orm-conformance/SCOPE.md) lists which of
+Rails' tests are ported and which are not, with the reason.
+
 Parts of this crate are ported from other projects; see
 `THIRD-PARTY-NOTICES.md`.

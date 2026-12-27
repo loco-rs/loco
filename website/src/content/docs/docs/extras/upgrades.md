@@ -115,8 +115,9 @@ Three of them mean something else now:
 - The default features include SQLite only. An app that relied on them for
   PostgreSQL must add `postgres`.
 - `with-db` alone no longer gives you a database.
-- `testing` no longer includes the HTML assertions (`assert_css_*`); add
-  `testing-html` if you use them.
+- `testing` no longer includes the HTML assertions of `loco_rs::testing::selector`
+  (`assert_css_*`, `assert_attribute_exists`, `assert_attribute_eq`,
+  `assert_count`, `assert_link`, `select`); add `testing-html` if you use them.
 
 Optional: an app that renders HTML can read its translations without the default
 `ignore` feature of `fluent-templates`, which starts a thread per core and reads the
@@ -1357,7 +1358,7 @@ This is the state of crates.io in December 2026:
 | `rhai-loco` | loco-rs 1.1 | none built in for Tera scripts |
 | `dynamic-config-loco`, `memdet-loco` | loco-rs 1.x | none built in |
 | `fhir-loco`, `openehr-loco` | loco-rs 1.x | none built in |
-| `opensearch-client`, `rustbasic-passport` | loco-rs 0.16, only for their optional Loco support | use them without it |
+| `opensearch-client`, `rustbasic-passport` | loco-rs 1.4 or older, only for their optional Loco support | use them without it |
 | `loco_ransack`, `reefadmin`, `rust_llm_loco` | SeaORM entities | none built in |
 
 A crate that depends on neither `loco-rs` nor SeaORM (`loco_rqrcode`,
@@ -1502,7 +1503,7 @@ server:
 
 **`/posts/` answers as `/posts`.** If you merge your own axum route `/posts/` beside a drawn `/posts`, remove it: axum refuses the two together. `\d`, `\w` and `\s` in constraints match ASCII only.
 
-**A multipart form over the body limit is a `413`.** `?` on `next_field()` and `bytes()` now works and keeps the status; drop a `.map_err(|e| Error::BadRequest(..))`, which turns it into a `400`. A `match` on `loco_rs::Error` without a `_` arm needs one for `Error::Multipart`.
+**A multipart form over the body limit is a `413`.** `?` on `next_field()` and `bytes()` now works and keeps the status; drop a `.map_err(|e| Error::BadRequest(..))`, which turns it into a `400`.
 
 **A missing static file is a `404`.** The `static` middleware sent its `fallback` page with `200`. An `index.html` fallback still answers `200` for paths without a file extension.
 
@@ -1619,7 +1620,8 @@ Run `mkdir -p db && git mv src/fixtures db/seeds`. While YAML files are left in 
 Loco no longer depends on SeaORM, `sea-orm-migration` or sea-query. Its only
 ORM is **loco-orm**, re-exported as `loco_rs::orm` (`pub use loco_orm as orm`)
 and globbed into `loco_rs::prelude`. `AppContext::db` is a `loco_rs::orm::Db`
-instead of a `DatabaseConnection`. The `sqlite` and `postgres` features
+instead of a `DatabaseConnection`, and `MultiDb::get("<name>")` returns a `&Db`
+for the same reason. The `sqlite` and `postgres` features
 turn the database on; `with-db` and `orm` are kept for one release and do
 nothing by themselves.
 

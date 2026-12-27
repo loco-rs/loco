@@ -30,7 +30,7 @@ For a deeper dive into how Loco works, including detailed guides, examples, and 
 
 * `Rapid Development:` Aim for high developer productivity, Loco’s design focuses on reducing boilerplate code and providing intuitive APIs, allowing developers to iterate quickly and build prototypes with minimal effort.
 
-* `ORM:` Models are `#[model]` structs on loco-orm, Loco's own ActiveRecord-style ORM: typed queries, associations, validations, callbacks, scopes and migrations, reached as `loco_rs::orm`. It runs on SQLite and PostgreSQL. MySQL is not supported.
+* `ORM:` Models are `#[model]` structs on loco-orm, Loco's own ActiveRecord-style ORM: typed queries, associations, validations, callbacks, scopes and migrations, reached as `loco_rs::orm`. It runs on SQLite and PostgreSQL. MySQL is not supported. [Which of Rails' tests are ported](https://github.com/loco-rs/loco/blob/master/loco-orm-conformance/SCOPE.md).
 
 * `Controllers`: Handle web requests parameters, body, validation, and render a response that is content-aware. Controllers are built on Axum. Controllers also allow you to easily build middlewares, which can be used to add logic such as authentication, logging, or error handling before passing requests to the main controller actions.
 
